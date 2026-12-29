@@ -8,9 +8,11 @@ use App\Models\User;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Queue\AcceptOffer;
+use App\Modules\Booking\Actions\Queue\JoinQueue;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Booking\Support\InstantOrder;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Doctors\Models\Doctor;
@@ -187,4 +189,24 @@ it('R16: two bookings of one person that are paid at one moment give one place i
     expect($answer)->toBe(['waited' => true, 'value' => 'too_late', 'error' => null])
         ->and($this->pair->on(fn (): int => DB::table('queue_entries')->count()))->toBe(1)
         ->and($this->pair->on(fn (): ?string => Q::state($new)[2]))->toBe('hold_expired_paid 10000');
+})->with(RacePair::LEVELS);
+
+it('R16: two who tap for one person at one moment get one place, and the later one is shown it', function (string $level): void {
+    [$person, $orders] = $this->pair->committed(function (): array {
+        [$user, $person] = BookingFixtures::patient();
+        Q::price();
+        // The link of a caregiver that gives this right is not what is raced: the same login taps on two phones.
+        $order = fn (): array => [$user, new InstantOrder('video', Q::FEE, BookingFixtures::clearCheck($user, $person->id))];
+
+        return [$person, [$order(), $order()]];
+    });
+    $join = fn (array $one): Closure => function () use ($one, $person): string {
+        app()->forgetScopedInstances();
+
+        return app(JoinQueue::class)->handle($one[0], $person->id, $one[1])->status;
+    };
+    $answer = $this->pair->raceThenAgain($level, $join($orders[0]), $join($orders[1]));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'already_in_line'])
+        ->and($this->pair->on(fn (): int => Booking::query()->where('person_id', $person->id)->count()))->toBe(1);
 })->with(RacePair::LEVELS);

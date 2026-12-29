@@ -313,3 +313,33 @@ describe('the window that says the session ends', () => {
         expect(screen.getByDisplayValue('Fever')).toBeInTheDocument();
     });
 });
+
+describe('a doctor now, before it is paid', () => {
+    const now: BookingStepsPage = {
+        ...stepsPage,
+        booking: {
+            ...stepsPage.booking,
+            startsAt: null,
+            endsAt: null,
+            doctor: {
+                ...stepsPage.booking.doctor,
+                name: null,
+                title: null,
+                speciality: null,
+            },
+        },
+    };
+
+    it('speaks of a place and never of a time that is held', () => {
+        renderKit(<BookingSteps {...now} />);
+        const t = (key: string) => w('en', `booking_steps.now.${key}`);
+
+        expect(screen.getByText(t('held.title'))).toBeVisible();
+        expect(screen.getByText(t('held.doctor'))).toBeVisible();
+        expect(
+            screen.getByRole('button', { name: t('let_go.button') }),
+        ).toBeVisible();
+        expect(screen.queryByText(/This time is held/)).toBeNull();
+        expect(screen.queryByText(/Let this time go/)).toBeNull();
+    });
+});

@@ -15,7 +15,14 @@ const langRoot = resolve('lang/json');
 const namespaces = readdirSync(langRoot).filter(
     (name) => name !== 'accounts_deletion',
 );
-const AREAS = ['site', 'patient', 'patient_money', 'console', 'admin'] as const;
+const AREAS = [
+    'site',
+    'patient',
+    'patient_money',
+    'patient_now',
+    'console',
+    'admin',
+] as const;
 
 const loadedBy = (surface: WordSurface) =>
     namespaces.filter((name) => surfaceLoads(surface, name));
@@ -45,6 +52,7 @@ const ACCOUNT_PAGE = 'kit/accounts/account-page.tsx';
 const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient: 'patient_web',
     patient_money: 'patient_web',
+    patient_now: 'patient_web',
     console: 'console',
     admin: 'admin',
 };
@@ -189,6 +197,8 @@ describe('the area of a page', () => {
         // The pages about money have the words of a patient and their own.
         ['patient/payments/pay', 'patient_money'],
         ['patient/payments/index', 'patient_money'],
+        ['patient/instant/start', 'patient_now'],
+        ['patient/instant/wait', 'patient_now'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
@@ -265,7 +275,13 @@ describe('what the reading rests on', () => {
                 ),
             ].map((match) => match[1] ?? '"patient_web"');
         const wrong = (
-            ['patient', 'patient_money', 'console', 'admin'] as const
+            [
+                'patient',
+                'patient_money',
+                'patient_now',
+                'console',
+                'admin',
+            ] as const
         ).flatMap((area) =>
             pagesOf(area).flatMap((page) =>
                 reachedBy(page)
@@ -520,12 +536,14 @@ describe.each(['bn', 'en'] as const)('what is loaded, %s', (locale) => {
 });
 
 describe('words that stay with the staff', () => {
-    it('the pages about money have words of their own, and the other pages of a patient do not carry them', () => {
+    it('the pages about money and about a doctor now have words of their own, and the other pages of a patient do not carry them', () => {
         expect(loadedBy('patient_money')).toContain('payments');
         expect(loadedBy('patient')).not.toContain('payments');
+        expect(loadedBy('patient_now')).toContain('queue');
+        expect(loadedBy('patient')).not.toContain('queue');
     });
 
-    it.each(['site', 'patient', 'patient_money'] as const)(
+    it.each(['site', 'patient', 'patient_money', 'patient_now'] as const)(
         '%s: no word of the staff',
         (area) => {
             expect(

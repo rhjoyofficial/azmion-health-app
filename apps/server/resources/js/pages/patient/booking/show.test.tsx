@@ -550,3 +550,17 @@ it('shows the rules of this booking and who did what', () => {
     expect(screen.getByText('Our office changed the time.')).toBeVisible();
     expect(screen.getByText(/The doctor could not come/)).toBeVisible();
 });
+
+it('leads whoever stands in the line for a doctor to the waiting page', () => {
+    const queue = '/app/people/p1/bookings/b1/queue';
+    const open = () =>
+        screen.queryByRole('link', {
+            name: w('en', 'booking_mine.wait.open'),
+        });
+    const { unmount } = renderKit(<BookingShow {...show} />);
+
+    expect(open()).toBeNull();
+    unmount();
+    renderKit(<BookingShow {...show} own={{ ...own, waitUrl: queue }} />);
+    expect(open()).toHaveAttribute('href', queue);
+});

@@ -50,6 +50,12 @@ final class QueueFixtures
         return is_string($id) ? $id : Speciality::factory()->create(['is_gp' => true, 'is_active' => true, 'sort' => 1])->id;
     }
 
+    /** What "a doctor now" costs; without it nothing is sold. */
+    public static function price(int $taka = self::FEE, string $mode = 'video'): string
+    {
+        return CalendarFixtures::fee(self::gp(), $mode, ['booking_kind' => 'instant', 'fee_taka' => $taka]);
+    }
+
     /** A running shift with these doctors, every one switched on. */
     public static function shift(Doctor ...$duty): DutyShift
     {

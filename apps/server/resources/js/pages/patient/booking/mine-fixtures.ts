@@ -82,6 +82,7 @@ export const own: BookingOwnPart = {
     },
     voice: voiceStep,
     consent: { ...consentStep, state: 'given', giveUrl: null },
+    waitUrl: null,
     bookAgainUrl: null,
 };
 
