@@ -57,7 +57,7 @@ All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before
 | D8 | some writes answer with a visit | every write answers JSON | a visit would take the page and the room with it |
 | D9 | the page asks every 10 seconds | every 1.5 seconds while only the last look before the gate is missing | seen with two browsers: up to 9 seconds of silence after "Start" |
 | D10 | the journeys as `npx playwright test calls/...` | one script, `tests/site/call-journeys.mjs`, like the other journeys of the house | the tree has no Playwright test runner, only the library |
-| D11 | who is there is written under the lock of the consult | as long as the call has not begun, under the lock of the booking too (plan decision 11, added 30 Dec) | race C13 without it: the doctor was seen and the no-show was written all the same |
+| D11 | who is there is written under the lock of the consult | as long as the call has not begun, under the lock of the booking too (plan decision 11, added 30 Dec) | race C13 without it (taken out of the look in a copy, log `lock-out`): at READ COMMITTED the doctor was seen and the no-show was written all the same; at REPEATABLE READ the database itself refuses the second one and it decides anew |
 | D12 | decision 11 knows no doctor who is still in the call before | `unknown` up to grace + 15 minutes, and one neutral sentence for the patient | decided by main on 30 Dec; else the next booking would be ended, paid back and counted against the doctor |
 
 ## Threat model of 16a, with its tests
