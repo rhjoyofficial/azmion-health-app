@@ -505,6 +505,15 @@ try {
     await second.page.goto(scene.patient.call);
     await second.readLang();
     await second.button('call.devices.check').click();
+    // The server counts the first device as "in" from its own look on, a moment after the first sound: only then has it something to say.
+    await until('the server has seen the first device', async () => {
+        const answer = await patient.page.request.get(
+            `${scene.patient.call}/state`,
+            { headers: { Accept: 'application/json' } },
+        );
+
+        return answer.ok() && (await answer.json()).me?.isIn === true;
+    });
     await second.button('call.join').click();
     await second.page
         .getByText(second.word('call.problem.other_device'))
