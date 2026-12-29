@@ -214,6 +214,11 @@ describe('the indexes and the way back', function (): void {
             ORDER BY needs_decision_at, id LIMIT 51'))->toContain('doctor_earnings_needs_decision_index');
     });
 
+    it('reads the page of one account, the newest line first, by its index', function (): void {
+        expect(IndexPlan::of('SELECT id FROM journal_lines WHERE account_id = ? ORDER BY occurred_at DESC, id DESC LIMIT 51', [(string) Str::uuid7()]))
+            ->toContain('journal_lines_account_newest_index');
+    });
+
     it('finds money that went back by the number of the bank', function (string $table): void {
         expect(IndexPlan::of("SELECT id FROM {$table} WHERE gateway_refund_ref = ANY(?)", ['{A1,B2}']))->toContain("{$table}_gateway_refund_ref_index");
     })->with(['refunds', 'wallet_payouts']);
@@ -239,6 +244,7 @@ describe('the indexes and the way back', function (): void {
     })->with([
         'an item that was marked' => [fn () => wp13c_approved_item()->update(wp13c_paid()), '1 payout items with the person who marked them'],
         'a question about a left share' => [fn () => MoneyApproval::factory()->create(['kind' => 'left_share']), '1 questions about a share that nobody earned'],
+        'a file of the practice bank' => [fn () => SettlementImport::factory()->create(['gateway' => 'practice']), '1 files of the practice bank'],
         'a file with its sum' => [fn () => SettlementImport::factory()->create(['net_paisa' => 5]), '1 bank files with their sum'],
         'paisa' => [fn () => SettlementRow::factory()->create(['amount_taka' => null, 'amount_paisa' => 12_345]), '1 rows of a bank file with a refund or with paisa'],
     ]);
