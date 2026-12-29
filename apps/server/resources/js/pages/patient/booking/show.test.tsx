@@ -113,11 +113,12 @@ describe('cancelling', () => {
             expect(screen.getByText(words)).toBeInTheDocument();
             await user.click(cancelButton());
             const dialog = screen.getByRole('alertdialog');
-            expect(
-                within(dialog)
-                    .getAllByRole('radio')
-                    .map((one) => one.closest('label')?.textContent),
-            ).toEqual(ways);
+            expect(within(dialog).getAllByRole('radio')).toHaveLength(2);
+            for (const name of ways) {
+                expect(
+                    within(dialog).getByRole('radio', { name }),
+                ).toBeVisible();
+            }
             expect(dialog).not.toHaveTextContent(
                 /your wallet|you paid|you get/,
             );
