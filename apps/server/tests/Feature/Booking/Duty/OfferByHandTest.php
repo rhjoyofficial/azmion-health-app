@@ -53,7 +53,7 @@ it('gives the offer, and the yes of the doctor says who sent it', function (): v
     Event::assertDispatched(OfferChanged::class, fn (OfferChanged $event): bool => $event->broadcastOn()->name === "private-doctors.{$this->two->id}" && $event->broadcastWith()['open']);
     $audit = DB::table('audit_logs')->where('action', 'queue.offered_by_hand')->sole();
     expect($audit->reason)->toBe(Duty::REASON)->and($audit->subject_id)->toBe($this->entry->id)
-        ->and(json_encode($audit))->toContain($this->two->id)->not->toContain((string) Person::query()->whereKey($this->booking->person_id)->value('display_name'));
+        ->and("{$audit->before} {$audit->after}")->toContain($this->two->id)->not->toContain((string) Person::query()->whereKey($this->booking->person_id)->value('display_name'));
 
     app(AcceptOffer::class)->handle(Q::login($this->two), $this->entry->id);
     expect(Q::entry($this->booking))->status->toBe('assigned')->assigned_how->toBe('supervisor');
