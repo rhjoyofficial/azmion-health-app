@@ -596,9 +596,21 @@ try {
             ),
         );
     }
+    await Promise.all(both.map((one) => one.shot('9-paused')));
+    // Less than five minutes together: the doctor is asked, and only the answer ends it.
+    await doctor.page
+        .getByRole('radio', { name: doctor.word('call.enough.yes') })
+        .click();
+    await doctor.button('call.enough.send').click();
+    for (const one of both) {
+        await one.page
+            .getByText(one.word('call.end.over.title'))
+            .first()
+            .waitFor();
+    }
     await Promise.all(both.map((one) => one.shot('9-ended')));
     say(
-        '9. The doctor ended the call: it was over on both pages, and camera and microphone were off.',
+        '9. The doctor ended the call: camera and microphone went off on both sides, the doctor answered, and it was over on both pages.',
     );
 
     const slowest = Math.max(took.patient, took.doctor);

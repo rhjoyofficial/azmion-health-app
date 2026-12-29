@@ -602,6 +602,38 @@ describe('a break', () => {
         expect(lines.all).toHaveLength(1);
     });
 
+    it.each([
+        ['the state says so first', 'state'],
+        ['the call server says so first', 'line'],
+    ])(
+        'switches camera and microphone off when the doctor has ended and has to answer, %s',
+        async (_name, first) => {
+            const store = await inside();
+            server.state = { ...talking, status: 'interrupted', room: null };
+
+            if (first === 'line') {
+                lines.all[0]?.on.gone('taken_out');
+                await vi.advanceTimersByTimeAsync(10);
+            } else {
+                await store.ask();
+            }
+
+            expect(store.snapshot().phase).toBe('outside');
+            expect(lines.opened).toHaveLength(2);
+            expect(lines.opened.every((one) => one.isStopped)).toBe(true);
+        },
+    );
+
+    it('keeps them on while a broken line looks for its way back', async () => {
+        const store = await inside();
+        server.tokenFails = refusal(0, null, null);
+        lines.all[0]?.on.gone('lost');
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(store.snapshot().phase).toBe('coming_back');
+        expect(lines.opened.some((one) => one.isStopped)).toBe(false);
+    });
+
     it('does not fight with another device', async () => {
         const store = await inside();
         lines.all[0]?.on.gone('other_device');
