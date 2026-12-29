@@ -3,14 +3,13 @@
 declare(strict_types=1);
 
 /*
- * Two consults whose call is over, medicines and rules for practice, and the three browsers of the journeys of a prescription
+ * Two consults whose call is over, and the three browsers of the journeys of a prescription
  * (tests/site/rx-journeys.mjs). Run it in the container of a served local app, after `php artisan sample:seed`:
  *   php tests/site/rx-scene.php
  * It prints one line of JSON: the consults, and for each of the three a cookie of a signed-in browser. It refuses to run unless APP_ENV is
- * local and the sample mode is on. The names of medicines are contents everybody knows; what the rules say is made up for this scene.
+ * local and the sample mode is on. The medicines and the rules are the ones of the sample data.
  */
 
-use App\Core\RuleSets\RuleSetKind;
 use App\Core\Sample\SampleMode;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
@@ -19,14 +18,11 @@ use App\Modules\Doctors\Models\Slot;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\Surface;
-use App\Modules\Prescriptions\Models\Medicine;
 use Carbon\CarbonImmutable;
-use Database\Factories\Prescriptions\IngredientFactory;
 use Database\Sample\LoginsSample;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\DB;
-use Tests\Support\RuleSetFixtures;
 
 require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
@@ -47,16 +43,6 @@ $sample = fn (string $code): User => User::query()->where('email', LoginsSample:
 [$patient, $doctor, $boss, $lead] = [$sample('PAT'), $sample('DOC'), $sample('SUP'), $sample('ML')];
 $personId = (string) DB::table('persons')->where('user_id', $patient->id)->value('id');
 $doctorId = (string) DB::table('doctors')->where('user_id', $doctor->id)->value('id');
-
-foreach (['paracetamol' => 'Practice Fever', 'ibuprofen' => 'Practice Pain', 'warfarin' => 'Practice Thinner'] as $content => $brand) {
-    Medicine::factory()->create(['brand_name' => $brand, 'generic_name' => $content]);
-}
-Medicine::factory()->create(['brand_name' => 'Practice Forbidden', 'generic_name' => 'codeine']);
-DB::table('ingredients')->where('id', IngredientFactory::named('codeine')[0])->update(['never_remote' => true, 'never_remote_source' => 'The scene of the journeys']);
-RuleSetFixtures::activeSet(RuleSetKind::MedicineRules, [
-    ...array_map(fn (string $name): array => ['generic_name' => $name, 'list_tag' => 'O', 'on_violation' => 'allow', 'applies_when' => '{}', 'reason_en' => null], ['paracetamol', 'ibuprofen']),
-    ['generic_name' => 'warfarin', 'list_tag' => 'A', 'on_violation' => 'refuse', 'applies_when' => '{"mode": "video"}', 'reason_en' => 'Not in this practice scene.', 'reason_bn' => 'এই অনুশীলনে নয়।'],
-]);
 
 $consults = [];
 foreach ([2, 1] as $daysAgo) {

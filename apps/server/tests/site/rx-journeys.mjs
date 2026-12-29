@@ -109,7 +109,10 @@ async function write(lang, viewport, consult) {
 
     const add = async (words) => {
         await search.fill(words);
-        await hits.getByRole('button', { name: start(words) }).click();
+        await hits
+            .getByRole('button', { name: start(words) })
+            .first()
+            .click();
         await page
             .getByRole('combobox', { name: start(t('rx_page.line.unit')) })
             .selectOption('tablet');
@@ -134,7 +137,8 @@ async function write(lang, viewport, consult) {
     );
 
     // A rule says no: it stands under "checked" and the page does not let it be signed.
-    await add('warfarin');
+    // In the sample rules it may only be continued, and nobody wrote it before.
+    await add('sertraline');
     await page.getByText(t('rx_page.check.level.stop')).first().waitFor();
     await page
         .getByRole('button', { name: t('rx_page.sign.look'), exact: true })
@@ -145,7 +149,7 @@ async function write(lang, viewport, consult) {
     await whole(page, `stop-${name}`);
     await page
         .getByRole('button', {
-            name: t('rx_page.lines.remove', { name: 'Practice Thinner' }),
+            name: new RegExp(t('rx_page.lines.remove', { name: '.+' })),
         })
         .click();
     await add('paracetamol');
