@@ -49,8 +49,8 @@ final class RxFixtures
     /** With the roles and their rights, for tests that go through the routes. */
     public static function bootWithRoles(): TestClock
     {
+        // Not boot(): the settings fixtures put a lookup in place that knows the keys of the settings only, and every route would say 403.
         FlowsFixtures::boot();
-        self::boot();
 
         return TestClock::install(self::databaseNow());
     }
