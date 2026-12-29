@@ -18,7 +18,7 @@ final class VerifySeals extends Command
     public function handle(SealCheck $check): int
     {
         $since = $this->option('since');
-        if ($since !== null && (! is_string($since) || ! CarbonImmutable::canBeCreatedFromFormat($since, 'Y-m-d'))) {
+        if ($since !== null && ! CarbonImmutable::canBeCreatedFromFormat($since, 'Y-m-d')) {
             $this->error('--since must be a day, YYYY-MM-DD');
 
             return self::INVALID;

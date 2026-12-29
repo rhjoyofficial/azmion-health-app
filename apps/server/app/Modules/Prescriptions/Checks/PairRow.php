@@ -15,7 +15,10 @@ final readonly class PairRow
         return $this->severity === 'major';
     }
 
-    /** @param  list<string>  $these  @param  list<string>  $those  names of contents */
+    /**
+     * @param  list<string>  $these  names of contents
+     * @param  list<string>  $those
+     */
     public function joins(array $these, array $those): bool
     {
         return (in_array($this->a, $these, true) && in_array($this->b, $those, true))

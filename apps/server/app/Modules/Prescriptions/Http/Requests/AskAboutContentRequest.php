@@ -36,6 +36,15 @@ final class AskAboutContentRequest extends FormRequest
         ];
     }
 
+    /** @return 'new_content'|'other_name'|'take_off'|'group_add'|'group_end' */
+    public function kind(): string
+    {
+        /** @var 'new_content'|'other_name'|'take_off'|'group_add'|'group_end' $kind one of KINDS, by the rules above */
+        $kind = $this->string('kind')->toString();
+
+        return $kind;
+    }
+
     public function text(string $field): ?string
     {
         return $this->filled($field) ? trim($this->string($field)->toString()) : null;

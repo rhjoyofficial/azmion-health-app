@@ -59,7 +59,7 @@ final class CaseReader
         }
 
         return new CheckedCase(
-            lines: $lines,
+            lines: array_values($lines),
             mode: $consult->mode,
             label: $consult->label,
             videoSeconds: $this->calls->videoSeconds($consult->id),
@@ -109,7 +109,7 @@ final class CaseReader
         return new CheckedLine(
             $item->id,
             $item->name_snapshot,
-            $item->ingredients->sortBy('name')->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->values()->all(),
+            array_values($item->ingredients->sortBy('name')->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()),
             DoseLine::of($item),
             $item->medicine_id,
             $item->continues_item_id,

@@ -54,6 +54,7 @@ final class WordsCheck
         foreach ($version->items as $item) {
             $texts[] = [$item->id, (string) $item->instructions_bn];
         }
+        /** @var list<object{item: string, id: string, name: string}> $rows */
         $rows = DB::select(<<<'SQL'
             SELECT DISTINCT t.item, i.id, i.name FROM unnest(?::text[], ?::text[]) AS t(item, words)
                 CROSS JOIN LATERAL rx_phrases(t.words) AS ph(phrase)

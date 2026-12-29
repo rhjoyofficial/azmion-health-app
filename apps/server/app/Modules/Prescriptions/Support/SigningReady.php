@@ -43,8 +43,13 @@ final class SigningReady
             DB::table('ingredients')->where('never_remote', true)->where('law_group', 'narcotic_or_psychotropic')->where('is_sample', false)->exists() ? null : 'no_names_of_the_law',
             $this->hasOpenQuestions() ? 'open_questions' : null,
             $noKey ? 'no_seal_key' : null,
-            self::PATIENT_SIDE_BUILT ? null : 'patient_side_missing',
+            self::isPatientSideBuilt() ? null : 'patient_side_missing',
         ]));
+    }
+
+    private static function isPatientSideBuilt(): bool
+    {
+        return self::PATIENT_SIDE_BUILT;
     }
 
     private function isListReal(): bool

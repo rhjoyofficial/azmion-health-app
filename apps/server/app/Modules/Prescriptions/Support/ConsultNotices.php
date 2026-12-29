@@ -55,7 +55,7 @@ final readonly class ConsultNotices
     /** Once for each consult. */
     public function notSigned(Consult $consult): void
     {
-        $user = User::query()->find(DB::table('doctors')->where('id', $consult->doctor_id)->value('user_id'));
+        $user = User::query()->whereKey(DB::table('doctors')->where('id', $consult->doctor_id)->value('user_id'))->first();
         if ($user === null) {
             return;
         }

@@ -42,7 +42,7 @@ final class ContentsController
 
     public function ask(AskAboutContentRequest $request, AskAboutContent $ask): RedirectResponse
     {
-        $ask->handle(SignedInUser::of($request), $request->string('kind')->toString(), $request->text('name'), $request->text('ingredientId'), $request->text('group'),
+        $ask->handle(SignedInUser::of($request), $request->kind(), $request->text('name'), $request->text('ingredientId'), $request->text('group'),
             (string) $request->text('reason'), (string) $request->text('source'));
 
         return self::saved('rx_contents.toast.asked');

@@ -91,8 +91,8 @@ final class RunningMedicines
                 // Until the patient has said when it began (17b), it is counted from the morning after the signature; a chain is one course.
                 $last = $this->lastDay($item, $version->items->all(), self::plus($signed, 1), $visit) ?? self::plus($signed, $most);
                 if ($last >= $today) {
-                    $lines[] = new RunningLine($item->id, $item->name_snapshot, $prescription->number, $item->ingredients
-                        ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->values()->all());
+                    $lines[] = new RunningLine($item->id, $item->name_snapshot, $prescription->number, array_values($item->ingredients
+                        ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()));
                 }
             }
         }
