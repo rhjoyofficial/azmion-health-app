@@ -63,7 +63,8 @@ export type SupportThreadRow = {
     callAt: string | null;
     isUrgent: boolean;
     handledBy: string | null;
-    url: string;
+    /** Null: their own side, a colleague does it. */
+    url: string | null;
 };
 
 /** `admin/support/index` (AD-17). The words stand only on the page of one conversation. */
@@ -87,6 +88,8 @@ export type SupportThreadPage = {
         /** Masked; the whole number comes from `urls.number`. */
         phone: string | null;
         state: SupportThreadState;
+        /** Open for the danger word only: no answer, no taking, no end. */
+        isOwnSide: boolean;
         isUrgent: boolean;
         /** The unseen danger word on this page. It goes back as `urgent_at` with `seen` and `write`. Null: this page shows none. */
         urgentAt: string | null;
@@ -137,6 +140,8 @@ export type SupportTaskRow = {
     endedBy: string | null;
     endedAt: string | null;
     caseUrl: string | null;
+    /** A call-back of their own side: a colleague does it, and number and words are null. */
+    isOwnSide: boolean;
     bookingUrl: string | null;
 };
 

@@ -17,7 +17,9 @@ use App\Modules\Support\Actions\Chat\TakeThread;
 use App\Modules\Support\Http\Requests\AnswerThreadRequest;
 use App\Modules\Support\Http\Requests\SeenRequest;
 use App\Modules\Support\Models\SupportThread;
+use App\Modules\Support\Support\OwnSide;
 use App\Modules\Support\Support\StaffAlarm;
+use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -41,10 +43,17 @@ final class SupportInboxController
         ]);
     }
 
-    public function show(Request $request, string $thread, ShowThread $show): Response
+    public function show(Request $request, string $thread, #[CurrentUser] User $staff, ShowThread $show): Response|RedirectResponse
     {
         $before = $request->query('before');
-        $page = $show->handle(strtolower($thread), is_string($before) ? $before : null);
+        try {
+            $page = $show->handle($staff, strtolower($thread), is_string($before) ? $before : null);
+        } catch (SupportProblem $no) {
+            // A notice or an old tab leads here: no page of their own side, but the list, and why.
+            Inertia::flash('toast', ['type' => 'error', 'message' => $no->words()]);
+
+            return redirect()->to(PublicUrl::to('/admin/support'), 303);
+        }
         $url = "/admin/support/threads/{$page['id']}";
 
         return AuthPages::render('admin/support/thread', [
@@ -68,23 +77,26 @@ final class SupportInboxController
         return self::back($thread, 'answered');
     }
 
-    public function close(string $thread, CloseThread $close): RedirectResponse
+    public function close(string $thread, #[CurrentUser] User $staff, CloseThread $close): RedirectResponse
     {
-        $close->handle(strtolower($thread));
+        $close->handle($staff, strtolower($thread));
 
         return self::back($thread, 'closed');
     }
 
-    public function seen(SeenRequest $request, string $thread, #[CurrentUser] User $staff, SeeAlarm $see): RedirectResponse
+    public function seen(SeenRequest $request, string $thread, #[CurrentUser] User $staff, SeeAlarm $see, OwnSide $sides): RedirectResponse
     {
-        $see->handle($staff, SupportThread::query()->findOrFail(strtolower($thread)), $request->shown());
+        $case = SupportThread::query()->findOrFail(strtolower($thread));
+        $see->handle($staff, $case, $request->shown());
+        $back = self::back($thread, 'seen');
 
-        return self::back($thread, 'seen');
+        // Seen: from here on it is closed to their own side again.
+        return $sides->isOwn($staff, $case->user_id) ? redirect()->to(PublicUrl::to('/admin/support'), 303) : $back;
     }
 
-    public function number(string $thread, ShowThread $show): JsonResponse
+    public function number(string $thread, #[CurrentUser] User $staff, ShowThread $show): JsonResponse
     {
-        return new JsonResponse(['phone' => $show->number(strtolower($thread))]);
+        return new JsonResponse(['phone' => $show->number($staff, strtolower($thread))]);
     }
 
     private static function back(string $thread, string $toast): RedirectResponse

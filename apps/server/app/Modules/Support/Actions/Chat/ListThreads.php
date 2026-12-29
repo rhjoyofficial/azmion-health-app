@@ -10,6 +10,7 @@ use App\Core\Http\Paginated;
 use App\Models\User;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\LoginNames;
+use App\Modules\Support\Support\OwnSide;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,8 @@ use Illuminate\Http\Request;
 final class ListThreads
 {
     private const int MOST_URGENT = 50;
+
+    public function __construct(private readonly OwnSide $sides) {}
 
     /** @return array{list: Paginated<array<string, mixed>>, urgent: list<array<string, mixed>>} */
     public function handle(User $staff, Request $request): array
@@ -40,7 +43,8 @@ final class ListThreads
         $urgent = array_values(SupportThread::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->limit(self::MOST_URGENT)->get()->all());
 
         $names = LoginNames::of(array_merge(...array_map(fn (SupportThread $one): array => [$one->user_id, $one->assigned_to], [...$page->data, ...$urgent])));
-        $row = fn (SupportThread $one): array => self::row($one, $names);
+        $own = $this->sides->among($staff, array_map(fn (SupportThread $one): string => $one->user_id, [...$page->data, ...$urgent]));
+        $row = fn (SupportThread $one): array => self::row($one, $names, isset($own[$one->user_id]));
 
         return ['list' => $page->through($row), 'urgent' => array_map($row, $urgent)];
     }
@@ -49,8 +53,10 @@ final class ListThreads
      * @param  array<string, string>  $names
      * @return array<string, mixed>
      */
-    private static function row(SupportThread $one, array $names): array
+    private static function row(SupportThread $one, array $names, bool $isOwnSide): array
     {
+        $isUrgent = $one->urgent_at !== null && $one->urgent_seen_at === null;
+
         return [
             'id' => $one->id,
             'kind' => $one->kind,
@@ -60,9 +66,10 @@ final class ListThreads
             },
             'lastAt' => ($one->last_message_at ?? $one->created_at)->toIso8601ZuluString(),
             'callAt' => $one->preferred_call_at?->toIso8601ZuluString(),
-            'isUrgent' => $one->urgent_at !== null && $one->urgent_seen_at === null,
+            'isUrgent' => $isUrgent,
             'handledBy' => $names[$one->assigned_to] ?? null,
-            'url' => "/admin/support/threads/{$one->id}",
+            // Their own side: a colleague does it, but a danger word nobody has seen is for anybody (OwnSide).
+            'url' => $isOwnSide && ! $isUrgent ? null : "/admin/support/threads/{$one->id}",
         ];
     }
 }

@@ -172,12 +172,23 @@ function ThreadLink({ row }: { row: SupportThreadRow }) {
 
     return (
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <Link
-                href={row.url}
-                className="inline-flex min-h-touch items-center text-body-strong break-words text-text-link underline-offset-4 hover:underline"
-            >
-                {row.name ?? t('support_office.nameless')}
-            </Link>
+            {row.url === null ? (
+                <span className="flex flex-col">
+                    <span className="text-body-strong break-words">
+                        {row.name ?? t('support_office.nameless')}
+                    </span>
+                    <span className="text-small text-text-secondary">
+                        {t('support_office.colleague_does')}
+                    </span>
+                </span>
+            ) : (
+                <Link
+                    href={row.url}
+                    className="inline-flex min-h-touch items-center text-body-strong break-words text-text-link underline-offset-4 hover:underline"
+                >
+                    {row.name ?? t('support_office.nameless')}
+                </Link>
+            )}
             {row.isUrgent ? (
                 <Badge tone="danger" icon={Siren}>
                     {t('support_office.urgent.badge')}

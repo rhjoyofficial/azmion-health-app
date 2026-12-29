@@ -133,7 +133,14 @@ export default function SupportTasks({ list, tasksUrl }: SupportTasksPage) {
                         </Link>
                     )}
                     {/* It ends with "I have seen it" on the page of the message. */}
-                    {!isOpenTask(row) || row.kind === 'danger_message' ? null : (
+                    {row.isOwnSide && isOpenTask(row) ? (
+                        <span className="text-small text-text-secondary">
+                            {t('support_office.colleague_does')}
+                        </span>
+                    ) : null}
+                    {!isOpenTask(row) ||
+                    row.isOwnSide ||
+                    row.kind === 'danger_message' ? null : (
                         <>
                             {row.isMine ? null : (
                                 <ActButton

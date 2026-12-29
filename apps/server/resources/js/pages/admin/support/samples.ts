@@ -55,6 +55,7 @@ export function threadPage(
             who: 'patient',
             phone: '01XXXXXX123',
             state: 'waiting',
+            isOwnSide: false,
             isUrgent: false,
             urgentAt: null,
             urgentBefore: null,
@@ -103,6 +104,7 @@ export function taskRow(values: Partial<SupportTaskRow> = {}): SupportTaskRow {
         endedBy: null,
         endedAt: null,
         caseUrl: null,
+        isOwnSide: false,
         bookingUrl: '/admin/bookings/b-1',
         ...values,
     };

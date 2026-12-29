@@ -7,17 +7,19 @@ namespace App\Modules\Support\Actions\Chat;
 use App\Core\Audit\AuditLogger;
 use App\Models\User;
 use App\Modules\Support\Models\SupportThread;
+use App\Modules\Support\Support\OwnSide;
 use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Support\Facades\DB;
 
 /** "I do this one", also when a colleague had it: who is on the way home gives nothing back by hand. */
 final class TakeThread
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly OwnSide $sides) {}
 
     /** @throws SupportProblem */
     public function handle(User $staff, string $threadId): void
     {
+        $this->sides->refuseThread($staff, $threadId);
         DB::transaction(function () use ($staff, $threadId): void {
             $thread = SupportThread::query()->whereKey($threadId)->lockForUpdate()->firstOrFail();
             if ($thread->status === 'closed') {

@@ -114,5 +114,7 @@
     "support_office.toast.phone_added": "The number was added.",
     "support_office.toast.phone_removed": "The number was taken off.",
     "support_office.older": "Older messages",
-    "support_office.newest": "Newest messages"
+    "support_office.newest": "Newest messages",
+    "support_office.colleague_does": "A colleague does this one",
+    "support_office.danger.own_side": "You or somebody near you wrote this. The page is open for the danger word only. After \"I have seen it\" a colleague goes on."
 }

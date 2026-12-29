@@ -6,8 +6,10 @@ namespace App\Modules\Support\Actions\Chat;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Models\SupportThread;
+use App\Modules\Support\Support\OwnSide;
 use App\Modules\Support\Support\SupportProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -15,11 +17,12 @@ use Illuminate\Support\Facades\DB;
 /** The end of a conversation: by one of ours, or by itself when nobody goes on after our answer. A danger word nobody has seen keeps it open. */
 final class CloseThread
 {
-    public function __construct(private readonly Clock $clock, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly Clock $clock, private readonly AuditLogger $audit, private readonly OwnSide $sides) {}
 
     /** @throws SupportProblem */
-    public function handle(string $threadId): void
+    public function handle(User $staff, string $threadId): void
     {
+        $this->sides->refuseThread($staff, $threadId);
         DB::transaction(function () use ($threadId): void {
             $thread = SupportThread::query()->whereKey($threadId)->lockForUpdate()->firstOrFail();
             if ($thread->status === 'closed') {

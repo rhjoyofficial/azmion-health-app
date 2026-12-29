@@ -14,6 +14,7 @@ use App\Modules\Support\Actions\Chat\CloseThread;
 use App\Modules\Support\Enums\TaskKind;
 use App\Modules\Support\Models\SupportTask;
 use App\Modules\Support\Models\SupportThread;
+use App\Modules\Support\Support\OwnSide;
 use App\Modules\Support\Support\StaffWho;
 use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Support\Facades\DB;
@@ -37,11 +38,13 @@ final class FinishTask
         private readonly Notifier $notifier,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
+        private readonly OwnSide $sides,
     ) {}
 
     /** @throws SupportProblem */
     public function handle(User $staff, string $taskId, bool $isReached, string $note): void
     {
+        $this->sides->refuseTask($staff, $taskId);
         DB::transaction(function () use ($staff, $taskId, $isReached, $note): void {
             $source = SupportTask::query()->findOrFail($taskId, ['id', 'kind', 'source_type', 'source_id']);
             if ($source->kind === TaskKind::DangerMessage->value) {

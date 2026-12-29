@@ -17,6 +17,8 @@ use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Support\Enums\TaskKind;
 use App\Modules\Support\Models\SupportTask;
 use App\Modules\Support\Support\LoginNames;
+use App\Modules\Support\Support\OwnSide;
+use App\Modules\Support\Support\SupportProblem;
 use App\Modules\Support\Support\TaskContacts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -36,6 +38,7 @@ final class ListTasks
         private readonly AccessLogger $access,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
+        private readonly OwnSide $sides,
     ) {}
 
     /** @return Paginated<array<string, mixed>> of SupportTaskRow */
@@ -60,9 +63,15 @@ final class ListTasks
         return new Paginated(DB::transaction(fn (): array => $this->rows($staff, $page->data)), $page->meta, $page->links);
     }
 
-    /** The whole number of an open task, asked again at this moment, and written down with the name of the one who asked. */
-    public function number(string $taskId): ?string
+    /**
+     * The whole number of an open task, asked again at this moment, and written down with the name of the one who asked.
+     *
+     * @throws SupportProblem colleague_does
+     */
+    public function number(User $staff, string $taskId): ?string
     {
+        $this->sides->refuseTask($staff, $taskId);
+
         return DB::transaction(function () use ($taskId): ?string {
             $task = SupportTask::query()->findOrFail($taskId);
             $phone = in_array($task->status, ['open', 'in_progress'], true) ? $this->contacts->of([$task])[$task->id]['phone'] ?? null : null;
@@ -85,6 +94,7 @@ final class ListTasks
     {
         $contacts = $this->contacts->of($tasks);
         $people = LoginNames::of(array_merge([], ...array_map(fn (SupportTask $task): array => [$task->assigned_to, $task->done_by], $tasks)));
+        $own = $this->sides->among($staff, array_map(OwnSide::loginOf(...), $tasks));
         $seesBookings = $staff->can(BookingPermissions::READ_OFFICE);
         $now = $this->clock->now();
 
@@ -93,6 +103,7 @@ final class ListTasks
         foreach ($tasks as $task) {
             $isOpen = in_array($task->status, ['open', 'in_progress'], true);
             $contact = $contacts[$task->id] ?? null;
+            $isOwnSide = isset($own[OwnSide::loginOf($task) ?? '']);
             if ($isOpen && $contact !== null && $task->person_id !== null) {
                 $reads[] = ['person' => $task->person_id, 'subject' => $task];
             }
@@ -103,15 +114,16 @@ final class ListTasks
                 'dueAt' => $task->due_at->toIso8601ZuluString(),
                 'isLate' => $isOpen && $task->due_at->lt($now),
                 'name' => $contact['name'] ?? null,
-                'phone' => $isOpen && ($contact['phone'] ?? null) !== null ? BdPhone::mask($contact['phone']) : null,
+                'phone' => $isOpen && ! $isOwnSide && ($contact['phone'] ?? null) !== null ? BdPhone::mask($contact['phone']) : null,
                 'isForPerson' => $task->person_id !== null,
                 'tries' => $task->tries,
-                'note' => $task->outcome_note_enc,
+                'note' => $isOwnSide ? null : $task->outcome_note_enc,
                 'handledBy' => $people[$task->assigned_to] ?? null,
                 'isMine' => $task->assigned_to === $staff->id,
                 'endedBy' => $people[$task->done_by] ?? null,
                 'endedAt' => $task->done_at?->toIso8601ZuluString(),
-                'caseUrl' => self::caseUrl($task),
+                'caseUrl' => $isOwnSide ? null : self::caseUrl($task),
+                'isOwnSide' => $isOwnSide,
                 'bookingUrl' => $task->booking_id !== null && $seesBookings ? "/admin/bookings/{$task->booking_id}" : null,
             ];
         }

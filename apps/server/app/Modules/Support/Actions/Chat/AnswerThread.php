@@ -13,6 +13,7 @@ use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Messages\ThreadStillSays;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\OurLinks;
+use App\Modules\Support\Support\OwnSide;
 use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Support\Facades\DB;
 
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class AnswerThread
 {
-    public function __construct(private readonly Notifier $notifier, private readonly SeeAlarm $seen, private readonly Clock $clock) {}
+    public function __construct(private readonly Notifier $notifier, private readonly SeeAlarm $seen, private readonly Clock $clock, private readonly OwnSide $sides) {}
 
     /**
      * @param  string|null  $shown  SeeAlarm::stateOf() as the page had it
@@ -31,6 +32,7 @@ final class AnswerThread
      */
     public function handle(User $staff, string $threadId, string $body, ?string $shown): void
     {
+        $this->sides->refuseThread($staff, $threadId);
         OurLinks::check($body);
         DB::transaction(function () use ($staff, $threadId, $body, $shown): void {
             $thread = SupportThread::query()->whereKey($threadId)->lockForUpdate()->firstOrFail();

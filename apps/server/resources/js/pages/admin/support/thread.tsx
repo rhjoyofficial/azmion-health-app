@@ -33,7 +33,8 @@ export default function SupportThread({
     const [isClosing, setClosing] = useState(false);
     const [busy, setBusy] = useState(false);
     const [path = ''] = url.split('?');
-    const isOpen = thread.state !== 'closed';
+    const isEnded = thread.state === 'closed';
+    const mayWork = !isEnded && !thread.isOwnSide;
     const title = thread.name ?? t('support_office.nameless');
 
     return (
@@ -50,6 +51,9 @@ export default function SupportThread({
                     title={t('support_office.danger.title')}
                 >
                     <p>{t('support_office.danger.body')}</p>
+                    {thread.isOwnSide ? (
+                        <p>{t('support_office.danger.own_side')}</p>
+                    ) : null}
                     {/* Only the page where it stands may say that it was read. */}
                     {thread.urgentAt === null ? (
                         <p>
@@ -108,7 +112,7 @@ export default function SupportThread({
                         </p>
                     )}
                     <WholeNumber masked={thread.phone} url={urls.number} />
-                    {isOpen ? (
+                    {mayWork ? (
                         <div className="flex flex-col items-start gap-2">
                             <ActButton
                                 url={urls.take}
@@ -162,7 +166,7 @@ export default function SupportThread({
                                 : null
                         }
                     />
-                    {isOpen ? (
+                    {mayWork ? (
                         <Answer
                             url={urls.write}
                             path={path}
@@ -170,7 +174,11 @@ export default function SupportThread({
                         />
                     ) : (
                         <p className="text-body text-text-secondary">
-                            {t('support_office.ended')}
+                            {t(
+                                isEnded
+                                    ? 'support_office.ended'
+                                    : 'support_office.colleague_does',
+                            )}
                         </p>
                     )}
                 </AdminCard>

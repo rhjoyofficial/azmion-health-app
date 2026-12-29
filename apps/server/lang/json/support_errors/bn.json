@@ -32,5 +32,6 @@
     "support_errors.no_doctor": "এই অভিযোগ কোনো ডাক্তারকে নিয়ে নয়।",
     "support_errors.question_waits": "একটি প্রশ্নের উত্তর এখনো বাকি।",
     "support_errors.question_answered": "এই প্রশ্নের উত্তর আগেই দিয়েছেন।",
-    "support_errors.question_over": "এই প্রশ্নের সময় শেষ। আর উত্তর লাগবে না।"
+    "support_errors.question_over": "এই প্রশ্নের সময় শেষ। আর উত্তর লাগবে না।",
+    "support_errors.colleague_does": "আপনার নিজের বা আপনজনের কথা এখানে। এটি একজন সহকর্মী করবেন।"
 }

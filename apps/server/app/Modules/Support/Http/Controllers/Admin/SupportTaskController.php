@@ -41,9 +41,9 @@ final class SupportTaskController
         return self::back($request->isReached() ? 'task_done' : 'task_again');
     }
 
-    public function number(string $task, ListTasks $tasks): JsonResponse
+    public function number(string $task, #[CurrentUser] User $staff, ListTasks $tasks): JsonResponse
     {
-        return new JsonResponse(['phone' => $tasks->number(strtolower($task))]);
+        return new JsonResponse(['phone' => $tasks->number($staff, strtolower($task))]);
     }
 
     private static function back(string $toast): RedirectResponse

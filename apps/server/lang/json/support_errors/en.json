@@ -32,5 +32,6 @@
     "support_errors.no_doctor": "This complaint is about no doctor.",
     "support_errors.question_waits": "A question waits for its answer already.",
     "support_errors.question_answered": "You have answered this question already.",
-    "support_errors.question_over": "This question is over. No answer is needed any more."
+    "support_errors.question_over": "This question is over. No answer is needed any more.",
+    "support_errors.colleague_does": "This is about you or somebody near you. A colleague does this one."
 }

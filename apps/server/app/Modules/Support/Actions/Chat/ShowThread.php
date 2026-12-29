@@ -13,6 +13,8 @@ use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Models\SupportTask;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\LoginNames;
+use App\Modules\Support\Support\OwnSide;
+use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,18 +23,26 @@ use Illuminate\Support\Facades\DB;
  */
 final class ShowThread
 {
-    public function __construct(private readonly ThreadLines $lines, private readonly AccessLogger $access, private readonly AuditLogger $audit) {}
+    public function __construct(private readonly ThreadLines $lines, private readonly AccessLogger $access, private readonly AuditLogger $audit, private readonly OwnSide $sides) {}
 
-    /** @return array<string, mixed> SupportThreadPage without its addresses */
-    public function handle(string $threadId, ?string $before): array
+    /**
+     * @return array<string, mixed> SupportThreadPage without its addresses
+     *
+     * @throws SupportProblem colleague_does
+     */
+    public function handle(User $staff, string $threadId, ?string $before): array
     {
         $thread = SupportThread::query()->findOrFail($threadId);
+        $isOwnSide = $this->sides->isOpenedForDanger($staff, $thread);
         $writer = $thread->user()->firstOrFail();
         $names = LoginNames::of([$thread->user_id, $thread->assigned_to, $thread->urgent_seen_by, ...$thread->messages()->where('sender_side', 'staff')->distinct()->pluck('sender_user_id')->all()]);
         $task = $thread->kind === 'call_back'
             ? SupportTask::query()->where('kind', 'call_back')->where('source_type', 'support_thread')->where('source_id', $thread->id)->first(['id', 'status', 'tries']) : null;
 
-        return DB::transaction(function () use ($thread, $writer, $names, $task, $before): array {
+        return DB::transaction(function () use ($thread, $writer, $names, $task, $before, $isOwnSide): array {
+            if ($isOwnSide) {
+                $this->audit->audit(OwnSide::DANGER_OPENED, $thread);
+            }
             if ($thread->person_id !== null) {
                 $this->access->log($thread->person_id, $thread, AccessBasis::StaffPermission);
             }
@@ -48,6 +58,7 @@ final class ShowThread
                 'state' => match ($thread->status) {
                     'open' => 'waiting', 'waiting_user' => 'answered', default => 'closed'
                 },
+                'isOwnSide' => $isOwnSide,
                 'isUrgent' => SeeAlarm::stateOf($thread) !== null,
                 ...$this->danger($thread, array_column($lines['lines'], 'id')),
                 'seenBy' => $names[$thread->urgent_seen_by] ?? null,
@@ -81,11 +92,17 @@ final class ShowThread
         return ['urgentAt' => null, 'urgentBefore' => $thread->messages()->where('sent_at', '>', $at)->orderBy('sent_at')->orderBy('id')->value('id')];
     }
 
-    /** The whole number of whoever wrote, to call them; written down with the name of the one who asked. */
-    public function number(string $threadId): ?string
+    /**
+     * The whole number of whoever wrote, to call them; written down with the name of the one who asked.
+     *
+     * @throws SupportProblem colleague_does
+     */
+    public function number(User $staff, string $threadId): ?string
     {
-        return DB::transaction(function () use ($threadId): ?string {
-            $thread = SupportThread::query()->findOrFail($threadId);
+        $thread = SupportThread::query()->findOrFail($threadId);
+        $this->sides->isOpenedForDanger($staff, $thread);
+
+        return DB::transaction(function () use ($thread): ?string {
             $phone = self::phoneOf($thread->user()->firstOrFail());
             if ($phone !== null) {
                 $this->audit->audit('support.number_shown', $thread);
