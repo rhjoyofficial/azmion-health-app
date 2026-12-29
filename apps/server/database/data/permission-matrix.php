@@ -706,25 +706,25 @@ return [
         'scope' => null,
     ],
     [
-        'key' => 'support.complaints.file', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.complaints.file', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'File a complaint',
         'letters' => 'O O - O O O O O O N N N N N N',
         'scope' => 'O: the user\'s own complaints',
     ],
     [
-        'key' => 'support.complaints.handle', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.complaints.handle', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Handle a complaint',
         'letters' => 'N N - N N N S N N A N N S* A N',
         'scope' => 'SUP S: the own shift; ML S*: complaints tagged clinical',
     ],
     [
-        'key' => 'support.chat.use', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.chat.use', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Use support chat, ask for a call-back',
         'letters' => 'O O - O O O O O O N N N N N N',
         'scope' => 'O: the user\'s own chats',
     ],
     [
-        'key' => 'support.chat.answer', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.chat.answer', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Answer support chats',
         'letters' => 'N N - N N N N N N A N N N A N',
         'scope' => null,
@@ -1228,6 +1228,13 @@ return [
         'letters' => 'N N - N N N N N N A N N N A N',
         'scope' => null,
         'reason' => 'plan-WP-15 decision 18: its own key; it never shows the text of a message',
+    ],
+    [
+        'key' => 'support.complaints.answer_own', 'module' => 'M09', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Answer a question of ours about the own work',
+        'letters' => 'N N - N O O N N N N N N N N N',
+        'scope' => 'O: the questions put to this doctor; the complaint behind one is never shown',
+        'reason' => 'plan-WP-15 decisions 29 and 42: the doctor is asked before anything is decided about their work',
     ],
     [
         'key' => 'payments.payout_account.change_own', 'module' => 'M08', 'touches_health_data' => false,

@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Support\Support;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/** The staff logins that work today and hold one of these roles: who gets a notice about a message of a patient (plan-WP-15 decisions 22 to 34). */
+final class StaffWho
+{
+    /** @return list<User> */
+    public static function hold(string ...$roles): array
+    {
+        $ids = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
+                ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->whereIn('r.code', $roles))
+            ->pluck('u.id')->all();
+
+        return array_values(User::query()->whereIn('id', $ids)->orderBy('id')->get()->all());
+    }
+}

@@ -115,6 +115,7 @@
     "permissions.support.templates.edit": "Edit message templates",
     "permissions.support.templates.publish": "Publish a message text, or go back to an older one",
     "permissions.support.message_log.read": "Read the message log",
+    "permissions.support.complaints.answer_own": "Answer a question of ours about the own work",
     "permissions.support.complaints.file": "File a complaint",
     "permissions.support.complaints.handle": "Handle a complaint",
     "permissions.support.chat.use": "Use support chat, ask for a call-back",
