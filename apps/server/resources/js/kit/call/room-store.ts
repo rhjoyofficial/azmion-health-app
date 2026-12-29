@@ -74,6 +74,8 @@ const ASK_AT_THE_GATE_MS = 1_500;
 const COME_BACK_MS = [0, 1500, 3000, 5000];
 /** After so many tries somebody has to press the button: the phone may lie in a tunnel for an hour. */
 const COME_BACK_TRIES = 30;
+/** So long a new place waits for the answer to the "Leave" before it. */
+const LEAVE_WAIT_MS = 5000;
 
 const NOTHING_OPEN: Mine = {
     isOpening: false,
@@ -111,6 +113,7 @@ export class CallRoomStore {
     private camerasOpening = 0;
     private enterTurn = 0;
     private comeBackTimer = 0;
+    private leaving: Promise<unknown> = Promise.resolve();
     private asked = 0;
     private answered = 0;
     private isOpen = false;
@@ -499,7 +502,8 @@ export class CallRoomStore {
         window.clearTimeout(this.comeBackTimer);
         this.goOutside(null);
         this.closeDevices();
-        await requestJson(this.page.urls.leave);
+        this.leaving = requestJson(this.page.urls.leave);
+        await this.leaving;
         await this.ask();
     };
 
@@ -517,6 +521,15 @@ export class CallRoomStore {
         const isBack = this.view.phase === 'coming_back';
         this.set({ phase: isBack ? 'coming_back' : 'entering' });
         await this.closeLine();
+        // The place keeps its name, so a "Leave" that arrives late would throw out the one who has just come back.
+        await Promise.race([
+            this.leaving,
+            new Promise((done) => window.setTimeout(done, LEAVE_WAIT_MS)),
+        ]);
+
+        if (!this.wantsIn || !this.isOpen || turn !== this.enterTurn) {
+            return;
+        }
         const [answer, file] = await Promise.all([
             requestJson<CallPlace>(this.page.urls.token, {
                 body: takeOver || isBack ? { take_over: true } : {},
