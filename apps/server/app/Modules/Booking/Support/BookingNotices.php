@@ -10,6 +10,7 @@ use App\Core\Notify\Models\Notification;
 use App\Core\Notify\NoticeRules;
 use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Notifier;
+use App\Core\Notify\NotifyChannel;
 use App\Core\Time\Clock;
 use App\Core\Time\DateFormat;
 use App\Core\Time\DhakaTime;
@@ -49,6 +50,34 @@ final class BookingNotices
     /** To the office: a patient has to be called. */
     public const string FOR_OFFICE_DOCTOR_OUT = 'booking.office_doctor_out';
 
+    // The line of "a doctor now": in the app only, the patient is looking at the page.
+    public const string QUEUE_IN_LINE = 'booking.queue_in_line';
+
+    public const string QUEUE_PAID_TOO_LATE = 'booking.queue_paid_too_late';
+
+    public const string QUEUE_DOCTOR_FOUND = 'booking.queue_doctor_found';
+
+    public const string QUEUE_NOBODY = 'booking.queue_nobody';
+
+    public const string QUEUE_BACK_IN_LINE = 'booking.queue_back_in_line';
+
+    public const string QUEUE_ENDED = 'booking.queue_ended';
+
+    public const string NO_SHOW_PATIENT = 'booking.no_show_patient';
+
+    public const string NO_SHOW_DOCTOR = 'booking.no_show_doctor';
+
+    /** To the supervisor of the shift and the office, see alarm(). */
+    public const string STAFF_NOBODY_THERE = 'staff.queue_nobody_there';
+
+    public const string STAFF_NOBODY_LEFT = 'staff.queue_nobody_left';
+
+    public const string STAFF_URGENT_NOBODY_LEFT = 'staff.queue_urgent_nobody_left';
+
+    public const string STAFF_SILENT_DOCTOR = 'staff.queue_silent_doctor';
+
+    public const string STAFF_DOCTOR_NO_SHOWS = 'staff.doctor_no_shows';
+
     public function __construct(
         private readonly Notifier $notifier,
         private readonly PersonSide $side,
@@ -83,11 +112,31 @@ final class BookingNotices
     /** To the staff who may read the list of bookings and cancel one. */
     public function office(Booking $booking, string $key): void
     {
-        $this->tell(self::users(DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
+        $this->tell(self::users(self::officeLogins()), $booking, $key, null, fn (): bool => false);
+    }
+
+    /**
+     * To the office and to these logins (the supervisors of the shift), in the app: something of the line needs a person. No name is in it.
+     *
+     * @param  list<string>  $alsoTo  user ids
+     * @param  string  $once  what makes this alarm another one than the last; the login is added here
+     * @param  array<string, int>  $values
+     */
+    public function alarm(string $key, array $alsoTo, NotificationLink $link, string $once, array $values = []): void
+    {
+        foreach (self::users([...self::officeLogins(), ...$alsoTo]) as $user) {
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, $key, $values, $link, channels: [NotifyChannel::InApp], once: "{$key}:{$once}:{$user->id}"));
+        }
+    }
+
+    /** @return list<string> the staff who may read the list of bookings and cancel one */
+    private static function officeLogins(): array
+    {
+        return array_map(strval(...), DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')
                 ->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', BookingPermissions::CHANGE))
-            ->orderBy('u.id')->pluck('u.id')->all()), $booking, $key, null, fn (): bool => false);
+            ->orderBy('u.id')->pluck('u.id')->all());
     }
 
     /**
@@ -137,6 +186,8 @@ final class BookingNotices
         $times = match ($key) {
             self::MOVED, self::FOR_DOCTOR_MOVED => (string) DB::table('booking_moves')->where('booking_id', $booking->id)->count(),
             self::DOCTOR_CANNOT_COME, self::FOR_OFFICE_DOCTOR_OUT => (string) $booking->doctor_out_since?->format('U.u'),
+            // Found, gone and found again is news each time: every step of the booking has a row.
+            self::QUEUE_IN_LINE, self::QUEUE_DOCTOR_FOUND, self::QUEUE_BACK_IN_LINE => (string) DB::table('booking_status_history')->where('booking_id', $booking->id)->count(),
             default => '',
         };
 

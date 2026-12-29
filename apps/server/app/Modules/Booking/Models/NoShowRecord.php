@@ -34,6 +34,7 @@ final class NoShowRecord extends Model
             'detected_at' => 'immutable_datetime',
             'rule_snapshot' => 'array',
             'fee_taka' => 'integer',
+            'overridden_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

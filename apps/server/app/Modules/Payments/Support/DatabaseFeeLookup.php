@@ -22,6 +22,17 @@ final class DatabaseFeeLookup implements FeeLookup
 
     public function for(string $doctorId, string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote
     {
+        return $this->read($doctorId, $specialityId, $bookingKind, $mode, $at);
+    }
+
+    public function forSpeciality(string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote
+    {
+        return $this->read(null, $specialityId, $bookingKind, $mode, $at);
+    }
+
+    /** Without a doctor the statement compares with NULL and finds only the prices of the speciality. */
+    private function read(?string $doctorId, string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote
+    {
         $key = new FeeKey($specialityId, $bookingKind, $mode, $doctorId);
         $moment = FeeRows::text($at);
         $row = DB::selectOne(<<<'SQL'

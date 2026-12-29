@@ -19,6 +19,7 @@ use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
+use App\Modules\Booking\Jobs\TickInstantQueueJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -115,6 +116,8 @@ Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')-
 
 // Bookings (plan-WP-12 decision 23): a time that was held and not paid goes back on sale.
 Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping();
+// Decision 38, "a doctor now": the line is looked at every five seconds. The job is unique, so a slow look is not joined by a second.
+Schedule::job(new TickInstantQueueJob)->everyFiveSeconds();
 // Decision 31: a doctor who cannot come, or who can after all, and the bookings nobody answered for.
 Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
 // Decision 48: the forms and recordings of people whose years of the health record are over.

@@ -14,6 +14,7 @@ use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
+use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
@@ -23,6 +24,7 @@ use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Booking\Support\BookingStillSays;
 use App\Modules\Booking\Support\BookingStillShown;
 use App\Modules\Doctors\Events\DoctorScheduleClashFound;
+use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\RefundDoor;
@@ -61,6 +63,7 @@ final class BookingServiceProvider extends ServiceProvider
         Gate::policy(Booking::class, BookingPolicy::class);
         Event::listen(RequestHandled::class, HelpWithARefusal::class);
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
+        Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
 
         if ($this->app->routesAreCached()) {
             return;

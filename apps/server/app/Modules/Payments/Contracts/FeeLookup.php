@@ -18,4 +18,13 @@ interface FeeLookup
      * @param  string  $mode  `video` or `audio`
      */
     public function for(string $doctorId, string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote;
+
+    /**
+     * The price of the speciality alone, for a consult that is paid before its doctor is known ("a doctor now", plan-WP-12 decision
+     * 37). A price that belongs to one doctor is never answered here.
+     *
+     * @param  string  $bookingKind  a value of `fee_schedules.booking_kind`
+     * @param  string  $mode  `video` or `audio`
+     */
+    public function forSpeciality(string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote;
 }

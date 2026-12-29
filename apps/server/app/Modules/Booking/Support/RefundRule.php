@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Support;
 
+use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Models\QueueEntry;
 use Carbon\CarbonImmutable;
 use LogicException;
 
@@ -42,5 +44,21 @@ final class RefundRule
         }
 
         return new RefundShare($share, RefundReason::PatientCancel);
+    }
+
+    /**
+     * An instant patient leaves the line. While no doctor said yes: the share for that. After a yes: the smaller one, except when the
+     * doctor's minutes are over and nobody knows of a doctor in the call. Then the patient waited for nobody and gets everything.
+     */
+    public static function leavesQueue(Booking $booking, ?QueueEntry $entry, CarbonImmutable $now, Presence $presence): RefundShare
+    {
+        $rules = RuleSnapshot::of($booking);
+        $doctorMayBeMissing = in_array($presence, [Presence::Unknown, Presence::DoctorMissing], true);
+
+        return new RefundShare(match (true) {
+            $entry?->assigned_at === null => $rules->queueLeaveBp,
+            $doctorMayBeMissing && $now->greaterThanOrEqualTo($entry->assigned_at->addMinutes($rules->doctorGraceMinutes)) => RefundShare::ALL,
+            default => $rules->queueLeaveAfterDoctorBp,
+        }, RefundReason::QueueLeft);
     }
 }

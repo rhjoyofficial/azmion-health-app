@@ -7,9 +7,11 @@ namespace App\Modules\Booking\Support;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Support\BookablePerson;
+use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Payments\Contracts\BookingDebt;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\RefundDoor;
@@ -107,8 +109,13 @@ final class BookingMoney implements BookingDebts, RefundDoor
      */
     private function ruleBp(Booking $booking): ?int
     {
-        if ($booking->refund_reason !== RefundReason::OfficeCancel->value || $booking->cancelled_at === null || $booking->scheduled_start === null) {
+        if ($booking->refund_reason !== RefundReason::OfficeCancel->value || $booking->cancelled_at === null) {
             return $booking->refund_bp;
+        }
+        if ($booking->scheduled_start === null) {
+            $entry = QueueEntry::query()->where('booking_id', $booking->id)->first();
+
+            return min($booking->refund_bp ?? 0, RefundRule::leavesQueue($booking, $entry, $booking->cancelled_at, Presence::Unknown)->bp);
         }
 
         return min($booking->refund_bp ?? 0, RefundRule::patientCancels($booking, $booking->moves()->get(), $booking->cancelled_at, $booking->doctor_out_since !== null)->bp);
