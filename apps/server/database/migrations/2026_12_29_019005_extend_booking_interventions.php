@@ -63,6 +63,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Who acted, the tap and the times stand nowhere else, and with rows in the table up() could never run again.
+        $ids = DB::table('booking_interventions')->orderBy('id')->pluck('id')->all();
+        if ($ids !== []) {
+            throw new RuntimeException('2026_12_29_019005 cannot go back: it would forget who acted in '.count($ids).' row(s) of booking_interventions: '.implode(', ', $ids));
+        }
+
         $this->guard('', '', '');
         DB::unprepared(<<<'SQL'
             DROP INDEX slots_open_at_index, booking_interventions_doctor_created_index;
