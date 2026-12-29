@@ -9,6 +9,8 @@ import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import Question from '@/pages/console/questions/one';
+import { AdminDesk } from './desk-frame-admin';
+import { ConsoleDesk } from './desk-frame-console';
 import { DeskComplaints } from './desk-list';
 import { DeskComplaint } from './desk-one';
 import { OwnComplaintList } from './own-list';
@@ -59,19 +61,19 @@ const pages: [string, () => void, ReactElement][] = [
         'the desk',
         () => setAdminPage('/admin/complaints'),
         <DeskComplaints
-            frame="admin"
+            Frame={AdminDesk}
             page={caseList({ urgent: [caseRow({ isUrgent: true })] })}
         />,
     ],
     [
         'a case',
         () => setAdminPage(CASE_URL),
-        <DeskComplaint frame="admin" page={caseOne({ urgentAt: AT })} />,
+        <DeskComplaint Frame={AdminDesk} page={caseOne({ urgentAt: AT })} />,
     ],
     [
         'a case of a supervisor',
         () => asOwn('/console/shift-complaints/c-1'),
-        <DeskComplaint frame="console" page={caseOne()} />,
+        <DeskComplaint Frame={ConsoleDesk} page={caseOne()} />,
     ],
     [
         'a question',
@@ -182,7 +184,7 @@ describe('the desk', () => {
     beforeEach(() => setAdminPage(CASE_URL));
 
     it('gives no link to a case that this reader may not open', () => {
-        renderKit(<DeskComplaints frame="admin" page={caseList()} />);
+        renderKit(<DeskComplaints Frame={AdminDesk} page={caseList()} />);
         const table = within(screen.getByRole('table'));
         expect(
             table.getByRole('link', { name: 'CMP-2027-000001' }),
@@ -195,7 +197,7 @@ describe('the desk', () => {
     it('sends an answer with the danger word it showed, and asks when the doctor was not heard', async () => {
         const user = userEvent.setup();
         renderKit(
-            <DeskComplaint frame="admin" page={caseOne({ urgentAt: AT })} />,
+            <DeskComplaint Frame={AdminDesk} page={caseOne({ urgentAt: AT })} />,
         );
         await user.click(
             screen.getByRole('radio', { name: 'Our answer, the work ends' }),
@@ -219,7 +221,7 @@ describe('the desk', () => {
 
     it('asks before a change that can take the case away', async () => {
         const user = userEvent.setup();
-        renderKit(<DeskComplaint frame="admin" page={caseOne()} />);
+        renderKit(<DeskComplaint Frame={AdminDesk} page={caseOne()} />);
         await user.click(button('It is about a treatment'));
         expect(post).not.toHaveBeenCalled();
 
@@ -238,7 +240,7 @@ describe('the desk', () => {
     it('has no field for whoever does not handle it', () => {
         renderKit(
             <DeskComplaint
-                frame="admin"
+                Frame={AdminDesk}
                 page={caseOne({
                     isMine: false,
                     may: {
@@ -256,7 +258,7 @@ describe('the desk', () => {
     });
 
     it('names each change once', () => {
-        renderKit(<DeskComplaint frame="admin" page={caseOne()} />);
+        renderKit(<DeskComplaint Frame={AdminDesk} page={caseOne()} />);
         expect(
             screen.getByText('Changed: who handles it, visit'),
         ).toBeVisible();
@@ -278,7 +280,7 @@ describe('the desk', () => {
         };
         const { rerender } = renderKit(
             <DeskComplaint
-                frame="admin"
+                Frame={AdminDesk}
                 page={caseOne(without, { visitFound: false })}
             />,
         );
@@ -286,7 +288,7 @@ describe('the desk', () => {
 
         rerender(
             <DeskComplaint
-                frame="admin"
+                Frame={AdminDesk}
                 page={caseOne(without, {
                     visitFound: {
                         id: 'b-1',
