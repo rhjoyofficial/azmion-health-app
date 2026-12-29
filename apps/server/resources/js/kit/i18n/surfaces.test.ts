@@ -35,11 +35,13 @@ const IMPORT =
 const WORD = new RegExp(`['"\`](${namespaces.join('|')})\\.[a-z0-9_$]`, 'g');
 // The key of a permission in a menu looks like a word (`vault.records.read`) and is none. An item of the staff has a list of them.
 const PERMISSION = /\bpermission: '[^']+'|\bpermissions: \[[^\]]*\]/g;
+// The name of a live line looks like a word too: useEcho(`doctors.${doctorId}`, ...).
+const CHANNEL = /\buseEcho\(\s*(['"`])[^'"`]*\1/g;
 const wordsIn = (text: string) => [
     ...new Set(
-        [...text.replace(PERMISSION, '').matchAll(WORD)].map(
-            (match) => match[1]!,
-        ),
+        [
+            ...text.replace(PERMISSION, '').replace(CHANNEL, '').matchAll(WORD),
+        ].map((match) => match[1]!),
     ),
 ];
 
