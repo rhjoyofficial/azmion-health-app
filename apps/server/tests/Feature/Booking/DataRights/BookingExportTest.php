@@ -249,8 +249,9 @@ it('tells what was done when the doctor could not come, and never why (plan-WP-1
     $login = DoctorOutFixtures::login($this->doctor);
     DoctorOutFixtures::works($this->doctor);
     $passed = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-18 09:00');
-    DoctorOutFixtures::pass($login, $passed, DoctorOutFixtures::colleague($this->doctor, 500, '2027-01-18 09:00'), 500, at: '2027-01-18 09:00');
+    // Both before the first leave: a leave asks the plan again, and the plan makes this time itself.
     $gone = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-19 09:00');
+    DoctorOutFixtures::pass($login, $passed, DoctorOutFixtures::colleague($this->doctor, 500, '2027-01-18 09:00'), 500, at: '2027-01-18 09:00');
     DoctorOutFixtures::cancel($login, $gone);
     $reason = (string) BookingIntervention::query()->firstOrFail()->reason;
 
