@@ -3,13 +3,16 @@
 declare(strict_types=1);
 
 use App\Core\Time\TestClock;
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\DoctorOut\AnswerPass;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\DoctorPortal\Support\Intervention;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DoctorOutFixtures;
@@ -26,7 +29,10 @@ beforeEach(function (): void {
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     Queue::fake();
     PassMoneyStandIn::bind();
+    $this->marker = (string) Str::uuid7();
     $this->pair = new RacePair;
+    // Who may act for a doctor is a right, and both connections ask for it.
+    $this->pair->committed(fn () => DB::table('permissions')->doesntExist() ? (new PermissionCatalogueSeeder)->run() : null);
     [$this->user, $this->personId, $this->doctor, $this->login, $this->old, $this->booking, $this->same, $this->dear] = $this->pair->committed(function (): array {
         BookingFixtures::shop();
         [$user, $person] = BookingFixtures::patient();
@@ -53,6 +59,11 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    // The grants have no id of their own, so RacePair does not find them.
+    $this->pair->on(fn () => DB::transaction(function (): void {
+        DB::statement('SET LOCAL session_replication_role = replica');
+        DB::delete('DELETE FROM role_permissions WHERE permission_id >= ?::uuid', [$this->marker]);
+    }));
     $this->pair->down();
 });
 
@@ -169,6 +180,11 @@ it('the doctor cancels at the moment of the yes', function (string $level, bool 
 })->with(RacePair::LEVELS)->with(['the yes first' => [true], 'the cancel first' => [false]]);
 
 it('the call begins at the moment the doctor cancels: the call stands', function (string $level): void {
+    $this->pair->committed(function (): void {
+        $consult = DB::table('consults')->where('booking_id', $this->booking->id);
+        $yes = ConsentRecord::factory()->create(['person_id' => $this->personId, 'context' => 'consult', 'consult_id' => $consult->value('id')]);
+        $consult->update(['consent_record_id' => $yes->id]);
+    });
     $answer = $this->pair->raceThenAgain($level,
         fn (): int => DB::update("UPDATE consults SET status = 'in_progress', started_at = ? WHERE booking_id = ?", ['2027-01-15 06:00:00+00', $this->booking->id]),
         fn (): string => DoctorOutFixtures::cancel($this->login, $this->booking, null, $this->version)->action,
