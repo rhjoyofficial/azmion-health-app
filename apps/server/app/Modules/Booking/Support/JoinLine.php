@@ -6,8 +6,6 @@ namespace App\Modules\Booking\Support;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Booking\Enums\BookingKind;
-use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Events\QueueMoved;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
@@ -22,6 +20,7 @@ final class JoinLine
 {
     public function __construct(
         private readonly DutySeats $seats,
+        private readonly RunningInstant $running,
         private readonly WaitEstimate $wait,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
@@ -31,8 +30,7 @@ final class JoinLine
     public function isPossible(Booking $booking): bool
     {
         return $this->seats->runningShifts(ShiftKind::InstantGp) !== []
-            && ! Booking::query()->where('person_id', $booking->person_id)->where('kind', BookingKind::Instant->value)->whereKeyNot($booking->id)
-                ->whereIn('status', [BookingStatus::PendingPayment->value, BookingStatus::InQueue->value, BookingStatus::Assigned->value, BookingStatus::InCall->value])->exists();
+            && in_array($this->running->of($booking->person_id)?->id, [null, $booking->id], true);
     }
 
     /** The priority comes from the check that is stored on the booking, never from the browser. */
