@@ -108,6 +108,26 @@ it('two offers of one person at one moment do not pass the highest sum a person 
         ->and($this->pair->on(static fn (): int => (int) PatientDue::query()->sum('owed_taka')))->toBe(200);
 })->with(RacePair::LEVELS);
 
+it('two caregivers answer two offers of one person at one moment: only the row of the person keeps the highest sum', function (string $level): void {
+    // Different logins, doctors, slots and bookings. The limit is just enough for one of the two.
+    [$other, $karim, $salma] = $this->pair->committed(function (): array {
+        Pay::set('dues.max_open_taka', 200);
+        $person = Person::query()->findOrFail($this->personId);
+
+        return [Pay::booked($this->user, $this->personId, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-18 09:00')),
+            BookingFixtures::caregiver($person, ['payments']), BookingFixtures::caregiver($person, ['payments'])];
+    });
+    ($this->buy)($other);
+    [$one, $two] = [($this->pass)(700), ($this->pass)(700, $other)];
+
+    $answer = $this->pair->raceThenAgain($level, fn (): ?string => $this->passes->yesAndOwe($one, $karim), fn (): ?string => $this->passes->yesAndOwe($two, $salma));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'due_not_allowed'])
+        ->and($this->pair->on(static fn (): array => PatientDue::query()->get(['payer_user_id', 'owed_taka'])->map->getAttributes()->all()))->toBe([['payer_user_id' => $karim->id, 'owed_taka' => 200]])
+        // The no took everything back with it: the booking has not moved.
+        ->and($this->pair->on(static fn (): array => [$other->refresh()->fee_taka, app(PassStandIn::class)->settlement($two)]))->toBe([500, null]);
+})->with(RacePair::LEVELS);
+
 it('one offer is answered twice at one moment: it is settled once', function (string $level): void {
     $passId = ($this->pass)(700);
     $answer = $this->pair->raceThenAgain($level, ($this->yes)($passId), ($this->yes)($passId));
