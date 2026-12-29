@@ -137,6 +137,8 @@ it('says in words why somebody cannot come in, and takes the word of the browser
 it('takes somebody out at once who leaves, and lets them in again', function (): void {
     $this->scene->talking(30);
     ($this->asPatient)();
+    // Only the device that has the place can leave it, so the place is taken from this one.
+    ($this->write)('POST', "{$this->side}/token", ['take_over' => true])->assertOk();
     ($this->write)('POST', "{$this->side}/leave")->assertNoContent();
     $state = ($this->write)('GET', "{$this->side}/state")->json();
     expect($state['me']['takenOut'])->toBe('left')->and($state['people'])->toHaveCount(1)

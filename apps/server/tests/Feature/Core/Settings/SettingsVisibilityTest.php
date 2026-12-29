@@ -120,8 +120,8 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
 
     expect(VISIBILITY_ML_KEYS)->toHaveCount(28)
         ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(28)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(59)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(59)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(60)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(60)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
         ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')
@@ -169,7 +169,7 @@ it('answers every definition for every sample login exactly as the hand-written 
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
         'ML' => ['value' => 28, 'edit' => 28, 'history' => 26, 'listed' => 28],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 59, 'edit' => 0, 'history' => 0, 'listed' => 59],
+        'FIN' => ['value' => 60, 'edit' => 0, 'history' => 0, 'listed' => 60],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };
