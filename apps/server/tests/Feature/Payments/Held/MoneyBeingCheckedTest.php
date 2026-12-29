@@ -45,8 +45,8 @@ beforeEach(function (): void {
         app()->forgetScopedInstances();
         PeopleFixtures::web($viewer ?? $this->user);
         [$is, $props] = PeopleFixtures::page($this->base.$path);
-        $contract = str_starts_with($component, 'patient/payments/') ? PaymentPagesContract::class : BookingPagesContract::class;
-        expect($is)->toBe($component)->and($contract::mismatches($component, $props))->toBe([]);
+        expect($is)->toBe($component)
+            ->and($component === 'patient/payments/pay' ? PaymentPagesContract::mismatches($component, $props) : BookingPagesContract::mismatchesFor($component, $props))->toBe([]);
 
         return $props;
     };

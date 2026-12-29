@@ -30,7 +30,7 @@ beforeEach(function (): void {
         app()->forgetScopedInstances();
         PeopleFixtures::web($viewer);
         [$component, $props] = PeopleFixtures::page("/app/people/{$this->person->id}/bookings/{$this->booking->id}");
-        expect(BookingPagesContract::mismatches($component, $props))->toBe([]);
+        expect(BookingPagesContract::mismatchesFor($component, $props))->toBe([]);
 
         return ($props['own'] ?? $props)['cancel']['paidBy'];
     };
