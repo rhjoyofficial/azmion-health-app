@@ -208,6 +208,10 @@ describe('the indexes and the way back', function (): void {
             [(string) Str::uuid7()]))->toContain('doctor_earnings_no_day_index');
     });
 
+    it('finds money that went back by the number of the bank', function (string $table): void {
+        expect(IndexPlan::of("SELECT id FROM {$table} WHERE gateway_refund_ref = ANY(?)", ['{A1,B2}']))->toContain("{$table}_gateway_refund_ref_index");
+    })->with(['refunds', 'wallet_payouts']);
+
     it('goes down and up again with rows of every state', function (): void {
         PayoutItem::factory()->create();
         SettlementRow::factory()->create(['amount_taka' => -500]);
