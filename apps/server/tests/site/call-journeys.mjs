@@ -53,7 +53,9 @@ async function person(who, viewport, name = who) {
         baseURL: origin,
     });
     context.setDefaultTimeout(30_000);
-    await context.addCookies([{ ...scene[who].cookie, url: origin }]);
+    await context.addCookies([
+        { ...(scene[name] ?? scene[who]).cookie, url: origin },
+    ]);
     await context.addInitScript((port) => {
         const narrowed = (text) =>
             text.includes('candidate')
