@@ -20,6 +20,7 @@ use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallPlace;
+use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\SlotDesk;
 use Illuminate\Support\Facades\DB;
@@ -145,6 +146,9 @@ final class CallScene
             $slots = app(SlotDesk::class);
             $old = (string) $this->bookingRow()->slot_id;
             $new = BookingFixtures::slot($next->id, self::AT);
+            BookingIntervention::factory()->pass(BookingFixtures::FEE, BookingFixtures::FEE)->create([
+                'booking_id' => $this->bookingId, 'new_doctor_id' => $next->id, 'created_at' => $this->clock->now(), 'updated_at' => $this->clock->now(),
+            ]);
             DB::table('bookings')->where('id', $this->bookingId)->update(['status' => 'rescheduled']);
             $slots->free($old);
             DB::table('slots')->where('id', $new)->update(['status' => 'held', 'hold_expires_at' => CalendarFixtures::at(self::AT)]);
