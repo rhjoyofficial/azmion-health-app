@@ -155,6 +155,8 @@ const CATALOGUE_NOT_SENSITIVE = [
 const CATALOGUE_RANGE_CHANGES = [
     // plan-WP-09 decision 52 d (lead decision of 18 Dec 2026): every refusal stays inside the re-encoder's 256 MiB.
     'uploads.max_original_mb' => [1, 100],
+    // plan-WP-16 decision 5: shorter than the call server remembers who was taken out (TokenLifeTest).
+    'calls.token_minutes' => [2, 20],
 ];
 
 /** Defaults that differ from spec/08 on purpose (plan-WP-05 decision 17, R5, R6). */
