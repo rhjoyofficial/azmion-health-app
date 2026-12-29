@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Actions\Checkout\SettlePayment;
 use App\Modules\Payments\Contracts\BankState;
 use App\Modules\Payments\Contracts\BankTry;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +60,12 @@ it('stands beside "Money" on every page of the office until somebody has decided
         ->and(($this->page)("/admin/money/payments/{$payment->id}")['held']['refuseUrl'])->not->toBeNull();
 
     app()->forgetScopedInstances();
-    app(DecideHeldPayment::class)->refuse($this->ann, $payment->id, 'We asked the bank about it.');
+    if (! app(DecideHeldPayment::class)->refuse($this->ann, $payment->id, 'We asked the bank about it.')) {
+        // Dollars go back by hand in the panel of the bank, so a second person agrees. Until then it waits.
+        expect(($this->page)('/admin')['menuCounts'])->toBe(['money' => 1]);
+        app()->forgetScopedInstances();
+        app(DecideApproval::class)->handle(OfficeFixtures::office(['FIN'], 'Ben Office'), MoneyApproval::query()->sole()->id, true);
+    }
     expect($payment->refresh()->status)->not->toBe('on_hold')->and(($this->page)('/admin'))->not->toHaveKey('menuCounts');
 })->with(['one taka less' => [49900, 'BDT', false], 'dollars' => [50000, 'USD', false], 'risky' => [50000, 'BDT', true]]);
 
