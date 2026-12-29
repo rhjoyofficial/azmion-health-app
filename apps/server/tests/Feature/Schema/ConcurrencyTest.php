@@ -825,9 +825,10 @@ describe('WP-05', function (): void {
                 'tasks' => [$task(), $task()], 'doctors' => [(string) Doctor::factory()->create()->id, (string) Doctor::factory()->create()->id]];
         });
         $pass = fn (int $i): string => sprintf("INSERT INTO booking_interventions (booking_id, doctor_id, action, reason, new_doctor_id,
-            old_fee_taka, new_fee_taka, fee_difference_taka, patient_decision, decision_due_at, support_task_id)
-            VALUES (%s, %s, 'pass', 'Doctor is unwell today', %s, 500, 700, 200, 'pending', now() + interval '30 minutes', %s)",
-            $this->a->quote($ids['booking']), $this->a->quote($ids['doctor']), $this->a->quote($ids['doctors'][$i]), $this->a->quote($ids['tasks'][$i]));
+            old_fee_taka, new_fee_taka, fee_difference_taka, patient_decision, decision_due_at, support_task_id, acted_by_user_id, once_key, old_start, new_start)
+            SELECT %s, d.id, 'pass', 'Doctor is unwell today', %s, 500, 700, 200, 'pending', now() + interval '30 minutes', %s, d.user_id, uuidv7()::text,
+                   '2031-01-01 09:00+00', '2031-01-01 09:00+00' FROM doctors d WHERE d.id = %s",
+            $this->a->quote($ids['booking']), $this->a->quote($ids['doctors'][$i]), $this->a->quote($ids['tasks'][$i]), $this->a->quote($ids['doctor']));
 
         $race = raceTwoWriters($this->a, $pass(0), $pass(1), $isolation);
 

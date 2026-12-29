@@ -102,6 +102,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'refund_bp' => 'WP-12 29', 'refund_reason' => 'WP-12 29', 'refund_decided_at' => 'WP-12 29', 'refund_settled_at' => 'WP-12 29',
         'refund_to' => 'WP-12 29',
     ],
+    // plan-WP-19: who acted, the key of the tap, the time before and after; "fits me" on a time the doctor chose.
+    'booking_interventions' => ['acted_by_user_id' => 'WP-19 14', 'once_key' => 'WP-19 12', 'old_start' => 'WP-19 12', 'new_start' => 'WP-19 12'],
     'schedule_exceptions' => ['created_by' => 'WP-11 32', 'slot_minutes' => 'WP-11 32', 'modes' => 'WP-11 32', 'speciality_id' => 'WP-11 32'],
     'slots' => ['release_to' => 'WP-11 34', 'speciality_id' => 'WP-11 34'],
     'duty_shifts' => [
