@@ -78,7 +78,7 @@ describe('what the page of the offer says', function (): void {
         $passId = ($this->pass)(700);
         Pay::wallet($this->user->id, 120);
         $offer = fn (): array => app(PassMoney::class)->offer($passId, $this->user);
-        expect($offer())->toBe(['old_taka' => 500, 'new_taka' => 700, 'difference_taka' => 200, 'wallet_taka' => 120, 'due_taka' => 80, 'due_allowed' => true]);
+        expect($offer())->toBe(['old_taka' => 500, 'new_taka' => 700, 'difference_taka' => 200, 'wallet_taka' => 120, 'due_taka' => 80, 'due_allowed' => true, 'why_not' => null]);
 
         Pay::set('dues.max_open_taka', 79);
         expect($offer()['due_allowed'])->toBeFalse();
@@ -307,7 +307,8 @@ it('refuses a pass after the share of the doctor was released, both ways', funct
         'released_entry_id' => app(Postings::class)->earningsReleased(DoctorEarning::query()->sole()->id, $this->first, 400)]);
     $before = Pay::balances();
 
-    expect(Pay::problem(fn () => ($this->yesAndOwe)($passes[0]))->problem)->toBe('share_released')
+    expect(app(PassMoney::class)->offer($passes[0], $this->user)['why_not'])->toBe('share_released')
+        ->and(Pay::problem(fn () => ($this->yesAndOwe)($passes[0]))->problem)->toBe('share_released')
         ->and(Pay::problem(fn () => ($this->payNow)($passes[0], 200))->problem)->toBe('nothing_to_pay')
         ->and(Pay::problem(fn () => ($this->handOver)(($this->pass)(300)))->problem)->toBe('share_released')
         ->and(Pay::balances())->toBe($before)->and(($this->fee)())->toBe(500);
@@ -360,8 +361,13 @@ it('takes no money for a consult with a price of which no doctor has a share', f
     Pay::paid($this->user, $this->booking->id);
     $before = Pay::balances();
 
-    expect(($this->shares)())->toBe([])->and(Pay::problem(fn () => ($this->payNow)(($this->pass)(700), 200))->problem)->toBe('nothing_to_pay')
-        ->and(Pay::balances())->toBe($before);
+    $dearer = ($this->pass)(700);
+    expect(($this->shares)())->toBe([])->and(app(PassMoney::class)->offer($dearer, $this->user)['why_not'])->toBe('by_the_hour')
+        ->and(Pay::problem(fn () => ($this->payNow)($dearer, 200))->problem)->toBe('nothing_to_pay');
+    foreach ([fn () => ($this->yesAndOwe)($dearer), fn () => ($this->handOver)(($this->pass)(300)), fn () => ($this->handOver)(($this->pass)(500))] as $gives) {
+        expect(Pay::problem($gives))->problem->toBe('by_the_hour')->status->toBe(409)->and(($this->fee)())->toBe(500);
+    }
+    expect(Pay::balances())->toBe($before)->and(($this->shares)())->toBe([]);
 });
 
 it('keeps the service charge of a booking that was sold with one', function (int $newTaka, array $books): void {
@@ -440,4 +446,4 @@ it('has words for each no', function (string $problem): void {
         app()->setLocale($locale);
         expect((new PaymentProblem($problem))->words())->not->toContain('payment_errors');
     }
-})->with(['due_not_allowed', 'share_released', 'due_in_basket']);
+})->with(['due_not_allowed', 'share_released', 'by_the_hour', 'due_in_basket']);
