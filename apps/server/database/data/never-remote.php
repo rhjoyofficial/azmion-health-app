@@ -15,6 +15,16 @@ declare(strict_types=1);
  * Which of these really fall under the ban of BMDC is for the medical lead and the lawyer. Until they decide, the groups
  * "narcotic_or_psychotropic" and "chemical" are blocked and the group "under_a_condition" is not.
  *
+ * PRINTING MISTAKES OF THE LAW ("alfentanyl", "naltraxone", "peperidine") stand here as printed AND as the substance is really called,
+ * because a doctor writes the right name. Where it is not sure which substance a mistake means ("etrophine", "hydromorphine",
+ * "asscetrophine", "etyptamine", "psilotsin", "narcodeine"), the likely one is blocked too; the pairs are in the plan, for the medical lead.
+ * Behind the usual spelling stand the other international names of the same substance (British, American), each compared in PubChem on
+ * 29 December 2026: same compound, or for "oxybate" its sodium salt. The spellings "levoamphetamine" and "benzphetamine" are not
+ * confirmed by that comparison; they can only block more.
+ *
+ * A second reader has read the pictures without this file: tests/Fixtures/prescriptions/names-of-the-law.csv, compared by
+ * NamesOfTheLawTest.
+ *
  * A brand or a second name that the law prints ("Demeral", "Meperdine", "Narcotine") is a content of its own here: this file says
  * what the law forbids, not which substance equals which.
  */
@@ -28,7 +38,17 @@ return [
             'class' => 'ka', 'item' => 1, 'group' => 'narcotic_or_psychotropic',
             'names' => [
                 'opium poppy' => [],
-                'coca leaf' => [],
+            ],
+        ],
+        [
+            'class' => 'ka', 'item' => 2, 'group' => 'narcotic_or_psychotropic',
+            'names' => [
+                'coca leaf' => ['coca plant', 'coca bush', 'coca'],
+            ],
+        ],
+        [
+            'class' => 'ka', 'item' => 3, 'group' => 'narcotic_or_psychotropic',
+            'names' => [
                 'opium' => [],
             ],
         ],
@@ -56,9 +76,9 @@ return [
                 'cocaine' => [],
                 'chlorocodide' => ['clorocodide'],
                 'etorphine' => ['etrophine'],
-                'heroin' => [],
+                'heroin' => ['diamorphine', 'diacetylmorphine'],
                 'acetyldihydrocodeine' => ['acetyl dihydrocodeine'],
-                'hydrocodone' => [],
+                'hydrocodone' => ['dihydrocodeinone'],
                 'di-hydrocodone' => ['dihydrocodone'],
                 'codeine' => ['codeine phosphate', 'codeine sulfate', 'codeine sulphate'],
                 'hydromorphine' => [],
@@ -92,9 +112,9 @@ return [
                 'methamphetamine' => ['metamphetamine', 'metamfetamine', 'methyl amphetamine'],
                 'methamphetamine racemate' => ['metamphetamine racemate', 'metamfetamine racemate'],
                 'brolamfetamine' => ['brolamphetamine', 'dob'],
-                'dexamphetamine' => ['dexamfetamine'],
+                'dexamphetamine' => ['dexamfetamine', 'dextroamphetamine'],
                 'etilamfetamine' => ['etilamphetamine'],
-                'levamphetamine' => ['levamfetamine'],
+                'levamphetamine' => ['levamfetamine', 'levoamphetamine'],
                 'tenamfetamine' => ['tenamphetamine'],
             ],
         ],
@@ -107,7 +127,7 @@ return [
                 'alphaprodine' => [],
                 'anileridine' => [],
                 'asscetrophine' => [],
-                'dimepheptanol' => [],
+                'dimepheptanol' => ['methadol'],
                 'betameprodine' => [],
                 'betamethadol' => [],
                 'benzethidine' => [],
@@ -123,7 +143,7 @@ return [
                 'demeral' => ['demerol'],
                 'desomorphine' => [],
                 'dextromoramide' => [],
-                'dextropropoxyphene' => [],
+                'dextropropoxyphene' => ['propoxyphene'],
                 'diampromide' => [],
                 'diethylthiambutene' => [],
                 'difenoxin' => [],
@@ -137,7 +157,7 @@ return [
                 'dipipanone' => [],
                 'drotebanol' => [],
                 'ecgonine' => [],
-                'ergometrine' => [],
+                'ergometrine' => ['ergonovine'],
                 'ethylmethylthiambutene' => ['ethylmethyl-thiambutene'],
                 'ethylmorphine' => [],
                 'eticyclidine' => [],
@@ -207,7 +227,7 @@ return [
                 'racemorphan' => [],
                 'rolicyclidine' => [],
                 'tenocyclidine' => [],
-                'tetrahydrocannabinol' => ['tetrahydrocanabinol'],
+                'tetrahydrocannabinol' => ['tetrahydrocanabinol', 'thc'],
                 'thebacon' => [],
                 'tilidine' => [],
                 'trimeperidine' => [],
@@ -224,7 +244,7 @@ return [
                 'isosafrole' => [],
                 'lysergic acid' => [],
                 '3-4-methylenedioxyphenyl-2-propanone' => [],
-                'norephedrine' => [],
+                'norephedrine' => ['phenylpropanolamine'],
                 '1-phenyl-2-propanone' => [],
                 'piperonal' => [],
                 'potassium permanganate' => [],
@@ -247,7 +267,12 @@ return [
         [
             'class' => 'kha', 'item' => 1, 'group' => 'narcotic_or_psychotropic',
             'names' => [
-                'cannabis' => [],
+                'cannabis' => ['ganja', 'bhang', 'siddhi'],
+            ],
+        ],
+        [
+            'class' => 'kha', 'item' => 2, 'group' => 'narcotic_or_psychotropic',
+            'names' => [
                 'khat' => [],
             ],
         ],
@@ -264,8 +289,11 @@ return [
                 'etryptamine' => [],
                 'n-hydroxy mda' => ['n-dydroxy mda'],
                 'lysergide' => ['lysergic acid diethylamide', 'lsd', 'lsd-25'],
-                'mde' => ['n-ethyl mda'],
+                'mde' => ['n-ethyl mda', 'n-ethylmda'],
                 'mdma' => [],
+                // Two pieces of chemical names that the law prints as names of their own.
+                'methylenedioxy' => [],
+                'methylphenethylamine' => [],
                 '4-methylaminorex' => ['4-methyl aminorex'],
                 '4-mta' => [],
                 'pma' => [],
@@ -275,40 +303,40 @@ return [
                 'tma' => [],
                 'amineptine' => [],
                 'dronabinol' => [],
-                'fenetylline' => [],
+                'fenetylline' => ['fenethylline'],
                 'mecloqualone' => [],
                 'methaqualone' => [],
                 'methylphenidate' => ['methylphenedate'],
                 'phenmetrazine' => [],
                 'zipeprol' => [],
-                'allobarbital' => [],
-                'amobarbital' => [],
-                'barbital' => [],
-                'butobarbital' => [],
+                'allobarbital' => ['allobarbitone'],
+                'amobarbital' => ['amylobarbitone'],
+                'barbital' => ['barbitone'],
+                'butobarbital' => ['butobarbitone', 'butethal'],
                 'phenobarbital' => ['phenobarbitone'],
-                'secobarbital' => [],
+                'secobarbital' => ['secobarbitone', 'quinalbarbitone'],
                 'vinylbital' => [],
-                'butalbital' => [],
+                'butalbital' => ['allylbarbital'],
                 'cathine' => [],
                 'norpseudoephedrine' => [],
-                'cyclobarbital' => [],
+                'cyclobarbital' => ['cyclobarbitone'],
                 'glutethimide' => [],
-                'pentobarbital' => [],
-                'amfepramone' => [],
+                'pentobarbital' => ['pentobarbitone'],
+                'amfepramone' => ['diethylpropion'],
                 'aminorex' => [],
-                'chlordiazepoxide' => [],
+                'chlordiazepoxide' => ['methaminodiazepoxide'],
                 'ethchlorvynol' => [],
                 'ethinamate' => [],
                 'ethyl loflazepate' => [],
                 'fencamfamin' => [],
                 'fenproporex' => [],
-                'gamma-hydroxybutyric acid' => ['gama-hydroxybutyric acid', 'ghb'],
+                'gamma-hydroxybutyric acid' => ['gama-hydroxybutyric acid', 'ghb', 'oxybate', 'sodium oxybate'],
                 'mazindol' => [],
                 'mefenorex' => [],
                 'meprobamate' => [],
                 'mesocarb' => [],
-                'methylphenobarbital' => [],
-                'methyprylon' => [],
+                'methylphenobarbital' => ['methylphenobarbitone', 'mephobarbital'],
+                'methyprylon' => ['methyprylone'],
                 'pemoline' => [],
                 'phencyclidine' => ['pcp'],
                 'phendimetrazine' => [],
@@ -321,6 +349,14 @@ return [
             ],
         ],
         [
+            // Only wood spirit. The drinks and the other alcohols of ga 1, ga 2 and kha 3 are no contents of a prescription, or stand in
+            // harmless ones as a solvent: NamesOfTheLawTest holds the reason for each.
+            'class' => 'ga', 'item' => 2, 'group' => 'chemical',
+            'names' => [
+                'methanol' => ['methyl alcohol'],
+            ],
+        ],
+        [
             'class' => 'ga', 'item' => 3, 'group' => 'narcotic_or_psychotropic',
             'names' => [
                 'flunitrazepam' => [],
@@ -330,7 +366,7 @@ return [
                 'camazepam' => [],
                 'clobazam' => [],
                 'clonazepam' => [],
-                'clorazepate' => [],
+                'clorazepate' => ['clorazepic acid'],
                 'clotiazepam' => [],
                 'cloxazolam' => [],
                 'delorazepam' => [],
@@ -348,7 +384,7 @@ return [
                 'midazolam' => [],
                 'nimetazepam' => [],
                 'nitrazepam' => [],
-                'nordazepam' => [],
+                'nordazepam' => ['nordiazepam', 'desmethyldiazepam'],
                 'oxazepam' => [],
                 'oxazolam' => [],
                 'pinazepam' => [],
