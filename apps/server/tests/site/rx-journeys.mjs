@@ -138,8 +138,9 @@ async function write(lang, viewport, consult) {
             .getByRole('button', { name: t('rx_page.line.done') })
             .click();
     };
+    // The time stands first in one language and last in the other.
     const savedMark = page.getByText(
-        start(t('rx_page.save.saved', { time: '' }).trim().split('  ')[0]),
+        new RegExp(`^${t('rx_page.save.saved', { time: '.+' })}$`),
     );
 
     // A rule says no: it stands under "checked" and the page does not let it be signed.
@@ -160,6 +161,12 @@ async function write(lang, viewport, consult) {
         .click();
     await add('paracetamol');
     await savedMark.first().waitFor();
+    // The second time the patient takes it already, from the first prescription: the app asks why.
+    if (consult === scene.consults[1]) {
+        await page
+            .getByRole('textbox', { name: start(t('rx_page.check.reason')) })
+            .fill('The first paper is lost');
+    }
 
     // The line is cut while the doctor types: nothing is lost, and it saves by itself when the line is back.
     page.isOffline = true;
@@ -191,9 +198,7 @@ async function write(lang, viewport, consult) {
         .or(page.getByRole('button', { name: t('rx_page.sign.look_again') }))
         .click();
     await sign.waitFor();
-    await page
-        .getByText(t('rx_page.words.count', { n: lang === 'bn' ? '১' : '1' }))
-        .waitFor();
+    await page.getByText(t('rx_page.words.count', { n: '1' })).waitFor();
     await whole(page, `preview-${name}`);
     const answered = page.waitForResponse((answer) =>
         answer.url().endsWith('/sign'),
