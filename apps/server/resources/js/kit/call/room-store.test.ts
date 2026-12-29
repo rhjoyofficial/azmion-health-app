@@ -21,6 +21,7 @@ const lines = vi.hoisted(() => ({
         on: {
             change: (view: unknown) => void;
             published: () => void;
+            allowed: () => void;
             gone: (why: string) => void;
         };
         hears: boolean[];
@@ -269,6 +270,56 @@ describe('coming in', () => {
         expect(lines.all).toHaveLength(1);
         expect(asked('/token')[0]?.[1]).toEqual({ body: {} });
         expect(asked('/published')).toHaveLength(1);
+    });
+
+    it('hears at once after a reload in the middle of a call: the page knows already that the gate is open', async () => {
+        server.state = talking;
+        const store = open();
+        const answer = requestJson.getMockImplementation()!;
+        requestJson.mockImplementation((url: string) =>
+            url === '/published' ? new Promise(() => undefined) : answer(url),
+        );
+        void store.join();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(store.snapshot().phase).toBe('inside');
+        expect(lines.all[0]?.hears).toEqual([true]);
+    });
+
+    it('takes nothing from what it knew of another room', async () => {
+        server.state = talking;
+        server.place = { session: 'room-2' };
+        const store = open();
+        const answer = requestJson.getMockImplementation()!;
+        requestJson.mockImplementation((url: string) =>
+            url === '/published' ? new Promise(() => undefined) : answer(url),
+        );
+        void store.join();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(store.snapshot().phase).toBe('inside');
+        expect(lines.all[0]?.hears).toEqual([]);
+    });
+
+    it('asks the server at once when the call server lets us hear, and hears when the state says so too', async () => {
+        const store = open();
+        await store.join();
+        const before = asked('/state').length;
+        server.state = talking;
+        lines.all[0]?.on.allowed();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(asked('/state')).toHaveLength(before + 1);
+        expect(lines.all[0]?.hears.at(-1)).toBe(true);
+    });
+
+    it('does not hear on the word of the call server alone', async () => {
+        const store = open();
+        await store.join();
+        lines.all[0]?.on.allowed();
+        await vi.advanceTimersByTimeAsync(50);
+
+        expect(lines.all[0]?.hears).not.toContain(true);
     });
 
     it('comes in too when "Join" is pressed while the devices are still opening', async () => {
