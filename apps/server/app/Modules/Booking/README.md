@@ -55,7 +55,7 @@ The seat stands before the booking, and only the place in the line says which se
 - `Support/PassDesk`: what Payments may ask about a pass (`Payments/Contracts/PassDeals`). Payments calls the money, Booking moves the consult.
 - `DoctorPortal/Support/Interventions`: the only reader and writer of `booking_interventions`. The words of the reason leave it through `reasonOf()` only, for a login with the right of the office.
 - `Support/ConsentHolds`: is the yes to the consult a yes to the doctor who has it now. Whoever opens the form, the papers or the call asks it (WP-16a too).
-- `Support/DoctorsMove`: the causes `doctor_moved` and `doctor_passed` of `booking_moves`. They never count as a move of the patient.
+- `Support/DoctorsMove`: the causes `doctor_moved` and `doctor_passed` of `booking_moves`. They never count as a move of the patient. A patient who misses a time the doctor chose and never said that it fits gets everything back (`CheckNoShows`, setting `noshow.free_after_doctor_move`).
 - `Doctors/Support/CannotCome`: "the doctor cannot come" is decided by its cause, never by the mark of the reconcile.
 - `Support/YesBeforePaying`: who may say yes to the consult has said it before a payment starts. Every checkout asks it; `ConfirmBooking` never does.
 - `Contracts/PaymentDoor`: is anything for sale at all. Payments binds `GatewayDoor`; the practice bank behind it is open only on a developer's computer with sample mode on.
