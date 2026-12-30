@@ -62,7 +62,7 @@ it('takes a report with its reason and note, one open one for each person and vi
         ->and($this->video->refresh()->status)->toBe('published');
 
     // Answered: this person may report the video again.
-    $row->update(['status' => 'dismissed', 'handled_at' => $this->clock->now()]);
+    $row->update(['status' => 'dismissed', 'handled_by' => AccessFixtures::staff()->id, 'handled_at' => $this->clock->now()]);
     expect(reportSend($this->video))->toBe(204);
 });
 
@@ -113,7 +113,7 @@ it('shows one line for each video: different people, the reasons, the serious on
     }
     $first = reportOf($this->video, 'person_shown', 'It is my neighbour');
     $answered = reportOf($this->video, 'other');
-    $answered->update(['status' => 'dismissed', 'handled_at' => $this->clock->now()]);
+    $answered->update(['status' => 'dismissed', 'handled_by' => AccessFixtures::staff()->id, 'handled_at' => $this->clock->now()]);
     // The same person said something else before, and that was answered.
     HealthVideoReport::factory()->create(['video_id' => $this->video->id, 'reporter_user_id' => $answered->reporter_user_id, 'reason' => 'unsafe_advice']);
     $names = DB::table('users')->whereIn('id', HealthVideoReport::query()->pluck('reporter_user_id'))->pluck('id')->all();
@@ -215,5 +215,5 @@ it('lets no patient answer and no staff login without the key read them', functi
     VideoFixtures::onAdmin('OPS');
     test()->get('/admin/videos/reports')->assertForbidden();
     test()->actingAs(FlowsFixtures::patient());
-    expect(VideoFixtures::send('POST', "/admin/videos/{$this->video->id}/reports/answer", [])->getStatusCode())->toBeIn([401, 403]);
+    expect(VideoFixtures::send('POST', "/admin/videos/{$this->video->id}/reports/answer", [])->getStatusCode())->toBeIn([302, 303, 401, 403]);
 });

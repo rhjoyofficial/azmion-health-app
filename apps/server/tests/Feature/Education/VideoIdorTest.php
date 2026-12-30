@@ -78,8 +78,10 @@ it('answers 404 or 403 to a content editor for the video of a doctor, on every r
 
 it('answers 404 to the medical lead for an id of nothing on every route', function (): void {
     VideoFixtures::onAdmin('ML');
+    // The website is for the content editor: the route itself says no, the same for every id.
+    $noKey = ['PUT admin/videos/{video}/public'];
     foreach (videoIdorRoutes('admin') as $address) {
-        expect([$address, videoIdorStatus($address, (string) Str::uuid())])->toBe([$address, 404]);
+        expect([$address, videoIdorStatus($address, (string) Str::uuid())])->toBe([$address, in_array($address, $noKey, true) ? 403 : 404]);
     }
 });
 

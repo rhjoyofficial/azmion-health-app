@@ -92,8 +92,14 @@ it('waits while a report is open, and goes on when it is answered', function ():
 it('deletes a report two years after its answer, and never an open one', function (): void {
     $video = VideoFixtures::approved($this->doctor);
     $staff = AccessFixtures::staff();
-    $make = fn (?string $answered): string => HealthVideoReport::factory()->create(['video_id' => $video->id, 'created_at' => '2024-01-01 05:00:00+00',
-        ...($answered === null ? [] : ['status' => 'dismissed', 'handled_by' => $staff->id, 'handled_at' => $answered])])->id;
+    $make = function (?string $answered) use ($video, $staff): string {
+        $report = HealthVideoReport::factory()->create(['video_id' => $video->id, 'created_at' => '2024-01-01 05:00:00+00']);
+        if ($answered !== null) {
+            $report->update(['status' => 'dismissed', 'handled_by' => $staff->id, 'handled_at' => $answered]);
+        }
+
+        return $report->id;
+    };
     $make('2025-01-10 05:00:00+00');
     $kept = [$make('2025-01-20 05:00:00+00'), $make(null)];
     cleanRun();
@@ -106,7 +112,7 @@ it('takes the videos of a doctor off who has left, by nobody, and leaves the oth
     $other = VideoFixtures::approved(VideoFixtures::doctor());
     app(TakeOffVideosOfLeftDoctor::class)->handle(new DoctorStatusChanged($this->doctor->id, 'approved', 'suspended'));
     expect($video->refresh()->status)->toBe('published');
-    $this->doctor->forceFill(['status' => 'left'])->saveQuietly();
+    $this->doctor->forceFill(['status' => 'left', 'is_bookable' => false])->saveQuietly();
     app(TakeOffVideosOfLeftDoctor::class)->handle(new DoctorStatusChanged($this->doctor->id, 'suspended', 'left'));
 
     expect($video->refresh()->only(['status', 'is_public', 'unpublished_by']))->toBe(['status' => 'unpublished', 'is_public' => false, 'unpublished_by' => null])
@@ -120,7 +126,7 @@ it('takes the videos of a doctor off who has left, by nobody, and leaves the oth
 
 it('finds in the night the videos that the event has missed', function (): void {
     $video = VideoFixtures::approved($this->doctor);
-    $this->doctor->forceFill(['status' => 'left'])->saveQuietly();
+    $this->doctor->forceFill(['status' => 'left', 'is_bookable' => false])->saveQuietly();
     cleanRun();
     expect($video->refresh()->status)->toBe('unpublished');
 });

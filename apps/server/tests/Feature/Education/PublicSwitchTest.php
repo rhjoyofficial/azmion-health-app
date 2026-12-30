@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\PublicUrl;
 use App\Modules\Education\Models\HealthVideo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -23,7 +24,7 @@ function switchPress(HealthVideo $video, bool $isPublic = true): int
 }
 
 it('puts a video on the public website and takes it off again, with a line in the history each time and no old page', function (): void {
-    $video = VideoFixtures::approved($this->doctor, over: ['public_allowed' => true]);
+    $video = VideoFixtures::approved($this->doctor, over: ['has_speech' => false, 'public_allowed' => true]);
     $version = VideoFixtures::version($video);
     VideoFixtures::onAdmin('CE');
 
@@ -35,7 +36,7 @@ it('puts a video on the public website and takes it off again, with a line in th
 });
 
 it('says what is missing: subtitles when somebody speaks, and the yes of the doctor', function (): void {
-    $silent = VideoFixtures::approved($this->doctor, over: ['public_allowed' => false]);
+    $silent = VideoFixtures::approved($this->doctor, over: ['has_speech' => false, 'public_allowed' => false]);
     $mute = VideoFixtures::company('published', ['has_speech' => true, 'caption_file_id' => null]);
     VideoFixtures::onAdmin('CE');
     $code = fn (HealthVideo $video): ?string => VideoFixtures::send('PUT', "/admin/videos/{$video->id}/public", ['is_public' => true])->assertStatus(422)->json('code');
@@ -51,14 +52,14 @@ it('puts nothing there that is not published', function (): void {
 });
 
 it('is for who may change the website, and the page of the video has the button only for them', function (string $role, bool $may): void {
-    $video = VideoFixtures::approved($this->doctor, over: ['public_allowed' => true]);
+    $video = VideoFixtures::approved($this->doctor, over: ['has_speech' => false, 'public_allowed' => true]);
     VideoFixtures::onAdmin($role);
     expect(switchPress($video))->toBe($may ? 303 : 403)->and($video->refresh()->is_public)->toBe($may)
-        ->and(VideoVisits::open("/admin/videos/{$video->id}", 'admin/videos/show')['actions']['website'])->toBe($may ? "/admin/videos/{$video->id}/public" : null);
+        ->and(VideoVisits::open("/admin/videos/{$video->id}", 'admin/videos/show')['actions']['website'])->toBe($may ? PublicUrl::to("/admin/videos/{$video->id}/public") : null);
 })->with([['CE', true], ['ML', false]]);
 
 it('tells the page why the button would refuse', function (): void {
-    $silent = VideoFixtures::approved($this->doctor, over: ['public_allowed' => false]);
+    $silent = VideoFixtures::approved($this->doctor, over: ['has_speech' => false, 'public_allowed' => false]);
     VideoFixtures::onAdmin('CE');
     expect(VideoVisits::open("/admin/videos/{$silent->id}", 'admin/videos/show')['websiteLacks'])->toBe(['doctors_yes']);
     DB::table('health_videos')->where('id', $silent->id)->update(['public_allowed' => true]);
