@@ -8,7 +8,7 @@ namespace Tests\Support;
 final class DoctorMoneyPagesContract
 {
     /** The file of each type of components, below resources/js. */
-    private const array FILES = ['EarningsPageComponents' => 'types/earnings-pages.d.ts'];
+    private const array FILES = ['EarningsPageComponents' => 'types/earnings-pages.d.ts', 'PayoutPageComponents' => 'types/payout-pages.d.ts'];
 
     /** What every page gets (App\Core\Ui\SharedUiProps, HandleInertiaRequests). */
     private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'pickedPerson', 'menuCounts', 'unreadNotices'];

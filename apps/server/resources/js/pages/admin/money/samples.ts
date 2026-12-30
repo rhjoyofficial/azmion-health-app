@@ -1,5 +1,6 @@
 // Invented rows for the tests and pictures of the finance pages. No real person stands here.
 import type {
+    LeftShareRow,
     FinancePaymentPage,
     FinancePaymentRow,
     FinancePaymentsPage,
@@ -18,6 +19,7 @@ export const asked: WaitingRow = {
     asks: 'refund',
     amountTaka: 3000,
     setting: null,
+    whose: null,
     weAlone: true,
     askedBy: 'Nadia Rahman',
     note: 'লাইন তিনবার কেটে গেছে, রোগী কথা শেষ করতে পারেননি।',
@@ -211,7 +213,25 @@ export const request: RefundRequestOpen = {
     answerUrl: `${HOME}/refund-requests/q-1/answer`,
 };
 
+export const leftShare: LeftShareRow = {
+    id: 'e-1',
+    doctorName: 'Dr Shirin Akter',
+    leftTaka: 200,
+    since: '2027-01-15T06:00:00Z',
+    paymentUrl: `${HOME}/payments/p-1`,
+    askUrl: `${HOME}/left-shares/e-1`,
+    whyNot: null,
+};
+
 export const refunds: FinanceRefundsPage = {
+    leftShares: {
+        rows: [
+            leftShare,
+            { ...leftShare, id: 'e-2', askUrl: null, whyNot: 'waits' },
+            { ...leftShare, id: 'e-3', askUrl: null, whyNot: 'own_side' },
+        ],
+        hasMore: false,
+    },
     waiting: { rows: [asked], hasMore: false },
     stuck: { rows: [triesOver, unclear], hasMore: false },
     requests: {
