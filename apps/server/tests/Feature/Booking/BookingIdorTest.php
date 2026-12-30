@@ -22,6 +22,7 @@ use Tests\Support\FlowsFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\ReferralFixtures;
 use Tests\Support\RuleSetFixtures;
 
 uses(RefreshDatabase::class);
@@ -50,6 +51,7 @@ beforeEach(function (): void {
             'outcome' => 'emergency_shown', 'emergency_shown_at' => now(), 'continued_to' => null,
         ])->id,
         'slot' => BookingFixtures::slot($this->doctor, '2027-01-19 10:00'),
+        'referral' => ReferralFixtures::waits(ReferralFixtures::over($this->user, $this->person, CalendarFixtures::doctor()), $this->doctor)->id,
     ];
     $this->apps = [];
 });
@@ -100,7 +102,13 @@ function wp12a_idor_doors(): array
         'app.people.bookings.queue.leave' => ['delete', fn (): array => ['share_bp' => 10_000]],
         'app.people.bookings.move' => ['post', $move],
         'app.people.bookings.cancel' => ['post', $cancel],
+        'app.people.referrals.index' => ['get', $none],
+        'app.people.referrals.show' => ['get', $none],
+        'app.people.referrals.accept' => ['post', $consent],
+        'app.people.referrals.decline' => ['post', $none],
+        'app.people.referrals.bookings' => ['post', $book],
         'app.bookings.voice-notes.show' => ['get', $none],
+        'api.referrals.consent' => ['post', $consent],
         'api.bookings.show' => ['get', $none],
         'api.bookings.reschedule' => ['post', $move],
         'api.bookings.cancel' => ['post', $cancel],
@@ -152,7 +160,7 @@ function wp12a_idor_seen(TestResponse $answer, array $ids): array
 /** @return list<int> how many rows each table has that no picture of the bookings shows */
 function wp12a_idor_rows(): array
 {
-    return array_map(fn (string $table): int => DB::table($table)->count(), ['danger_sign_checks', 'intake_forms', 'voice_notes', 'files', 'consent_records', 'access_logs']);
+    return array_map(fn (string $table): int => DB::table($table)->count(), ['danger_sign_checks', 'intake_forms', 'voice_notes', 'files', 'consent_records', 'access_logs', 'referrals']);
 }
 
 it('knows every door of the patient with an id in its address', function (): void {
@@ -160,7 +168,7 @@ it('knows every door of the patient with an id in its address', function (): voi
     foreach (Route::getRoutes() as $route) {
         $name = (string) $route->getName();
         if (str_starts_with($route->getActionName(), 'App\Modules\Booking\\') && preg_match('/^(admin|console)\./', $name) !== 1
-            && preg_match('/\{(person|booking|file|note|check)\}/', $route->uri()) === 1) {
+            && preg_match('/\{(person|booking|file|note|check|referral)\}/', $route->uri()) === 1) {
             $found[] = $name;
         }
     }
@@ -202,7 +210,7 @@ it('answers who has no right as if nothing were there, and writes nothing', func
             $wrong[$door] = [$real[0], $none[0]];
         }
         // The booking of somebody else under the own person: both ids are asked together (decision 2).
-        if (is_string($own) && str_starts_with($door, 'app.people.') && preg_match('/\{(booking|check)\}/', (string) Route::getRoutes()->getByName($door)?->uri()) === 1) {
+        if (is_string($own) && str_starts_with($door, 'app.people.') && preg_match('/\{(booking|check|referral)\}/', (string) Route::getRoutes()->getByName($door)?->uri()) === 1) {
             $mixed = [...$this->ids, 'person' => $own];
             $empty = [...$unknown, 'person' => $own];
             $real = wp12a_idor_seen(wp12a_idor_ask($caller, $door, $mixed, $app), $mixed);

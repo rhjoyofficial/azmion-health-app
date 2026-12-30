@@ -75,6 +75,14 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'WP-12: what is owed back and not settled' => [
         'SELECT id FROM bookings WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 200', [], 'bookings_refund_due_index',
     ],
+    'WP-12c: open referrals whose days are over' => [
+        "SELECT id FROM referrals WHERE status IN ('proposed','patient_consented') AND expires_at <= now() ORDER BY expires_at LIMIT 200", [], 'referrals_open_expiry_index',
+    ],
+    'WP-07: staff logins without a phone number, once a day' => [
+        "SELECT u.id FROM users u WHERE u.account_kind = 'staff' AND u.status = 'active' AND u.phone_hash IS NULL
+            AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND ur.revoked_at IS NULL AND r.account_kind = 'staff')
+          ORDER BY u.id", [], 'users_staff_without_number_index',
+    ],
     // plan-WP-13, "Every real query and its index".
     'WP-13 Q2: payments to ask the bank about' => [
         'SELECT id FROM payments WHERE next_check_at <= now() ORDER BY next_check_at LIMIT 100', [], 'payments_next_check_at_index',
