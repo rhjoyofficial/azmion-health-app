@@ -114,8 +114,11 @@ it('waits for a file that is on its way, gives it up after a quarter of an hour,
     Event::fake([RecordingFinished::class]);
     $scene = seal16_talk(330);
     [$late, $rest] = RecordingTrack::query()->orderBy('id')->get()->partition(fn (RecordingTrack $one, int $at): bool => $at === 0);
-    $rest->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
     seal16_end($scene);
+    seal16_minute($scene);
+    // Each as long as it really ran: a file that is shorter is a hole.
+    $long = fn (RecordingTrack $one): ?string => $one->kind === 'audio' ? ClearTracks::sound((int) $one->started_at?->diffInMilliseconds($one->ended_at)) : null;
+    $rest->each(fn (RecordingTrack $one) => ClearTracks::arrive($one->refresh(), $long($one)));
     seal16_minute($scene);
     $status = fn (): string => (string) Recording::query()->sole()->status;
     $piece = fn (): RecordingTrack => RecordingTrack::query()->findOrFail($late->firstOrFail()->id);
@@ -127,7 +130,7 @@ it('waits for a file that is on its way, gives it up after a quarter of an hour,
     expect($piece()->only(['status', 'failed_reason']))->toBe(['status' => 'failed', 'failed_reason' => 'no_file'])->and($status())->toBe('partial')
         ->and(Recording::query()->sole()->gap_ms)->toBeGreaterThan(60_000);
 
-    ClearTracks::arrive($piece());
+    ClearTracks::arrive($piece(), $long($piece()));
     seal16_minute($scene);
     expect($piece()->status)->toBe('complete')->and($status())->toBe('ready')->and(Recording::query()->sole()->gap_ms)->toBe(0)->and(seal16_clear())->toBe([]);
     Event::assertDispatched(RecordingFinished::class, fn (RecordingFinished $one): bool => $one->status === 'ready');
