@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * 'critical_values'. The database freezes it once its rule set leaves draft (plan-WP-04 decision 6).
  * rule_set_id points at Core rule_sets: uuid attribute, not a relation.
  * Plain model: no business rule here; the module's Actions own the rules.
+ *
+ * @property string|null $low_critical
+ * @property string|null $high_critical
  */
 #[UseFactory(CriticalValueRuleFactory::class)]
 final class CriticalValueRule extends Model

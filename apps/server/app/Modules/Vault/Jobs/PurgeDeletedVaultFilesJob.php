@@ -87,6 +87,7 @@ final class PurgeDeletedVaultFilesJob implements ShouldQueue
                     if (! $mayDestroy->for((string) $personId)) {
                         return;
                     }
+                    /** @var list<object{id: string}> $gone */
                     $gone = DB::select('DELETE FROM observations WHERE id = ANY (?::uuid[]) AND deleted_at IS NOT NULL RETURNING id', [PgArray::literal(array_values($values->pluck('id')->all()))]);
                     DB::table('deletion_logs')->insert(array_map(fn (object $value): array => [
                         'data_type' => 'observations', 'record_id' => $value->id, 'person_id' => $personId, 'method' => 'deleted', 'trigger' => 'data_rights',

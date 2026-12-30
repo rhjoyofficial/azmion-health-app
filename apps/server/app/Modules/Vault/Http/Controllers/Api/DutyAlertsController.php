@@ -27,7 +27,7 @@ final class DutyAlertsController
     {
         $page = $list->handle(VaultPages::user($request), ListQuery::from($request), $request->query('tab') === 'closed');
 
-        return self::answer(['data' => $this->resource->rows(array_values($page->data))] + $page->toArray());
+        return self::answer(['data' => $this->resource->rows($page->data)] + $page->toArray());
     }
 
     public function show(Request $request): JsonResponse

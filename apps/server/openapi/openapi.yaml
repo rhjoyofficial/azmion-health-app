@@ -5679,7 +5679,8 @@ components:
                         properties:
                             data:
                                 type: array
-                                items: { $ref: '#/components/schemas/Observation' }
+                                items:
+                                    { $ref: '#/components/schemas/Observation' }
                             meta: { $ref: '#/components/schemas/CursorMeta' }
                             links: { $ref: '#/components/schemas/CursorLinks' }
         ObservationsSaved:
@@ -5693,7 +5694,10 @@ components:
                         properties:
                             data:
                                 type: array
-                                items: { $ref: '#/components/schemas/ObservationSaved' }
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/ObservationSaved',
+                                    }
         ObservationTypes:
             description: 'The kinds of value.'
             content:
@@ -5705,7 +5709,10 @@ components:
                         properties:
                             data:
                                 type: array
-                                items: { $ref: '#/components/schemas/ObservationType' }
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/ObservationType',
+                                    }
         DutyAlerts:
             description: 'One page of alerts.'
             content:
@@ -5717,7 +5724,10 @@ components:
                         properties:
                             data:
                                 type: array
-                                items: { $ref: '#/components/schemas/DutyAlertRow' }
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/DutyAlertRow',
+                                    }
                             meta: { $ref: '#/components/schemas/CursorMeta' }
                             links: { $ref: '#/components/schemas/CursorLinks' }
         DutyAlertOpened:
@@ -5739,7 +5749,8 @@ components:
                         additionalProperties: false
                         required: [data]
                         properties:
-                            data: { $ref: '#/components/schemas/DutyAlertState' }
+                            data:
+                                { $ref: '#/components/schemas/DutyAlertState' }
         DutyAlertNumber:
             description: 'Whom to call.'
             content:
@@ -5749,7 +5760,8 @@ components:
                         additionalProperties: false
                         required: [data]
                         properties:
-                            data: { $ref: '#/components/schemas/DutyAlertPhone' }
+                            data:
+                                { $ref: '#/components/schemas/DutyAlertPhone' }
         SharedPeople:
             description: 'One page of patients with a live share to this doctor.'
             content:
@@ -7954,14 +7966,7 @@ components:
                 source:
                     description: 'Copied from a report, or measured at home. Who: every reader of the values.'
                     type: string
-                    enum:
-                        [
-                            report,
-                            wellness,
-                            partner_lab,
-                            doctor,
-                            ocr,
-                        ]
+                    enum: [report, wellness, partner_lab, doctor, ocr]
                 vault_item_id:
                     description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
@@ -8035,14 +8040,7 @@ components:
                 source:
                     description: 'Copied from a report, or measured at home. Who: every reader of the values.'
                     type: string
-                    enum:
-                        [
-                            report,
-                            wellness,
-                            partner_lab,
-                            doctor,
-                            ocr,
-                        ]
+                    enum: [report, wellness, partner_lab, doctor, ocr]
                 vault_item_id:
                     description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
@@ -8050,26 +8048,12 @@ components:
                 alert:
                     description: 'asked = a doctor on duty was asked; escalated = no doctor is there now: show the emergency block at once. Who: whoever saved it.'
                     type: string
-                    enum:
-                        [
-                            none,
-                            asked,
-                            escalated,
-                        ]
+                    enum: [none, asked, escalated]
         ObservationType:
             description: 'A kind of value that may be typed.'
             type: object
             additionalProperties: false
-            required:
-                [
-                    id,
-                    sources,
-                    code,
-                    name_bn,
-                    name_en,
-                    unit,
-                    other_unit,
-                ]
+            required: [id, sources, code, name_bn, name_en, unit, other_unit]
             properties:
                 id:
                     description: 'The save names it. Who: every patient login.'
@@ -8204,12 +8188,7 @@ components:
                     description: 'Whom it is about. Who: the doctor on duty.'
                     type: object
                     additionalProperties: false
-                    required:
-                        [
-                            name,
-                            age,
-                            sex,
-                        ]
+                    required: [name, age, sex]
                     properties:
                         name:
                             description: 'Whom it is about. Who: the doctor on duty.'
@@ -8232,11 +8211,7 @@ components:
                     description: 'The limits this alert was raised by. Who: the doctor on duty.'
                     type: object
                     additionalProperties: false
-                    required:
-                        [
-                            low,
-                            high,
-                        ]
+                    required: [low, high]
                     properties:
                         low:
                             description: 'Below it the value is dangerous. Who: the doctor on duty.'
@@ -8248,11 +8223,7 @@ components:
                     description: 'Who took it first. Who: the doctor on duty.'
                     type: [object, 'null']
                     additionalProperties: false
-                    required:
-                        [
-                            at,
-                            by,
-                        ]
+                    required: [at, by]
                     properties:
                         at:
                             description: 'Since when. Who: the doctor on duty.'
@@ -8265,12 +8236,7 @@ components:
                     description: 'Who has it now. Who: the doctor on duty.'
                     type: [object, 'null']
                     additionalProperties: false
-                    required:
-                        [
-                            id,
-                            name,
-                            is_you,
-                        ]
+                    required: [id, name, is_you]
                     properties:
                         id:
                             description: 'The take-over names it; null when you may not take the alert over. Who: the doctor on duty.'
@@ -8288,13 +8254,7 @@ components:
                     items:
                         type: object
                         additionalProperties: false
-                        required:
-                            [
-                                outcome,
-                                note,
-                                at,
-                                by,
-                            ]
+                        required: [outcome, note, at, by]
                         properties:
                             outcome:
                                 description: 'The word. Who: the doctor on duty.'
@@ -8370,23 +8330,12 @@ components:
                 source:
                     description: 'Copied from a report, or measured at home. Who: the doctor on duty.'
                     type: string
-                    enum:
-                        [
-                            report,
-                            wellness,
-                            partner_lab,
-                            doctor,
-                            ocr,
-                        ]
+                    enum: [report, wellness, partner_lab, doctor, ocr]
         DutyAlertState:
             description: 'An alert after an outcome.'
             type: object
             additionalProperties: false
-            required:
-                [
-                    id,
-                    state,
-                ]
+            required: [id, state]
             properties:
                 id:
                     description: 'The alert. Who: the doctor on duty.'
@@ -8408,12 +8357,7 @@ components:
             description: 'Whom to call.'
             type: object
             additionalProperties: false
-            required:
-                [
-                    number,
-                    whose,
-                    is_own,
-                ]
+            required: [number, whose, is_own]
             properties:
                 number:
                     description: 'Null when nobody of theirs has one. Who: the doctor who has the alert.'

@@ -42,7 +42,7 @@ final class CriticalAlertsController
             'alerts' => array_map(fn (array $row): array => [
                 'name' => $row[$locale], 'raisedAt' => $row['raised_at'], 'state' => $row['state'], 'secondsLeft' => $row['seconds_left'],
                 'isNobodyTold' => $row['is_nobody_told'], 'url' => self::BASE."/{$row['id']}",
-            ], $page === null ? [] : $this->resource->rows(array_values($page->data))),
+            ], $page === null ? [] : $this->resource->rows($page->data)),
             'nextUrl' => $page?->links['next'],
             // The menu leads here also a doctor whose shift is over: the page says why it is empty. With every fresh question too.
             'isOnDuty' => Inertia::always($isOnDuty),

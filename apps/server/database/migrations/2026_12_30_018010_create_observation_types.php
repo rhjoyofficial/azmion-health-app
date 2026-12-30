@@ -44,6 +44,7 @@ return new class extends Migration
     /** The keys below would say no with one row and no list. */
     private function refuseWhatIsNotListed(): void
     {
+        /** @var list<object{code: string, unit: string}> $unknown */
         $unknown = DB::select(<<<'SQL'
             SELECT DISTINCT code, unit FROM (SELECT code, unit FROM critical_value_rules UNION ALL SELECT code, unit FROM observations WHERE unit IS NOT NULL) named
              WHERE NOT EXISTS (SELECT 1 FROM observation_types t WHERE t.code = named.code AND t.unit = named.unit) ORDER BY code, unit

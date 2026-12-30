@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Models;
 
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Vault\CriticalAlertFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * outcome_note_enc is encrypted (RT-20). duty_shift_id, assigned_doctor_id (Doctors), followup_booking_id (Booking)
  * and doctor_chat_id (WP-05) point at other modules: uuid attributes, not relations (module rule).
  * Plain model: no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property CarbonImmutable $raised_at
+ * @property string|null $assigned_doctor_id
+ * @property CarbonImmutable|null $acknowledged_at
+ * @property string|null $acknowledged_by the doctor who has it (018020)
+ * @property CarbonImmutable|null $escalated_at
+ * @property string|null $escalation
+ * @property string|null $outcome
+ * @property CarbonImmutable|null $outcome_at (018020)
+ * @property string|null $outcome_by the login that wrote it (018020)
+ * @property string|null $outcome_note_enc
+ * @property list<array{outcome: string, at: string, by: string, note: string|null}>|null $earlier_outcomes_enc (018020)
+ * @property CarbonImmutable|null $patient_sms_at (018020)
+ * @property CarbonImmutable|null $nobody_told_at the app could tell nobody (018020)
  */
 #[UseFactory(CriticalAlertFactory::class)]
 final class CriticalAlert extends Model

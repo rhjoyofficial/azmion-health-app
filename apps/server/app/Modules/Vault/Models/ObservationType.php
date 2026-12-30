@@ -12,7 +12,10 @@ use Illuminate\Database\Eloquent\Model;
  * One kind of value a person may type, with its one unit (plan-WP-18 decision 25, migration 018010). ObservationTypeSeeder writes the rows
  * from `database/data/observation-types.php`; nobody edits them in the app.
  *
+ * @property string $id
  * @property string $code
+ * @property string $label_bn
+ * @property string $label_en
  * @property string $unit
  * @property string $value_group
  * @property string|null $plausible_min

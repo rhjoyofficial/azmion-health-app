@@ -102,7 +102,7 @@ final class ObservationResource
     /** @return array<string, mixed> `ObservationType` of the API */
     public static function apiKind(ObservationType $type): array
     {
-        return ['id' => $type->id, 'sources' => array_values(array_column(array_filter(ValueSource::cases(), fn (ValueSource $source): bool => $source->takes($type->value_group)), 'value')), 'code' => $type->code, 'name_bn' => $type->label('bn'), 'name_en' => $type->label('en'), 'unit' => $type->unit, 'other_unit' => OtherUnits::of($type->code)];
+        return ['id' => $type->id, 'sources' => array_column(array_filter(ValueSource::cases(), fn (ValueSource $source): bool => $source->takes($type->value_group)), 'value'), 'code' => $type->code, 'name_bn' => $type->label('bn'), 'name_en' => $type->label('en'), 'unit' => $type->unit, 'other_unit' => OtherUnits::of($type->code)];
     }
 
     /** What became of the danger check of one saved value: nobody had to be asked, a doctor was asked, or no doctor is there. */

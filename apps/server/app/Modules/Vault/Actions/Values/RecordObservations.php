@@ -126,7 +126,7 @@ final class RecordObservations
         ]);
         $this->audit->audit('vault.value.recorded', $row, after: ['source_type' => $source->value]);
 
-        return new SavedValue($row, $tells && $line !== null ? $this->raise->handle($row, $line) : null);
+        return new SavedValue($row, $tells ? $this->raise->handle($row, $line) : null);
     }
 
     private function paper(User $actor, string $personId, string $vaultItemId): void

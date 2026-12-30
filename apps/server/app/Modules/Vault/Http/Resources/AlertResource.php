@@ -110,7 +110,7 @@ final readonly class AlertResource
             $rows[] = ['outcome' => $alert->outcome, 'note' => $alert->outcome_note_enc, 'at' => $alert->outcome_at->toIso8601String(), 'by' => $shown->writers[$alert->outcome_by ?? ''] ?? null];
         }
 
-        return array_values($rows);
+        return $rows;
     }
 
     /** @return array{number: string|null, whose: string|null, is_own: bool} */
