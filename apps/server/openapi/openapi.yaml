@@ -2023,13 +2023,20 @@ paths:
                             properties:
                                 consult_id: { type: string, format: uuid }
                                 kind:
-                                    { type: string, enum: [referral, second_opinion] }
+                                    {
+                                        type: string,
+                                        enum: [referral, second_opinion],
+                                    }
                                 to_doctor_id:
                                     { type: [string, 'null'], format: uuid }
                                 to_speciality_id:
                                     { type: [string, 'null'], format: uuid }
                                 reason:
-                                    { type: string, minLength: 10, maxLength: 2000 }
+                                    {
+                                        type: string,
+                                        minLength: 10,
+                                        maxLength: 2000,
+                                    }
             responses:
                 '201':
                     description: The patient is asked.
@@ -2040,7 +2047,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/ReferralAnswer' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/ReferralAnswer',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -2082,7 +2092,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/ReferralAnswer' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/ReferralAnswer',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
