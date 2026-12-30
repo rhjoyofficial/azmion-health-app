@@ -21,6 +21,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::prefix('people/{person}/bookings/{booking}')->name('people.bookings.')->group(function () use ($pay): void {
             // A caregiver needs both scopes: `person:a,b` would be one of them.
             Route::get('pay', [PayPageController::class, 'show'])->middleware([$pay, 'throttle:api', 'person:bookings', 'person:payments'])->name('pay.show');
+            Route::post('pay/quote', [PayPageController::class, 'price'])->middleware([$pay, 'can:perks.rewards.use', 'throttle:api', 'person:bookings', 'person:payments'])->name('pay.quote');
             Route::post('pay', [PayController::class, 'store'])->middleware([$pay, 'throttle:booking_write', 'person:bookings', 'person:payments'])->name('pay');
         });
         Route::prefix('payments')->name('payments.')->group(function () use ($pay, $read, $ask): void {

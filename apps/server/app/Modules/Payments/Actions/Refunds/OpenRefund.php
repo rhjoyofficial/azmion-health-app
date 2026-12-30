@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Actions\Refunds;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Events\RefundDecided;
@@ -30,7 +31,8 @@ use LogicException;
  * holds the locks; it asks nobody whether the refund is right, it makes it come out right.
  *
  * - ofUnused(): money of the bank that bought nothing goes back whole. Its entry (P5) stands already.
- * - forConsult(): a part of a consult goes back: the open due first, then money, one row per basket, one entry for all (P6, P8).
+ * - forConsult(): a part of a consult goes back: the open due first, then money, one row per basket, one entry for all (P6, P8). Our
+ *   discounts go back in the same part and the same entry, also when no money does.
  * - ask(): the same, but a second person must agree first. The rows stand as `requested` and hold their place in the caps.
  * - follow(): a refund that failed, or that the patient wants in the wallet, gets a follower, so the debt never disappears.
  *
@@ -38,7 +40,13 @@ use LogicException;
  */
 final class OpenRefund
 {
-    public function __construct(private readonly Postings $postings, private readonly AuditLogger $audit, private readonly Clock $clock) {}
+    /** `perk_returns.kind` by the source of the entry. */
+    private const array RETURN_KIND = ['booking' => 'rule', 'refund_by_hand' => 'hand', 'booking_intervention' => 'pass'];
+
+    /** The patient ended it: tokens that come back keep their old last day (plan-WP-14 decision 4). */
+    private const array BY_PATIENT = ['patient_cancel', 'queue_left'];
+
+    public function __construct(private readonly Postings $postings, private readonly Discounts $discounts, private readonly AuditLogger $audit, private readonly Clock $clock) {}
 
     /**
      * @param  string  $causeRef  the payment, or the booking that carries the debt (S8)
@@ -84,7 +92,7 @@ final class OpenRefund
         foreach ($parts as $part) {
             $wallets[$part->payerId] = ($wallets[$part->payerId] ?? 0) + $part->walletTaka();
         }
-        $back = new MoneyBack($dues, array_sum(array_column($parts, 'cashTaka')), $wallets);
+        $back = new MoneyBack($dues, array_sum(array_column($parts, 'cashTaka')), $wallets, $order->discounts);
         $entryId = $book === null ? $this->postings->refundDecided($order->sourceType, $order->sourceId, $money->share(), $fromDoctor, $leftToUs, $back, $order->approvedBy) : $book($back);
         if ($earning !== null && ! $order->weAlone) {
             $earning->forceFill(['clawed_back_taka' => $earning->clawed_back_taka + $fromDoctor, 'base_taka' => max($earning->base_taka, $order->baseTaka)])->save();
@@ -101,6 +109,11 @@ final class OpenRefund
             $row = $row instanceof Refund ? tap($row)->forceFill($values) : $this->row($values);
             $rows[] = $this->decide($row, $part->cashTaka);
             $this->countOnBasket($part);
+        }
+        if ($order->discounts->total() > 0) {
+            $basketId = $money->basketId ?? throw new LogicException("booking {$order->bookingId} has discounts and no basket");
+            $ofBasket = array_values(array_filter($rows, static fn (Refund $row): bool => $row->checkout_id === $basketId))[0] ?? null;
+            $this->discounts->giveBack($basketId, self::RETURN_KIND[$order->sourceType], $order->causeRef, $ofBasket?->id, $order->discounts, in_array($order->reason, self::BY_PATIENT, true));
         }
         // A basket that has no part any more: a due was paid or a refund by hand was given while the rows waited.
         $this->reject($asked?->reject(static fn (Refund $row): bool => in_array($row->id, array_column($rows, 'id'), true)) ?? []);

@@ -72,6 +72,7 @@
     "admin_settings.percent_help.refunds.queue_leave_after_doctor_bp": "ডাক্তার হ্যাঁ বলার পরে তাৎক্ষণিক রোগী চলে গেলে ফেরতের অংশ, শতাংশে।",
     "admin_settings.percent_help.noshow.patient_fee_kept_bp": "রোগী যোগ না দিলে ফি-র যে অংশ রাখা হয়, শতাংশে।",
     "admin_settings.percent_help.quality.sample_bp": "মান পর্যালোচনার জন্য বাছাই করা পরামর্শের অংশ, শতাংশে।",
+    "admin_settings.percent_help.tokens.max_earn_bp": "রোগী যা দিয়েছেন তার সবচেয়ে বেশি কত অংশ টোকেনে ফেরত যেতে পারে, শতাংশে।",
     "admin_settings.percent_help.tokens.max_redeem_bp": "একটি বিলের সবচেয়ে বেশি কত অংশ টোকেনে দেওয়া যায়, শতাংশে।",
     "admin_settings.global.title": "সবার জন্য মান",
     "admin_settings.global.default": "ডিফল্ট: {value}",

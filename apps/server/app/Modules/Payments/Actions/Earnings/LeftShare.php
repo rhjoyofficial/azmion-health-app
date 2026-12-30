@@ -66,7 +66,7 @@ final readonly class LeftShare
                 $this->people->assertNotOwn($by, $userId, $debt->personId);
             }
 
-            return $this->people->ask(self::KIND, $earning->id, $money->shareLeftTaka(), $by, $why, $to === self::TO_DOCTOR ? $sides[0] : $sides[1], $debt->personId, self::facts($money, $to));
+            return $this->people->ask(self::KIND, $earning->id, self::taka($money, $to), $by, $why, $to === self::TO_DOCTOR ? $sides[0] : $sides[1], $debt->personId, self::facts($money, $to));
         }, 3);
     }
 
@@ -107,14 +107,15 @@ final readonly class LeftShare
         }
     }
 
-    /** All that was left to the doctor, and nothing of what stays with us: that is for a refund by hand. */
+    /** All that was left to the doctor, and nothing of what stays with us: that is for a refund by hand. What our discounts paid of it comes back to us. */
     private function giveBack(BookingDebt $debt, ConsultMoney $money, MoneyApproval $row, User $by): void
     {
-        $taka = $money->shareLeftTaka();
+        ['taka' => $taka, 'discounts' => $discounts] = $money->ofShareLeft();
         $rows = $this->refund->forConsult(new ConsultRefund(
             bookingId: $debt->bookingId, sourceType: 'refund_by_hand', sourceId: $row->id, reason: 'doctor_no_show', causeRef: $row->id, backTaka: $taka, ownBaseTaka: $taka,
-            baseTaka: $money->priceTaka, weAlone: false, bp: HandRefundDesk::shareOf($taka, $money->priceTaka), toCard: $this->desk->goesToCard($debt),
+            baseTaka: $money->priceTaka, weAlone: false, bp: HandRefundDesk::shareOf($taka, $money->patientPriceTaka()), toCard: $this->desk->goesToCard($debt),
             requestedBy: $row->requested_by, approvedBy: $by->id, needsSecond: true, snapshot: ['back_taka' => $taka, 'we_alone' => false, 'price_taka' => $money->priceTaka, 'left_share' => true],
+            discounts: $discounts,
         ), $money);
         foreach ($rows as $one) {
             $this->desk->answerRequest($one->checkout_id, [$one]);
@@ -132,7 +133,7 @@ final readonly class LeftShare
         [$debt, $money] = $this->desk->lock($bookingId);
         $earning = $money->earning;
         $isOpen = $earning !== null && $earning->id === $earningId && $earning->released_at === null && $earning->ended_at === null && $earning->release_at === null
-            && $money->shareLeftTaka() > 0 && $money->shareLeftTaka() <= HandRefundDesk::leftTaka($money)
+            && $money->shareLeftTaka() > 0 && $money->ofShareLeft()['taka'] <= HandRefundDesk::leftTaka($money)
             && ($debt->refundBp === null || $debt->isSettled) && $this->ends->doctorAbsent([$bookingId]) !== [];
         if (! $isOpen) {
             throw new PaymentProblem('nothing_waits');
@@ -150,9 +151,15 @@ final readonly class LeftShare
         return [$this->doctors->of([$earning->doctor_id])[$earning->doctor_id]->userId, ...HandRefundDesk::payers($money)];
     }
 
-    /** @return array{to: string, taka: int} the yes of the second person counts for this and nothing else */
+    /** @return array{to: string, taka: int, share_taka?: int} the yes of the second person counts for this and nothing else */
     private static function facts(ConsultMoney $money, string $to): array
     {
-        return ['to' => $to, 'taka' => $money->shareLeftTaka()];
+        return ['to' => $to, 'taka' => self::taka($money, $to), ...($money->discountsLeft()->total() === 0 ? [] : ['share_taka' => $money->shareLeftTaka()])];
+    }
+
+    /** What the one who gets it will have. */
+    private static function taka(ConsultMoney $money, string $to): int
+    {
+        return $to === self::TO_PATIENT ? $money->ofShareLeft()['taka'] : $money->shareLeftTaka();
     }
 }

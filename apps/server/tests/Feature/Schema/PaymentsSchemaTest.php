@@ -473,7 +473,7 @@ describe('refunds', function (): void {
         'zero fraction' => [['fraction_bp' => 0], 'refunds_fraction_bp_check'],
         'fraction over 100%' => [['fraction_bp' => 10001], 'refunds_fraction_bp_check'],
         'negative coupon released' => [['coupon_released_taka' => -1], 'refunds_coupon_released_taka_check'],
-        'negative token released' => [['token_released_taka' => -1], 'refunds_token_released_taka_check'],
+        'negative token released' => [['token_released_taka' => -1], 'refunds_no_perk_numbers_check'],
         'negative doctor clawback' => [['doctor_clawback_taka' => -1], 'refunds_doctor_clawback_taka_check'],
         'negative platform part' => [['platform_part_taka' => -1], 'refunds_platform_part_taka_check'],
         'clawback account' => [['clawback_account' => 'bank'], 'refunds_clawback_account_check'],
