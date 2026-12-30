@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Settings\SettingsService;
+use App\Modules\Booking\Actions\Booking\GiveBookingConsent;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,32 @@ it('leads to the own signed paper after the days of reading', function (): void 
     RxFixtures::freshLogin($doctor);
 
     $this->get("/console/consults/{$consult->id}/work")->assertRedirect("/console/prescriptions/{$paper->id}");
+});
+
+it('is there for the next doctor after a pass with the name alone, and with the record once the patient has said yes to them', function (): void {
+    $scene = CallScene::booked();
+    DB::table('persons')->where('id', $scene->person->id)->update(['sex' => 'female']);
+    $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
+    $scene->passTo($next);
+    $at = "/console/consults/{$scene->consultId}";
+    app()->forgetScopedInstances();
+    OfficeFixtures::signIn(RosterFixtures::login($next), Surface::Console);
+    $props = workProps($scene->consultId);
+    expect($props['consult']['patient'])->toBe(['name' => 'Rahima Begum', 'age' => null, 'sex' => null])
+        ->and($props['consult']['urls']['history'])->toBeNull()
+        ->and($props['call']['urls']['token'])->toBe("{$at}/call/token")
+        ->and($props['writing'])->toBeNull()->and($props['notes'])->toBeNull();
+    $this->getJson("{$at}/history")->assertNotFound();
+
+    app(GiveBookingConsent::class)->handle($scene->patient, $scene->person->id, $scene->bookingId, 1, 'en');
+    app()->forgetScopedInstances();
+    $props = workProps($scene->consultId);
+    expect($props['consult']['patient'])->toBe(['name' => 'Rahima Begum', 'age' => 36, 'sex' => 'female'])
+        ->and($props['consult']['urls']['history'])->toBe("{$at}/history");
+    $this->getJson("{$at}/history")->assertOk();
+    // The first doctor has nothing here any more.
+    OfficeFixtures::signIn($scene->doctorLogin->refresh(), Surface::Console);
+    $this->get("{$at}/work")->assertNotFound();
 });
 
 it('is a 404 for everybody else', function (): void {
