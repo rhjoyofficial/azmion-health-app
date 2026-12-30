@@ -194,7 +194,7 @@ it('lets two of the office who are both near the person call when nobody else is
     SupportFixtures::staff(['OPS'], 'Tania Office');
     foreach ([$this->office, $second] as $one) {
         expect($rows($one))->toBe(['caseUrl' => null, 'isOwnSide' => true, 'isNobodyElse' => false]);
-        SupportFixtures::post($one, "{$url}/number")->assertStatus(409);
+        SupportFixtures::post($one, "{$url}/number")->assertSessionHasErrors();
         SupportFixtures::post($one, "{$url}/take")->assertSessionHasErrors();
         expect($lines($one))->toBe(1);
     }
