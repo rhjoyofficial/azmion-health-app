@@ -464,6 +464,52 @@ try {
     );
     console.log(`   patient, from "Join": ${await patient.since(joined)}`);
 
+    // 5b. Beside the call: a line each way, and a photo of a paper that the doctor opens while the two go on talking.
+    // The live line is off in this journey, so all of it comes by the question every ten seconds.
+    const beside = (one, what) =>
+        one.page.getByRole('region', { name: one.word(`call.${what}.title`) });
+    for (const [from, to, text] of [
+        [patient, doctor, 'The pain is on the left side.'],
+        [doctor, patient, 'Please show me the paper of the last visit.'],
+    ]) {
+        await beside(from, 'chat').getByRole('textbox').fill(text);
+        await beside(from, 'chat')
+            .getByRole('button', { name: from.word('call.chat.send') })
+            .click();
+        const ms = await until(`${to.who} reads the line`, () =>
+            beside(to, 'chat').getByText(text).isVisible(),
+        );
+        assert.ok(ms < 12_000, `${to.who} read the line after ${ms} ms`);
+    }
+    await beside(patient, 'papers')
+        .locator('input[type=file]')
+        .setInputFiles({
+            name: 'paper.png',
+            mimeType: 'image/png',
+            buffer: await doctor.page.screenshot(),
+        });
+    await beside(doctor, 'papers')
+        .getByRole('button', { name: doctor.word('call.papers.open') })
+        .first()
+        .click();
+    await until('the doctor sees the paper', () =>
+        doctor.page
+            .getByRole('dialog')
+            .locator('img')
+            .evaluate((img) => img.complete && img.naturalWidth > 0),
+    );
+    await doctor.shot('5b-paper');
+    await doctor.page
+        .getByRole('dialog')
+        .getByRole('button', { name: doctor.word('call.papers.close') })
+        .first()
+        .click();
+    assert.ok(await hearsNow(doctor), 'the doctor hears on beside the paper');
+    await patient.shot('5b-beside');
+    say(
+        '5b. Beside the call, without the live line, a message went each way, and the doctor opened the paper of the patient while the sound went on.',
+    );
+
     // 6. The patient's line carries only 200 kbps down: the sound stays whole from the fifth second on, for a minute.
     const line = await narrowLine(200_000);
     await patient.page.evaluate((port) => {

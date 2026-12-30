@@ -54,7 +54,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'payments',
         'vault_pages',
     ],
-    // The page of a call: the first thing it needs is the line, so it carries few words, and no other page carries its own.
+    // The page of a call: the first thing it needs is the line, so it carries few words (`forms` came with the papers), and no other page carries its own.
     patient_call: [
         'accounts',
         'auth',
@@ -62,6 +62,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'common',
         'data',
         'feedback',
+        'forms',
         'nav',
         'notices',
         'vault_pages',
@@ -76,9 +77,12 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'doctors',
         'feedback',
         'fees',
+        'forms',
         'nav',
         'notices',
         'roster',
+        // Why a photo or a PDF cannot be sent.
+        'vault_pages',
     ],
     // Doctors.
     console: [

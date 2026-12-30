@@ -119,6 +119,8 @@ export const doctorPage: CallPage = {
         tried: `${room}/tried`,
         published: `${room}/published`,
         leave: `${room}/leave`,
+        messages: `${room}/messages`,
+        papers: `${room}/papers`,
         ringAnswer: null,
         ringDecline: null,
         start: `${room}/start`,
@@ -131,3 +133,18 @@ export const doctorPage: CallPage = {
     },
     state: { ...waitingState, waitsFor: 'patient', doctor: forDoctor },
 };
+
+/** What the chat and the papers of a page are answered: nothing stands there yet. Null: the address is not theirs. */
+export function besideAnswer(url: string) {
+    if (url.split('?')[0].endsWith('/messages')) {
+        return {
+            ok: true,
+            status: 200,
+            data: { messages: [], isOpen: true, hasMore: false },
+        };
+    }
+
+    return url.endsWith('/papers')
+        ? { ok: true, status: 200, data: { papers: [], isOpen: true } }
+        : null;
+}

@@ -387,7 +387,7 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array NOTICE_SMS = [
-        'call.ringing' => ['{{brand}}: আপনার ডাক্তার অপেক্ষা করছেন। অ্যাপ খুলে কলে আসুন।', '{{brand}}: your doctor is waiting for you. Open the app and join the call.'],
+        'call.ringing' => ['{{brand}}: পরামর্শে আপনার জন্য অপেক্ষা চলছে। অ্যাপ খুলে কলে আসুন।', '{{brand}}: your consult is waiting for you. Open the app and join the call.'],
         'call.invited' => ['{{brand}}: ভিডিও কলের কোড {{code}}। {{minutes}} মিনিট চলবে।', '{{brand}}: {{code}} is your code for the video call. Open the app and type it within {{minutes}} minutes.'],
         'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
         'booking.moved' => ['{{brand}}: পরামর্শের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],

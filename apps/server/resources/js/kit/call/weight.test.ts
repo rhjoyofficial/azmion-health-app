@@ -30,14 +30,23 @@ function fileOf(from: string, target: string): string | undefined {
         .find((path) => /\.tsx?$/.test(path) && existsSync(path));
 }
 
-function filesIn(file: string, kinds: RegExp[]): string[] {
-    const text = readFileSync(file, 'utf8');
+/** Every file is read once: more than eighty pages reach the same ones. */
+const known = new Map<string, string[]>();
 
-    return kinds
-        .flatMap((kind) => [...text.matchAll(kind)])
-        .map((match) => fileOf(file, match[1]!))
-        .filter((path) => path !== undefined);
+function filesOfKind(file: string, kind: RegExp): string[] {
+    const key = `${kind.source} ${file}`;
+    const found =
+        known.get(key) ??
+        [...readFileSync(file, 'utf8').matchAll(kind)]
+            .map((match) => fileOf(file, match[1]!))
+            .filter((path) => path !== undefined);
+    known.set(key, found);
+
+    return found;
 }
+
+const filesIn = (file: string, kinds: RegExp[]) =>
+    kinds.flatMap((kind) => filesOfKind(file, kind));
 
 function reachedBy(page: string, kinds: RegExp[]): string[] {
     const seen = new Set<string>();

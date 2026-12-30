@@ -402,7 +402,7 @@ it('C13: the doctor is seen in the second in which the no-show is decided, and o
         ->and($this->pair->on(fn (): bool => $scene->place($scene->doctorLogin)->seen_at !== null))->toBeTrue();
 
     // And now the doctor presses "Start".
-    $start = $this->pair->on(function () use ($scene): array {
+    $start = $this->pair->committed(function () use ($scene): array {
         app()->forgetScopedInstances();
         $scene->clock->advance('1 second');
 
