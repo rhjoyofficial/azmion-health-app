@@ -49,7 +49,7 @@ beforeEach(function (): void {
 
 afterEach(fn () => ApplyFixtures::forgetObjects());
 
-it('makes the brief from the form, each line with its source, and shows it to the doctor of the booking', function (): void {
+it('makes the brief from the form and shows the doctor of the booking each line that names its source', function (): void {
     ($this->near)();
     $form = VisitAiFixtures::writes($this->booking);
 
@@ -62,7 +62,6 @@ it('makes the brief from the form, each line with its source, and shows it to th
     expect(($this->page)())->toBe(['state' => 'ready', 'changed' => false, 'practice' => true, 'lines' => [
         ['section' => 'complaint', 'text' => VisitAiFixtures::LINE, 'sure' => 'high', 'sources' => [['type' => 'form_field', 'question' => 'q1']]],
         ['section' => 'since', 'text' => 'This week', 'sure' => 'medium', 'sources' => [['type' => 'form_field', 'question' => 'q2']]],
-        ['section' => 'other', 'text' => 'Nothing said about medicines', 'sure' => 'low', 'sources' => []],
     ], 'voice' => [], 'minutesBefore' => null]);
 });
 
@@ -190,11 +189,13 @@ it('takes a line away with the recording it came from, and the summary too', fun
         ->and(AiDraft::query()->where('kind', 'voice_note_summary')->sole()->content_enc)->toBeNull();
 });
 
-it('marks a line whose source the AI made up, and keeps nothing of an answer of another form', function (): void {
+it('never shows a line whose source the AI made up, and keeps nothing of an answer of another form', function (): void {
     ($this->near)();
     $this->ai->results['pre_visit_brief'] = ['lines' => [VisitAiFixtures::line('complaint', VisitAiFixtures::LINE, ['s9'])]];
     VisitAiFixtures::writes($this->booking);
-    expect(AiDraftItem::query()->sole()->flags)->toBe(['no_source'])->and(($this->page)()['lines'][0]['sources'])->toBe([]);
+    expect(AiDraftItem::query()->sole()->flags)->toBe(['no_source'])->and(($this->page)())->toMatchArray(['state' => 'ready', 'lines' => []]);
+    $this->ai->results['pre_visit_brief'] = ['lines' => [VisitAiFixtures::line('complaint', VisitAiFixtures::LINE, ['s1'])]];
+    VisitAiFixtures::writes($this->booking, ['q1' => 'Fever and cough']);
 
     $this->ai->results['pre_visit_brief'] = ['lines' => [VisitAiFixtures::line('diagnosis', 'Pneumonia', ['s1'])]];
     VisitAiFixtures::writes($this->booking, ['q1' => 'Other words']);
@@ -231,4 +232,72 @@ it('is whole without the AI: the office switched it off, or the login may not se
     DB::table('role_permissions')->where('permission_id', $permission)->delete();
     app(PermissionSet::class)->flush();
     expect(($this->page)())->toBeNull();
+});
+
+/** The summary of recordings alone is closed. */
+function briefWithoutSummary(string $how): void
+{
+    match ($how) {
+        'switched off' => AiServiceFake::setting('doctor.voice_note_summary', false),
+        'its vendor cannot hear' => DB::table('ai_vendors')->where('key', 'fake')->update(['capabilities' => '{llm}']),
+    };
+}
+
+dataset('no summary', ['switched off', 'its vendor cannot hear']);
+
+it('asks the switch and the stop of the summary for what the recording says, in the brief too', function (string $how): void {
+    VisitAiFixtures::speaks($this->booking);
+    ($this->near)();
+    $this->ai->results['pre_visit_brief'] = ['lines' => [
+        VisitAiFixtures::line('complaint', VisitAiFixtures::LINE, ['s1']), VisitAiFixtures::line('since', 'Since Monday, at night', ['s1', 's3']), VisitAiFixtures::line('other', 'Night cough', ['s3']),
+    ]];
+    VisitAiFixtures::writes($this->booking);
+    $page = ($this->page)();
+    expect($page['lines'])->toHaveCount(3)->and($page['voice'])->toHaveCount(1);
+
+    briefWithoutSummary($how);
+    $this->ai->calls = [];
+    $page = ($this->page)();
+    expect(array_column($page['lines'], 'text'))->toBe([VisitAiFixtures::LINE])->and($page['voice'])->toBe([])->and($page['changed'])->toBeTrue();
+
+    // The page asked for a new brief, and that one was not told what the recording says.
+    $sent = array_values(array_filter($this->ai->calls, fn (array $call): bool => $call['method'] === 'POST'));
+    expect($sent)->toHaveCount(1)->and($sent[0]['body'])->toContain(VisitAiFixtures::WROTE)->not->toContain(VisitAiFixtures::SAID)->not->toContain('voice_note');
+})->with('no summary');
+
+it('says "unavailable" and not "nothing" when there is only a recording and nobody may sum it up', function (string $how): void {
+    VisitAiFixtures::speaks($this->booking);
+    briefWithoutSummary($how);
+    ($this->near)();
+    Queue::fake();
+
+    expect(($this->page)())->toMatchArray(['state' => 'unavailable', 'lines' => [], 'voice' => []]);
+    Queue::assertNotPushed(PrepareVisitJob::class);
+})->with('no summary');
+
+it('does not say that the brief is being made while the only recording cannot be heard', function (): void {
+    $this->ai->error = 'bad_sound';
+    ($this->near)();
+    VisitAiFixtures::speaks($this->booking);
+
+    expect(($this->page)())->toMatchArray(['state' => 'unavailable', 'lines' => [], 'voice' => []]);
+});
+
+it('shows the summary alone when only the brief is switched off', function (): void {
+    VisitAiFixtures::speaks($this->booking);
+    ($this->near)();
+    VisitAiFixtures::writes($this->booking);
+    AiServiceFake::setting('doctor.brief', false);
+
+    $page = ($this->page)();
+    expect($page)->toMatchArray(['state' => 'unavailable', 'practice' => true, 'lines' => []])->and(array_column($page['voice'], 'text'))->toBe([VisitAiFixtures::SAID]);
+});
+
+it('hides a line about an answer that was emptied, also when nobody told us', function (): void {
+    ($this->near)();
+    VisitAiFixtures::writes($this->booking);
+    DB::table('intake_forms')->update(['answers_enc' => encrypt(json_encode(['q2' => 'this_week']), false)]);
+    $this->ai->running = 99;
+
+    expect(array_column(($this->page)()['lines'], 'text'))->toBe(['This week']);
 });

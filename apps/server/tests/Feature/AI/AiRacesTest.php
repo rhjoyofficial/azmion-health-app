@@ -6,6 +6,7 @@ use App\Core\Time\TestClock;
 use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Events\AiListeningChanged;
 use App\Modules\AI\Actions\AskAi;
+use App\Modules\AI\Actions\Brief\ThrowAwayOld;
 use App\Modules\AI\Actions\RunTask;
 use App\Modules\AI\Actions\StopForPerson;
 use App\Modules\AI\Enums\AiKind;
@@ -83,6 +84,20 @@ it('R2: the patient says no while the answer is on its way: the answer waits, an
     $answer = $this->pair->raceThenAgain($level, $this->no, $this->step);
 
     expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])->and(($this->left)())->toBe(['job' => 'switched_off', 'words' => 0, 'lines' => 0]);
+})->with(RacePair::LEVELS);
+
+it('the patient empties the form while the brief of it is stored: they wait, and take the words away', function (string $level): void {
+    ($this->sent)();
+    $empty = function (): string {
+        app()->forgetScopedInstances();
+        DB::table('intake_forms')->where('booking_id', $this->bookingId)->update(['answers_enc' => encrypt('[]', false)]);
+        app(ThrowAwayOld::class)->handle($this->bookingId);
+
+        return 'emptied';
+    };
+    $answer = $this->pair->raceThenAgain($level, $this->step, $empty);
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'emptied', 'error' => null])->and(($this->left)())->toBe(['job' => 'succeeded', 'words' => 0, 'lines' => 0]);
 })->with(RacePair::LEVELS);
 
 it('R3: two workers begin the same task: one sends it', function (string $level): void {
