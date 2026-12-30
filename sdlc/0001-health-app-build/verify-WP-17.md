@@ -81,17 +81,17 @@ A guard is taken out of the code, its tests run, and they must turn red.
 | What | Result | Commit |
 |---|---|---|
 | Paper, page behind the code, hidden medicines, changes nobody opened, bells, reports, copy of the data | 167 passed, 1 red (the index of the round for papers), repaired: see the next line | b3ce38de0 to a38d055ee |
-| The paper, erasure, checks between settings, messages asked again | OPEN: running when this was written | 5a9509a4b |
+| The paper, erasure, checks between settings, messages asked again | 186 passed, 1 red (nobody answered for the notices of a report), repaired; that file again: 43 passed | 5a9509a4b, d814b732b |
 | Signing, the end of a call, drafts, unsigned, writing page, who may read, settings that nobody reads | 103 passed | b3ce38de0 to a38d055ee |
 | Map of personal data, list of routes, SMS by notice, with the three files repaired above | 204 passed, 3 red, repaired | b3ce38de0 to a38d055ee |
-| Health records and hidden things | OPEN: running when this was written | b3ce38de0 to a38d055ee |
+| Health records and hidden things: the ten files about hiding, sharing, access and the timeline. The whole folder was cut by the time limit of this PC, nothing red until then; GitHub runs it | 324 passed | d814b732b |
 | No word about health in a log, a job, a notice or an open table; signing | 22 passed | a38d055ee |
 | Races on two connections: report, bell against cancel, private warning, signing | 61 passed | cd962d0d2 |
 | Settings, map of personal data, columns against spec/02, routes, notices, what the office reads | 164 passed; 6 races red by a missing text in the test, green in the line above | 6a148bada |
-| The pages of the patient's side in the browser tests of the components | 337 passed | about 0e2ea3ca7; again on 5a9509a4b: OPEN: running when this was written |
-| Larastan | no error | b644175e0 |
-| Types of the front end | OPEN: running when this was written | b644175e0 |
-| The way back of the migration and up again: is the dump of the schema the same? | OPEN: running when this was written | 5a9509a4b |
+| The pages of the patient's side in the browser tests of the components | 337 passed; the two files of the prescriptions and reports again: 21 passed | about 0e2ea3ca7; d814b732b |
+| Larastan | no error | d814b732b |
+| Types of the front end; no page changed after it | no error | b644175e0 |
+| The way back of the migration and up again: the dump of the schema is the same | same, both ways | d814b732b |
 
 ## Seen red before it was green
 
