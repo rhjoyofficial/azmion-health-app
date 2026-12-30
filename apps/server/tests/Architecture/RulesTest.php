@@ -559,9 +559,13 @@ test('no file filters persons by erased_at itself except the named ones: the res
 
 /*
  * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its methods names
- * the files that may call it. The lists of WP-18 are empty until it adds its classes; the page of a call (WP-16) shows a doctor age and sex.
+ * the files that may call it. The danger check counts the age, the desk of the alerts shows whom to call (WP-18b); the page of a call (WP-16) shows a doctor age and sex.
  */
-const ARCH_FACTS_CALLERS = ['forDuty' => [], 'birthDate' => [], 'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php']];
+const ARCH_FACTS_CALLERS = [
+    'forDuty' => ['app/Modules/Vault/Actions/Alerts/ShowAlertPhone.php'],
+    'birthDate' => ['app/Modules/Vault/Actions/Values/RecordObservations.php'],
+    'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php'],
+];
 
 test('PersonFacts is called only by the files named for each method', function (string $method, string $mark): void {
     $fixture = dirname(__DIR__).'/Fixtures/Architecture/PersonFactsCalls.php';
