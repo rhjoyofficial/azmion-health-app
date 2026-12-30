@@ -30,6 +30,7 @@ use Database\Sample\MoneySample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
 use Database\Sample\WebsiteSample;
@@ -50,7 +51,7 @@ use Tests\Support\SettingsFixtures;
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
  * (plan-WP-09 decision 51: the staff profiles and the website entries) > Website (plan-WP-10 decision 25; what it adds is
  * proven in WebsiteSampleTest) > Video > Booking (plan-WP-12: BookingSampleTest) > Money
- * (plan-WP-13: MoneySampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
+ * (plan-WP-13: MoneySampleTest) > Support (plan-WP-15: SupportSampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -535,7 +536,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -551,8 +552,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the thirteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class];
+    it('registers the fourteen parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

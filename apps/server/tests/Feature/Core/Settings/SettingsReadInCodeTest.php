@@ -70,8 +70,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
 // plan-WP-15 15b: the three limiters of support and the contact page are read at run time by name: three more.
-// One more waits for the clean-up of the contact messages; the complaints read their two: 147.
-const SETTINGS_NOT_READ_YET_MAX = 147;
+// The complaints and the clean-up of the contact messages read their three: 146.
+const SETTINGS_NOT_READ_YET_MAX = 146;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -136,7 +136,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     // plan-WP-15 15b.
-    'retention.contact_messages.days', 'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
 ];
 
 /**
