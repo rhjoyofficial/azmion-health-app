@@ -40,6 +40,7 @@
     "message_texts.name.accounts.phone_return_old_number": "Account went back to its earlier number",
     "message_texts.name.accounts.phone_move_refused": "Move to a new number refused",
     "message_texts.name.accounts.phone_move_old_number": "Old number told of the move",
+    "message_texts.name.booking.news": "News about a consult",
     "message_texts.name.payment.news": "News about a payment",
     "message_texts.name.support.news": "Message from support",
     "message_texts.name.staff.phone_changed_old": "Staff number changed: to the old number",
