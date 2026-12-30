@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Files\FileStore;
+use App\Core\Files\Intake;
+use App\Core\Files\Models\StoredFile;
+use App\Modules\Calls\Actions\Recording\SealPiece;
+use App\Modules\Calls\Actions\Recording\SettleRecording;
+use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
+use App\Modules\Calls\Actions\Room\EndCall;
+use App\Modules\Calls\Events\RecordingFinished;
+use App\Modules\Calls\Events\RecordingPieceSealed;
+use App\Modules\Calls\Jobs\BringBackupInJob;
+use App\Modules\Calls\Jobs\SealTrackJob;
+use App\Modules\Calls\Models\Recording;
+use App\Modules\Calls\Models\RecordingTrack;
+use App\Modules\Calls\Support\LiveKit\Recorder;
+use App\Modules\Calls\Support\PieceName;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Tests\Support\CalendarFixtures;
+use Tests\Support\CallScene;
+use Tests\Support\ClearTracks;
+use Tests\Support\ContentFixtures;
+use Tests\Support\FakeRecorder;
+
+uses(RefreshDatabase::class);
+
+/*
+ * plan-WP-16 decisions 24, 26, 27 and 29: from the clear file of the recorder to the sealed one, and nothing in clear is left anywhere,
+ * whatever breaks off. The store is a real one (test buckets), the recorder a stand-in.
+ */
+
+/** A call of $seconds with a recorder, its room still open. */
+function seal16_talk(int $seconds = 60): CallScene
+{
+    $scene = CallScene::booked();
+    FakeRecorder::bind($scene->server);
+    $scene->talking($seconds);
+
+    return $scene;
+}
+
+/** The doctor ends; the look and the minute after it run. */
+function seal16_end(CallScene $scene): void
+{
+    app()->forgetScopedInstances();
+    app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
+    $scene->look();
+}
+
+function seal16_minute(CallScene $scene): void
+{
+    $scene->clock->advance('1 minute');
+    app()->forgetScopedInstances();
+    BringBackupInJob::dispatchSync();
+}
+
+/** @return list<string> what still lies in clear for these pieces */
+function seal16_clear(): array
+{
+    return RecordingTrack::query()->pluck('id')->flatMap(fn (string $id): array => array_keys(app(Intake::class)->keys(PieceName::folder($id))))->all();
+}
+
+beforeEach(fn () => FakeRecorder::free(500));
+afterEach(function (): void {
+    foreach (seal16_clear() as $key) {
+        app(Intake::class)->delete($key);
+    }
+    ContentFixtures::removeObjects();
+});
+
+it('seals every piece after the call, tells who works with it, and leaves nothing in clear', function (): void {
+    Event::fake([RecordingPieceSealed::class, RecordingFinished::class]);
+    $scene = seal16_talk(400);
+    $pieces = RecordingTrack::query()->orderBy('id')->get();
+    $pieces->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+    seal16_end($scene);
+    seal16_minute($scene);
+
+    $done = RecordingTrack::query()->orderBy('id')->get();
+    $sound = $done->where('kind', 'audio')->firstOrFail();
+    $file = StoredFile::query()->findOrFail($sound->file_id);
+    $lies = ClearTracks::raw('recordings', $file->object_key);
+    $recording = Recording::query()->sole();
+    expect($done->pluck('status')->unique()->all())->toBe(['complete'])->and(seal16_clear())->toBe([])
+        ->and($file->encryption->value)->toBe('pieces')->and($lies)->not->toContain('OpusHead')->not->toContain('a voice says')
+        ->and(app(FileStore::class)->read($file))->toBe(ClearTracks::sound())
+        ->and($sound->duration_ms)->toBe(300_000)->and($sound->offset_ms)->toBeGreaterThanOrEqual(0)->and($sound->clear_deleted_at)->not->toBeNull()
+        ->and($recording->status)->toBeIn(['ready', 'partial'])
+        ->and($recording->retention_until->equalTo($recording->ended_at->addYears(5)))->toBeTrue()->and($recording->video_retention_until?->equalTo($recording->ended_at->addYear()))->toBeTrue()
+        ->and($recording->patient_replay_until?->equalTo($recording->ended_at->addDays(7)))->toBeTrue();
+    Event::assertDispatchedTimes(RecordingPieceSealed::class, $done->count());
+    Event::assertDispatched(RecordingPieceSealed::class, fn (RecordingPieceSealed $one): bool => $one->pieceId === $sound->id && $one->kind === 'audio' && $one->pieceNo === 1
+        && $one->participantId === $sound->call_participant_id && $one->consultId === $scene->consultId && $one->durationMs === 300_000);
+    Event::assertDispatchedTimes(RecordingFinished::class, 1);
+});
+
+it('waits for a file that is on its way, gives it up after a quarter of an hour, and takes it when it comes late', function (): void {
+    Event::fake([RecordingFinished::class]);
+    $scene = seal16_talk(330);
+    [$late, $rest] = RecordingTrack::query()->orderBy('id')->get()->partition(fn (RecordingTrack $one, int $at): bool => $at === 0);
+    $rest->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+    seal16_end($scene);
+    seal16_minute($scene);
+    $status = fn (): string => (string) Recording::query()->sole()->status;
+    $piece = fn (): RecordingTrack => RecordingTrack::query()->findOrFail($late->firstOrFail()->id);
+    expect($status())->toBe('processing')->and($piece()->status)->toBe('sealing');
+
+    $scene->clock->advance('15 minutes');
+    seal16_minute($scene);
+    seal16_minute($scene);
+    expect($piece()->only(['status', 'failed_reason']))->toBe(['status' => 'failed', 'failed_reason' => 'no_file'])->and($status())->toBe('partial')
+        ->and(Recording::query()->sole()->gap_ms)->toBeGreaterThan(60_000);
+
+    ClearTracks::arrive($piece());
+    seal16_minute($scene);
+    expect($piece()->status)->toBe('complete')->and($status())->toBe('ready')->and(Recording::query()->sole()->gap_ms)->toBe(0)->and(seal16_clear())->toBe([]);
+    Event::assertDispatched(RecordingFinished::class, fn (RecordingFinished $one): bool => $one->status === 'ready');
+});
+
+it('goes on where it broke off: sealed already, the clear one still there', function (): void {
+    $scene = seal16_talk(30);
+    $piece = RecordingTrack::query()->orderBy('id')->firstOrFail();
+    ClearTracks::arrive($piece);
+    seal16_end($scene);
+    $file = RecordingTrack::query()->findOrFail($piece->id)->file_id;
+    DB::table('recording_tracks')->insert([...(array) DB::table('recording_tracks')->where('id', $piece->id)->first(), 'id' => $again = (string) Str::uuid7(), 'piece_no' => 90,
+        'egress_id' => 'EG_again', 'status' => 'sealing', 'clear_deleted_at' => null]);
+    ClearTracks::arrive(RecordingTrack::query()->findOrFail($again));
+
+    expect(app(SealPiece::class)->handle($again))->toBeTrue()->and(RecordingTrack::query()->findOrFail($again)->only(['status', 'file_id']))->toBe(['status' => 'complete', 'file_id' => $file])
+        ->and(seal16_clear())->toBe([]);
+});
+
+it('does not take something that is no sound for a sound', function (): void {
+    $scene = seal16_talk(30);
+    $piece = RecordingTrack::query()->where('kind', 'audio')->firstOrFail();
+    DB::table('recording_tracks')->where('id', $piece->id)->update(['status' => 'sealing', 'ended_at' => $scene->clock->now()]);
+    ClearTracks::arrive($piece, '<html>not a sound</html>');
+
+    expect(fn () => app(SealPiece::class)->handle($piece->id))->toThrow(RuntimeException::class, 'no audio')
+        ->and(RecordingTrack::query()->findOrFail($piece->id)->status)->toBe('sealing')->and(StoredFile::query()->where('bucket', 'recordings')->count())->toBe(0);
+});
+
+it('deletes a clear file nobody waits for: sent a second time, or of no piece of ours', function (): void {
+    Log::spy();
+    $scene = seal16_talk(30);
+    $piece = RecordingTrack::query()->orderBy('id')->firstOrFail();
+    ClearTracks::arrive($piece);
+    seal16_end($scene);
+    $key = ClearTracks::arrive($piece);
+    ClearTracks::put($strange = PieceName::of((string) Str::uuid7()).'.ogg', 'whose is it');
+    seal16_minute($scene);
+
+    expect(app(Intake::class)->has($key))->toBeFalse()->and(app(Intake::class)->has($strange))->toBeFalse()
+        ->and(StoredFile::query()->where('bucket', 'recordings')->whereNull('deleted_at')->count())->toBe(1);
+});
+
+it('keeps nothing of a consult that never began', function (): void {
+    $scene = CallScene::booked();
+    $recorder = FakeRecorder::bind($scene->server);
+    $scene->clock->set(CalendarFixtures::at(CallScene::AT));
+    $scene->enter($scene->doctorLogin);
+    $scene->enter($scene->patient);
+    $recorder->slow();
+    $scene->run(15);
+    $scene->clock->advance('1 second');
+    $scene->start();
+    RecordingTrack::query()->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+    expect($scene->session()->gate_opened_at)->toBeNull()->and(RecordingTrack::query()->count())->toBe(4);
+    DB::table('consults')->where('id', $scene->consultId)->update(['status' => 'cancelled']);
+    $scene->look();
+    seal16_minute($scene);
+
+    expect(Recording::query()->sole()->status)->toBe('deleted')->and(RecordingTrack::query()->pluck('status')->unique()->all())->toBe(['deleted'])->and(seal16_clear())->toBe([])
+        ->and(StoredFile::query()->where('bucket', 'recordings')->whereNull('deleted_at')->count())->toBe(0);
+});
+
+it('says how much is missing when the recorder died in the middle', function (): void {
+    $scene = seal16_talk(60);
+    $recorder = app(Recorder::class);
+    $first = RecordingTrack::query()->pluck('id')->all();
+    $recorder->die();
+    $scene->run(45);
+    RecordingTrack::query()->whereNotIn('id', $first)->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+    $scene->run(300);
+    seal16_end($scene);
+    $scene->clock->advance('16 minutes');
+    seal16_minute($scene);
+    seal16_minute($scene);
+
+    // One minute and the quarter until the look that saw it: the first pieces are lost, both voices at the same time, so it counts once.
+    expect(Recording::query()->sole()->status)->toBe('partial')->and(Recording::query()->sole()->gap_ms)->toBeGreaterThanOrEqual(60_000)->toBeLessThan(120_000);
+});
+
+it('keeps the row of a call without a recording, with the clocks of its end', function (): void {
+    $scene = CallScene::booked();
+    FakeRecorder::bind($scene->server)->away();
+    $scene->clock->set(CalendarFixtures::at(CallScene::AT));
+    $scene->enter($scene->doctorLogin);
+    $scene->enter($scene->patient);
+    $scene->run(15);
+    $scene->clock->advance('1 second');
+    $scene->start();
+    $scene->run(30);
+    app()->forgetScopedInstances();
+    app(BeginWithoutRecording::class)->handle($scene->doctorLogin, $scene->consultId);
+    $scene->run(330);
+    seal16_end($scene);
+    app(SettleRecording::class)->handle($scene->consultId);
+
+    expect(Recording::query()->sole()->only(['status', 'not_recorded_reason']))->toBe(['status' => 'not_recorded', 'not_recorded_reason' => 'recorder_away'])
+        ->and(Recording::query()->sole()->ended_at)->not->toBeNull();
+});
+
+it('keeps what a recorder wrote that came back just before the end', function (): void {
+    $scene = CallScene::booked();
+    $recorder = FakeRecorder::bind($scene->server);
+    $recorder->away();
+    $scene->clock->set(CalendarFixtures::at(CallScene::AT));
+    $scene->enter($scene->doctorLogin);
+    $scene->enter($scene->patient);
+    $scene->run(15);
+    $scene->clock->advance('1 second');
+    $scene->start();
+    $scene->run(30);
+    app()->forgetScopedInstances();
+    app(BeginWithoutRecording::class)->handle($scene->doctorLogin, $scene->consultId);
+    $recorder->away(false);
+    $recorder->slow();
+    $scene->run(15);
+    expect(Recording::query()->sole()->status)->toBe('not_recorded')->and(RecordingTrack::query()->where('status', 'asked')->count())->toBe(4);
+
+    $recorder->slow(false);
+    RecordingTrack::query()->where('status', 'asked')->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+    seal16_end($scene);
+    seal16_minute($scene);
+    expect(Recording::query()->sole()->only(['status', 'not_recorded_reason']))->toBe(['status' => 'partial', 'not_recorded_reason' => null])
+        ->and(RecordingTrack::query()->where('status', 'complete')->count())->toBe(4);
+});
+
+it('seals on a queue of its own', function (): void {
+    expect([(new SealTrackJob((string) Str::uuid7()))->queue, (new BringBackupInJob)->queue])->toBe(['recordings', 'recordings']);
+});

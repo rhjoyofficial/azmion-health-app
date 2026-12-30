@@ -151,6 +151,10 @@ const CATALOGUE_DEPARTURES = [
     'calls.video_kbps' => 'plan-WP-16 decision 42: what a camera sends at most',
     'calls.reconnect_seconds' => 'plan-WP-16 decision 42: how long a lost connection may take',
     'calls.max_minutes' => 'plan-WP-16 decision 42: the longest call',
+    'recordings.piece_minutes' => 'plan-WP-16 decisions 23 and 42: how long one piece of a recording is',
+    'recordings.track_wait_seconds' => 'plan-WP-16 decisions 8 and 42: how long the gate waits for a voice to run into a file',
+    'recordings.min_free_gb' => 'plan-WP-16 decisions 25 and 42: what recordings leave free for prescriptions',
+    'recordings.wait_seconds' => 'plan-WP-16 decisions 26 and 42: when the doctor may begin without a recording',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -195,6 +199,8 @@ const CATALOGUE_RANGE_CHANGES = [
 
 /** Defaults that differ from spec/08 on purpose (plan-WP-05 decision 17, R5, R6). */
 const CATALOGUE_DEFAULT_CHANGES = [
+    // plan-WP-16 question 1 (26 Dec): the picture of a call one year, its sound five.
+    'retention.recordings_video.years' => 1,
     'brand.name_bn' => 'দরদী',     // CR-16 (13 Dec) sets the Bangla name; spec/08 still says empty
     'brand.logo_file' => null,       // null = the bundled mark in public/brand (R6)
     // plan-WP-07 O2: 60 code sends per IP per hour (mobile carrier NAT); spec/08's example says 10.

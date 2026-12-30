@@ -34,7 +34,7 @@ const CALL16_SIDE = [
     ['get', '/invitations', []], ['post', '/invitations', ['phone' => '01712345678']], ['delete', '/invitations/{invitation}', []],
 ];
 const CALL16_DOCTOR = [
-    ['post', '/start', []], ['post', '/ring', []], ['post', '/end', []], ['post', '/call-again', []],
+    ['post', '/start', []], ['post', '/without-recording', []], ['post', '/ring', []], ['post', '/end', []], ['post', '/call-again', []],
     ['put', '/checklist', ['key' => 'said_name_degree', 'state' => 'done']], ['post', '/enough', ['is_enough' => true]],
 ];
 
