@@ -52,6 +52,12 @@ export default function MyPayments(props: MyPaymentsPage) {
                     </ul>
                 )}
                 {list.footer}
+                <Link
+                    href="/app/wallet"
+                    className="inline-flex min-h-touch items-center self-start text-label text-text-link underline underline-offset-4"
+                >
+                    {t('payments.to_wallet_page')}
+                </Link>
             </div>
         </AuthWorkArea>
     );

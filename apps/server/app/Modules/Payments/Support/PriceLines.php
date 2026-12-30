@@ -26,7 +26,7 @@ final class PriceLines
     {
         // At the time of paying a doctor on duty is not known yet: there is nobody to pass the money to.
         $model = $facts->byTheHour ? self::PLATFORM_COLLECTS : $moneyModel;
-        $charge = $model === self::PASS_THROUGH ? Money::of($facts->feeTaka)->timesBasisPoints($facts->platformFeeBp)->taka : 0;
+        $charge = $model === self::PASS_THROUGH && ! $facts->isDifference ? Money::of($facts->feeTaka)->timesBasisPoints($facts->platformFeeBp)->taka : 0;
         $total = $facts->feeTaka + $charge + array_sum(array_column($dues, 'taka'));
 
         $wallet = min($walletTaka, $total);
@@ -39,16 +39,17 @@ final class PriceLines
             }
         }
 
-        return new Quote($model, $facts->feeTaka, $charge, $dues, $wallet);
+        return new Quote($model, $facts->feeTaka, $charge, $dues, $wallet, $facts->isDifference);
     }
 
     /** The doctor's part of a price: with `pass_through` the whole fee, else the fee without our part, which is rounded half up. */
     public static function doctorTaka(PurposeFacts $facts, string $moneyModel): int
     {
-        return match (true) {
-            $facts->byTheHour => 0,
-            $moneyModel === self::PASS_THROUGH => $facts->feeTaka,
-            default => Money::of($facts->feeTaka)->split($facts->platformFeeBp)->rest->taka,
-        };
+        return $facts->byTheHour ? 0 : self::shareOf($facts->feeTaka, $facts->platformFeeBp, $moneyModel === self::PASS_THROUGH);
+    }
+
+    public static function shareOf(int $feeTaka, int $platformFeeBp, bool $passThrough): int
+    {
+        return $passThrough ? $feeTaka : Money::of($feeTaka)->split($platformFeeBp)->rest->taka;
     }
 }

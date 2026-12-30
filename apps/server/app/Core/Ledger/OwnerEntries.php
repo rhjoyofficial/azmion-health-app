@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Ledger;
 
+use App\Core\Ledger\Models\JournalEntry;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -60,5 +62,27 @@ final class OwnerEntries
         }
 
         return $all;
+    }
+
+    /**
+     * The entries that touched it, for a list that goes by cursor. `put` is what each did to it, on its normal side; moveOf() reads a row.
+     *
+     * @return Builder<JournalEntry>
+     */
+    public function query(string $code, string $ownerId): Builder
+    {
+        $ownerType = ChartOfAccounts::ownerType($code) ?? throw new InvalidArgumentException("{$code} belongs to nobody in particular.");
+        $sum = ChartOfAccounts::type($code)->balanceChange(1, 0) > 0 ? 'l.debit_amount - l.credit_amount' : 'l.credit_amount - l.debit_amount';
+        $lines = DB::table('journal_lines as l')->join('ledger_accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('a.book', ChartOfAccounts::book($code)->value)->where('a.code', $code)->where('a.owner_type', $ownerType)->where('a.owner_id', $ownerId)
+            ->groupBy('l.entry_id')->selectRaw("l.entry_id, sum({$sum}) AS put");
+
+        return JournalEntry::query()->joinSub($lines, 'own', 'own.entry_id', '=', 'journal_entries.id')->select('journal_entries.*', 'own.put')->withCasts(['put' => 'integer']);
+    }
+
+    /** A row of query(), for whoever shows it. */
+    public static function moveOf(JournalEntry $entry): OwnerMove
+    {
+        return new OwnerMove($entry->id, $entry->kind, $entry->source_type, (int) $entry->getAttribute('put'), $entry->occurred_at);
     }
 }

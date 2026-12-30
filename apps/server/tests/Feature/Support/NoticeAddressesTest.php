@@ -54,7 +54,7 @@ it('leads to a page that exists, on the website of the reader', function (string
     // No page for it on this website, or the offer is gone.
     ['app', 'phone_move', null],
     ['admin', 'doctor_fee_offer', null],
-    // The money: the payer comes to what was paid, finance to the payment or to the request. A sum still to pay has no page before WP-13b.
+    // The money: the payer comes to what was paid, finance to the payment or to the request. Sums still to pay stand in the wallet.
     ['app', 'checkout', '/app/payments/'.NOTICE_THING],
     ['admin', 'checkout', null],
     ['admin', 'payment', '/admin/money/payments/'.NOTICE_THING],
@@ -64,7 +64,11 @@ it('leads to a page that exists, on the website of the reader', function (string
     // What the night found: the list of the differences comes with WP-13b, the first page of finance counts them.
     ['admin', 'money_difference', '/admin/money'],
     ['app', 'money_difference', null],
-    ['app', 'patient_due', null],
+    ['app', 'patient_due', '/app/wallet'],
+    ['app', 'wallet_adjustment', '/app/wallet'],
+    ['app', 'wallet_payout', '/app/wallet'],
+    ['admin', 'wallet_payout', '/admin/money/wallet-payouts'],
+    ['admin', 'patient_due', null],
     ['app', 'something_new', null],
 ]);
 
@@ -78,10 +82,10 @@ it('knows every type a sender puts into a notice', function (): void {
             } elseif ($type === 'self::LINK' && preg_match("/const string LINK = '([a-z_]+)'/", $file->getContents(), $word) === 1) {
                 $types[] = $word[1];
             } else {
-                // OperationsNotices names it in a parameter.
-                expect($type)->toBe('$what');
-                preg_match_all("/string \\\$what = '([a-z_]+)'/", $file->getContents(), $words);
-                $types = [...$types, ...$words[1]];
+                // OperationsNotices and MoneyNotices name it in a parameter.
+                expect($type)->toBeIn(['$what', '$type']);
+                preg_match_all("/string \\\$(?:what|type) = '([a-z_]+)'/", $file->getContents(), $words);
+                $types = [...$types, ...$words[1], 'wallet_adjustment', 'patient_due'];
             }
         }
     }

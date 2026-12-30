@@ -14,6 +14,7 @@ use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
+use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\WalletBalance;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +72,11 @@ final class MoneyCopy
         $part->line('money_wallet', self::taka($this->wallet->free($login)));
         if (($held = $this->wallet->held($login)) > 0) {
             $part->line('money_wallet_held', self::taka($held));
+        }
+        foreach (WalletPayout::query()->where('user_id', $login)->orderBy('created_at')->orderBy('id')->get() as $one) {
+            // Their own account, as long as it still stands there.
+            $to = $one->payment_id !== null ? [SectionPart::word('money_wallet_out_to.card')] : [SectionPart::word('money_wallet_out_to.account'), $one->account_name, $one->account_enc ?? '**** '.$one->account_last4];
+            $part->line('money_wallet_out', SectionPart::day($one->created_at), self::taka($one->amount_taka), SectionPart::word($one->returned_at === null ? "money_wallet_out.{$one->status}" : 'money_wallet_out.returned'), ...$to);
         }
     }
 

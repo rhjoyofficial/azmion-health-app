@@ -16,6 +16,7 @@ final readonly class ConsultMoney
      * @param  list<PaidBasket>  $baskets
      * @param  Collection<string, PatientDue>  $dues  the open ones of this booking, oldest first
      * @param  DoctorEarning|null  $earning  null: the doctor is paid by the hour
+     * @param  int  $chargeTaka  our charge in the price; it was paid with the booking, and no pass changes it
      */
     public function __construct(
         public int $priceTaka,
@@ -23,6 +24,7 @@ final readonly class ConsultMoney
         public array $baskets,
         public Collection $dues,
         public ?DoctorEarning $earning,
+        public int $chargeTaka = 0,
     ) {}
 
     /** Paid for it over all baskets, without what went back. */
