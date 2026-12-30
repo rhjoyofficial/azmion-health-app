@@ -60,6 +60,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET api/v1/doctors/\{id\}/slots$#' => 'the free times of a bookable doctor (throttle public)',
     '#^GET api/v1/emergency-help$#' => 'who to call and where to go (throttle public; decision 9)',
     '#^GET api/v1/emergency-help/areas$#' => 'the names of the districts and upazilas, to pick a place on the emergency page (throttle public; decision 9)',
+    '#^GET api/v1/doctors/\{id\}/reviews$#' => 'the published words about a doctor, without a name (throttle public; plan-WP-15 decision 38)',
     '#^GET api/v1/emergency-info$#' => 'the same for the phone to keep (throttle public, cached; plan-WP-15 decision 33)',
     '#^POST api/v1/danger-checks$#' => 'the danger check of a guest: judged, never stored (throttle danger_check; decisions 7 and 11)',
     // plan-WP-13, "Routes": the bank and a browser that comes from it. Nothing that is sent there is believed; it only makes us ask the bank.

@@ -69,6 +69,7 @@ it('has a word in both languages for every label and state', function (): void {
         $needed = ['section.support_cases', 'label.support_thread', 'label.support_own_words', 'label.support_our_words', 'label.complaint',
             ...array_map(fn (string $kind): string => "value.support_kind.{$kind}", ['chat', 'call_back']),
             ...array_map(fn (string $state): string => "value.complaint_state.{$state}", ['open', 'acknowledged', 'investigating', 'escalated', 'resolved', 'closed']),
+            'label.review', ...array_map(fn (string $state): string => "value.review_state.{$state}", ['waiting', 'published', 'stars_only', 'not_shown', 'taken_back']),
             ...array_map(fn (string $topic): string => "value.complaint_topic.{$topic}", ['doctor_conduct', 'no_show', 'payment', 'refund', 'technical', 'privacy', 'prescription', 'staff_conduct', 'other'])];
         foreach ($needed as $key) {
             expect($words)->toHaveKey("accounts_export.{$key}");
@@ -91,13 +92,13 @@ it('keeps the cases at a deletion, ends what waits, and leaves a danger word tha
     expect($chat->refresh()->only(['status']))->toBe(['status' => 'closed'])->and($chat->closed_at)->not->toBeNull()->and($urgent->refresh()->status)->toBe('open')
         ->and(DB::table('support_tasks')->orderBy('kind')->pluck('status', 'kind')->all())->toBe(['call_back' => 'cancelled', 'danger_message' => 'open'])
         ->and(DB::table('complaints')->where('id', $case->id)->value('status'))->toBe('open')
-        ->and(array_column($report?->lines() ?? [], 'rows', 'table'))->toBe(['complaints' => 1, 'support_threads' => 2, 'support_messages' => 1, 'support_tasks' => 2]);
+        ->and(array_column($report?->lines() ?? [], 'rows', 'table'))->toBe(['complaints' => 1, 'support_threads' => 2, 'support_messages' => 1, 'support_tasks' => 2, 'reviews' => 0]);
 });
 
 it('has a place in the map for every column that names a person here', function (): void {
     $map = app(PersonDataMap::class);
     expect($map->unmappedForeignKeys())->toBe([])->and($map->claimProblems(app(PersonDataRegistry::class)))->toBe([])
-        ->and(array_values(array_filter(array_keys($map->rows()), fn (string $column): bool => $map->row($column)['owner_wp'] === 'WP-15' && ! $map->row($column)['implemented'])))->toBe(['reviews.author_user_id']);
+        ->and(array_values(array_filter(array_keys($map->rows()), fn (string $column): bool => $map->row($column)['owner_wp'] === 'WP-15' && ! $map->row($column)['implemented'])))->toBe([]);
 });
 
 it('ends an answered message of the contact page after its days, and none that is a complaint, waits or is on hold', function (): void {

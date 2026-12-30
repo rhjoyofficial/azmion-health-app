@@ -13,6 +13,8 @@ import { onePatient } from './samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const reload = vi.mocked(router.reload);
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -72,6 +74,38 @@ describe('one patient', () => {
             expect(link()).not.toBeInTheDocument();
         },
     );
+
+    it('takes the note of the doctor once, after the consult', async () => {
+        const url = '/console/consults/c1/feedback';
+        const note = () =>
+            screen.queryByRole('textbox', {
+                name: /^Anything to tell us about this consult/,
+            });
+        const { unmount } = renderKit(<ConsoleBooking {...onePatient} />);
+        expect(note()).toBeNull();
+        unmount();
+
+        const { unmount: close } = renderKit(
+            <ConsoleBooking {...onePatient} note={{ isSent: false, url }} />,
+        );
+        const user = userEvent.setup();
+        const send = screen.getByRole('button', { name: 'Send the note' });
+        await user.click(send);
+        expect(post).not.toHaveBeenCalled();
+        await user.type(note()!, 'The line broke.');
+        await user.click(send);
+        expect(post.mock.calls[0]?.slice(0, 2)).toEqual([
+            url,
+            { body: 'The line broke.' },
+        ]);
+        close();
+
+        renderKit(
+            <ConsoleBooking {...onePatient} note={{ isSent: true, url }} />,
+        );
+        expect(note()).toBeNull();
+        expect(screen.getByText('We have your note.')).toBeInTheDocument();
+    });
 
     it('keeps the name of the patient out of the title', () => {
         renderKit(<ConsoleBooking {...onePatient} />);

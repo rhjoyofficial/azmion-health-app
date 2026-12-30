@@ -52,6 +52,10 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['admin', 'health_video', '/admin/videos/'.NOTICE_THING],
     ['admin', 'doctor_application', '/admin/doctor-applications/'.NOTICE_THING],
     ['admin', 'doctor', '/admin/doctors/'.NOTICE_THING],
+    // plan-WP-15, 15c.
+    ['app', 'consult_review', '/app/consults/'.NOTICE_THING.'/review'],
+    ['console', 'consult_review', null],
+    ['admin', 'review', '/admin/reviews'],
     // No page for it on this website, or the offer is gone.
     ['app', 'phone_move', null],
     ['admin', 'doctor_fee_offer', null],
