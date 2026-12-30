@@ -19,8 +19,8 @@ final class TakeTask
     /** @throws SupportProblem */
     public function handle(User $staff, string $taskId): void
     {
-        $this->sides->refuseTask($staff, $taskId);
-        DB::transaction(function () use ($staff, $taskId): void {
+        $isAlone = $this->sides->isCalledAlone($staff, $taskId);
+        DB::transaction(function () use ($staff, $taskId, $isAlone): void {
             $task = SupportTask::query()->whereKey($taskId)->lockForUpdate()->firstOrFail();
             if ($task->assigned_to === $staff->id && $task->status === 'in_progress') {
                 return;
@@ -30,6 +30,9 @@ final class TakeTask
             }
             $task->update(['status' => 'in_progress', 'assigned_to' => $staff->id]);
             $this->audit->audit('support.task_taken', $task, after: ['assigned_to' => $staff->id]);
+            if ($isAlone) {
+                $this->sides->calledAlone($task);
+            }
         }, 3);
     }
 }

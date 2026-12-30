@@ -8,13 +8,14 @@ use App\Core\Http\SiteRequest;
 use App\Modules\Web\Http\Controllers\ContactController;
 use App\Modules\Web\Http\Controllers\EmergencyController;
 use App\Modules\Web\Http\Middleware\KeptForAnHour;
+use App\Modules\Web\Http\Middleware\SaysOnlyEnough;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('{locale}')->where(['locale' => 'bn|en'])->group(function (): void {
     Route::middleware(SiteRequest::PAGES)->group(function (): void {
         Route::get('contact', [ContactController::class, 'show'])->name('site.contact');
         // JSON, so what was typed stays on the page whatever we answer. No session and no login: the form brings a token of its own.
-        Route::post('contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('site.contact.store');
+        Route::post('contact', [ContactController::class, 'store'])->middleware([SaysOnlyEnough::class, 'throttle:contact'])->name('site.contact.store');
     });
 
     // Outside the group: it has the last word about how long the page may be kept.

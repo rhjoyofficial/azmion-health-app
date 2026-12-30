@@ -100,9 +100,7 @@ export default function SupportTasks({ list, tasksUrl }: SupportTasksPage) {
             priority: 4,
             cell: (row) => (
                 <span className="flex flex-col items-start gap-1">
-                    {row.endedBy ??
-                        row.handledBy ??
-                        t('support_office.nobody')}
+                    {row.endedBy ?? row.handledBy ?? t('support_office.nobody')}
                     {row.tries === 0 ? null : (
                         <span className="text-small text-text-secondary">
                             {t('support_office.tries', { count: row.tries })}
@@ -135,11 +133,13 @@ export default function SupportTasks({ list, tasksUrl }: SupportTasksPage) {
                     {/* It ends with "I have seen it" on the page of the message. */}
                     {row.isOwnSide && isOpenTask(row) ? (
                         <span className="text-small text-text-secondary">
-                            {t('support_office.colleague_does')}
+                            {row.isNobodyElse
+                                ? t('support_office.nobody_else')
+                                : t('support_office.colleague_does')}
                         </span>
                     ) : null}
                     {!isOpenTask(row) ||
-                    row.isOwnSide ||
+                    (row.isOwnSide && !row.isNobodyElse) ||
                     row.kind === 'danger_message' ? null : (
                         <>
                             {row.isMine ? null : (
@@ -260,7 +260,9 @@ function Outcome({
                     ...(reached === null
                         ? { reached: t('forms.required') }
                         : {}),
-                    ...(note.trim() === '' ? { note: t('forms.required') } : {}),
+                    ...(note.trim() === ''
+                        ? { note: t('forms.required') }
+                        : {}),
                 };
                 setErrors(missing);
 

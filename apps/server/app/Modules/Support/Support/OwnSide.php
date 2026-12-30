@@ -19,14 +19,18 @@ use Illuminate\Support\Facades\DB;
  * module knows near them: their family, grown up or not, whom they care for, who shares records with them. PersonsNear names too many
  * rather than too few, also somebody who has left the family, and that is right here: a colleague does it, and nobody waits longer.
  *
- * One exception, because a life goes before privacy: a danger word nobody has seen yet may be opened by anybody on duty, with the
- * number to call. Its opening has a word of its own in the audit log, next to the line in the access log.
+ * Two exceptions. Because a life goes before privacy: a danger word nobody has seen yet may be opened by anybody on duty, with the
+ * number to call. Its opening has a word of its own in the audit log, next to the line in the access log. And a wish for a call is not
+ * left alone: when nobody else who works today holds the right to call, the own side may do it, each step with a line of its own. The
+ * conversation stays closed to them also then.
  */
 final readonly class OwnSide
 {
     public const string REFUSED = 'support.own_side_refused';
 
     public const string DANGER_OPENED = 'support.own_side_danger_opened';
+
+    public const string CALLED_ALONE = 'support.own_side_called_alone';
 
     public function __construct(private PersonsNear $near, private AuditLogger $audit) {}
 
@@ -62,18 +66,37 @@ final readonly class OwnSide
         return $task->kind === TaskKind::CallBack->value && $task->source_type === 'support_thread' ? $task->user_id : null;
     }
 
+    /** Nobody else who works today may call. */
+    public function isNobodyElse(User $staff): bool
+    {
+        return ! StaffWho::isAnotherWith(SupportPermissions::TASKS_WORK, $staff);
+    }
+
     /**
      * Before the transaction of the Action, so that the refusal does not take its own line away.
      *
+     * @return bool it is their own side, and nobody else is there who may call: the Action writes calledAlone()
+     *
      * @throws SupportProblem colleague_does
      */
-    public function refuseTask(User $staff, string $taskId): void
+    public function isCalledAlone(User $staff, string $taskId): bool
     {
         $task = SupportTask::query()->findOrFail($taskId);
         $login = self::loginOf($task);
-        if ($login !== null && $this->isOwn($staff, $login)) {
+        if ($login === null || ! $this->isOwn($staff, $login)) {
+            return false;
+        }
+        if (! $this->isNobodyElse($staff)) {
             $this->refuse($task);
         }
+
+        return true;
+    }
+
+    /** In the transaction of the step. */
+    public function calledAlone(SupportTask $task): void
+    {
+        $this->audit->audit(self::CALLED_ALONE, $task);
     }
 
     /**

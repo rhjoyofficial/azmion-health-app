@@ -44,8 +44,8 @@ final class FinishTask
     /** @throws SupportProblem */
     public function handle(User $staff, string $taskId, bool $isReached, string $note): void
     {
-        $this->sides->refuseTask($staff, $taskId);
-        DB::transaction(function () use ($staff, $taskId, $isReached, $note): void {
+        $isAlone = $this->sides->isCalledAlone($staff, $taskId);
+        DB::transaction(function () use ($staff, $taskId, $isReached, $note, $isAlone): void {
             $source = SupportTask::query()->findOrFail($taskId, ['id', 'kind', 'source_type', 'source_id']);
             if ($source->kind === TaskKind::DangerMessage->value) {
                 throw new SupportProblem('see_the_message');
@@ -72,6 +72,9 @@ final class FinishTask
                     : ['status' => 'open', 'due_at' => $now->addMinutes(self::NEXT_TRY_MINUTES), 'assigned_to' => null]),
             ]);
             $this->audit->audit('support.task_outcome', $task, after: ['status' => $task->status, 'tries' => $tries]);
+            if ($isAlone) {
+                $this->sides->calledAlone($task);
+            }
 
             if ($ends && ! $isReached) {
                 foreach (StaffWho::hold('ADM') as $admin) {

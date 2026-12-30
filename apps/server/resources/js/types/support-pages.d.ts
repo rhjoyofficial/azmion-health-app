@@ -143,6 +143,8 @@ export type SupportTaskRow = {
     caseUrl: string | null;
     /** A call-back of their own side: a colleague does it, and number and words are null. */
     isOwnSide: boolean;
+    /** Of their own side, and nobody else works who may call: they may do it. */
+    isNobodyElse: boolean;
     bookingUrl: string | null;
 };
 

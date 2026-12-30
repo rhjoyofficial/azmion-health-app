@@ -65,7 +65,7 @@ final class WriteContactMessage
                 $this->keys->turn('contact.phone:'.bin2hex($hash), $now);
                 $today = ContactMessage::query()->whereRaw('phone_hash = decode(?, \'hex\')', [bin2hex($hash)])->where('created_at', '>=', DhakaTime::dayStart($now))->count();
                 if ($today >= self::MOST_A_DAY) {
-                    throw new SupportProblem('contact_enough', 429, 'phone', ['n' => self::MOST_A_DAY]);
+                    throw new SupportProblem('contact_enough', 429);
                 }
             }
             $alarm = $this->urgent->columns($words, $now);

@@ -70,13 +70,16 @@ final class ListTasks
      */
     public function number(User $staff, string $taskId): ?string
     {
-        $this->sides->refuseTask($staff, $taskId);
+        $isAlone = $this->sides->isCalledAlone($staff, $taskId);
 
-        return DB::transaction(function () use ($taskId): ?string {
+        return DB::transaction(function () use ($taskId, $isAlone): ?string {
             $task = SupportTask::query()->findOrFail($taskId);
             $phone = in_array($task->status, ['open', 'in_progress'], true) ? $this->contacts->of([$task])[$task->id]['phone'] ?? null : null;
             if ($phone !== null) {
                 $this->audit->audit('support.number_shown', $task);
+                if ($isAlone) {
+                    $this->sides->calledAlone($task);
+                }
                 if ($task->person_id !== null) {
                     $this->access->log($task->person_id, $task, AccessBasis::StaffPermission);
                 }
@@ -95,6 +98,7 @@ final class ListTasks
         $contacts = $this->contacts->of($tasks);
         $people = LoginNames::of(array_merge([], ...array_map(fn (SupportTask $task): array => [$task->assigned_to, $task->done_by], $tasks)));
         $own = $this->sides->among($staff, array_map(OwnSide::loginOf(...), $tasks));
+        $isNobodyElse = $own !== [] && $this->sides->isNobodyElse($staff);
         $seesBookings = $staff->can(BookingPermissions::READ_OFFICE);
         $now = $this->clock->now();
 
@@ -114,7 +118,7 @@ final class ListTasks
                 'dueAt' => $task->due_at->toIso8601ZuluString(),
                 'isLate' => $isOpen && $task->due_at->lt($now),
                 'name' => $contact['name'] ?? null,
-                'phone' => $isOpen && ! $isOwnSide && ($contact['phone'] ?? null) !== null ? BdPhone::mask($contact['phone']) : null,
+                'phone' => $isOpen && (! $isOwnSide || $isNobodyElse) && ($contact['phone'] ?? null) !== null ? BdPhone::mask($contact['phone']) : null,
                 'isForPerson' => $task->person_id !== null,
                 'tries' => $task->tries,
                 'note' => $isOwnSide ? null : $task->outcome_note_enc,
@@ -124,6 +128,7 @@ final class ListTasks
                 'endedAt' => $task->done_at?->toIso8601ZuluString(),
                 'caseUrl' => $isOwnSide ? null : self::caseUrl($task),
                 'isOwnSide' => $isOwnSide,
+                'isNobodyElse' => $isOwnSide && $isNobodyElse,
                 'bookingUrl' => $task->booking_id !== null && $seesBookings ? "/admin/bookings/{$task->booking_id}" : null,
             ];
         }
