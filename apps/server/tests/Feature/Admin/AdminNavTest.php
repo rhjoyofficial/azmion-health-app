@@ -67,6 +67,8 @@ const ADMIN_NAV_LEAVES = [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
     ]],
+    // WP-20a: the AI (AD-31).
+    'ai' => ['settings > ai', '/admin/ai', ['ai.switches.change', 'ai.usage.read']],
     'roles' => ['settings > roles', '/admin/roles', ['foundation.roles.manage']],
     'staff' => ['settings > staff', '/admin/staff', ['foundation.users.lock']],
     'staff-approvals' => ['settings > staff-approvals', '/admin/staff-approvals', ['foundation.roles.manage']],

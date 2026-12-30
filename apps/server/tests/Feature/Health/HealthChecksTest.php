@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Health\Checks\AiServiceCheck;
 use App\Core\Health\Checks\CacheCheck;
 use App\Core\Health\Checks\CallServerCheck;
 use App\Core\Health\Checks\DatabaseCheck;
@@ -9,9 +10,12 @@ use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\StorageCheck;
+use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
+use Tests\Support\AiServiceFake;
 
 it('database check passes on the test database', function () {
     (new DatabaseCheck)->run();
@@ -72,3 +76,20 @@ it('call server check fails when LiveKit answers with an error', function () {
 
     (new CallServerCheck)->run();
 })->throws(RequestException::class);
+
+it('AI check passes when the service signs its answer, and leaves nothing there', function () {
+    $ai = AiServiceFake::answers();
+
+    app(AiServiceCheck::class)->run();
+    expect($ai->said())->toBe(['GET /v1/jobs'])->and($ai->tasks)->toBe([]);
+});
+
+it('AI check fails when a stranger answers, or one with other secrets', function (Closure $answer) {
+    AiServiceFake::answers()->instead = [$answer];
+
+    expect(fn () => app(AiServiceCheck::class)->run())->toThrow(RuntimeException::class);
+})->with([
+    'not signed' => [fn (): PromiseInterface => Http::response(['error' => 'unknown_job'], 404)],
+    'another secret' => [fn (Request $request): PromiseInterface => AiServiceFake::signed($request, basename($request->url()), 404, ['error' => 'unknown_job'], 'another secret of 32 characters!')],
+    'everything is fine' => [fn (): PromiseInterface => Http::response('OK')],
+]);
