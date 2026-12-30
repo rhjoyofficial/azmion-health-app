@@ -71,7 +71,7 @@ final class ShowBrief implements VisitBrief
         $lines = $draft === null ? [] : $this->lines($draft, $sources);
         $isNeeded = ($draft === null || $isChanged) && $this->prepare->isNear($bookingId);
         // Without a form the brief waits for the summary.
-        $isUnderWay = $isNeeded && ($sources === [] && $voice !== null
+        $isUnderWay = $isNeeded && ($sources === []
             ? $this->isAsked($bookingId, $about->consultId, AiKind::VoiceNoteSummary, $voice['id'])
             : $this->isAsked($bookingId, $about->consultId, AiKind::PreVisitBrief, $about->consultId));
 

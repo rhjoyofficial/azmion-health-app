@@ -75,7 +75,7 @@ final class ShowAiOffice
             'mayAnswer' => $no === null,
             'stopped' => array_values(array_filter(self::CAPABILITIES, $this->breaker->isStopped(...))),
             'today' => $this->usage->today(self::CAPABILITIES),
-            'lastTest' => $last === null ? null : ['status' => $last->status, 'at' => ($last->finished_at ?? $last->created_at)?->toIso8601ZuluString()],
+            'lastTest' => $last === null ? null : ['status' => $last->status, 'at' => ($last->finished_at ?? $last->created_at)->toIso8601ZuluString()],
         ];
     }
 

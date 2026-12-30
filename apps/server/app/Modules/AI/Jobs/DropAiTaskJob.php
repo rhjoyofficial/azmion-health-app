@@ -17,7 +17,11 @@ final class DropAiTaskJob implements ShouldQueue
 
     public int $tries = 3;
 
-    /** A service that was just started listens again after six seconds. @var list<int> */
+    /**
+     * A service that was just started listens again after six seconds.
+     *
+     * @var list<int>
+     */
     public array $backoff = [8, 20];
 
     public int $timeout = 30;

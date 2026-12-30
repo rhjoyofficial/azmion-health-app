@@ -72,7 +72,7 @@ final class VisitReader
             foreach ($question['options'] as $option) {
                 $answer = $option['id'] === $answer ? $option[$language === 'bn' ? 'labelBn' : 'labelEn'] : $answer;
             }
-            $sources[] = self::source('form_field', (string) ($form['formId'] ?? ''), $question['id'], $question[$language === 'bn' ? 'labelBn' : 'labelEn'], $answer, $raw);
+            $sources[] = self::source('form_field', $form['formId'], $question['id'], $question[$language === 'bn' ? 'labelBn' : 'labelEn'], $answer, $raw);
         }
         $voice = $this->visits->voice($bookingId);
         $said = $voice === null || ! $this->maySumUp($about) ? '' : implode("\n", array_column($this->summary((string) $about->consultId, $voice['id']), 'text'));
