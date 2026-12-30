@@ -71,8 +71,8 @@ return new class extends Migration
             ADD CONSTRAINT service_orders_priced_check CHECK (checkout_id IS NULL OR priced_at IS NOT NULL),
             ADD CONSTRAINT service_orders_sent_check CHECK (sent_at IS NULL OR kind = 'medicine'
                 OR (priced_at IS NOT NULL AND (total_taka = 0 OR checkout_id IS NOT NULL))),
-            ADD CONSTRAINT service_orders_seen_check CHECK (status IN ('requested','cancelled') OR sent_at IS NOT NULL),
-            ADD CONSTRAINT service_orders_paid_before_yes_check CHECK (status IN ('requested','cancelled','rejected')
+            ADD CONSTRAINT service_orders_seen_check CHECK (status NOT IN ('accepted','scheduled','in_progress','completed','rejected') OR sent_at IS NOT NULL),
+            ADD CONSTRAINT service_orders_paid_before_yes_check CHECK (status NOT IN ('accepted','scheduled','in_progress','completed')
                 OR (priced_at IS NOT NULL AND (total_taka = 0 OR checkout_id IS NOT NULL))),
             ADD CONSTRAINT service_orders_step_check CHECK (step IS NULL OR (status IN ('in_progress','completed','cancelled') AND CASE kind
                 WHEN 'lab_home_collection' THEN step IN ('on_the_way','sample_taken')
@@ -82,7 +82,7 @@ return new class extends Migration
                 ELSE step IN ('on_the_way','visit_begun') END)),
             ADD CONSTRAINT service_orders_partner_money_check CHECK (
                 (commission_bp IS NULL OR (commission_bp BETWEEN 0 AND 10000 AND checkout_id IS NOT NULL))
-                AND partner_share_taka >= 0 AND partner_share_taka <= total_taka AND (partner_share_taka = 0 OR commission_bp IS NOT NULL)
+                AND partner_share_taka >= 0 AND partner_share_taka <= greatest(total_taka, 0) AND (partner_share_taka = 0 OR commission_bp IS NOT NULL)
                 AND partner_back_taka >= 0 AND partner_back_taka <= partner_share_taka),
             ADD CONSTRAINT service_orders_refund_check CHECK (
                 num_nulls(refund_bp, refund_reason, refund_decided_at) IN (0, 3)
