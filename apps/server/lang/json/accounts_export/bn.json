@@ -317,5 +317,22 @@
     "accounts_export.value.review_state.published": "অনুমোদিত",
     "accounts_export.value.review_state.stars_only": "শুধু তারা",
     "accounts_export.value.review_state.not_shown": "দেখানো হয়নি",
-    "accounts_export.value.review_state.taken_back": "ফিরিয়ে নেওয়া"
+    "accounts_export.value.review_state.taken_back": "ফিরিয়ে নেওয়া",
+    "accounts_export.section.doctors_chats": "ডাক্তারের সঙ্গে চ্যাট",
+    "accounts_export.label.chat": "চ্যাট",
+    "accounts_export.label.chat_line": "বার্তা",
+    "accounts_export.value.chat_origin.ai_helper": "আমাদের সাইটের সহায়ক থেকে",
+    "accounts_export.value.chat_origin.report_followup": "পরামর্শের পরের রিপোর্ট",
+    "accounts_export.value.chat_origin.critical_alert": "যে ফলাফলের জন্য ডাক্তার দরকার ছিল",
+    "accounts_export.value.chat_status.awaiting_payment": "এখনও টাকা দেওয়া হয়নি",
+    "accounts_export.value.chat_status.waiting": "ডাক্তারের অপেক্ষায়",
+    "accounts_export.value.chat_status.assigned": "একজন ডাক্তার নিয়েছেন",
+    "accounts_export.value.chat_status.answered": "উত্তর দেওয়া হয়েছে",
+    "accounts_export.value.chat_status.closed": "বন্ধ",
+    "accounts_export.value.chat_status.expired": "টাকা দেওয়া হয়নি",
+    "accounts_export.value.chat_side.patient": "আপনি বা আপনার হয়ে যিনি লিখেছেন",
+    "accounts_export.value.chat_side.doctor": "একজন ডাক্তার",
+    "accounts_export.value.chat_side.system": "দরদী",
+    "accounts_export.value.chat_visit_offered": "ডাক্তার সাক্ষাতের প্রস্তাব দিয়েছেন।",
+    "accounts_export.value.chat_file": "একটি ফাইলসহ, যা আপনার স্বাস্থ্য রেকর্ডে আছে"
 }

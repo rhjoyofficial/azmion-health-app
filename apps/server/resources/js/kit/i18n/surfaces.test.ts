@@ -24,6 +24,7 @@ const AREAS = [
     'patient_review',
     'console',
     'console_call',
+    'console_work',
     'admin',
 ] as const;
 
@@ -62,6 +63,7 @@ const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient_review: 'patient_web',
     console: 'console',
     console_call: 'console',
+    console_work: 'console',
     admin: 'admin',
 };
 
@@ -566,7 +568,7 @@ describe('words that stay with the staff', () => {
         expect(loadedBy('patient_call')).toContain('call');
         expect(loadedBy('console_call')).toContain('call');
         expect(AREAS.filter((area) => loadedBy(area).includes('call'))).toEqual(
-            ['patient_call', 'console_call'],
+            ['patient_call', 'console_call', 'console_work'],
         );
     });
 

@@ -54,7 +54,7 @@ it('gives the doctor the page with the checklist, the age and the sex', function
     expect(CallPagesContract::mismatches('CallPage', $props))->toBe([])
         ->and($props['patient'])->toBe(['name' => 'Rahima Begum', 'age' => 36, 'sex' => 'female'])
         ->and([$props['enoughMinutes'], $props['urls']['ringAnswer'], $props['urls']['invitations'], $props['urls']['end'], $props['urls']['prescription']])
-        ->toBe([5, null, null, "{$this->room}/end", "/console/consults/{$this->scene->consultId}/prescription"])
+        ->toBe([5, null, null, "{$this->room}/end", "/console/consults/{$this->scene->consultId}/work"])
         ->and($props['state']['doctor']['checklist'])->toBe([['key' => 'said_name_degree', 'state' => 'open'], ['key' => 'confirmed_age_identity', 'state' => 'open']]);
 });
 

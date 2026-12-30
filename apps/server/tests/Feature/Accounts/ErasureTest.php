@@ -552,7 +552,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-(08|12|13|15|17|18) decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12|13|15|17|18|19) decisions? \d+/');
     }
 });
 
@@ -610,6 +610,8 @@ const ERASE_TYPED = [
     'contact_messages' => ['body_enc', 'email_enc', 'name_enc', 'outcome_note_enc', 'phone_enc'],
     // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).
     'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
+    // WP-19: the words of a chat stay with the health record; why a doctor gave it back is emptied (ChatsTest).
+    'doctor_chat_messages' => ['body_enc'], 'doctor_chats' => ['release_reason'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).

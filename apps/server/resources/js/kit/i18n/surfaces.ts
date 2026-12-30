@@ -15,6 +15,7 @@ export type WordSurface =
     | 'patient_review'
     | 'console'
     | 'console_call'
+    | 'console_work'
     | 'admin'
     | 'all';
 
@@ -128,6 +129,36 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'vault_pages',
     ],
     // Doctors.
+    // The workspace of a consult (WP-19): the call, the record of the patient, the notes and the prescription.
+    console_work: [
+        'accounts',
+        'admin_common',
+        // The lines of the menu, as on every page of the console.
+        'admin_nav',
+        'auth',
+        // Signing asks for the PIN again.
+        'auth_errors',
+        'booking',
+        'booking_office',
+        'call',
+        'common',
+        'console_vault',
+        'data',
+        'doctors',
+        'duty_desk',
+        'feedback',
+        'fees',
+        'forms',
+        'nav',
+        'notices',
+        'roster',
+        // The warnings that only the doctor of the prescription may read (WP-17).
+        'rx_office',
+        'rx_page',
+        'vault_pages',
+        'work_page',
+        'work_shelf',
+    ],
     console: [
         'accounts',
         'admin_common',
@@ -142,6 +173,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'common',
         'complaints',
         'complaints_desk',
+        // The home page: the day of the doctor (WP-19).
+        'console_day',
         'console_vault',
         'console_videos',
         'data',
@@ -167,6 +200,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'support',
         'videos_common',
         'vault_values',
+        'work_chats',
+        'work_numbers',
+        'work_office',
+        'work_shelf',
     ],
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
@@ -216,6 +253,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'site_videos',
         'support_office',
         'videos_common',
+        // The numbers of a doctor (WP-19).
+        'work_numbers',
     ],
 };
 
