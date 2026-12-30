@@ -336,7 +336,8 @@ describe('sample:seed', function (): void {
             ->and(DB::table('medicine_rules')->distinct()->pluck('list_tag')->sort()->values()->all())->toBe(['A', 'B1', 'B2', 'O', 'blocked'])
             ->and(DB::table('helplines')->where('number', '999')->where('scope', 'national')->exists())->toBeTrue()
             ->and(DB::table('hospitals')->distinct()->count('upazila_id'))->toBe(6)
-            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())->toBe(['glucose', 'haemoglobin', 'potassium'])
+            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())
+            ->toBe(DB::table('observation_types')->where('danger_limits', 'required')->orderBy('code')->pluck('code')->all())
             ->and(DB::table('danger_signs')->count())->toBe(11);
     });
 

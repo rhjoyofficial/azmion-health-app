@@ -101,7 +101,7 @@ it('refuses a medicine list with a content that came in after the draft was writ
 
 it('publishes a valid version, retires the one before and records the sample mode', function (): void {
     $first = RuleSetFixtures::activeSet(RuleSetKind::CriticalValues);
-    $set = ($this->inReview)(RuleSetKind::CriticalValues, [['code' => 'glucose'], ['code' => 'potassium']]);
+    $set = ($this->inReview)(RuleSetKind::CriticalValues, RuleDataFixtures::everyDangerEntry());
 
     $published = $this->rules->publish($set);
 

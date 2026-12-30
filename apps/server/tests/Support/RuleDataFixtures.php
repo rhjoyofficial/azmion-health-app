@@ -20,6 +20,7 @@ use Database\Seeders\Admin\AreaSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Fixtures of the WP-09 rule data tests (group C, decisions 12 to 21). A class, not Pest helper functions, so every
@@ -158,6 +159,18 @@ final class RuleDataFixtures
         };
 
         return [...$entry, ...$values];
+    }
+
+    /**
+     * One line for every value that needs danger limits (plan-WP-18 decision 25 b): without them a danger list is not published. The limits
+     * are the widest the form takes and mean nothing.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function everyDangerEntry(): array
+    {
+        return DB::table('observation_types')->where('is_active', true)->where('danger_limits', 'required')->orderBy('sort_order')->get()
+            ->map(fn (stdClass $type): array => ['code' => $type->code, 'unit' => $type->unit, 'low_critical' => $type->plausible_min, 'high_critical' => $type->plausible_max])->all();
     }
 
     /** Turns sample mode off as the system (no active rule set may be a sample version then, check 11). */
