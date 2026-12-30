@@ -63,8 +63,12 @@ final class ShowBrief implements VisitBrief
         }
         $draft = AiDraft::query()->with(['items' => fn ($items) => $items->orderBy('sort'), 'job.vendor'])->where('consult_id', $about->consultId)
             ->where('kind', BriefWork::DRAFT)->where('status', 'ready')->where('for_doctor_id', $about->doctorId)->first();
+        if ($draft !== null && $this->reader->takenBack($draft, $bookingId) !== []) {
+            // It is about to be deleted. The AI saw all its sources at once, so any line may hold what was taken back.
+            $draft = null;
+        }
         $isChanged = $draft !== null && $draft->input_hash !== VisitReader::hash($sources);
-        $lines = $draft === null ? [] : $this->lines($draft, $sources, $this->reader->takenBack($draft, $bookingId));
+        $lines = $draft === null ? [] : $this->lines($draft, $sources);
         $isNeeded = ($draft === null || $isChanged) && $this->prepare->isNear($bookingId);
         // Without a form the brief waits for the summary.
         $isUnderWay = $isNeeded && ($sources === [] && $voice !== null
@@ -97,16 +101,14 @@ final class ShowBrief implements VisitBrief
      * A line is shown while everything it names may still be read. One that names nothing is never shown: nobody could check it.
      *
      * @param  list<Source>  $sources
-     * @param  list<string>  $takenBack
      * @return list<array<string, mixed>>
      */
-    private function lines(AiDraft $draft, array $sources, array $takenBack): array
+    private function lines(AiDraft $draft, array $sources): array
     {
         $there = [];
         foreach ($sources as $source) {
             $there[VisitReader::name($source)] = ['type' => $source['type'], 'question' => $source['key']];
         }
-        $there = array_diff_key($there, array_flip($takenBack));
         $lines = [];
         foreach ($draft->items as $item) {
             /** @var list<array{type: string, id: string, key: string|null}> $named */
