@@ -109,7 +109,8 @@ it('queue:close ends the wait of everybody, owes the whole fee and leaves a pati
     app(AcceptOffer::class)->handle(Q::login($this->doctor), Q::entry($with)->id);
     $waiting = [Q::inLine(), Q::inLine()];
 
-    $this->artisan('queue:close', ['--force' => true])->expectsOutputToContain('Ended: 2.')->assertSuccessful();
+    $this->artisan('queue:close', ['--force' => true])->expectsOutputToContain('Ended: 2.')
+        ->expectsOutputToContain('New patients can still join until the shift ends.')->assertSuccessful();
     foreach ($waiting as $booking) {
         expect(Q::state($booking)[0])->toBe('cancelled')->and(DB::table('bookings')->where('id', $booking->id)->value('refund_bp'))->toBe(10000);
     }
