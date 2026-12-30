@@ -20,11 +20,17 @@ const NEAR_END_PX = 80;
 type Reading = {
     lines: CallMessage[];
     isOpen: boolean;
+    takenOver: CallMessages['takenOver'];
     /** `null`: nothing was asked yet. */
     isFailed: boolean | null;
 };
 
-const NOTHING: Reading = { lines: [], isOpen: false, isFailed: null };
+const NOTHING: Reading = {
+    lines: [],
+    isOpen: false,
+    takenOver: null,
+    isFailed: null,
+};
 
 export function CallChat({ url, news }: { url: string; news: number }) {
     const { t } = useI18n();
@@ -48,12 +54,13 @@ export function CallChat({ url, news }: { url: string; news: number }) {
 
                 return;
             }
-            const { messages, isOpen } = answer.data;
+            const { messages, isOpen, takenOver } = answer.data;
             last.current = messages.at(-1)?.id ?? last.current;
             hasMore = answer.data.hasMore && messages.length > 0;
             setReading((old) => ({
                 lines: [...old.lines, ...messages],
                 isOpen,
+                takenOver,
                 isFailed: false,
             }));
         }
@@ -65,6 +72,13 @@ export function CallChat({ url, news }: { url: string; news: number }) {
         ...reading.lines,
         ...sent.filter(({ id }) => !known.has(id)),
     ];
+
+    const { takenOver } = reading;
+    // Both moments are written the same way, so they compare as they are.
+    const before =
+        takenOver === null
+            ? lines
+            : lines.filter(({ sentAt }) => sentAt <= takenOver.at);
 
     useEffect(() => {
         if (isNearEnd.current && list.current !== null) {
@@ -98,7 +112,7 @@ export function CallChat({ url, news }: { url: string; news: number }) {
                 }}
                 className="max-h-80 min-w-0 overflow-y-auto rounded-md"
             >
-                {lines.length === 0 ? (
+                {lines.length === 0 && takenOver === null ? (
                     isLoaded && reading.isFailed === false ? (
                         <p className="text-body text-text-secondary">
                             {t('call.chat.empty')}
@@ -106,7 +120,17 @@ export function CallChat({ url, news }: { url: string; news: number }) {
                     ) : null
                 ) : (
                     <ul className="flex min-w-0 flex-col gap-2">
-                        {lines.map((line) => (
+                        {before.map((line) => (
+                            <Line key={line.id} line={line} />
+                        ))}
+                        {takenOver === null ? null : (
+                            <li className="self-center text-center text-caption-regular text-text-secondary">
+                                {t('call.chat.taken_over', {
+                                    name: takenOver.name,
+                                })}
+                            </li>
+                        )}
+                        {lines.slice(before.length).map((line) => (
                             <Line key={line.id} line={line} />
                         ))}
                     </ul>

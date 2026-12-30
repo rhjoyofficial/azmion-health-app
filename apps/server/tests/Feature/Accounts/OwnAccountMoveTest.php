@@ -433,6 +433,9 @@ describe('the accept is refused, and changes nothing', function (): void {
         'a difference beside the basket and the account of a wallet' => [['money_differences.note' => [], 'checkouts.payer_user_id' => [], 'ledger_accounts.owner_id' => []], null],
         'a line of the bank beside the basket and the wallet money' => [['settlement_rows.resolution_note' => [], 'checkouts.payer_user_id' => [], 'wallet_payouts.user_id' => []], null],
         'a difference beside the basket only' => [['money_differences.note' => [], 'checkouts.payer_user_id' => []], 'login_used_elsewhere'],
+        // The number stays with the login through the move, and with it what waits for that number.
+        'an invitation into a call beside its consult' => [['call_invites.phone_hash' => [], 'call_invites.phone_last3' => [], 'consults.person_id' => []], null],
+        'an invitation into a call alone' => [['call_invites.phone_hash' => []], 'login_used_elsewhere'],
         'a difference with another rule' => [['money_differences.note' => ['erase' => 'delete'], 'checkouts.payer_user_id' => [], 'ledger_accounts.owner_id' => []], 'login_used_elsewhere'],
     ]);
 

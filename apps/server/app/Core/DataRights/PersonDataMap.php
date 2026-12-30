@@ -27,6 +27,9 @@ final class PersonDataMap
     private const array FOUND_THROUGH = [
         'payments.hold_note' => ['checkouts.payer_user_id'],
         'refunds.rule_snapshot' => ['checkouts.payer_user_id'],
+        // Whoever was asked into a call: by the consult they were asked into, and by the number of their own login.
+        'call_invites.phone_hash' => ['consults.person_id', 'users.phone_hash'],
+        'call_invites.phone_last3' => ['consults.person_id', 'users.phone_hash'],
         // Through its payment, refund, paper or bank line to the basket, or through the account of a wallet.
         'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],

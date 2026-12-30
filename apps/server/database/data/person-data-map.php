@@ -54,6 +54,7 @@ return [
 
         // M01 Foundation and the Core logs the erasure keeps or deletes (WP-08, decision 33).
         'users.id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: the login is tombstoned by TombstoneLogin (status erased); other records point at it', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'users.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'anonymise:phone_hash', 'owner_wp' => 'WP-08', 'implemented' => true],
         'user_roles.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: every role is revoked; the row is the record of who held which role', 'owner_wp' => 'WP-08', 'implemented' => true],
         'user_two_factor.user_id' => ['subject' => 'person', 'export' => 'none: two-step secrets are never exported', 'erase' => 'keep_tombstoned: two-step is forced on and its secrets cleared by TombstoneLogin', 'owner_wp' => 'WP-08', 'implemented' => true],
         'device_sessions.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
@@ -175,10 +176,12 @@ return [
         'contact_messages.phone_hash' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
         'contact_messages.email_enc' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
         'contact_messages.body_enc' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
-        'consults.person_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'call_invites.invited_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'call_messages.sender_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'call_participants.user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'consults.person_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_invites.invited_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_invites.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'anonymise:phone_hash', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_invites.phone_last3' => ['subject' => 'person', 'export' => 'none: the number of somebody else who was invited', 'erase' => 'anonymise:phone_last3', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_messages.sender_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_participants.user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
         'recording_access_logs.user_id' => ['subject' => 'person', 'export' => 'none: who watched a recording, operations evidence', 'erase' => 'keep_until_retention:retention.recordings.years', 'owner_wp' => 'WP-16', 'implemented' => false],
         'prescriptions.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-17', 'implemented' => true],
         'medication_reminders.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'delete', 'owner_wp' => 'WP-17', 'implemented' => true],
@@ -253,7 +256,7 @@ return [
     ],
 
     'identifying_columns' => [
-        'account_invitations.phone_hash', 'account_invitations.phone_last3', 'phone_change_requests.old_phone_hash',
+        'account_invitations.phone_hash', 'account_invitations.phone_last3', 'call_invites.phone_hash', 'call_invites.phone_last3', 'phone_change_requests.old_phone_hash',
         'phone_change_requests.new_phone_hash', 'phone_change_requests.new_phone_enc', 'otp_codes.phone_hash',
         'auth_events.phone_hash', 'family_groups.name', 'notifications.title', 'notifications.body_enc',
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',

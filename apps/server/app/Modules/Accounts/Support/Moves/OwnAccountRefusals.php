@@ -111,8 +111,9 @@ final class OwnAccountRefusals
      * whether that package's section is built or not. A column that is no id, or that the database does not have, counts as used:
      * a merge cannot be undone. Only words are passed over, when a column beside them in the same table is asked here and so finds
      * their row: one that is never empty and is by itself a foreign key to `persons` or `users`, as the database says. Or when the map
-     * names the columns that find their person (PersonDataMap::foundThrough) and every one of them is asked here. What somebody typed on
-     * a public page is not asked at all: it says of nobody whose it is (PersonDataMap::TYPED_BY_HAND).
+     * names the columns that find their person (PersonDataMap::foundThrough) and every one of them is asked here, but for the number of
+     * the login itself. What somebody typed on a public page is not asked at all: it says of nobody whose it is
+     * (PersonDataMap::TYPED_BY_HAND).
      */
     private function isUsedElsewhere(string $personId, string $userId): bool
     {
@@ -134,7 +135,8 @@ final class OwnAccountRefusals
         foreach (array_diff($columns, $uuids) as $column) {
             [$table, $name] = explode('.', $column, 2);
             $isWords = in_array($column, $known, true) && $rows[$column]['erase'] === "anonymise:{$name}";
-            $through = $this->map->foundThrough($column);
+            // The number stays with the login through the move, and with it what waits for that number: nothing is lost.
+            $through = array_diff($this->map->foundThrough($column), ['users.phone_hash']);
             $isFound = in_array($table, $asked, true) || ($through !== [] && array_diff($through, $uuids) === []);
             if (! $isWords || ! $isFound) {
                 return true;

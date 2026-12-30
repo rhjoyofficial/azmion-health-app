@@ -47,6 +47,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/bookings',
                 permissions: ['booking.bookings.read_office'],
             },
+            // WP-16: the calls of a day, and the consults that wait for a word of the office.
+            {
+                key: 'consults',
+                labelKey: 'admin_nav.consults',
+                href: '/admin/consults',
+                permissions: ['calls.quality.read'],
+            },
+            {
+                key: 'consults-waiting',
+                labelKey: 'admin_nav.consults_waiting',
+                href: '/admin/consults/waiting',
+                permissions: ['booking.no_shows.override'],
+            },
             // WP-15b: what people wrote to us (AD-17) and whom to call (AD-18).
             {
                 key: 'support',

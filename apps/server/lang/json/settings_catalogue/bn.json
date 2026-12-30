@@ -742,6 +742,8 @@
     "settings_catalogue.calls.chat_before_minutes.description": "শুরুর কত মিনিট আগে থেকে রোগী আর ডাক্তার একে অপরকে লিখতে ও কাগজ পাঠাতে পারেন।",
     "settings_catalogue.calls.guest_read_after_minutes.label": "কলের পরে অতিথি কতক্ষণ পড়তে পারেন",
     "settings_catalogue.calls.guest_read_after_minutes.description": "কল শেষ হওয়ার পরে কত মিনিট পর্যন্ত আমন্ত্রিত অতিথি যোগ দেওয়ার পরের লেখা ও কাগজ দেখতে পারেন।",
+    "settings_catalogue.calls.invite_number_days.label": "আমন্ত্রিত অতিথির নম্বর",
+    "settings_catalogue.calls.invite_number_days.description": "পরামর্শ বন্ধ হওয়ার কত দিন পরে কলে আমন্ত্রিত মানুষের ফোন নম্বর মুছে ফেলা হয়।",
     "settings_catalogue.calls.max_people.label": "এক কলে কতজন",
     "settings_catalogue.calls.max_people.description": "ডাক্তারসহ একসাথে কতজন এক কলে থাকতে পারেন।",
     "settings_catalogue.calls.video_lines.label": "কলের ছবির মান",

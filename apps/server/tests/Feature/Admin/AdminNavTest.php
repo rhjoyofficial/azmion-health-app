@@ -31,6 +31,9 @@ const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
+    // WP-16: the calls of a day, and what waits for the office.
+    'consults' => ['operations > consults', '/admin/consults', ['calls.quality.read']],
+    'consults-waiting' => ['operations > consults-waiting', '/admin/consults/waiting', ['booking.no_shows.override']],
     // WP-15b: the support desk (AD-17, AD-18).
     'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
     'complaints' => ['operations > complaints', '/admin/complaints', ['support.complaints.handle']],

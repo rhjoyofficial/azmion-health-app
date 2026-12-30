@@ -7,7 +7,7 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - A consult names its booking's patient and doctor (composite FKs to `bookings`). Passing the booking to another doctor carries the consult along (`ON UPDATE CASCADE`), but only while the consult is `pending_payment` or `waiting`, and never once a prescription exists (plan-WP-04 decision 4, R4).
 - `consults.doctor_id` is NULL while an instant booking waits (decision 5). When the booking gets its first doctor the consult keeps NULL: the assign Action (WP-12) sets the same doctor on the consult in the same transaction.
 - A started call needs the patient's own consent record (composite FK to `consent_records`).
-- `call_messages` is append-only; `recording_access_logs` is append-only except `ended_at`, written once.
+- `call_messages` is append-only, with one door: `sample:reset` may delete the lines beside the consult of a sample person (2026_12_30_016100); `recording_access_logs` is append-only except `ended_at`, written once.
 - `call_quality_stats` is partitioned monthly on `minute` (one row per participant per whole UTC minute, no FKs); the `core:partitions` job keeps months ahead.
 
 ## How a call runs (WP-16a)
@@ -20,6 +20,12 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - **Every end** goes through `Support/FinishConsult`, with the outcome the money needs. Nobody answered in time: the office decides (`Jobs/DecideOverdueJob`).
 - **Breaks** (`Support/Breaks`): gone for `calls.reconnect_seconds`, then a `call_drops` row and the held time.
 - **The bell** (`Support/RingPatient`): in the app at once, by SMS after `calls.sms_fallback_seconds` while the doctor still waits in the open room.
+- **Beside the call** (chat, papers): `Support/BesideTheCall` is the one place that says who reads and writes when. The lines are stored sealed; the live line carries an id alone. A paper is an item of the record of the patient: `Actions/Papers/KeepPaper` asks the rights under the locks and the Vault writes it (`KeepConsultPaper`), and `Actions/Papers/ReadPapers` says who sees it.
+- **A guest** comes with a code of six digits (`Actions/Invite`): it stands as a keyed hash, dies with the fifth wrong try, after its minutes and with its first use.
+- **The number somebody was invited with** goes `calls.invite_number_days` after the consult was closed (`Jobs/ForgetInvitedNumbersJob`, every night).
+- **The numbers of the line** come once a minute from each browser (`Actions/Numbers/KeepMinute`) and are summed up when the consult ends (`SumUpNumbers`).
+- **The office** reads the consults of a day and answers what waits (`Actions/Office`); no page of it names a patient.
+- **Data rights:** `DataRights/CallSection` (copy and deletion) and `OpenCallBlocker` (nobody is deleted out of a call that runs or waits for the office).
 - **The call server** is asked through `Support/LiveKit/CallServer` alone. It learns ids, never a name. `Support/CallsCheck` (health check `calls_look`) says when our own look stands still.
 - **Switches:** `calls.enabled`, and outside `local` and `testing` or without the sample mode nobody gets a token (`Support/PracticeLock`).
 - **To the other modules:** `CallTablePresence` (who was there, for the no-show rule), `DoctorOfConsult` (whose doctor reads a person), `WayToCall` (the address of the call on the page of a booking).
@@ -30,4 +36,4 @@ Tests against a real call server: group `livekit` (`tests/Feature/Calls/RemovedT
 
 - The end of a consult belongs to WP-17: `Actions/WriteConsultEnd` is called by `ConsultClosing` of the Prescriptions module and by nobody else, inside a transaction that holds booking and consult. `Support/ConsultStates` gives a consult as plain values to a module that may not use these models; it asks nobody's right.
 - `call_drops.refund_id` and `support_task_id` get their FKs in migration 001100 (lead).
-- The invite code is stored as a SHA-256 (`code_hash`, 32 bytes); a short code needs attempt limits in the invite Action.
+- WP-24: the health worker's way into a call goes through `Support/MayEnter`.

@@ -2881,6 +2881,14 @@ return [
         'description' => 'Minutes after the end of a call in which an invited guest may still read what was sent since they came in.',
     ],
     [
+        'key' => 'calls.invite_number_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 1, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days after a consult is closed until the phone numbers of the people invited into its call are deleted.',
+    ],
+    [
         'key' => 'calls.max_people', 'spec_row' => null, 'type' => 'int',
         'default' => 6,
         'min' => 2, 'max' => 10, 'allowed' => null,

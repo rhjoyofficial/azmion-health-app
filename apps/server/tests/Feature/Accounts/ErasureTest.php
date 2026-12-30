@@ -612,6 +612,10 @@ const ERASE_TYPED = [
     'files' => ['original_name_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).
     'ai_drafts' => ['content_enc'],
+    // WP-16: what was written beside a call, and what the doctor said about how it ended: they stay sealed with the health record, and the
+    // outcome says so (CallRightsTest).
+    // WP-17: so does the reason a doctor gave for closing without a prescription.
+    'call_messages' => ['body_enc'], 'consults' => ['close_reason_enc', 'service_outcome_note'],
 ];
 
 /** Of the same shape, but a secret or a word of the program; all of them go with the login. */
@@ -626,6 +630,8 @@ const ERASE_NOBODY_WROTE = [
     'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
     // The new account of a doctor who has left: empty once the question is answered (a CHECK), and an open question about this login blocks its deletion.
     'money_approvals' => ['account_enc'],
+    // WP-16: why somebody could not come in or was taken out, each a word of a list in the database.
+    'call_participants' => ['removed_reason', 'tried_reason'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
