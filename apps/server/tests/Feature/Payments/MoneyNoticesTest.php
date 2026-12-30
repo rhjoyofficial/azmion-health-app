@@ -63,12 +63,25 @@ it('tells the payer that we are checking, and everybody of finance who may decid
     $locked->forceFill(['status' => 'locked'])->save();
     DB::table('user_roles')->where('user_id', $before->id)->update(['revoked_at' => $this->clock->now()]);
     $started = Pay::start($this->user, $this->booking->id);
-    app(SettlePayment::class)->handle((string) $started->paymentId, [new BankTry(BankState::Valid, 'B-1', 'V-1', 1)]);
+    app(SettlePayment::class)->handle((string) $started->paymentId, [new BankTry(BankState::Valid, 'B-1', 'V-1', 50000, isRisky: true)]);
 
     expect(Payment::query()->sole()->status)->toBe('on_hold')->and(($this->told)())->toBe([MoneyNotices::CHECKING])
         ->and(($this->told)($finance))->toBe([MoneyNotices::FOR_FINANCE_HELD])->and(($this->told)($locked))->toBe([])->and(($this->told)($office))->toBe([])
         ->and(($this->told)($before))->toBe([]);
 });
+
+it('tells the payer of another sum or currency that it goes back and that paying again is right, not that we are checking', function (int $paisa, string $currency): void {
+    $finance = OfficeFixtures::office(['FIN'], 'Ann Office');
+    $started = Pay::start($this->user, $this->booking->id);
+    app(SettlePayment::class)->handle((string) $started->paymentId, [new BankTry(BankState::Valid, 'B-1', 'V-1', $paisa, $currency)]);
+
+    expect(Payment::query()->sole()->status)->toBe('on_hold')->and(($this->told)())->toBe([MoneyNotices::WRONG_SUM])
+        ->and(($this->told)($finance))->toBe([MoneyNotices::FOR_FINANCE_HELD]);
+    foreach (['en' => ['goes back to you', 'you may pay again'], 'bn' => ['ফেরত যাবে', 'আবার টাকা দিতে পারেন']] as $locale => $says) {
+        $body = (string) DB::table('notification_templates')->where('key', MoneyNotices::WRONG_SUM)->where('channel', 'in_app')->where('status', 'published')->where('locale', $locale)->value('body');
+        expect($body)->toContain(...$says)->not->toMatch('/[0-9০-৯]|do not pay|দেবেন না/iu');
+    }
+})->with(['one taka less' => [49900, 'BDT'], 'dollars' => [50000, 'USD']]);
 
 it('says where the money of a refund went, on rows as a real refund leaves them', function (string $case, array $told): void {
     $isMixed = $case === 'to both';

@@ -34,6 +34,12 @@ final readonly class CancelBy
         return new self(RefundReason::PatientCancel, $user, $shareShown, $refundTo, version: $version);
     }
 
+    /** The patient's side on the waiting page, which asks the server every few seconds and holds no version: the share it showed guards it. */
+    public static function leave(User $user, ?int $shareShown, ?string $refundTo): self
+    {
+        return new self(RefundReason::PatientCancel, $user, $shareShown, $refundTo);
+    }
+
     /** The office, with `booking.bookings.change`. $giveAll false: what the rule gives the patient now. */
     public static function office(User $user, bool $giveAll, ?int $shareShown, string $words, string $version): self
     {

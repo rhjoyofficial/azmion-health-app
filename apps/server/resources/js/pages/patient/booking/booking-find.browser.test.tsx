@@ -112,6 +112,7 @@ const start: BookingStartPage = {
     checkUrl: '/check',
     nextUrl: '/next',
     doctorId: null,
+    to: null,
     emergencyUrl: '/emergency',
     help,
 };
@@ -121,6 +122,7 @@ const emergency: BookingEmergencyPage = {
     place: { id: 'u1', nameBn: 'বরগুনা সদর', nameEn: 'Barguna Sadar' },
     areasUrl: '/areas',
     leftUrl: '/left',
+    doctorNowUrl: null,
     homeUrl: '/app',
 };
 const doctors: BookingDoctorsPage = {

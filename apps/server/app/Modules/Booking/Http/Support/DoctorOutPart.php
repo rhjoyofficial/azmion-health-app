@@ -76,7 +76,7 @@ final class DoctorOutPart
             'offer' => $kind === 'offer' ? $this->offer($viewer, $booking, $last) : null,
             'consent' => $kind === 'new_time' ? null : $this->consentFor($viewer, $booking, $last),
             'agreeUrl' => $kind === 'new_time' ? self::address($booking, 'new-time/ok') : null,
-            'cancel' => $this->parts->cancelOffer($booking),
+            'cancel' => $this->parts->cancelOffer($viewer, $booking),
             'bookingUrl' => "/app/people/{$booking->person_id}/bookings/{$booking->id}",
         ];
     }

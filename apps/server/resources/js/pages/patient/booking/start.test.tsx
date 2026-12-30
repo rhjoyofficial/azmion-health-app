@@ -41,6 +41,7 @@ const page: BookingStartPage = {
     clearUntil: null,
     checkUrl: '/app/people/p1/danger-checks',
     nextUrl: '/app/people/p1/book/doctors',
+    to: null,
     doctorId: null,
     emergencyUrl: '/app/people/p1/emergency',
     help: {
@@ -128,6 +129,18 @@ describe('the danger questions', () => {
         await userEvent.click(some());
 
         expect(sent().data).toEqual({ version: 'list-1', signs: ['s1'] });
+    });
+
+    it('sends where the person goes on, when it is a doctor now', async () => {
+        show({ to: 'instant' });
+        await userEvent.click(chest());
+        await userEvent.click(some());
+
+        expect(sent().data).toEqual({
+            version: 'list-1',
+            signs: ['s1'],
+            to: 'instant',
+        });
     });
 
     it('gives the way on back when a tick was a mistake', async () => {

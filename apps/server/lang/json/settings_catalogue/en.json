@@ -676,5 +676,11 @@
     "settings_catalogue.documents.issuer.label": "Who issues the papers",
     "settings_catalogue.documents.issuer.description": "Name, address, telephone and BIN on receipts and credit notes. Telephone and BIN may be empty.",
     "settings_catalogue.reconciliation.red_after_days.label": "Days until a difference turns red",
-    "settings_catalogue.reconciliation.red_after_days.description": "A difference with the bank that is older than this many days turns red on the money page."
+    "settings_catalogue.reconciliation.red_after_days.description": "A difference with the bank that is older than this many days turns red on the money page.",
+    "settings_catalogue.queue.instant.typical_minutes.label": "Length of an instant consult",
+    "settings_catalogue.queue.instant.typical_minutes.description": "Minutes one instant consult is expected to last until 50 of them have ended. The expected wait is worked out with it.",
+    "settings_catalogue.refunds.queue_leave_bp.label": "Refund for leaving the line",
+    "settings_catalogue.refunds.queue_leave_bp.description": "Refund share when an instant patient leaves the line before a doctor said yes, in basis points.",
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.label": "Refund for leaving after a doctor said yes",
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "Refund share when an instant patient leaves after a doctor said yes, in basis points."
 }

@@ -63,13 +63,23 @@ const press = async (key: Key) => {
     await down(key);
     await up(key);
 };
+/** So often a held key repeats. 2500 were over in 560 ms on a quick machine. */
+const REPEATS = 5000;
 /** Held, as a keyboard repeats it, and not let go. In one call: the driver lets a key go before it presses it in the next one. */
 const hold = async (key: Key) => {
     const began = performance.now();
 
-    await act(() => userEvent.keyboard(keys[key][0].replace('>', '>2500')));
+    await act(() =>
+        userEvent.keyboard(keys[key][0].replace('>', `>${REPEATS}`)),
+    );
+    const took = performance.now() - began;
+
+    if (took <= 600) {
+        // A key that stays down would hang every case after this one.
+        await up(key);
+    }
     // Longer than the time in which a second press counts as the same one.
-    expect(performance.now() - began).toBeGreaterThan(600);
+    expect(took).toBeGreaterThan(600);
 };
 
 function clickAt([x, y]: readonly [number, number]) {
@@ -549,8 +559,8 @@ export function casesOfTheBusyButton(width: number) {
                         : userEvent
                               .keyboard(
                                   how === 'Enter'
-                                      ? '{Enter>2500/}'
-                                      : '{ >2500/}',
+                                      ? `{Enter>${REPEATS}/}`
+                                      : `{ >${REPEATS}/}`,
                               )
                               .then(() => true);
                 await wait(100);

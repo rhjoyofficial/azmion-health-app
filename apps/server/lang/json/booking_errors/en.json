@@ -33,5 +33,14 @@
     "booking_errors.voice_too_long": "The recording is too long. Record a shorter one.",
     "booking_errors.voice_too_big": "The recording is too large. Record a shorter one.",
     "booking_errors.called_not_needed": "The doctor can come to this booking, so there is no call to note.",
-    "booking_errors.own_money": "You cannot give more than the rule for yourself or your own family. Give back what the rule says, or let a colleague decide."
+    "booking_errors.own_money": "You cannot give more than the rule for yourself or your own family. Give back what the rule says, or let a colleague decide.",
+    "booking_errors.already_in_line": "This patient is already in the line. Open that waiting page.",
+    "booking_errors.instant_closed": "No duty hours are running now. Book a time instead.",
+    "booking_errors.instant_no_doctor": "No doctor is there at the moment. Look again in a while, or book a time.",
+    "booking_errors.instant_busy": "The wait is too long now. Look again in a while, or book a time.",
+    "booking_errors.offer_expired": "This offer is no longer yours.",
+    "booking_errors.doctor_not_free": "This doctor is not free now. Choose another one.",
+    "booking_errors.not_their_doctor": "This doctor is close to the patient or to whoever paid, so they cannot take this patient.",
+    "booking_errors.not_waiting_any_more": "This patient has moved on. Look at the line again.",
+    "booking_errors.no_show_settled": "The money is already settled. Ask for a refund instead."
 }

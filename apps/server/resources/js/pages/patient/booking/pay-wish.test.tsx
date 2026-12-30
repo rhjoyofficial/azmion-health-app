@@ -17,6 +17,7 @@ import { forgetPayments } from '@/kit/booking/pay-desk';
 import { playMicrophone } from '@/kit/booking/played-microphone';
 import { PAGE, consentStep, stepsPage } from '@/kit/booking/test-fixtures';
 import {
+    anotherVisit,
     lastVisit,
     lineDies,
     serverAnswers,
@@ -109,29 +110,6 @@ const places = {
         return all;
     },
 };
-
-/** What the page listens for before another visit starts. */
-function anotherVisit(method: 'get' | 'post', path: string) {
-    const event = {
-        detail: {
-            visit: {
-                method,
-                url: new URL(path, window.location.origin),
-                async: false,
-                prefetch: false,
-            },
-        },
-    };
-
-    act(() => {
-        // oxlint-disable-next-line typescript/unbound-method
-        vi.mocked(router.on).mock.calls.forEach(([name, hears]) => {
-            if (name === 'before') {
-                (hears as (one: object) => unknown)(event);
-            }
-        });
-    });
-}
 
 /** "Start recording", or "Record again" where one is made. */
 const recorder = () =>

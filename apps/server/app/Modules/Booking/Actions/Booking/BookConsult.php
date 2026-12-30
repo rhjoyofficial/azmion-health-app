@@ -28,6 +28,7 @@ use App\Modules\Booking\Support\DangerGate;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Booking\Support\TimeOrder;
+use App\Modules\Booking\Support\UnpaidLimit;
 use App\Modules\Booking\Support\UpcomingBookings;
 use App\Modules\Calls\Actions\OpenConsult;
 use App\Modules\Doctors\Contracts\SlotOffer;
@@ -53,7 +54,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class BookConsult
 {
     /** Read in one statement once both locks are held; what the slot decides is read after the hold. */
-    private const array SETTINGS = [...DangerGate::SETTINGS, ...SlotDesk::SETTINGS, 'booking.max_unpaid', 'booking.max_lapsed_per_day', 'booking.hold_minutes'];
+    private const array SETTINGS = [...DangerGate::SETTINGS, ...SlotDesk::SETTINGS, ...UnpaidLimit::SETTINGS, 'booking.hold_minutes'];
 
     public function __construct(
         private readonly PersonGuard $guard,
@@ -63,6 +64,7 @@ final class BookConsult
         private readonly ConsentStatus $consent,
         private readonly CheckCoverage $coverage,
         private readonly DangerGate $danger,
+        private readonly UnpaidLimit $unpaid,
         private readonly UpcomingBookings $upcoming,
         private readonly SlotDesk $slots,
         private readonly FeeLookup $fees,
@@ -104,7 +106,7 @@ final class BookConsult
                 throw new BookingProblem('outside_coverage', 422, 'area');
             }
             $danger = $this->danger->pass($personId, $booker->id, $order->dangerCheckId);
-            $this->assertNotTooMany($booker);
+            $this->unpaid->assert($booker);
             // Before the hold: whoever taps twice hears of the clash, not "somebody took it".
             if ($this->upcoming->clashes($personId, $order->slotId)) {
                 throw BookingProblem::timeClash($basis, $person->display_name);
@@ -129,20 +131,6 @@ final class BookConsult
         }, 3);
 
         return Booking::query()->findOrFail($bookingId);
-    }
-
-    /** The count holds to the commit: StillSignedIn has written the row of this login. */
-    private function assertNotTooMany(User $booker): void
-    {
-        $most = $this->settings->int('booking.max_unpaid');
-        if ($this->upcoming->unpaidOf($booker->id) >= $most) {
-            throw new BookingProblem('too_many_unpaid', field: 'unpaid', facts: ['reason' => 'unpaid', 'limit' => $most]);
-        }
-        $most = $this->settings->int('booking.max_lapsed_per_day');
-        $again = $this->upcoming->mayHoldAgainAt($booker->id, $most);
-        if ($again !== null) {
-            throw BookingProblem::tooManyLetGo($most, $again, (string) $this->settings->get('brand.support_phone'));
-        }
     }
 
     private function write(User $booker, PersonBasis $basis, string $personId, string $upazilaId, TimeOrder $order, SlotOffer $slot, FeeQuote $quote, string $danger, CarbonImmutable $payBy): Booking

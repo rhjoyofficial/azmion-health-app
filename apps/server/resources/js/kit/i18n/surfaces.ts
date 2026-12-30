@@ -10,6 +10,7 @@ export type WordSurface =
     | 'site'
     | 'patient'
     | 'patient_money'
+    | 'patient_now'
     | 'console'
     | 'admin'
     | 'all';
@@ -53,6 +54,23 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'payments',
         'vault_pages',
     ],
+    // "A doctor now".
+    patient_now: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'booking',
+        'booking_find',
+        'booking_mine',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'queue',
+        'vault_pages',
+    ],
     // Doctors.
     console: [
         'accounts',
@@ -69,6 +87,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'console_videos',
         'data',
         'doctors',
+        'duty_desk',
         'feedback',
         'fees',
         'forms',

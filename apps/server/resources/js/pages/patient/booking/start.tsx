@@ -5,7 +5,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Info } from 'lucide-react';
 import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
 import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import {
     AccountCard,
@@ -14,6 +13,7 @@ import {
 } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { BeforeBooking } from '@/kit/booking/before-booking';
 import {
     DangerLine,
     Helplines,
@@ -30,69 +30,6 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { useNextPage } from '@/lib/next-page';
 import type { BookingStartPage, DangerList } from '@/types/booking-pages';
-
-/** What stands in the way of a booking, said before anything is picked. */
-function Notices({ page }: { page: BookingStartPage }) {
-    const { t } = useI18n();
-    const button = (href: string | null, words: string): ReactNode =>
-        href === null ? null : (
-            <Button asChild variant="secondary" className={wrapButton}>
-                <Link href={href}>{words}</Link>
-            </Button>
-        );
-
-    return (
-        <>
-            {page.bookingOpen ? null : (
-                <Alert
-                    tone="info"
-                    title={t('booking_find.start.not_open_title')}
-                >
-                    {t('booking_find.start.not_open_body')}
-                </Alert>
-            )}
-            {page.coverage === 'covered' ? null : (
-                <Alert
-                    tone="warning"
-                    title={t(
-                        page.coverage === 'not_covered'
-                            ? 'booking_find.start.outside_title'
-                            : 'booking_find.start.no_area_title',
-                    )}
-                >
-                    <div className="flex flex-col items-start gap-3">
-                        <p className="whitespace-pre-line">
-                            {page.coverage === 'not_covered'
-                                ? page.outsideText
-                                : t('booking_find.start.no_area_body')}
-                        </p>
-                        {button(
-                            page.profileUrl,
-                            t('booking_find.start.to_profile'),
-                        )}
-                    </div>
-                </Alert>
-            )}
-            {page.consentWaits === null ? null : (
-                <Alert tone="warning" title={page.consentWaits} />
-            )}
-            {page.consentUrl === null ? null : (
-                <Alert
-                    tone="warning"
-                    title={t('booking_find.start.terms_title')}
-                >
-                    <div className="flex flex-col items-start gap-3">
-                        <p>{t('booking_find.start.terms_body')}</p>
-                        {button(
-                            page.consentUrl,
-                            t('booking_find.start.to_terms'),
-                        )}
-                    </div>
-                </Alert>
-            )}
-        </>
-    );
-}
 
 function Questions({
     page,
@@ -142,6 +79,7 @@ function Questions({
                 version: list.version,
                 signs,
                 ...(page.doctorId === null ? {} : { doctor: page.doctorId }),
+                ...(page.to === null ? {} : { to: page.to }),
             },
             nextPage(
                 visit.options({
@@ -311,7 +249,7 @@ export default function BookingStart(page: BookingStartPage) {
                         emergencyUrl={page.emergencyUrl}
                         className="lg:hidden"
                     />
-                    <Notices page={page} />
+                    <BeforeBooking page={page} />
                     {page.dangerList === null ? (
                         <AccountCard
                             title={t('booking_find.start.no_list_title')}

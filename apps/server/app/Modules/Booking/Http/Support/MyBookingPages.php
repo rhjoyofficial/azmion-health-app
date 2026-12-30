@@ -10,6 +10,7 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Booking\Actions\Booking\ListBookings;
+use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Support\CannotCome;
@@ -40,6 +41,7 @@ final class MyBookingPages
         $side = $basis !== PersonBasis::Shared;
         $facts = $this->parts->factsOf($page->data);
         $out = self::outOf($page->data, $this->cannotCome);
+        $checked = $side ? $this->parts->checkedUntilOf($page->data) : [];
 
         return [
             'tab' => $tab,
@@ -47,7 +49,10 @@ final class MyBookingPages
                 'booking' => $facts[$booking->id],
                 'doctorCannotCome' => isset($out[$booking->id]),
                 'url' => self::listUrl($personId)."/{$booking->id}",
-                ...($side ? ['own' => ['payBy' => $booking->status === 'pending_payment' ? $booking->pay_by?->toIso8601ZuluString() : null]] : []),
+                ...($side ? ['own' => [
+                    'payBy' => $booking->status === 'pending_payment' && ! isset($checked[$booking->id]) ? $booking->pay_by?->toIso8601ZuluString() : null,
+                    'checkedUntil' => $checked[$booking->id] ?? null,
+                ]] : []),
             ])->toArray(),
             'bookUrl' => $side ? "/app/people/{$personId}/book" : null,
             'barName' => $this->parts->nameInBar($basis, $personId),
@@ -100,9 +105,11 @@ final class MyBookingPages
             'bookedBy' => $this->parts->bookedBy($viewer, $booking),
             'movedBy' => $this->parts->movedBy($viewer, $booking),
             'cancelledBy' => $this->parts->cancelledBy($viewer, $booking),
+            'checkedUntil' => $this->parts->checkedUntilOf([$booking])[$booking->id] ?? null,
             'refund' => $this->parts->refund($booking),
             'move' => $this->moves->of($booking, $day),
-            'cancel' => $this->parts->cancelOffer($booking),
+            'cancel' => $this->parts->cancelOffer($viewer, $booking),
+            'waitUrl' => BookingParts::waitUrl($booking),
             'doctorActed' => $this->doctorOut->line($booking),
             'rules' => $this->parts->rules($booking),
             'readers' => $this->parts->readers($viewer, $booking),
@@ -110,8 +117,14 @@ final class MyBookingPages
             'voice' => $this->intake->voice($viewer, $booking),
             'formClosed' => $this->parts->formClosed($viewer, $booking->person_id),
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
-            'bookAgainUrl' => $isOver ? "/app/people/{$booking->person_id}/book?doctor={$booking->doctor_id}" : null,
+            'bookAgainUrl' => $isOver ? self::again($booking) : null,
         ];
+    }
+
+    /** The same again: another consult of "a doctor now", or another time with this doctor. */
+    private static function again(Booking $booking): string
+    {
+        return $booking->kind === BookingKind::Instant->value ? BookingWay::instant($booking->person_id) : BookingWay::start($booking->person_id, $booking->doctor_id);
     }
 
     /** Is there nothing to come any more: it ended, or its time is over? */

@@ -104,6 +104,37 @@ export const onePage: OfficeBookingPage = {
         ruleBp: 5000,
         ruleTaka: 250,
     },
+    noShow: null,
     askRefundUrl: null,
     listUrl: '/admin/bookings?filter[day]=2027-01-17',
+};
+
+/** The same one after its time: the patient did not come, and the rule kept the price. */
+export const missed: OfficeBookingPage = {
+    ...onePage,
+    booking: {
+        ...toCall,
+        status: 'no_show_patient',
+        doctorCannotCome: false,
+        calledUrl: null,
+    },
+    steps: [
+        ...onePage.steps,
+        {
+            to: 'no_show_patient',
+            at: '2027-01-17T03:10:00Z',
+            byStaffName: null,
+        },
+    ],
+    cancel: null,
+    noShow: {
+        party: 'patient',
+        detectedAt: '2027-01-17T03:10:00Z',
+        overriddenAt: null,
+        overriddenBy: null,
+        overrideReason: null,
+        overrideUrl: '/admin/bookings/b-2/no-show',
+        isSettled: false,
+        refundUrl: null,
+    },
 };

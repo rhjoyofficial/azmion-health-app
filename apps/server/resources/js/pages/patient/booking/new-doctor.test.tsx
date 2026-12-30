@@ -10,7 +10,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
-import { forgetTimes } from '@/kit/booking/hold-clock';
+import { forgetTimes } from '@/kit/booking/held-seconds';
 import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
     lastVisit,

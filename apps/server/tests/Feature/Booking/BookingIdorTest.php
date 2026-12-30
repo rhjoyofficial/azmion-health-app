@@ -100,6 +100,11 @@ function wp12a_idor_doors(): array
         'app.people.bookings.voice-note.destroy' => ['delete', $none],
         'app.people.bookings.consent' => ['post', $consent],
         'app.people.bookings.pay' => ['post', fn (): array => ['use_wallet' => false, 'total' => 500]],
+        'app.people.instant' => ['get', $none],
+        'app.people.instant.store' => ['post', fn (array $ids): array => ['mode' => 'video', 'fee_shown_taka' => 300, 'danger_check_id' => $ids['check'], 'urgent' => true]],
+        // A booked time is no place in the line, so the owner meets 404 here too; Queue/InstantPagesTest has them with a real one.
+        'app.people.bookings.queue' => ['get', $none],
+        'app.people.bookings.queue.leave' => ['delete', fn (): array => ['share_bp' => 10_000]],
         'app.people.bookings.move' => ['post', $move],
         'app.people.bookings.cancel' => ['post', $cancel],
         'app.people.bookings.new-doctor' => ['get', $none],
@@ -121,6 +126,9 @@ function wp12a_idor_doors(): array
         'api.bookings.pay' => ['post', fn (): array => ['use_wallet' => false, 'total' => 500]],
         'api.bookings.index' => ['get', fn (array $ids): array => ['filter' => ['person_id' => $ids['person']]]],
         'api.bookings.store' => ['post', fn (array $ids): array => [...$book($ids), 'person_id' => $ids['person']]],
+        'api.instant-queue.show' => ['get', $none],
+        'api.instant-queue.destroy' => ['delete', fn (): array => ['share_bp' => 10_000]],
+        'api.instant-queue.store' => ['post', fn (array $ids): array => ['mode' => 'video', 'fee_shown_taka' => 300, 'danger_check_id' => $ids['check'], 'person_id' => $ids['person']]],
         'api.danger-checks.store' => ['post', fn (array $ids): array => [...$signs(), 'person_id' => $ids['person']]],
     ];
 }
@@ -169,8 +177,8 @@ it('knows every door of the patient with an id in its address', function (): voi
             $found[] = $name;
         }
     }
-    // By hand in the table: the three doors of the app that name the person elsewhere, and the two of Payments that pay a booking.
-    $listed = array_diff(array_keys(wp12a_idor_doors()), ['api.bookings.index', 'api.bookings.store', 'api.danger-checks.store', 'app.people.bookings.pay', 'api.bookings.pay']);
+    // By hand in the table: the four doors of the app that name the person elsewhere, and the two of Payments that pay a booking.
+    $listed = array_diff(array_keys(wp12a_idor_doors()), ['api.bookings.index', 'api.bookings.store', 'api.instant-queue.store', 'api.danger-checks.store', 'app.people.bookings.pay', 'api.bookings.pay']);
 
     expect(collect($found)->sort()->values()->all())->toBe(collect($listed)->sort()->values()->all());
 });
@@ -183,7 +191,8 @@ it('opens every door to the person themself, so that a no below means the caller
         DB::beginTransaction();
         $status = wp12a_idor_ask($this->user, $door, $this->ids, $app)->baseResponse->getStatusCode();
         DB::rollBack();
-        if (in_array($status, [401, 403, 404], true) || $status >= 500) {
+        $isNoPlaceInLine = preg_match('/^(app\.people\.bookings\.queue|api\.instant-queue\.(show|destroy))/', $door) === 1 && $status === 404;
+        if (! $isNoPlaceInLine && (in_array($status, [401, 403, 404], true) || $status >= 500)) {
             $closed[$door] = $status;
         }
     }

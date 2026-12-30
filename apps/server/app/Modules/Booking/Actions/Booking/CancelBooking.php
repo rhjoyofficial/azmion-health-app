@@ -12,17 +12,22 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Booking\Support\LineEnd;
 use App\Modules\Booking\Support\OpenOffer;
+use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Booking\Support\RefundShare;
 use App\Modules\Booking\Support\TimesOfBooking;
@@ -46,6 +51,9 @@ use LogicException;
  *
  * The same login that cancels twice (a double press, an answer that was lost) gets the cancelled booking again and nothing is
  * written.
+ *
+ * An instant consult has no time and no slot. PatientLine ends it with the locks of the line; what may be done and what goes back is
+ * asked here, by the same questions.
  */
 final class CancelBooking
 {
@@ -59,6 +67,8 @@ final class CancelBooking
         private readonly OpenOffer $offers,
         private readonly CannotCome $cannotCome,
         private readonly MoveConsult $moveConsult,
+        private readonly PatientLine $line,
+        private readonly CallPresence $presence,
         private readonly SettingsService $settings,
         private readonly BookingNotices $notices,
         private readonly AuditLogger $audit,
@@ -76,15 +86,16 @@ final class CancelBooking
      */
     public function handle(string $bookingId, CancelBy $by): Booking
     {
+        // A booking never gets or loses its slot column by itself, so this one read needs no lock.
+        if (Booking::query()->findOrFail($bookingId, ['id', 'slot_id'])->slot_id === null) {
+            return $this->leaveLine($bookingId, $by);
+        }
         DB::transaction(function () use ($bookingId, $by): void {
             if ($by->user !== null) {
                 $this->signedIn->assert($by->user->id);
             }
             $seen = Booking::query()->findOrFail($bookingId, ['id', 'slot_id']);
-            if ($seen->slot_id === null) {
-                throw new LogicException('a booking without a time is ended by the instant line, which comes with 12b');
-            }
-            $offered = $this->bookingTimes->lock($bookingId, [$seen->slot_id]);
+            $offered = $this->bookingTimes->lock($bookingId, [$seen->slot_id ?? throw new LogicException("booking {$bookingId} lost its time")]);
             $booking = Booking::query()->whereKey($bookingId)->lockForUpdate()->firstOrFail();
             $this->assertMay($by, $booking);
             if ($this->isDoneAlready($by, $booking)) {
@@ -104,6 +115,34 @@ final class CancelBooking
             $this->offers->end($booking, $by->reason === RefundReason::PatientCancel ? Intervention::DECLINED : Intervention::LAPSED, $by->user, $offered);
             $this->end($booking, $by);
         }, 3);
+
+        return Booking::query()->findOrFail($bookingId);
+    }
+
+    /** The patient leaves the line, before a doctor or after a yes; or the office ends it. Once the call runs, it is ended there. */
+    private function leaveLine(string $bookingId, CancelBy $by): Booking
+    {
+        $this->line->end($bookingId, function (Booking $booking, ?QueueEntry $entry) use ($by): ?LineEnd {
+            $this->assertMay($by, $booking);
+            if ($this->isDoneAlready($by, $booking)) {
+                return null;
+            }
+            $status = BookingStatus::from($booking->status);
+            $isPaid = in_array($status, [BookingStatus::InQueue, BookingStatus::Assigned], true);
+            if ($by->reason === RefundReason::PatientCancel && $by->shareShown === null && $isPaid) {
+                throw BookingProblem::alreadyPaid();
+            }
+            if ($by->version !== null) {
+                ETag::check('bookings', $booking->id, $by->version);
+            }
+            if (! $isPaid && $status !== BookingStatus::PendingPayment) {
+                throw new BookingProblem('not_open_any_more');
+            }
+            $owed = $this->owed($booking, $by, $isPaid ? RefundRule::leavesQueue($booking, $entry, $this->clock->now(), $this->presence->of($booking->id)) : null);
+
+            return new LineEnd(BookingStatus::Cancelled, QueueStatus::Left, ($owed->reason ?? $by->reason)->value, $owed, $by->user, $by->words,
+                $this->refundTo($booking, $by, $owed), $isPaid ? BookingNotices::QUEUE_ENDED : null);
+        }, fn () => $by->user === null ? null : $this->signedIn->assert($by->user->id));
 
         return Booking::query()->findOrFail($bookingId);
     }
@@ -146,7 +185,8 @@ final class CancelBooking
         $isPaid = $status === BookingStatus::Confirmed;
         $doctorCannotCome = $isPaid && $this->cannotCome->is((string) $booking->slot_id);
         $this->assertOpen($booking, $by, $status, $doctorCannotCome);
-        $owed = $this->owed($booking, $by, $isPaid, $doctorCannotCome);
+        $rule = $isPaid ? RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $doctorCannotCome) : null;
+        $owed = $this->owed($booking, $by, $rule);
         $refundTo = $this->refundTo($booking, $by, $owed);
         $now = $this->clock->now();
 
@@ -191,10 +231,13 @@ final class CancelBooking
         }
     }
 
-    /** What goes back, and why. Null: nothing was paid, so nothing is written. */
-    private function owed(Booking $booking, CancelBy $by, bool $isPaid, bool $doctorCannotCome): ?RefundShare
+    /**
+     * What goes back, and why. Null: nothing was paid, so nothing is written.
+     *
+     * @param  RefundShare|null  $rule  what the rule gives the patient now; null: the booking is not paid
+     */
+    private function owed(Booking $booking, CancelBy $by, ?RefundShare $rule): ?RefundShare
     {
-        $rule = $isPaid ? RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $doctorCannotCome) : null;
         if (! $by->giveAll && $by->shareShown === null && $rule !== null) {
             throw BookingProblem::alreadyPaid();
         }

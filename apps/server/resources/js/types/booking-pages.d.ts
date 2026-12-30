@@ -41,6 +41,7 @@
 // - A NAME is the name somebody gave, or null: never a masked phone in its place.
 import type { DoctorCardData } from '@/kit/display/doctor-card';
 import type { CursorMeta } from '@/kit/data/list-query';
+import type { NoShowBlock } from './queue-pages';
 
 // ---------------------------------------------------------------- Shared words
 
@@ -462,6 +463,8 @@ export type CancelOffer = {
     dueTaka: number;
     /** Why: "card or bKash" or "wallet" is asked in the same dialog. Who: side. Basis: D29 (`refunds.destination`). */
     asksRefundTo: boolean;
+    /** Why: the money goes back to the login that paid, whoever cancels: "into your wallet" is said to nobody else. Without a name: nameless, or two logins paid. Null for an unpaid booking. Who: side. Basis: WP-13 T12. */
+    paidBy: ActedBy | null;
 };
 
 /** Who did something with the booking (FR-ACC-04: acting for somebody can be seen). */
@@ -531,6 +534,8 @@ export type BookingStartPage = {
     nextUrl: string | null;
     /** Why: the doctor picked on the website goes with the answer; null without one. Who: side. Basis: route table. */
     doctorId: string | null;
+    /** Why: goes with the answer when "a doctor now" sent the person here, and leads back there; else null. Who: side. Basis: D40. */
+    to: 'instant' | null;
     /** Why: the emergency page, always one tap away. Who: side. Basis: BR-10. */
     emergencyUrl: string;
     /** Why: 999 and the helplines, whatever fails. A caregiver without `act_for` gets no hospitals: they would tell where the person lives. Who: side. Basis: D9, D11. */
@@ -562,6 +567,8 @@ export type BookingEmergencyPage = {
      * say which of the two it is. Who: side. Basis: D9.
      */
     place: HelpPlace | null;
+    /** Why: this login ticked the sign and a duty doctor is there: "talk to a duty doctor", under 999 and the hospitals; else null. Who: the login that ticked. Basis: D40, FL-07. */
+    doctorNowUrl: string | null;
     /** Why: the names for the picker of another place (the public area list). Who: side. Basis: FR-NTF-08. */
     areasUrl: string;
     /** Why: "I am safe" writes that they left. Only on the visit right after the own tick, never from an older check; else null. Who: side. Basis: FL-07 step 6. */
@@ -677,6 +684,8 @@ export type BookingStepsPage = {
     booking: BookingFacts;
     /** Why: the clock runs to this moment. Who: side. Basis: D16. */
     payBy: string;
+    /** Why: money for it is looked at, until then at the latest; no clock and nothing to pay meanwhile. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: the clock counts by the time of the server, not of the phone. Who: side. Basis: D16. */
     serverNow: string;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
@@ -707,6 +716,8 @@ export type BookingStepsPage = {
 export type BookingRowOwn = {
     /** Why: "pay before 10:12"; null unless it waits for a payment. Who: side. Basis: D16. */
     payBy: string | null;
+    /** Why: money for it is looked at, until then at the latest; meanwhile nobody is asked to pay. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
 };
 
 /** One consult of the list. */
@@ -743,12 +754,16 @@ export type BookingOwnPart = {
     movedBy: ActedBy | null;
     /** Why: "cancelled by Karim"; null when it is not cancelled. Who: side. Basis: FR-ACC-04. */
     cancelledBy: ActedBy | null;
+    /** Why: money for it is still looked at, until then at the latest, also after the kept time is over; null for a consult that is paid. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: what is owed back; null when nothing was decided. Who: side. Basis: D29. */
     refund: RefundLine | null;
     /** Why: another time; null when the state allows none. Who: side. Basis: D28. */
     move: MoveOffer | null;
     /** Why: cancel, with the result before the button; null from the start of the consult on. Who: side. Basis: D30. */
     cancel: CancelOffer | null;
+    /** Why: the waiting page of "a doctor now", while the patient stands in the line or has a doctor; else null. Who: side. Basis: D38. */
+    waitUrl: string | null;
     /** Why: what the doctor's side did and the patient has not answered. Who: side. Basis: WP-19 D16 to D18. */
     doctorActed: DoctorActed | null;
     /** Why: the rules it was sold with, beside move and cancel. Somebody who only reads cannot cancel and needs none. Who: side. Basis: D29. */
@@ -1134,6 +1149,8 @@ export type OfficeBookingPage = {
     cannotComeUrl: string | null;
     /** Why: cancel; null when it is over or the viewer may not. Who: office with `booking.bookings.change`. Basis: D29. */
     cancel: OfficeCancel | null;
+    /** Why: who did not come, and where that is put right; null for every other booking. Who: office. Basis: D42. */
+    noShow: NoShowBlock | null;
     /** Why: where "the patient wants money back" is written down; null without the right, without money that could go back, with an open request, and for the own side. Who: office with `payments.refunds.request`. Basis: WP-13 D26. */
     askRefundUrl: string | null;
     /** Why: back to the list. Who: office. Basis: route table. */

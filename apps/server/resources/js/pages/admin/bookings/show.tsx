@@ -19,6 +19,7 @@ import type {
     RefundLine,
 } from '@/types/booking-pages';
 import { ASK_FIELD, AskRefund } from './ask-refund';
+import { NoShow } from './no-show';
 import {
     BookingMarks,
     CallNote,
@@ -42,6 +43,7 @@ export default function OfficeBooking({
     doctorOut,
     cannotComeUrl,
     cancel,
+    noShow,
     askRefundUrl,
     listUrl,
 }: OfficeBookingPage) {
@@ -100,6 +102,15 @@ export default function OfficeBooking({
                 <WhoToCall row={booking} />
                 <CallNote row={booking} />
             </AdminCard>
+            {noShow === null ? null : (
+                <NoShow
+                    noShow={noShow}
+                    feeTaka={booking.feeTaka}
+                    problem={problem}
+                    run={run}
+                    askRefund={<AskRefund url={askRefundUrl} />}
+                />
+            )}
             {refund === null ? null : <Refund refund={refund} />}
             {cancelReason === null ? null : (
                 <AdminCard title={t('booking_office.one.cancel_reason')}>
@@ -135,7 +146,7 @@ export default function OfficeBooking({
                 </Timeline>
             </AdminCard>
             {earlier.length === 0 ? null : <Earlier times={earlier} />}
-            <AskRefund url={askRefundUrl} />
+            {noShow?.isSettled ? null : <AskRefund url={askRefundUrl} />}
             {cannotComeUrl === null ? null : (
                 <Button
                     asChild
