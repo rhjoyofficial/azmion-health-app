@@ -31,7 +31,11 @@ export default function MoneyHome({
         { key: 'stuck', count: stuckCount, url: urls.refunds },
         { key: 'requests', count: requestCount, url: urls.refunds },
         { key: 'waiting', count: waitingCount, url: null },
-        { key: 'differences', count: differenceCount, url: null },
+        {
+            key: 'differences',
+            count: differenceCount,
+            url: urls.differences,
+        },
     ];
 
     return (

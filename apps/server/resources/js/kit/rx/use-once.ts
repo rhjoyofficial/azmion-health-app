@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { requestJson } from '@/kit/admin/request-json';
 import type { JsonFailure } from '@/kit/admin/request-json';
-import { newKey } from '@/kit/media/video-send';
+import { newKey } from '@/lib/new-key';
 
 export type OnceResult<T> =
     | { is: 'done'; data: T }

@@ -375,6 +375,8 @@ describe('015010: planned notices', function (): void {
 
 describe('there and back', function (): void {
     it('goes down, up and down again and leaves the same schema each time', function (): void {
+        // 015020 lays an index of its own on the messages and takes it away again (Wp15bSchemaTest).
+        DB::statement('DROP INDEX message_logs_must_arrive_about_index');
         $with = wp15World();
         foreach ([2, 1, 0] as $number) {
             wp15Migration($number)->down();

@@ -263,7 +263,7 @@ export default function Home({
                 actions={actions}
                 howItWorksHref={howItWorks?.href}
             />
-            <EmergencyStrip />
+            <EmergencyStrip hospitalsHref={`${site.homeHref}/emergency`} />
             {howItWorks ? (
                 <Section
                     tone={toneOf('how')}

@@ -7,6 +7,7 @@ namespace Database\Factories\Support;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Support\Models\Complaint;
+use App\Modules\Support\Models\ComplaintEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -36,18 +37,36 @@ final class ComplaintFactory extends Factory
             'status' => 'open',
             'assigned_to' => null,
             'due_at' => CarbonImmutable::now()->addHours(72),
-            'resolution_enc' => null,
-            'closed_at' => null,
         ];
     }
 
-    /** Closed with a resolution. */
-    public function closed(): static
+    /** Its first line, as filing writes it: the database asks for one at the commit (015025). */
+    public function configure(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'status' => 'closed',
-            'resolution_enc' => 'Explained the network check; the patient was satisfied.',
-            'closed_at' => CarbonImmutable::now(),
+        return $this->afterCreating(function (Complaint $complaint): void {
+            self::line($complaint, null, 'open', $complaint->raised_by);
+            $complaint->refresh();
+        });
+    }
+
+    /** Closed with a resolution, on the way every complaint goes: answered by a staff login, then accepted. */
+    public function closed(string $answer = 'Explained the network check; the patient was satisfied.'): static
+    {
+        return $this->afterCreating(function (Complaint $complaint) use ($answer): void {
+            $staff = User::factory()->kind('staff')->create()->id;
+            $complaint->update(['status' => 'resolved', 'resolution_enc' => $answer, 'resolved_at' => CarbonImmutable::now()]);
+            self::line($complaint, 'open', 'resolved', $staff, ['answer'], $answer);
+            $complaint->update(['status' => 'closed', 'closed_at' => CarbonImmutable::now()]);
+            self::line($complaint, 'resolved', 'closed', $staff);
+        });
+    }
+
+    /** @param  list<string>  $changed */
+    public static function line(Complaint $complaint, ?string $from, string $to, string $by, array $changed = [], ?string $note = null, bool $forPerson = true): ComplaintEvent
+    {
+        return ComplaintEvent::query()->create([
+            'complaint_id' => $complaint->id, 'from_status' => $from, 'to_status' => $to, 'by_user_id' => $by,
+            'visible_to_patient' => $forPerson, 'at' => CarbonImmutable::now(), 'changed' => $changed, 'note_enc' => $note,
         ]);
     }
 }

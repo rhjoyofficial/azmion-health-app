@@ -19,13 +19,15 @@ use Tests\Support\SiteFixturesVideos as Videos;
 
 /** The names of routes that other work packages bring, and who brings them. Move a name to SITE_LINKS_LANDED when it exists. */
 const SITE_LINKS_PENDING = [
-    'VIDEOS_ROUTE' => 'WP-23', 'CONTACT_ROUTE' => 'WP-15', 'PARTNERS_ROUTE' => 'WP-22', 'VERIFY_ROUTE' => 'WP-17',
+    'VIDEOS_ROUTE' => 'WP-23', 'PARTNERS_ROUTE' => 'WP-22', 'VERIFY_ROUTE' => 'WP-17',
 ];
 
 /** Name => the sign by which this build shows that its work package is in. */
 const SITE_LINKS_LANDED = [
     'DOCTOR_SIGN_UP_ROUTE' => 'the Doctors module binds the public doctor directory (WP-11)',
     'BOOK_ROUTE' => 'the page of a doctor leads to the booking of that doctor (WP-12a; SiteDoctorsTest)',
+    'CONTACT_ROUTE' => 'the footer leads to the contact page (WP-15b; SiteFrameTest)',
+    'EMERGENCY_ROUTE' => 'the footer leads to the emergency page (WP-15b; SiteFrameTest)',
     'INSTANT_ROUTE' => 'the first page offers a doctor now (WP-12b; SiteHomeTest)',
 ];
 
@@ -64,7 +66,6 @@ it('shows a page of another work package in the footer once its route exists', f
 
     expect($hrefs()[$word] ?? null)->toBe("/en/{$path}");
 })->with([
-    ['CONTACT_ROUTE', 'contact', 'nav.footer.contact'],
     ['PARTNERS_ROUTE', 'partners', 'nav.footer.partners'],
     ['VERIFY_ROUTE', 'verify', 'nav.footer.verify_rx'],
 ]);
@@ -76,7 +77,7 @@ it('sends only words that exist in both languages, and never a text in place of 
     foreach (['terms', 'privacy', 'refund'] as $slug) {
         SiteFixturesCms::live('legal', $slug);
     }
-    foreach ([SiteLinks::CONTACT_ROUTE => 'contact', SiteLinks::PARTNERS_ROUTE => 'partners', SiteLinks::VERIFY_ROUTE => 'verify'] as $name => $path) {
+    foreach ([SiteLinks::PARTNERS_ROUTE => 'partners', SiteLinks::VERIFY_ROUTE => 'verify'] as $name => $path) {
         Route::get("{locale}/{$path}", fn (): string => '')->name($name);
     }
     Route::getRoutes()->refreshNameLookups();
@@ -86,8 +87,8 @@ it('sends only words that exist in both languages, and never a text in place of 
     $keys = [...array_column($frame['menu'], 'labelKey'), ...array_column($frame['footer'], 'titleKey'), ...array_column(array_merge(...array_column($frame['footer'], 'links')), 'labelKey')];
     $words = array_map(fn (string $locale): array => json_decode((string) file_get_contents(lang_path("json/nav/{$locale}.json")), true), ['bn' => 'bn', 'en' => 'en']);
 
-    // Every link there can be: 8 in the menu, 4 columns, 19 in the footer.
-    expect($keys)->toHaveCount(31);
+    // Every link there can be: 8 in the menu, 4 columns, 20 in the footer.
+    expect($keys)->toHaveCount(32);
     foreach (array_unique($keys) as $key) {
         expect($key)->toMatch('/\A[a-z_.]+\z/')
             ->and(trim((string) ($words['bn'][$key] ?? '')))->not->toBe('', "{$key} has no Bangla word")

@@ -3,7 +3,7 @@
     "admin_settings.warning.instant_queue_refund": "১০০ %-এর কম: যে রোগীর তাৎক্ষণিক পরামর্শ শুরুই হয়নি, তিনি ফি-র মাত্র {percent}% ফেরত পাবেন।",
     "admin_settings.warning.token_value": "বাকি {tokens}টি টোকেনের দাম এখন {old}৳, নতুন হারে {new}৳।",
     "admin_settings.warning.sms_by_notice": "{name}: গত ৭ দিনে {count}টি লেখা হয়েছে। সপ্তাহে প্রায় এতগুলো SMS বাড়বে বা কমবে।",
-    "admin_settings.warning.sms_booking_changed_off": "বন্ধ করলে সময় বদল বা বাতিলের SMS যাবে না, কোনো কাজও খুলবে না: রোগী শুধু অ্যাপে দেখবেন। ডাক্তার আসতে না পারলে পরামর্শটি অফিসের কল তালিকায় থাকবে, কাউকে ফোন করতে হবে।",
+    "admin_settings.warning.sms_booking_changed_off": "বন্ধ করলে সময় বদল বা বাতিলের SMS যাবে না: রোগী শুধু অ্যাপে দেখবেন। অফিস বা ডাক্তার যে পরামর্শ বদলাবেন, সেটি অফিসের কল তালিকায় থাকবে, কাউকে ফোন করতে হবে।",
     "admin_settings.warning.brand_sms_parts": "এই নামে {count}টি বার্তায় একের বেশি SMS লাগবে। খরচ বাড়বে: {list}",
     "admin_settings.warning.sign_in_stricter": "ডিফল্টের চেয়ে কড়া: অনেকে সাইন ইন করতে আটকে যেতে পারেন",
     "admin_settings.toast.saved": "সেটিং সংরক্ষণ হয়েছে।",

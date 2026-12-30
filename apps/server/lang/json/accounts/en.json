@@ -1138,6 +1138,7 @@
     "accounts.data_rights.deletion_days_for": "After we accept, the record of {name} is switched off. You have {days} days to press Keep on this page. Then the data is deleted for good.",
     "accounts.data_rights.two_waits": "You are the only adult who looks after {names}. Their record must be deleted first, with its own {days} days to come back. Only after that can we switch off your own account. These are two waits, one after the other.",
     "accounts.data_rights.hand_over_first": "You hold a family with other adults, and none of them can take it over now. Hand the family to another adult first, on the family page. Until then we cannot delete your account.",
+    "accounts.data_rights.warning.open_complaint": "You have an open complaint with us. The deletion does not stop our work on it, but afterwards you cannot read our answer here.",
     "accounts.keep.title": "Keep your account?",
     "accounts.keep.off": "Your account is switched off. After {date} it will be deleted with your data, for good.",
     "accounts.keep.passed": "The date {date} has passed. Your data has not been deleted yet. You can still keep your account.",

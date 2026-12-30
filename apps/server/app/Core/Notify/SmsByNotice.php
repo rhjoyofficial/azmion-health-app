@@ -12,6 +12,9 @@ final class SmsByNotice
 {
     public const string KEY = 'notifications.sms_by_notice';
 
+    /** The reason of a row that must arrive and is not sent because the office has switched the SMS off: somebody calls instead. */
+    public const string OFF = 'sms_off';
+
     public function __construct(private readonly SettingsService $settings) {}
 
     public function isOn(NoticeRule $rule): bool

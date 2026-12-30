@@ -15,10 +15,14 @@ import {
     BellRing,
     CalendarDays,
     CalendarClock,
+    CircleHelp,
     Clapperboard,
+    ClipboardList,
     FileText,
     FolderHeart,
     House,
+    MessageCircle,
+    MessageSquareWarning,
     ShieldCheck,
     Stethoscope,
     TimerReset,
@@ -438,6 +442,21 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: UserRound,
             href: '/app/account',
         },
+        // WP-15b: writing to us, as the login itself.
+        {
+            key: 'support',
+            labelKey: 'nav.support',
+            icon: MessageCircle,
+            href: '/app/support',
+            permission: 'support.chat.use',
+        },
+        {
+            key: 'complaints',
+            labelKey: 'nav.complaints',
+            icon: MessageSquareWarning,
+            href: '/app/complaints',
+            permission: 'support.complaints.file',
+        },
         {
             key: 'security',
             labelKey: 'auth.security.title',
@@ -527,6 +546,43 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Banknote,
             href: '/console/fee-offers',
         },
+        // WP-13: the own money of a doctor.
+        {
+            key: 'earnings',
+            labelKey: 'nav.console.earnings',
+            icon: Wallet,
+            href: '/console/earnings',
+            permission: 'payments.withdrawals.request',
+        },
+        {
+            key: 'support',
+            labelKey: 'nav.support',
+            icon: MessageCircle,
+            href: '/console/support',
+            permission: 'support.chat.use',
+        },
+        {
+            key: 'complaints',
+            labelKey: 'nav.complaints',
+            icon: MessageSquareWarning,
+            href: '/console/complaints',
+            permission: 'support.complaints.file',
+        },
+        // Our questions to the doctor, and for a supervisor the complaints of their shifts.
+        {
+            key: 'questions',
+            labelKey: 'nav.console.questions',
+            icon: CircleHelp,
+            href: '/console/questions',
+            permission: 'support.complaints.answer_own',
+        },
+        {
+            key: 'shift-complaints',
+            labelKey: 'nav.console.shift_complaints',
+            icon: ClipboardList,
+            href: '/console/shift-complaints',
+            permission: 'support.complaints.handle',
+        },
         {
             key: 'security',
             labelKey: 'auth.security.title',
@@ -594,8 +650,13 @@ export function AuthWorkArea({
         | 'credentials'
         | 'profile'
         | 'fee-offers'
+        | 'earnings'
         | 'videos'
         | 'notices'
+        | 'support'
+        | 'complaints'
+        | 'questions'
+        | 'shift-complaints'
         | 'security';
     /**
      * Patient web only, the bar above the page: left out = the person picked on the home page,

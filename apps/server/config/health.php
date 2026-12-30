@@ -13,6 +13,8 @@ use App\Modules\Calls\Support\CallsCheck;
 use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
 use App\Modules\Payments\Support\NightCheck;
+use App\Modules\Support\Support\DangerWordsCheck;
+use App\Modules\Support\Support\LateComplaintsCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
 
 return [
@@ -31,6 +33,8 @@ return [
         StorageRoomCheck::class,
         FilmCutterCheck::class,
         NightCheck::class,
+        DangerWordsCheck::class,
+        LateComplaintsCheck::class,
         CallsCheck::class,
         QueueRunnerCheck::class,
     ],

@@ -5,7 +5,7 @@
 // the desktop width; on a phone each column folds (G5), the call to 999 never does. The photo note stands
 // only while sample data is in (G10).
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown, Siren } from 'lucide-react';
+import { ChevronDown, Phone, Siren } from 'lucide-react';
 import { useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -72,11 +72,14 @@ export function WebsiteFooter({
     columns,
     year,
     languageHrefs,
+    supportPhone,
 }: {
     columns: readonly FooterColumn[];
     year?: number;
     /** Set on the public website: the language switch is links, not a POST. */
     languageHrefs?: LanguageHrefs;
+    /** The telephone of our support (plan-WP-15 decision 32); shown as it was typed. */
+    supportPhone?: string | null;
 }) {
     const { t } = useI18n();
     const { sampleMode } = usePage().props;
@@ -99,6 +102,17 @@ export function WebsiteFooter({
                             <Icon icon={Siren} size="sm" />
                             {t('nav.footer.emergency')}
                         </a>
+                        {supportPhone ? (
+                            <a
+                                href={`tel:${supportPhone.replace(/[^\d+]/g, '')}`}
+                                className="inline-flex min-h-touch w-fit items-center gap-2 text-body text-text-on-inverse underline-offset-4 hover:underline"
+                            >
+                                <Icon icon={Phone} size="sm" />
+                                {t('nav.footer.support', {
+                                    phone: supportPhone,
+                                })}
+                            </a>
+                        ) : null}
                     </div>
                     <nav
                         aria-label={t('nav.footer.label')}

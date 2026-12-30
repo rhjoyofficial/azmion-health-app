@@ -1,0 +1,21 @@
+{
+    "questions.title": "আপনার কাছে প্রশ্ন",
+    "questions.description": "আমাদের দল আপনার কাজ নিয়ে কিছু জানতে চায়। উত্তর একবারই দেওয়া যায়।",
+    "questions.list": "প্রশ্ন",
+    "questions.empty.title": "কোনো প্রশ্ন নেই",
+    "questions.empty.message": "কেউ আপনাকে কিছু জিজ্ঞাসা করেনি।",
+    "questions.column.asked": "জিজ্ঞাসার তারিখ",
+    "questions.column.until": "উত্তরের শেষ তারিখ",
+    "questions.column.state": "অবস্থা",
+    "questions.open": "আপনার উত্তরের অপেক্ষায়",
+    "questions.late": "সময় পার হয়েছে",
+    "questions.answered": "উত্তর দেওয়া হয়েছে",
+    "questions.one": "প্রশ্ন",
+    "questions.back": "সব প্রশ্ন",
+    "questions.visit": "এটি আপনার {time}-এর পরামর্শ নিয়ে।",
+    "questions.until": "{date} তারিখের মধ্যে উত্তর দিন।",
+    "questions.your_answer": "আপনার উত্তর",
+    "questions.answer_hint": "পরে আর বদলানো যায় না। কোনো রোগীর নাম লিখবেন না।",
+    "questions.send": "উত্তর পাঠান",
+    "questions.toast.answered": "আপনার উত্তর পাঠানো হয়েছে।"
+}

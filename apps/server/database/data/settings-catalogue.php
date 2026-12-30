@@ -14,7 +14,9 @@ declare(strict_types=1);
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
  * settings.edit, ADM with ML or "ML (ADM now)" -> settings.edit_clinical, ML -> settings.edit_medical_lead, ADM with
  * CE -> settings.edit_content); effect (now | new_records); sensitive; step_up (needs_step_up); step_up_class (why: money,
- * role, brand, spec or none; step_up is true exactly when it is not none, verifier round 2); description.
+ * role, brand, spec or none; step_up is true exactly when it is not none, verifier round 2); description; and `personal` => true where
+ * the value says something about a person. Such a value never holds a whole number or address, only a mask and a hash (the whole one lives,
+ * sealed, in a table of its own), because the history of the settings is kept for ever; its key also stands in Setting::PERSONAL.
  *
  * Named departures from the spec text (plan-WP-05 decision 17, R5, R6, R10): brand.name_bn default দরদী (CR-16);
  * brand.logo_file default null = the bundled mark, nullable; brand.colour_tokens.text #0F1B2A (Figma); the 14
@@ -2697,11 +2699,11 @@ return [
     ],
     [
         'key' => 'documents.issuer', 'spec_row' => null, 'type' => 'json',
-        'default' => ['address' => 'Dhaka', 'bin' => '', 'name' => 'Dorodi', 'phone' => ''],
+        'default' => ['address' => 'Dhaka', 'bin' => '', 'email' => '', 'name' => 'Dorodi', 'phone' => ''],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['name', 'address', 'phone', 'bin']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
-        'description' => 'Name, address, telephone and BIN on receipts and credit notes. Telephone and BIN may be empty.',
+        'description' => 'Name and address of the company, on receipts, credit notes and the contact page; telephone and BIN on the papers, the e-mail address on the contact page. The last three may be empty.',
     ],
     [
         'key' => 'reconciliation.red_after_days', 'spec_row' => null, 'type' => 'int',
@@ -2710,6 +2712,71 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'A difference with the bank that is older than this many days turns red on the money page.',
+    ],
+    // plan-WP-15 decision 41, 15b.
+    [
+        'key' => 'complaints.reopen_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 14,
+        'min' => 1, 'max' => 90, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days in which a person may say that our answer to a complaint did not solve it. Then the complaint is closed.',
+    ],
+    [
+        'key' => 'support.open_hours', 'spec_row' => null, 'type' => 'json',
+        'default' => ['from' => '09:00', 'to' => '21:00'],
+        'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['from', 'to']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The hours of a day (HH:MM, Asia/Dhaka) in which our people read messages and call back.',
+    ],
+    [
+        'key' => 'support.auto_close_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 1, 'max' => 90, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days after our last answer when a support chat closes by itself.',
+    ],
+    [
+        'key' => 'support.alarm_phones', 'spec_row' => null, 'type' => 'json',
+        'default' => [],
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none', 'personal' => true,
+        'description' => 'The phones that get an SMS when somebody writes a danger word to us, at most five. They are added on the page Alarm phones, where a code proves each number; here one can only be taken off.',
+    ],
+    [
+        'key' => 'retention.contact_messages.days', 'spec_row' => null, 'type' => 'int',
+        'default' => 365,
+        'min' => 30, 'max' => 1825, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days a message of the contact page is kept after it was answered. A complaint is kept for as long as every complaint.',
+    ],
+    [
+        'key' => 'rate_limits.support_write', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [20, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on messages to support and on complaints, per user: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.support_number', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [60, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on whole phone numbers shown to our people in support, per user: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.contact', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [5, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on messages of the contact page, per address: [count, minutes].',
     ],
     // plan-WP-16 decision 42: the video call.
     [

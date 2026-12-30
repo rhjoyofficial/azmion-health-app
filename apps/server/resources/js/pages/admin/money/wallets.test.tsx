@@ -95,8 +95,8 @@ it('has a tab for each page that this colleague may open', () => {
             .map((link) => link.textContent);
 
     expect(tabs()).toEqual(
-        ['home', 'payments', 'refunds', 'dues', 'payouts'].map((key) =>
-            word(`nav.${key}`),
+        ['home', 'payments', 'refunds', 'dues', 'payouts', 'ledger'].map(
+            (key) => word(`nav.${key}`),
         ),
     );
 });

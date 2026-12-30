@@ -4,16 +4,31 @@ declare(strict_types=1);
 
 namespace App\Modules\Support;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
+use App\Core\Notify\Contracts\CallsInstead;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\ReminderRound;
+use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Notify\FollowUps;
 use App\Core\RuleSets\RuleSetService;
+use App\Core\Settings\SettingChanged;
+use App\Modules\Foundation\Events\AccountFrozenByOwner;
+use App\Modules\Support\DataRights\OpenComplaintWarning;
+use App\Modules\Support\DataRights\SupportSection;
+use App\Modules\Support\Listeners\ForgetAlarmPhones;
+use App\Modules\Support\Listeners\OpenTaskForLockedOut;
+use App\Modules\Support\Messages\CallAboutBooking;
 use App\Modules\Support\Messages\LoginThatPaid;
+use App\Modules\Support\Messages\ThreadStillSays;
 use App\Modules\Support\Reminders\BookingReminders;
 use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
+use App\Modules\Support\Support\DangerWords;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,10 +43,12 @@ final class SupportServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(AccountFrozenByOwner::class, OpenTaskForLockedOut::class);
+        Event::listen(SettingChanged::class, ForgetAlarmPhones::class);
         if ($this->app->routesAreCached()) {
             return;
         }
-        foreach (['web.php', 'console.php', 'admin.php'] as $file) {
+        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php', 'complaints.php'] as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
@@ -46,6 +63,15 @@ final class SupportServiceProvider extends ServiceProvider
         // plan-WP-15 decision 12: `reminders:run` asks every round of this tag.
         $this->app->tag([BookingReminders::class], ReminderRound::TAG);
         // plan-WP-15 decisions 8 and 9.
-        $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->circle(Circle::Payer, fn (): MayStillHear => new LoginThatPaid));
+        $this->app->afterResolving(AskAgain::class, function (AskAgain $ask): void {
+            $ask->circle(Circle::Payer, fn (): MayStillHear => new LoginThatPaid);
+            $ask->about('support_thread', fn (): StillTrue => new ThreadStillSays);
+        });
+        // Decision 7: a booking whose news reached nobody is called about.
+        $this->app->afterResolving(FollowUps::class, fn (FollowUps $followUps, Application $app) => $followUps->call('booking', fn (): CallsInstead => $app->make(CallAboutBooking::class)));
+        $this->app->singleton(DangerWords::class);
+        // Decision 43.
+        $this->app->tag([SupportSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([OpenComplaintWarning::class], PersonDataRegistry::WARNINGS);
     }
 }

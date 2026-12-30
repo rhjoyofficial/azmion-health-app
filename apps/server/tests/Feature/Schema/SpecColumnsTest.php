@@ -130,7 +130,12 @@ const SPEC_COLUMN_DEPARTURES = [
     // plan-WP-13: the basket that holds a due, the part a refund has eaten, the rest (013010).
     'patient_dues' => ['in_checkout_id' => 'WP-13 31', 'netted_taka' => 'WP-13 27', 'owed_taka' => 'WP-13 27'],
     // plan-WP-13: the account the money goes to, copied when the batch is made, and that the bank sent it back (013020).
-    'payout_items' => ['account_enc' => 'WP-13 40', 'account_last4' => 'WP-13 40', 'returned_at' => 'WP-13 40', 'return_entry_id' => 'WP-13 40'],
+    // And who said that an item was paid or failed (013025).
+    'payout_items' => ['account_enc' => 'WP-13 40', 'account_last4' => 'WP-13 40', 'returned_at' => 'WP-13 40', 'return_entry_id' => 'WP-13 40',
+        'marked_by' => 'WP-13 40', 'marked_at' => 'WP-13 40'],
+    // plan-WP-13: the file of the bank counts once, in paisa, with one entry; a row may be a refund or wallet money to a card (013025).
+    'settlement_imports' => ['column_map' => 'WP-13 43', 'file_sha256' => 'WP-13 43', 'net_paisa' => 'WP-13 43', 'journal_entry_id' => 'WP-13 43'],
+    'settlement_rows' => ['kind' => 'WP-13 43', 'amount_paisa' => 'WP-13 43', 'fee_paisa' => 'WP-13 43', 'refund_id' => 'WP-13 43', 'wallet_payout_id' => 'WP-13 43', 'repeat_no' => 'WP-13 43'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,
@@ -143,6 +148,22 @@ const SPEC_COLUMN_DEPARTURES = [
         'reason' => 'WP-15 7',
     ],
     'scheduled_notifications' => ['person_id' => 'WP-15 15'],
+    // plan-WP-15, migrations 015020 and 015025: the danger word and who has seen it (22), who wrote last (21), whom a task names, where it
+    // comes from and how often we tried (23), whom a complaint is about, its steps and its times (26 to 30).
+    'support_threads' => [
+        'urgent_at' => 'WP-15 22', 'urgent_seen_at' => 'WP-15 22', 'urgent_seen_by' => 'WP-15 22',
+        'last_message_at' => 'WP-15 21', 'last_side' => 'WP-15 21', 'first_reply_at' => 'WP-15 21',
+    ],
+    'support_tasks' => [
+        'user_id' => 'WP-15 23', 'source_type' => 'WP-15 23', 'source_id' => 'WP-15 23', 'tries' => 'WP-15 23', 'done_at' => 'WP-15 23',
+        'done_by' => 'WP-15 23', 'late_told_at' => 'WP-15 23',
+    ],
+    'complaints' => [
+        'about_doctor_id' => 'WP-15 26', 'about_user_id' => 'WP-15 30', 'contact_message_id' => 'WP-15 32', 'clinical' => 'WP-15 30',
+        'urgent_at' => 'WP-15 22', 'urgent_seen_at' => 'WP-15 22', 'urgent_seen_by' => 'WP-15 22', 'first_reply_at' => 'WP-15 31',
+        'resolved_at' => 'WP-15 27', 'reopened_count' => 'WP-15 27', 'soon_told_at' => 'WP-15 27', 'late_told_at' => 'WP-15 27',
+    ],
+    'complaint_events' => ['changed' => 'WP-15 27', 'seq' => 'WP-15 27'],
     // plan-WP-16, migration 016000: the gate, the looks, the one open question of a call; who is connected, could not come in or was
     // taken out; the tries on a code and its terms; the doctor who heard a spoken yes.
     'call_sessions' => [
@@ -196,6 +217,8 @@ const SPEC_COLUMN_CHANGES = [
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
     // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
     'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],
+    // Somebody who is locked out, and a doctor, have no person (plan-WP-15 decision 23).
+    'support_tasks.person_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-15 23'],
     // A row waits before its number is read and before a service takes it; a code and an erased text are empty (plan-WP-15).
     'message_logs.to_hash' => ['type' => 'bytea', 'nullable' => true, 'why' => 'WP-15 1'],
     'message_logs.to_masked' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-15 1'],

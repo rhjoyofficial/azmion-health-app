@@ -28,7 +28,7 @@ final class ListMessages
     /** What we write ourselves; a service adds words of its own after a clear "no", those can be read but not filtered. */
     public const array REASONS = [
         'too_late', 'no_text', 'no_number', 'no_address', 'number_changed', 'address_changed', 'switched_off', 'not_in_circle', 'not_true_any_more',
-        'nobody_to_ask', 'person_limit', 'day_limit', 'number_limit', 'no_service', 'sample', 'erased', 'too_fast', 'finished', 'not_recorded',
+        'nobody_to_ask', 'person_limit', 'day_limit', 'number_limit', 'no_service', 'sample', 'erased', 'too_fast', 'finished', 'not_recorded', 'sms_off',
     ];
 
     /** A number that asked for more codes than a day allows (reason `number_limit`). */

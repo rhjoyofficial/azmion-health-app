@@ -21,6 +21,8 @@ final class NoticeRules
         'accounts.phone_move_requested', 'accounts.phone_return_requested',
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
         'staff.phone_changed_old', 'staff.phone_changed_new',
+        // A doctor who has left opens no page of earnings any more.
+        'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
 
     /** The names of `notifications.sms_by_notice` and their keys; SmsByNoticeTest holds this list to of(). */
@@ -35,7 +37,7 @@ final class NoticeRules
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum',
         ],
-        'support' => [self::SUPPORT_WORDS],
+        'support' => [self::SUPPORT_WORDS, 'support.answered'],
     ];
 
     /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
@@ -50,6 +52,7 @@ final class NoticeRules
         'accounts.account_deleted', 'accounts.deletion_in_progress', 'accounts.removed_deletion_in_progress', 'accounts.dependant_deletion_requested',
         'accounts.deletion_kept', 'accounts.deletion_accept_undone', 'accounts.invitation_stopped',
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
+        'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
 
     public const string PAYMENT_WORDS = 'payment.news';
@@ -76,6 +79,8 @@ final class NoticeRules
             // In the app alone: the doctor sits at the console.
             'consult.not_signed' => null,
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            'support.answered' => new NoticeRule('support', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed' => new NoticeRule(null, night: NoticeNight::Held),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
@@ -130,7 +135,8 @@ final class NoticeRules
         return match ($channel) {
             NotifyChannel::InApp => null,
             NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count'] : [])],
-            NotifyChannel::Sms, NotifyChannel::Push => $always,
+            // The alarm to our own phones says how many, nothing else (decision 34).
+            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...($templateKey === 'staff.danger_words' ? ['count'] : [])],
         };
     }
 

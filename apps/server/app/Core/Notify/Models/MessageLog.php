@@ -6,6 +6,7 @@ namespace App\Core\Notify\Models;
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\MessageAbout;
+use App\Core\Notify\SmsByNotice;
 use Carbon\CarbonImmutable;
 use Database\Factories\Core\MessageLogFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -102,14 +103,14 @@ final class MessageLog extends Model
                 // While a second try may still come, it has not ended.
                 ->orWhere(fn (Builder $silent) => $silent->where('status', 'unknown')->whereNull('due_at'))
                 ->orWhere(fn (Builder $kept) => $kept->where('status', 'skipped')
-                    ->where(fn (Builder $word) => $word->whereIn('reason', ['no_service', 'day_limit', 'person_limit', 'too_late'])->orWhereLike('reason', 'after_unknown_%'))));
+                    ->where(fn (Builder $word) => $word->whereIn('reason', ['no_service', 'day_limit', 'person_limit', 'too_late', SmsByNotice::OFF])->orWhereLike('reason', 'after_unknown_%'))));
     }
 
     /** It has ended, nobody got it, and that is news: not what we did not want to send any more. */
     public function endedWithoutArriving(): bool
     {
         return $this->status === 'failed' || ($this->status === 'unknown' && $this->due_at === null)
-            || ($this->status === 'skipped' && (in_array($this->reason, ['no_service', 'day_limit', 'person_limit', 'too_late', 'sample'], true) || str_starts_with((string) $this->reason, 'after_unknown_')));
+            || ($this->status === 'skipped' && (in_array($this->reason, ['no_service', 'day_limit', 'person_limit', 'too_late', SmsByNotice::OFF, 'sample'], true) || str_starts_with((string) $this->reason, 'after_unknown_')));
     }
 
     public function about(): ?MessageAbout

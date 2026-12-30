@@ -111,11 +111,12 @@ final class OwnAccountRefusals
      * whether that package's section is built or not. A column that is no id, or that the database does not have, counts as used:
      * a merge cannot be undone. Only words are passed over, when a column beside them in the same table is asked here and so finds
      * their row: one that is never empty and is by itself a foreign key to `persons` or `users`, as the database says. Or when the map
-     * names the columns that find their person (PersonDataMap::foundThrough) and every one of them is asked here.
+     * names the columns that find their person (PersonDataMap::foundThrough) and every one of them is asked here. What somebody typed on
+     * a public page is not asked at all: it says of nobody whose it is (PersonDataMap::TYPED_BY_HAND).
      */
     private function isUsedElsewhere(string $personId, string $userId): bool
     {
-        $rows = array_filter($this->map->rows(), fn (array $row): bool => $row['subject'] === 'person' && $row['owner_wp'] !== 'WP-08');
+        $rows = array_filter(array_diff_key($this->map->rows(), array_flip(PersonDataMap::TYPED_BY_HAND)), fn (array $row): bool => $row['subject'] === 'person' && $row['owner_wp'] !== 'WP-08');
         if ($rows === []) {
             return false;
         }

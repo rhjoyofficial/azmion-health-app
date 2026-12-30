@@ -34,6 +34,31 @@ final class LedgerAccounts
         return $id;
     }
 
+    /**
+     * One after the other for work that ends in a shared account. A real write of the account, never of its balance: entries of others go on, and at
+     * REPEATABLE READ whoever waited here starts again with a fresh view.
+     */
+    public function hold(string $code): void
+    {
+        DB::update('UPDATE ledger_accounts SET is_active = is_active WHERE id = ?::uuid', [$this->shared($code)]);
+    }
+
+    /**
+     * What a page says about accounts it only knows by id.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{code: string, owner_type: string|null, owner_id: string|null}> by id
+     */
+    public function facts(array $ids): array
+    {
+        $facts = [];
+        foreach ($ids === [] ? [] : LedgerAccount::query()->whereKey($ids)->get(['id', 'code', 'owner_type', 'owner_id']) as $one) {
+            $facts[$one->id] = ['code' => $one->code, 'owner_type' => $one->owner_type, 'owner_id' => $one->owner_id];
+        }
+
+        return $facts;
+    }
+
     /** @param 'user'|'doctor'|'partner' $ownerType */
     public function forOwner(string $code, string $ownerType, string $ownerId): string
     {

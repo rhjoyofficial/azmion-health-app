@@ -16,6 +16,7 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - **The browser is not believed.** `Jobs/LookAtRoomsJob` asks the call server every 15 seconds who is there (`Actions/Room/LookAtRoom`); its notices (`/webhooks/livekit`) and the word of a browser (`/published`, `/leave`) only start such a look earlier.
 - **Nobody hears the other before the gate is open** (`call_sessions.gate_opened_at`): both are there, the consent stands, the doctor pressed "Start". Rights in the room are given by `Support/RightsNow` alone.
 - **"A doctor now"** has no slot: the call begins with the yes of the doctor, and `CallBooking` locks and ends it through `PatientLine`. When the patient goes back into the line, `GiveConsultDoctor` takes the first doctor out of the room and their "Start" away.
+- **A doctor who acts for the patient** holds no call with them (`Support/OwnDoctor`, plan-WP-12 decision 50). It is asked at every place, at "Start" and at the gate until the call has begun, never after it; then the consult is called off and all is paid back. Nobody is told why but the office, in the audit log (`call.called_off`).
 - **Every end** goes through `Support/FinishConsult`, with the outcome the money needs. Nobody answered in time: the office decides (`Jobs/DecideOverdueJob`).
 - **Breaks** (`Support/Breaks`): gone for `calls.reconnect_seconds`, then a `call_drops` row and the held time.
 - **The bell** (`Support/RingPatient`): in the app at once, by SMS after `calls.sms_fallback_seconds` while the doctor still waits in the open room.

@@ -12,6 +12,6 @@ use App\Core\Notify\Models\MessageLog;
  */
 interface NotArrived
 {
-    /** Inside the transaction that marks the row as followed up, once for each thing and text, also when it went to several people. */
+    /** While the row is locked, so a task may not be opened here (CallsInstead). Inside the transaction that marks the row as followed up, once for each thing and text, also when it went to several people. */
     public function follow(MessageLog $row): void;
 }

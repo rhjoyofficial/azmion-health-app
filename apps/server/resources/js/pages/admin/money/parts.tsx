@@ -23,9 +23,13 @@ import type {
     WaitingList,
     WaitingRow,
 } from '@/types/payment-pages';
+import type { WholePayoutAccount } from '@/types/payout-pages';
+import { AccountLines } from './account-lines';
+import { useWholeAccount } from './payout-parts';
 
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
+export const DIFFERENCES = '/admin/money/differences';
 export const DUES = '/admin/money/dues';
 export const PAYOUTS = '/admin/money/wallet-payouts';
 
@@ -33,14 +37,49 @@ export const cardClass =
     'flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4';
 
 const tabs = [
-    { key: 'home', href: '/admin/money', permission: 'payments.ledger.read' },
-    { key: 'payments', href: PAYMENTS, permission: 'payments.ledger.read' },
-    { key: 'refunds', href: REFUNDS, permission: 'payments.refunds.issue' },
-    { key: 'dues', href: DUES, permission: 'payments.dues.read' },
+    {
+        key: 'home',
+        href: '/admin/money',
+        permissions: ['payments.ledger.read'],
+    },
+    { key: 'payments', href: PAYMENTS, permissions: ['payments.ledger.read'] },
+    { key: 'refunds', href: REFUNDS, permissions: ['payments.refunds.issue'] },
+    {
+        key: 'withdrawals',
+        href: '/admin/money/withdrawals',
+        permissions: [
+            'payments.withdrawals.decide',
+            'payments.payout_holds.lift',
+        ],
+    },
+    {
+        key: 'batches',
+        href: '/admin/money/batches',
+        permissions: [
+            'payments.payout_runs.create',
+            'payments.payout_runs.approve',
+        ],
+    },
+    { key: 'dues', href: DUES, permissions: ['payments.dues.read'] },
     {
         key: 'payouts',
         href: PAYOUTS,
-        permission: 'payments.balances.adjust',
+        permissions: ['payments.balances.adjust'],
+    },
+    {
+        key: 'bank_files',
+        href: '/admin/money/bank-files',
+        permissions: ['payments.reconciliation.run'],
+    },
+    {
+        key: 'differences',
+        href: DIFFERENCES,
+        permissions: ['payments.reconciliation.run'],
+    },
+    {
+        key: 'ledger',
+        href: '/admin/money/ledger',
+        permissions: ['payments.ledger.read'],
     },
 ] as const;
 
@@ -62,7 +101,9 @@ export function MoneyTabs({
             className="flex flex-wrap gap-2"
         >
             {tabs
-                .filter(({ permission }) => permissions.includes(permission))
+                .filter(({ permissions: anyOf }) =>
+                    anyOf.some((one) => permissions.includes(one)),
+                )
                 .map(({ key, href }) => (
                     <Link
                         key={key}
@@ -140,7 +181,7 @@ export type Decide = {
     /** Sends one decision. It asks for the PIN by itself, and two presses are one. */
     send: (
         url: string,
-        data: Record<string, string | number | boolean | null>,
+        data: Record<string, string | string[] | number | boolean | null>,
         onDone: () => void,
     ) => void;
     busy: boolean;
@@ -338,6 +379,7 @@ export function WaitingCards({
                     <li key={row.id}>
                         <WaitingCard
                             row={row}
+                            decide={decide}
                             onAnswer={(agrees) => {
                                 decide.reset();
                                 setOpen({ row, agrees });
@@ -393,12 +435,13 @@ function useWhat(): (row: WaitingRow) => string {
             row.amountTaka === null
                 ? row.setting
                 : format.money(row.amountTaka),
+            row.whose,
         ]
             .filter(Boolean)
             .join(', ');
 }
 
-function WhatWaits({ row }: { row: WaitingRow }) {
+function WhatWaits({ row, number }: { row: WaitingRow; number?: string }) {
     const { t } = useI18n();
     const format = useFormat();
 
@@ -412,6 +455,12 @@ function WhatWaits({ row }: { row: WaitingRow }) {
             )}
             {row.setting === null ? null : (
                 <p className="wrap-anywhere">{row.setting}</p>
+            )}
+            {row.whose === null ? null : (
+                <p className="wrap-anywhere">{row.whose}</p>
+            )}
+            {row.account === null ? null : (
+                <AccountLines account={row.account} number={number} />
             )}
             {row.weAlone === null ? null : (
                 <p>
@@ -429,19 +478,25 @@ function WhatWaits({ row }: { row: WaitingRow }) {
 
 function WaitingCard({
     row,
+    decide,
     onAnswer,
 }: {
     row: WaitingRow;
+    decide: Decide;
     onAnswer: (agrees: boolean) => void;
 }) {
     const { t } = useI18n();
     const format = useFormat();
     const what = useWhat()(row);
     const at = format.dateTime(row.askedAt);
+    const whole = useWholeAccount<WholePayoutAccount>(row.accountUrl, decide);
 
     return (
         <article className={cardClass}>
-            <WhatWaits row={row} />
+            <WhatWaits row={row} number={whole.facts?.number} />
+            {whole.problem === null ? null : (
+                <Alert tone="danger" title={whole.problem} />
+            )}
             <div className="text-body text-text-secondary">
                 <p>
                     {row.askedBy === null
@@ -465,6 +520,19 @@ function WaitingCard({
                 </p>
             )}
             <div className="flex flex-wrap items-center gap-3">
+                {row.accountUrl === null || whole.facts !== null ? null : (
+                    <Button
+                        variant="secondary"
+                        className="max-sm:w-full"
+                        loading={whole.isAsking}
+                        aria-label={t('money_office.batch.show_number_of', {
+                            name: row.whose ?? '',
+                        })}
+                        onClick={whole.ask}
+                    >
+                        {t('money_office.account.show_number')}
+                    </Button>
+                )}
                 {row.approveUrl === null ? null : (
                     <Button
                         className="max-sm:w-full"

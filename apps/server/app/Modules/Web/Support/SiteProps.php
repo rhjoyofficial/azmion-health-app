@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Web\Support;
 
 use App\Core\Http\IndexingRule;
+use App\Core\Settings\Checks\PhoneFormat;
+use App\Core\Settings\SettingsService;
 use App\Core\Ui\UiPreferences;
 use App\Core\Ui\Words;
 use Illuminate\Http\Request;
@@ -25,6 +27,7 @@ final class SiteProps
     public function __construct(
         private readonly SiteLinks $links,
         private readonly IndexingRule $indexing,
+        private readonly SettingsService $settings,
     ) {}
 
     /**
@@ -40,7 +43,7 @@ final class SiteProps
         $own = $seo->canonical === null ? [] : [$locale => $seo->canonical];
 
         return [
-            'site' => self::frame($locale, $this->links->frame($locale), [...self::homes($preferences->locales()), ...array_intersect_key(
+            'site' => self::frame($locale, $this->links->frame($locale), $this->supportPhone(), [...self::homes($preferences->locales()), ...array_intersect_key(
                 [...$own, ...$seo->alternates, ...$languageHrefs],
                 array_flip($preferences->locales()),
             )]),
@@ -62,7 +65,7 @@ final class SiteProps
         $title = Words::get("feedback.error_page.{$status}.title");
 
         return [
-            'site' => self::frame($locale, $mayRead ? $this->linksOrFixed($locale) : SiteLinks::fixed($locale), self::homes($preferences->locales())),
+            'site' => self::frame($locale, $mayRead ? $this->linksOrFixed($locale) : SiteLinks::fixed($locale), $mayRead ? rescue($this->supportPhone(...), report: false) : null, self::homes($preferences->locales())),
             'seo' => [
                 'title' => $title,
                 'description' => Words::get("feedback.error_page.{$status}.message"),
@@ -81,7 +84,7 @@ final class SiteProps
      * @param  array<string, string>  $languageHrefs
      * @return array{menu: list<array{href: string, labelKey: string}>, ...<string, mixed>}
      */
-    private static function frame(string $locale, array $links, array $languageHrefs): array
+    private static function frame(string $locale, array $links, ?string $supportPhone, array $languageHrefs): array
     {
         return [
             'homeHref' => SiteUrl::path('site.home', $locale),
@@ -90,7 +93,14 @@ final class SiteProps
             'signInHref' => SiteUrl::other('app.sign-in') ?? '/app',
             // No doctor is chosen yet, so "Book a doctor" opens the list.
             'bookHref' => SiteUrl::path('site.doctors', $locale),
+            'supportPhone' => $supportPhone,
         ];
+    }
+
+    /** In the footer once it is set (plan-WP-15 decision 32); null: nobody has typed one. */
+    private function supportPhone(): ?string
+    {
+        return PhoneFormat::real($this->settings->string('brand.support_phone'));
     }
 
     /**

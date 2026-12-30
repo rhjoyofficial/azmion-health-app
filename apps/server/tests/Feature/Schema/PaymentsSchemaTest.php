@@ -96,6 +96,14 @@ function paymentsWalkedCashRefund(Checkout $checkout, int $amount, string $statu
     ]);
 }
 
+/** @return array<string, mixed> how an item ends: with its entry, and a paid one with its reference (013025) */
+function paymentsItemEnds(string $status): array
+{
+    return $status === 'paid'
+        ? ['status' => 'paid', 'reference' => 'BANK-123', 'journal_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::PayoutPaid)]
+        : ['status' => 'failed', 'journal_entry_id' => PatientDueFactory::sampleEntryId(EntryKind::PayoutFailed)];
+}
+
 function paymentsApprovedRun(): PayoutRun
 {
     $run = PayoutRun::factory()->create();
@@ -955,7 +963,7 @@ describe('payout runs and items (plan decision 4, R2)', function (): void {
         schemaRefuses(fn () => PayoutItem::factory()->create(['withdrawal_request_id' => $item->withdrawal_request_id]), 'only an approved request');
 
         // The bank refused the first transfer: the request fails, the doctor asks again, finance adds it to the same run.
-        $item->update(['status' => 'failed']);
+        $item->update(paymentsItemEnds('failed'));
         WithdrawalRequest::query()->whereKey($item->withdrawal_request_id)->update(['status' => 'failed']);
         $again = WithdrawalRequest::factory()->approved()->create(['doctor_id' => $item->doctor_id]);
 
@@ -978,7 +986,7 @@ describe('payout runs and items (plan decision 4, R2)', function (): void {
 
         schemaRefuses(fn () => $item->refresh()->update(['status' => 'paid']), 'cannot be paid while its run');
         PayoutRun::query()->whereKey($item->payout_run_id)->update(['status' => 'approved', 'approved_by' => User::factory()->create()->id]);
-        schemaAccepts(fn () => $item->refresh()->update(['status' => 'paid', 'reference' => 'BANK-123']));
+        schemaAccepts(fn () => $item->refresh()->update(paymentsItemEnds('paid')));
         schemaRefuses(fn () => $item->refresh()->update(['status' => 'failed']), 'may not move from paid to failed');
     });
 
@@ -1026,7 +1034,7 @@ describe('payout runs and items (plan decision 4, R2)', function (): void {
         $run->update(['status' => 'approved', 'approved_by' => User::factory()->create()->id]);
         schemaRefuses(fn () => $run->refresh()->update(['status' => 'draft']), 'may not move from approved to draft');
         schemaRefuses(fn () => $run->refresh()->update(['status' => 'paid', 'paid_at' => CarbonImmutable::now()]), 'still has pending items');
-        $item->update(['status' => 'paid']);
+        $item->update(paymentsItemEnds('paid'));
         schemaRefuses(fn () => $run->refresh()->update(['status' => 'cancelled']), 'has paid items and cannot be cancelled');
         schemaAccepts(fn () => $run->refresh()->update(['status' => 'paid', 'paid_at' => CarbonImmutable::now()]));
         schemaRefuses(fn () => $run->refresh()->update(['status' => 'cancelled']), 'may not move from paid to cancelled');
@@ -1050,12 +1058,12 @@ describe('payout runs and items (plan decision 4, R2)', function (): void {
         PayoutRun::query()->whereKey($item->payout_run_id)->update(['status' => 'approved', 'approved_by' => User::factory()->create()->id]);
 
         schemaRefuses(fn () => $request->refresh()->update(['status' => 'paid']), 'only when its payout item is paid (it is pending)');
-        $item->update(['status' => 'paid']);
+        $item->update(paymentsItemEnds('paid'));
         schemaAccepts(fn () => $request->refresh()->update(['status' => 'paid']));
 
         $failedItem = PayoutItem::factory()->create();
         $failedRequest = WithdrawalRequest::query()->findOrFail($failedItem->withdrawal_request_id);
-        $failedItem->update(['status' => 'failed']);
+        $failedItem->update(paymentsItemEnds('failed'));
         schemaAccepts(fn () => $failedRequest->refresh()->update(['status' => 'failed']));
     });
 

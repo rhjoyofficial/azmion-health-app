@@ -983,6 +983,8 @@ export type DataRightsPageProps = {
         soleManagerOf?: string[];
         /** On the own person only: they hold a family whose other adults cannot take it over, so it must be handed over first. */
         handOverFirst?: boolean;
+        /** What they should know before asking; it stops nothing. The words are `accounts.data_rights.warning.<word>`. */
+        deletionWarnings?: 'open_complaint'[];
     })[];
     /** `data_rights.deletion_wait_days`, for the {days} sentences. Optional until F1 sends it. */
     deletionWaitDays?: number;

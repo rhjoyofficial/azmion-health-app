@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
  * - the two notices about shared papers: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
+ * - `support.*`: the login that wrote to us;
  * - `security.*`, `staff.*`, and `accounts.*`, `doctor.*` and `system.*` that name no person: the login itself.
  *
  * Everything else is closed: a key that nobody has thought of, a thing of an unknown type, a person who was erased. A package with
@@ -37,7 +38,8 @@ final class ReadableNotices
 
     /** The right behind the page that a notice for finance leads to. */
     private const array FINANCE_RIGHTS = [
-        'payment' => 'payments.ledger.read', 'money_difference' => 'payments.ledger.read', 'refund_request' => 'payments.refunds.issue',
+        'payment' => 'payments.ledger.read', 'money_difference' => 'payments.reconciliation.run', 'refund_request' => 'payments.refunds.issue',
+        'withdrawal_request' => 'payments.withdrawals.decide',
     ];
 
     public function __construct(
@@ -93,7 +95,8 @@ final class ReadableNotices
                     self::SHARE_STARTED => $this->shares->started($reader, $notice->person_id),
                     default => false,
                 } ? true : null,
-                'security', 'staff' => true,
+                // A conversation belongs to the login that wrote it.
+                'security', 'staff', 'support' => true,
                 'doctor', 'system' => $notice->person_id === null ? true : null,
                 default => null,
             };

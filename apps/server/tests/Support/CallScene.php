@@ -80,16 +80,16 @@ final class CallScene
     }
 
     /** The same with rows that commit, as inARace(). */
-    public static function lineInARace(RacePair $pair): self
+    public static function lineInARace(RacePair $pair, bool $taken = true): self
     {
         Queue::fake();
 
-        return $pair->committed(static function (): self {
+        return $pair->committed(static function () use ($taken): self {
             $clock = QueueFixtures::boot();
             MessageFixtures::setting('calls.enabled', true);
             [$patient, $person] = BookingFixtures::patient();
 
-            return self::lined($clock, FakeCallServer::bind(), $patient, $person, true);
+            return self::lined($clock, FakeCallServer::bind(), $patient, $person, $taken);
         });
     }
 
@@ -223,6 +223,13 @@ final class CallScene
             $slots->take($new, $this->bookingId);
             DB::table('consults')->where('id', $this->consultId)->update(['doctor_id' => $next->id, 'consent_record_id' => null]);
         });
+        app()->forgetScopedInstances();
+    }
+
+    /** The doctor is a patient too, with that login: the same phone number (plan-WP-12 decision 50). */
+    public function doctorIsAlso(User $login): void
+    {
+        DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = ?', [$login->id, $this->doctorLogin->id]);
         app()->forgetScopedInstances();
     }
 

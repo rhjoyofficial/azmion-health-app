@@ -8,12 +8,12 @@ export type NoticesHref =
     | '/console/notices'
     | '/admin/notices';
 
-const PERMISSION = 'support.notifications.read_own';
+const NOTICES = { permission: 'support.notifications.read_own' };
 
 export function NoticesBell({ href }: { href: NoticesHref }) {
     const { auth, unreadNotices } = usePage().props;
 
-    return auth?.permissions?.includes(PERMISSION) ? (
+    return auth?.permissions?.includes(NOTICES.permission) ? (
         <NotificationsButton href={href} count={unreadNotices} />
     ) : null;
 }

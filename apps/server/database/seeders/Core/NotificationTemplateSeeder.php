@@ -47,6 +47,7 @@ final class NotificationTemplateSeeder extends Seeder
         'security.pin_locked' => ['অ্যাকাউন্ট সাময়িক বন্ধ', 'অনেকবার ভুল চেষ্টার কারণে {{m}} মিনিট সাইন-ইন বন্ধ থাকবে।', 'Sign-in paused', 'Too many wrong tries: sign-in is paused for {{m}} minutes.'],
         'security.phone_changed' => ['ফোন নম্বর বদলানো হয়েছে', 'আপনার অ্যাকাউন্টের ফোন নম্বর বদলানো হয়েছে এবং অন্য সব ডিভাইস সাইন আউট করা হয়েছে।', 'Phone number changed', 'The phone number of your account was changed and every other device was signed out.'],
         'security.phone_change_not_me' => ['ফোন নম্বর বদল', 'দরদী: এই নম্বর থেকে আপনার অ্যাকাউন্ট অন্য নম্বরে সরানো হয়েছে। আপনি না করলে ৭২ ঘণ্টার মধ্যে এখানে চাপুন: {{link}}', 'Phone number moved', 'Dorodi: your account was moved from this number to another one. If this was not you, open within 72 hours: {{link}}'],
+        'security.payout_account_changed' => ['টাকা নেওয়ার অ্যাকাউন্ট বদলানো হয়েছে', 'আপনার আয়ের টাকা এখন থেকে নতুন অ্যাকাউন্টে যাবে। আপনি না বদলালে এখনই সাপোর্টে যোগাযোগ করুন।', 'Payout account changed', 'Your earnings go to a new account from now on. If you did not change it, contact support now.'],
         'security.account_locked' => ['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। সাহায্যের জন্য সাপোর্টে যোগাযোগ করুন।', 'Account locked', 'Your account was locked. Contact support for help.'],
         // B-N9: to the admins that are left, when an account was frozen from the owner's "this was not me" link.
         'security.account_frozen_by_link' => ['মালিকের লিংক থেকে অ্যাকাউন্ট বন্ধ', 'ফোন নম্বর বদলের পর মালিক "এটা আমি করিনি" লিংক থেকে একটি অ্যাকাউন্ট বন্ধ করেছেন। অডিট লগের সাপোর্ট কাজটি দেখুন।', 'Account frozen from the owner link', 'After a phone number change the owner froze an account from the "this was not me" link. See the support task in the audit log.'],
@@ -435,7 +436,12 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
         'consult.closed_for_doctor' => ['{{brand}}: আপনার পরামর্শের খবর আছে। টাকা ও নতুন বুকিং অ্যাপে দেখুন।', '{{brand}}: there is news about your consult. Open the app: it shows your money and a new booking.'],
+        'doctor.last_payout_agreed' => ['{{brand}}: আপনার বাকি আয় শিগগির আপনার অ্যাকাউন্টে যাবে।', '{{brand}}: the rest of your earnings will soon be sent to your account.'],
+        'doctor.last_payout_paid' => ['{{brand}}: আপনার বাকি আয় অ্যাকাউন্টে পাঠানো হয়েছে।', '{{brand}}: the rest of your earnings was sent to your account.'],
+        'doctor.last_payout_failed' => ['{{brand}}: আপনার বাকি আয় পাঠানো যায়নি। অফিসে ফোন করুন।', '{{brand}}: the rest of your earnings could not be sent. Please call our office.'],
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
+        // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
+        'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
     ];
 
@@ -448,6 +454,44 @@ final class NotificationTemplateSeeder extends Seeder
     public const array SMS_POTS = [
         'staff.sms_pot_nearly_full' => ['আজকের এসএমএস প্রায় শেষ', '"{{pot}}" ভাগের আজকের এসএমএসের ৮০ শতাংশ খরচ হয়ে গেছে। মেসেজ লগ দেখুন; দরকার হলে সেটিংস থেকে সীমা বাড়ান।', 'The SMS of today are nearly used up', '80 percent of the SMS of today in the part "{{pot}}" are used. Look at the message log, and raise the limit in the settings if it is needed.'],
         'staff.sms_pot_full' => ['আজকের এসএমএস শেষ', '"{{pot}}" ভাগের আজকের সীমা পার হয়েছে। এই ভাগের এসএমএস আর যাচ্ছে না বা শিগগির থামবে। এখনই মেসেজ লগ দেখুন।', 'The SMS of today are used up', 'The limit of today in the part "{{pot}}" is reached. SMS of this part do not go out any more, or soon will not. Look at the message log now.'],
+    ];
+
+    /**
+     * plan-WP-15, 15b. To a person: that we answered, never what about; the SMS is `support.news`.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array SUPPORT = [
+        'support.answered' => ['সাপোর্ট থেকে উত্তর এসেছে', 'আপনার বার্তার উত্তর দেওয়া হয়েছে। সাপোর্ট পাতায় দেখুন।', 'Support has answered', 'Your message was answered. Read it on the support page.'],
+        'complaint.answered' => ['আপনার অভিযোগ নিয়ে খবর আছে', 'আমরা আপনাকে লিখেছি। অভিযোগের পাতায় পড়ুন।', 'News about your complaint', 'We have written to you. Read it on the page of your complaint.'],
+        'doctor.question_waiting' => ['আপনার কাছে একটি প্রশ্ন আছে', 'আমাদের দল আপনার কাজ নিয়ে কিছু জানতে চায়। তারিখের মধ্যে উত্তর দিন।', 'A question waits for you', 'Our team asks you something about your work. Please answer before the date.'],
+    ];
+
+    /**
+     * plan-WP-15 decisions 23 and 34, to the admins, in the app and by mail: a task that cannot wait, no name and no words. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array SUPPORT_DESK = [
+        'staff.danger_words' => ['বিপদের শব্দ আছে এমন বার্তা', '{{count}}টি বার্তায় বিপদের শব্দ আছে, কেউ এখনো দেখেননি। সাপোর্ট তালিকা খুলুন।', 'Messages with a danger word', '{{count}} messages hold a danger word and nobody has looked yet. Open the support list.'],
+        'staff.task_late' => ['একটি জরুরি কাজ দেরি হচ্ছে', 'সাপোর্টের একটি জরুরি কাজের সময় পার হয়েছে, কেউ শেষ করেননি। এখনই কাজের তালিকা দেখুন।', 'An urgent task is late', 'The time of an urgent support task is over and nobody has finished it. Look at the task list now.'],
+        'staff.task_unreachable' => ['একজনকে তিনবারেও পাওয়া যায়নি', 'সাপোর্ট তিনবার ফোন করেও পায়নি। কী করতে হবে তা ঠিক করুন।', 'Somebody was not reached three times', 'Support called three times and reached nobody. Decide what happens now.'],
+    ];
+
+    /**
+     * plan-WP-15 decisions 27 and 30, to our people, in-app only: that something waits, never a topic, a word or a name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array COMPLAINTS = [
+        'staff.complaint_waiting' => ['একটি অভিযোগ অপেক্ষায় আছে', 'কেউ এখনো নেননি। খুলে দেখুন ও নিন।', 'A complaint waits', 'Nobody has taken it yet. Open it and take it.'],
+        'staff.complaint_news' => ['একটি অভিযোগে নতুন কিছু এসেছে', 'আপনার নেওয়া একটি অভিযোগে নতুন লেখা আছে।', 'News in a complaint', 'Something new stands in a complaint you handle.'],
+        'staff.complaint_due_soon' => ['একটি অভিযোগের উত্তর কাল পর্যন্ত', 'এক দিনের মধ্যে উত্তর দিতে হবে।', 'A complaint is due tomorrow', 'It needs our answer within one day.'],
+        'staff.complaint_late' => ['একটি অভিযোগের উত্তর দেরি হচ্ছে', 'উত্তরের তারিখ পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A complaint is late', 'The date of our answer is over and nobody has answered. Look at it today.'],
+        'staff.complaint_escalated' => ['একটি অভিযোগ ঘটনা হিসেবে দেওয়া হয়েছে', 'খুলে দেখুন কী ঘটেছে।', 'A complaint became an incident', 'Open it and read what happened.'],
+        // Decision 32: the contact page, to the admins.
+        'staff.contact_spam' => ['যোগাযোগ পাতার একটি অভিযোগ স্প্যাম ধরা হয়েছে', 'একজন অ্যাডমিন এটি স্প্যাম বলে শেষ করেছেন। আপনিও একবার দেখুন।', 'A complaint of the contact page was called spam', 'An admin ended it as spam. Have a look at it too.'],
+        'staff.contact_late' => ['যোগাযোগ পাতার একটি বার্তার উত্তর দেরি হচ্ছে', 'এক দিন পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A message of the contact page is late', 'A day is over and nobody has answered. Look at it today.'],
     ];
 
     /**
@@ -467,7 +511,7 @@ final class NotificationTemplateSeeder extends Seeder
 
     /**
      * plan-WP-13 decision 49, in-app only. No sum, no doctor, no speciality and no health word: whoever holds the phone may read it.
-     * MoneyNotices sends them to the payer and to finance.
+     * MoneyNotices sends them to the payer, to finance and to a doctor.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
      */
@@ -492,6 +536,14 @@ final class NotificationTemplateSeeder extends Seeder
         'money.finance_held' => ['একটি পেমেন্ট আটকে আছে', 'একটি পেমেন্ট আপনার সিদ্ধান্তের অপেক্ষায় আছে। টাকার পাতায় দেখুন।', 'A payment is held', 'A payment waits for your decision. See the money pages.'],
         'money.finance_difference' => ['হিসাবে একটি গরমিল', 'আমাদের হিসাব আর ব্যাংকের হিসাব মিলছে না। টাকার পাতায় দেখুন।', 'A difference in the books', 'Our books and those of the bank do not agree. See the money pages.'],
         'money.finance_request' => ['একটি অনুরোধ অপেক্ষায়', 'টাকার একটি বিষয়ে আপনার উত্তর দরকার। টাকার পাতায় দেখুন।', 'A request is waiting', 'A request about money needs an answer. See the money pages.'],
+        'doctor.earnings_ready' => ['আয়ের টাকা তোলা যাবে', 'আপনার আয়ের কিছু টাকা এখন তোলা যাবে। "আমার আয়" পাতায় দেখুন।', 'Earnings are ready', 'Some of your earnings can be withdrawn now. See the page My earnings.'],
+        'doctor.withdrawal_approved' => ['টাকা তোলার অনুরোধ অনুমোদিত', 'টাকা পাঠানোর প্রস্তুতি চলছে। পাঠানো হলে আমরা জানাব।', 'Your withdrawal is approved', 'We are getting the transfer ready and tell you when it is sent.'],
+        'doctor.withdrawal_refused' => ['টাকা তোলার অনুরোধ ফেরত এসেছে', 'কারণ "আমার আয়" পাতায় লেখা আছে। টাকা আপনার হিসাবেই আছে।', 'Your withdrawal was sent back', 'The reason is on the page My earnings. The money is still yours.'],
+        'doctor.withdrawal_paid' => ['আপনার টাকা পাঠানো হয়েছে', 'তোলা টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'Your money was sent', 'Your withdrawal was sent to your account. It can take a day or two until the bank shows it.'],
+        'doctor.withdrawal_failed' => ['টাকা পৌঁছায়নি', 'ব্যাংক টাকা দিতে পারেনি, তাই টাকা আবার তোলা যাবে। আগে আপনার অ্যাকাউন্টের তথ্য দেখে নিন।', 'The money did not arrive', 'The bank could not pay it, so you can withdraw it again. Check your account details first.'],
+        'doctor.last_payout_agreed' => ['আপনার বাকি আয় পাঠানো হচ্ছে', 'আপনার বাকি আয় আপনার দেওয়া অ্যাকাউন্টে পাঠানোর প্রস্তুতি চলছে। পাঠানো হলে আমরা জানাব।', 'The rest of your earnings is on its way', 'We are sending the rest of your earnings to the account you gave us, and tell you when it is sent.'],
+        'doctor.last_payout_paid' => ['আপনার বাকি আয় পাঠানো হয়েছে', 'টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'The rest of your earnings was sent', 'The money was sent to your account. It can take a day or two until the bank shows it.'],
+        'doctor.last_payout_failed' => ['আপনার বাকি আয় পৌঁছায়নি', 'টাকা আপনার অ্যাকাউন্টে পাঠানো যায়নি। টাকা আপনারই আছে। আমাদের অফিসে ফোন করুন।', 'The rest of your earnings did not arrive', 'The money could not be sent to your account. It is still yours. Please call our office.'],
         'money.finance_refund_stuck' => ['একটি ফেরত আটকে আছে', 'ব্যাংক একটি টাকা ফেরত নিচ্ছে না। টাকার পাতায় দেখুন।', 'A refund is stuck', 'The bank does not take a refund. See the money pages.'],
     ];
 
@@ -553,6 +605,11 @@ final class NotificationTemplateSeeder extends Seeder
             'দরদী: আপনার অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। অন্য সব ডিভাইস সাইন আউট করা হয়েছে। আপনি না করলে সাপোর্টে যোগাযোগ করুন।',
             'Dorodi: your account now uses this number. Every other device was signed out. If this was not you, contact support.',
         ],
+        // plan-WP-13 decision 39: where the earnings of a doctor go. No number, no name of a bank.
+        'security.payout_account_changed' => [
+            'দরদী: আপনার আয়ের টাকা নেওয়ার অ্যাকাউন্ট বদলানো হয়েছে। আপনি না বদলালে এখনই সাপোর্টে যোগাযোগ করুন।',
+            'Dorodi: the account your earnings go to was changed. If you did not change it, contact support now.',
+        ],
         // plan-WP-13 decision 29: money of the wallet was asked for to an account. No sum and no end of the account: families share a phone.
         'security.wallet_payout_asked' => [
             'দরদী: আপনার ওয়ালেট থেকে একটি ব্যাংক হিসাবে টাকা চাওয়া হয়েছে। আপনি না চেয়ে থাকলে এখনই সাইন ইন করে ওয়ালেটে গিয়ে তা থামান।',
@@ -587,7 +644,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -600,7 +657,7 @@ final class NotificationTemplateSeeder extends Seeder
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
         }
-        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }

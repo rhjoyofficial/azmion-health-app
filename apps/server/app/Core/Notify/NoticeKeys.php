@@ -7,6 +7,7 @@ namespace App\Core\Notify;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\PgArray;
 use App\Core\Time\Clock;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -61,6 +62,29 @@ final class NoticeKeys
     public function hold(string $key): void
     {
         DB::select('SELECT 1 FROM notice_keys WHERE key = ? FOR UPDATE', [$key]);
+    }
+
+    /**
+     * For something that comes back: this caller is the one whose turn it is, or it was somebody else's after $since. One statement on one
+     * row, so of two at the same moment one gets it (race N14).
+     */
+    public function turn(string $once, CarbonImmutable $since): bool
+    {
+        $now = $this->clock->now();
+        $format = 'Y-m-d H:i:s.uP';
+
+        return DB::affectingStatement(
+            'INSERT INTO notice_keys (key, created_at, keep_until) VALUES (?, ?, ?)
+             ON CONFLICT (key) DO UPDATE SET created_at = excluded.created_at, keep_until = excluded.keep_until WHERE notice_keys.created_at <= ?',
+            [self::sealed($once), $now->format($format), $now->addDays(self::KEEP_DAYS)->format($format), $since->format($format)],
+        ) === 1;
+    }
+
+    public function lastTurn(string $once): ?CarbonImmutable
+    {
+        $at = DB::table('notice_keys')->where('key', self::sealed($once))->value('created_at');
+
+        return is_string($at) ? CarbonImmutable::parse($at)->utc() : null;
     }
 
     /**

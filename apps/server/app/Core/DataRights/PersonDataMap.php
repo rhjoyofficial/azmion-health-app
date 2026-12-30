@@ -30,7 +30,19 @@ final class PersonDataMap
         // Through its payment, refund, paper or bank line to the basket, or through the account of a wallet.
         'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
+        // A line of the bank: through its payment or its refund to the basket, or through wallet money that went out.
+        'settlement_rows.resolution_note' => ['checkouts.payer_user_id', 'wallet_payouts.user_id'],
         'no_show_records.override_reason' => ['bookings.person_id'],
+    ];
+
+    /**
+     * What somebody typed on a public page, in a table without a key to whoever it is about: nobody has proved whose it is, so it can
+     * say of no person and of no login that they left something here (AcceptOwnAccountMove asks). PersonDataMapTest holds the table to that.
+     *
+     * @var list<string>
+     */
+    public const array TYPED_BY_HAND = [
+        'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',
     ];
 
     /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */

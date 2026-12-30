@@ -9,8 +9,8 @@ use App\Modules\Foundation\SignIn\Surface;
 
 /**
  * Why a phone code is sent (RT-50, the `otp_codes.purpose` values). Seven purposes may be asked for on a request;
- * `caregiver_invite` and `phone_move_new` (WP-08), `doctor_sign_up` (WP-11), `consent_proof` and `assist_session` (WP-12)
- * are sent only by their server Actions (plan-WP-07 decision 6).
+ * `caregiver_invite` and `phone_move_new` (WP-08), `doctor_sign_up` (WP-11), `consent_proof` and `assist_session` (WP-12),
+ * and `alarm_phone` (WP-15) are sent only by their server Actions (plan-WP-07 decision 6).
  */
 enum CodePurpose: string
 {
@@ -29,6 +29,8 @@ enum CodePurpose: string
     case PhoneMoveNew = 'phone_move_new';
     // plan-WP-11 decision 5: the code of the public doctor sign-up. Server-only in the same way.
     case DoctorSignUp = 'doctor_sign_up';
+    // plan-WP-15 decision 34: the code that proves a phone of the night alarm, asked for by an admin. Server-only in the same way.
+    case AlarmPhone = 'alarm_phone';
 
     private const array REQUESTABLE = ['sign_up', 'sign_in', 'staff_sign_in', 'new_device', 'pin_reset', 'phone_change_old', 'phone_change_new'];
 
@@ -77,7 +79,7 @@ enum CodePurpose: string
     public function pot(Surface $surface, bool $isOfPatientLogin): Pot
     {
         return match ($this) {
-            self::StaffSignIn => Pot::CodeStaff,
+            self::StaffSignIn, self::AlarmPhone => Pot::CodeStaff,
             self::NewDevice, self::PhoneChangeOld, self::PhoneChangeNew => $surface->isPatientSide() ? Pot::CodeKnown : Pot::CodeStaff,
             self::SignIn, self::PinReset => Pot::CodeKnown,
             self::SignUp, self::DoctorSignUp, self::PhoneMoveNew => Pot::CodeNew,

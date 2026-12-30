@@ -41,6 +41,7 @@ final readonly class ShowMoneyHome
             ...$this->night->handle(),
             'waiting' => $this->waiting->list($viewer),
             'urls' => ['payments' => MoneyAddress::PAYMENTS, 'held' => MoneyAddress::HELD, 'papers' => MoneyAddress::PAPERS,
+                'differences' => Gate::forUser($viewer)->allows('payments.reconciliation.run') ? MoneyAddress::DIFFERENCES : null,
                 'refunds' => Gate::forUser($viewer)->allows(MoneyRights::HAND_REFUND) ? MoneyAddress::REFUNDS : null],
         ];
     }

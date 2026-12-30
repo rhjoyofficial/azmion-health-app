@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Settings\Checks\BilingualTextFilled;
 use App\Core\Settings\Checks\BrandColoursPassContrast;
 use App\Core\Settings\Checks\BrandColourTokenFormat;
@@ -96,7 +97,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         QueueWaitAllowsThreeOffers::class, UploadTargetBelowOriginal::class, MobileIdleWithinMaxDays::class,
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
-        BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
+        BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, AlarmPhones::class, SemanticVersions::class,
         DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
         SmsByNotice::class, SmsAmounts::class,

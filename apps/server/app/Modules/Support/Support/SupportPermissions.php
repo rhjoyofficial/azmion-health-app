@@ -16,4 +16,17 @@ final class SupportPermissions
 
     /** The office and the admins; no page behind it shows the words of a message (plan-WP-15 decision 18). */
     public const string MESSAGE_LOG = 'support.message_log.read';
+
+    public const string CHAT_USE = 'support.chat.use';
+
+    public const string CHAT_ANSWER = 'support.chat.answer';
+
+    public const string TASKS_WORK = 'support.call_tasks.work';
+
+    public const string COMPLAINT_FILE = 'support.complaints.file';
+
+    public const string COMPLAINT_HANDLE = 'support.complaints.handle';
+
+    /** A doctor answers a question of ours; the complaint behind it is never shown (plan-WP-15 decision 29). */
+    public const string QUESTION_ANSWER = 'support.complaints.answer_own';
 }
