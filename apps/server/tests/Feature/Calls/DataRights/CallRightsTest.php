@@ -77,6 +77,34 @@ it('holds the consult, who was in it and every line beside it', function (): voi
         ->and(count(array_filter($resources, fn (array $one): bool => $one['resourceType'] === 'Communication')))->toBe(2);
 });
 
+it('says how the consult ended, and not the words that the doctor wrote for the office about it', function (array $end, string $told, array $inside): void {
+    rights16_over($this->scene);
+    $now = $this->scene->clock->now();
+    $closed = ['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'closed_by' => $this->scene->doctorLogin->id];
+    if (isset($end['close_reason_enc'])) {
+        $end['close_reason_enc'] = Crypt::encryptString($end['close_reason_enc']);
+    }
+    DB::table('consults')->where('id', $this->scene->consultId)->update([...(isset($end['close_kind']) ? $closed : []), ...$end]);
+    [$lines, $resources, $all] = rights16_copy($this->scene->patient, $this->scene->person);
+    $consult = array_values(array_filter($resources, fn (array $one): bool => $one['resourceType'] === 'Encounter'))[0];
+
+    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'How the consult ended: '))))->toBe(["How the consult ended: {$told}"])
+        ->and(array_column(array_slice($consult['extension'], 1), 'valueString', 'url'))->toBe($inside)
+        // plan-WP-17 decision 24: a reason is for us and the doctor.
+        ->and($all)->not->toContain('The line broke')->not->toContain('She would not say');
+})->with([
+    'enough' => [['service_outcome' => 'enough'], 'it was enough', ['urn:dorodi:call-outcome' => 'enough']],
+    'nobody has said yet' => [['service_outcome' => null], 'our office has not decided yet whether it was enough', []],
+    'not enough, closed without a prescription' => [
+        ['service_outcome' => 'not_enough', 'service_outcome_note' => 'The line broke', 'close_kind' => 'unable_to_complete', 'close_reason_enc' => 'She would not say'],
+        'it was not enough · closed without a prescription', ['urn:dorodi:call-outcome' => 'not_enough', 'urn:dorodi:consult-closed' => 'without_prescription'],
+    ],
+    'with a prescription' => [
+        ['service_outcome' => 'enough', 'close_kind' => 'signed'], 'it was enough · closed with a prescription',
+        ['urn:dorodi:call-outcome' => 'enough', 'urn:dorodi:consult-closed' => 'with_prescription'],
+    ],
+]);
+
 it('takes a consult and a line only of the one person of the file, with what each of them must say', function (): void {
     $check = fn (array ...$resources): array => FhirShape::check(['resourceType' => 'Bundle', 'type' => 'collection', 'entry' => array_map(fn (array $one): array => ['resource' => $one],
         [['resourceType' => 'Patient', 'id' => 'p1', 'name' => [['text' => 'Rahima']]], ...$resources])])['errors'];
