@@ -48,6 +48,7 @@ use Illuminate\Support\Str;
  * @property string $title
  * @property string|null $description
  * @property string|null $cover_file_id
+ * @property string|null $film_cover_file_id  the picture out of the film, kept while the film is
  * @property string|null $source_file_id
  * @property int|null $duration_seconds
  * @property string|null $caption_file_id
