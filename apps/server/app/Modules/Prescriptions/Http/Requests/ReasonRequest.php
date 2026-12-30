@@ -22,7 +22,13 @@ final class ReasonRequest extends FormRequest
     /** @return list<string> */
     public static function rule(): array
     {
-        return ['required', 'string', 'min:'.app(SettingsService::class)->int('rx.amend_reason_min_chars'), 'max:500'];
+        return ['required', 'string', 'min:'.self::minimum(), 'max:500'];
+    }
+
+    /** Letters, for the page that asks. */
+    public static function minimum(): int
+    {
+        return app(SettingsService::class)->int('rx.amend_reason_min_chars');
     }
 
     public function reason(): string

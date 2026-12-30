@@ -229,5 +229,22 @@
     "accounts_export.value.money_wallet_out.returned": "sent back to us, it is in the wallet again",
     "accounts_export.value.money_wallet_out_to.card": "to the card or bKash it came from",
     "accounts_export.value.money_wallet_out_to.account": "to the account",
-    "accounts_export.section.payments_money": "Payments and wallet"
+    "accounts_export.section.payments_money": "Payments and wallet",
+    "accounts_export.section.doctors_chats": "Chats with a doctor",
+    "accounts_export.label.chat": "Chat",
+    "accounts_export.label.chat_line": "Message",
+    "accounts_export.value.chat_origin.ai_helper": "from the helper on our site",
+    "accounts_export.value.chat_origin.report_followup": "a report after a consult",
+    "accounts_export.value.chat_origin.critical_alert": "about a value that needed a doctor",
+    "accounts_export.value.chat_status.awaiting_payment": "not paid yet",
+    "accounts_export.value.chat_status.waiting": "waits for a doctor",
+    "accounts_export.value.chat_status.assigned": "a doctor has it",
+    "accounts_export.value.chat_status.answered": "answered",
+    "accounts_export.value.chat_status.closed": "closed",
+    "accounts_export.value.chat_status.expired": "never paid",
+    "accounts_export.value.chat_side.patient": "you or whoever wrote for you",
+    "accounts_export.value.chat_side.doctor": "a doctor",
+    "accounts_export.value.chat_side.system": "Dorodi",
+    "accounts_export.value.chat_visit_offered": "The doctor offered a visit.",
+    "accounts_export.value.chat_file": "with a file, which is in your health records"
 }

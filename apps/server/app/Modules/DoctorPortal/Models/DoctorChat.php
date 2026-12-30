@@ -33,6 +33,7 @@ final class DoctorChat extends Model
     {
         return [
             'fee_taka' => 'integer',
+            'release_reason' => 'encrypted',
             'assigned_at' => 'immutable_datetime',
             'answered_at' => 'immutable_datetime',
             'sla_due_at' => 'immutable_datetime',

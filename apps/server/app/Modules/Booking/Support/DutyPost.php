@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * The seat of a login on a shift of "a doctor now" that runs at this moment (plan-WP-12, route table 12b). The key says that somebody
  * may supervise; only the seat says that they supervise now. Whoever has none gets the 404 of an unknown id.
  *
- * @phpstan-type Seat array{endsAt: CarbonImmutable, availability: DutyAvailability, isSupervisor: bool}
+ * @phpstan-type Seat array{shiftId: string, endsAt: CarbonImmutable, availability: DutyAvailability, isSupervisor: bool}
  */
 final class DutyPost
 {
@@ -39,9 +39,10 @@ final class DutyPost
         $shifts = $this->seats->runningShifts(ShiftKind::InstantGp);
         $row = $shifts === [] ? null : DB::table('duty_shift_members as m')->join('duty_shifts as s', 's.id', '=', 'm.duty_shift_id')
             ->whereIn('m.duty_shift_id', $shifts)->where('m.doctor_id', $doctorId)->whereNull('m.checked_out_at')
-            ->orderBy('s.starts_at')->orderBy('s.id')->first(['s.ends_at', 'm.availability', 'm.role']);
+            ->orderBy('s.starts_at')->orderBy('s.id')->first(['s.id', 's.ends_at', 'm.availability', 'm.role']);
 
         return $row === null ? null : [
+            'shiftId' => $row->id,
             'endsAt' => CarbonImmutable::parse($row->ends_at)->utc(),
             'availability' => DutyAvailability::from($row->availability),
             'isSupervisor' => $row->role === 'supervisor',
