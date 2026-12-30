@@ -72,5 +72,7 @@
     "payment_errors.bank_file_nothing_paid": "The bank paid us nothing by this file. Such a file cannot be taken here: tell the technical team.",
     "payment_errors.bank_file_known": "This file was read before.",
     "payment_errors.difference_closed": "This difference has ended in the meantime.",
-    "payment_errors.difference_is_refund": "This is answered on the page of refunds, because there the answer moves money."
+    "payment_errors.difference_is_refund": "This is answered on the page of refunds, because there the answer moves money.",
+    "payment_errors.left_account_over": "Nothing is left to pay to this doctor, so the account does not need to change.",
+    "payment_errors.left_account_phone_new": "The office changed the phone number of this doctor a short time ago. The account can be changed when the waiting time is over, so that the doctor can speak up first."
 }

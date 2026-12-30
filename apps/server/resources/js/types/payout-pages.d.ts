@@ -69,6 +69,12 @@ export type LeftDoctorRow = {
     isAccountAsked: boolean;
     isOwnSide: boolean;
     askUrl: string | null;
+    /** Why nobody, or not this viewer, may change the account now; the word is `money_office.account_problem.<value>`. */
+    accountProblem:
+        | 'hold_own_recovery'
+        | 'payout_on_hold'
+        | 'left_account_phone_new'
+        | null;
     changeAccountUrl: string | null;
 };
 

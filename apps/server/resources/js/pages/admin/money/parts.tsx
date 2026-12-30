@@ -23,7 +23,9 @@ import type {
     WaitingList,
     WaitingRow,
 } from '@/types/payment-pages';
+import type { WholePayoutAccount } from '@/types/payout-pages';
 import { AccountLines } from './account-lines';
+import { useWholeAccount } from './payout-parts';
 
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
@@ -367,6 +369,7 @@ export function WaitingCards({
                     <li key={row.id}>
                         <WaitingCard
                             row={row}
+                            decide={decide}
                             onAnswer={(agrees) => {
                                 decide.reset();
                                 setOpen({ row, agrees });
@@ -428,7 +431,7 @@ function useWhat(): (row: WaitingRow) => string {
             .join(', ');
 }
 
-function WhatWaits({ row }: { row: WaitingRow }) {
+function WhatWaits({ row, number }: { row: WaitingRow; number?: string }) {
     const { t } = useI18n();
     const format = useFormat();
 
@@ -447,7 +450,7 @@ function WhatWaits({ row }: { row: WaitingRow }) {
                 <p className="wrap-anywhere">{row.whose}</p>
             )}
             {row.account === null ? null : (
-                <AccountLines account={row.account} />
+                <AccountLines account={row.account} number={number} />
             )}
             {row.weAlone === null ? null : (
                 <p>
@@ -465,19 +468,25 @@ function WhatWaits({ row }: { row: WaitingRow }) {
 
 function WaitingCard({
     row,
+    decide,
     onAnswer,
 }: {
     row: WaitingRow;
+    decide: Decide;
     onAnswer: (agrees: boolean) => void;
 }) {
     const { t } = useI18n();
     const format = useFormat();
     const what = useWhat()(row);
     const at = format.dateTime(row.askedAt);
+    const whole = useWholeAccount<WholePayoutAccount>(row.accountUrl, decide);
 
     return (
         <article className={cardClass}>
-            <WhatWaits row={row} />
+            <WhatWaits row={row} number={whole.facts?.number} />
+            {whole.problem === null ? null : (
+                <Alert tone="danger" title={whole.problem} />
+            )}
             <div className="text-body text-text-secondary">
                 <p>
                     {row.askedBy === null
@@ -501,6 +510,19 @@ function WaitingCard({
                 </p>
             )}
             <div className="flex flex-wrap items-center gap-3">
+                {row.accountUrl === null || whole.facts !== null ? null : (
+                    <Button
+                        variant="secondary"
+                        className="max-sm:w-full"
+                        loading={whole.isAsking}
+                        aria-label={t('money_office.batch.show_number_of', {
+                            name: row.whose ?? '',
+                        })}
+                        onClick={whole.ask}
+                    >
+                        {t('money_office.account.show_number')}
+                    </Button>
+                )}
                 {row.approveUrl === null ? null : (
                     <Button
                         className="max-sm:w-full"

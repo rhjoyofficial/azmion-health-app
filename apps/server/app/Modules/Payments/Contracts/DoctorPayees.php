@@ -28,6 +28,9 @@ interface DoctorPayees
      */
     public function lock(array $doctorIds): array;
 
+    /** Has this doctor left, and is the working data still here? Once it was removed no account may be written again. Asked under lock(). */
+    public function hasWorkingData(string $doctorId): bool;
+
     /**
      * The new account of a doctor who has left, after two people of ours agreed (LeftAccount). Inside the transaction that called lock(). The
      * waiting time of a new account starts, and the doctor is told on every way we have.

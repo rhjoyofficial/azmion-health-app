@@ -233,6 +233,12 @@ final class TwoPeople
         return (bool) DB::scalar('SELECT users_same_person(?::uuid, ?::uuid)', [$one, $other]);
     }
 
+    /** @return list<string> every login of this person, for a question about many rows */
+    public function loginIdsOf(string $userId): array
+    {
+        return array_values(array_map(strval(...), $this->loginsOf($userId)->modelKeys()));
+    }
+
     /** @return Collection<int, User> every login with the phone number of this one, and this one: locked and closed ones too */
     private function loginsOf(string $userId): Collection
     {

@@ -45,6 +45,9 @@ final class MoneyApproval extends Model
 
     protected $guarded = [];
 
+    /** @var list<string> */
+    protected $hidden = ['account_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {

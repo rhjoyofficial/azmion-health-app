@@ -358,7 +358,7 @@ export type WaitingAsk =
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */
-export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right';
+export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right' | 'recovered';
 
 /**
  * One thing that waits for a second person: a refund (all rows of one request together) or a row of `money_approvals`. The note is that
@@ -374,8 +374,10 @@ export type WaitingRow = {
     setting: string | null;
     /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. */
     whose: string | null;
-    /** The account that a doctor who has left is to get; null for everything else. */
+    /** The account that a doctor who has left is to get, for whoever may answer; null for everybody and everything else. */
     account: OfficePayoutAccount | null;
+    /** Gives the whole number, one at a time, after the PIN. */
+    accountUrl: string | null;
     /** A refund by hand: true: we alone bear it; false: the doctor gives back their part. Null for everything else. */
     weAlone: boolean | null;
     /** The name of the colleague; null: nobody knows any more. */

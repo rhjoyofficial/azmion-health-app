@@ -15,6 +15,7 @@ use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Contracts\PayoutAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /** Lends the doctors to the money (plan-WP-13 decisions 38 to 40): who gets it, on which account, and since when that account stands. */
 final readonly class DoctorPayeesAdapter implements DoctorPayees
@@ -43,6 +44,7 @@ final readonly class DoctorPayeesAdapter implements DoctorPayees
                 accountChangedAt: CarbonImmutable::make($doctor->payout_account_changed_at),
                 hasLeft: $doctor->status === DoctorStatus::Left->value,
                 recoveredBy: array_values(array_filter([$doctor->phone_changed_by, $doctor->second_step_reset_by])),
+                phoneMovedAt: CarbonImmutable::make($doctor->phone_changed_at),
             );
         }
 
@@ -52,6 +54,11 @@ final readonly class DoctorPayeesAdapter implements DoctorPayees
     public function left(): array
     {
         return LeftDoctorData::waiting();
+    }
+
+    public function hasWorkingData(string $doctorId): bool
+    {
+        return LeftDoctorData::isHere($doctorId);
     }
 
     public function lock(array $doctorIds): array
@@ -69,6 +76,9 @@ final readonly class DoctorPayeesAdapter implements DoctorPayees
     public function changeAccountOfOneWhoLeft(string $doctorId, PayoutAccount $account): void
     {
         $doctor = Doctor::query()->whereKey($doctorId)->where('status', DoctorStatus::Left->value)->whereNull('erased_at')->firstOrFail();
+        if (! LeftDoctorData::isHere($doctorId)) {
+            throw new LogicException("the working data of doctor {$doctorId} is gone, and with it the place for an account");
+        }
         $before = ['payout_account_changed_at' => $doctor->payout_account_changed_at];
         $doctor->forceFill(['payout_account_enc' => $account->toText(), 'payout_account_changed_at' => $this->clock->now()])->save();
         $this->audit->audit('doctor.payout_account_changed', $doctor, $before, ['payout_account_changed_at' => $doctor->payout_account_changed_at, 'kind' => $account->method]);

@@ -636,5 +636,9 @@
     "money_office.account_name.5120_fee_difference_expense": "মওকুফ করা ফি-র পার্থক্য",
     "money_office.account_name.5130_token_reward_expense": "টোকেনের দাম",
     "money_office.account_name.5140_duty_hours": "ডিউটির সময়ের খরচ",
-    "money_office.account_name.5150_goodwill": "আমাদের পক্ষ থেকে ফেরত"
+    "money_office.account_name.5150_goodwill": "আমাদের পক্ষ থেকে ফেরত",
+    "money_office.why_not.recovered": "এই ডাক্তারের নম্বর বা দ্বিতীয় ধাপ আপনি বদলেছেন। তাই অন্য একজনকে সিদ্ধান্ত নিতে হবে।",
+    "money_office.account_problem.hold_own_recovery": "অ্যাকাউন্ট বদলানো: এই ডাক্তারের নম্বর বা দ্বিতীয় ধাপ আপনি বদলেছেন, তাই অন্য কেউ এটি চাইবেন।",
+    "money_office.account_problem.payout_on_hold": "অ্যাকাউন্ট বদলানো: টাকা পাঠানো বন্ধ আছে, আগে সেটি আবার চালু করতে হবে।",
+    "money_office.account_problem.left_account_phone_new": "অ্যাকাউন্ট বদলানো: অফিস কিছুদিন আগে ফোন নম্বর বদলেছে। অপেক্ষার সময় শেষ হলে বদলানো যাবে।"
 }

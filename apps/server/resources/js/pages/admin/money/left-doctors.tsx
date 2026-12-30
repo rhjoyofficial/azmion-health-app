@@ -73,6 +73,13 @@ export function LeftDoctors({
                                     {t('money_office.why_not.own_side')}
                                 </p>
                             ) : null}
+                            {row.accountProblem === null ? null : (
+                                <p className="text-body text-text-primary">
+                                    {t(
+                                        `money_office.account_problem.${row.accountProblem}`,
+                                    )}
+                                </p>
+                            )}
                             {row.isAccountAsked ? (
                                 <p className="text-body text-text-primary">
                                     {t('money_office.left_account.is_asked')}

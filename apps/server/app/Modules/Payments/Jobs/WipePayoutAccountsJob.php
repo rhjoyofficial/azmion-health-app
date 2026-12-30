@@ -56,7 +56,11 @@ final class WipePayoutAccountsJob implements ShouldQueue
         }
     }
 
-    /** One batch of payouts from wallets. @return list<string> */
+    /**
+     * One batch of payouts from wallets.
+     *
+     * @return list<string>
+     */
     private function wallets(string $before): array
     {
         // SKIP LOCKED: whoever writes that row now is the erasure of the same account.
@@ -72,7 +76,11 @@ final class WipePayoutAccountsJob implements ShouldQueue
         return $this->ids($gone);
     }
 
-    /** One batch of the payouts of doctors. An item that is not marked yet still needs its account. The login of a doctor is never a person's, so no legal hold can lie on it. @return list<string> */
+    /**
+     * One batch of the payouts of doctors. An item that is not marked yet still needs its account. The login of a doctor is never a person's, so no legal hold can lie on it.
+     *
+     * @return list<string>
+     */
     private function doctors(string $before): array
     {
         return $this->ids(DB::select(<<<'SQL'

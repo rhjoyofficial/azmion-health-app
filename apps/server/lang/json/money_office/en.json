@@ -636,5 +636,9 @@
     "money_office.account_name.5120_fee_difference_expense": "Fee differences let go",
     "money_office.account_name.5130_token_reward_expense": "Value of tokens used",
     "money_office.account_name.5140_duty_hours": "Pay for duty hours",
-    "money_office.account_name.5150_goodwill": "Given back by us alone"
+    "money_office.account_name.5150_goodwill": "Given back by us alone",
+    "money_office.why_not.recovered": "You changed the number or the second step of this doctor. Somebody else has to decide.",
+    "money_office.account_problem.hold_own_recovery": "Another account: you changed the number or the second step of this doctor, so somebody else has to ask for it.",
+    "money_office.account_problem.payout_on_hold": "Another account: the payouts are stopped, and they have to go on first.",
+    "money_office.account_problem.left_account_phone_new": "Another account: the office changed the phone number a short time ago. It can be changed when the waiting time is over."
 }

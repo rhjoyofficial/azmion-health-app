@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Http\Controllers\Admin\ApprovalsController;
 use App\Modules\Payments\Http\Controllers\Admin\BankFilesController;
 use App\Modules\Payments\Http\Controllers\Admin\BatchesController;
@@ -83,4 +84,7 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
             Route::post('approvals/{approval}/approve', [ApprovalsController::class, 'approve'])->defaults('surface', 'admin')->name('approvals.approve');
             Route::post('approvals/{approval}/refuse', [ApprovalsController::class, 'refuse'])->defaults('surface', 'admin')->name('approvals.refuse');
         });
+        // The new account of a doctor who has left, one at a time: the PIN, the limit for whoever looks up people, and an audit line for each.
+        Route::post('approvals/{approval}/account', [ApprovalsController::class, 'account'])->middleware(['can:'.LeftAccount::READS, 'can_any:'.implode(',', LeftAccount::KEYS), 'step_up', 'throttle:patient_lookup'])
+            ->defaults('surface', 'admin')->name('approvals.account');
     });

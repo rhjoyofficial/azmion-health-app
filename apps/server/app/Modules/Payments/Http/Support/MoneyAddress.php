@@ -46,7 +46,7 @@ final class MoneyAddress
         return self::REFUNDS."/{$id}/{$what}";
     }
 
-    /** @param 'approve'|'refuse' $what */
+    /** @param 'approve'|'refuse'|'account' $what */
     public static function approval(string $id, string $what): string
     {
         return self::HOME."/approvals/{$id}/{$what}";

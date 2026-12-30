@@ -15,6 +15,7 @@ use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
 use App\Modules\Payments\Support\DoctorBalance;
+use App\Modules\Payments\Support\LeftAccountChecks;
 use App\Modules\Payments\Support\OwnSide;
 use App\Modules\Payments\Support\PayoutChecks;
 use App\Modules\Payments\Support\PayoutsUnderWay;
@@ -38,6 +39,7 @@ final readonly class PayoutPages
         private TwoPeople $people,
         private OwnSide $ownSide,
         private SettingsService $settings,
+        private LeftAccountChecks $accounts,
     ) {}
 
     /**
@@ -112,11 +114,13 @@ final readonly class PayoutPages
         $own = $this->own($viewer, $doctors);
         $open = WithdrawalRequest::query()->whereIn('doctor_id', $some)->whereIn('status', PayoutsUnderWay::OPEN)->pluck('doctor_id')->flip();
         $stopped = PayoutHold::query()->whereIn('doctor_id', $some)->whereNull('lifted_at')->pluck('doctor_id')->flip();
+        $unspoken = PayoutHold::query()->whereIn('doctor_id', $some)->where('reason', PayoutHold::RECOVERY)->whereNull('lifted_at')->pluck('doctor_id')->flip();
+        $logins = $this->people->loginIdsOf($viewer->id);
         $minimum = $this->settings->int('payouts.min_withdrawal_taka');
         $waitHours = $this->checks->waitHours();
         $mayAsk = Gate::forUser($viewer)->allows('payments.withdrawals.decide');
 
-        return ['rows' => array_map(function (string $id) use ($doctors, $ready, $waiting, $own, $open, $waitHours, $stopped, $asked, $accountAsked, $minimum, $mayAsk): array {
+        return ['rows' => array_map(function (string $id) use ($doctors, $ready, $waiting, $own, $open, $waitHours, $stopped, $asked, $accountAsked, $minimum, $mayAsk, $unspoken, $logins): array {
             $doctor = $doctors[$id];
             $taka = $ready[$id] ?? 0;
             $problem = match (true) {
@@ -126,10 +130,12 @@ final readonly class PayoutPages
             };
             $isAsked = in_array($id, $asked, true);
             $isAccountAsked = in_array($id, $accountAsked, true);
+            $accountProblem = $this->accounts->problem($doctor, $logins, $unspoken->has($id), $waitHours);
 
             return ['id' => $id, 'doctorName' => $doctor->name, 'readyTaka' => $taka, 'waitingTaka' => $waiting[$id] ?? 0, 'account' => self::account($doctor->account),
                 'problem' => $problem, 'isAsked' => $isAsked, 'isAccountAsked' => $isAccountAsked, 'isOwnSide' => $own[$doctor->userId],
-                'changeAccountUrl' => ! $isAccountAsked && $mayAsk && ! $own[$doctor->userId] ? MoneyAddress::leftAccount($id) : null,
+                'accountProblem' => $isAccountAsked ? null : $accountProblem,
+                'changeAccountUrl' => $accountProblem === null && ! $isAccountAsked && $mayAsk && ! $own[$doctor->userId] ? MoneyAddress::leftAccount($id) : null,
                 'askUrl' => $problem === null && ! $isAsked && $mayAsk && ! $own[$doctor->userId] ? MoneyAddress::lastPayout($id) : null];
         }, $some), 'hasMore' => count($owed) > self::LEFT];
     }

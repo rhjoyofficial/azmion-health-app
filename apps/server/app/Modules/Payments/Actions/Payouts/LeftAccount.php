@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Actions\Payouts;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Payments\Contracts\DoctorPayee;
 use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Contracts\DoctorPayouts;
 use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Support\LeftAccountChecks;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\PayoutChecks;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -27,12 +32,25 @@ final readonly class LeftAccount
     /** `money_approvals.kind` */
     public const string KIND = 'left_account';
 
-    public function __construct(private DoctorPayees $doctors, private DoctorPayouts $payouts, private TwoPeople $people) {}
+    /** Who asks and who agrees. Reading the whole number takes the right to see the bank details of a doctor on top. */
+    public const array KEYS = ['payments.withdrawals.decide', 'payments.payout_holds.lift'];
+
+    public const string READS = 'doctors.bank_details.read';
+
+    public function __construct(
+        private DoctorPayees $doctors,
+        private DoctorPayouts $payouts,
+        private TwoPeople $people,
+        private LeftAccountChecks $checks,
+        private PayoutChecks $waits,
+        private AuditLogger $audit,
+        private Clock $clock,
+    ) {}
 
     /**
      * @param  string  $note  how it was made sure that it is the doctor, 10 letters or more
      *
-     * @throws PaymentProblem doctor_works_here, own_money, payout_on_hold, left_account_same, waits_already (409)
+     * @throws PaymentProblem doctor_works_here, own_money, left_account_over, hold_own_recovery, payout_on_hold, left_account_phone_new, left_account_same, waits_already (409)
      * @throws AuthorizationException
      */
     public function ask(User $by, string $doctorId, PayoutAccount $account, string $note): MoneyApproval
@@ -62,6 +80,10 @@ final readonly class LeftAccount
                 return;
             }
             $doctor = $this->changeable($by, $asked->subject_id);
+            // Whoever asked may have moved the number since.
+            if (LeftAccountChecks::recovered($doctor, $this->people->loginIdsOf($asked->requested_by))) {
+                throw new PaymentProblem('asker_may_not');
+            }
             // Read under the lock of the doctor: the answer takes the number out of the row.
             $text = MoneyApproval::query()->findOrFail($asked->id)->account_enc;
             $row = $this->people->decide($asked->id, $by, true);
@@ -72,6 +94,38 @@ final readonly class LeftAccount
         }, 3);
     }
 
+    /**
+     * The whole number of an account that waits, for whoever may ask or agree. One at a time, and each look is written down.
+     *
+     * @return array{method: string, holder: string, provider: string, branch: string|null, number: string}
+     *
+     * @throws PaymentProblem nothing_waits, own_money, hold_own_recovery (409)
+     * @throws AuthorizationException
+     */
+    public function read(User $by, string $approvalId): array
+    {
+        Gate::forUser($by)->authorize(self::READS);
+        if (! Gate::forUser($by)->any(self::KEYS)) {
+            throw new AuthorizationException('The account of a doctor who has left is read by whoever may ask or agree.');
+        }
+
+        return DB::transaction(function () use ($by, $approvalId): array {
+            $row = MoneyApproval::query()->where('kind', self::KIND)->lockForUpdate()->findOrFail($approvalId);
+            if ($row->status !== 'pending' || $row->expires_at->lessThanOrEqualTo($this->clock->now())) {
+                throw new PaymentProblem('nothing_waits');
+            }
+            $doctor = $this->doctors->of([$row->subject_id])[$row->subject_id];
+            $this->people->assertNotOwn($by, $doctor->userId);
+            if (LeftAccountChecks::recovered($doctor, $this->people->loginIdsOf($by->id))) {
+                throw new PaymentProblem('hold_own_recovery');
+            }
+            $account = PayoutAccount::read($row->account_enc) ?? throw new LogicException("question {$row->id} waits without an account");
+            $this->audit->audit('money_approval.account_read', $row, after: ['doctor_id' => $row->subject_id]);
+
+            return $account->facts();
+        }, 3);
+    }
+
     private function changeable(User $by, string $doctorId): DoctorPayee
     {
         $doctor = $this->doctors->lock([$doctorId])[$doctorId] ?? throw new NotFoundHttpException;
@@ -79,9 +133,13 @@ final readonly class LeftAccount
             throw new PaymentProblem('doctor_works_here');
         }
         $this->people->assertNotOwn($by, $doctor->userId);
-        // Number and second step were both changed: first finance speaks to the doctor and the stop is lifted.
-        if ($this->payouts->isStoppedAfterRecovery($doctorId)) {
-            throw new PaymentProblem('payout_on_hold', facts: ['doctor' => $doctor->name]);
+        // Once the working data is gone no account is written back, whatever money comes late.
+        if (! $this->doctors->hasWorkingData($doctorId) || ! $this->payouts->isOwedMoney($doctorId)) {
+            throw new PaymentProblem('left_account_over');
+        }
+        $problem = $this->checks->problem($doctor, $this->people->loginIdsOf($by->id), $this->payouts->isStoppedAfterRecovery($doctorId), $this->waits->waitHours());
+        if ($problem !== null) {
+            throw new PaymentProblem($problem, facts: ['doctor' => $doctor->name]);
         }
 
         return $doctor;

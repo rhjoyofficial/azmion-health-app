@@ -15,4 +15,7 @@ interface DoctorPayouts
 
     /** The number and the second step of the login were both changed, and finance has not spoken to the doctor yet: no new account until then. */
     public function isStoppedAfterRecovery(string $doctorId): bool;
+
+    /** The working data of the doctor goes now: a new account that still waits for its second person goes with it. */
+    public function forgetAskedAccount(string $doctorId): void;
 }

@@ -16,6 +16,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Payments\Contracts\DoctorPayouts;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -47,11 +48,19 @@ final class LeftDoctorData
     /** @return list<string> doctors who left and whose working data is still here */
     public static function waiting(): array
     {
-        $ids = DB::table('doctors as d')->where('d.status', DoctorStatus::Left->value)
-            ->whereNotExists(fn ($log) => $log->selectRaw('1')->from('deletion_logs as g')->where('g.data_type', 'doctors')->whereColumn('g.record_id', 'd.id'))
-            ->orderBy('d.id')->pluck('d.id');
+        return array_values(self::kept()->orderBy('d.id')->pluck('d.id')->map(fn (mixed $id): string => (string) $id)->all());
+    }
 
-        return array_values($ids->map(fn (mixed $id): string => (string) $id)->all());
+    /** Has this one left, and is the working data still here? Whoever writes something back asks it under the lock of the doctor. */
+    public static function isHere(string $doctorId): bool
+    {
+        return self::kept()->where('d.id', $doctorId)->exists();
+    }
+
+    private static function kept(): Builder
+    {
+        return DB::table('doctors as d')->where('d.status', DoctorStatus::Left->value)
+            ->whereNotExists(fn ($log) => $log->selectRaw('1')->from('deletion_logs as g')->where('g.data_type', 'doctors')->whereColumn('g.record_id', 'd.id'));
     }
 
     /**
@@ -93,6 +102,7 @@ final class LeftDoctorData
             'pending_bio_en' => null, 'pending_bio_bn' => null, 'pending_photo_file_id' => null, 'pending_submitted_at' => null,
             'payout_account_enc' => null,
         ]);
+        $this->payouts->forgetAskedAccount($doctor->id);
         $log->write('doctors', [$doctor->id], 'anonymised');
         $this->deleteOffers($doctor->id, $log);
         $log->run('doctor_credential_files', 'DELETE FROM doctor_credential_files p USING doctor_credentials c WHERE c.id = p.credential_id AND c.doctor_id = ? RETURNING p.id', [$doctor->id]);
