@@ -6,23 +6,41 @@
 
 ## What was checked
 
-RESULTS_TABLE
+Counted from the logs. The commit is the one the run copied; what changed after it is named.
+
+| What | Result | Commit | Log |
+|---|---|---|---|
+| the call: gate, presence, every end, hook, queues, locks | 59 passed; 39 passed, 3 skipped | `ffb0732be` | `calls8a`, `calls8b` |
+| the 3 skipped ones, with the real call server: a token of somebody taken out opens nothing any more | 3 passed | `ffb0732be` | `removed3` |
+| chat, bell, tokens, routes, texts, consent texts, all invitations and papers | 153 passed, 1 failed (the page of the code was not in the build yet) | `61c49f343` | `calls9` |
+| invitations, papers, call pages, strangers at every door, SMS texts, on the new build | 94 passed | `ffb0732be` | `pages1` |
+| races of the call, the chat, the papers and the invitations at both isolation levels, schema, index use, settings | 672 passed | `61c49f343` | `races6` |
+| neighbours in Booking, Accounts, Vault, my data | 187 passed; 323 passed | `ffb0732be` | `near3a`, `near3b` |
+| Architecture | 108 passed | `61c49f343` | `arch2` |
+| Larastan, the whole app | 0 findings (6 at `61c49f343`, repaired) | `ffb0732be` | `stan3`, `stan4` |
+| types of the pages | 0 errors | `61c49f343` | `js5` |
+| lint and format of the call pages | clean (3 warnings at `61c49f343`, repaired) | `8bac903a7` | `js5`, by hand after it |
+| unit tests of the call pages | 148 passed | `61c49f343` | `js5` |
+| build and two browsers | all steps | `8bac903a7` | `build11`, `journey20` |
+
+Between `61c49f343` and `ffb0732be` lie three lint comments, two lines about types and one query of a paper written another way; the tests of the papers ran after that. The whole suite was not run here: it belongs to the join. `near2a`, all Booking tests in two halves, was cut off by the time limit and is no result.
 
 ## Two browsers in one call
 
 `scripts/call-journeys.sh`: a patient on a phone-sized page and a doctor on a wide one, made-up camera and microphone, a real call server, every step by a press of a button.
 
-All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before the merge of group D.
+All steps passed in one run on `8bac903a7` (log `journey20`, exit 0), with the chat, the papers and the invitations on the pages. The live line is off in this journey: the pages ask every ten seconds.
 
 | Step | What was seen |
 |---|---|
 | 1 | from the booking to the page of the call with one press, both |
-| 2 | inside after "Join": patient 863 ms, doctor 836 ms |
+| 2 | inside after "Join": patient 1377 ms, doctor 868 ms |
 | 3 | for three seconds before "Start" not one packet of the other |
-| 4 | after "Start" both hear each other within 1437 ms and see each other within 1558 ms |
+| 4 | after "Start" both hear each other within 1119 ms and see each other within 1225 ms |
 | 5 | the page is loaded again: the patient is back in the call and hears |
+| 5b | a message each way, and the doctor opens a paper of the patient while the sound goes on |
 | 6 | 200 kbps down for a minute: 100 of 100 pieces of sound, no picture |
-| 7 | ten times "Leave" and "Join": the first sound after 1154 to 1687 ms, and the doctor hears the patient again |
+| 7 | ten times "Leave" and "Join": the first sound after 819 to 1214 ms, and the doctor hears the patient again |
 | 8 | a second device stays out, takes the call over when asked, and the first one takes it back |
 | 9 | "End": line, camera and microphone are off on both sides, the doctor answers the question, the call is over on both pages |
 | 10 | no fault on either page (two harmless words of the call library are named in the script), no address asked but ours, the live line and the call server |
@@ -84,6 +102,7 @@ All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before
 - For the doctor of the consult there is no page yet with a LIST of the papers of the patient, and an emergency access is still refused by `PrivacyFilter` (both WP-19).
 
 - Real phones, mobile networks, TURN, battery, a phone turned round, an ordinary call in the middle (list in the plan, "What only two real phones can show"). See FOR JOY.
+- A guest with a code in a browser of their own, in the same call (the way of the code is tested on the server and as a page).
 - Firefox and Safari. The two browsers were Chromium.
 - The live line together with two browsers. The journey runs without it, so the pages ask every ten seconds. That an event is sent, that only those of the consult may listen, and that a page asks at once when one comes is tested on each side by itself.
 - 20 rooms at the same time with real browsers.
