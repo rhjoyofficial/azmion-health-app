@@ -37,39 +37,49 @@ export const cardClass =
     'flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4';
 
 const tabs = [
-    { key: 'home', href: '/admin/money', anyOf: ['payments.ledger.read'] },
-    { key: 'payments', href: PAYMENTS, anyOf: ['payments.ledger.read'] },
-    { key: 'refunds', href: REFUNDS, anyOf: ['payments.refunds.issue'] },
+    {
+        key: 'home',
+        href: '/admin/money',
+        permissions: ['payments.ledger.read'],
+    },
+    { key: 'payments', href: PAYMENTS, permissions: ['payments.ledger.read'] },
+    { key: 'refunds', href: REFUNDS, permissions: ['payments.refunds.issue'] },
     {
         key: 'withdrawals',
         href: '/admin/money/withdrawals',
-        anyOf: ['payments.withdrawals.decide', 'payments.payout_holds.lift'],
+        permissions: [
+            'payments.withdrawals.decide',
+            'payments.payout_holds.lift',
+        ],
     },
     {
         key: 'batches',
         href: '/admin/money/batches',
-        anyOf: ['payments.payout_runs.create', 'payments.payout_runs.approve'],
+        permissions: [
+            'payments.payout_runs.create',
+            'payments.payout_runs.approve',
+        ],
     },
-    { key: 'dues', href: DUES, anyOf: ['payments.dues.read'] },
+    { key: 'dues', href: DUES, permissions: ['payments.dues.read'] },
     {
         key: 'payouts',
         href: PAYOUTS,
-        anyOf: ['payments.balances.adjust'],
+        permissions: ['payments.balances.adjust'],
     },
     {
         key: 'bank_files',
         href: '/admin/money/bank-files',
-        anyOf: ['payments.reconciliation.run'],
+        permissions: ['payments.reconciliation.run'],
     },
     {
         key: 'differences',
         href: DIFFERENCES,
-        anyOf: ['payments.reconciliation.run'],
+        permissions: ['payments.reconciliation.run'],
     },
     {
         key: 'ledger',
         href: '/admin/money/ledger',
-        anyOf: ['payments.ledger.read'],
+        permissions: ['payments.ledger.read'],
     },
 ] as const;
 
@@ -91,7 +101,7 @@ export function MoneyTabs({
             className="flex flex-wrap gap-2"
         >
             {tabs
-                .filter(({ anyOf }) =>
+                .filter(({ permissions: anyOf }) =>
                     anyOf.some((one) => permissions.includes(one)),
                 )
                 .map(({ key, href }) => (

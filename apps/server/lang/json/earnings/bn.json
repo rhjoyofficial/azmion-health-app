@@ -3,7 +3,7 @@
     "earnings.sum.ready": "এখন তোলা যাবে",
     "earnings.sum.below_zero": "আপনার হিসাব {taka} কম আছে: টাকা তোলার পর একটি ফেরত হয়েছে। সামনের আয় থেকে এটি আগে পূরণ হবে।",
     "earnings.sum.waiting": "অপেক্ষায় আছে",
-    "earnings.sum.waiting_hint": "কনসাল্ট শেষ হওয়ার {days} দিন পর এই টাকা তোলা যায়।",
+    "earnings.sum.waiting_hint": "পরামর্শ শেষ হওয়ার {days} দিন পর এই টাকা তোলা যায়।",
     "earnings.sum.on_its_way": "পাঠানো হচ্ছে",
     "earnings.sum.on_its_way_hint": "অনুমোদন হয়েছে, এখনো ব্যাংকে পৌঁছায়নি।",
     "earnings.sum.paid": "এ পর্যন্ত পেয়েছেন",

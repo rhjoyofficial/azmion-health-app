@@ -132,5 +132,6 @@
     "nav.sidebar.drawer_description": "The main menu of this page.",
     "nav.console.application": "My application",
     "nav.console.shifts": "My shifts",
+    "nav.console.earnings": "My earnings",
     "nav.console.credentials": "Credentials"
 }

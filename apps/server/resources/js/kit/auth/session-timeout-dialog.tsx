@@ -530,7 +530,7 @@ const menus: Record<AuthSurface, NavNode[]> = {
         // WP-13: the own money of a doctor.
         {
             key: 'earnings',
-            labelKey: 'earnings.title',
+            labelKey: 'nav.console.earnings',
             icon: Wallet,
             href: '/console/earnings',
             permission: 'payments.withdrawals.request',
