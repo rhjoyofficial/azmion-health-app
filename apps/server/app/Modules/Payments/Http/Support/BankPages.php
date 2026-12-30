@@ -9,7 +9,8 @@ use App\Core\Http\ListQuery;
 use App\Core\Ledger\Book;
 use App\Core\Ledger\ChartOfAccounts;
 use App\Core\Ledger\LedgerAccounts;
-use App\Core\Ledger\Models\JournalLine;
+use App\Core\Ledger\SharedBalances;
+use App\Core\Ledger\SharedLines;
 use App\Core\Settings\SettingsService;
 use App\Core\Sheets\SheetReader;
 use App\Core\Time\Clock;
@@ -37,6 +38,8 @@ final readonly class BankPages
     public function __construct(
         private GatewayBinding $gateways,
         private LedgerAccounts $accounts,
+        private SharedBalances $balances,
+        private SharedLines $lines,
         private DifferenceSides $sides,
         private OwnSide $ownSide,
         private SettingsService $settings,
@@ -106,7 +109,7 @@ final readonly class BankPages
         $lines = SettlementRow::query()->whereKey($rows->pluck('settlement_row_id')->filter())->get()->keyBy('id');
         $refunds = Refund::query()->whereKey([...$rows->pluck('refund_id')->filter(), ...$lines->pluck('refund_id')->filter()])->get()->keyBy('id');
         $payments = Payment::query()->whereKey([...$rows->pluck('payment_id')->filter(), ...$lines->pluck('payment_id')->filter(), ...$refunds->pluck('payment_id')->filter()])->get()->keyBy('id');
-        $accounts = DB::table('ledger_accounts')->whereIn('id', $rows->pluck('ledger_account_id')->filter())->pluck('code', 'id');
+        $accounts = $this->accounts->facts(array_values(array_map(strval(...), $rows->pluck('ledger_account_id')->filter()->unique()->all())));
         $papers = DB::table('invoices')->whereIn('id', $rows->pluck('invoice_id')->filter())->pluck('number', 'id');
         $red = $this->clock->now()->subDays($this->settings->int('reconciliation.red_after_days'));
         $mayRead = Gate::forUser($viewer)->allows('payments.ledger.read');
@@ -121,7 +124,7 @@ final readonly class BankPages
             return ['id' => $row->id, 'kind' => $row->kind, 'status' => $row->status, 'expectedPaisa' => $row->expected_paisa, 'foundPaisa' => $row->found_paisa,
                 // What a person looks for at the bank: its own number first.
                 'number' => $line->tran_id ?? $refund->gateway_refund_no ?? $payment->tran_id ?? $papers[$row->invoice_id] ?? null,
-                'account' => $accounts[$row->ledger_account_id] ?? null,
+                'account' => $accounts[$row->ledger_account_id]['code'] ?? null,
                 'foundAt' => $row->found_at->toIso8601ZuluString(), 'seenAt' => $row->last_seen_at->toIso8601ZuluString(), 'isRed' => $isOpen && $row->found_at->lessThanOrEqualTo($red),
                 'solvedAt' => $row->solved_at?->toIso8601ZuluString(), 'solvedBy' => $names[$row->solved_by] ?? null, 'note' => $row->note,
                 'paymentUrl' => $payment === null || ! $mayRead ? null : MoneyAddress::payment($payment->id),
@@ -146,23 +149,12 @@ final readonly class BankPages
         $filter = $request->query('filter');
         $code = is_array($filter) && is_string($filter['account'] ?? null) ? $filter['account'] : $codes[0];
         in_array($code, $codes, true) || throw InvalidListQuery::filter('account', 'Not an account of the company.');
-        $day = static fn (string $name, string $value): string => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) === 1 && checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4))
-            ? $value : throw InvalidListQuery::filter($name, 'Not a day.');
-        $accountId = $this->accounts->shared($code);
-        $page = ListQuery::from($request)->filters([
-            'account' => static fn (Builder $query): Builder => $query,
-            'from' => static fn (Builder $query, string $from): Builder => $query->where('journal_lines.occurred_at', '>=', DhakaTime::dayStart($day('from', $from))->utc()),
-            'to' => static fn (Builder $query, string $to): Builder => $query->where('journal_lines.occurred_at', '<', DhakaTime::dayStart($day('to', $to))->addDay()->utc()),
-        ])->defaultSort('-occurred_at')->cursor(JournalLine::query()->where('account_id', $accountId)->with('entry'));
 
         return [
             'accounts' => $codes,
             'account' => $code,
-            'balanceTaka' => (int) DB::table('ledger_balances')->where('account_id', $accountId)->value('balance'),
-            'lines' => ['data' => array_map(static fn (JournalLine $line): array => [
-                'id' => $line->id, 'at' => $line->occurred_at->toIso8601ZuluString(), 'kind' => $line->entry?->kind->value,
-                'debitTaka' => $line->debit_amount, 'creditTaka' => $line->credit_amount, 'number' => $line->entry?->seq,
-            ], $page->data), 'meta' => $page->meta],
+            'balanceTaka' => $this->balances->of($code),
+            'lines' => $this->lines->page($code, $request),
         ];
     }
 

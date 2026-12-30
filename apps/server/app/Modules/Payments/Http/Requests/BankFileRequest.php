@@ -15,6 +15,7 @@ use App\Modules\Payments\Support\BankFileOrder;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
+use LogicException;
 
 /** The file of the bank, the days it is about, the sum on our bank statement, and which heading is what (plan-WP-13 decision 43). */
 final class BankFileRequest extends FormRequest
@@ -55,7 +56,9 @@ final class BankFileRequest extends FormRequest
     public function order(string $gateway): BankFileOrder
     {
         $file = $this->file('file');
-        assert($file instanceof UploadedFile);
+        if (! $file instanceof UploadedFile) {
+            throw new LogicException('The rules let no request without its file through.');
+        }
         $day = $this->string('day')->trim()->value();
 
         return new BankFileOrder(
