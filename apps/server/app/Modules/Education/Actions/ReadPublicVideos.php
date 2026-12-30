@@ -274,7 +274,8 @@ final class ReadPublicVideos
     }
 
     /**
-     * The small copies of these covers in one query: cover file id => its copies, small to large.
+     * The small copies of these covers in one query: cover file id => its copies, small to large. LATERAL with OFFSET 0: one look into the
+     * index for each cover (as CmsImageCopies).
      *
      * @param  list<string>  $coverIds  ids from the database
      * @return array<string, list<array{width: int, bytes: int}>>
@@ -289,9 +290,9 @@ final class ReadPublicVideos
             <<<'SQL'
                 SELECT c.id AS cover_id, substr(split_part(k.object_key, '/', 3), 2)::int AS width, k.size_bytes
                 FROM unnest(?::uuid[]) c (id)
-                JOIN files k ON k.bucket = ? AND k.deleted_at IS NULL
-                    AND k.object_key COLLATE "C" >= 'video-cover-variants/' || c.id || '/w'
-                    AND k.object_key COLLATE "C" < 'video-cover-variants/' || c.id || '/x'
+                CROSS JOIN LATERAL (SELECT f.object_key, f.size_bytes FROM files f WHERE f.bucket = ? AND f.deleted_at IS NULL
+                    AND f.object_key COLLATE "C" >= 'video-cover-variants/' || c.id || '/w'
+                    AND f.object_key COLLATE "C" < 'video-cover-variants/' || c.id || '/x' OFFSET 0) k
                 ORDER BY width
                 SQL,
             ['{'.implode(',', array_unique($coverIds)).'}', Bucket::PublicMedia->value],
