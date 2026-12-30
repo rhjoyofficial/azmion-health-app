@@ -52,6 +52,21 @@ it('waits at night until the office opens, and tells nobody before that it is la
     expect(($this->late)())->toBe(1);
 });
 
+it('gives the office fifteen minutes before the admins hear that the call is late', function (string $opened, string $due): void {
+    $this->clock->set($opened);
+    ($this->open)();
+
+    $this->clock->set($due);
+    $this->clock->advance('14 minutes');
+    expect(($this->late)())->toBe(0);
+
+    $this->clock->advance('2 minutes');
+    expect(($this->late)())->toBe(1)->and(($this->late)())->toBe(1);
+})->with([
+    'opened by day, due at once' => ['2027-01-15 06:00:00', '2027-01-15 06:00:00'],
+    'opened at night, due when we open at 09:00 in Dhaka' => ['2027-01-15 20:00:00', '2027-01-16 03:00:00'],
+]);
+
 it('is one task for one emergency, however often it is told, and leaves a line in the audit trail', function (): void {
     $first = ($this->open)();
 
