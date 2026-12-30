@@ -538,6 +538,14 @@ return [
         'scope' => 'O: the doctor\'s own templates',
     ],
 
+    [
+        'key' => 'prescriptions.consults.close_for_doctor', 'module' => 'M06', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Close a consult for a doctor who cannot sign (reason)',
+        'letters' => 'N N - N N N R N N N N N R N N',
+        'scope' => 'SUP and ML R: written reason, only a consult that has ended and that the doctor does not close',
+        'reason' => 'plan-WP-17 decision 24: a doctor who cannot sign leaves a patient without an answer; nobody signs for another doctor',
+    ],
+
     // M07 Health record vault
     [
         'key' => 'vault.items.upload', 'module' => 'M07', 'touches_health_data' => true,

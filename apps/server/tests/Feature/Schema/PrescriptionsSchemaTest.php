@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\RuleSets\RuleSetKind;
+use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
@@ -48,6 +49,13 @@ function rxSign(PrescriptionVersion $version): PrescriptionVersion
     $version->update(PrescriptionVersionFactory::signature($version));
 
     return $version->fresh() ?? throw new RuntimeException('version vanished');
+}
+
+/** The columns of a new state after the signature; a cancel names its reason, its hour and who did it (plan-WP-17 decision 26). */
+function rxTo(string $status, string $reason = 'Wrong patient'): array
+{
+    return $status !== 'cancelled' ? ['status' => $status]
+        : ['status' => $status, 'cancel_reason' => $reason, 'cancelled_at' => CarbonImmutable::now(), 'cancelled_by' => User::factory()->create()->id];
 }
 
 /** A draft version with one item, one test and two warnings (one tied to the item). */
@@ -224,11 +232,11 @@ describe('prescription_versions: signing (decision 7, R3)', function (): void {
 
         schemaRefuses(fn () => $version->update([...PrescriptionVersionFactory::signature($version), ...$override]), $message);
     })->with([
-        'no signed_at' => [['signed_at' => null], 'prescription_versions_signature_check'],
-        'no signer' => [['signed_by_doctor_id' => null], 'prescription_versions_signature_check'],
+        'no signed_at' => [['signed_at' => null], 'prescription_versions_seal_check'],
+        'no signer' => [['signed_by_doctor_id' => null], 'the login of this doctor has ended'],
         'no method' => [['signature_method' => null], 'prescription_versions_signature_check'],
         'no content hash' => [['content_hash' => null], 'prescription_versions_signature_check'],
-        'no device session' => [['signed_device_session_id' => null], 'prescription_versions_signature_check'],
+        'no device session' => [['signed_device_session_id' => null], 'the login of this doctor has ended'],
         'method outside the list' => [['signature_method' => 'pen'], 'prescription_versions_signature_method_check'],
         'hash of 31 bytes' => [['content_hash' => random_bytes(31)], 'prescription_versions_content_hash_check'],
         'no mode snapshot' => [['mode_at_sign' => null], 'prescription_versions_sign_snapshot_check'],
@@ -248,7 +256,7 @@ describe('prescription_versions: signing (decision 7, R3)', function (): void {
     it("lets only the prescription's own doctor sign", function (): void {
         $version = PrescriptionVersion::factory()->create();
 
-        schemaRefuses(fn () => $version->update([...PrescriptionVersionFactory::signature($version), 'signed_by_doctor_id' => Doctor::factory()->create()->id]), 'prescription_versions_signer_foreign');
+        schemaRefuses(fn () => $version->update([...PrescriptionVersionFactory::signature($version), 'signed_by_doctor_id' => Doctor::factory()->create()->id]), 'the login of this doctor has ended');
     });
 
     it('signs only against the rule set active at that moment', function (string $status): void {
@@ -300,7 +308,7 @@ describe('prescription_versions: a signed version is frozen (R3)', function (): 
 
         $signed->update(['status' => 'superseded']);
         schemaRefuses(fn () => $signed->update(['status' => 'signed']), 'may only move from signed to superseded or cancelled (superseded to signed)');
-        schemaRefuses(fn () => $signed->update(['status' => 'cancelled', 'cancel_reason' => 'Wrong patient']), 'may only move from signed to superseded or cancelled (superseded to cancelled)');
+        schemaRefuses(fn () => $signed->update(rxTo('cancelled')), 'may only move from signed to superseded or cancelled (superseded to cancelled)');
     });
 
     it('allows signed -> cancelled with its reason, and nothing after', function (): void {
@@ -308,9 +316,9 @@ describe('prescription_versions: a signed version is frozen (R3)', function (): 
         // A fresh model per write: a refused update leaves its attributes dirty on the model.
         $row = fn (): PrescriptionVersion => PrescriptionVersion::query()->findOrFail($id);
 
-        schemaRefuses(fn () => $row()->update(['status' => 'cancelled']), 'prescription_versions_cancel_reason_check');
+        schemaRefuses(fn () => $row()->update([...rxTo('cancelled'), 'cancel_reason' => null]), 'prescription_versions_cancel_reason_check');
         schemaRefuses(fn () => $row()->update(['cancel_reason' => 'Wrong patient']), 'the cancel reason is written only with the cancel');
-        schemaAccepts(fn () => $row()->update(['status' => 'cancelled', 'cancel_reason' => 'Wrong patient']));
+        schemaAccepts(fn () => $row()->update(rxTo('cancelled')));
         schemaRefuses(fn () => $row()->update(['cancel_reason' => 'Another reason']), 'the cancel reason is written only with the cancel');
         schemaRefuses(fn () => $row()->update(['status' => 'signed']), 'may only move from signed to superseded or cancelled');
         schemaRefuses(fn () => $row()->update(['diagnosis_enc' => 'Rewritten']), 'a signed version is frozen');
@@ -331,7 +339,7 @@ describe('prescription_versions: a signed version is frozen (R3)', function (): 
 
     it('freezes a cancelled draft too', function (): void {
         $version = PrescriptionVersion::factory()->create();
-        $version->update(['status' => 'cancelled', 'cancel_reason' => 'Started on the wrong consult']);
+        $version->update(rxTo('cancelled', 'Started on the wrong consult'));
 
         $row = fn (): PrescriptionVersion => PrescriptionVersion::query()->findOrFail($version->id);
 
@@ -350,19 +358,19 @@ describe('prescription_versions: a signed version is frozen (R3)', function (): 
     it('never deletes a signed, superseded or signed-then-cancelled version', function (string $after): void {
         $signed = rxSign(PrescriptionVersion::factory()->create());
         if ($after !== 'signed') {
-            $signed->update(['status' => $after, 'cancel_reason' => $after === 'cancelled' ? 'Wrong patient' : null]);
+            $signed->update(rxTo($after));
         }
 
         schemaRefuses(fn () => DB::table('prescription_versions')->where('id', $signed->id)->delete(), 'a signed version is never deleted');
     })->with(['signed', 'superseded', 'cancelled']);
 
     it('refuses TRUNCATE of versions and of every child table', function (): void {
-        rxSign(rxDraftWithChildren());
+        PrescriptionVersionFactory::sign(rxDraftWithChildren());
 
+        // What waits for the end of the transaction (current_version_id, the label) would block a TRUNCATE before any rule.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         // Referenced tables: PostgreSQL's FK rule refuses a plain TRUNCATE first; CASCADE reaches the triggers.
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_versions'), 'cannot truncate a table referenced in a foreign key constraint');
-        // Pending deferred FK checks (current_version_id) would block TRUNCATE ... CASCADE before any trigger.
-        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_versions CASCADE'), 'TRUNCATE refused');
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_items CASCADE'), 'TRUNCATE refused');
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_tests'), 'prescription_tests: TRUNCATE refused');
@@ -385,7 +393,7 @@ describe('prescription items, tests and warnings: frozen with their signed versi
     it('refuses inserting into a version that is not a draft', function (string $table, string $state): void {
         $version = rxSign(PrescriptionVersion::factory()->create());
         if ($state !== 'signed') {
-            $version->update(['status' => $state, 'cancel_reason' => $state === 'cancelled' ? 'Wrong patient' : null]);
+            $version->update(rxTo($state));
         }
 
         schemaRefuses(fn () => rxChildIn($table, $version), "{$table}: prescription version {$version->id} is {$state}, its rows are frozen");
@@ -447,7 +455,7 @@ describe('prescription_items', function (): void {
         schemaAccepts(function (): void {
             PrescriptionItem::factory()->create(['dose_morning' => '0.5', 'dose_noon' => '0.0', 'dose_night' => '0.5', 'dose' => '0.5-0-0.5']);
             PrescriptionItem::factory()->create(['timing_kind' => 'before_food', 'timing_minutes' => 240]);
-            PrescriptionItem::factory()->create(['dose_morning' => null, 'dose_noon' => null, 'dose_night' => null, 'dose' => 'as needed']);
+            PrescriptionItem::factory()->create(['schedule_kind' => 'as_needed', 'dose_morning' => null, 'dose_noon' => null, 'dose_night' => null, 'dose_amount' => '1.0', 'max_per_day' => '4.0', 'dose' => 'as needed']);
             PrescriptionItem::factory()->create(['prior_evidence_vault_item_id' => VaultItem::factory(), 'prior_evidence_confirmed' => true]);
         });
         expect(PrescriptionItem::query()->where('dose_morning', '0.5')->value('dose_morning'))->toBe('0.5');
@@ -480,7 +488,7 @@ describe('prescription_warnings', function (): void {
         $otherVersion = PrescriptionVersion::factory()->create();
 
         schemaRefuses(fn () => PrescriptionWarning::factory()->create(['version_id' => $otherVersion->id, 'item_id' => $item->id]), 'prescription_warnings_item_version_foreign');
-        $warning = PrescriptionWarning::factory()->create(['version_id' => $item->version_id, 'item_id' => $item->id, 'severity' => 'serious', 'override_reason' => 'Benefit outweighs risk']);
+        $warning = PrescriptionWarning::factory()->create(['version_id' => $item->version_id, 'item_id' => $item->id, 'severity' => 'serious', 'override_reason_enc' => 'Benefit outweighs risk']);
 
         $item->delete();
         expect(PrescriptionWarning::query()->whereKey($warning->id)->exists())->toBeFalse();
@@ -493,7 +501,7 @@ describe('shares, follow-up plans and reminders need a signed version (R9)', fun
         $item = PrescriptionItem::factory()->create(['version_id' => $version->id]);
         if ($state !== 'draft') {
             rxSign($version);
-            $version->update(['status' => $state, 'cancel_reason' => $state === 'cancelled' ? 'Wrong patient' : null]);
+            $version->update(rxTo($state));
         }
         $person = Prescription::query()->whereKey($version->prescription_id)->value('person_id');
 
@@ -586,7 +594,7 @@ describe('medicine_import_batches, medicines, medicine_interactions', function (
 
         schemaRefuses(fn () => MedicineImportBatch::factory()->create(['status' => 'active']), 'medicine_import_batches_one_active_unique');
         schemaAccepts(fn () => MedicineImportBatch::factory()->create(['status' => 'replaced']));
-        schemaRefuses(fn () => MedicineInteraction::factory()->create(['generic_a' => 'aspirin', 'generic_b' => 'warfarin']), 'medicine_interactions_pair_unique');
+        schemaRefuses(fn () => MedicineInteraction::factory()->create(['generic_a' => 'aspirin', 'generic_b' => 'warfarin']), 'medicine_interactions_live_unique');
     });
 
     it('keeps an import batch while medicines point at it (RESTRICT)', function (): void {

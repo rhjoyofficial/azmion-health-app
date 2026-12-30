@@ -24,8 +24,9 @@ use RuntimeException;
  * versions this part left behind; the published versions, their author (the sample ADM, kept locked by
  * LoginsSample) and the medicine they pin (MedicineSample) stay.
  *
- * spec/08 3.4 gives list B-2 two rows for one medicine, but medicine_rules is UNIQUE per (set, generic, medicine,
- * tag): the sample puts the second B-2 rule (prior prescription within 180 days) on a second B-2 generic.
+ * The medicine rules name every sample content once (plan-WP-17 decision 13: a set is not published while a content has no rule).
+ * Which list a medicine stands on here is practice and says nothing about the lists of BMDC. What the law forbids by telemedicine
+ * needs no rule (`ingredients.never_remote`); three of them have one all the same, because the old samples had.
  */
 final class RuleDataSample extends SamplePart
 {
@@ -99,14 +100,22 @@ final class RuleDataSample extends SamplePart
     {
         $b1 = 'List B-1: usually only in a follow-up. Confirm you have enough history.';
         $b2 = 'List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside Dorodi.';
+        $never = 'Not allowed by telemedicine.';
         $generic = [
             ['paracetamol', 'O', [], 'allow', null],
             ['azithromycin', 'A', ['video_seconds_below' => 'setting'], 'refuse', 'List A medicine: needs a video consult.'],
             ['amitriptyline', 'B1', ['label_not' => 'follow_up'], 'warn', $b1],
-            ['clonazepam', 'B2', ['label_not' => 'follow_up'], 'refuse', $b2],
-            ['alprazolam', 'B2', ['requires_prior_rx_days' => 180], 'refuse', $b2],
-            ['morphine', 'blocked', [], 'refuse', 'Not allowed by telemedicine.'],
+            ['sertraline', 'B2', ['requires_prior_rx_days' => 180], 'refuse', $b2],
+            ['clonazepam', 'blocked', [], 'refuse', $never],
+            ['alprazolam', 'blocked', [], 'refuse', $never],
+            ['morphine', 'blocked', [], 'refuse', $never],
         ];
+        $others = DB::table('ingredients')->where('is_sample', true)->where('never_remote', false)
+            ->whereIn('id', fn (Builder $q) => $q->from('medicine_ingredients')->select('ingredient_id'))
+            ->whereNotIn('name', array_column($generic, 0))->orderBy('name')->pluck('name');
+        foreach ($others as $name) {
+            $generic[] = [(string) $name, 'O', [], 'allow', null];
+        }
         $rows = [];
         foreach ($generic as [$name, $tag, $when, $outcome, $reason]) {
             $rows[] = [
@@ -123,7 +132,7 @@ final class RuleDataSample extends SamplePart
         }
         $rows[] = [
             'match_type' => 'medicine', 'generic_name' => null, 'medicine_id' => $pinned->id, 'list_tag' => 'blocked',
-            'applies_when' => '{}', 'on_violation' => 'refuse', 'reason_en' => 'Not allowed by telemedicine.', 'note' => 'Sample rule on one medicine',
+            'applies_when' => '{}', 'on_violation' => 'refuse', 'reason_en' => $never, 'note' => 'Sample rule on one medicine',
         ];
 
         return ['table' => 'medicine_rules', 'rows' => $rows, 'fingerprint' => [$generic, [$pinned->brand_name, $pinned->strength]]];

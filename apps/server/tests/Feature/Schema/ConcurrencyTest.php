@@ -16,6 +16,7 @@ use App\Modules\Payments\Models\WithdrawalRequest;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Support\Models\SupportTask;
+use Database\Factories\Prescriptions\IngredientFactory;
 use Database\Factories\Prescriptions\MedicineRuleFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -507,7 +508,7 @@ function raceLevels(): array
 /**
  * A draft version of a prescription and what signing it needs: the doctor and a session of that doctor.
  *
- * @return array{version: string, doctor: string, session: string, rule_set: string}
+ * @return array{version: string, prescription: string, doctor: string, session: string, rule_set: string, content: string}
  */
 function raceDraftVersion(): array
 {
@@ -516,18 +517,24 @@ function raceDraftVersion(): array
         $doctor = (string) Prescription::query()->whereKey($version->getAttribute('prescription_id'))->value('doctor_id');
         $session = DeviceSession::factory()->create(['user_id' => Doctor::query()->whereKey($doctor)->value('user_id'), 'app' => 'doctor_app']);
 
-        return ['version' => (string) $version->getKey(), 'doctor' => $doctor, 'session' => (string) $session->getKey(),
-            'rule_set' => (string) $version->getAttribute('rule_set_id')];
+        return ['version' => (string) $version->getKey(), 'prescription' => (string) $version->getAttribute('prescription_id'), 'doctor' => $doctor, 'session' => (string) $session->getKey(),
+            'rule_set' => (string) $version->getAttribute('rule_set_id'), 'content' => IngredientFactory::named('paracetamol')[0]];
     });
 }
 
-/** @param  array{version: string, doctor: string, session: string, rule_set: string}  $draft */
+/**
+ * What the database wants of a signature (plan-WP-17): the facts, both parts of the words, the second hash and the seal; the label follows.
+ *
+ * @param  array{version: string, prescription: string, doctor: string, session: string, rule_set: string, content: string}  $draft
+ */
 function raceSignSql(PDO $pdo, array $draft): string
 {
-    return sprintf("UPDATE prescription_versions SET status = 'signed', signed_at = now(), signed_by_doctor_id = %s,
-        signed_device_session_id = %s, signature_method = 'session', content_hash = decode(repeat('ab', 32), 'hex'),
-        mode_at_sign = 'video', video_seconds_at_sign = 600 WHERE id = %s",
-        $pdo->quote($draft['doctor']), $pdo->quote($draft['session']), $pdo->quote($draft['version']));
+    return sprintf("UPDATE prescription_versions SET status = 'signed', signed_at = now(), signed_by_doctor_id = %2\$s,
+        signed_device_session_id = %3\$s, signature_method = 'session', content_hash = decode(repeat('ab', 32), 'hex'),
+        mode_at_sign = 'video', video_seconds_at_sign = 600, safety_facts_enc = 'x', patient_words_enc = 'x', record_words_enc = 'x',
+        record_hash = decode(repeat('cd', 32), 'hex'), seal = decode(repeat('ef', 64), 'hex'), seal_key_id = 'test' WHERE id = %1\$s;
+        UPDATE prescriptions SET current_version_id = %1\$s, status = 'signed' WHERE id = %4\$s",
+        $pdo->quote($draft['version']), $pdo->quote($draft['doctor']), $pdo->quote($draft['session']), $pdo->quote($draft['prescription']));
 }
 
 describe('WP-04', function (): void {
@@ -718,9 +725,12 @@ describe('WP-04', function (): void {
     it('never adds a medicine to a version after it was signed when the item races the signature (R3)', function (string $first, string $isolation): void {
         $draft = raceDraftVersion();
         $sign = raceSignSql($this->a, $draft);
-        $item = sprintf("INSERT INTO prescription_items (version_id, name_snapshot, generic_snapshot, strength, dose, route, duration_days,
-            timing_kind, dose_morning, dose_noon, dose_night, list_tag_snapshot, sort)
-            VALUES (%s, 'NAPA', 'paracetamol', '500 mg', '1-0-1', 'oral', 5, 'after_food', 1, 0, 1, 'O', 1)", $this->a->quote($draft['version']));
+        // With its content: a line without one can never be signed.
+        $item = sprintf("WITH line AS (INSERT INTO prescription_items (version_id, name_snapshot, generic_snapshot, strength, dose, schedule_kind, dose_unit,
+            route, duration_days, timing_kind, dose_morning, dose_noon, dose_night, list_tag_snapshot, sort)
+            VALUES (%s, 'RACE TABLET', 'paracetamol', '500 mg', '1+0+1', 'marks', 'tablet', 'oral', 5, 'after_food', 1, 0, 1, 'O', 1) RETURNING id, version_id)
+            INSERT INTO prescription_item_ingredients (item_id, version_id, ingredient_id) SELECT id, version_id, %s FROM line",
+            $this->a->quote($draft['version']), $this->a->quote($draft['content']));
 
         $race = $first === 'sign first'
             ? raceTwoWriters($this->a, $sign, $item, $isolation)

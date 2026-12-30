@@ -83,6 +83,7 @@
     "permissions.prescriptions.medicines.search": "Search the medicine database",
     "permissions.prescriptions.medicine_rules.edit": "Edit medicine rule data, import the medicine list",
     "permissions.prescriptions.templates.manage_own": "Keep own templates and favourites",
+    "permissions.prescriptions.consults.close_for_doctor": "Close a consult for a doctor who cannot sign (reason)",
     "permissions.vault.items.upload": "Upload a report or image",
     "permissions.vault.records.read": "View a health record (vault, timeline, history)",
     "permissions.vault.shares.create": "Share chosen items with a doctor, time-limited",

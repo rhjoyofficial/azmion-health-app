@@ -27,7 +27,7 @@ use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\MayEnter;
-use App\Modules\Payments\Contracts\RefundDoor;
+use App\Modules\Prescriptions\Actions\CloseForDoctor;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -310,23 +310,6 @@ function call16_race_with_office(CallScene $scene): User
     return User::factory()->kind('staff')->create();
 }
 
-/**
- * The office closes the consult for a doctor who never did (plan-WP-17, CloseForDoctor): person, booking, consult, then the part of the
- * money through the same door. It is written here by hand until both stand in one tree.
- */
-function call16_race_close_for_doctor(CallScene $scene): bool
-{
-    return DB::transaction(function () use ($scene): bool {
-        $row = $scene->consultRow();
-        foreach (['persons' => $row->person_id, 'bookings' => $row->booking_id, 'consults' => $row->id] as $table => $id) {
-            DB::update("UPDATE {$table} SET updated_at = updated_at WHERE id = ?", [$id]);
-        }
-        DB::table('consults')->where('id', $row->id)->update(['status' => 'closed', 'closed_at' => now(), 'checklist_done_at' => now(), 'close_kind' => 'unable_to_complete']);
-
-        return app(RefundDoor::class)->owe($row->booking_id, 5000, 'call_not_enough');
-    });
-}
-
 it('C12: two of the office answer at once, and one answer and one debt stand', function (string $level, bool $enoughFirst): void {
     $scene = $this->scene;
     $office = $this->pair->committed(fn (): User => call16_race_with_office($scene));
@@ -343,7 +326,12 @@ it('C12: the office answers while the consult is closed for the doctor, and the 
     $scene = $this->scene;
     $office = $this->pair->committed(fn (): User => call16_race_with_office($scene));
     $say = fn () => app(AnswerEnough::class)->byOffice($office, $scene->consultId, false, 'The patient heard nothing.');
-    $close = fn (): bool => call16_race_close_for_doctor($scene);
+    // The office closes the consult for a doctor who never did (plan-WP-17 decision 24), with the real Action.
+    $close = function () use ($office, $scene): bool {
+        auth()->setUser($office);
+
+        return app(CloseForDoctor::class)->handle($office, $scene->consultId, 'The doctor is in hospital')->closedForDoctor;
+    };
 
     $answer = $this->pair->raceThenAgain($level, $answerFirst ? $say : $close, $answerFirst ? $close : $say);
 
@@ -351,7 +339,7 @@ it('C12: the office answers while the consult is closed for the doctor, and the 
         DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $scene->bookingId)->count(), MyBookingFixtures::debt($scene->bookingId),
     ]);
     expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and($owed)->toBe(1)
-        ->and(array_slice($debt, 0, 2))->toBe([$answerFirst ? 10000 : 5000, 'call_not_enough'])
+        ->and(array_slice($debt, 0, 2))->toBe([10000, 'call_not_enough'])
         ->and(($this->state)())->toBe(['closed', 'not_enough', 'completed', 'not_enough']);
 })->with(RacePair::LEVELS)->with(['the answer first' => true, 'the closing first' => false]);
 

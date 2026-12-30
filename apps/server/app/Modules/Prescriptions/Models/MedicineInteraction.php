@@ -22,6 +22,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $severity
  * @property string $text_en
  * @property bool $is_sample
+ * @property string|null $entered_by
+ * @property string|null $confirmed_by
+ * @property string|null $ended_by
+ * @property string|null $end_confirmed_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */

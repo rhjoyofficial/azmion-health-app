@@ -39,6 +39,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $ended_at
  * @property CarbonImmutable|null $closed_at
  * @property string|null $close_kind
+ * @property string|null $close_reason_enc
+ * @property string|null $closed_by
+ * @property bool $closed_for_doctor
  * @property CarbonImmutable|null $checklist_done_at
  * @property string|null $service_outcome
  * @property string|null $service_outcome_note
@@ -60,6 +63,8 @@ final class Consult extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['close_reason_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -71,6 +76,8 @@ final class Consult extends Model
             'started_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            'close_reason_enc' => 'encrypted',
+            'closed_for_doctor' => 'boolean',
             'checklist_done_at' => 'immutable_datetime',
             'followup_window_until' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

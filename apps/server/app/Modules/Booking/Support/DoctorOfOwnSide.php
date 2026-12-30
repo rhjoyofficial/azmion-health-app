@@ -46,7 +46,7 @@ final class DoctorOfOwnSide
             ->join('users as me', fn ($join) => $join->on('u.id', '=', 'me.id')->orOn('u.phone_hash', '=', 'me.phone_hash'))
             ->join('doctors as d', 'd.user_id', '=', 'me.id')->where('d.id', $doctorId)->select('u.id'))->get();
         $isOwn = $logins->isNotEmpty() && DB::table('persons')->where('id', $personId)->whereIn('user_id', $logins->modelKeys())->exists();
-        if (! $isOwn && ! $logins->contains(fn (User $login): bool => $this->actsFor($login, $personId))) {
+        if (! $isOwn && ! $logins->contains(fn (User $login): bool => $this->managesOrCares($login, $personId))) {
             return null;
         }
 
@@ -57,7 +57,7 @@ final class DoctorOfOwnSide
         });
     }
 
-    private function actsFor(User $login, string $personId): bool
+    private function managesOrCares(User $login, string $personId): bool
     {
         return in_array($this->access->anyBasis($login, $personId), [PersonBasis::FamilyManager, PersonBasis::Caregiver], true);
     }

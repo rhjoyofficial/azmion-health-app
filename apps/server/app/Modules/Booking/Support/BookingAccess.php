@@ -132,6 +132,12 @@ final class BookingAccess
         return $consult !== null && $this->hidden->hides($viewer, $booking->person_id, HiddenItemType::Consult->value, $consult['id']);
     }
 
+    /** The same question from the side of the consult, for a module that has no booking in its hands (plan-WP-17). */
+    public function isConsultHiddenFrom(User $viewer, string $personId, string $consultId): bool
+    {
+        return $this->hidden->hides($viewer, $personId, HiddenItemType::Consult->value, $consultId);
+    }
+
     /**
      * isHiddenFrom() for many at once, for each entry of the list its answer (the reminders of one minute).
      *
