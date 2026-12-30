@@ -36,11 +36,18 @@ final class ShowDraft
         private readonly SettingsService $settings,
     ) {}
 
-    /** @return array<string, mixed> RxWritingPage */
+    /** @return array<string, mixed> RxWritingPage, with its line in the access log */
     public function handle(User $doctor, string $consultId, string $locale): array
     {
+        $this->consults->wasRead($this->access->ownConsult($doctor, $consultId)->id);
+
+        return $this->read($doctor, $consultId, $locale);
+    }
+
+    /** @return array<string, mixed> the same for a page that has written its line in the access log (the workspace, plan-WP-19 decision 4) */
+    public function read(User $doctor, string $consultId, string $locale): array
+    {
         $consult = $this->access->ownConsult($doctor, $consultId);
-        $this->consults->wasRead($consult->id);
         $living = $this->rules->living($consult->id);
         $draft = $living === null ? null : $this->rules->draftOf($living);
         $saved = $living === null || $draft === null ? null

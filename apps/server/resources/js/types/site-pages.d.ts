@@ -504,14 +504,23 @@ export type SiteDoctorDetails = {
     fees: SiteDoctorFee[];
 };
 
+/** What patients said, without a date, a name or the stars of one of them. `average` has one decimal, such as "4.6". */
+export type SiteDoctorReviews = {
+    average: string;
+    reviews: number;
+    words: string[];
+};
+
 /**
  * component `website/doctor`. A doctor who is hidden, unknown or not bookable never gets here: all are the one 404.
- * No reviews (DR-17), no slots (WP-12), no other doctors.
+ * No slots (WP-12), no other doctors.
  */
 export type SiteDoctorPageProps = {
     site: SiteFrame;
     seo: SiteSeo;
     doctor: DoctorCardData & SiteDoctorDetails;
+    /** plan-WP-15 decision 38: null while ratings are switched off (DR-17) and while there are too few. */
+    reviews: SiteDoctorReviews | null;
     /** The booking of this doctor once its route exists (WP-12), else `/app`, where a guest meets the sign-in. */
     bookHref: string;
 };

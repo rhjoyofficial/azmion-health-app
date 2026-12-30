@@ -142,5 +142,7 @@
     "site.emergency.none": "এই এলাকার হাসপাতাল আমাদের তালিকায় এখনো নেই। 999 নম্বরে কল করুন।",
     "site.emergency.open_room": "জরুরি বিভাগ আছে",
     "site.emergency.map": "ম্যাপে দেখুন",
-    "site.emergency.failed": "হাসপাতালের তালিকা আনা যায়নি। আবার বেছে নিন, অথবা 999 নম্বরে কল করুন।"
+    "site.emergency.failed": "হাসপাতালের তালিকা আনা যায়নি। আবার বেছে নিন, অথবা 999 নম্বরে কল করুন।",
+    "site.doctor.reviews": "রোগীরা যা বলেছেন",
+    "site.doctor.rating": "{most}-এর মধ্যে {average}, {count}টি রিভিউ"
 }

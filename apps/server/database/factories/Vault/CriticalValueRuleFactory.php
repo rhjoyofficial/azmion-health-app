@@ -26,7 +26,7 @@ final class CriticalValueRuleFactory extends Factory
     {
         return [
             'rule_set_id' => fn (): string => self::sampleRuleSetId(),
-            'code' => 'K',
+            'code' => 'potassium',
             'unit' => 'mmol/L',
             'low_critical' => '2.5000',
             'high_critical' => '6.5000',

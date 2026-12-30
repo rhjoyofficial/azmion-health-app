@@ -3769,6 +3769,151 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /doctors/{id}/reviews:
+        get:
+            operationId: listDoctorReviews
+            summary: 'What patients said about a doctor.'
+            description: 'Empty, with no number, while ratings are switched off and while there are too few. The number changes once a month.'
+            tags: [Doctors]
+            security: []
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The published words, without a name, a date or their stars.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta]
+                                properties:
+                                    data:
+                                        { type: array, items: { type: string } }
+                                    meta:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [average, reviews]
+                                        properties:
+                                            average: { type: [string, 'null'] }
+                                            reviews: { type: [integer, 'null'] }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /consults/{consult}/reviews:
+        get:
+            operationId: showMyReview
+            summary: 'The review of one consult, or whether it can be given.'
+            description: 'For the own login and a manager of the family; for everybody else it is not there.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: consult,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'What the page of the review shows.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/ConsultReview',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: giveReview
+            summary: 'Stars and, if they like, words. Once per consult.'
+            description: >-
+                Problems (409): review_there, review_too_soon, review_not_held, review_too_late, review_own.
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: consult,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [stars]
+                            properties:
+                                stars: { type: integer, minimum: 1, maximum: 5 }
+                                words:
+                                    { type: [string, 'null'], maxLength: 1000 }
+            responses:
+                '201':
+                    description: 'It waits until one of our people has read it.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [id, state]
+                                        properties:
+                                            id: { type: string, format: uuid }
+                                            state:
+                                                {
+                                                    type: string,
+                                                    enum: [waiting],
+                                                }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: takeBackReview
+            summary: 'Take the review back, for good.'
+            description: 'The words are deleted at once. Another review of this consult is not possible.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: consult,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '204':
+                    description: 'It is taken back.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /emergency-info:
         get:
             operationId: getEmergencyInfo
@@ -4344,7 +4489,7 @@ paths:
         post:
             operationId: hideItem
             summary: 'Hide one item, from everyone or from one person.'
-            description: '200 when it was hidden already. No step-up.'
+            description: '200 when it was hidden already. No step-up. For an observation of a paper the app says, where it is hidden: the picture of the paper still shows the number; hide the paper too.'
             tags: [Sharing]
             security:
                 - bearer: []
@@ -5065,6 +5210,84 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
+    /me/observations:
+        get:
+            operationId: getOwnObservations
+            summary: 'The measured values in my own health records, newest first.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - name: filter[type]
+                  in: query
+                  description: 'One kind of value, the id of an ObservationType. Never its code: the name of a test does not belong in an address.'
+                  schema: { type: string, format: uuid }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/Observations' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: recordOwnObservations
+            summary: 'Save one to ten measured values, all or none. A dangerous one asks a doctor on duty.'
+            description: 'Problems: values_not_open (409), not_plausible, unit_not_checked, danger_check_not_ready, value_type_unknown, range_wrong, observed_in_future, observed_before_birth (422). Each of them saves nothing, and its words say so and what to do: show them as they are.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [source, values]
+                            properties:
+                                source:
+                                    { type: string, enum: [report, wellness] }
+                                vault_item_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: 'The report the numbers stand in; needed for that source, and only for that one.'
+                                values:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 10
+                                    items:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [type_id, number, observed_at]
+                                        properties:
+                                            type_id:
+                                                { type: string, format: uuid }
+                                            number:
+                                                type: string
+                                                maxLength: 20
+                                                description: 'With a point and at most four places, as it was typed.'
+                                            observed_at:
+                                                {
+                                                    type: string,
+                                                    format: date-time,
+                                                }
+                                            ref_low:
+                                                type: [string, 'null']
+                                                maxLength: 20
+                                            ref_high:
+                                                type: [string, 'null']
+                                                maxLength: 20
+            responses:
+                '201': { $ref: '#/components/responses/ObservationsSaved' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/shares:
         get:
             operationId: getOwnShares
@@ -5215,6 +5438,117 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/observations:
+        get:
+            operationId: getProfileObservations
+            summary: 'The measured values of a person I may read, newest first.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: filter[type]
+                  in: query
+                  description: 'One kind of value, the id of an ObservationType. Never its code: the name of a test does not belong in an address.'
+                  schema: { type: string, format: uuid }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/Observations' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: recordProfileObservations
+            summary: 'Save one to ten measured values, all or none. A dangerous one asks a doctor on duty.'
+            description: 'Problems: values_not_open (409), not_plausible, unit_not_checked, danger_check_not_ready, value_type_unknown, range_wrong, observed_in_future, observed_before_birth (422). Each of them saves nothing, and its words say so and what to do: show them as they are.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [source, values]
+                            properties:
+                                source:
+                                    { type: string, enum: [report, wellness] }
+                                vault_item_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: 'The report the numbers stand in; needed for that source, and only for that one.'
+                                values:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 10
+                                    items:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [type_id, number, observed_at]
+                                        properties:
+                                            type_id:
+                                                { type: string, format: uuid }
+                                            number:
+                                                type: string
+                                                maxLength: 20
+                                                description: 'With a point and at most four places, as it was typed.'
+                                            observed_at:
+                                                {
+                                                    type: string,
+                                                    format: date-time,
+                                                }
+                                            ref_low:
+                                                type: [string, 'null']
+                                                maxLength: 20
+                                            ref_high:
+                                                type: [string, 'null']
+                                                maxLength: 20
+            responses:
+                '201': { $ref: '#/components/responses/ObservationsSaved' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/observations/{valueId}:
+        delete:
+            operationId: deleteObservation
+            summary: 'Take a wrong value back. Not one a doctor was shown.'
+            description: 'Problems: value_has_alert (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - name: valueId
+                  in: path
+                  required: true
+                  schema: { type: string, format: uuid }
+            responses:
+                '204': { description: 'Done.' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /observation-types:
+        get:
+            operationId: getObservationTypes
+            summary: 'What may be typed now, in the order of the form; empty while the form is shut.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            responses:
+                '200': { $ref: '#/components/responses/ObservationTypes' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
     /profiles/{id}/shares:
         get:
             operationId: getProfileShares
@@ -5585,6 +5919,141 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /duty/critical-alerts:
+        get:
+            operationId: getDutyAlerts
+            summary: 'Doctor app. The critical value alerts before me. No name and no number.'
+            description: '404 for a doctor who is not on duty now.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - name: tab
+                  in: query
+                  description: 'The open ones, longest waiting first, or the finished ones of the own shift, newest first.'
+                  schema: { type: string, enum: [open, closed], default: open }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200': { $ref: '#/components/responses/DutyAlerts' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /duty/critical-alerts/{id}:
+        get:
+            operationId: getDutyAlert
+            summary: 'Doctor app. One alert with the person it is about. Every look is logged.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200': { $ref: '#/components/responses/DutyAlertOpened' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+    /duty/critical-alerts/{id}/acknowledge:
+        post:
+            operationId: acknowledgeDutyAlert
+            summary: 'Doctor app. I take this alert.'
+            description: 'Problems: already_acknowledged, alert_finished (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200': { $ref: '#/components/responses/DutyAlertOpened' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /duty/critical-alerts/{id}/take-over:
+        post:
+            operationId: takeOverDutyAlert
+            summary: 'Doctor app. I take this alert over from the doctor who has it.'
+            description: 'Problems: already_taken_over, cannot_take_over, alert_finished (409).'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [seen_doctor_id]
+                            properties:
+                                seen_doctor_id:
+                                    type: string
+                                    format: uuid
+                                    description: 'Who had it on the screen: holder.id.'
+            responses:
+                '200': { $ref: '#/components/responses/DutyAlertOpened' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /duty/critical-alerts/{id}/outcome:
+        post:
+            operationId: writeDutyAlertOutcome
+            summary: 'Doctor app. What I did about it.'
+            description: 'Problems: acknowledge_first, alert_of_another_doctor, alert_finished (409), alert_note_required (422). not_reached leaves the alert open.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [outcome]
+                            properties:
+                                outcome:
+                                    type: string
+                                    enum:
+                                        [
+                                            contacted_patient,
+                                            advised_emergency,
+                                            not_reached,
+                                            false_alarm,
+                                            other,
+                                        ]
+                                note:
+                                    type: [string, 'null']
+                                    maxLength: 1000
+                                    description: 'Needed for false_alarm and other.'
+            responses:
+                '200': { $ref: '#/components/responses/DutyAlertStateNow' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /duty/critical-alerts/{id}/phone:
+        post:
+            operationId: showDutyAlertPhone
+            summary: 'Doctor app. The one number I may call. Every look is logged.'
+            tags: [Vault]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200': { $ref: '#/components/responses/DutyAlertNumber' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
     /doctor/shared-with-me:
         get:
             operationId: getSharedWithMe
@@ -6193,6 +6662,100 @@ components:
             content:
                 application/json:
                     schema: { $ref: '#/components/schemas/UploadOriginalKept' }
+        Observations:
+            description: 'One page of measured values.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    { $ref: '#/components/schemas/Observation' }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        ObservationsSaved:
+            description: 'The saved values in the order they were sent, each with what became of its danger check.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/ObservationSaved',
+                                    }
+        ObservationTypes:
+            description: 'The kinds of value.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/ObservationType',
+                                    }
+        DutyAlerts:
+            description: 'One page of alerts.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data, meta, links]
+                        properties:
+                            data:
+                                type: array
+                                items:
+                                    {
+                                        $ref: '#/components/schemas/DutyAlertRow',
+                                    }
+                            meta: { $ref: '#/components/schemas/CursorMeta' }
+                            links: { $ref: '#/components/schemas/CursorLinks' }
+        DutyAlertOpened:
+            description: 'The alert as it is now.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data: { $ref: '#/components/schemas/DutyAlert' }
+        DutyAlertStateNow:
+            description: 'The alert after the outcome.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                { $ref: '#/components/schemas/DutyAlertState' }
+        DutyAlertNumber:
+            description: 'Whom to call.'
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        additionalProperties: false
+                        required: [data]
+                        properties:
+                            data:
+                                { $ref: '#/components/schemas/DutyAlertPhone' }
         SharedPeople:
             description: 'One page of patients with a live share to this doctor.'
             content:
@@ -7788,6 +8351,50 @@ components:
                         number: { type: string }
                         helplines: { type: array, items: { type: object } }
                 is_danger: { type: boolean }
+        ConsultReview:
+            type: object
+            additionalProperties: false
+            required:
+                [consult_id, doctor, held_at, can_give, why, until, review]
+            properties:
+                consult_id: { type: string, format: uuid }
+                doctor: { type: [string, 'null'] }
+                held_at: { type: [string, 'null'], format: date-time }
+                can_give: { type: boolean }
+                why: { type: [string, 'null'] }
+                until: { type: [string, 'null'], format: date-time }
+                review:
+                    oneOf:
+                        - { type: 'null' }
+                        - type: object
+                          additionalProperties: false
+                          required:
+                              [
+                                  state,
+                                  stars,
+                                  is_own,
+                                  words,
+                                  reason,
+                                  given_at,
+                                  offers_complaint,
+                              ]
+                          properties:
+                              state:
+                                  type: string
+                                  enum:
+                                      [
+                                          waiting,
+                                          published,
+                                          stars_only,
+                                          not_shown,
+                                          taken_back,
+                                      ]
+                              stars: { type: integer }
+                              is_own: { type: boolean }
+                              words: { type: [string, 'null'] }
+                              reason: { type: [string, 'null'] }
+                              given_at: { type: string, format: date-time }
+                              offers_complaint: { type: boolean }
         ComplaintTopic:
             type: string
             enum:
@@ -8631,6 +9238,476 @@ components:
                     description: 'The paper it opens, null for an event that is not a paper. Who: every reader.'
                     type: [string, 'null']
                     format: uuid
+        Observation:
+            description: 'One measured value (FHIR Observation).'
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    type_id,
+                    code,
+                    name_bn,
+                    name_en,
+                    number,
+                    unit,
+                    ref_low,
+                    ref_high,
+                    is_outside_range,
+                    is_dangerous,
+                    warning,
+                    observed_at,
+                    source,
+                    vault_item_id,
+                ]
+            properties:
+                id:
+                    description: 'The value. Who: every reader of the values.'
+                    type: string
+                    format: uuid
+                type_id:
+                    description: 'The kind of value, id of an ObservationType, for filter[type]; null for a code of a laboratory that the list does not have. Who: every reader of the values.'
+                    type: [string, 'null']
+                    format: uuid
+                code:
+                    description: 'The kind of value, code of an ObservationType. Who: every reader of the values.'
+                    type: string
+                name_bn:
+                    description: 'Its name in Bangla. Who: every reader of the values.'
+                    type: string
+                name_en:
+                    description: 'Its name in English. Who: every reader of the values.'
+                    type: string
+                number:
+                    description: 'As it was typed, never rounded. Who: every reader of the values.'
+                    type: string
+                unit:
+                    description: 'The one unit of this kind. Who: every reader of the values.'
+                    type: string
+                ref_low:
+                    description: 'The normal range the report prints. Who: every reader of the values.'
+                    type: [string, 'null']
+                ref_high:
+                    description: 'The same. Who: every reader of the values.'
+                    type: [string, 'null']
+                is_outside_range:
+                    description: 'Outside the range of the report. Say it in words, never by colour alone. Who: every reader of the values.'
+                    type: boolean
+                is_dangerous:
+                    description: 'Say "dangerous value" beside it wherever it is shown. Who: every reader of the values.'
+                    type: boolean
+                warning:
+                    description: 'Words that must stand beside the value: not checked, too old for an alert, or nobody was told. Who: every reader of the values.'
+                    type: [string, 'null']
+                observed_at:
+                    description: 'When it was measured. Who: every reader of the values.'
+                    type: string
+                    format: date-time
+                source:
+                    description: 'Copied from a report, or measured at home. Who: every reader of the values.'
+                    type: string
+                    enum: [report, wellness, partner_lab, doctor, ocr]
+                vault_item_id:
+                    description: 'The paper it stands in. Who: every reader of the values.'
+                    type: [string, 'null']
+                    format: uuid
+        ObservationSaved:
+            description: 'A value that was just saved, with what became of its danger check.'
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    type_id,
+                    code,
+                    name_bn,
+                    name_en,
+                    number,
+                    unit,
+                    ref_low,
+                    ref_high,
+                    is_outside_range,
+                    is_dangerous,
+                    warning,
+                    observed_at,
+                    source,
+                    vault_item_id,
+                    alert,
+                ]
+            properties:
+                id:
+                    description: 'The value. Who: every reader of the values.'
+                    type: string
+                    format: uuid
+                type_id:
+                    description: 'The kind of value, id of an ObservationType, for filter[type]; null for a code of a laboratory that the list does not have. Who: every reader of the values.'
+                    type: [string, 'null']
+                    format: uuid
+                code:
+                    description: 'The kind of value, code of an ObservationType. Who: every reader of the values.'
+                    type: string
+                name_bn:
+                    description: 'Its name in Bangla. Who: every reader of the values.'
+                    type: string
+                name_en:
+                    description: 'Its name in English. Who: every reader of the values.'
+                    type: string
+                number:
+                    description: 'As it was typed, never rounded. Who: every reader of the values.'
+                    type: string
+                unit:
+                    description: 'The one unit of this kind. Who: every reader of the values.'
+                    type: string
+                ref_low:
+                    description: 'The normal range the report prints. Who: every reader of the values.'
+                    type: [string, 'null']
+                ref_high:
+                    description: 'The same. Who: every reader of the values.'
+                    type: [string, 'null']
+                is_outside_range:
+                    description: 'Outside the range of the report. Say it in words, never by colour alone. Who: every reader of the values.'
+                    type: boolean
+                is_dangerous:
+                    description: 'Say "dangerous value" beside it wherever it is shown. Who: every reader of the values.'
+                    type: boolean
+                warning:
+                    description: 'Words that must stand beside the value: not checked, too old for an alert, or nobody was told. Who: every reader of the values.'
+                    type: [string, 'null']
+                observed_at:
+                    description: 'When it was measured. Who: every reader of the values.'
+                    type: string
+                    format: date-time
+                source:
+                    description: 'Copied from a report, or measured at home. Who: every reader of the values.'
+                    type: string
+                    enum: [report, wellness, partner_lab, doctor, ocr]
+                vault_item_id:
+                    description: 'The paper it stands in. Who: every reader of the values.'
+                    type: [string, 'null']
+                    format: uuid
+                alert:
+                    description: 'asked = a doctor on duty was asked; escalated = no doctor is there now: show the emergency block at once. Who: whoever saved it.'
+                    type: string
+                    enum: [none, asked, escalated]
+        ObservationType:
+            description: 'A kind of value that may be typed.'
+            type: object
+            additionalProperties: false
+            required: [id, sources, code, name_bn, name_en, unit, other_unit]
+            properties:
+                id:
+                    description: 'The save names it. Who: every patient login.'
+                    type: string
+                    format: uuid
+                sources:
+                    description: 'Where it may be typed: from a report, or measured at home. Who: every patient login.'
+                    type: array
+                    items: { type: string, enum: [report, wellness] }
+                code:
+                    description: 'Its code. Who: every patient login.'
+                    type: string
+                name_bn:
+                    description: 'Its name in Bangla. Who: every patient login.'
+                    type: string
+                name_en:
+                    description: 'Its name in English. Who: every patient login.'
+                    type: string
+                unit:
+                    description: 'The one unit it is typed in. Who: every patient login.'
+                    type: string
+                other_unit:
+                    description: 'Say that the box is not for this unit. Who: every patient login.'
+                    type: [string, 'null']
+        DutyAlertRow:
+            description: 'One alert in the list: nothing of the person, and no number.'
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    name_bn,
+                    name_en,
+                    raised_at,
+                    state,
+                    seconds_left,
+                    is_nobody_told,
+                ]
+            properties:
+                id:
+                    description: 'Opens it. Who: the doctor on duty.'
+                    type: string
+                    format: uuid
+                name_bn:
+                    description: 'The kind of value in Bangla. Who: the doctor on duty.'
+                    type: string
+                name_en:
+                    description: 'The kind of value in English. Who: the doctor on duty.'
+                    type: string
+                raised_at:
+                    description: 'Since when it waits. Who: the doctor on duty.'
+                    type: string
+                    format: date-time
+                state:
+                    description: 'Where it stands. Who: the doctor on duty.'
+                    type: string
+                    enum:
+                        [
+                            waiting,
+                            escalated,
+                            taken,
+                            taken_late,
+                            not_reached,
+                            closed,
+                        ]
+                seconds_left:
+                    description: 'Until it is escalated. Who: the doctor on duty.'
+                    type: [integer, 'null']
+                is_nobody_told:
+                    description: 'The app reached nobody: please call. Who: the doctor on duty.'
+                    type: boolean
+        DutyAlert:
+            description: 'One alert, opened (FHIR Flag).'
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    state,
+                    seconds_left,
+                    raised_at,
+                    escalated_at,
+                    escalation,
+                    is_nobody_told,
+                    person,
+                    value,
+                    latest,
+                    limits,
+                    taken,
+                    holder,
+                    outcomes,
+                    may_acknowledge,
+                    may_take_over,
+                    may_write_outcome,
+                    may_see_number,
+                ]
+            properties:
+                id:
+                    description: 'The alert. Who: the doctor on duty.'
+                    type: string
+                    format: uuid
+                state:
+                    description: 'Where it stands. Who: the doctor on duty.'
+                    type: string
+                    enum:
+                        [
+                            waiting,
+                            escalated,
+                            taken,
+                            taken_late,
+                            not_reached,
+                            closed,
+                        ]
+                seconds_left:
+                    description: 'Until it is escalated. Who: the doctor on duty.'
+                    type: [integer, 'null']
+                raised_at:
+                    description: 'Since when it waits. Who: the doctor on duty.'
+                    type: string
+                    format: date-time
+                escalated_at:
+                    description: 'Since when the patient knows that no doctor has answered. Who: the doctor on duty.'
+                    type: [string, 'null']
+                    format: date-time
+                escalation:
+                    description: 'no_shift, not_acknowledged, no_outcome or not_reached. Who: the doctor on duty.'
+                    type: [string, 'null']
+                is_nobody_told:
+                    description: 'The app reached nobody: please call. Who: the doctor on duty.'
+                    type: boolean
+                person:
+                    description: 'Whom it is about. Who: the doctor on duty.'
+                    type: object
+                    additionalProperties: false
+                    required: [name, age, sex]
+                    properties:
+                        name:
+                            description: 'Whom it is about. Who: the doctor on duty.'
+                            type: [string, 'null']
+                        age:
+                            description: 'Full years on the day of the measurement. Who: the doctor on duty.'
+                            type: [integer, 'null']
+                        sex:
+                            description: 'To judge the number. Who: the doctor on duty.'
+                            type: [string, 'null']
+                value:
+                    description: 'The dangerous value. Who: the doctor on duty.'
+                    $ref: '#/components/schemas/DutyAlertValue'
+                latest:
+                    description: 'The last value that joined the alert while it waited: show it beside the first one. Who: the doctor on duty.'
+                    anyOf:
+                        - { $ref: '#/components/schemas/DutyAlertValue' }
+                        - { type: 'null' }
+                limits:
+                    description: 'The limits this alert was raised by. Who: the doctor on duty.'
+                    type: object
+                    additionalProperties: false
+                    required: [low, high]
+                    properties:
+                        low:
+                            description: 'Below it the value is dangerous. Who: the doctor on duty.'
+                            type: [string, 'null']
+                        high:
+                            description: 'Above it the value is dangerous. Who: the doctor on duty.'
+                            type: [string, 'null']
+                taken:
+                    description: 'Who took it first. Who: the doctor on duty.'
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [at, by]
+                    properties:
+                        at:
+                            description: 'Since when. Who: the doctor on duty.'
+                            type: string
+                            format: date-time
+                        by:
+                            description: 'Who. Who: the doctor on duty.'
+                            type: [string, 'null']
+                holder:
+                    description: 'Who has it now. Who: the doctor on duty.'
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [id, name, is_you]
+                    properties:
+                        id:
+                            description: 'The take-over names it; null when you may not take the alert over. Who: the doctor on duty.'
+                            type: [string, 'null']
+                            format: uuid
+                        name:
+                            description: 'Who. Who: the doctor on duty.'
+                            type: [string, 'null']
+                        is_you:
+                            description: 'You have it. Who: the doctor on duty.'
+                            type: boolean
+                outcomes:
+                    description: 'Every outcome, the oldest first. Who: the doctor on duty.'
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [outcome, note, at, by]
+                        properties:
+                            outcome:
+                                description: 'The word. Who: the doctor on duty.'
+                                type: string
+                                enum:
+                                    [
+                                        contacted_patient,
+                                        advised_emergency,
+                                        not_reached,
+                                        false_alarm,
+                                        other,
+                                    ]
+                            note:
+                                description: 'What the doctor wrote. Who: the doctor on duty.'
+                                type: [string, 'null']
+                            at:
+                                description: 'When. Who: the doctor on duty.'
+                                type: string
+                                format: date-time
+                            by:
+                                description: 'Who. Who: the doctor on duty.'
+                                type: [string, 'null']
+                may_acknowledge:
+                    description: 'I may take it. Who: the doctor on duty.'
+                    type: boolean
+                may_take_over:
+                    description: 'I may take it over. Who: the doctor on duty.'
+                    type: boolean
+                may_write_outcome:
+                    description: 'I may answer. Who: the doctor on duty.'
+                    type: boolean
+                may_see_number:
+                    description: 'I have it, so I may see whom to call. Who: the doctor on duty.'
+                    type: boolean
+        DutyAlertValue:
+            description: 'A value of an alert. It has no id and names no report: the doctor on duty has no way to the record.'
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    name_bn,
+                    name_en,
+                    number,
+                    unit,
+                    ref_low,
+                    ref_high,
+                    observed_at,
+                    source,
+                ]
+            properties:
+                name_bn:
+                    description: 'The kind of value in Bangla. Who: the doctor on duty.'
+                    type: string
+                name_en:
+                    description: 'The kind of value in English. Who: the doctor on duty.'
+                    type: string
+                number:
+                    description: 'As it was typed, never rounded. Who: the doctor on duty.'
+                    type: string
+                unit:
+                    description: 'The one unit of this kind. Who: the doctor on duty.'
+                    type: string
+                ref_low:
+                    description: 'The normal range the report prints. Who: the doctor on duty.'
+                    type: [string, 'null']
+                ref_high:
+                    description: 'The same. Who: the doctor on duty.'
+                    type: [string, 'null']
+                observed_at:
+                    description: 'When it was measured. Who: the doctor on duty.'
+                    type: string
+                    format: date-time
+                source:
+                    description: 'Copied from a report, or measured at home. Who: the doctor on duty.'
+                    type: string
+                    enum: [report, wellness, partner_lab, doctor, ocr]
+        DutyAlertState:
+            description: 'An alert after an outcome.'
+            type: object
+            additionalProperties: false
+            required: [id, state]
+            properties:
+                id:
+                    description: 'The alert. Who: the doctor on duty.'
+                    type: string
+                    format: uuid
+                state:
+                    description: 'Where it stands. Who: the doctor on duty.'
+                    type: string
+                    enum:
+                        [
+                            waiting,
+                            escalated,
+                            taken,
+                            taken_late,
+                            not_reached,
+                            closed,
+                        ]
+        DutyAlertPhone:
+            description: 'Whom to call.'
+            type: object
+            additionalProperties: false
+            required: [number, whose, is_own]
+            properties:
+                number:
+                    description: 'Null when nobody of theirs has one. Who: the doctor who has the alert.'
+                    type: [string, 'null']
+                whose:
+                    description: 'Whose number it is. Who: the doctor who has the alert.'
+                    type: [string, 'null']
+                is_own:
+                    description: 'The number of the patient, or of somebody of their family. Who: the doctor who has the alert.'
+                    type: boolean
         UploadOpened:
             description: An open upload, for the login that opened it and nobody else.
             type: object

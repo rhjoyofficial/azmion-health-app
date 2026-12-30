@@ -18,8 +18,8 @@ use LogicException;
  * every page and the kept original PDF, and their values. A paper counts by whose record it is in (`person_id`), never by who
  * added it, who may see it or whose family it is.
  *
- * A paper that is hidden from others is in it, because it is the person's own; a deleted one and an upload that was not saved
- * are not. What a doctor wrote about an alert belongs to the doctor's record. The timeline is only a list of these papers and
+ * A paper that is hidden from others is in it, because it is the person's own; a deleted one, an upload that was not saved
+ * and a value that was taken back are not. What a doctor wrote about an alert belongs to the doctor's record. The timeline is only a list of these papers and
  * values and of the records of other modules, so it adds nothing here.
  */
 final class VaultCopy
@@ -43,7 +43,7 @@ final class VaultCopy
         }
 
         $papers = array_flip($items->pluck('id')->all());
-        foreach (Observation::query()->where('person_id', $personId)->orderByDesc('observed_at')->orderByDesc('id')->get() as $value) {
+        foreach (Observation::query()->where('person_id', $personId)->whereNull('deleted_at')->orderByDesc('observed_at')->orderByDesc('id')->get() as $value) {
             $this->value($part, $patient, $value, isset($papers[$value->vault_item_id]));
         }
 

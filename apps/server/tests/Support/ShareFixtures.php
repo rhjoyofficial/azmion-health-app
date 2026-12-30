@@ -70,7 +70,7 @@ final class ShareFixtures
     {
         $props = json_decode((string) json_encode(self::console($user, $url)->assertOk()->viewData('page')), true)['props'];
 
-        return array_intersect_key($props, array_flip(['people', 'mayRead', 'withdrawn', 'personName', 'items', 'kind', 'title', 'occurredOn', 'pages', 'linkMinutes', 'secondsLeft', 'backUrl']));
+        return array_intersect_key($props, array_flip(['people', 'mayRead', 'withdrawn', 'personName', 'items', 'kind', 'title', 'occurredOn', 'pages', 'values', 'linkMinutes', 'secondsLeft', 'backUrl']));
     }
 
     /** What the patient app answers. @param array<string, mixed> $data */

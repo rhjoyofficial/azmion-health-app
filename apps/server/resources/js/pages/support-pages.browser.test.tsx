@@ -12,6 +12,7 @@ import {
     ownOne,
     questionOne,
 } from '@/kit/complaints/samples';
+import { REVIEW_URL, givenReview, ownReviewPage } from '@/kit/reviews/samples';
 import { pageOf } from '@/kit/test/admin-fixtures';
 import { renderKitPage, siteContentProps } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
@@ -21,6 +22,9 @@ import type { SupportPage } from '@/types/support-pages';
 import type { Locale } from '@/types/ui-kit';
 import CaseList from './admin/complaints/list';
 import CaseOne from './admin/complaints/one';
+import Reviews from './admin/reviews/list';
+import DoctorNotes from './admin/reviews/notes';
+import { reviewNumbers, reviewsPage } from './admin/reviews/samples';
 import AlarmPhones from './admin/support/alarm-phones';
 import ContactList from './admin/support/contact';
 import ContactMessage from './admin/support/contact-message';
@@ -42,6 +46,7 @@ import Questions from './console/questions/index';
 import Question from './console/questions/one';
 import ShiftComplaints from './console/shift-complaints/list';
 import ShiftComplaint from './console/shift-complaints/one';
+import OwnReview from './patient/reviews/one';
 import ConsoleComplaints from './shared/complaints/console-list';
 import PatientComplaints from './shared/complaints/patient-list';
 import PatientComplaint from './shared/complaints/patient-one';
@@ -107,6 +112,36 @@ const pages: Record<string, { url: string; node: ReactElement }> = {
     'chat-console': {
         url: '/console/support',
         node: <ConsoleSupport {...chat} />,
+    },
+    review: {
+        url: REVIEW_URL,
+        node: <OwnReview {...ownReviewPage()} />,
+    },
+    'review-given': {
+        url: REVIEW_URL,
+        node: (
+            <OwnReview {...givenReview({ stars: 1, offersComplaint: true })} />
+        ),
+    },
+    reviews: {
+        url: '/admin/reviews',
+        node: <Reviews {...reviewsPage({ numbers: reviewNumbers })} />,
+    },
+    'consult-notes': {
+        url: '/admin/consult-notes',
+        node: (
+            <DoctorNotes
+                list={pageOf([
+                    {
+                        id: 'n-1',
+                        words: LONG,
+                        doctor: 'Dr. Rahima Khatun',
+                        givenAt: AT,
+                    },
+                    { id: 'n-2', words: null, doctor: null, givenAt: AT },
+                ])}
+            />
+        ),
     },
     inbox: {
         url: '/admin/support',

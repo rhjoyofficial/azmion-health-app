@@ -1,4 +1,4 @@
-// The props of the WP-18a pages in every state the plan names (plan-WP-18 decision 60), for the page
+// The props of the WP-18a pages (those of 18b stand in vault-value-pages.ts) in every state the plan names (plan-WP-18 decision 60), for the page
 // builders and their tests. The person is Rahima (p1); every name and paper is made up. Test files
 // only: no page imports this.
 //
@@ -102,6 +102,8 @@ const readerIndex: VaultPageComponents['patient/vault/index'] = {
     ),
     addUrl: null,
     timelineUrl: `${vault}/timeline`,
+    valuesUrl: `${vault}/values`,
+    alertUrl: null,
     familyUrl: null,
 };
 
@@ -124,6 +126,7 @@ const readerItem: VaultItemPageProps = {
     pages: pictures('app', 3),
     linkMinutes: 5,
     mayDownload: false,
+    values: [],
     backUrl: vault,
 };
 
@@ -143,6 +146,7 @@ const itemOwnSide: VaultItemOwnSide = {
         hideUrl: '/app/people/p1/hidden-items',
         showAgainUrl: null,
     },
+    valuesUrl: `${vault}/values?item=i1`,
     shareUrl: `${vault}/shares/new?item=i1`,
     stepUp,
     problem: null,
@@ -330,12 +334,21 @@ const sharedItem: VaultPageComponents['console/shared-records/item'] = {
     personName,
     ...bloodTest,
     pages: pictures('console', 3),
+    values: [],
     linkMinutes: 5,
     secondsLeft: 24 * 3600,
     backUrl: `${shared}/p1`,
 };
 
 // ---------------------------------------------------------------- Every page, every state
+
+/** Their examples stand in vault-value-pages.ts. */
+type PageOf18b =
+    | 'patient/vault/values'
+    | 'patient/vault/value-history'
+    | 'patient/vault/alert'
+    | 'console/critical-alerts/index'
+    | 'console/critical-alerts/show';
 
 export const vaultPageStates = {
     'patient/vault/index': {
@@ -497,7 +510,7 @@ export const vaultPageStates = {
         expired: notFound,
     },
 } satisfies {
-    [Page in keyof VaultPageComponents]: Record<
+    [Page in Exclude<keyof VaultPageComponents, PageOf18b>]: Record<
         string,
         PageExample<VaultPageComponents[Page]>
     >;

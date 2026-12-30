@@ -32,6 +32,8 @@ beforeEach(function (): void {
         foreach ($entries as $values) {
             RuleSetFixtures::entry($kind, $id, $values);
         }
+        // An empty version stays empty; any other has the lines its kind must have.
+        $entries === [] || RuleDataFixtures::restOfTheList($kind, $id);
         DB::table('rule_sets')->where('id', $id)->update(['status' => 'in_review']);
 
         return RuleSet::query()->findOrFail($id);
@@ -101,7 +103,7 @@ it('refuses a medicine list with a content that came in after the draft was writ
 
 it('publishes a valid version, retires the one before and records the sample mode', function (): void {
     $first = RuleSetFixtures::activeSet(RuleSetKind::CriticalValues);
-    $set = ($this->inReview)(RuleSetKind::CriticalValues, [['code' => 'glucose'], ['code' => 'potassium']]);
+    $set = ($this->inReview)(RuleSetKind::CriticalValues, RuleDataFixtures::everyDangerEntry());
 
     $published = $this->rules->publish($set);
 

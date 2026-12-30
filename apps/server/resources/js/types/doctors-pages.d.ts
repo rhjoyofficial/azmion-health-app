@@ -1163,7 +1163,11 @@ export type DoctorShowPageProps = {
         /** POST { reason }; null without the key or on oneself. */
         resetSecondStep: StaffWrite | null;
     } | null;
-    actions: { back: string };
+    actions: {
+        back: string;
+        /** GET the numbers of this doctor (WP-19); null for whoever may not see them. */
+        performance?: string | null;
+    };
 };
 
 // ---------------------------------------------------------------- Document types (decision 15; group B)

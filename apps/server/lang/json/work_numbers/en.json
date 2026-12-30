@@ -1,0 +1,20 @@
+{
+    "work_numbers.title": "My numbers",
+    "work_numbers.of": "Numbers of {name}",
+    "work_numbers.back": "Back to the doctor",
+    "work_numbers.today": "Today",
+    "work_numbers.week": "The last 7 days",
+    "work_numbers.month": "The last 30 days",
+    "work_numbers.consults": "Finished consults",
+    "work_numbers.length": "Average length of a call",
+    "work_numbers.wait": "Average wait of the patient",
+    "work_numbers.no_shows": "Patients who did not come",
+    "work_numbers.none": "No consult yet",
+    "work_numbers.minutes": "{count} min",
+    "work_numbers.stars": "Stars from patients",
+    "work_numbers.stars_hint": "The same average that patients see on the website. It changes once a month at most.",
+    "work_numbers.stars_few": "The average stands here once {count} ratings are counted.",
+    "work_numbers.stars_average": "{average} of 5",
+    "work_numbers.counted": "Counted at {time}. A consult counts on the day of the call, once it is finished.",
+    "work_numbers.title_office": "See the numbers of this doctor"
+}

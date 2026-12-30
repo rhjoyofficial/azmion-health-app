@@ -44,6 +44,7 @@ function serve(path: string) {
             },
             sidebar: 'expanded',
             comingIn: '-',
+            day: null,
             roles: [
                 { code: 'ADM', name: 'Admin' },
                 { code: 'OPS', name: 'Operations' },

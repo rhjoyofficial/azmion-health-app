@@ -6,6 +6,7 @@ namespace App\Modules\Web\Http\Controllers;
 
 use App\Core\Directory\DoctorCard;
 use App\Core\Directory\PublicDoctorDirectory;
+use App\Modules\Support\Actions\Reviews\PublicReviews;
 use App\Modules\Web\Support\Seo;
 use App\Modules\Web\Support\SiteLinks;
 use App\Modules\Web\Support\SiteProps;
@@ -23,6 +24,7 @@ final class DoctorProfileController
     public function __construct(
         private readonly PublicDoctorDirectory $doctors,
         private readonly SiteProps $props,
+        private readonly PublicReviews $reviews,
     ) {}
 
     public function __invoke(Request $request, string $locale, string $doctor): Response
@@ -39,6 +41,7 @@ final class DoctorProfileController
                 alternates: ['bn' => $path('bn'), 'en' => $path('en')],
             )),
             'doctor' => $profile->toArray(),
+            'reviews' => $this->reviews->of($id),
             'bookHref' => SiteLinks::book($id),
         ]);
     }

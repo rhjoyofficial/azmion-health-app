@@ -1,7 +1,7 @@
-// The props contract of every WP-18a page (plan-WP-18 decision 60), read by a fresh reviewer for
+// The props contract of every WP-18 page (plan-WP-18 decision 60), read by a fresh reviewer for
 // privacy before a controller or a page is built. Tests\Support\VaultPagesContract is its reader;
 // VaultPagesContractTest repeats every field, so a new one needs a change there and a new review.
-// The measured values and the alerts are 18b and are not here. The apps get the same fields through
+// The measured values and the alerts (18b) stand at the end. The apps get the same fields through
 // schemas of openapi/openapi.yaml: VaultItem for every reader and VaultItemOwn for the own side,
 // VaultItemPage, VaultShare, TimelineEntry, UploadOpened, UploadPageKept, UploadOriginalKept, and for
 // a doctor SharedPerson, SharedItem and OpenSharedItem.
@@ -58,6 +58,7 @@
 import type { CursorMeta } from '@/kit/data/list-query';
 import type { AccountStepUp } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
+import type { HelpNow } from '@/types/booking-pages';
 
 // ---------------------------------------------------------------- Shared shapes
 
@@ -204,6 +205,10 @@ export type VaultIndexPageProps = {
     addUrl: string | null;
     /** Why: opens the timeline. Who: readers. Basis: D24. */
     timelineUrl: string;
+    /** Why: the measured values. Who: readers. Basis: D29. */
+    valuesUrl: string;
+    /** Why: the banner "open this message now" while no doctor has answered a dangerous value; null without one, and for a family adult. Who: own side, caregiver. Basis: D36 b. */
+    alertUrl: string | null;
     /**
      * Why: the way back for a reader who came from the Family page: the menu leads them to their own records. Who: family
      * adult; null for the own side and a caregiver. Basis: D4.
@@ -269,6 +274,8 @@ export type VaultItemOwnSide = {
     change: ItemChange | null;
     /** Why: Hide and Show again. Who: own side. Basis: D20. */
     hide: ItemHide;
+    /** Why: type the numbers of this paper. Who: own side. Basis: D4, D26. */
+    valuesUrl: string;
     /** Why: opens the share form with this paper chosen; null while it is hidden from everyone. Who: own side. Basis: D39, D20 (R18). */
     shareUrl: string | null;
     /** Why: the PIN dialog of Delete and Show again. Who: own side. Basis: D46. */
@@ -302,6 +309,8 @@ export type VaultItemPageProps = {
     linkMinutes: number;
     /** Why: the button "Download" for a picture. Who: readers; true for own side and caregiver, false for a family adult. Basis: D14. */
     mayDownload: boolean;
+    /** Why: the numbers typed from this paper; empty without any. Who: readers. Basis: D29, D20. */
+    values: ValueRow[];
     /** Why: back to the list. Who: readers. Basis: D21. */
     backUrl: string;
     /** Why: what only the own side may know or do. Who: own side; ABSENT for everybody else. Basis: D4, CR-30. */
@@ -632,6 +641,8 @@ export type SharedItemPageProps = {
     occurredOn: string;
     /** Why: the paper itself, with links of the console. Who: the doctor. Basis: D42, D14. */
     pages: SignedPage[];
+    /** Why: the numbers typed from this paper; empty without any. Who: the doctor. Basis: D29, D42. */
+    values: SharedValueRow[];
     /** Why: `files.url_minutes`: the page asks for fresh links in time, and gets a 404 once the share is over. Who: the doctor. Basis: D14. */
     linkMinutes: number;
     /**
@@ -643,7 +654,347 @@ export type SharedItemPageProps = {
     backUrl: string;
 };
 
-/** Every WP-18a Inertia component and its props: the arbiter for the wiring test at stitching. */
+// ---------------------------------------------------------------- Measured values and alerts (18b)
+
+/** What became of an alert, for the list of the doctors on duty: AlertResource::state(). */
+export type AlertState =
+    | 'waiting'
+    | 'escalated'
+    | 'taken'
+    | 'taken_late'
+    | 'not_reached'
+    | 'closed';
+
+/** App\Modules\Vault\Support\AlertOutcome. */
+export type AlertOutcomeWord =
+    | 'contacted_patient'
+    | 'advised_emergency'
+    | 'not_reached'
+    | 'false_alarm'
+    | 'other';
+
+/** `observations.source`. */
+export type ValueOrigin =
+    | 'report'
+    | 'wellness'
+    | 'partner_lab'
+    | 'doctor'
+    | 'ocr';
+
+/** A range with one or two ends. */
+export type ValueRange = {
+    /** Why: the lower end; null = open. Who: readers; the doctor. Basis: D29. */
+    low: string | null;
+    /** Why: the upper end; null = open. Who: readers; the doctor. Basis: D29. */
+    high: string | null;
+};
+
+/** One measured value, for the patient side (ObservationResource::row). */
+export type ValueRow = {
+    /** Why: the kind of value, in the language of the page. Who: readers. Basis: D29. */
+    name: string;
+    /** Why: the number as it was typed, never rounded. Who: readers. Basis: D29. */
+    number: string;
+    /** Why: the one unit of this kind. Who: readers. Basis: D25. */
+    unit: string;
+    /** Why: the normal range the report prints; null when it prints none. Who: readers. Basis: D29. */
+    range: ValueRange | null;
+    /** Why: the mark "outside the range", in words and an icon. Who: readers. Basis: D29. */
+    isOutsideRange: boolean;
+    /** Why: the mark "dangerous value", in words and an icon, with or without an alert. Who: readers. Basis: D29. */
+    isDangerous: boolean;
+    /** Why: the words beside it when it was not checked, was too old for an alert, or nobody was told; null when there is nothing to say. Who: readers. Basis: D25 d. */
+    warning: string | null;
+    /** Why: when it was measured. Who: readers. Basis: D29. */
+    observedAt: string;
+    /** Why: "copied from a report" or "measured at home". Who: readers. Basis: D26, D29. */
+    source: ValueOrigin;
+    /** Why: opens this kind through time; null on that page itself. Who: readers. Basis: route GET .../vault/values/{type}. */
+    historyUrl: string | null;
+    /** Why: opens the report it stands in; null without one the reader may open. Who: readers. Basis: D20, D29. */
+    paperUrl: string | null;
+    /** Why: DELETE: take a wrong number back; null when this reader may not, or a doctor was shown it. Who: own side; a caregiver for an own one. Basis: D26. */
+    deleteUrl: string | null;
+};
+
+/** One measured value of a shared paper, for the doctor (ObservationResource::shared). */
+export type SharedValueRow = {
+    /** Why: the kind of value, in the language of the page. Who: the doctor. Basis: D29, D42. */
+    name: string;
+    /** Why: the number as it was typed, never rounded. Who: the doctor. Basis: D29, D42. */
+    number: string;
+    /** Why: the one unit of this kind. Who: the doctor. Basis: D25. */
+    unit: string;
+    /** Why: the normal range the report prints; null when it prints none. Who: the doctor. Basis: D29, D42. */
+    range: ValueRange | null;
+    /** Why: the mark "outside the range", in words and an icon. Who: the doctor. Basis: D29. */
+    isOutsideRange: boolean;
+    /** Why: the mark "dangerous value", in words and an icon, with or without an alert. Who: the doctor. Basis: D29. */
+    isDangerous: boolean;
+    /** Why: the words beside it when it was not checked, was too old for an alert, or nobody was told; null when there is nothing to say. Who: the doctor. Basis: D25 d. */
+    warning: string | null;
+    /** Why: when it was measured. Who: the doctor. Basis: D29, D42. */
+    observedAt: string;
+};
+
+/** One box of the form. */
+export type ValueKind = {
+    /** Why: the save names it. Who: own side, caregiver. Basis: D25. */
+    id: string;
+    /** Why: the label of the box. Who: own side, caregiver. Basis: D25. */
+    name: string;
+    /** Why: stands beside the box. Who: own side, caregiver. Basis: D25. */
+    unit: string;
+    /** Why: "this box is not for mg/dL"; null when reports print no other unit. Who: own side, caregiver. Basis: D25. */
+    otherUnit: string | null;
+};
+
+/** The report whose numbers are typed. */
+export type ValuesPaper = {
+    /** Why: the save names it (vault_item_id). Who: own side. Basis: D26. */
+    id: string;
+    /** Why: which report. Who: own side. Basis: D26. */
+    title: string;
+    /** Why: the day on it, the first answer to "when". Who: own side. Basis: D26. */
+    occurredOn: string;
+};
+
+/** The form for one to ten numbers. */
+export type ValuesForm = {
+    /** Why: false = "not open yet", said before anything is typed. Who: own side, caregiver. Basis: D48. */
+    isOpen: boolean;
+    /** Why: goes back with the save. Who: own side, caregiver. Basis: D26. */
+    source: 'report' | 'wellness';
+    /** Why: the report; null for what was measured at home. Who: own side. Basis: D26. */
+    paper: ValuesPaper | null;
+    /** Why: the boxes, in the order of the list. Who: own side, caregiver. Basis: D25. */
+    kinds: ValueKind[];
+    /** Why: how many numbers one save takes. Who: own side, caregiver. Basis: D26. */
+    maxValues: number;
+    /** Why: the time in Dhaka, `YYYY-MM-DDTHH:MM`: the first answer to "when", not the clock of the device. Who: own side, caregiver. Basis: D26. */
+    now: string;
+    /** Why: POST { source, vault_item_id, values: [{ type_id, number, observed_at, ref_low, ref_high }] }. Who: own side, caregiver. Basis: route POST .../vault/values. */
+    saveUrl: string;
+};
+
+/** A dangerous value, for the side of the patient (AlertResource::patient). */
+export type PatientAlert = {
+    /** Why: the words of the medical lead for this danger; null once a doctor has answered. Who: own side, caregiver. Basis: D36 c. */
+    message: string | null;
+    /** Why: a doctor has finished it. Who: own side, caregiver. Basis: D36. */
+    isAnswered: boolean;
+    /** Why: when; null while it waits. Who: own side, caregiver. Basis: D36. */
+    answeredAt: string | null;
+    /** Why: which value it is about. Who: own side, caregiver. Basis: D36 c. */
+    value: ValueRow;
+    /** Why: 999, the helplines and the hospitals near by; a caregiver gets no hospitals. Who: own side, caregiver. Basis: D36 c, BR-10. */
+    help: HelpNow;
+};
+
+/** What the last save came to. It is there once. */
+export type ValuesSaved = {
+    /** Why: "3 values saved". Who: own side, caregiver. Basis: D36 a. */
+    count: number;
+    /** Why: whether a doctor was asked, or none is there now. Who: own side, caregiver. Basis: D36 a, Q4. */
+    alert: 'none' | 'asked' | 'escalated';
+    /** Why: what else must be said about the saved numbers. Who: own side, caregiver. Basis: D25 d. */
+    warnings: string[];
+    /** Why: the whole emergency block at once when no doctor is there; null otherwise. Who: own side, caregiver. Basis: D36 a. */
+    emergency: PatientAlert | null;
+};
+
+/** GET /app/people/{person}/vault/values[?item={item}]. */
+export type VaultValuesPageProps = {
+    /** Why: whose values these are. Who: readers. Basis: D29. */
+    personName: string;
+    /** Why: the bar "acting for" names the person of this page; null = no bar. Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2. */
+    barName: string | null;
+    /** Why: the latest value of each kind, in the order of the form. Who: readers. Basis: D29. */
+    values: ValueRow[];
+    /** Why: null for a reader who may not type. Who: own side, caregiver. Basis: D4, D26. */
+    form: ValuesForm | null;
+    /** Why: the answer to the save before this page; null on every other visit. Who: own side, caregiver. Basis: D36 a. */
+    saved: ValuesSaved | null;
+    /** Why: the banner "open this message now" while no doctor has answered a dangerous value; null without one, and for a family adult. Who: own side, caregiver. Basis: D36 b. */
+    alertUrl: string | null;
+    /** Why: back to the papers. Who: readers. Basis: D29. */
+    backUrl: string;
+};
+
+/** GET /app/people/{person}/vault/values/{type}. */
+export type VaultValueHistoryPageProps = {
+    /** Why: whose values these are. Who: readers. Basis: D29. */
+    personName: string;
+    /** Why: the bar "acting for" names the person of this page; null = no bar. Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2. */
+    barName: string | null;
+    /** Why: which kind of value. Who: readers. Basis: D29. */
+    name: string;
+    /** Why: one kind through time. Order: observedAt, then id, the newest first. Who: readers. Basis: D29. */
+    values: VaultList<ValueRow>;
+    /** Why: the banner "open this message now" while no doctor has answered a dangerous value; null without one, and for a family adult. Who: own side, caregiver. Basis: D36 b. */
+    alertUrl: string | null;
+    /** Why: back to all values. Who: readers. Basis: D29. */
+    backUrl: string;
+};
+
+/** GET /app/people/{person}/vault/alerts/{alert}: a 404 before it is escalated or answered. */
+export type VaultAlertPageProps = {
+    /** Why: whom it is about. Who: own side, caregiver. Basis: D36 c. */
+    personName: string;
+    /** Why: the bar "acting for" names the person of this page; null = no bar. Who: own side as a family manager, caregiver; null for the own records and a family adult. Basis: D18, plan-WP-08 D2. */
+    barName: string | null;
+    /** Why: the message itself. Who: own side, caregiver. Basis: D36 c. */
+    alert: PatientAlert;
+    /** Why: on to the values. Who: own side, caregiver. Basis: D36. */
+    valuesUrl: string;
+};
+
+/** One alert in the list of the doctors on duty: nothing of the person, and no number. */
+export type DutyAlertRow = {
+    /** Why: the kind of value. Who: the doctor on duty. Basis: D32. */
+    name: string;
+    /** Why: how long it waits. Who: the doctor on duty. Basis: D32. */
+    raisedAt: string;
+    /** Why: the word and the icon. Who: the doctor on duty. Basis: D32. */
+    state: AlertState;
+    /** Why: until it is escalated; null when it is, or is finished. Who: the doctor on duty. Basis: D32, D35. */
+    secondsLeft: number | null;
+    /** Why: "the app reached nobody: please call". Who: the doctor on duty. Basis: D35. */
+    isNobodyTold: boolean;
+    /** Why: opens it. Who: the doctor on duty. Basis: route GET /console/critical-alerts/{alert}. */
+    url: string;
+};
+
+/** GET /console/critical-alerts. */
+export type DutyAlertsPageProps = {
+    /** Why: which list this is. Who: the doctor on duty. Basis: route table. */
+    tab: 'open' | 'closed';
+    /** Why: the rows. Order: raisedAt, then id; the open ones longest waiting first, the finished ones newest first. Who: the doctor on duty. Basis: D32. */
+    alerts: DutyAlertRow[];
+    /** Why: the next page; null on the last one. Who: the doctor on duty. Basis: spec/05 1.5. */
+    nextUrl: string | null;
+    /** Why: false = this doctor is not on duty now: the list is empty, and the page says that. Sent with every fresh question. Who: the doctor on duty. Basis: D32. */
+    isOnDuty: boolean;
+};
+
+/** The person a doctor may have to call. */
+export type DutyAlertPerson = {
+    /** Why: whom it is about; null once the record is erased. Who: the doctor on duty. Basis: D32. */
+    name: string | null;
+    /** Why: in full years on the day of the measurement. Who: the doctor on duty. Basis: D32. */
+    age: number | null;
+    /** Why: to judge the number. Who: the doctor on duty. Basis: D32. */
+    sex: string | null;
+};
+
+/** The value of an alert. */
+export type DutyAlertValue = {
+    /** Why: the kind of value. Who: the doctor on duty. Basis: D32. */
+    name: string;
+    /** Why: the number. Who: the doctor on duty. Basis: D32. */
+    number: string;
+    /** Why: its unit. Who: the doctor on duty. Basis: D32. */
+    unit: string;
+    /** Why: the normal range of the report; null when it prints none. Who: the doctor on duty. Basis: D32. */
+    range: ValueRange | null;
+    /** Why: when it was measured. Who: the doctor on duty. Basis: D32. */
+    observedAt: string;
+    /** Why: copied from a report, or measured at home. There is no link to the report. Who: the doctor on duty. Basis: D32. */
+    isFromReport: boolean;
+};
+
+/** Who took the alert first. */
+export type DutyAlertTaken = {
+    /** Why: since when. Who: the doctor on duty. Basis: D32, D33. */
+    at: string;
+    /** Why: who; null when the name is gone. Who: the doctor on duty. Basis: D32, D33. */
+    by: string | null;
+};
+
+/** Who has the alert now. */
+export type DutyAlertHolder = {
+    /** Why: the take-over names whom the page showed (seen_doctor_id); null when this doctor may not take it over. Who: the doctor on duty. Basis: D33. */
+    id: string | null;
+    /** Why: so two doctors do not call the same patient. Who: the doctor on duty. Basis: D33. */
+    name: string | null;
+    /** Why: "you have this alert". Who: the doctor on duty. Basis: D33. */
+    isYou: boolean;
+};
+
+/** One outcome a doctor wrote. */
+export type DutyAlertOutcome = {
+    /** Why: the word. Who: the doctor on duty. Basis: D34. */
+    outcome: AlertOutcomeWord;
+    /** Why: what the doctor wrote. Who: the doctor on duty. Basis: D34. */
+    note: string | null;
+    /** Why: when. Who: the doctor on duty. Basis: D34. */
+    at: string;
+    /** Why: who. Who: the doctor on duty. Basis: D34. */
+    by: string | null;
+};
+
+/** GET /console/critical-alerts/{alert}. */
+export type DutyAlertPageProps = {
+    /** Why: the word and the icon. Who: the doctor on duty. Basis: D32. */
+    state: AlertState;
+    /** Why: until it is escalated; null when it is, or is finished. Who: the doctor on duty. Basis: D35. */
+    secondsLeft: number | null;
+    /** Why: since when it waits. Who: the doctor on duty. Basis: D32. */
+    raisedAt: string;
+    /** Why: since when the patient knows that no doctor has answered. Who: the doctor on duty. Basis: D35. */
+    escalatedAt: string | null;
+    /** Why: why it was escalated. Who: the doctor on duty. Basis: D35. */
+    escalation:
+        | 'no_shift'
+        | 'not_acknowledged'
+        | 'no_outcome'
+        | 'not_reached'
+        | null;
+    /** Why: "the app reached nobody: please call". Who: the doctor on duty. Basis: D35. */
+    isNobodyTold: boolean;
+    /** Why: whom it is about. Who: the doctor on duty. Basis: D32. */
+    person: DutyAlertPerson;
+    /** Why: the dangerous value. Who: the doctor on duty. Basis: D32. */
+    value: DutyAlertValue;
+    /** Why: the last value that joined it while it waited; null when none did. Who: the doctor on duty. Basis: D28, D32. */
+    latest: DutyAlertValue | null;
+    /** Why: the limits of the danger list this alert was raised by. Who: the doctor on duty. Basis: D32. */
+    limits: ValueRange;
+    /** Why: null while nobody has it. Who: the doctor on duty. Basis: D32. */
+    taken: DutyAlertTaken | null;
+    /** Why: null while nobody has it. Who: the doctor on duty. Basis: D32, D33. */
+    holder: DutyAlertHolder | null;
+    /** Why: every outcome, the oldest first; the last one counts. Who: the doctor on duty. Basis: D34. */
+    outcomes: DutyAlertOutcome[];
+    /** Why: POST: I take it; null when it is taken. Who: the doctor on duty. Basis: D33. */
+    acknowledgeUrl: string | null;
+    /** Why: POST { seen_doctor_id }; null when nobody may take it over. Who: the doctor on duty. Basis: D33. */
+    takeOverUrl: string | null;
+    /** Why: POST { outcome, note }; null when this doctor may not answer. Who: the doctor on duty. Basis: D34. */
+    outcomeUrl: string | null;
+    /** Why: POST, answers DutyAlertNumber: the number is never in the props. Who: the doctor who has it. Basis: D38. */
+    numberUrl: string | null;
+    /** Why: back to the list. Who: the doctor on duty. Basis: D32. */
+    backUrl: string;
+};
+
+/** Whom to call. */
+export type CallNumber = {
+    /** Why: the number; null when nobody of theirs has one. Who: the doctor who has it. Basis: D38. */
+    number: string | null;
+    /** Why: "mother's phone": whose number it is. Who: the doctor who has it. Basis: D38. */
+    whose: string | null;
+    /** Why: the number of the patient, or of somebody of their family. Who: the doctor who has it. Basis: D38. */
+    isOwn: boolean;
+};
+
+/** The JSON answer of `numberUrl`. */
+export type DutyAlertNumber = {
+    /** Why: one number, written into both logs. Who: the doctor who has it. Basis: D38. */
+    data: CallNumber;
+};
+
+/** Every WP-18 Inertia component and its props: the arbiter for the wiring test at stitching. */
 export type VaultPageComponents = {
     'patient/vault/index': VaultIndexPageProps;
     'patient/vault/item': VaultItemPageProps;
@@ -651,7 +1002,12 @@ export type VaultPageComponents = {
     'patient/vault/timeline': VaultTimelinePageProps;
     'patient/vault/shares': VaultSharesPageProps;
     'patient/vault/share-new': VaultShareNewPageProps;
+    'patient/vault/values': VaultValuesPageProps;
+    'patient/vault/value-history': VaultValueHistoryPageProps;
+    'patient/vault/alert': VaultAlertPageProps;
     'console/shared-records/index': SharedRecordsIndexPageProps;
     'console/shared-records/person': SharedPersonPageProps;
     'console/shared-records/item': SharedItemPageProps;
+    'console/critical-alerts/index': DutyAlertsPageProps;
+    'console/critical-alerts/show': DutyAlertPageProps;
 };
