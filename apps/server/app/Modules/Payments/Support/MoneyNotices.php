@@ -44,6 +44,26 @@ final class MoneyNotices
 
     public const string RECEIPT_READY = 'money.receipt_ready';
 
+    /** Wallet money was sent back to the card or bKash number it came from. Money for an account is told as `security.wallet_payout_asked`. */
+    public const string PAYOUT_SENT = 'money.wallet_payout_sent';
+
+    public const string PAYOUT_PAID = 'money.wallet_payout_paid';
+
+    public const string PAYOUT_REFUSED = 'money.wallet_payout_refused';
+
+    /** It did not arrive, or came back: the money is in the wallet again. */
+    public const string PAYOUT_BACK = 'money.wallet_payout_back';
+
+    /** A colleague put something in, or took a mistake out. */
+    public const string WALLET_CHANGED = 'money.wallet_changed';
+
+    public const string DUE_ADDED = 'money.due_added';
+
+    /** Paid by somebody else of the family. Whoever pays an own due has the notice of that payment. */
+    public const string DUE_PAID = 'money.due_paid';
+
+    public const string DUE_WAIVED = 'money.due_waived';
+
     public const string FOR_FINANCE_HELD = 'money.finance_held';
 
     public const string FOR_FINANCE_DIFFERENCE = 'money.finance_difference';
@@ -62,6 +82,17 @@ final class MoneyNotices
     public function payer(string $checkoutId, string $key, string $event): void
     {
         $this->send(Checkout::query()->whereKey($checkoutId)->pluck('payer_user_id')->all(), $key, new NotificationLink('checkout', $checkoutId), $event, new MessageAbout('checkout', $checkoutId));
+    }
+
+    /**
+     * To the owner of a wallet or of a due, in the app alone.
+     *
+     * @param  string  $event  the id of the payout, the change or the due; the page behind the link is the wallet
+     * @param  'wallet_payout'|'wallet_adjustment'|'patient_due'  $type
+     */
+    public function wallet(string $userId, string $key, string $event, string $type = 'wallet_payout'): void
+    {
+        $this->send([$userId], $key, new NotificationLink($type, $event), $event);
     }
 
     /**

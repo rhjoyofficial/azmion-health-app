@@ -68,6 +68,7 @@ final class NotificationTemplateSeeder extends Seeder
         'security.staff_approval_refused' => ['অনুরোধ প্রত্যাখ্যাত', 'আপনার পাঠানো একটি অ্যাডমিন অ্যাকাউন্ট পরিবর্তনের অনুরোধ অন্য একজন অ্যাডমিন প্রত্যাখ্যান করেছেন।', 'Request refused', 'Another admin refused your request to change an admin account.'],
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
         'security.doctor_approved' => ['একজন ডাক্তার অনুমোদিত হয়েছেন', 'একজন যাচাইকারী একজন ডাক্তারের আবেদন অনুমোদন করেছেন। ডাক্তার তালিকায় দেখুন।', 'A doctor was approved', 'A reviewer approved the application of a doctor. See the doctors list.'],
+        'security.wallet_payout_asked' => ['ওয়ালেটের টাকা তোলার অনুরোধ', 'আপনার ওয়ালেট থেকে একটি ব্যাংক হিসাবে টাকা চাওয়া হয়েছে। আপনি না চেয়ে থাকলে এখনই ওয়ালেট খুলে অনুরোধটি থামান।', 'Wallet money was asked for', 'Somebody asked for money from your wallet to a bank account. If it was not you, open your wallet now and stop it.'],
         'security.own_second_step_reset' => ['আপনার পিন রিসেট করা হয়েছে', 'একজন অ্যাডমিন আপনার পিন ও দ্বিতীয় ধাপ রিসেট করেছেন, আর সব ডিভাইস সাইন আউট করা হয়েছে। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।', 'Your PIN was reset', 'An admin reset your PIN and second step, and every device was signed out. If you did not ask for this, contact support now.'],
         'security.doctor_recovery_paired' => ['একজন ডাক্তারের নম্বর ও পিন দুটোই বদলেছে', 'অল্প সময়ের মধ্যে একজন ডাক্তারের সাইন ইনের নম্বর বদলানো ও পিন রিসেট করা হয়েছে, দুজন আলাদা অ্যাডমিন করেছেন। অডিট লগে দেখুন, ঠিক না হলে অ্যাকাউন্টটি বন্ধ করুন।', 'Number and PIN of a doctor both changed', 'Within a short time the sign-in number of a doctor was changed and the PIN was reset, by two different admins. See the audit log, and lock the account if this is not right.'],
     ];
@@ -478,6 +479,14 @@ final class NotificationTemplateSeeder extends Seeder
         'money.refund_delayed' => ['টাকা ফেরত দিতে দেরি হচ্ছে', 'ব্যাংক এখনো টাকা ফেরত নেয়নি। আমরা কাজটি করছি, আপনাকে কিছু করতে হবে না।', 'A refund takes longer', 'The bank has not taken your refund yet. We are on it, there is nothing you need to do.'],
         'money.request_answered' => ['আপনার অনুরোধের উত্তর এসেছে', 'টাকা ফেরতের অনুরোধের উত্তর দেওয়া হয়েছে। পেমেন্টটি খুলে দেখুন।', 'Your request was answered', 'There is an answer to your refund request. Open the payment to read it.'],
         'money.receipt_ready' => ['রসিদ তৈরি', 'আপনার পেমেন্টের রসিদ তৈরি হয়েছে। পেমেন্টটি খুলে নামিয়ে নিন।', 'Your receipt is ready', 'The receipt of your payment is ready. Open the payment to download it.'],
+        'money.wallet_payout_sent' => ['ওয়ালেটের টাকা রওনা হয়েছে', 'যে কার্ড বা বিকাশ থেকে টাকা এসেছিল, সেখানেই ফেরত যাচ্ছে। পৌঁছাতে কয়েক দিন লাগতে পারে।', 'Wallet money is on its way', 'It goes back to the card or bKash number it came from. This can take some days.'],
+        'money.wallet_payout_paid' => ['ওয়ালেটের টাকা পাঠানো হয়েছে', 'আপনার চাওয়া টাকা পাঠানো হয়েছে। হিসাবে দেখাতে কয়েক দিন লাগতে পারে।', 'Wallet money was sent', 'The money you asked for was sent. It can take some days until your account shows it.'],
+        'money.wallet_payout_refused' => ['টাকা তোলার অনুরোধ মানা যায়নি', 'টাকা আপনার ওয়ালেটেই আছে। কারণ জানতে সহায়তায় কথা বলুন।', 'Your request for wallet money was not accepted', 'The money is still in your wallet. Ask our support for the reason.'],
+        'money.wallet_payout_back' => ['টাকা আবার আপনার ওয়ালেটে', 'পাঠানো টাকা পৌঁছায়নি, তাই আবার আপনার ওয়ালেটে রাখা হয়েছে। চাইলে অন্য হিসাব দিন।', 'The money is in your wallet again', 'The money we sent did not arrive, so it is in your wallet again. You can give another account.'],
+        'money.wallet_changed' => ['আপনার ওয়ালেট বদলেছে', 'আমাদের একজন কর্মী আপনার ওয়ালেটের হিসাব বদলেছেন। ওয়ালেট খুলে দেখুন।', 'Your wallet has changed', 'One of our staff changed the balance of your wallet. Open the wallet to see it.'],
+        'money.due_added' => ['কিছু টাকা বাকি আছে', 'একটি পার্থক্য পরে দেওয়ার জন্য রাখা হয়েছে। ওয়ালেট খুলে দেখুন বা দিয়ে দিন।', 'An amount is still to pay', 'A difference was kept to be paid later. Open your wallet to see it or to pay it.'],
+        'money.due_paid' => ['বাকি টাকা দেওয়া হয়েছে', 'পরিবারের একজন আপনার বাকি টাকা দিয়ে দিয়েছেন। আপনার আর কিছু করতে হবে না।', 'An open amount was paid', 'Somebody of your family paid the amount you still owed. There is nothing left to do.'],
+        'money.due_waived' => ['বাকি টাকা মাফ করা হয়েছে', 'যে টাকা বাকি ছিল, তা আর দিতে হবে না।', 'An open amount was let go', 'You do not have to pay the amount that was still open.'],
         'money.finance_held' => ['একটি পেমেন্ট আটকে আছে', 'একটি পেমেন্ট আপনার সিদ্ধান্তের অপেক্ষায় আছে। টাকার পাতায় দেখুন।', 'A payment is held', 'A payment waits for your decision. See the money pages.'],
         'money.finance_difference' => ['হিসাবে একটি গরমিল', 'আমাদের হিসাব আর ব্যাংকের হিসাব মিলছে না। টাকার পাতায় দেখুন।', 'A difference in the books', 'Our books and those of the bank do not agree. See the money pages.'],
         'money.finance_request' => ['একটি অনুরোধ অপেক্ষায়', 'টাকার একটি বিষয়ে আপনার উত্তর দরকার। টাকার পাতায় দেখুন।', 'A request is waiting', 'A request about money needs an answer. See the money pages.'],
@@ -541,6 +550,11 @@ final class NotificationTemplateSeeder extends Seeder
         'security.phone_changed' => [
             'দরদী: আপনার অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। অন্য সব ডিভাইস সাইন আউট করা হয়েছে। আপনি না করলে সাপোর্টে যোগাযোগ করুন।',
             'Dorodi: your account now uses this number. Every other device was signed out. If this was not you, contact support.',
+        ],
+        // plan-WP-13 decision 29: money of the wallet was asked for to an account. No sum and no end of the account: families share a phone.
+        'security.wallet_payout_asked' => [
+            'দরদী: আপনার ওয়ালেট থেকে একটি ব্যাংক হিসাবে টাকা চাওয়া হয়েছে। আপনি না চেয়ে থাকলে এখনই সাইন ইন করে ওয়ালেটে গিয়ে তা থামান।',
+            'Dorodi: money from your wallet was asked for to a bank account. If this was not you, sign in now and stop it in your wallet.',
         ],
         // plan-WP-11 decision 50: an admin reset the PIN of a doctor. No name, no reason, no link.
         'security.own_second_step_reset' => [

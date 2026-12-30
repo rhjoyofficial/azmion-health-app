@@ -207,7 +207,7 @@ it('shows the office a booking only while the role reads the list', function (ar
     $reads ? wp15b_whole($staff, 'booking.office_doctor_out', "/admin/bookings/{$this->booking->id}") : wp15b_titleOnly($staff, 'booking.office_doctor_out');
 })->with(['operations' => [['OPS'], true], 'a role without the list' => [['CE'], false]]);
 
-it('shows money only to the login that paid, whoever else may see the person', function (string $area, string $type, ?string $page, Closure $make): void {
+it('shows money only to the login that paid, whoever else may see the person', function (string $area, string $type, string $page, Closure $make): void {
     $thing = $make($this->person->id, $this->user->id)->id;
     $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
     foreach ([$this->user, $caregiver] as $each) {
@@ -215,13 +215,14 @@ it('shows money only to the login that paid, whoever else may see the person', f
     }
     NoticeFixtures::row($this->user, "{$area}.of_nothing", ['type' => $type, 'person' => $this->person->id]);
 
-    wp15b_whole($this->user, "{$area}.news", $page === null ? null : $page.$thing);
+    wp15b_whole($this->user, "{$area}.news", str_replace('ID', $thing, $page));
     wp15b_titleOnly($caregiver, "{$area}.news");
     wp15b_titleOnly($this->user, "{$area}.of_nothing");
 })->with([
-    'a payment' => ['money', 'checkout', '/app/payments/', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
-    'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
-    'a sum still to pay' => ['payment', 'patient_due', null, fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a payment' => ['money', 'checkout', '/app/payments/ID', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/ID', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    // The wallet shows the dues of its owner, all on one page (WP-13b).
+    'a sum still to pay' => ['payment', 'patient_due', '/app/wallet', fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
 ]);
 
 it('shows finance a notice about money only while the role may open the page', function (string $type, string $page, string $right): void {

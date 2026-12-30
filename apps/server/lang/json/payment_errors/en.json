@@ -25,5 +25,16 @@
     "payment_errors.too_much": "At most {left_taka} taka can go back.",
     "payment_errors.not_released": "The bank has another amount than we asked for. This payment can only be sent back.",
     "payment_errors.refund_not_parked": "This refund goes on by itself, or somebody has decided already. Load the page again.",
-    "payment_errors.asked_already": "A request for this payment is open already, and finance will answer the patient. What you wrote was not saved."
+    "payment_errors.asked_already": "A request for this payment is open already, and finance will answer the patient. What you wrote was not saved.",
+    "payment_errors.due_not_allowed": "This cannot be left to pay later. Please pay the difference now, or choose another way.",
+    "payment_errors.share_released": "The consult is over, so it cannot go to another doctor any more.",
+    "payment_errors.by_the_hour": "This consult belongs to the queue, so it cannot go to another doctor. Bring the patient back into the line instead.",
+    "payment_errors.payout_runs": "Money that was asked for before is still on its way. Wait until that is finished.",
+    "payment_errors.dues_first": "What is still to pay is as much as there is in the wallet, or more. Pay that first.",
+    "payment_errors.account_needed": "{taka} taka of it cannot go back to a card. Give a bank account for it.",
+    "payment_errors.wallet_too_low": "There is less in the wallet by now. Look at the page again.",
+    "payment_errors.bank_says_arrived": "The bank says now that the money has arrived. It is written down as arrived, and nothing went into the wallet.",
+    "payment_errors.bank_still_working": "The bank says that the money is still on its way. Nothing has changed. Try again later.",
+    "payment_errors.bank_gives_no_answer": "The bank gives no answer now, so nothing has changed. Try again in a while.",
+    "payment_errors.payout_too_early": "The time in which the owner can stop it is not over yet. Pay it after that."
 }

@@ -52,7 +52,10 @@ final class ApplicationErasureFixtures
     /**
      * The same with rows and files everywhere, and a login that is used.
      *
-     * @return array{doctor: Doctor, files: list<StoredFile>, records: array<string, list<string>>} records: table => the ids that go
+     * `pages`: the files of the one document, in the order of its pages. The files of the photo have random ids, so the order of `files`
+     * says nothing.
+     *
+     * @return array{doctor: Doctor, files: list<StoredFile>, pages: list<string>, records: array<string, list<string>>} records: table => the ids that go
      */
     public static function everywhere(string $status = 'rejected'): array
     {
@@ -78,6 +81,7 @@ final class ApplicationErasureFixtures
         return [
             'doctor' => $doctor->refresh(),
             'files' => array_values(StoredFile::query()->where('uploaded_by', $user->id)->orderBy('id')->get()->all()),
+            'pages' => [$nid->id, $back->id],
             'records' => [
                 'doctor_calendars' => [$doctor->id],
                 'doctor_credential_files' => [(string) $paper->pages()->where('sort', 1)->value('id'), $second],
