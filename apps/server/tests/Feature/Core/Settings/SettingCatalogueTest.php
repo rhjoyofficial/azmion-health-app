@@ -158,6 +158,10 @@ const CATALOGUE_DEPARTURES = [
     'calls.video_kbps' => 'plan-WP-16 decision 42: what a camera sends at most',
     'calls.reconnect_seconds' => 'plan-WP-16 decision 42: how long a lost connection may take',
     'calls.max_minutes' => 'plan-WP-16 decision 42: the longest call',
+    'coupons.enabled' => 'plan-WP-14 decision 1: the switch of discount codes, class money',
+    'tokens.max_earn_bp' => 'plan-WP-14: the most that tokens of one purchase may give back, class money',
+    'tokens.returned_min_days' => 'plan-WP-14 decision 4: how long tokens that came back stay good at least, class money',
+    'perks.doctor_signal' => 'plan-WP-14: when finance sees a doctor whose consults our discounts paid, class money',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -187,6 +191,7 @@ const CATALOGUE_NEW_LIMITERS = [
     'call_numbers' => 'plan-WP-16, routes: quality numbers of a call, per user',
     'call_code' => 'plan-WP-16, routes: tries of the code of an invitation, per user and per IP',
     'webhook_calls' => 'plan-WP-16 decision 9: messages of the call server, per IP',
+    'coupon_check' => 'plan-WP-14 decision 8: wrong discount codes, per user and per IP',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -256,6 +261,8 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.call_numbers' => [10, 1],
     'rate_limits.call_code' => ['per_account' => [10, 60], 'per_ip' => [60, 60]],
     'rate_limits.webhook_calls' => [600, 1],
+    // plan-WP-14 decision 8: a new limiter; only wrong codes count.
+    'rate_limits.coupon_check' => ['per_account' => [10, 10], 'per_ip' => [60, 60]],
     // plan-WP-23 decisions 4 and 25: a film of 15 minutes from a phone is larger than the 500 MB of spec/08.
     'videos.max_upload_mb' => 2000,
     // Browser walk of WP-11, L3: the words "(Sample)" of the design file stood on the page of the reviewer.
@@ -321,6 +328,8 @@ const CATALOGUE_STEP_UP_MONEY = [
     'payments.enabled', 'payments.min_minutes_left', 'payments.check_plan', 'payments.unknown_after_minutes', 'payments.held_hours',
     'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'refunds.on_its_way_days', 'documents.issuer',
     'reconciliation.red_after_days',
+    // plan-WP-14: what we give away, and when somebody looks at it.
+    'coupons.enabled', 'tokens.max_earn_bp', 'tokens.returned_min_days', 'perks.doctor_signal',
 ];
 
 const CATALOGUE_STEP_UP_ROLE = [
@@ -494,7 +503,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 345 definitions with unique keys and every field', function (): void {
+it('holds 350 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -513,8 +522,8 @@ it('holds 345 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(345)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(345)
+    expect($rows)->toHaveCount(350)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(350)
         ->and($problems)->toBe([]);
 });
 
@@ -661,7 +670,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(345)
+        ->and(count(catalogueRows()))->toBe(350)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -862,7 +871,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 345 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 350 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -911,7 +920,7 @@ it('seeds exactly the 345 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(345)
+    expect($stored)->toHaveCount(350)
         ->and($problems)->toBe([]);
 });
 
@@ -995,7 +1004,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 36: DocumentIssuer and PaymentCheckPlan join (Core provider, plan-WP-13 decisions 12 and 35).
     // 37: AlarmPhones joins (Core provider, plan-WP-15 decision 34).
     // 39: RxCheckAddress (Core provider) and RxNumbers (PrescriptionsServiceProvider) join (plan-WP-17 decision 41).
-    expect($checks)->toBe(39)
+    // 40: DoctorSignalNumbers joins (Core provider, plan-WP-14).
+    expect($checks)->toBe(40)
         ->and($problems)->toBe([]);
 });
 

@@ -99,6 +99,9 @@ function wp14_basket(int $coupon = 0, int $tokens = 0, ?TokenLot $lot = null, ?C
 /** The bank (or nobody, for 0 taka) has paid: the basket is settled and the tokens that were put aside are spent. */
 function wp14_settle(Checkout $basket): void
 {
+    if ($basket->total_taka > 0 && ! Payment::query()->where('checkout_id', $basket->id)->exists()) {
+        Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
+    }
     Checkout::query()->whereKey($basket->id)->update(['status' => $basket->total_taka > 0 ? 'paid' : 'free', 'money_paid_taka' => $basket->total_taka]);
     foreach (DB::table('token_holds')->where('checkout_id', $basket->id)->whereNull('closed_at')->get() as $hold) {
         DB::table('token_holds')->where('id', $hold->id)->update(['closed_as' => 'spent']);
@@ -286,7 +289,7 @@ describe('a coupon use lives with the attempt (V3, V4)', function (): void {
 
         schemaRefuses(fn () => $offer->refresh()->update($change), 'its terms do not change');
     })->with([
-        'worth more' => [['value_taka' => 401]],
+        'worth something else' => [['value_taka' => 399]],
         'a percent coupon now' => [['kind' => 'percent', 'value_taka' => null, 'value_bp' => 10000, 'max_discount_taka' => 400]],
         'fewer uses' => [['max_uses' => 4]],
         'more for one person' => [['max_uses_per_user' => 3]],
@@ -382,13 +385,12 @@ describe('the shop step stands on the basket (V8)', function (): void {
 
 describe('nobody pays with a coupon or tokens at themselves', function (): void {
     it('refuses both at a doctor who is the payer or the patient, also by phone number', function (string $who): void {
-        $hash = DB::raw("sha256('01700000001')");
-        $doctorLogin = User::factory()->withPhone()->create();
         $patientLogin = User::factory()->withPhone()->create();
-        $doctor = Doctor::factory()->create(['user_id' => $doctorLogin->id]);
+        $doctor = Doctor::factory()->create();
+        $doctorLogin = User::query()->findOrFail($doctor->user_id);
         $person = Person::factory()->create(['user_id' => $patientLogin->id]);
         if ($who === 'the same phone') {
-            DB::table('users')->whereIn('id', [$doctorLogin->id, $patientLogin->id])->update(['phone_hash' => $hash]);
+            DB::update('UPDATE users SET phone_hash = (SELECT phone_hash FROM users WHERE id = ?) WHERE id = ?', [$patientLogin->id, $doctorLogin->id]);
         }
         $payer = $who === 'the payer' ? $doctorLogin->id : $patientLogin->id;
         $booking = Booking::factory()->create(['doctor_id' => $doctor->id, 'person_id' => $person->id, 'booked_by_user_id' => $patientLogin->id]);
@@ -465,10 +467,12 @@ describe('two people for what we give away', function (): void {
             $agree();
             $change(['is_active' => true]);
         });
+        // The terms of a loyalty step never change at all: another term is another step (001710).
+        $isLoyalty = $model === LoyaltyTier::class;
         foreach ([['discount_bp' => 1100], ['max_discount_taka' => 101], ['max_discount_taka' => null], ['applies_to' => '{booking,package}']] as $more) {
-            schemaRefuses(fn () => $change($more), $needs);
+            schemaRefuses(fn () => $change($more), $isLoyalty ? 'its terms never change' : $needs);
         }
-        schemaAccepts(fn () => $change(['discount_bp' => 500, 'max_discount_taka' => 50, 'name_en' => 'Regular']));
+        schemaAccepts(fn () => $change(['name_en' => 'Regular', ...($isLoyalty ? [] : ['discount_bp' => 500, 'max_discount_taka' => 50])]));
         schemaAccepts(fn () => $change(['is_active' => false]));
         schemaRefuses(fn () => DB::table($step->getTable())->insert([...collect((array) DB::table($step->getTable())->where('id', $step->id)->first())
             ->except(['id'])->all(), 'key' => 'born_on', 'is_active' => true]), $needs);
@@ -477,12 +481,10 @@ describe('two people for what we give away', function (): void {
         'loyalty step' => [LoyaltyTier::class, LoyaltyTierFactory::class, ['measure' => 'spend_taka', 'threshold' => 5000]],
     ]);
 
-    it('asks again when a loyalty step comes nearer, or a step that has ended gets a later end', function (): void {
-        $step = LoyaltyTier::factory()->create(['threshold' => 5000]);
+    it('asks again when a loyalty step that has ended gets a later end', function (): void {
+        $step = LoyaltyTier::factory()->create(['valid_from' => now()->subDays(3), 'valid_to' => now()->subDay()]);
         $change = fn (array $values): int => DB::table('loyalty_tiers')->where('id', $step->id)->update($values);
 
-        schemaRefuses(fn () => $change(['threshold' => 1]), 'a second person must agree to these terms');
-        $change(['valid_from' => now()->subDays(3), 'valid_to' => now()->subDay()]);
         schemaRefuses(fn () => $change(['valid_to' => now()->addYear()]), 'a second person must agree to these terms');
     });
 

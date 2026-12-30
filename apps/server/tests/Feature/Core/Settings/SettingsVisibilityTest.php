@@ -65,6 +65,8 @@ const VISIBILITY_MONEY_KEYS = [
     'payments.enabled', 'payments.min_minutes_left', 'payments.check_plan', 'payments.unknown_after_minutes', 'payments.held_hours',
     'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'refunds.on_its_way_days', 'documents.issuer',
     'reconciliation.red_after_days',
+    // plan-WP-14: what we give away, and when finance looks at it.
+    'coupons.enabled', 'tokens.max_earn_bp', 'tokens.returned_min_days', 'perks.doctor_signal',
 ];
 
 /** The 14 sample logins: roles held (ADM also holds ML, CR-02) and the surface each signs in on. */

@@ -42,6 +42,8 @@ const DOCTOR_DOOR_GUARDS = [
     // support_case_may_go: chats and complaints of a sample LOGIN, and what the retention ends; contact_messages_guard: sample messages.
     'database/migrations/2026_12_24_015020_create_what_people_tell_us.php',
     'database/migrations/2026_12_24_015025_guard_complaints.php',
+    // perks_refuse_delete_but_sample: codes used, discounts given back and waiting consults of a sample LOGIN (Wp14SchemaTest).
+    'database/migrations/2026_12_30_014000_put_discounts_aside.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */

@@ -60,6 +60,8 @@ const ADMIN_NAV_LEAVES = [
     'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
     // WP-13a: the receipts, invoices and credit notes.
     'money-papers' => ['finance > money-papers', '/admin/money/papers', ['payments.ledger.read']],
+    // WP-14a: what we give away.
+    'perks' => ['services > perks', '/admin/perks/coupons', ['perks.settings.manage']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
     // WP-10 (decision 22a): the topics of the blog.

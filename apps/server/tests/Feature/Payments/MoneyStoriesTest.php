@@ -37,6 +37,7 @@ use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PassStandIn;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\PerkFixtures as Perks;
 use Tests\Support\RefundFixtures as Back;
 use Tests\Support\SumsFixtures as Sums;
 
@@ -86,6 +87,15 @@ final class Pay13Story
         if ($this->chance(60)) {
             Pay::wallet($test->user->id, $this->number(1, 900));
         }
+        // plan-WP-14: a code that can be used twice, a step, and tokens of which some end while the story runs.
+        Perks::coupon(['value_taka' => $this->one([50, 333, 2000]), 'max_uses' => 2, 'max_uses_per_user' => 2]);
+        if ($this->chance(50)) {
+            Perks::loyalty($test->user->id, $this->one([300, 1000, 3333]));
+        }
+        if ($this->chance(70)) {
+            Perks::tokens($test->user->id, 120 * $this->number(1, 60), '2027-01-15 12:00:00+00');
+            Perks::tokens($test->user->id, 120 * $this->number(1, 300) + 7);
+        }
         $this->book($test);
         for ($step = 0; $step < PAY13_STORY_STEPS; $step++) {
             $what = $this->one(['book', 'tap', 'tap', 'tap', 'press', 'press', 'press', 'ask', 'ask', 'ask', 'cancel', 'office', 'time', 'long', 'debts', 'pass', 'pass', 'due', 'out', 'out', 'stop', 'held']);
@@ -112,10 +122,17 @@ final class Pay13Story
     {
         $booking = $this->one(Booking::query()->orderBy('id')->get()->all());
         $useWallet = $this->chance(50);
-        $problem = $this->may(fn () => Pay::start($test->user, $booking->id, $useWallet, shown: 1));
+        $code = $this->one([null, 'WELCOME50', 'WELCOME50']);
+        $tokenTaka = $this->chance(50) ? $this->number(1, 120) : 0;
+        $start = fn (int $shown) => Perks::start($test->user, $booking->id, $shown, $code, $tokenTaka, $useWallet);
+        $problem = $this->may(fn () => $start(1));
+        if ($problem instanceof PaymentProblem && $problem->field === 'coupon') {
+            $code = null;
+            $problem = $this->may(fn () => $start(1));
+        }
         if ($problem instanceof PaymentProblem && $problem->problem === 'price_changed') {
-            $this->said[] = "pays {$problem->facts['quote']['to_pay_taka']}".($useWallet ? ' with the wallet' : '');
-            $this->may(fn () => Pay::start($test->user, $booking->id, $useWallet, $problem->facts['quote']['to_pay_taka']));
+            $this->said[] = "pays {$problem->facts['quote']['to_pay_taka']}".($useWallet ? ' with the wallet' : '').($code === null ? '' : ' with the code')." and {$tokenTaka} in tokens";
+            $this->may(fn () => $start($problem->facts['quote']['to_pay_taka']));
         }
     }
 
@@ -296,7 +313,7 @@ final class Pay13Story
     {
         Pay::commitChecks();
         $balances = Pay::balances();
-        $debit = array_sum(array_intersect_key($balances, array_flip([1000, 1100, 1200, 5110, 5120, 5140, 5150])));
+        $debit = array_sum(array_intersect_key($balances, array_flip([1000, 1100, 1200, 5100, 5105, 5110, 5120, 5130, 5140, 5150])));
         $this->same('both sides of the books', $debit, array_sum($balances) - $debit);
         $this->same('nothing below zero', [], array_filter($balances, fn (int $taka): bool => $taka < 0));
         $this->same('the bank gave what stands as paid or held for its risk', (int) Payment::query()->where(fn ($query) => $query->where('status', 'paid')
@@ -307,12 +324,19 @@ final class Pay13Story
         $this->same('the open dues', (int) DB::table('patient_dues')->where('status', 'open')->sum(DB::raw('amount_taka - netted_taka')), $balances[1200] ?? 0);
         $this->same('the wallet put aside is in living baskets', (int) Checkout::query()->where('status', 'awaiting_payment')->sum('wallet_used_taka'), $balances[2220] ?? 0);
         $this->same('the doctors wait for their shares', (int) DB::table('doctor_earnings')->sum(DB::raw('share_taka - clawed_back_taka')), $balances[2100] ?? 0);
+        $gone = (int) DB::table('token_holds')->where('closed_as', 'spent')->sum('tokens') - (int) DB::table('perk_returns')->sum('tokens');
+        $this->same('the taka of the tokens are the tokens that are gone', $gone, 120 * ($balances[5130] ?? 0));
+        $this->same('what is put aside of the tokens is in living baskets', (int) Checkout::query()->where('status', 'awaiting_payment')->sum('tokens_spent'),
+            (int) DB::table('token_holds')->whereNull('closed_at')->sum('tokens'));
+        $this->same('never more back of a discount than it gave', [], DB::select('SELECT c.id FROM checkouts c JOIN perk_returns r ON r.checkout_id = c.id GROUP BY c.id
+            HAVING sum(r.tier_taka) > c.perk_discount_taka + c.loyalty_discount_taka OR sum(r.coupon_taka) > c.coupon_discount_taka OR sum(r.token_taka) > c.token_discount_taka'));
+        $this->same('a code is never used more often than it may be', true, DB::table('coupon_redemptions')->whereNull('reversed_at')->count() <= 2);
         $live = "r.status IN ('requested','approved','initiated','succeeded')";
         $this->same('never more to the card than the payment brought', [], DB::select("SELECT p.id FROM payments p JOIN refunds r ON r.payment_id = p.id
             WHERE {$live} GROUP BY p.id HAVING sum(r.cash_taka) > p.amount_taka"));
         $this->same('never more out of a basket than was paid for it', [], DB::select("SELECT c.id FROM checkouts c JOIN refunds r ON r.checkout_id = c.id
             LEFT JOIN payments p ON p.id = r.payment_id WHERE {$live} AND p.unused_reason IS NULL
-            GROUP BY c.id HAVING sum(r.amount_taka) > c.subtotal_taka + c.dues_added_taka"));
+            GROUP BY c.id HAVING sum(r.amount_taka) > c.money_paid_taka"));
         $this->same('all back means nothing for the doctor', 0, DB::table('doctor_earnings')->join('bookings', 'bookings.id', '=', 'doctor_earnings.booking_id')
             ->where('bookings.refund_bp', 10000)->whereNotNull('bookings.refund_settled_at')->whereRaw('share_taka > clawed_back_taka')->count());
         $this->same('nobody waits for a consult without having paid', 0, Booking::query()->where('status', 'confirmed')->whereNull('checkout_id')->count());
