@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Booking\Actions\DoctorOut\AnswerPass;
 use App\Modules\Booking\Jobs\PassOfferLapseJob;
+use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\DoctorPortal\Support\Intervention;
 use App\Modules\Foundation\SignIn\Surface;
@@ -153,7 +154,7 @@ it('takes no money for a doctor who has come to the side of the patient, and sen
     if ($started !== null) {
         ($this->arrives)($started);
     } else {
-        expect(Pay::problem(fn () => ($this->payNow)($offer, 200))->problem)->toBe('offer_over');
+        expect(fn () => ($this->payNow)($offer, 200))->toThrow(fn (BookingProblem $no) => expect($no->problem)->toBe('offer_over'));
     }
 
     expect(array_slice(($this->state)(), 0, 3))->toBe([false, false, 500])->and(Payment::query()->count())->toBe($payments)

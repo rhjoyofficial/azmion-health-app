@@ -10,6 +10,9 @@ use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\DoctorOut\AnswerPass;
+use App\Modules\Booking\Jobs\PassOfferLapseJob;
+use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
+use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\DoctorPortal\Support\Intervention;
@@ -19,6 +22,7 @@ use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DoctorOutFixtures;
@@ -227,7 +231,30 @@ it('the doctor of the offer accepts the care of the patient while the patient sa
 
     // After the yes the patient may still let their doctor in: they know who it is.
     expect($answer)->toBe(['waited' => true, 'value' => $careFirst ? null : 'accepted', 'error' => $careFirst ? 'offer_over' : null]);
+    // The race is one transaction for each side, so the refusal took back the end of the offer too. The job of the minute ends it.
+    $this->pair->committed(function (): void {
+        app()->forgetScopedInstances();
+        app()->call([new PassOfferLapseJob, 'handle']);
+    });
     [$status, $who, , , $offered] = ($this->end)();
     expect([$status, $who, $offered])->toBe($careFirst ? ['confirmed', 'first', 'open'] : ['confirmed', 'dear', 'booked'])
         ->and($this->pair->on(fn (): string => (string) DB::table('booking_interventions')->where('id', $offer->id)->value('patient_decision')))->toBe($careFirst ? 'lapsed' : 'accepted');
 })->with(RacePair::LEVELS)->with(['the care first' => true, 'the yes first' => false]);
+
+it('two looks at the same moment after an offer has ended tell the patient once', function (string $level): void {
+    $this->pair->committed(fn () => (new NotificationTemplateSeeder)->run());
+    $offer = wp19b_race_offer();
+    $this->pair->committed(fn (): string => wp19b_race_answer('no', $offer));
+    $told = fn (): int => $this->pair->on(fn (): int => AccessFixtures::notices($this->user, BookingNotices::DOCTOR_CANNOT_COME));
+    $look = function (): string {
+        app()->forgetScopedInstances();
+        app()->call([new TellPatientsDoctorIsOutJob([$this->old]), 'handle']);
+
+        return 'looked';
+    };
+    expect($told())->toBe(0);
+
+    $answer = $this->pair->raceThenAgain($level, $look, $look);
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'looked', 'error' => null])->and($told())->toBe(1);
+})->with(RacePair::LEVELS);

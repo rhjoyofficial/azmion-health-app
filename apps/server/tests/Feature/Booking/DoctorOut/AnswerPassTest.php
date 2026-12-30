@@ -45,6 +45,7 @@ beforeEach(function (): void {
     Queue::fake();
     $this->money = PassMoneyStandIn::bind();
     [$this->user, $this->person] = BookingFixtures::signedUp();
+    $this->office = AccessFixtures::staff();
     $this->doctor = CalendarFixtures::doctor();
     $this->login = DoctorOutFixtures::login($this->doctor);
     DoctorOutFixtures::works($this->doctor);
@@ -146,6 +147,34 @@ it('the money comes too late: nothing moves', function (Closure $meanwhile): voi
     'the doctor cancelled' => [fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
 ]);
 
+/** Runs every look that was asked for, as the worker does. @return array{int, int} how often the patient and the office heard "your doctor cannot come" */
+function wp19b_told(): array
+{
+    foreach (Queue::pushed(TellPatientsDoctorIsOutJob::class) as $look) {
+        app()->forgetScopedInstances();
+        app()->call([$look, 'handle']);
+    }
+
+    return [AccessFixtures::notices(test()->user, BookingNotices::DOCTOR_CANNOT_COME), AccessFixtures::notices(test()->office, BookingNotices::FOR_OFFICE_DOCTOR_OUT)];
+}
+
+it('tells the patient once that they choose again, though the pass and the end of the offer each ask for a look', function (bool $isFirstLookLate): void {
+    $offer = wp19b_offer();
+    expect(Queue::pushed(TellPatientsDoctorIsOutJob::class))->toHaveCount(1);
+    if (! $isFirstLookLate) {
+        // While another doctor is offered nobody hears "choose another time".
+        expect(wp19b_told())->toBe([0, 0])->and($this->booking->refresh()->doctor_out_since)->toBeNull();
+    }
+    wp19b_answer()->decline($this->user, $this->person->id, $this->booking->id, $offer->id);
+
+    expect(Queue::pushed(TellPatientsDoctorIsOutJob::class))->toHaveCount(2)->and(wp19b_told())->toBe([1, 1]);
+    // Both looks once more, and the one of every five minutes.
+    $this->clock->advance('5 minutes');
+    expect(wp19b_told())->toBe([1, 1]);
+    app()->call([new TellPatientsDoctorIsOutJob, 'handle']);
+    expect(wp19b_told())->toBe([1, 1])->and(AccessFixtures::audits('booking.doctor_out'))->toHaveCount(1);
+})->with(['the first look runs at once' => false, 'the first look runs after the offer has ended' => true]);
+
 it('gives nobody to a doctor who has come to their side since the offer: no yes counts, no bank page opens, and the offer is over', function (string $how): void {
     $offer = wp19b_offer();
     wp19b_careIsGiven();
@@ -156,7 +185,7 @@ it('gives nobody to a doctor who has come to their side since the offer: no yes 
     expect(wp19b_word($yes))->toBe('offer_over')->and(($this->now)())->toBe($this->asBefore)->and(($this->decision)())->toBe('lapsed')
         ->and(CalendarFixtures::state($this->offered)[0])->toBe('open')->and($this->money->calls)->toBe(["lapse {$offer->id}"])
         ->and(AccessFixtures::notices(DoctorOutFixtures::login($this->other), BookingNotices::FOR_DOCTOR_NEW))->toBe(0);
-    Queue::assertPushed(TellPatientsDoctorIsOutJob::class, 1);
+    expect(wp19b_told())->toBe([1, 1]);
 })->with(['now', 'later']);
 
 it('ends such an offer within the minute, also when nobody answers or the money is on its way, and leaves the others open', function (bool $isAtBank): void {
@@ -175,7 +204,7 @@ it('ends such an offer within the minute, also when nobody answers or the money 
     app()->call([new PassOfferLapseJob, 'handle']);
 
     expect(($this->decision)())->toBe('lapsed')->and(($this->now)())->toBe($this->asBefore)->and(CalendarFixtures::state($this->offered)[0])->toBe('open');
-    Queue::assertPushed(TellPatientsDoctorIsOutJob::class, 1);
+    expect(wp19b_told())->toBe([1, 1]);
 })->with(['nobody answers' => false, 'the money is on its way' => true]);
 
 it('asks for the yes to the consult in the same step, and says so', function (): void {
