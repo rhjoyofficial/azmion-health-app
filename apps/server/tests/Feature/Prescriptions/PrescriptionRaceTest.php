@@ -9,6 +9,7 @@ use App\Core\Http\ETag;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Slot;
@@ -26,18 +27,21 @@ use App\Modules\Prescriptions\Actions\SignPrescription;
 use App\Modules\Prescriptions\Actions\StartChange;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\SavedDraft;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\PaperFixtures as Papers;
+use Tests\Support\PayFixtures;
 use Tests\Support\RacePair;
 use Tests\Support\RxFixtures;
 
 /*
- * The races of a prescription (plan-WP-17, "Races", R1 to R8 and R11 to R14): two connections that commit, both orders, at READ COMMITTED
+ * The races of a prescription (plan-WP-17, "Races", R1 to R8 and R11 to R15): two connections that commit, both orders, at READ COMMITTED
  * and at REPEATABLE READ, ordered by what the database says and never by a pause.
  */
 
@@ -314,3 +318,19 @@ it('R12: signs nothing for a doctor whose approval ends in the same instant', fu
         expect($answer)->toMatchArray(['value' => 1, 'error' => null]);
     }
 })->with(RacePair::LEVELS)->with(['the end first' => true, 'the signature first' => false]);
+
+it('R15: cancels nothing for a medical lead who comes to care for the patient in the same instant', function (string $level): void {
+    ($this->ready)();
+    $this->pair->committed($this->sign);
+    $care = function (): void {
+        app(RxLocks::class)->person($this->consult->person_id);
+        PayFixtures::samePhone($this->office, BookingFixtures::caregiver(Person::query()->findOrFail($this->consult->person_id), ['bookings']));
+    };
+    $answer = $this->pair->raceThenAgain($level, $care, function (): string {
+        ($this->as)($this->office);
+
+        return app(CancelPrescription::class)->byOffice($this->office, $this->prescription, 'The doctor has left us')->status;
+    });
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'office_decides'])->and(($this->state)())->toBe('signed');
+})->with(RacePair::LEVELS);
