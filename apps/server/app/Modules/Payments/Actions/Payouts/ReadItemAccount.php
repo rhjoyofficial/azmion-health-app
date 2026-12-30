@@ -31,7 +31,9 @@ final readonly class ReadItemAccount
      */
     public function handle(User $by, string $itemId): array
     {
-        Gate::forUser($by)->authorize(self::KEYS);
+        foreach (self::KEYS as $key) {
+            Gate::forUser($by)->authorize($key);
+        }
 
         return DB::transaction(function () use ($by, $itemId): array {
             $item = $this->rows->lockItem($itemId);

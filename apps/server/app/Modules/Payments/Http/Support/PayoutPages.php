@@ -150,7 +150,7 @@ final readonly class PayoutPages
         $mayRead = ! $isOwn && Gate::forUser($viewer)->check(ReadItemAccount::KEYS) && $run->status === 'approved';
         $mayMark = $may('payments.payout_items.mark_paid') && $run->status !== 'draft';
         $names = StaffNames::of(new Collection([$run->created_by, $run->approved_by]));
-        $isMaker = $run->created_by !== null && $this->people->isSamePerson($viewer->id, $run->created_by);
+        $isMaker = $this->people->isSamePerson($viewer->id, $run->created_by);
 
         return [
             'batch' => [...self::batch($run->loadCount('items')), 'madeBy' => $names[$run->created_by] ?? null, 'approvedBy' => $names[$run->approved_by] ?? null],
