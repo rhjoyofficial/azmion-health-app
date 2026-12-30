@@ -33,7 +33,7 @@ function wp23bWorld(): array
         'columns' => $names("SELECT table_name || '.' || column_name || ' ' || is_nullable AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN {$tables} ORDER BY 1"),
         'constraints' => $names("SELECT conrelid::regclass || '.' || conname || ' ' || pg_get_constraintdef(oid) AS name FROM pg_constraint WHERE conrelid::regclass::text IN {$tables} ORDER BY 1"),
         'indexes' => $names("SELECT indexdef AS name FROM pg_indexes WHERE schemaname = 'public' AND tablename IN {$tables} ORDER BY 1"),
-        'triggers' => $names("SELECT pg_get_triggerdef(oid) || ' ' || tgenabled AS name FROM pg_trigger WHERE tgrelid::regclass::text IN {$tables} AND NOT tgisinternal ORDER BY 1"),
+        'triggers' => $names("SELECT pg_get_triggerdef(oid) || ' ' || tgenabled::text AS name FROM pg_trigger WHERE tgrelid::regclass::text IN {$tables} AND NOT tgisinternal ORDER BY 1"),
     ];
 }
 
