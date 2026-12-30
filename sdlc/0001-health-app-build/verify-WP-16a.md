@@ -6,6 +6,27 @@
 
 ## What was checked
 
+### After WP-12b came in, and the repair of the locked row
+
+| What | Result | Commit | Log |
+|---|---|---|---|
+| a patient of the line in a call; the right asked again behind the lock | 24 passed | `21f6110bd` | `line3` |
+| the same tests before the repair | every one about the lock red | `3927238a4` | `line2` (cut off by the time limit after this file; no result for the files behind it) |
+| races of the call, of the line and of the no-show, both isolation levels, with the real no-show | 112 passed | `6613e6f8e` or later, same code | `races8` |
+| the same races before the repair | "Start" and "a place" against "taken back" red at READ COMMITTED. At REPEATABLE READ the database refuses the late write by itself | `3927238a4` | `races7` |
+| the real call server: tokens of somebody taken out, also one that was never used; what our class asks of it | 4 passed; 9 passed | `633ccca7e`; `21f6110bd` | `removed6`; `removed4` (`removed5` had 2 failures because the call server gave no answer while the journey was starting on this PC) |
+| types and lint of the pages | 0 errors | `734ef956a` | `js7` |
+| Larastan, Pint, types, lint, build | clean | `734ef956a` | GitHub, run 52675195367 |
+| the journey with two browsers from the line | all steps, on its first run | `734ef956a`, the page part of `4a0f8429f` half inside | `build10`, `journey-line1` |
+
+The merge had broken two things without a word, both repaired: the doctor's page of the call did not load the words its menu needs, and the test of the live line did not know the pages of a call.
+
+**The journey from the line:** the patient waits, the duty doctor switches on and says yes, both pages lead into the call. Inside after 1949 ms (patient) and 1373 ms (doctor); nothing of the other for three seconds before "Start"; after it sound within 2048 ms and picture within 2167 ms; "End" on both sides, the doctor back at the desk and free, the waiting page says that it is over.
+
+**The whole set runs on GitHub.** The first run (`734ef956a`) was red for four things of ours, all repaired: a raw colour behind the picture of a paper, the page for a call code missing in the list of pages that show the notice about recovery codes, and two tests that did not know the door of the call server and the new words about consent.
+
+### The first join, before WP-12b came in
+
 Counted from the logs. The commit is the one the run copied; what changed after it is named.
 
 | What | Result | Commit | Log |
@@ -88,6 +109,7 @@ All steps passed in one run on `8bac903a7` (log `journey20`, exit 0), with the c
 | A page that lies | rights in the token, names from our server, numbers without an effect on money | `TokenTest`, `GateTest` |
 | A real patient before the recording exists | two locks: never under `APP_ENV=production`, never without sample mode; `calls.enabled` is off | `PracticeLockTest` |
 | "Not there" because our side stood still | unknown is an answer of its own; nobody loses money on it | `PresenceTest`, `EveryEndTest` |
+| Another doctor takes over, and the first one still reads (decision of 30 Dec: the next doctor sees the messages and papers, the first one nothing any more) | every page, list, link and write asks who the doctor is NOW; the open page of the first doctor shuts itself at the first "not found" and takes name, lines and papers off the screen, at once by the live line, else within ten seconds; after a pass the next doctor sees nothing before the patient's yes | `TakenOverTest` (also old links and the access log), `ChatTest`, `PapersTest`, `call.test.tsx`, `room-store.test.ts` |
 | Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13, `Wp16LineRaceTest` |
 | A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13, with the real `CheckNoShows` |
 | The doctor changes in the same second (found by the security check of `3c2161dd1`, it was real): doctor A is asked for the right, the patient goes back to the line, then A's write goes through | every write asks again behind its lock, on the locked row, and goes by the role found there | `LineCallTest` (one test for each write, the change put between question and lock), `Wp16LineRaceTest` ("Start" and "a place" against "taken back") |
