@@ -95,11 +95,11 @@ it('writes into the audit log that a reason was given for a change or a cancel, 
     RxFixtures::post("/console/prescriptions/{$paper->id}/change", ['reason' => 'Zqxchange, she became ill'])->assertCreated();
     $draft = DB::table('prescription_versions')->where('prescription_id', $paper->id)->where('version_no', 2)->sole();
     expect($line('prescription.change_started')->subject_id)->toBe($draft->id)->and($draft->amend_reason)->toBe('Zqxchange, she became ill')
-        ->and(json_decode($line('prescription.change_started')->after, true))->toMatchArray(['reason_given' => true])
+        ->and(json_decode($line('prescription.change_started')->after, true)['reason_given'])->toBeTrue()
         ->and(wp17_tables_with('Zqxchange'))->toBe(['prescription_versions']);
 
     RxFixtures::post("/console/prescriptions/{$paper->id}/cancel", ['reason' => 'Zqxcancel, she became ill'])->assertOk();
     expect($line('prescription.cancelled')->subject_id)->toBe($paper->current_version_id)
-        ->and(json_decode($line('prescription.cancelled')->after, true))->toMatchArray(['status' => 'cancelled', 'reason_given' => true])
+        ->and(array_intersect_key(json_decode($line('prescription.cancelled')->after, true), ['status' => 0, 'reason_given' => 0]))->toBe(['status' => 'cancelled', 'reason_given' => true])
         ->and(wp17_tables_with('Zqxcancel'))->toBe(['prescription_versions']);
 });

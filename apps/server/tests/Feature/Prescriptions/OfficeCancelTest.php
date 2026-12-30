@@ -10,6 +10,7 @@ use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\RxPermissions;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
@@ -44,23 +45,22 @@ beforeEach(function (): void {
     };
 });
 
-it('is closed to a login that is a doctor and something else in the office', function (array $roles): void {
-    AccessFixtures::actor($roles);
+it('is closed to an office role that is not the medical lead, also when that role was given the key', function (string $role): void {
+    AccessFixtures::actor([$role]);
+    DB::table('role_permissions')->insert([
+        'role_id' => DB::table('roles')->where('code', $role)->value('id'),
+        'permission_id' => DB::table('permissions')->where('key', RxPermissions::CANCEL)->value('id'),
+    ]);
     RxFixtures::post("{$this->url}/cancel", $this->why)->assertForbidden();
     ($this->untouched)();
-})->with([
-    'a doctor who also runs the desk' => [['DOC', 'OPS']],
-    'a doctor who is also the administrator' => [['DOC', 'ADM']],
-    'a duty doctor who also does the money' => [['DUT', 'FIN']],
-    'a supervisor who also runs the desk' => [['SUP', 'OPS']],
-]);
+})->with(['OPS', 'ADM', 'FIN', 'CE']);
 
-it('lets the medical lead cancel, also one who is a doctor as well', function (array $roles): void {
+it('lets the medical lead cancel, also one who is an administrator as well', function (array $roles): void {
     $lead = AccessFixtures::actor($roles);
     RxFixtures::post("{$this->url}/cancel", $this->why)->assertOk()->assertJsonPath('status', 'cancelled');
     expect(PrescriptionVersion::query()->where('prescription_id', $this->prescription->id)->sole()->cancelled_by)->toBe($lead->id)
         ->and(($this->lines)('prescription.cancelled'))->toBe(1);
-})->with([[['ML']], [['ML', 'DOC']]]);
+})->with([[['ML']], [['ML', 'ADM']]]);
 
 it('may be done on the own side as well, because a dangerous paper is stopped at once, and the audit line says so', function (Closure $tie): void {
     $lead = AccessFixtures::actor(['ML']);
