@@ -86,11 +86,9 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     patient_videos: [
         'accounts',
         'auth',
-        'auth_errors',
         'common',
         'data',
         'feedback',
-        'forms',
         'nav',
         'notices',
         'site_videos',

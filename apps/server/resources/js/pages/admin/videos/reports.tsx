@@ -15,8 +15,16 @@ import { Asking } from '@/kit/media/video-asking';
 import { StaleVideo, VideoCard } from '@/kit/media/video-parts';
 import { useVideoSend } from '@/kit/media/video-send';
 import { WriteLine } from '@/kit/media/write-line';
-import type { ReportedVideo, VideoReportsPageProps } from '@/types/admin-videos';
-import { ReasonQuestion, StaffStateBadge, fullName, useSaidAfterMark } from './parts';
+import type {
+    ReportedVideo,
+    VideoReportsPageProps,
+} from '@/types/admin-videos';
+import {
+    ReasonQuestion,
+    StaffStateBadge,
+    fullName,
+    useSaidAfterMark,
+} from './parts';
 
 const LIST = '/admin/videos/reports';
 
@@ -71,7 +79,10 @@ function Reported({ video }: { video: ReportedVideo }) {
                     {video.isUrgent ? (
                         <Badge tone="danger">{t('video_reports.urgent')}</Badge>
                     ) : null}
-                    <StaffStateBadge state={video.state} publisher={publisher} />
+                    <StaffStateBadge
+                        state={video.state}
+                        publisher={publisher}
+                    />
                     <span className="text-body text-text-primary">
                         {publisher.kind === 'doctor'
                             ? fullName(publisher)
