@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Support;
 
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class DoctorOfOwnSide
 {
-    public function __construct(private readonly PersonAccess $access) {}
+    public function __construct(private readonly PersonAccess $access, private readonly CaregiverLinks $links) {}
 
     /** @throws BookingProblem own_doctor (409) */
     public function assertNot(string $doctorId, string $personId, User $viewer, string $field = 'slot'): void
@@ -46,7 +47,10 @@ final class DoctorOfOwnSide
             ->join('users as me', fn ($join) => $join->on('u.id', '=', 'me.id')->orOn('u.phone_hash', '=', 'me.phone_hash'))
             ->join('doctors as d', 'd.user_id', '=', 'me.id')->where('d.id', $doctorId)->select('u.id'))->get();
         $isOwn = $logins->isNotEmpty() && DB::table('persons')->where('id', $personId)->whereIn('user_id', $logins->modelKeys())->exists();
-        if (! $isOwn && ! $logins->contains(fn (User $login): bool => $this->managesOrCares($login, $personId))) {
+        $isClose = $isOwn || $logins->contains(fn (User $login): bool => $this->managesOrCares($login, $personId))
+            // An accepted link that opens nothing has no basis: this rule asks who is close to whom, not who may see what.
+            || $this->links->live()->where('person_id', $personId)->whereIn('caregiver_user_id', $logins->modelKeys())->exists();
+        if (! $isClose) {
             return null;
         }
 

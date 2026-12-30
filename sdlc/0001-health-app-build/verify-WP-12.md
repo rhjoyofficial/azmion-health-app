@@ -627,7 +627,8 @@ Plan decision 50. Every test was seen red first.
 | The care is accepted while the time is held | `Wp12RightsRaceTest`, with the real accept, two connections, both levels | red at REPEATABLE READ until `AcceptInvitation` wrote the row of the person instead of only locking it |
 | The copy says how long somebody waited and which consult was missed | `BookingExportTest` | never why the office changed it |
 
-- A booking asks the database 36 times instead of 33: three reads for this rule. One of them asks the login of the doctor, which has no patient side; it is asked all the same, so that nothing hangs on that.
+- An accepted link that opens nothing counts too (main, 30 Dec, with 12c): `OwnDoctorTest`, red first. An invitation, an ended link and one that was taken back do not.
+- A booking asks the database 37 times instead of 33: four reads for this rule, the fourth for such a link. One of them asks the login of the doctor, which has no patient side; it is asked all the same, so that nothing hangs on that.
 - **Not covered:** a doctor who uses another number as a patient is not found, as in the line.
 - **What ran on f5044317c and its two follow-ups, 30 Dec:** the races of the booking and of the rights 54 passed (`W12B-rr4`); the own doctor and the statements 13 (`W12B-own4`); the race of the accounts and the invitations 180 (`W12B-rr5`); the three browser files that got the new field 34 (`W12B-vb1`); Larastan whole 0. Before the last commit, on the same code but for the row of the person: 203 of 204 booking and data-rights tests (`W12B-g1`), the red one repaired (`W12B-ct`, 18 passed). The whole set runs on GitHub.
 
@@ -653,7 +654,6 @@ Plan decision 43. The tests were committed first (267c9ff08, 74dc88984) and seen
 | What | Now | Who |
 |---|---|---|
 | The text `referral_share` | A draft, and it says so | A lawyer, before real patients |
-| A caregiver link that opens nothing (no scope ticked) does not count as "on the patient's side", here and in the rule of the own doctor | `PersonAccess::anyBasis` counts a link through its grants. The link can be made that way | main decides |
 | The form of the doctor (DC-28, DA-31) | `ProposeReferral` and `POST /api/v1/referrals` stand; there is no page | WP-19 |
 | The app of the patient can answer, but not read or book a referral | spec/05 has no address for it | The first patient app |
 | The new Bangla (`referrals`, the notice, the refusals) | Written here, not read by a native reader | A person |
