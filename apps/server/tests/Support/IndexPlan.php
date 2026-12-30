@@ -37,6 +37,15 @@ final class IndexPlan
     }
 
     /**
+     * First thing in a test that fills a table and asks for a partial index: dead entries of rolled back tests stay in an index until a
+     * vacuum, and 93 pages for 20 rows made the right index dearer than the primary key. PostgreSQL refuses it once the test has written.
+     */
+    public static function clean(string $table): void
+    {
+        DB::statement('REINDEX TABLE '.$table);
+    }
+
+    /**
      * How each index of a table stood when a plan surprised us: its pages, its rows in the statistics, and the two marks that make
      * PostgreSQL leave an index out. For the message of a test that is red now and then.
      */
