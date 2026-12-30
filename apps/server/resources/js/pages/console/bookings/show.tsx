@@ -17,7 +17,7 @@ import type {
     IntakeQuestion,
     VoiceNote,
 } from '@/types/booking-pages';
-import { AiPart } from './ai-part';
+import { AiPart } from './parts/ai-part';
 import { useVisitWords } from './parts';
 
 export default function ConsoleBooking({

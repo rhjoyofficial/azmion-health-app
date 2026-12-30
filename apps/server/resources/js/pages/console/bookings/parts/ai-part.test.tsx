@@ -8,7 +8,7 @@ import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import type { VisitAi } from '@/types/booking-pages';
 import { AiPart } from './ai-part';
-import { onePatient } from './samples';
+import { onePatient } from '../samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const reload = vi.mocked(router.reload);
