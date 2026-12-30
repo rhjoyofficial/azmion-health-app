@@ -141,5 +141,9 @@
     "booking_office.own.voice": "রোগী যা বলেছেন",
     "booking_office.own.voice_length": "{length}, রেকর্ড করা হয়েছে {at}",
     "booking_office.own.voice_empty": "কোনো রেকর্ড নেই।",
-    "booking_office.own.voice_play": "রোগীর রেকর্ড"
+    "booking_office.own.voice_play": "রোগীর রেকর্ড",
+    "booking_office.own.note": "এই পরামর্শ নিয়ে আমাদের কিছু জানাবেন?",
+    "booking_office.own.note_hint": "শুধু আমাদের অফিস ও প্রধান চিকিৎসক পড়েন। রোগী দেখেন না। একবারই পাঠানো যায়।",
+    "booking_office.own.note_send": "মন্তব্য পাঠান",
+    "booking_office.own.note_sent": "আপনার মন্তব্য আমরা পেয়েছি।"
 }

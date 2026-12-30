@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
  * - the two notices about shared papers: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
  * - `support.*`: the login that wrote to us;
+ * - `review.*`: whoever sees the person of the consult;
  * - `security.*`, `staff.*`, and `accounts.*`, `doctor.*` and `system.*` that name no person: the login itself.
  *
  * Everything else is closed: a key that nobody has thought of, a thing of an unknown type, a person who was erased. A package with
@@ -94,6 +95,8 @@ final class ReadableNotices
                     self::SHARE_STARTED => $this->shares->started($reader, $notice->person_id),
                     default => false,
                 } ? true : null,
+                // "How was your consult?", while they may still see whose consult it was.
+                'review' => $notice->person_id !== null && $this->people->has($reader, $notice->person_id) ? true : null,
                 // A conversation belongs to the login that wrote it.
                 'security', 'staff', 'support' => true,
                 'doctor', 'system' => $notice->person_id === null ? true : null,

@@ -69,6 +69,8 @@ final class NoticeAddresses
         // For whoever handles it; a supervisor has the login of a doctor.
         'complaint_case' => ['admin' => '/admin/complaints/{id}', 'console' => '/console/shift-complaints/{id}'],
         'complaint_question' => ['console' => '/console/questions/{id}'],
+        'consult_review' => ['app' => '/app/consults/{id}/review'],
+        'review' => ['admin' => '/admin/reviews'],
         'contact_message' => ['admin' => '/admin/support/contact/{id}'],
         'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
         // One page for all three: the wallet shows the dues of its owner too, also of somebody they may not see any more.

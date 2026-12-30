@@ -141,5 +141,9 @@
     "booking_office.own.voice": "What the patient said",
     "booking_office.own.voice_length": "{length}, recorded on {at}",
     "booking_office.own.voice_empty": "There is no recording.",
-    "booking_office.own.voice_play": "The recording of the patient"
+    "booking_office.own.voice_play": "The recording of the patient",
+    "booking_office.own.note": "Anything to tell us about this consult?",
+    "booking_office.own.note_hint": "Only our office and the medical lead read it. The patient does not. You can send it once.",
+    "booking_office.own.note_send": "Send the note",
+    "booking_office.own.note_sent": "We have your note."
 }

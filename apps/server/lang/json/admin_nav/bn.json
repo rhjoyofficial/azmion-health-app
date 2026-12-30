@@ -63,5 +63,7 @@
     "admin_nav.support_tasks": "কাজের তালিকা",
     "admin_nav.alarm_phones": "রাতের ফোন নম্বর",
     "admin_nav.complaints": "অভিযোগ",
-    "admin_nav.contact": "যোগাযোগ পাতা"
+    "admin_nav.contact": "যোগাযোগ পাতা",
+    "admin_nav.reviews": "রিভিউ",
+    "admin_nav.consult_notes": "ডাক্তারদের মন্তব্য"
 }

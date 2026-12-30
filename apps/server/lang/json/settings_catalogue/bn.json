@@ -407,7 +407,7 @@
     "settings_catalogue.documents.number_prefix.label": "নথির নম্বরের উপসর্গ",
     "settings_catalogue.documents.number_prefix.description": "রসিদ, ইনভয়েস, ক্রেডিট নোট ও প্রেসক্রিপশনের নম্বরের উপসর্গ (২ থেকে ৬টি বড় হাতের অক্ষর)।",
     "settings_catalogue.reviews.ratings_enabled.label": "রেটিং",
-    "settings_catalogue.reviews.ratings_enabled.description": "রেটিং সুইচ: রোগীরা রেটিং দিতে পারেন, আর রেটিং ডাক্তারের নিজের পারফরম্যান্স পাতায় দেখায়।",
+    "settings_catalogue.reviews.ratings_enabled.description": "রেটিং সুইচ: ডাক্তারের রেটিং ও অনুমোদিত রিভিউ সবাই দেখতে পান কি না। রোগীরা সব সময়ই পরামর্শের রিভিউ দিতে পারেন।",
     "settings_catalogue.reviews.ask_after_minutes.label": "রিভিউ চাওয়ার দেরি",
     "settings_catalogue.reviews.ask_after_minutes.description": "পরামর্শের কত মিনিট পর রিভিউ চাওয়া হয়।",
     "settings_catalogue.support.first_reply_hours.label": "সহায়তার প্রথম উত্তর",
@@ -756,5 +756,9 @@
     "settings_catalogue.refunds.queue_leave_bp.label": "ডাক্তার পাওয়ার আগে সারি ছাড়লে ফেরত",
     "settings_catalogue.refunds.queue_leave_bp.description": "কোনো ডাক্তার হ্যাঁ বলার আগে রোগী সারি ছাড়লে ফেরতের অংশ, বেসিস পয়েন্টে।",
     "settings_catalogue.refunds.queue_leave_after_doctor_bp.label": "ডাক্তার পাওয়ার পরে ছাড়লে ফেরত",
-    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "ডাক্তার হ্যাঁ বলার পরে রোগী চলে গেলে ফেরতের অংশ, বেসিস পয়েন্টে।"
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "ডাক্তার হ্যাঁ বলার পরে রোগী চলে গেলে ফেরতের অংশ, বেসিস পয়েন্টে।",
+    "settings_catalogue.reviews.min_to_show.label": "রেটিং দেখাতে কতটি রিভিউ লাগে",
+    "settings_catalogue.reviews.min_to_show.description": "একজন ডাক্তারের এতটি অনুমোদিত রিভিউ না হলে তাঁর কোনো রেটিং বা রিভিউ দেখানো হয় না।",
+    "settings_catalogue.reviews.group_size.label": "একসঙ্গে কতটি রিভিউ গোনা হয়",
+    "settings_catalogue.reviews.group_size.description": "ডাক্তারের রেটিং মাসে একবার বদলায়, আর তখনই বদলায় যখন এতটি রিভিউ যোগ হয়েছে বা বাদ গেছে। এতে কে কত তারা দিয়েছেন তা বোঝা যায় না।"
 }

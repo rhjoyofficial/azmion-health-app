@@ -3343,6 +3343,151 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /doctors/{id}/reviews:
+        get:
+            operationId: listDoctorReviews
+            summary: 'What patients said about a doctor.'
+            description: 'Empty, with no number, while ratings are switched off and while there are too few. The number changes once a month.'
+            tags: [Doctors]
+            security: []
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The published words, without a name, a date or their stars.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta]
+                                properties:
+                                    data:
+                                        { type: array, items: { type: string } }
+                                    meta:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [average, reviews]
+                                        properties:
+                                            average: { type: [string, 'null'] }
+                                            reviews: { type: [integer, 'null'] }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /consults/{consult}/reviews:
+        get:
+            operationId: showMyReview
+            summary: 'The review of one consult, or whether it can be given.'
+            description: 'For the own login and a manager of the family; for everybody else it is not there.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: consult,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'What the page of the review shows.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/ConsultReview',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: giveReview
+            summary: 'Stars and, if they like, words. Once per consult.'
+            description: >-
+                Problems (409): review_there, review_too_soon, review_not_held, review_too_late, review_own.
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: consult,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [stars]
+                            properties:
+                                stars: { type: integer, minimum: 1, maximum: 5 }
+                                words:
+                                    { type: [string, 'null'], maxLength: 1000 }
+            responses:
+                '201':
+                    description: 'It waits until one of our people has read it.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [id, state]
+                                        properties:
+                                            id: { type: string, format: uuid }
+                                            state:
+                                                {
+                                                    type: string,
+                                                    enum: [waiting],
+                                                }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: takeBackReview
+            summary: 'Take the review back, for good.'
+            description: 'The words are deleted at once. Another review of this consult is not possible.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: consult,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '204':
+                    description: 'It is taken back.'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /emergency-info:
         get:
             operationId: getEmergencyInfo
@@ -7277,6 +7422,50 @@ components:
                         number: { type: string }
                         helplines: { type: array, items: { type: object } }
                 is_danger: { type: boolean }
+        ConsultReview:
+            type: object
+            additionalProperties: false
+            required:
+                [consult_id, doctor, held_at, can_give, why, until, review]
+            properties:
+                consult_id: { type: string, format: uuid }
+                doctor: { type: [string, 'null'] }
+                held_at: { type: [string, 'null'], format: date-time }
+                can_give: { type: boolean }
+                why: { type: [string, 'null'] }
+                until: { type: [string, 'null'], format: date-time }
+                review:
+                    oneOf:
+                        - { type: 'null' }
+                        - type: object
+                          additionalProperties: false
+                          required:
+                              [
+                                  state,
+                                  stars,
+                                  is_own,
+                                  words,
+                                  reason,
+                                  given_at,
+                                  offers_complaint,
+                              ]
+                          properties:
+                              state:
+                                  type: string
+                                  enum:
+                                      [
+                                          waiting,
+                                          published,
+                                          stars_only,
+                                          not_shown,
+                                          taken_back,
+                                      ]
+                              stars: { type: integer }
+                              is_own: { type: boolean }
+                              words: { type: [string, 'null'] }
+                              reason: { type: [string, 'null'] }
+                              given_at: { type: string, format: date-time }
+                              offers_complaint: { type: boolean }
         ComplaintTopic:
             type: string
             enum:

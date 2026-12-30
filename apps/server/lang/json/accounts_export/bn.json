@@ -251,5 +251,11 @@
     "accounts_export.value.money_wallet_out.returned": "ফেরত এসেছে, টাকা আবার ওয়ালেটে",
     "accounts_export.value.money_wallet_out_to.card": "যে কার্ড বা বিকাশ থেকে এসেছিল সেখানে",
     "accounts_export.value.money_wallet_out_to.account": "অ্যাকাউন্টে",
-    "accounts_export.section.payments_money": "পেমেন্ট ও ওয়ালেট"
+    "accounts_export.section.payments_money": "পেমেন্ট ও ওয়ালেট",
+    "accounts_export.label.review": "পরামর্শের রিভিউ",
+    "accounts_export.value.review_state.waiting": "পড়া হয়নি",
+    "accounts_export.value.review_state.published": "অনুমোদিত",
+    "accounts_export.value.review_state.stars_only": "শুধু তারা",
+    "accounts_export.value.review_state.not_shown": "দেখানো হয়নি",
+    "accounts_export.value.review_state.taken_back": "ফিরিয়ে নেওয়া"
 }

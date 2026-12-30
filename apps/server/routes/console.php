@@ -52,9 +52,12 @@ use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
+use App\Modules\Support\Jobs\AskForReviewsJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
 use App\Modules\Support\Jobs\ComplaintClockJob;
+use App\Modules\Support\Jobs\CountReviewsJob;
 use App\Modules\Support\Jobs\EndContactMessagesJob;
+use App\Modules\Support\Jobs\LateReviewsJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -190,6 +193,10 @@ Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
 Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
 // Decision 40: what came through the contact page and is no complaint.
 Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
+// Reviews (decisions 35, 36 and 38): "how was it?", what waits too long, and the public number once a month.
+Schedule::job(new AskForReviewsJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new LateReviewsJob)->dailyAt('09:05')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new CountReviewsJob)->monthlyOn(1, '00:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

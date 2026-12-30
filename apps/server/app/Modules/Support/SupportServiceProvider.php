@@ -14,6 +14,7 @@ use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
+use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Foundation\Events\AccountFrozenByOwner;
 use App\Modules\Support\DataRights\OpenComplaintWarning;
 use App\Modules\Support\DataRights\SupportSection;
@@ -27,6 +28,7 @@ use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
 use App\Modules\Support\Support\DangerWords;
+use App\Modules\Support\Support\WayToReview;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -48,7 +50,7 @@ final class SupportServiceProvider extends ServiceProvider
         if ($this->app->routesAreCached()) {
             return;
         }
-        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php', 'complaints.php'] as $file) {
+        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php', 'complaints.php', 'reviews.php'] as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
@@ -70,6 +72,8 @@ final class SupportServiceProvider extends ServiceProvider
         // Decision 7: a booking whose news reached nobody is called about.
         $this->app->afterResolving(FollowUps::class, fn (FollowUps $followUps, Application $app) => $followUps->call('booking', fn (): CallsInstead => $app->make(CallAboutBooking::class)));
         $this->app->singleton(DangerWords::class);
+        // Decisions 35 and 37: the page of a booking leads to them.
+        $this->app->bind(ReviewDoor::class, WayToReview::class);
         // Decision 43.
         $this->app->tag([SupportSection::class], PersonDataRegistry::SECTIONS);
         $this->app->tag([OpenComplaintWarning::class], PersonDataRegistry::WARNINGS);

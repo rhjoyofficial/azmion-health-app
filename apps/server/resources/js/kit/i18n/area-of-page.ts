@@ -27,6 +27,7 @@ const AREA_OF_FOLDER: Record<string, WordSurface> = {
     'patient/instant': 'patient_now',
     'patient/payments': 'patient_money',
     'patient/calls': 'patient_call',
+    'patient/reviews': 'patient_review',
     'console/calls': 'console_call',
     website: 'site',
     patient: 'patient',

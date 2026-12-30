@@ -60,6 +60,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/complaints',
                 permissions: ['support.complaints.handle'],
             },
+            // WP-15c: reviews before they are public, and what doctors told us about consults.
+            {
+                key: 'reviews',
+                labelKey: 'admin_nav.reviews',
+                href: '/admin/reviews',
+                permissions: ['support.reviews.moderate'],
+            },
+            {
+                key: 'consult-notes',
+                labelKey: 'admin_nav.consult_notes',
+                href: '/admin/consult-notes',
+                permissions: ['support.complaints.handle'],
+            },
             {
                 key: 'contact',
                 labelKey: 'admin_nav.contact',
