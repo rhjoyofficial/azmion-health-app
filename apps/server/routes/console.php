@@ -44,6 +44,7 @@ use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
+use App\Modules\Prescriptions\Jobs\MakePapersJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -159,6 +160,8 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 // every night the seals and the cancels are looked at.
 Schedule::job(new ChaseUnsignedJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new DropOldChangesJob)->hourlyAt(50)->withoutOverlapping();
+// Decision 30: papers whose file was never made, because the PDF maker or a worker was away.
+Schedule::job(new MakePapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('prescriptions:verify')->dailyAt('00:50')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).

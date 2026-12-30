@@ -63,8 +63,7 @@ final class PrivacyFilter
             throw new NotFoundHttpException;
         }
 
-        return self::seesAll($basis) ? [] : self::ids(self::rules($type)->where('person_id', $personId)
-            ->where(fn (Builder $rule) => $rule->whereNull('hidden_from_user_id')->orWhere('hidden_from_user_id', $viewer->id)));
+        return self::seesAll($basis) ? [] : self::ids($type, $personId, $viewer->id);
     }
 
     /**
@@ -75,8 +74,7 @@ final class PrivacyFilter
      */
     public function hiddenFromDoctor(string $doctorUserId, string $personId, HiddenItemType $type): array
     {
-        return self::ids(self::rules($type)->where('person_id', $personId)
-            ->where(fn (Builder $rule) => $rule->whereNull('hidden_from_user_id')->orWhere('hidden_from_user_id', $doctorUserId)));
+        return self::ids($type, $personId, $doctorUserId);
     }
 
     /** Whether one item must be left out for this viewer; yes when it cannot be told. */
@@ -100,19 +98,22 @@ final class PrivacyFilter
         $type = HiddenItemType::tryFrom($itemType);
         $this->access->readAhead(array_map(fn (array $one): array => [$one[0]->id, $one[1]], $asked));
         $hidden = [];
-        if ($type !== null && $asked !== []) {
-            foreach (self::rules($type)->whereIn('person_id', array_unique(array_column($asked, 1)))->whereIn('item_id', array_unique(array_column($asked, 2)))
+        $ids = array_values(array_unique(array_map(strtolower(...), array_column($asked, 2))));
+        $prescriptions = $type === HiddenItemType::VaultItem && $ids !== [] ? PaperOfPrescription::prescriptionsOf($ids) : [];
+        foreach ($type === null || $asked === [] ? [] : [[$type, $ids], [HiddenItemType::Prescription, array_values($prescriptions)]] as [$kind, $itemIds]) {
+            foreach ($itemIds === [] ? [] : self::rules($kind)->whereIn('person_id', array_unique(array_column($asked, 1)))->whereIn('item_id', $itemIds)
                 ->toBase()->get(['person_id', 'item_id', 'hidden_from_user_id']) as $rule) {
                 $hidden[$rule->person_id.'|'.$rule->item_id.'|'.($rule->hidden_from_user_id ?? 'everybody')] = true;
             }
         }
 
-        return array_map(function (array $one) use ($type, $hidden): bool {
+        return array_map(function (array $one) use ($type, $hidden, $prescriptions): bool {
             [$viewer, $personId, $itemId] = $one;
             $basis = $this->access->anyBasis($viewer, $personId);
-            $item = strtolower("{$personId}|{$itemId}");
+            $rules = array_filter([strtolower($itemId), $prescriptions[strtolower($itemId)] ?? null]);
+            $isHidden = array_any($rules, static fn (string $id): bool => isset($hidden[strtolower($personId)."|{$id}|everybody"]) || isset($hidden[strtolower($personId)."|{$id}|{$viewer->id}"]));
 
-            return $type === null || $basis === null || (! self::seesAll($basis) && (isset($hidden["{$item}|everybody"]) || isset($hidden["{$item}|{$viewer->id}"])));
+            return $type === null || $basis === null || (! self::seesAll($basis) && $isHidden);
         }, $asked);
     }
 
@@ -126,7 +127,7 @@ final class PrivacyFilter
         $type = HiddenItemType::tryFrom($itemType);
         $basis = $this->access->anyBasis($viewer, $personId);
 
-        return $type === null || $basis === null || ! self::seesAll($basis) ? [] : self::ids(self::rules($type)->where('person_id', $personId));
+        return $type === null || $basis === null || ! self::seesAll($basis) ? [] : self::ids($type, $personId);
     }
 
     /**
@@ -148,7 +149,15 @@ final class PrivacyFilter
         }
         $items->where("{$table}.person_id", $personId);
 
-        return self::seesAll($basis) ? $items : $items->whereNotExists(fn (QueryBuilder $rule) => $rule->selectRaw('1')->from('privacy_rules')
+        if (self::seesAll($basis)) {
+            return $items;
+        }
+        if ($type === HiddenItemType::VaultItem) {
+            $items->whereNotExists(fn (QueryBuilder $rule) => PaperOfPrescription::rulesOfRow($rule)
+                ->where(fn (QueryBuilder $whom) => $whom->whereNull('rule.hidden_from_user_id')->orWhere('rule.hidden_from_user_id', $viewer->id)));
+        }
+
+        return $items->whereNotExists(fn (QueryBuilder $rule) => $rule->selectRaw('1')->from('privacy_rules')
             ->whereColumn('privacy_rules.person_id', "{$table}.person_id")->where('privacy_rules.item_type', $type->value)
             ->whereColumn('privacy_rules.item_id', "{$table}.id")
             ->where(fn (QueryBuilder $whom) => $whom->whereNull('privacy_rules.hidden_from_user_id')->orWhere('privacy_rules.hidden_from_user_id', $viewer->id)));
@@ -166,11 +175,17 @@ final class PrivacyFilter
     }
 
     /**
-     * @param  Builder<PrivacyRule>  $rules
+     * @param  string|null  $fromUserId  hidden from everyone or from this one; null: from anybody
      * @return list<string>
      */
-    private static function ids(Builder $rules): array
+    private static function ids(HiddenItemType $type, string $personId, ?string $fromUserId = null): array
     {
-        return array_values($rules->distinct()->orderBy('item_id')->pluck('item_id')->map(strval(...))->all());
+        $whom = static fn (string $column) => static fn ($rule) => $fromUserId === null ? $rule : $rule->whereNull($column)->orWhere($column, $fromUserId);
+        $ids = self::rules($type)->where('person_id', $personId)->where($whom('hidden_from_user_id'))->distinct()->orderBy('item_id')->pluck('item_id')->map(strval(...))->all();
+        if ($type === HiddenItemType::VaultItem) {
+            $ids = [...$ids, ...PaperOfPrescription::withRule($personId)->where($whom('rule.hidden_from_user_id'))->pluck('paper.id')->map(strval(...))->all()];
+        }
+
+        return array_values(array_unique($ids));
     }
 }

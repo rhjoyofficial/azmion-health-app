@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One version of a prescription (spec/02 prescription_versions, FHIR Composition + Provenance, BR-13). Created as a
@@ -129,6 +130,23 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
     public function shares(): HasMany
     {
         return $this->hasMany(PrescriptionShare::class, 'version_id');
+    }
+
+    /** @return HasOne<PrescriptionStart, $this> "I have the medicine" */
+    public function start(): HasOne
+    {
+        return $this->hasOne(PrescriptionStart::class, 'version_id');
+    }
+
+    /** Since when this one does not count any more: cancelled, or replaced by the signature of the next one. Null: it counts. */
+    public function endedAt(): ?CarbonImmutable
+    {
+        return match ($this->status) {
+            'cancelled' => $this->cancelled_at,
+            'superseded' => self::query()->where('prescription_id', $this->prescription_id)->where('version_no', '>', $this->version_no)
+                ->whereNotNull('signed_at')->orderBy('version_no')->first()?->signed_at,
+            default => null,
+        };
     }
 
     /** @return HasMany<FollowUpPlan, $this> */

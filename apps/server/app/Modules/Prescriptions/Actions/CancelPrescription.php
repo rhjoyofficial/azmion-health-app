@@ -12,6 +12,7 @@ use App\Modules\Prescriptions\Actions\Drafts\DropDraft;
 use App\Modules\Prescriptions\Events\PrescriptionCancelled;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\PatientRows;
 use App\Modules\Prescriptions\Support\RxAccess;
 use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\RxProblem;
@@ -29,6 +30,7 @@ final class CancelPrescription
         private readonly RxLocks $locks,
         private readonly StillSignedIn $signedIn,
         private readonly DropDraft $drafts,
+        private readonly PatientRows $patient,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -62,6 +64,7 @@ final class CancelPrescription
             $version->update(['status' => 'cancelled', 'cancel_reason' => trim($reason), 'cancelled_at' => $this->clock->now(), 'cancelled_by' => $by->id]);
             $prescription->update(['status' => 'cancelled']);
             $this->audit->audit('prescription.cancelled', $version, ['status' => 'signed'], ['status' => 'cancelled', 'number' => $prescription->number], trim($reason));
+            $this->patient->cancelled($prescription, $version);
             $versionId = $version->id;
             DB::afterCommit(static fn () => PrescriptionCancelled::dispatch($prescription->id, $versionId));
 

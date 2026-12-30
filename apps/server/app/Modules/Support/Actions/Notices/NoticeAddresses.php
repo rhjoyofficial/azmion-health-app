@@ -24,6 +24,9 @@ final class NoticeAddresses
         ],
         // The page where the doctor writes, signs and ends (WP-17).
         'consult' => ['console' => '/console/consults/{id}/prescription'],
+        // The patient's page; for the doctor the one paper that doctor signed.
+        'prescription' => ['app' => '/app/prescriptions/{id}', 'console' => '/console/prescriptions/{id}'],
+        'report' => ['app' => '/app/reports/{id}', 'console' => '/console/reports/{id}'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [

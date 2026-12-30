@@ -18,6 +18,7 @@ import {
     FileText,
     FolderHeart,
     House,
+    Pill,
     ShieldCheck,
     Stethoscope,
     TimerReset,
@@ -421,6 +422,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: FolderHeart,
             href: '/app/vault',
             permission: 'vault.records.read',
+        },
+        // WP-17: sends on to the person who is picked, like the consults.
+        {
+            key: 'prescriptions',
+            labelKey: 'nav.patient.prescriptions',
+            icon: Pill,
+            href: '/app/prescriptions',
+            permission: 'prescriptions.prescriptions.read',
         },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {

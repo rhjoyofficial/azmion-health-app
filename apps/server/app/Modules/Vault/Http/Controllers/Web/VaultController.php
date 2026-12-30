@@ -9,6 +9,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Ui\Words;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\PaperOfPrescription;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Vault\Actions\Items\CreateVaultItem;
 use App\Modules\Vault\Actions\Items\DeleteVaultItem;
@@ -79,12 +80,17 @@ final class VaultController
         ]);
     }
 
-    public function show(Request $request, ShowVaultItem $show, ItemPages $pages): Response
+    public function show(Request $request, ShowVaultItem $show, ItemPages $pages): Response|RedirectResponse
     {
         $person = BindPerson::person($request);
         $viewer = VaultPages::user($request);
         $paper = $show->handle($viewer, $person->id, self::itemId($request));
         $item = $paper->item;
+        if ($item->prescription_version_id !== null) {
+            $prescriptionId = PaperOfPrescription::prescriptionsOf([$item->id])[$item->id];
+
+            return redirect()->to(VaultAddress::prescription($prescriptionId));
+        }
         VaultPages::logRead($request, $item);
 
         return VaultPages::patient('item', [

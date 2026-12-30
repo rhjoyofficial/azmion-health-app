@@ -17,6 +17,7 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\ConsultClosing;
 use App\Modules\Prescriptions\Support\HiddenConflicts;
 use App\Modules\Prescriptions\Support\MaySignNow;
+use App\Modules\Prescriptions\Support\PatientRows;
 use App\Modules\Prescriptions\Support\Prepared;
 use App\Modules\Prescriptions\Support\PrepareWords;
 use App\Modules\Prescriptions\Support\RxLocks;
@@ -49,6 +50,7 @@ final class SignPrescription
         private readonly CallFacts $calls,
         private readonly ConsultClosing $closing,
         private readonly HiddenConflicts $hidden,
+        private readonly PatientRows $patient,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -115,6 +117,7 @@ final class SignPrescription
             $this->closing->close($consult, 'signed', $closeReason, $doctor->id);
         }
         $this->hidden->write($doctor, $prescription, $draft);
+        $this->patient->signed($prescription, $draft, $old?->id, $doctor->id);
         $this->audit->audit('prescription.signed', $draft, after: ['number' => $prescription->number, 'version_no' => $draft->version_no, 'status' => 'signed']);
         $this->tell($prescription->id, $old?->id, $draft->id);
 

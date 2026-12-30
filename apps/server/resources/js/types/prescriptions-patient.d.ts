@@ -1,0 +1,70 @@
+// The props of the prescription pages of the patient's side (plan-WP-17 decision 36). HEALTH DATA of one person. Rules the types follow:
+// - Only the patient's part of the signed words: no fact, no warning, nobody who asked what.
+// - Nothing says that something is hidden: a hidden prescription is not in the list, and its address is a 404.
+// - Every address arrives as a prop; null means that this reader may not do it, or that it is not there yet.
+import type { Paginated } from '@/kit/data/list-query';
+import type { RxPreview, RxWordsLine } from '@/types/prescriptions-pages';
+
+export type RxDrawing = {
+    circles: { cx: string; cy: string; r: string }[];
+    paths: string[];
+};
+
+/** One cell of the row of pictures; words and numbers are in the language of the page. */
+export type RxCell = {
+    picture: string;
+    drawing: RxDrawing | null;
+    label: string | null;
+    value: string | null;
+    boxes: { text: string; on: boolean }[];
+};
+
+export type RxTodayLine = {
+    /** The place of the medicine in `words.lines`. */
+    index: number;
+    state: 'on' | 'not_today' | 'later' | 'when_needed' | 'over' | 'visit_due';
+    begins: string | null;
+    last: string | null;
+    next: string | null;
+};
+
+export type RxPatientLine = RxWordsLine & {
+    cells: RxCell[];
+    /** "by mouth", "for the ear", in the language of the page. */
+    routeText: string;
+};
+
+export type RxPatientRow = {
+    id: string;
+    number: string;
+    date: string;
+    status: 'valid' | 'cancelled';
+    doctorNameBn: string | null;
+    doctorNameEn: string;
+    medicines: number;
+    isRunning: boolean;
+    url: string;
+};
+
+export type RxPatientListPage = {
+    person: { name: string };
+    barName: string | null;
+    prescriptions: Paginated<RxPatientRow>;
+};
+
+export type RxPatientPaper = {
+    barName: string | null;
+    listUrl: string;
+    person: { name: string; hasLogin: boolean };
+    words: Omit<RxPreview['words'], 'lines'> & { lines: RxPatientLine[] };
+    state: 'valid' | 'replaced' | 'cancelled';
+    endedOn: string | null;
+    cancelReason: string | null;
+    newestUrl: string | null;
+    /** Empty for a paper that does not count any more. */
+    today: RxTodayLine[];
+    firstDay: string | null;
+    pdf: { isReady: boolean; url: string | null };
+    versions: { version: number; date: string; isShown: boolean; url: string }[];
+    officePhone: string;
+};

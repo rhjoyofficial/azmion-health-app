@@ -209,7 +209,7 @@ return [
         'observations.entered_by', 'patient_dues.waived_by', 'payout_runs.approved_by', 'payout_runs.created_by',
         'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
-        'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',
+        'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by', 'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',
         'recording_requests.approved_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
         'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
         'rule_sets.reviewed_by', 'schedule_exceptions.created_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
