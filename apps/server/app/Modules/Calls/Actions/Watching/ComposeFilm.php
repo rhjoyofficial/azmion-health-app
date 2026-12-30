@@ -57,7 +57,9 @@ final class ComposeFilm
                 // Nobody is there to do it. The copy keeps its place; ClearReplaysJob sends it again every minute.
                 return;
             }
-            $copy->forceFill(['status' => 'composing', 'updated_at' => $this->clock->now()])->save();
+            if (! $this->move($copy, ['status' => 'composing', 'updated_at' => $this->clock->now()])) {
+                return;
+            }
             $left = $this->peopleLeft($copy);
             if ($left->isNotEmpty()) {
                 $why = $this->film($copy, (string) $left->keys()->first(), $left->firstOrFail());
@@ -72,7 +74,7 @@ final class ComposeFilm
 
                 return;
             }
-            $copy->forceFill(['status' => RecordingReplayFile::query()->where('replay_id', $copy->id)->exists() ? 'ready' : 'failed', 'ready_at' => $this->clock->now()])->save();
+            $this->move($copy, ['status' => RecordingReplayFile::query()->where('replay_id', $copy->id)->exists() ? 'ready' : 'failed', 'ready_at' => $this->clock->now()]);
         });
 
         return $isMine ? $answer : 'busy';
@@ -147,12 +149,22 @@ final class ComposeFilm
         return 'no_answer';
     }
 
+    /**
+     * A copy that was dropped while its film was made stays dropped: its files are gone.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function move(RecordingReplay $copy, array $values): bool
+    {
+        return RecordingReplay::query()->whereKey($copy->id)->whereIn('status', ['queued', 'composing'])->update($values) === 1;
+    }
+
     /** @return 'busy'|'done' */
     private function failed(RecordingReplay $copy, string $why): string
     {
         $tries = $copy->tries + 1;
         Log::warning('A film for watching could not be put together', ['replay_id' => $copy->id, 'why' => $why, 'try' => $tries]);
-        $copy->forceFill(['tries' => $tries, 'status' => $tries >= self::MAX_TRIES ? 'failed' : 'queued'])->save();
+        $this->move($copy, ['tries' => $tries, 'status' => $tries >= self::MAX_TRIES ? 'failed' : 'queued']);
 
         return $tries >= self::MAX_TRIES ? 'done' : 'busy';
     }

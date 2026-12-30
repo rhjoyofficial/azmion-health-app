@@ -75,7 +75,7 @@ return new class extends Migration
                 ADD CONSTRAINT recording_tracks_egress_check CHECK (egress_id IS NOT NULL OR status IN ('asked','failed','deleted')),
                 ADD CONSTRAINT recording_tracks_ended_check CHECK (ended_at IS NULL OR ended_at >= started_at),
                 ADD CONSTRAINT recording_tracks_complete_check CHECK (status <> 'complete'
-                    OR num_nonnulls(file_id, sha256, sealed_at, clear_deleted_at, started_at, offset_ms, duration_ms, size_bytes) = 8),
+                    OR num_nonnulls(file_id, sha256, sealed_at, started_at, offset_ms, duration_ms, size_bytes) = 7),
                 ADD CONSTRAINT recording_tracks_failed_check CHECK (
                     CASE status WHEN 'failed' THEN failed_reason IS NOT NULL WHEN 'deleted' THEN true ELSE failed_reason IS NULL END),
                 ADD CONSTRAINT recording_tracks_deleted_check CHECK (status <> 'deleted' OR clear_deleted_at IS NOT NULL);
@@ -99,7 +99,8 @@ return new class extends Migration
                    OR (OLD.egress_id IS NOT NULL AND NEW.egress_id IS DISTINCT FROM OLD.egress_id) THEN
                     RAISE EXCEPTION 'piece %: whose it is, its number and its recorder job never change', OLD.id USING ERRCODE = 'restrict_violation';
                 END IF;
-                IF OLD.sealed_at IS NOT NULL AND (NEW.sha256, NEW.sealed_at, NEW.duration_ms, NEW.size_bytes)
+                -- Only a larger file of the same piece takes the place of the sealed one: the first may have been cut.
+                IF OLD.sealed_at IS NOT NULL AND NOT (NEW.file_id <> OLD.file_id AND NEW.size_bytes > OLD.size_bytes AND NEW.status = OLD.status) AND (NEW.sha256, NEW.sealed_at, NEW.duration_ms, NEW.size_bytes)
                        IS DISTINCT FROM (OLD.sha256, OLD.sealed_at, OLD.duration_ms, OLD.size_bytes) THEN
                     RAISE EXCEPTION 'piece %: what was sealed stays as it was sealed', OLD.id USING ERRCODE = 'restrict_violation';
                 END IF;

@@ -45,12 +45,12 @@ final class RecordingsCheck implements HealthCheck
         }
         $since = $now->subMinutes(BringBackupInJob::MINUTES);
         // Counted from the end of its room too: when the queue stands still, nobody has written down that the piece ended.
-        $late = RecordingTrack::query()->whereNull('clear_deleted_at')->whereIn('status', [...PieceStatus::unfinished(), PieceStatus::Failed->value])
+        $late = RecordingTrack::query()->whereNull('clear_deleted_at')->whereIn('status', [...PieceStatus::unfinished(), PieceStatus::Failed->value, PieceStatus::Complete->value])
             ->where('created_at', '<', $since)->where(static fn (Builder $end) => $end->where('ended_at', '<', $since)
             ->orWhere(static fn (Builder $room) => $room->whereNotNull('started_at')->whereNull('ended_at')->whereIn('call_session_id', CallSession::query()->where('ended_at', '<', $since)->select('id'))))
             ->count();
         if ($late > 0) {
-            throw new RuntimeException("{$late} pieces of recordings have not come for more than ".BringBackupInJob::MINUTES.' minutes: a clear file may lie on the machine of the recorder');
+            throw new RuntimeException("{$late} pieces of recordings have not come, or still lie in clear, for more than ".BringBackupInJob::MINUTES.' minutes: a clear file may lie on the machine of the recorder too');
         }
         foreach ($this->intake->keys(PieceName::FOLDER) as $writtenAt) {
             if ($writtenAt->lessThan($since)) {
