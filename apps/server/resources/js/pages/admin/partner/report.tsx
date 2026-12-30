@@ -203,7 +203,6 @@ export default function PartnerReport(props: PartnerReportPage) {
                 )}
                 <Button
                     variant={picked === null ? 'primary' : 'secondary'}
-                    size="lg"
                     className="self-start max-sm:self-stretch"
                     disabled={work !== null}
                     onClick={() => input.current?.click()}
@@ -266,7 +265,6 @@ export default function PartnerReport(props: PartnerReportPage) {
                             }
                         />
                         <Button
-                            size="lg"
                             className="self-start max-sm:self-stretch"
                             disabled={!isSure}
                             loading={work !== null}

@@ -141,7 +141,6 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                 <div className="flex flex-wrap gap-3 max-sm:flex-col">
                     {actions.accept === null ? null : (
                         <Button
-                            size="lg"
                             loading={busy && asks === null}
                             onClick={() => send(actions.accept)}
                         >
@@ -150,7 +149,6 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                     )}
                     {actions.decline === null ? null : (
                         <Button
-                            size="lg"
                             variant="secondary"
                             onClick={() => setAsks('decline')}
                         >
@@ -209,7 +207,6 @@ export default function PartnerOrder(props: PartnerOrderPage) {
             )}
             {actions.sample === null ? null : (
                 <Button
-                    size="lg"
                     className="self-start max-sm:self-stretch"
                     loading={busy}
                     onClick={() => send(actions.sample)}
@@ -274,7 +271,6 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                     {actions.report === null ? null : (
                         <Button
                             asChild
-                            size="lg"
                             className="self-start max-sm:self-stretch"
                         >
                             <Link href={actions.report}>
@@ -286,7 +282,6 @@ export default function PartnerOrder(props: PartnerOrderPage) {
             )}
             {actions.complete === null ? null : (
                 <Button
-                    size="lg"
                     className="self-start max-sm:self-stretch"
                     onClick={() => setAsks('complete')}
                 >

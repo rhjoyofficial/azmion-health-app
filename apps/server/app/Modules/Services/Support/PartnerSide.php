@@ -19,11 +19,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PartnerSide
 {
+    /** A paused partner finishes what it has. With one that has ended nothing is left to do, and it sees nobody any more. */
+    private const array WORKING = ['active', 'paused'];
+
     public function partnerOf(User $user): Partner
     {
-        $partnerId = PartnerUser::query()->where('user_id', $user->id)->whereNull('revoked_at')->value('partner_id');
-
-        return ($partnerId === null ? null : Partner::query()->find($partnerId)) ?? throw new NotFoundHttpException;
+        return Partner::query()->whereIn('status', self::WORKING)
+            ->whereIn('id', PartnerUser::query()->select('partner_id')->where('user_id', $user->id)->whereNull('revoked_at'))
+            ->first() ?? throw new NotFoundHttpException;
     }
 
     /** @return Builder<ServiceOrder> */

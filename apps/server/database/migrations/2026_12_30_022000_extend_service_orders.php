@@ -285,13 +285,18 @@ return new class extends Migration
             FOR EACH ROW WHEN (OLD.withdrawn_at IS NOT NULL) EXECUTE FUNCTION vault_items_withdrawn_guard();
         SQL;
 
+    /** @param literal-string $list */
     private function refundReasons(string $list): void
     {
         DB::unprepared("ALTER TABLE refunds DROP CONSTRAINT refunds_reason_code_check,
             ADD CONSTRAINT refunds_reason_code_check CHECK (reason_code IN ({$list}))");
     }
 
-    /** The body of 013010 with this list of settings in it (SettingsService::SECOND_PERSON_KEYS). */
+    /**
+     * The body of 013010 with this list of settings in it (SettingsService::SECOND_PERSON_KEYS).
+     *
+     * @param  literal-string  $keys
+     */
     private function secondPersonFor(string $keys): void
     {
         DB::unprepared(<<<SQL

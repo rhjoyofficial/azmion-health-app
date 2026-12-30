@@ -13,14 +13,22 @@ final class LabReports
 {
     public function __construct(private readonly VaultAccess $access) {}
 
-    /** For the page of the lab and of the office: that a report is there, never what it says. @return list<array{id: string, keptAt: CarbonImmutable, pages: int, withdrawnAt: CarbonImmutable|null}> */
+    /**
+     * For the page of the lab and of the office: that a report is there, never what it says.
+     *
+     * @return list<array{id: string, keptAt: CarbonImmutable, pages: int, withdrawnAt: CarbonImmutable|null}>
+     */
     public static function ofOrder(string $orderId): array
     {
         return array_values(VaultItem::query()->where('service_order_id', $orderId)->where('source', 'partner_lab')->withCount('pages')->orderBy('created_at')->orderBy('id')->get()
             ->map(static fn (VaultItem $item): array => ['id' => $item->id, 'keptAt' => $item->created_at, 'pages' => (int) $item->getAttribute('pages_count'), 'withdrawnAt' => $item->withdrawn_at])->all());
     }
 
-    /** For the page of the patient: only what this reader may open in the record. @return list<array{title: string, url: string}> */
+    /**
+     * For the page of the patient: only what this reader may open in the record.
+     *
+     * @return list<array{title: string, url: string}>
+     */
     public function readable(User $viewer, string $personId, string $orderId): array
     {
         return array_values($this->access->items($viewer, $personId)->where('vault_items.person_id', $personId)->where('vault_items.service_order_id', $orderId)

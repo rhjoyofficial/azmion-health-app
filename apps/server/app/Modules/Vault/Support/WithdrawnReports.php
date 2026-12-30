@@ -29,7 +29,11 @@ final class WithdrawnReports
 
     public function __construct(private readonly PartnerOrderRight $orders, private readonly Clock $clock) {}
 
-    /** For the own side alone; the caller has asked. @return list<array{title: string, lab: string|null, withdrawnAt: string}> */
+    /**
+     * For the own side alone; the caller has asked.
+     *
+     * @return list<array{title: string, lab: string|null, withdrawnAt: string}>
+     */
     public function ofPerson(string $personId): array
     {
         return array_map(static fn (array $row): array => ['title' => $row['title'], 'lab' => $row['lab'], 'withdrawnAt' => $row['withdrawnAt']], $this->rows(
@@ -38,9 +42,17 @@ final class WithdrawnReports
         ));
     }
 
-    /** What this doctor has read and must not lean on any more. @return list<array{title: string, lab: string|null, withdrawnAt: string, person: string}> */
+    /**
+     * What this doctor has read and must not lean on any more. Nothing for a doctor who may read no records now, whoever asks.
+     *
+     * @return list<array{title: string, lab: string|null, withdrawnAt: string, person: string}>
+     */
     public function readBy(User $doctor): array
     {
+        if (ApprovedDoctor::idOf($doctor) === null) {
+            return [];
+        }
+
         return $this->rows(VaultItem::query()->join('persons as p', 'p.id', '=', 'vault_items.person_id')->whereRaw(SwitchedOff::openSql('p'))
             ->where('vault_items.withdrawn_at', '>', $this->clock->now()->subDays(self::DOCTOR_DAYS))
             ->whereRaw(self::READ_BY_DOCTOR.' AND seen.user_id = ?)', [$doctor->id])

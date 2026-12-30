@@ -76,7 +76,6 @@ export default function PartnerOrders(props: PartnerOrdersPage) {
                         </div>
                         <Button
                             asChild
-                            size="lg"
                             className="self-start max-sm:self-stretch"
                         >
                             <Link href={row.url}>

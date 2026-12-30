@@ -36,7 +36,7 @@ final class SharedRecordsController
             // An open page asks for its rows alone: the reason why there are none must come with them.
             'mayRead' => Inertia::always($mayRead),
             // Also for a doctor whose share has ended: a decision may rest on such a paper.
-            'withdrawn' => $withdrawn->readBy($doctor),
+            'withdrawn' => $mayRead ? $withdrawn->readBy($doctor) : [],
         ]);
     }
 
