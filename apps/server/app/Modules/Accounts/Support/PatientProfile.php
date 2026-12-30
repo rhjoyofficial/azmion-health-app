@@ -35,4 +35,15 @@ final readonly class PatientProfile
                 ->map(static fn (PersonCondition $one): array => ['words' => $one->text_enc, 'since' => $one->onset_on?->format('Y-m-d'), 'status' => $one->status])->all()),
         ];
     }
+
+    /** @return array{name: string|null, age: int|null}|null the first name and the age: all a doctor sees whom the patient has not said yes to */
+    public function beforeTheYes(string $personId): ?array
+    {
+        $person = Person::query()->open()->whereKey($personId)->first(['id', 'display_name', 'birth_date']);
+
+        return $person === null ? null : [
+            'name' => PersonNames::first($person->display_name),
+            'age' => $person->birth_date === null ? null : $this->births->age($person->birth_date),
+        ];
+    }
 }
