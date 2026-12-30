@@ -5,8 +5,11 @@ declare(strict_types=1);
 use App\Core\Notify\MessageAbout;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\Notification;
+use App\Modules\Accounts\Actions\Access\HideItem;
+use App\Modules\Accounts\Support\HiddenItemType;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\EscalateOverdueAlerts;
+use App\Modules\Vault\Actions\Alerts\ShowPatientAlert;
 use App\Modules\Vault\Events\CriticalAlertEscalated;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Support\AlertNotices;
@@ -128,6 +131,26 @@ it('says nothing to a caregiver whose link has ended since', function (): void {
 
     expect(AlertFixtures::told(AlertNotices::ESCALATED))->toBe([$this->user->id]);
 });
+
+it('tells the caregiver whose value joined the alert of another, and shows them their own value where the first one is hidden from them', function (bool $isHidden): void {
+    AlertFixtures::duty();
+    $alert = AlertFixtures::danger($this->user, $this->person, '30');
+    $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
+    if ($isHidden) {
+        app(HideItem::class)->handle($this->user, $this->person->id, HiddenItemType::Observation->value, $alert->observation_id, $caregiver->id);
+    }
+    expect(AlertFixtures::danger($caregiver, $this->person, '35')->id)->toBe($alert->id);
+    $this->clock->advance('15 minutes');
+    ($this->run)();
+    app()->forgetScopedInstances();
+    $page = app(ShowPatientAlert::class);
+
+    expect(AlertFixtures::told(AlertNotices::ESCALATED))->toEqualCanonicalizing([$this->user->id, $caregiver->id])
+        ->and(app(AlertReceivers::class)->mayStillHear($caregiver->id, $this->person->id, new MessageAbout(AlertReceivers::ABOUT, $alert->id)))->toBeTrue()
+        ->and($page->handle($caregiver, $this->person->id, $alert->id)->value->number)->toBe($isHidden ? '35' : '30')
+        ->and($page->waiting($caregiver, $this->person->id))->toBe($alert->id)
+        ->and($page->handle($this->user, $this->person->id, $alert->id)->value->number)->toBe('30');
+})->with(['they see both values' => false, 'the first one is hidden from them' => true]);
 
 it('says no word about health in the SMS and in the notices', function (): void {
     AlertFixtures::danger($this->user, $this->person);

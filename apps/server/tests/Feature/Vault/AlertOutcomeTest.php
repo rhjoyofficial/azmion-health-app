@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Audit\AuditContext;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\EscalateOverdueAlerts;
 use App\Modules\Vault\Actions\Alerts\ShowAlertPhone;
@@ -47,6 +48,13 @@ beforeEach(function (): void {
     $this->write = fn (User $user, string $outcome, ?string $note = null): string => ($this->try)($user, fn () => app(WriteAlertOutcome::class)->handle($user, $this->alert->id, AlertOutcome::from($outcome), $note));
     $this->takeOver = fn (User $user, User $from): string => ($this->try)($user, fn () => app(TakeOverAlert::class)->handle($user, $this->alert->id, AlertFixtures::doctorId($from)));
     $this->sees = fn (User $user): string => ($this->try)($user, fn () => app(AlertDesk::class)->find($user, $this->alert->id));
+    // What the doctor who has the alert reads after the button: the number, whose it is, and whether it is the patient's own.
+    $this->number = function (): array {
+        ($this->as)($this->doctor);
+        $phone = app(ShowAlertPhone::class)->handle($this->doctor, $this->alert->id);
+
+        return [$phone->number, $phone->whose, $phone->isOwn];
+    };
     $this->count = function (User $user): ?int {
         app()->forgetScopedInstances();
 
@@ -216,22 +224,52 @@ it('shows the number to the doctor who has the alert and to nobody else, and wri
     expect($show($this->doctor))->toBe('not found');
 });
 
-it('gives for a child the number of whoever typed the value, also when that one has left the family, and says whose it is', function (): void {
+it('gives for a child the number of the family manager who typed the value, else of the first who manages the child', function (): void {
+    [$father, $fatherPerson] = PeopleFixtures::patient('Abdul Karim');
+    PeopleFixtures::adult($group = PeopleFixtures::group($this->person), $fatherPerson);
+    $child = PeopleFixtures::dependant($group);
+    $this->alert = AlertFixtures::danger($father, $child);
+    ($this->take)($this->doctor);
+    expect(($this->number)())->toBe([$father->refresh()->phone_enc, 'Abdul Karim', false]);
+
+    DB::table('users')->where('id', $father->id)->update(['phone_enc' => null, 'phone_hash' => null]);
+    expect(($this->number)())->toBe([$this->user->refresh()->phone_enc, $this->person->display_name, false]);
+    DB::table('users')->where('id', $this->user->id)->update(['phone_enc' => null, 'phone_hash' => null]);
+    expect(($this->number)())->toBe([null, null, false]);
+});
+
+it('never gives the number or the name of a caregiver, not while the link is live and not after it', function (): void {
     $child = PeopleFixtures::dependant(PeopleFixtures::group($this->person));
     $caregiver = ActingFor::asCaregiver($child, ['vault_all']);
     $this->alert = AlertFixtures::danger($caregiver, $child);
     ($this->take)($this->doctor);
-    $show = function (): array {
-        ($this->as)($this->doctor);
-        $phone = app(ShowAlertPhone::class)->handle($this->doctor, $this->alert->id);
+    $manager = [$this->user->refresh()->phone_enc, $this->person->display_name, false];
+    expect(($this->number)())->toBe($manager);
 
-        return [$phone->number, $phone->isOwn];
-    };
-    expect($show())->toBe([$caregiver->refresh()->phone_enc, false]);
     DB::table('access_grants')->where('grantee_id', $caregiver->id)->update(['revoked_at' => now()]);
-    expect($show())->toBe([$caregiver->phone_enc, false]);
-    DB::table('users')->where('id', $caregiver->id)->update(['phone_enc' => null, 'phone_hash' => null]);
-    expect($show())->toBe([$this->user->refresh()->phone_enc, false]);
+    expect(($this->number)())->toBe($manager);
     DB::table('users')->where('id', $this->user->id)->update(['phone_enc' => null, 'phone_hash' => null]);
-    expect($show())->toBe([null, false]);
+    expect(($this->number)())->toBe([null, null, false]);
+});
+
+it('still gives the number of the manager who typed the value when the child was taken out of the family since', function (): void {
+    $group = PeopleFixtures::group($this->person);
+    $child = PeopleFixtures::dependant($group);
+    $this->alert = AlertFixtures::danger($this->user, $child);
+    app()->forgetScopedInstances();
+    $this->actingAs($this->user);
+    app(RemoveDependant::class)->handle($this->user, $group->id, $child->id);
+    ($this->take)($this->doctor);
+
+    expect(($this->number)())->toBe([$this->user->refresh()->phone_enc, $this->person->display_name, false]);
+});
+
+it('does not give the number of somebody who managed the child when they typed the value and has left the family since', function (): void {
+    [$aunt, $auntPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group = PeopleFixtures::group($this->person), $auntPerson);
+    $this->alert = AlertFixtures::danger($aunt, PeopleFixtures::dependant($group));
+    ($this->take)($this->doctor);
+    DB::table('family_members')->where('person_id', $auntPerson->id)->update(['left_at' => now()]);
+
+    expect(($this->number)())->toBe([$this->user->refresh()->phone_enc, $this->person->display_name, false]);
 });

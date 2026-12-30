@@ -123,6 +123,30 @@ it('does the same in the doctor app', function (): void {
         ->and(($this->app)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertConflict()->json('code'))->toBe('already_acknowledged');
 });
 
+it('shows the latest value that joined the alert beside the first one, on the console and in the app', function (): void {
+    expect(($this->page)($this->doctor, 'console/critical-alerts/show', $this->one)['latest'])->toBeNull();
+    $this->clock->advance('3 minutes');
+    AlertFixtures::danger($this->user, $this->person, '33');
+    $this->clock->advance('3 minutes');
+    AlertFixtures::danger($this->user, $this->person, '36.5');
+    $props = ($this->page)($this->doctor, 'console/critical-alerts/show', $this->one);
+    $app = ($this->app)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
+
+    expect(VaultPagesContract::mismatchesFor('console/critical-alerts/show', $props, ownSide: false))->toBe([])
+        ->and([$props['value']['number'], $props['latest']['number']])->toBe(['31.25', '36.5'])
+        ->and($props['latest']['observedAt'])->not->toBe($props['value']['observedAt'])
+        ->and([$app->json('data.value.number'), $app->json('data.latest.number')])->toBe(['31.25', '36.5']);
+});
+
+it('gives the doctor app no way to the record: neither the value nor the report has an id there', function (): void {
+    $fields = ['name_bn', 'name_en', 'number', 'unit', 'ref_low', 'ref_high', 'observed_at', 'source'];
+    AlertFixtures::danger($this->user, $this->person, '36.5');
+    $app = ($this->app)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
+
+    expect(array_keys($app->json('data.value')))->toBe($fields)->and(array_keys($app->json('data.latest')))->toBe($fields)
+        ->and($app->getContent())->not->toContain($this->alert->observation_id, 'vault_item_id', $this->person->id);
+});
+
 it('puts the number of the open alerts beside the menu of a doctor on duty, and nothing beside that of others', function (): void {
     expect(($this->props)($this->doctor, DAP_DESK)['menuCounts']['critical-alerts'] ?? null)->toBe(1);
     AlertFixtures::endShift($this->shift);

@@ -16,6 +16,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import {
     dutyAlerts,
+    joinedAlert,
     leftAlert,
     ownAlert,
     waitingAlert,
@@ -44,6 +45,7 @@ describe.each(looks)('the desk of the alerts, %s, %s', (locale, theme) => {
         ['one that waits', <Show key="2" {...waitingAlert} />],
         ['the own one', <Show key="3" {...ownAlert} />],
         ['one that was left', <Show key="4" {...leftAlert} />],
+        ['one with two values', <Show key="5" {...joinedAlert} />],
     ])('has no axe violation: %s', async (_name, page) => {
         wear(theme);
         const { container } = renderKit(page, { locale });
@@ -155,10 +157,25 @@ describe('one alert', () => {
         expect(fetch).toHaveBeenCalledTimes(1);
     });
 
-    it('has no way to the report and says that the patient typed the value', () => {
+    it('shows the value that joined the alert as the latest one, beside the first', () => {
+        renderKit(<Show {...joinedAlert} />);
+
+        const latest = screen.getByRole('region', {
+            name: 'The latest value',
+        });
+        expect(latest).toHaveTextContent('7.4');
+        expect(latest).not.toHaveTextContent('6.80');
+        expect(
+            screen.getByRole('region', { name: 'The first value' }),
+        ).toHaveTextContent('6.80');
+    });
+
+    it('has no way to the report and says that the side of the patient typed the value', () => {
         renderKit(<Show {...ownAlert} />);
 
-        expect(screen.getByText(/Entered by the patient/)).toBeInTheDocument();
+        expect(
+            screen.getByText(/Entered on the side of the patient/),
+        ).toBeInTheDocument();
         expect(
             screen
                 .getAllByRole('link')

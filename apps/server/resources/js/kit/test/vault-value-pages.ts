@@ -178,6 +178,7 @@ export const waitingAlert: DutyAlertPageProps = {
         observedAt: '2026-12-29T04:30:00+00:00',
         isFromReport: true,
     },
+    latest: null,
     limits: { low: '2.5', high: '6.5' },
     taken: null,
     holder: null,
@@ -199,6 +200,16 @@ export const ownAlert: DutyAlertPageProps = {
     acknowledgeUrl: null,
     outcomeUrl: `${desk}/a1/outcome`,
     numberUrl: `${desk}/a1/phone`,
+};
+
+/** A second value joined it before anybody took it. */
+export const joinedAlert: DutyAlertPageProps = {
+    ...waitingAlert,
+    latest: {
+        ...waitingAlert.value,
+        number: '7.4',
+        observedAt: '2026-12-30T11:55:00+00:00',
+    },
 };
 
 /** Another doctor had it and did not reach the patient. */
