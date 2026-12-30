@@ -22,7 +22,7 @@ beforeEach(function (): void {
     $this->case = ComplaintFixtures::taken($this->admin, ComplaintFixtures::filed($this->patient, 'doctor_conduct', visit: $this->booking->id));
 });
 
-function wp15bAsk(bool $namesVisit = false, ?User $by = null): TestResponse
+function wp15bAskDoctor(bool $namesVisit = false, ?User $by = null): TestResponse
 {
     $answer = SupportFixtures::post($by ?? test()->admin, '/admin/complaints/'.test()->case->id.'/ask-doctor', ['question' => 'How do you begin a visit?', 'names_visit' => $namesVisit]);
     ComplaintFixtures::settle();
@@ -31,7 +31,7 @@ function wp15bAsk(bool $namesVisit = false, ?User $by = null): TestResponse
 }
 
 it('shows the doctor the question, the date and nothing else', function (): void {
-    wp15bAsk()->assertSessionHasNoErrors();
+    wp15bAskDoctor()->assertSessionHasNoErrors();
     $question = ComplaintStatement::query()->sole();
     expect(ComplaintFixtures::told(ComplaintNews::QUESTION))->toBe([$this->doctor->id])
         ->and($question->answer_by->toIso8601ZuluString())->toBe('2027-01-18T17:59:59Z');
@@ -45,8 +45,8 @@ it('shows the doctor the question, the date and nothing else', function (): void
 });
 
 it('takes one answer, and tells whoever handles the case', function (): void {
-    wp15bAsk();
-    wp15bAsk()->assertSessionHasErrors('question');
+    wp15bAskDoctor();
+    wp15bAskDoctor()->assertSessionHasErrors('question');
     $url = '/console/questions/'.ComplaintStatement::query()->sole()->id.'/answer';
     SupportFixtures::post($this->doctor, $url, ['answer' => 'With a greeting'])->assertSessionHasNoErrors();
     SupportFixtures::post($this->doctor, $url, ['answer' => 'Something else'])->assertSessionHasErrors('answer');
@@ -61,14 +61,14 @@ it('names the visit only when the medical lead or an admin says so', function ()
     $other = ComplaintFixtures::taken($office, ComplaintFixtures::filed($this->patient, 'no_show', visit: $this->booking->id));
     SupportFixtures::post($office, "/admin/complaints/{$other->id}/ask-doctor", ['question' => 'Were you there?', 'names_visit' => true])->assertSessionHasErrors('names_visit');
 
-    wp15bAsk(true)->assertSessionHasNoErrors();
+    wp15bAskDoctor(true)->assertSessionHasNoErrors();
     expect(SupportFixtures::page($this->doctor, '/console/questions/'.ComplaintStatement::query()->sole()->id)['question']['visitAt'])->toBe($this->booking->scheduled_start->toIso8601ZuluString());
 });
 
 it('asks the handler to confirm an answer before the doctor was heard', function (): void {
     $resolve = fn (array $data = []) => SupportFixtures::post($this->admin, "/admin/complaints/{$this->case->id}/resolve", ['body' => 'We have decided.', ...$data]);
     $resolve()->assertSessionHasErrors('without_doctor');
-    wp15bAsk();
+    wp15bAskDoctor();
     $resolve()->assertSessionHasErrors('without_doctor');
     $this->clock->advance('4 days');
     $resolve()->assertSessionHasNoErrors();
