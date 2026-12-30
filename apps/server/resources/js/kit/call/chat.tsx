@@ -89,6 +89,7 @@ export function CallChat({ url, news }: { url: string; news: number }) {
                 ref={list}
                 role="log"
                 aria-label={t('call.chat.lines')}
+                // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the lines scroll; the keyboard must reach them to read on (WCAG 2.1.1)
                 tabIndex={0}
                 onScroll={({ currentTarget: box }) => {
                     isNearEnd.current =
