@@ -25,6 +25,7 @@ use App\Modules\Booking\Support\BookingLabel;
 use App\Modules\Booking\Support\BookingNumber;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\DangerGate;
+use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Booking\Support\TimeOrder;
@@ -67,6 +68,7 @@ final class BookConsult
         private readonly UnpaidLimit $unpaid,
         private readonly UpcomingBookings $upcoming,
         private readonly SlotDesk $slots,
+        private readonly DoctorOfOwnSide $ownSide,
         private readonly FeeLookup $fees,
         private readonly PaymentDoor $payments,
         private readonly SettingsService $settings,
@@ -78,7 +80,7 @@ final class BookConsult
     ) {}
 
     /**
-     * @throws BookingProblem payments_not_open, consent_due, too_many_unpaid, time_clash, slot_taken, price_changed (409);
+     * @throws BookingProblem payments_not_open, consent_due, too_many_unpaid, time_clash, slot_taken, own_doctor, price_changed (409);
      *                        outside_coverage, danger_check_due (422)
      * @throws NotFoundHttpException this login does not act for the person
      */
@@ -115,6 +117,7 @@ final class BookConsult
             $now = $this->clock->now();
             $payBy = $now->addMinutes($this->settings->int('booking.hold_minutes'));
             $slot = $this->slots->hold($order->slotId, $order->mode, $payBy, $payBy) ?? throw new BookingProblem('slot_taken', field: 'slot');
+            $this->ownSide->assertNot($slot->doctorId, $personId, $booker);
             // After the hold, which may have waited for somebody else.
             $this->settings->readAhead([...RuleSnapshot::SETTINGS, ...OpenConsult::SETTINGS], SettingScope::lookup(speciality: $slot->specialityId));
             $quote = $this->fees->for($slot->doctorId, $slot->specialityId, BookingKindRule::feeKind($order->kind), $order->mode, $now);
