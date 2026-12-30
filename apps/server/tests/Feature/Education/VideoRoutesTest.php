@@ -79,12 +79,25 @@ const VIDEO_ADMIN_ROUTES = [
     'GET admin/media/video-covers/{video}/{width}' => ['can:education.reports.read', 'throttle:media'],
 ];
 
-/** @return array<string, RoutingRoute> the console and admin routes of the health videos, by method and address */
+const VIDEO_APP = ['web', 'auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:education.videos.watch'];
+
+/** Method and address => what stands after VIDEO_APP. */
+const VIDEO_APP_ROUTES = [
+    'GET app/videos' => ['throttle:api'],
+    'GET app/videos/{video}' => ['throttle:api'],
+    'POST app/videos/{video}/play' => ['throttle:video_play'],
+    'POST app/videos/{video}/complete' => ['throttle:api'],
+    'GET app/media/videos/{file}' => [SignedPlayAddress::class, 'throttle:video_play'],
+    'GET app/media/video-captions/{video}' => ['throttle:video_play'],
+    'GET app/media/video-covers/{video}/{width}' => ['throttle:media'],
+];
+
+/** @return array<string, RoutingRoute> the console, admin and patient routes of the health videos, by method and address */
 function videoRoutes(): array
 {
     $found = [];
     foreach (Route::getRoutes()->getRoutes() as $route) {
-        if (preg_match('#^(console|admin)/(videos|media/video)#', $route->uri()) === 1) {
+        if (preg_match('#^(console|admin|app)/(videos|media/video)#', $route->uri()) === 1) {
             $found[implode('|', array_diff($route->methods(), ['HEAD'])).' '.$route->uri()] = $route;
         }
     }
@@ -97,6 +110,7 @@ it('has exactly these routes, each with its key, its limiter and its middleware 
     $want = [
         ...array_map(fn (array $own): array => [...VIDEO_CONSOLE, ...$own], VIDEO_CONSOLE_ROUTES),
         ...array_map(fn (array $own): array => [...VIDEO_ADMIN, ...$own], VIDEO_ADMIN_ROUTES),
+        ...array_map(fn (array $own): array => [...VIDEO_APP, ...$own], VIDEO_APP_ROUTES),
     ];
     ksort($want);
 

@@ -109,3 +109,20 @@ it('lets no patient, no guest and nobody of the other surface in', function (): 
     }
     expect(HealthVideo::query()->count())->toBe(1);
 });
+
+it('answers 404 to a patient for a video that is not shown and an id of nothing, and to a guest nothing at all', function (): void {
+    $strange = [VideoFixtures::video(VideoFixtures::doctor(), 'in_review')->id, VideoFixtures::company('unpublished')->id, (string) Str::uuid()];
+    $routes = videoIdorRoutes('app');
+    VideoFixtures::onApp();
+
+    expect(count($routes))->toBeGreaterThanOrEqual(5);
+    foreach ($routes as $address) {
+        foreach ($strange as $id) {
+            expect(videoIdorStatus($address, $id))->toBe(404, "{$address} {$id}");
+        }
+    }
+    auth()->logout();
+    foreach ($routes as $address) {
+        expect(videoIdorStatus($address, $strange[1]))->toBe(401, $address);
+    }
+});

@@ -82,7 +82,7 @@ it('has fixtures for every state, a run in every state, a promise and a review',
 
 it('reads the contract of every page, and says what does not fit', function (): void {
     expect(VideoPagesContract::components())->toBe(['console/videos/index', 'console/videos/edit',
-        'admin/videos/index', 'admin/videos/show', 'admin/videos/review', 'admin/videos/topics'])
+        'admin/videos/index', 'admin/videos/show', 'admin/videos/review', 'admin/videos/topics', 'patient/videos/index', 'patient/videos/show'])
         ->and(VideoPagesContract::typeMismatches('VideoPlay', ['standard' => '/a', 'lowData' => '/b']))->toBe([])
         ->and(VideoPagesContract::typeMismatches('VideoPlay', ['standard' => '/a', 'expiresAt' => 'x']))->toBe(['VideoPlay: missing lowData', 'VideoPlay: extra expiresAt'])
         ->and(VideoPagesContract::mismatches('admin/videos/topics', ['topics' => [['key' => 'x']], 'actions' => ['create' => '/', 'back' => '/']]))

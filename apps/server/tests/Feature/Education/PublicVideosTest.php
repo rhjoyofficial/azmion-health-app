@@ -42,7 +42,7 @@ function publicVideoSeen(HealthVideo $video): array
         'more' => $reader->more((string) Str::uuid(), $language, 50) !== [],
         'standard plays' => $reader->playable(Videos::fileIdOf($video)),
         'low data plays' => $reader->playable(Videos::fileIdOf($video, 'low_data')),
-        'cover' => $reader->coverIsPublic($video->id),
+        'cover' => $reader->isShown($video->id),
         'sitemap' => in_array($video->id, array_column($reader->sitemapEntries($language), 'id'), true),
     ];
 }
@@ -93,7 +93,7 @@ it('hides a video that is not published, whatever its status', function (string 
     expect(array_filter(publicVideoSeen($video)))->toBe([]);
 })->with(['draft', 'processing', 'failed', 'unpublished']);
 
-it("hides a doctor's video, also a reviewed and public one (WP-23 widens this)", function (): void {
+it('hides the public video of a doctor who may not be booked (VideoDoctorRuleTest has the rest)', function (): void {
     $video = HealthVideo::factory()->create(['has_speech' => false, 'public_allowed' => true]);
     foreach (['standard', 'low_data'] as $kind) {
         Videos::rendition($video, $kind, Videos::file());
@@ -104,6 +104,8 @@ it("hides a doctor's video, also a reviewed and public one (WP-23 widens this)",
     $video->update(['status' => 'in_review', 'submitted_at' => '2027-01-10 05:00:00+00']);
     $video->update(['status' => 'published', 'published_at' => '2027-01-10 07:00:00+00', 'reviewed_by' => $reviewer, 'reviewed_at' => '2027-01-10 07:00:00+00']);
     $video->update(['is_public' => true]);
+
+    DB::table('doctors')->where('id', $video->doctor_id)->update(['is_bookable' => false]);
 
     expect($video->refresh()->is_public)->toBeTrue()
         ->and(array_filter(publicVideoSeen($video)))->toBe([]);
@@ -150,6 +152,7 @@ it('gives exactly the fields a page shows', function (): void {
                 'standard' => ['id' => Videos::fileIdOf($video), 'bytes' => 56_000_000],
                 'low_data' => ['id' => Videos::fileIdOf($video, 'low_data'), 'bytes' => 7_000_000],
             ],
+            'captionsId' => null, 'doctorId' => null,
         ])
         ->and($this->videos->topics('bn'))->toBe([['key' => 'heart', 'name' => 'বিষয় heart']])
         ->and($this->videos->sitemapEntries('bn'))->toBe([['id' => $video->id, 'publishedOn' => '2027-01-10']]);
@@ -299,7 +302,7 @@ it('takes no word for an id', function (): void {
 
     expect($this->videos->find('no-id', 'bn'))->toBeNull()
         ->and($this->videos->playable('no-id'))->toBeFalse()
-        ->and($this->videos->coverIsPublic('no-id'))->toBeFalse();
+        ->and($this->videos->isShown('no-id'))->toBeFalse();
 });
 
 it('plays a rendition only: never the source file of a public video', function (): void {
