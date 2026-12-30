@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { RxWritingPage } from '@/types/prescriptions-pages';
+import { PrivateWarnings } from './private-warnings';
 import { useOnce } from './use-once';
 
 /** A button that asks for a reason, sends it once, and stays open with the words when it was refused. */
@@ -147,6 +148,12 @@ export function SignedCard({
                         onDone={onDone}
                     />
                 </div>
+                {signed.actions.privateWarnings === null ? null : (
+                    <PrivateWarnings
+                        url={signed.actions.privateWarnings}
+                        needsReason={false}
+                    />
+                )}
             </div>
         </Alert>
     );

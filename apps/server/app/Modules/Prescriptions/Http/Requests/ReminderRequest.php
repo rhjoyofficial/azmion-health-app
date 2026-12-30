@@ -15,7 +15,7 @@ final class ReminderRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['isOn' => ['required', 'boolean'], 'times' => ['required', 'list', 'min:1', 'max:24'], 'times.*' => ['required', 'string', 'date_format:H:i']];
+        return ['isOn' => ['required', 'boolean'], 'times' => ['required', 'list', 'min:1', 'max:24'], 'times.*' => ['required', 'string', 'date_format:H:i', 'distinct']];
     }
 
     /** @return list<string> */

@@ -23,6 +23,8 @@ Route::prefix('console')->middleware(['auth', 'device-session', 'surface:console
         });
         // The own signed paper, also after the days of reading: to stop it (decision 26).
         Route::get('prescriptions/{prescription}', OwnPrescriptionController::class)->middleware(['can:'.RxPermissions::CANCEL, 'throttle:api'])->name('prescriptions.own');
+        // What this doctor was warned of about a medicine the patient has shown to them alone (decision 17).
+        Route::post('prescriptions/{prescription}/private-warnings', [SignPrescriptionController::class, 'privateWarnings'])->middleware(['can:'.RxPermissions::SIGN, 'throttle:api'])->name('prescriptions.private-warnings');
         Route::get('medicines', MedicineSearchController::class)->middleware(['can:'.RxPermissions::SEARCH, 'throttle:rx_search'])->name('medicines.search');
         // The key first in each line: whoever has none hears "not allowed" before anything is asked of the request.
         Route::post('consults/{consult}/close', [SignPrescriptionController::class, 'close'])->middleware(['can:'.RxPermissions::CLOSE, 'throttle:rx_write', Idempotency::class])->name('consults.close');

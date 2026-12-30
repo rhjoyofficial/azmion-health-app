@@ -25,6 +25,9 @@ final readonly class CourseReminders
     /** What a planned reminder in `scheduled_notifications` points at. */
     public const string REF = 'medication_reminder';
 
+    /** The first value of the setting. */
+    private const array THREE_TIMES = ['08:00', '14:00', '21:00'];
+
     public function __construct(private CourseDays $days, private DosePlan $plan, private SettingsService $settings, private Clock $clock) {}
 
     public function make(string $personId, PrescriptionVersion $version, PatientWords $words): void
@@ -44,6 +47,12 @@ final readonly class CourseReminders
                 'starts_on' => $begins, 'ends_on' => $last, 'is_active' => true, 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
+    }
+
+    /** How often a day this medicine rings, as it was signed. */
+    public function timesADay(DoseLine $dose): int
+    {
+        return count($this->plan->timesOfDay($dose, $this->dayTimes()));
     }
 
     /** "I have the medicine": the whole course moves, a line that continues another with it. */
@@ -92,10 +101,14 @@ final readonly class CourseReminders
     /** @return array{0: string, 1: string, 2: string} morning, noon, night */
     private function dayTimes(): array
     {
-        $times = array_values($this->settings->list('reminders.medicine_default_times'));
+        $times = array_values(array_unique($this->settings->list('reminders.medicine_default_times')));
         sort($times);
+        if (count($times) < 3) {
+            // Saved before three were asked for: two bells at one time would be a dose twice.
+            $times = self::THREE_TIMES;
+        }
 
-        // The setting holds one to six times: the first is the morning, the last the night, the middle one noon.
+        // Three to six: the first is the morning, the last the night, the middle one noon.
         return [$times[0], $times[intdiv(count($times), 2)], $times[count($times) - 1]];
     }
 

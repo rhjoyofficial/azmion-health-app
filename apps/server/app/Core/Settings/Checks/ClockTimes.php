@@ -39,7 +39,9 @@ final class ClockTimes implements CrossSettingCheck
             }
         }
 
-        return null;
+        // Morning, noon and night of a medicine: two bells at one time would be a dose twice (plan-WP-17 decision 37).
+        return $key === self::LIST && count(array_unique($value)) !== count($value) ? 'must not hold the same time twice'
+            : ($key === self::LIST && count($value) < 3 ? 'must hold at least three times: morning, noon and night' : null);
     }
 
     public static function isClockTime(string $time): bool

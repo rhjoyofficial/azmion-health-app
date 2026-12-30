@@ -9,7 +9,9 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Prescriptions\Models\MedicationReminder;
+use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Support\CourseReminders;
+use App\Modules\Prescriptions\Support\DoseLine;
 use App\Modules\Prescriptions\Support\PatientPapers;
 use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\RxProblem;
@@ -48,7 +50,9 @@ final readonly class ChangeReminder
                 throw new RxProblem('paper_not_valid');
             }
             sort($times);
-            if (count(array_unique($times)) !== count($reminder->times_local)) {
+            // Counted by the signed line and never by the row, which can be changed: a bell more would be a dose more.
+            $line = DoseLine::of(PrescriptionItem::query()->findOrFail($reminder->prescription_item_id));
+            if (count(array_unique($times)) !== count($times) || count($times) !== $this->reminders->timesADay($line)) {
                 throw new RxProblem('times_count', 422, 'times');
             }
             $reminder->update(['is_active' => $isOn, 'paused_by' => $isOn ? null : $by->id, 'times_local' => $times, 'updated_at' => $this->clock->now()]);

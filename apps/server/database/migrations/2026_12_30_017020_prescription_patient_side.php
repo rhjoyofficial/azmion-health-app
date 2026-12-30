@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  * - `medication_reminders`: the pattern of the days. Two functions say on which days one rings and which is the last; page and job ask them.
  *   A check at the end of the transaction holds reminder and line together, and a line that continues another behind that one.
  * - `doctor_chats`: one report after a consult, also when two are sent at once.
+ * - `prescription_private_warnings`: what a doctor was warned of and answered about a medicine the patient has shown to this doctor alone.
+ *   `prescription_warnings` and the signed record say it without the name, because more people read those.
  * - `message_logs`: two new words for "who is asked again before it leaves", for news about a prescription and for a private note.
  *
  * The way back refuses as soon as one prescription is there, like the migration before.
@@ -72,6 +74,28 @@ return new class extends Migration
         -- Q: what was signed in the last months and still counts (the round for "until the next visit"), and what has no record yet.
         CREATE INDEX prescription_versions_signed_at_index ON prescription_versions (signed_at) WHERE signed_at IS NOT NULL;
 
+        ALTER TABLE prescription_warnings ADD CONSTRAINT prescription_warnings_id_version_unique UNIQUE (id, version_id);
+        CREATE TABLE prescription_private_warnings (
+            warning_id uuid NOT NULL PRIMARY KEY,
+            version_id uuid NOT NULL,
+            conflict_id uuid NOT NULL,
+            detail_enc text NOT NULL,
+            reason_enc text NULL,
+            created_at timestamptz(6) NOT NULL DEFAULT now(),
+            updated_at timestamptz(6) NOT NULL DEFAULT now(),
+            CONSTRAINT prescription_private_warnings_warning_foreign FOREIGN KEY (warning_id, version_id)
+                REFERENCES prescription_warnings (id, version_id) ON DELETE CASCADE,
+            CONSTRAINT prescription_private_warnings_conflict_id_foreign FOREIGN KEY (conflict_id)
+                REFERENCES prescription_private_conflicts (id) ON DELETE RESTRICT
+        );
+        CREATE INDEX prescription_private_warnings_version_id_index ON prescription_private_warnings (version_id);
+        CREATE INDEX prescription_private_warnings_conflict_id_index ON prescription_private_warnings (conflict_id);
+        -- Frozen with the signature, like every row of a version.
+        CREATE TRIGGER prescription_private_warnings_signed_guard BEFORE INSERT OR UPDATE OR DELETE ON prescription_private_warnings
+            FOR EACH ROW EXECUTE FUNCTION prescription_children_guard();
+        CREATE TRIGGER prescription_private_warnings_no_truncate BEFORE TRUNCATE ON prescription_private_warnings
+            FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
+
         CREATE UNIQUE INDEX doctor_chats_one_report_per_consult ON doctor_chats (consult_id) WHERE origin = 'report_followup';
         SQL;
 
@@ -84,6 +108,11 @@ return new class extends Migration
         END;
         $do$;
 
+        CREATE OR REPLACE FUNCTION rx_times_differ(times time[]) RETURNS boolean
+        LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+            SELECT count(*) = count(DISTINCT t) FROM unnest(times) AS t
+        $$;
+
         ALTER TABLE medication_reminders
             ADD COLUMN step_days smallint NOT NULL DEFAULT 1,
             ADD COLUMN week_days smallint[] NULL,
@@ -93,6 +122,8 @@ return new class extends Migration
             ADD CONSTRAINT medication_reminders_week_days_check CHECK (week_days IS NULL OR rx_week_days_ok(week_days)),
             ADD CONSTRAINT medication_reminders_month_day_check CHECK (month_day BETWEEN 1 AND 28),
             ADD CONSTRAINT medication_reminders_minutes_before_check CHECK (minutes_before BETWEEN 0 AND 240),
+            -- Two bells at one time would be a dose twice.
+            ADD CONSTRAINT medication_reminders_times_differ_check CHECK (rx_times_differ(times_local)),
             ADD CONSTRAINT medication_reminders_pattern_check CHECK ((step_days > 1)::int + num_nonnulls(week_days, month_day) <= 1);
         DROP INDEX medication_reminders_prescription_item_id_index;
         CREATE UNIQUE INDEX medication_reminders_item_unique ON medication_reminders (prescription_item_id);
@@ -224,7 +255,9 @@ return new class extends Migration
         DROP INDEX medication_reminders_running_index, medication_reminders_item_unique;
         CREATE INDEX medication_reminders_prescription_item_id_index ON medication_reminders (prescription_item_id);
         ALTER TABLE medication_reminders
+            DROP CONSTRAINT medication_reminders_times_differ_check,
             DROP COLUMN step_days, DROP COLUMN week_days, DROP COLUMN month_day, DROP COLUMN minutes_before;
+        DROP FUNCTION rx_times_differ(time[]);
 
         -- A message of a circle that is not known any more is not sent; the word would not fit the old list.
         UPDATE message_logs SET circle = 'side' WHERE circle IN ('side_prescriptions','side_hidden_item') AND status NOT IN ('queued','waiting');
@@ -237,6 +270,8 @@ return new class extends Migration
                 circle NOT IN ('side','side_payments','critical') OR person_id IS NOT NULL OR status NOT IN ('queued','waiting'));
 
         DROP INDEX prescription_versions_signed_at_index, doctor_chats_one_report_per_consult;
+        DROP TABLE prescription_private_warnings;
+        ALTER TABLE prescription_warnings DROP CONSTRAINT prescription_warnings_id_version_unique;
         DROP TABLE prescription_starts;
         DROP TABLE prescription_change_watch;
         SQL;

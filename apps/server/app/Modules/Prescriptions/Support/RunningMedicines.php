@@ -79,7 +79,7 @@ final class RunningMedicines
         $prescriptions = Prescription::query()->where('person_id', $personId)->whereIn('status', ['signed', 'amended'])
             ->when($except !== null, fn (EloquentBuilder $q) => $q->where('id', '<>', $except))
             ->when($hidden, fn (EloquentBuilder $q) => $q->whereIn('id', $kept), fn (EloquentBuilder $q) => $q->where(fn (EloquentBuilder $one) => $one->whereNotIn('id', $kept)
-                ->when($shown !== [], fn (EloquentBuilder $also) => $also->orWhereIn('current_version_id', DB::table('prescription_items')->select('version_id')->whereIn('id', $shown)))))
+                ->when($shown !== [], fn (EloquentBuilder $also) => $also->orWhereIn('current_version_id', DB::table('prescription_items')->select('version_id')->whereIn('id', array_keys($shown))))))
             ->with(['currentVersion.start', 'currentVersion.items' => fn (Relation $items) => $items->orderBy('sort'), 'currentVersion.items.ingredients'])
             ->orderBy('id')->get();
         $lines = [];
@@ -94,13 +94,13 @@ final class RunningMedicines
             // Until the patient has said when it began, it is counted from the morning after the signature; a chain is one course.
             $begins = $version->start?->starts_on->toDateString() ?? self::plus($signed, 1);
             foreach ($version->items as $item) {
-                if ($isKept && in_array($item->id, $shown, true) === $hidden) {
+                if ($isKept && isset($shown[$item->id]) === $hidden) {
                     continue;
                 }
                 $last = $this->lastDay($item, $version->items->all(), $begins, $visit) ?? self::plus($signed, $most);
                 if ($last >= $today) {
                     $lines[] = new RunningLine($item->id, $item->name_snapshot, $isKept ? '' : $prescription->number, array_values($item->ingredients
-                        ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()));
+                        ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()), $isKept ? $shown[$item->id] : null);
                 }
             }
         }
@@ -132,12 +132,12 @@ final class RunningMedicines
         return $this->privacy->hiddenFromDoctor($doctorUserId, $personId, HiddenItemType::Prescription);
     }
 
-    /** @return list<string> lines of hidden prescriptions that the person has shown to this doctor (plan-WP-17 decision 17) */
+    /** @return array<string, string> lines of hidden prescriptions that the person has shown to this doctor (plan-WP-17 decision 17) => by which note, the first one */
     private static function shownTo(string $doctorUserId, string $personId): array
     {
-        return array_values(DB::table('prescription_private_conflicts as n')->join('prescription_items as i', 'i.id', '=', 'n.item_id')
+        return DB::table('prescription_private_conflicts as n')->join('prescription_items as i', 'i.id', '=', 'n.item_id')
             ->join('prescription_versions as v', 'v.id', '=', 'i.version_id')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->join('doctors as d', 'd.id', '=', 'v.signed_by_doctor_id')
-            ->whereNotNull('n.shown_to_doctor_at')->where('p.person_id', $personId)->where('d.user_id', $doctorUserId)->distinct()->pluck('n.hidden_item_id')->map(strval(...))->all());
+            ->whereNotNull('n.shown_to_doctor_at')->where('p.person_id', $personId)->where('d.user_id', $doctorUserId)->orderByDesc('n.id')->pluck('n.id', 'n.hidden_item_id')->all();
     }
 
     private static function plus(string $day, int $days): string
