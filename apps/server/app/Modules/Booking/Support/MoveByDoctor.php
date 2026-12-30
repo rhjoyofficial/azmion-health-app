@@ -52,7 +52,7 @@ final class MoveByDoctor
         ])->transitionTo(BookingStatus::Confirmed, $cause, $actor);
         $this->slots->take($slotId, $booking->id);
         if ($cause === DoctorsMove::PASSED) {
-            $this->relabel->handle($booking->id, $booking->label);
+            $this->relabel->handle($booking->id, $booking->label === 'first' ? 'first' : 'follow_up');
         }
 
         // The one who acted for the doctor stands here, also when it was the patient's yes that let it happen: the patient chose no time.

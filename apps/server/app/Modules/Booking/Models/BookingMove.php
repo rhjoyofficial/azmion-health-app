@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $moved_by
  * @property string $cause
  * @property CarbonImmutable $moved_at
+ * @property CarbonImmutable|null $agreed_at the patient said that the doctor's new time fits; the one column that may still change, once
  * @property CarbonImmutable $created_at
  */
 #[UseFactory(BookingMoveFactory::class)]

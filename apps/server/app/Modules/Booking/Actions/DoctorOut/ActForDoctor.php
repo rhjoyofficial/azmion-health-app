@@ -54,6 +54,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * of what was done, and the change of the booking. Whatever is refused leaves nothing behind.
  *
  * A dearer doctor moves nothing: the time is held, and AnswerPass does the rest when the patient says yes.
+ *
+ * @phpstan-type Facts array{id: string, bookingId: string, doctorId: string, action: string, reason: string, actedBy: string, onceKey: string, supportTaskId: string, oldStart: CarbonImmutable}
  */
 final class ActForDoctor
 {
@@ -154,7 +156,7 @@ final class ActForDoctor
         $id = (string) Str::uuid7();
         $facts = [
             'id' => $id, 'bookingId' => $booking->id, 'doctorId' => (string) $booking->doctor_id, 'action' => $order->action, 'reason' => $order->reason,
-            'actedBy' => $by->id, 'onceKey' => $order->onceKey, 'oldStart' => $booking->scheduled_start,
+            'actedBy' => $by->id, 'onceKey' => $order->onceKey, 'oldStart' => $booking->scheduled_start ?? throw new LogicException('asked before'),
             'supportTaskId' => $this->careCall->handle($id, $booking->person_id, $booking->id),
         ];
         $this->takeOut->handle((string) $booking->slot_id, $by);
@@ -171,7 +173,7 @@ final class ActForDoctor
         return $done;
     }
 
-    /** @param  array<string, mixed>  $facts */
+    /** @param  Facts  $facts */
     private function cancel(User $by, Booking $booking, array $facts): Intervention
     {
         $done = $this->interventions->write(new NewIntervention(...$facts));
@@ -180,7 +182,7 @@ final class ActForDoctor
         return $done;
     }
 
-    /** @param  array<string, mixed>  $facts */
+    /** @param  Facts  $facts */
     private function reschedule(User $by, Booking $booking, DoctorOutOrder $order, array $facts): Intervention
     {
         $now = $this->clock->now();
@@ -194,7 +196,7 @@ final class ActForDoctor
         return $done;
     }
 
-    /** @param  array<string, mixed>  $facts */
+    /** @param  Facts  $facts */
     private function pass(User $by, Booking $booking, DoctorOutOrder $order, array $facts): Intervention
     {
         if ($this->money instanceof PassMoneyNotOpen) {

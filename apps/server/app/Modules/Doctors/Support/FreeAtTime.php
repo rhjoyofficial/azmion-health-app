@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Core\Database\Casts\PgArray;
+use App\Modules\Doctors\Contracts\SlotOffer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 

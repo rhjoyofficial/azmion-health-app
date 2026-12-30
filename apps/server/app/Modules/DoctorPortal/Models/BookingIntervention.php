@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\DoctorPortal\Models;
 
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\DoctorPortal\BookingInterventionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,27 @@ use Illuminate\Database\Eloquent\Model;
  * that); a cheaper one credits the wallet through a refund that names this row as its cause. The doctor is the
  * booking's doctor when the row is written. Every reference points at another module: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $booking_id
+ * @property string $doctor_id
+ * @property string $action
+ * @property string $reason
+ * @property string $acted_by_user_id
+ * @property string $once_key
+ * @property string|null $support_task_id
+ * @property CarbonImmutable $old_start
+ * @property CarbonImmutable|null $new_start
+ * @property string|null $new_doctor_id
+ * @property string|null $new_slot_id
+ * @property int|null $old_fee_taka
+ * @property int|null $new_fee_taka
+ * @property int|null $fee_difference_taka
+ * @property string $patient_decision
+ * @property CarbonImmutable|null $decision_due_at
+ * @property CarbonImmutable|null $decided_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(BookingInterventionFactory::class)]
 final class BookingIntervention extends Model
