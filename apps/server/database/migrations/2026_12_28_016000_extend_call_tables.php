@@ -119,7 +119,7 @@ return new class extends Migration
                 ADD CONSTRAINT call_participants_tried_reason_check CHECK (tried_reason IN
                     ('no_microphone','no_camera','no_network','no_browser','no_service','other')),
                 ADD CONSTRAINT call_participants_tried_check CHECK ((tried_at IS NULL) = (tried_reason IS NULL)),
-                ADD CONSTRAINT call_participants_removed_reason_check CHECK (removed_reason IN ('left','right_lost','call_over')),
+                ADD CONSTRAINT call_participants_removed_reason_check CHECK (removed_reason IN ('left','right_lost','call_over','other_doctor')),
                 ADD CONSTRAINT call_participants_removed_check CHECK (
                     (removed_at IS NULL) = (removed_reason IS NULL) AND (removed_at IS NULL OR NOT connected)),
                 ADD CONSTRAINT call_participants_video_seconds_check CHECK (video_seconds >= 0);

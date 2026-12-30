@@ -32,9 +32,11 @@ final class TellTried
 
     public function handle(User $user, string $consultId, TriedReason $reason): void
     {
-        $role = $this->mayEnter->assert($user, Consult::query()->findOrFail($consultId));
-        DB::transaction(function () use ($user, $consultId, $reason, $role): void {
+        $this->mayEnter->assert($user, Consult::query()->findOrFail($consultId));
+        DB::transaction(function () use ($user, $consultId, $reason): void {
             $consult = $this->rows->lockForPresence($consultId);
+            // Asked again on the locked row: the patient may have gone to another doctor while we waited.
+            $role = $this->mayEnter->assert($user, $consult);
             if (! in_array($consult->status, ConsultStatus::OPEN, true)) {
                 throw CallProblem::over();
             }

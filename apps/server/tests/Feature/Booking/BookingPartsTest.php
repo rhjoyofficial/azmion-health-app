@@ -69,14 +69,14 @@ it('asks for a list once: twenty bookings cost as many queries as one', function
 
 it('says what a cancel gives back before the button: nothing for an unpaid one, all, half, nothing', function (): void {
     $parts = ($this->parts)();
-    expect($parts->cancelOffer($this->booking))->toMatchArray(['shareBp' => null, 'shareTaka' => null, 'asksRefundTo' => false]);
+    expect($parts->cancelOffer($this->user, $this->booking))->toMatchArray(['shareBp' => null, 'shareTaka' => null, 'asksRefundTo' => false]);
 
     $paid = wp12a_paid($this->booking);
     MyBookingFixtures::basket($paid);
     $at = function (int $hoursBefore) use ($paid): ?array {
         $this->clock->set($this->start->subHours($hoursBefore));
 
-        return ($this->parts)()->cancelOffer($paid);
+        return ($this->parts)()->cancelOffer($this->user, $paid);
     };
 
     expect($at(24))->toMatchArray(['shareBp' => 10000, 'shareTaka' => 500, 'asksRefundTo' => true])
@@ -93,7 +93,7 @@ it('gives everything back while the doctor cannot come, whatever the hour', func
     $this->clock->set($this->start->subHour());
 
     expect(($this->parts)()->doctorCannotCome($paid))->toBeTrue()
-        ->and(($this->parts)()->cancelOffer($paid))->toMatchArray(['shareBp' => 10000, 'shareTaka' => 500]);
+        ->and(($this->parts)()->cancelOffer($this->user, $paid))->toMatchArray(['shareBp' => 10000, 'shareTaka' => 500]);
 });
 
 it('says that something is owed back and why, and no sum before the money itself is worked out', function (): void {

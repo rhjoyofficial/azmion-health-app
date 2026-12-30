@@ -2,12 +2,13 @@
 # Two browsers in one call (plan-WP-16, step 3): serves this worktree with a database and a call server of its own, makes one consult
 # that begins now, and lets apps/server/tests/site/call-journeys.mjs walk it. Needs a build (pnpm build) and a running call server:
 #   CALL_ENV=<file with LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_URL, LIVEKIT_METRICS_URL, LIVEKIT_PUBLIC_URL> \
-#   sh scripts/call-journeys.sh <env file of infra/local> <test database> <port>
+#   sh scripts/call-journeys.sh <env file of infra/local> <test database> <port> [time|line]
+# `time` (the default): a consult booked for a time, the whole walk. `line`: "a doctor now", from the waiting page to the free seat.
 # On the PC only: the build server of GitHub has no call server.
 set -u
 export MSYS_NO_PATHCONV=1
 root=$(cd "$(dirname "$0")/.." && (pwd -W 2>/dev/null || pwd))
-env_file=$1; db=$2; port=$3; origin=http://127.0.0.1:$port
+env_file=$1; db=$2; port=$3; way=${4:-time}; origin=http://127.0.0.1:$port
 case "$db" in dorodi_test_*) ;; *) echo "REFUSED: $db is not a test database (dorodi_test_<name>): it is emptied." >&2; exit 64 ;; esac
 [ -f "$root/apps/server/public/build/manifest.json" ] || { echo "REFUSED: there is no build in apps/server/public/build." >&2; exit 64; }
 [ ! -f "$root/apps/server/public/hot" ] || { echo "REFUSED: apps/server/public/hot exists." >&2; exit 64; }
@@ -44,9 +45,9 @@ for what in "migrate:fresh --seed" "sample:seed"; do
 done
 # The look every 15 seconds.
 docker exec -d "$name" php artisan schedule:work
-scene=$(docker exec "$name" php tests/site/call-scene.php) || { echo "$scene"; exit 1; }
+scene=$(docker exec "$name" php tests/site/call-scene.php video "$way") || { echo "$scene"; exit 1; }
 cd "$root/apps/server" || exit 1
-CALL_SCENE=$scene CALL_HOST=${public#ws*://} SITE_ORIGIN=$origin node tests/site/call-journeys.mjs
+CALL_SCENE=$scene CALL_SHOTS=storage/call-journeys/$way CALL_HOST=${public#ws*://} SITE_ORIGIN=$origin node tests/site/call-journeys.mjs
 code=$?
 [ "$code" = 0 ] || docker logs --tail 60 "$name" 2>&1 | grep -v ' \[200\]\| Accepted\| Closing' | tail -40
 exit "$code"

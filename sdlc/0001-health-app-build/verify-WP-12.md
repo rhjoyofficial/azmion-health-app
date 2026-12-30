@@ -1,6 +1,6 @@
 # Verify: WP-12 Booking and the queue
 
-- Reads `plan-WP-12.md`. This is the part 12a (danger check, booking, form, consent, payment door, doctor and office pages); 12b and 12c add their own parts.
+- Reads `plan-WP-12.md`. This is the part 12a (danger check, booking, form, consent, payment door, doctor and office pages); 12b (a doctor now, the duty desk, the no-show) has its part at the end. 12c adds its own.
 - Branch `wp/12a-booking`. PHP runs only in one-off containers on a copy of the branch, on test databases whose names begin with `dorodi_test_wp12a`.
 - Output files are named without their folder: `H:/WORK/AZMION/wp08-scratch/out/<name>.txt`.
 
@@ -460,7 +460,7 @@ After the repairs, on cfbb2049: every file about booking, access, consent, the s
 | T20 a lost consult after a change by the office | `BookingRulesTest`, `DoctorIsOutJobTest`, `DoctorOutWiredTest` |
 | T21 the form after a cancel | `DoctorBookingsTest`, `IntakeApiTest` |
 | T22 a notice to somebody without access | `BookingRulesTest`, `BookingPrivacyTest`, `DoctorIsOutJobTest` |
-| T8 to T10, T16, T17, T23 | the queue: built and proven in 12b |
+| T8 to T10, T16, T17, T23 | the queue: see the table of 12b at the end of this file |
 
 ## Findings of the reviews while it was built
 
@@ -488,3 +488,109 @@ Notes of the review that need no code in 12a:
 - **For WP-13:** a payment that is still at work needs a state of its own, see "The fourth walk and its repairs".
 - **For WP-13:** the database does not freeze the fee, the rules and the refund columns of a booking; only the code leaves them alone. Look at it when real money comes.
 - **For WP-13 and later:** a recording that a patient makes for a booking is a file of that person, and so it counts in the storage of their health records (`vault.max_stored_mb`, 2,048 MB as shipped). Somebody near the limit has less room for papers, and a full vault opens no new upload of a paper. Left as it is at the join (27 Dec 2026); decide again when recordings get longer or many.
+
+## 12b: "a doctor now" and the line
+
+- Branch `wp/12b-queue`, from a75825170. This part is the engine of the line (groups A to E) and the side of the patient (group F). The duty desk of the doctor and the supervisor (group G, `wp/12b-duty-desk`) and the no-show (group H, `wp/12b-no-show`) were built on branches of their own and are merged here.
+- PHP ran in one-off containers on databases `dorodi_test_wp12b*`. Logs: `H:/WORK/AZMION/wp08-scratch/out/W12B-<name>.txt`, and `W12BR-<name>.txt` for the runs in the checking tree.
+
+### What ran on which commit
+
+The head that counts is a1b1989ac: the line, the patient's side, the duty desk, the no-show and join-5 at ae6d47033. The runs marked with a star stood on 6ff6016f3, which differs from it only in the name of one test helper.
+
+| What | Result | Log |
+|---|---|---|
+| Races of the line, the duty desk and the no-show (READ COMMITTED and REPEATABLE READ), `Booking/Queue`, `Booking/Index` | 198 passed | `W12B-k1b` |
+| `Booking/Duty`, `Booking/NoShow`, who may open which door, the contract of the pages, the settings | 503 passed | `W12B-k2` |
+| Architecture, the schema of WP-12, SMS by notice | 213 passed | `W12B-k3` |
+| `Booking/Change`, `Mine`, `Danger`, `Intake`, `DataRights` | 445 passed | `W12B-g4` |
+| `Booking/Office`, `Console`, `DoctorOut`, health page, console kit, live channels | 438 passed | `W12B-g5` |
+| The other files of `tests/Feature/Booking` | 74, 73, 7 and 74 passed | `W12B-k6`, `r1`, `r2`, `r3` |
+| Payments: refunds, settling, fees * | 356 passed | `W12B-p1` |
+| Payments: papers | 78 passed, 11 skipped: no PDF service ran here | `W12B-p2` |
+| Payments: the night, finance and data rights, the single files | 103, 170 and 268 passed | `W12B-p3`, `p4`, `p5` |
+| Payments: checkout, gateway, held money, pages | 425 passed | `W12B-k4` |
+| Races of booking a time and of the money, the picked person, the menu of the vault | 124 passed | `W12B-p6` |
+| The other races of booking | 61 passed | `W12B-q1` |
+| The other races of payments | 80 passed | `W12B-q2` |
+| Larastan, whole tree | 2 errors, both a missing type on `NoShowRecord`; the types are written in the commit after it and Larastan has NOT run again | `W12B-stanF` |
+| Types (both), format, lint, whole tree | 0 | `W12B-ty3` |
+| Unit tests: office bookings, money, payments of the patient, stylesheet | 295 passed | `W12B-ty3` |
+| Unit tests: pages of the patient * | 416 passed | `W12B-vb` |
+| Browser: office bookings, looks of the payments, a doctor now * | 173 passed | `W12B-br6` |
+| Browser: money of the office, my bookings, duty desk * | 240 passed | `W12B-br7` |
+
+On earlier commits, not repeated on this head: the website with Architecture (408, `W12B-h1`), the unit tests of the kit and the duty desk (978, `W12B-va`) and the browser test of a time that ran out (inside 147, `W12B-br5`), all on bb943eb9b, before the no-show and join-5.
+
+One run on 853b78394 (before join-5) showed five red tests in Payments and was cut off by its time limit before it named them (`W12B-h3`). They are the random refund stories 20261248, 20261252, 20261260, 20261273 and 20261277: the branch of the no-show, which is without join-5 too, has the same five red by name (`W12BH-n3`), with the same distances between them. join-5 repaired that test, and it is green above (`W12B-p1`).
+
+The whole suite did not run on this branch. It belongs to whoever joins it.
+
+### The guards of the line, each taken away once
+
+Every guard was taken out of the code by a script in a tree of its own, and `Wp12QueueRaceTest` ran again: real connections, READ COMMITTED and REPEATABLE READ. A guard is proven when a test goes red without it. Cases M0 to M8 ran with 30 races, M0 and M9 again with 34 on f047d9335.
+
+| Guard | Without it | Log |
+|---|---|---|
+| none taken away | green, 34 passed | `W12BR-locksd` |
+| The booking and the place are locked before a patient's wait ends (`PatientLine`) | red, 2: R9, R15 | `W12BR-locks` |
+| The doctor on the place is compared again after the locks (`PatientLine`) | red, 1: R9 | `W12BR-locks` |
+| An offer is given only to a place that still waits (`RunQueue`) | red, 1: R15 | `W12BR-locks` |
+| An offer is taken back only while it is that offer (`RunQueue`) | red, 1: R8 | `W12BR-locks` |
+| A yes counts only for that offer, that doctor, that shift, in time (`AcceptOffer`) | red, 4: R8, R9 | `W12BR-locks` |
+| Paying takes the person first (`ConfirmBooking`) | red, 2: R16 | `W12BR-locks` |
+| The seat is locked (`DutySeats`). Guarded twice: the port of the seats locks it too | one away: green. Both away: red, 1: R11 | `W12BR-locks`, `W12BR-locksb` |
+| The doctor is asked again at the yes. Guarded twice: the seat must have been free | one away: races green, `AcceptOfferTest` red, 2. Both away: red, 2: R11 | `W12BR-locksb` |
+| A doctor with a patient in hand is not offered another. Guarded twice: a UNIQUE index | one away: green. Both away: red, 1: the second R7 | `W12BR-locksd` |
+
+The same for the duty desk (`Wp12DutyRaceTest`, group G) and the no-show (`Wp12NoShowRaceTest`, group H):
+
+| Guard | Without it |
+|---|---|
+| G: the seat is locked | red, 1 |
+| G: a no counts only for that offer | red, 4 |
+| G: an offer by hand goes only to a place that still waits | red, 3 |
+| H: the time and the booking are locked before somebody is judged absent | red, 2 of 6 |
+| H: the second look under the locks | red, 2 of 6 |
+| H: the lock when a no-show is overruled | red, 1 of 4 |
+
+The last line of the first table was not proven at first: with both guards away the 30 races stayed green (`W12BR-locksc`), because no race reached that moment. The race "a doctor who is given a patient while the runner is on its way" was written for it (771ba284b).
+
+### Where 12b departs from its plan
+
+- **The tests of the line and of the patient's side were written beside the code and not seen red before it.** The rules of the database were (ad5139e90). For the guards the table above takes the place of it.
+- **No page "practice payment".** The payment came with WP-13a. A doctor now is bought as a booking that waits for its payment, on the same page and through the same door as a booked time. A price of 0 goes into the line at once.
+- **After paying the page of the booking shows a card that leads to the waiting page.** It does not jump there by itself.
+- **The app names a place by the id of its booking,** `/api/v1/instant-queue/entries/{booking}`: the booking exists before the place does.
+- **No Action `LeaveQueue`.** Leaving is `CancelBooking` with `CancelBy::leave`, so there is one way to end a booking.
+- **Two migrations have other numbers** (2026_12_28_012030 and 012040): the planned one was taken. One index more than planned, for the last fifty consults of the line.
+- **More than the plan says:** `queue:close` ends the wait of everybody who waits, with the whole fee owed back, for a night when the service has to stop. It does not stop new patients, and says so: end the shift first.
+- **More than the plan says:** the emergency page offers the duty doctor only to the login that ticked the sign, and only while the line is open. A caregiver is not told that somebody else ticked.
+
+### The threat model, and what proves each line of 12b
+
+| # | Proven by |
+|---|---|
+| T1 somebody else's person | `BookingIdorTest`: the four doors of the line on the web and three of the app, with a stranger, an ended caregiver, a caregiver without the scope and a relative who only reads |
+| T8 a patient jumps the line | `JoinQueueTest`, "the danger check": first only with a stored tick of the same login, once for each check, and not after a later "none of these". The browser sends no priority |
+| T9 a doctor picks patients | `RunQueueTest`: one offer at a time to the doctor who had none for the longest time; no answer switches the seat off. What the desk shows and what is logged: `tests/Feature/Booking/Duty` |
+| T10 two doctors, one patient | races R7 to R11 and R15 in `Wp12QueueRaceTest`, both isolation levels; the table above; `Wp12bSchemaTest` |
+| T16 paying for a call that could not take place | leaving after the doctor's minutes gives everything back while nobody knows who was there (`LeaveAndPayTest`). Who was absent, what it gives back and who may overrule it: `tests/Feature/Booking/NoShow` |
+| T17 somebody else's channel | `QueueChannelsTest`: the patient, a caregiver with the right, the own doctor while approved; ids only |
+| T19 "too many requests" in danger | leaving the line and its page have the wide limit of reading, not the ten an hour of booking (`BookingDoorsTest`) |
+| T23 the line stands still | `RunQueueTest`: one broken row, and the red line on the health page after a minute |
+
+What the own side cannot see: a doctor who uses another number as a patient and is linked to nobody is not found. Such a doctor could be offered themselves.
+
+### Open in 12b
+
+| What | Why it is open | Who closes it |
+|---|---|---|
+| "Start the call" | `callUrl` is null and `CallPresence` answers "nobody knows" until there are calls. The waiting page shows the doctor and no button that leads nowhere | WP-16 |
+| "Held" as the end of a consult | `LineEnd::held` is built and tested; nothing in the app calls it but the practice button of group G | WP-16 |
+| "A doctor now" is offered while a price of general practice counts and consults can be paid | One place decides (`DoctorNowOffer`), for the website, the menu, the emergency page and the address. There is no switch of its own, and without a shift the button stays: the page says when the next one begins | The owner, if a switch or a rule on shifts is wanted |
+| Nobody is judged absent yet | The job runs every minute, but `CallPresence` answers "nobody knows" until there are calls, and then nobody is judged | WP-16 |
+| The app cannot ask whether "a doctor now" is offered | A try is refused in words (price_changed, payments_not_open), no money moves | The first app that shows the button |
+| Typical minutes of a consult (8), longest wait (20), seconds for a yes (30), share after a yes (half) | Shipped values. All are settings | The owner and the medical lead |
+| The new Bangla (`queue`, the lines of the emergency page and of the notices) | Written here, not read by a native reader | A person |
+| The page keeps the session of a waiting patient for up to one hour after the last touch | Somebody who waits touches nothing, and an idle session would end under them. On a shared phone the page stays open that long | Known. Look at it with the first real waits |

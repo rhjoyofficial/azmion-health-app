@@ -6,23 +6,41 @@
 
 ## What was checked
 
-RESULTS_TABLE
+Counted from the logs. The commit is the one the run copied; what changed after it is named.
+
+| What | Result | Commit | Log |
+|---|---|---|---|
+| the call: gate, presence, every end, hook, queues, locks | 59 passed; 39 passed, 3 skipped | `ffb0732be` | `calls8a`, `calls8b` |
+| the 3 skipped ones, with the real call server: a token of somebody taken out opens nothing any more | 3 passed | `ffb0732be` | `removed3` |
+| chat, bell, tokens, routes, texts, consent texts, all invitations and papers | 153 passed, 1 failed (the page of the code was not in the build yet) | `61c49f343` | `calls9` |
+| invitations, papers, call pages, strangers at every door, SMS texts, on the new build | 94 passed | `ffb0732be` | `pages1` |
+| races of the call, the chat, the papers and the invitations at both isolation levels, schema, index use, settings | 672 passed | `61c49f343` | `races6` |
+| neighbours in Booking, Accounts, Vault, my data | 187 passed; 323 passed | `ffb0732be` | `near3a`, `near3b` |
+| Architecture | 108 passed | `61c49f343` | `arch2` |
+| Larastan, the whole app | 0 findings (6 at `61c49f343`, repaired) | `ffb0732be` | `stan3`, `stan4` |
+| types of the pages | 0 errors | `61c49f343` | `js5` |
+| lint and format of the call pages | clean (3 warnings at `61c49f343`, repaired) | `8bac903a7` | `js5`, by hand after it |
+| unit tests of the call pages | 148 passed | `61c49f343` | `js5` |
+| build and two browsers | all steps | `8bac903a7` | `build11`, `journey20` |
+
+Between `61c49f343` and `ffb0732be` lie three lint comments, two lines about types and one query of a paper written another way; the tests of the papers ran after that. The whole suite was not run here: it belongs to the join. `near2a`, all Booking tests in two halves, was cut off by the time limit and is no result.
 
 ## Two browsers in one call
 
 `scripts/call-journeys.sh`: a patient on a phone-sized page and a doctor on a wide one, made-up camera and microphone, a real call server, every step by a press of a button.
 
-All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before the merge of group D.
+All steps passed in one run on `8bac903a7` (log `journey20`, exit 0), with the chat, the papers and the invitations on the pages. The live line is off in this journey: the pages ask every ten seconds.
 
 | Step | What was seen |
 |---|---|
 | 1 | from the booking to the page of the call with one press, both |
-| 2 | inside after "Join": patient 863 ms, doctor 836 ms |
+| 2 | inside after "Join": patient 1377 ms, doctor 868 ms |
 | 3 | for three seconds before "Start" not one packet of the other |
-| 4 | after "Start" both hear each other within 1437 ms and see each other within 1558 ms |
+| 4 | after "Start" both hear each other within 1119 ms and see each other within 1225 ms |
 | 5 | the page is loaded again: the patient is back in the call and hears |
+| 5b | a message each way, and the doctor opens a paper of the patient while the sound goes on |
 | 6 | 200 kbps down for a minute: 100 of 100 pieces of sound, no picture |
-| 7 | ten times "Leave" and "Join": the first sound after 1154 to 1687 ms, and the doctor hears the patient again |
+| 7 | ten times "Leave" and "Join": the first sound after 819 to 1214 ms, and the doctor hears the patient again |
 | 8 | a second device stays out, takes the call over when asked, and the first one takes it back |
 | 9 | "End": line, camera and microphone are off on both sides, the doctor answers the question, the call is over on both pages |
 | 10 | no fault on either page (two harmless words of the call library are named in the script), no address asked but ours, the live line and the call server |
@@ -70,20 +88,31 @@ All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before
 | A page that lies | rights in the token, names from our server, numbers without an effect on money | `TokenTest`, `GateTest` |
 | A real patient before the recording exists | two locks: never under `APP_ENV=production`, never without sample mode; `calls.enabled` is off | `PracticeLockTest` |
 | "Not there" because our side stood still | unknown is an answer of its own; nobody loses money on it | `PresenceTest`, `EveryEndTest` |
-| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13 |
-| A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13 (the no-show written by hand after `CheckNoShows::end` until both stand in one tree) |
+| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13, `Wp16LineRaceTest` |
+| A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13, with the real `CheckNoShows` |
+| The doctor changes in the same second (found by the security check of `3c2161dd1`, it was real): doctor A is asked for the right, the patient goes back to the line, then A's write goes through | every write asks again behind its lock, on the locked row, and goes by the role found there | `LineCallTest` (one test for each write, the change put between question and lock), `Wp16LineRaceTest` ("Start" and "a place" against "taken back") |
+| The first doctor leaves something behind: their "Start", their place, a token given a moment before | `GiveConsultDoctor` clears the start and the place, also when another doctor takes over directly; the look right after it, and every later look, makes the token worthless at the call server. While the gate is open or the call is held the doctor cannot change, neither by our code nor in the table | `LineCallTest`, `RemovedTest` (real server: a token that was given and never used) |
 | A booking held by an empty room | only a call that really runs counts as "still busy", and never past grace + `noshow.doctor_busy_extra_minutes` | `PresenceTest`. Each part of the rule was taken out once in a copy (log `rule-out`): never busy, 3 tests red; no time limit, 3 red; a room without a patient counts, 1 red. The whole rule: green in `calls7` |
 | The doctor of a consult reads the record of the patient | the right comes from the consult and goes with it: after a pass the new doctor reads nothing before a new yes; an item the patient hid stays hidden | `DoctorReadsVaultTest` |
 | The camera on another page | `Permissions-Policy` gives the camera to the call pages alone; no other page of the app asks for it (checked by hand with git grep: only the microphone for the voice form, no `capture` field) | `CallPageTest` |
 | Names on a locked screen | the SMS of a ring names nobody | `RingTest` |
 | The secret of the call server | one class signs, in `Core/Crypto`; never in a page or a log | `tests/Architecture` |
 
+### Which writes ask a second time
+
+Asked on the locked row since the repair: "Start" (`StartCall`), a place and a token (`AskToken`), "End" (`EndCall::byDoctor`), the checklist (`TickPoint`), "Call again" (`CallAgain`), "was it enough" (`AnswerEnough`), "I could not get in" (`TellTried`), the bell and its repeat (`RingPatient`), the patient's answer to the bell (`AnswerRing`).
+
+Did so before: messages (`WriteMessage`), papers (`KeepPaper`), invitations and taking them back (`InviteToCall`, `TakeBackInvitation`).
+
+Need no second question: "Leave" touches only one's own place; "I send now" only starts a look at the call server; a guest's code locks the consult and asks for no role; pages, messages and papers that are only read ask at each request.
+
 ## Not checked
 
-- The two stand-ins in the races (closing for the doctor of WP-17, the no-show of WP-12b) against the real actions: to be done where the trees meet.
+- One stand-in in the races is left: closing for the doctor (C12), until WP-17 stands in the same tree.
 - For the doctor of the consult there is no page yet with a LIST of the papers of the patient, and an emergency access is still refused by `PrivacyFilter` (both WP-19).
 
 - Real phones, mobile networks, TURN, battery, a phone turned round, an ordinary call in the middle (list in the plan, "What only two real phones can show"). See FOR JOY.
+- A guest with a code in a browser of their own, in the same call (the way of the code is tested on the server and as a page).
 - Firefox and Safari. The two browsers were Chromium.
 - The live line together with two browsers. The journey runs without it, so the pages ask every ten seconds. That an event is sent, that only those of the consult may listen, and that a page asks at once when one comes is tested on each side by itself.
 - 20 rooms at the same time with real browsers.
@@ -93,9 +122,10 @@ All ten steps passed in one run on `cf47dfaaa` (log `journey17`, exit 0), before
 
 | With | What | Where |
 |---|---|---|
-| WP-12b | the end of "a doctor now": `PatientLine::end()` and `backInLine()`; the no-show job asks `CallPresence` | `Booking\Support\CallBooking::finish()`, `callOff()` |
+| WP-17a | the real closing for the doctor in race C12 | `Wp16RaceTest` |
 | WP-14 | the credit after a final consult | `Calls\Support\FinishConsult` |
 | WP-19 | is the yes still good after a pass, is an offer open | `Booking\Support\ConsentHolds`, asked by the gate, "Start" and the token |
+| WP-19 | a pass to another doctor MUST go through `GiveConsultDoctor`. `consults.doctor_id` follows the booking by itself, so a pass that writes the booking alone leaves the "Start" and the place of the first doctor standing | `Calls\Actions\GiveConsultDoctor` |
 | WP-16b | the condition of the recorder in `OpenGate`; the two locks of `PracticeLock` go; consent by voice | |
 | WP-24 | the way in of the health worker | `Calls\Support\MayEnter` |
 

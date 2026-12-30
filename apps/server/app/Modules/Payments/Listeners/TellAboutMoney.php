@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Listeners;
 
 use App\Core\Notify\NotificationLink;
+use App\Modules\Payments\Enums\HoldReason;
 use App\Modules\Payments\Events\CheckoutPaid;
 use App\Modules\Payments\Events\MoneyNeedsYou;
 use App\Modules\Payments\Events\RefundDecided;
@@ -26,7 +27,7 @@ final class TellAboutMoney
     public function held(MoneyNeedsYou $event): void
     {
         $payment = Payment::query()->findOrFail($event->paymentId);
-        $this->notices->payer($payment->checkout_id, MoneyNotices::CHECKING, $payment->id);
+        $this->notices->payer($payment->checkout_id, $payment->hold_reason === HoldReason::Risk->value ? MoneyNotices::CHECKING : MoneyNotices::WRONG_SUM, $payment->id);
         $this->notices->finance('payments.held_payments.decide', MoneyNotices::FOR_FINANCE_HELD, new NotificationLink('payment', $payment->id));
     }
 

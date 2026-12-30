@@ -41,6 +41,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[UseFactory(CallParticipantFactory::class)]
 final class CallParticipant extends Model
 {
+    /** `removed_reason` of a doctor whose patient of "a doctor now" went back into the line. */
+    public const string OTHER_DOCTOR = 'other_doctor';
+
     /** @use HasFactory<CallParticipantFactory> */
     use HasFactory, ModuleRecord;
 

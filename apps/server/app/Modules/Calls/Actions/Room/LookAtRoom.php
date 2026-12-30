@@ -185,9 +185,13 @@ final class LookAtRoom
     /** @param  Collection<int, CallParticipant>  $people */
     private function removeStrangers(CallSession $session, Collection $people, RoomView $view): void
     {
+        foreach ($people->where('removed_reason', CallParticipant::OTHER_DOCTOR) as $one) {
+            // Also when they are not in: a token that was given a moment before the patient left them opens nothing any more.
+            $this->server->remove($session->livekit_room, $one->livekit_identity);
+        }
         foreach ($view->people as $there) {
             $one = $people->firstWhere('livekit_identity', $there->identity);
-            if ($one !== null && ! $there->hidden && $one->removed_at === null) {
+            if ($one !== null && ! $there->hidden && ($one->removed_at === null || $one->removed_reason === CallParticipant::OTHER_DOCTOR)) {
                 continue;
             }
             $this->server->remove($session->livekit_room, $there->identity);

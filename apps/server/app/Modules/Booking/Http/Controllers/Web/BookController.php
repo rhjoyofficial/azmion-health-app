@@ -58,6 +58,7 @@ final class BookController
         $basis = $access->side($user, $personId);
         $area = $way->area($personId);
         $doctorId = $way->doctorId($request->query('doctor'));
+        $to = $request->query('to') === BookingWay::TO_INSTANT ? BookingWay::TO_INSTANT : null;
         $clear = $gate->clearCheck($personId, $user->id);
         $list = $questions->forPerson($personId);
         $termsWait = ! $consents->isCurrentFor($personId);
@@ -76,8 +77,9 @@ final class BookController
             'clearUntil' => $clear === null ? null : $gate->countsUntil($clear)->toIso8601ZuluString(),
             'checkUrl' => "/app/people/{$personId}/danger-checks",
             // Nobody can be asked now, and a sign was ticked for this person a moment ago: there is no way on.
-            'nextUrl' => $list === null && $gate->isDue($personId, $user->id) ? null : $way->next($personId, $doctorId),
+            'nextUrl' => $list === null && $gate->isDue($personId, $user->id) ? null : $way->next($personId, $doctorId, $to),
             'doctorId' => $doctorId,
+            'to' => $to,
             'emergencyUrl' => $parts->emergencyUrl($personId),
             'help' => $help->handle($access->homeArea($user, $personId)),
         ]);

@@ -27,6 +27,7 @@ const emergency: BookingEmergencyPage = {
     place: null,
     areasUrl: '/areas',
     leftUrl: null,
+    doctorNowUrl: null,
     homeUrl: HOME,
 };
 const pages: Record<string, unknown> = {

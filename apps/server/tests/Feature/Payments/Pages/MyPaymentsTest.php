@@ -84,6 +84,11 @@ it('names what became of the money', function (Closure $before, string $state, i
         Pay::press($id, PracticeButton::Risky);
         Pay::check($id);
     }, 'held', 500, 0],
+    'another sum than ours' => [function (): void {
+        $id = (string) Pay::start($this->user, $this->booking->id)->paymentId;
+        Pay::press($id, PracticeButton::WrongAmount);
+        Pay::check($id);
+    }, 'unused', 500, 0],
     'paid twice under one number' => [function (): void {
         $first = (string) Pay::start($this->user, $this->booking->id)->paymentId;
         Pay::wallet($this->user->id, 100);

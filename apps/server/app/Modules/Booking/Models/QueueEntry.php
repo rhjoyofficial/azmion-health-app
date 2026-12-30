@@ -20,7 +20,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * uuid attributes, not relations.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
+ * @property string $id
+ * @property string $booking_id
+ * @property string|null $duty_shift_id
+ * @property string $speciality_id
+ * @property CarbonImmutable $entered_at
+ * @property int $priority
+ * @property string $status a word of QueueStatus
+ * @property string|null $offered_doctor_id
+ * @property CarbonImmutable|null $offer_expires_at
+ * @property string|null $offered_by the supervisor who sent the offer; empty: the runner
+ * @property list<string> $declined_doctor_ids
+ * @property string|null $assigned_doctor_id
  * @property CarbonImmutable|null $assigned_at
+ * @property string|null $assigned_how
+ * @property CarbonImmutable|null $ended_at
+ * @property CarbonImmutable $max_wait_until
+ * @property CarbonImmutable|null $attention_at when the supervisor was told that this patient waits and nobody is there
+ * @property int|null $estimated_wait_s
  */
 #[UseFactory(QueueEntryFactory::class)]
 final class QueueEntry extends Model
@@ -41,6 +58,8 @@ final class QueueEntry extends Model
             'offer_expires_at' => 'immutable_datetime',
             'declined_doctor_ids' => PgArray::class,
             'assigned_at' => 'immutable_datetime',
+            'ended_at' => 'immutable_datetime',
+            'attention_at' => 'immutable_datetime',
             'max_wait_until' => 'immutable_datetime',
             'estimated_wait_s' => 'integer',
             'created_at' => 'immutable_datetime',

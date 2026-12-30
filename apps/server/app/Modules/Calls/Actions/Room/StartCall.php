@@ -40,8 +40,10 @@ final class StartCall
         $this->door->assertOpen();
         EndCall::assertDoctor($this->mayEnter->assert($doctor, Consult::query()->findOrFail($consultId)));
 
-        $sessionId = DB::transaction(function () use ($consultId): string {
+        $sessionId = DB::transaction(function () use ($doctor, $consultId): string {
             $consult = $this->rows->lock($consultId);
+            // Asked again on the locked row: the patient may have gone to another doctor while we waited.
+            EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
             if (! in_array($consult->status, ConsultStatus::OPEN, true)) {
                 throw CallProblem::over();
             }

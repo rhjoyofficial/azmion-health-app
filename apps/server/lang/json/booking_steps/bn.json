@@ -18,6 +18,8 @@
     "booking_steps.over.times": "আবার সময় বেছে নিন",
     "booking_steps.over.not_saved": "আপনার লেখা রাখা যায়নি। লেখাটি এখনো এই পাতায় আছে।",
     "booking_steps.over.leave": "না রেখেই এগিয়ে যান",
+    "booking_steps.checked.title": "এই পরামর্শের একটি পেমেন্ট আমরা দেখে নিচ্ছি।",
+    "booking_steps.checked.body": "আবার টাকা দেবেন না। এর মধ্যে আপনার সময়টি রাখা থাকছে না। {time} এর মধ্যে আমরা জানাব, নইলে পুরো টাকা ফেরত যাবে।",
     "booking_steps.emergency.label": "জরুরি সাহায্য",
     "booking_steps.emergency.more": "বিপদের লক্ষণ ও হাসপাতাল",
     "booking_steps.form.title": "ডাক্তারকে সমস্যাটি জানান",
@@ -125,5 +127,13 @@
     "booking_steps.leave.both": "আপনার লেখা সংরক্ষণ হয়নি, রেকর্ডিংও পাঠানো হয়নি। চলে গেলে দুটিই হারিয়ে যাবে।",
     "booking_steps.leave.payment": "আপনার পেমেন্ট পাঠানো হচ্ছে। এখন চলে গেলে “আমার পরামর্শ” পাতায় দেখে নিন, টাকা পৌঁছেছে কি না।",
     "booking_steps.leave.stay": "এখানেই থাকুন",
-    "booking_steps.leave.go": "চলে যান"
+    "booking_steps.leave.go": "চলে যান",
+    "booking_steps.now.held.title": "টাকা দেওয়া পর্যন্ত আপনার জায়গা রাখা আছে",
+    "booking_steps.now.held.title_over": "এখনই ডাক্তার",
+    "booking_steps.now.held.doctor": "যে ডিউটি ডাক্তার আগে খালি হবেন",
+    "booking_steps.now.over.body": "টাকা না দিয়ে থাকলে আপনার কাছ থেকে কিছু নেওয়া হয়নি। আপনি আবার ডাক্তার চাইতে পারেন। যা লিখেছেন তা আগে সেভ হবে।",
+    "booking_steps.now.over.times": "আবার ডাক্তার চান",
+    "booking_steps.now.let_go.button": "আর এগোব না",
+    "booking_steps.now.let_go.title": "এখানেই থামবেন?",
+    "booking_steps.now.let_go.body": "আপনি এখনও সারিতে দাঁড়াননি। টাকা না দিয়ে থাকলে কোনো পাওনা নেই।"
 }

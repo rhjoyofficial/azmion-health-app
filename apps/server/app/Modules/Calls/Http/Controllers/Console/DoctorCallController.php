@@ -14,6 +14,7 @@ use App\Modules\Calls\Http\Support\CallRequest;
 use App\Modules\Calls\Http\Support\CallState;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallChecklist;
+use App\Modules\Calls\Support\MayEnter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rule;
 /** What only the doctor of the consult does. Each answer is the new state, so the page needs no second question. */
 final class DoctorCallController
 {
-    public function __construct(private readonly CallState $state) {}
+    public function __construct(private readonly CallState $state, private readonly MayEnter $mayEnter) {}
 
     public function start(Request $request, StartCall $start): JsonResponse
     {
@@ -80,7 +81,9 @@ final class DoctorCallController
     /** @param  array<string, mixed>  $also */
     private function now(CallRequest $call, array $also = []): JsonResponse
     {
-        $state = $this->state->of(Consult::query()->findOrFail($call->consult->id), $call->user->id, $call->role);
+        // Asked again after the write: what stands here is for the doctor of this moment.
+        $consult = Consult::query()->findOrFail($call->consult->id);
+        $state = $this->state->of($consult, $call->user->id, $this->mayEnter->assert($call->user, $consult));
 
         return new JsonResponse([...$also, 'state' => $state], 200, ['Cache-Control' => 'no-store, private']);
     }

@@ -1,6 +1,6 @@
 # Booking module (M04)
 
-From "is there a danger sign" to a paid consult that can be moved and cancelled (WP-12a; tables of WP-03, extended by migrations 012000 to 012020). The instant queue comes with 12b, referrals with 12c.
+From "is there a danger sign" to a paid consult that can be moved and cancelled (WP-12a; tables of WP-03, extended by migrations 012000 to 012020). The line of "a doctor now" is 12b (tables extended by migrations 2026_12_28_012030 and 012040); referrals come with 12c.
 
 ## Order of the locks
 
@@ -9,23 +9,32 @@ Whoever writes takes the rows in this order and leaves out what it does not need
 1. the family and the person: `PersonGuard::hold()`
 2. the login that books: `StillSignedIn::assert()`
 3. the slot, two slots by their ids: `SlotDesk::lock()`, or `SlotDesk::hold()` for a new one
-4. the seat (12b)
+4. the seat of the duty doctor: `DutySeats::lock()`, or `takeFree()` for whoever is free
 5. the booking: `lockForUpdate()`, then `transitionTo()`
-6. the place in the line (12b)
+6. the place in the line (`queue_entries`)
 7. the consult: `MoveConsult`
 8. new rows
 9. money (WP-13)
 
 The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE READ a row that was only locked lets the later transaction go on with what it read before. Everything stands in `DB::transaction(..., 3)`, what was read before the locks is read again under them, and nothing leaves the house before the commit.
 
-| Action                                  | Takes            |
-| --------------------------------------- | ---------------- |
-| `BookConsult`                           | 1, 2, 3, 8       |
-| `ConfirmBooking`                        | 1, 3, 5, 7       |
-| `ReleaseUnpaidBookingsJob`              | 3, 5             |
-| `CancelBooking`                         | 2, 3, 5, 7       |
-| `MoveBooking`                           | 1, 2, 3 twice, 5 |
-| `GiveBookingConsent` (through Accounts) | 1, the text, 7   |
+| Action                                  | Takes                                   |
+| --------------------------------------- | --------------------------------------- |
+| `BookConsult`                           | 1, 2, 3, 8                              |
+| `ConfirmBooking`                        | 1, 3, 5, 7                              |
+| `ReleaseUnpaidBookingsJob`              | 3, 5                                    |
+| `CancelBooking`                         | 2, 3, 5, 7                              |
+| `MoveBooking`                           | 1, 2, 3 twice, 5                        |
+| `GiveBookingConsent` (through Accounts) | 1, the text, 7                          |
+| `JoinQueue`                             | 1, 2, 8; free: 5 to 7                   |
+| `RunQueue`, one offer                   | 4, 6                                    |
+| `AcceptOffer`                           | 4, 5, 6, 7                              |
+| `PatientLine` (every end, back in line) | what the caller locks first, 4, 5, 6, 7 |
+| `DeclineOffer`                          | 6                                       |
+| `OfferByHand`                           | 4, 6                                    |
+| `TakePatientBack`, `FinishPatient`      | as `PatientLine`                        |
+
+The seat stands before the booking, and only the place in the line says which seat it is. So `PatientLine` reads the place without a lock, takes the rows in order, reads again, and begins anew when the doctor changed in between.
 
 ## The one place for each thing
 
@@ -43,12 +52,27 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 - `Contracts/PaymentDoor`: is anything for sale at all. Payments binds `GatewayDoor`; the practice bank behind it is open only on a developer's computer with sample mode on.
 - `Support/BookingNotices`: who is told what; sent after the commit, to those who stand on the person's side at that moment. `whoIsTexted()` alone says which login gets the one SMS.
 - `Support/BookingsToRemind`: the bookings that begin between two moments, and many of them at once with their people, for the reminders. It locks them `FOR SHARE` (step 5): a cancel or a move waits until they were told, or is seen.
+- `Support/DutyPost`: the shift behind a login that runs now, as a duty doctor or as its supervisor, and which duty doctor is free. A supervisor of no running shift gets a 404, also with the right to assign.
+- `Support/WholeLine`: the only query of the whole line, twenty rows after a cursor. Each half reads its own index.
+- `Support/LineReads`: the access log of the two pages of the line. They ask again every ten seconds, so one reader of one patient is one line in 15 minutes. The log itself decides that, never the browser.
+- `Calls/Actions/EndPracticeConsult`: the end of a consult on a machine of ours ("practice: end"). It is there only while calls are switched off; otherwise the end of the real call does it, through `CallBooking::finish()`.
 - `Http/Support/BookingParts`: the parts of a page that more than one page shows.
 - `Accounts/Support/WhoToCall`: whose number the office calls about a person.
 
+## The line of "a doctor now"
+
+- `Actions/Queue/RunQueue`: one look at the line, every 5 seconds and after each change (`TickInstantQueueJob`). The only one that offers by itself; two at once are harmless. `QueuePulse` keeps the time of the last look, and the health page is red after a minute without one while a shift runs.
+- `Support/PatientLine`: the one door that ends a patient of the line, puts them back into it, and frees the seat. Nobody else calls `DutyAvailabilityPort::markFree()`. `LineEnd` holds each way it can end, with its refund and its notice.
+- `Support/InstantDesk`: can it be bought now, for this person and this priority. `JoinQueue` asks it again under the lock of the person.
+- `Support/NotTheirDoctor`: a doctor of the patient's own side is never offered the patient, also not by the supervisor.
+- `Support/RunningInstant`: the one instant consult of a person, paid or not yet. A unique index holds it to one.
+- `Support/OwnOffer`: whose offer is it. Another doctor's is a 404.
+- Before the yes a doctor learns no name, no age and no sign of the patient. The live events carry ids only and say "ask again".
+- `queue:close` ends the wait of everybody and owes the whole fee. End the shift first.
+
 ## Rules for a page or an answer
 
-- The props of every page and the fields of every answer stand in `resources/js/types/booking-pages.d.ts`, each with why, who and basis. `Tests\Support\BookingPagesContract` compares a page with it.
+- The props of every page and the fields of every answer stand in `resources/js/types/booking-pages.d.ts` and, for the line, `queue-pages.d.ts`, each with why, who and basis. `Tests\Support\BookingPagesContract` compares a page with it.
 - The form, the recording and the ticked signs go to the patient's side and the doctor of the booking only. Never to the office, never to somebody the booking was shared with.
 - No search word and no field of medicine in an address that holds the id of a person: headers `X-Dorodi-Search` and `X-Dorodi-Filter`.
 - Money is whole taka, a share is basis points, a moment is UTC, a day is a Dhaka day. Time comes from `Clock`.

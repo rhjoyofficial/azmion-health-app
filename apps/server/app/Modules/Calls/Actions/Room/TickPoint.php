@@ -26,8 +26,10 @@ final class TickPoint
     public function handle(User $doctor, string $consultId, string $key, string $state): void
     {
         EndCall::assertDoctor($this->mayEnter->assert($doctor, Consult::query()->findOrFail($consultId)));
-        DB::transaction(function () use ($consultId, $key, $state): void {
+        DB::transaction(function () use ($doctor, $consultId, $key, $state): void {
             $consult = $this->rows->lock($consultId);
+            // Asked again on the locked row: the patient may have gone to another doctor while we waited.
+            EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
             if ($consult->closed_at !== null || in_array($consult->status, [ConsultStatus::PendingPayment->value, ConsultStatus::Cancelled->value], true)) {
                 throw CallProblem::over();
             }

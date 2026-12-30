@@ -42,12 +42,13 @@ final class AnswerEnough
      */
     public function byDoctor(User $doctor, string $consultId, bool $isEnough, ?string $note): bool
     {
-        $consult = Consult::query()->findOrFail($consultId);
-        EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
+        EndCall::assertDoctor($this->mayEnter->assert($doctor, Consult::query()->findOrFail($consultId)));
         $note = $this->note($isEnough, $note);
 
         [$inTime, $open] = DB::transaction(function () use ($doctor, $consultId, $isEnough, $note): array {
             $consult = $this->rows->lockWithBooking($consultId);
+            // Asked again on the locked row: the patient may have gone to another doctor while we waited.
+            EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
             $session = $this->rows->newestSession($consultId);
             if ($session?->decision === Decision::ToOffice->value) {
                 $this->state($session, $isEnough, $note);

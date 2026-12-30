@@ -22,6 +22,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallPlace;
 use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Support\SlotDesk;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -49,6 +50,7 @@ final class CallScene
         public readonly string $bookingId,
         public readonly string $consultId,
         private readonly string $at = self::AT,
+        public readonly ?DutyShift $shift = null,
     ) {}
 
     /** The world, and the consult. The clock stands ten minutes before the start. */
@@ -62,6 +64,51 @@ final class CallScene
         }
 
         return self::consult($clock, FakeCallServer::bind(), $patient, $person, $agreed);
+    }
+
+    /**
+     * A patient of "a doctor now" (plan-WP-12b), at noon: paid, agreed, and taken by the one duty doctor who is there. There is no slot,
+     * and the start is the yes of the doctor. $taken = false: nobody has said yes yet.
+     */
+    public static function fromTheLine(bool $taken = true): self
+    {
+        $clock = QueueFixtures::boot();
+        MessageFixtures::setting('calls.enabled', true);
+        [$patient, $person] = BookingFixtures::signedUp();
+
+        return self::lined($clock, FakeCallServer::bind(), $patient, $person, $taken);
+    }
+
+    /** The same with rows that commit, as inARace(). */
+    public static function lineInARace(RacePair $pair): self
+    {
+        Queue::fake();
+
+        return $pair->committed(static function (): self {
+            $clock = QueueFixtures::boot();
+            MessageFixtures::setting('calls.enabled', true);
+            [$patient, $person] = BookingFixtures::patient();
+
+            return self::lined($clock, FakeCallServer::bind(), $patient, $person, true);
+        });
+    }
+
+    private static function lined(TestClock $clock, FakeCallServer $server, User $patient, Person $person, bool $taken): self
+    {
+        $doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
+        $shift = QueueFixtures::shift($doctor);
+        $booking = QueueFixtures::unpaid($patient, $person);
+        app()->forgetScopedInstances();
+        app(GiveBookingConsent::class)->handle($patient, $person->id, $booking->id, 1, 'en');
+        QueueFixtures::paid($booking);
+        QueueFixtures::tick();
+        if ($taken) {
+            QueueFixtures::taken($booking, $doctor);
+        }
+        app()->forgetScopedInstances();
+
+        return new self($clock, $server, $patient->refresh(), $person->refresh(), $doctor, RosterFixtures::login($doctor), $booking->id,
+            (string) DB::table('consults')->where('booking_id', $booking->id)->value('id'), '2027-01-15 12:00', $shift);
     }
 
     /** A second consult of other people beside this one, on the same call server. */

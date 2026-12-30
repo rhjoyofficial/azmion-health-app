@@ -37,6 +37,27 @@ final class BookedWith
     }
 
     /**
+     * A doctor as they are introduced to their patient before a call: name, degrees and BMDC number are what the law wants shown.
+     *
+     * @return array{name: string, degrees: string|null, bmdcNumber: string, photoUrl: string|null}|null
+     */
+    public function introduced(string $doctorId): ?array
+    {
+        $row = DB::table('doctors')->where('id', $doctorId)->whereNull('erased_at')->first(['title', 'full_name', 'photo_file_id', 'bmdc_number']);
+        if ($row === null) {
+            return null;
+        }
+        $degrees = DB::table('doctor_qualifications')->where('doctor_id', $doctorId)->orderBy('sort')->orderBy('id')->pluck('degree')->implode(', ');
+
+        return [
+            'name' => trim("{$row->title} {$row->full_name}"),
+            'degrees' => $degrees === '' ? null : $degrees,
+            'bmdcNumber' => $row->bmdc_number,
+            'photoUrl' => DoctorPhotoPath::of($row->photo_file_id),
+        ];
+    }
+
+    /**
      * @param  list<string>  $specialityIds
      * @param  string  $locale  bn, else English
      * @return array<string, string> the names by id, also of one that is switched off now

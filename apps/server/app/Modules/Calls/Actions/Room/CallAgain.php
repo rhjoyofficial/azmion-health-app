@@ -43,6 +43,8 @@ final class CallAgain
 
         $old = DB::transaction(function () use ($doctor, $consultId): ?CallSession {
             $consult = $this->rows->lock($consultId);
+            // Asked again on the locked row: the patient may have gone to another doctor while we waited.
+            EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
             $last = $this->rows->newestSession($consultId);
             $this->assertMay($consult, $last);
             $isOpen = $last !== null && $last->ended_at === null;

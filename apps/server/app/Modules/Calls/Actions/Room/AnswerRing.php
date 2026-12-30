@@ -8,7 +8,6 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Calls\Events\ConsultRingDeclined;
 use App\Modules\Calls\Models\CallRing;
-use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\MayEnter;
 use Illuminate\Support\Facades\DB;
@@ -24,13 +23,11 @@ final class AnswerRing
 
     public function handle(User $user, string $consultId, bool $comes): void
     {
-        $consult = Consult::query()->findOrFail($consultId);
-        $role = $this->mayEnter->assert($user, $consult);
-        if (! $this->mayEnter->isPatientSide($user, $role, $consult)) {
-            throw new NotFoundHttpException;
-        }
-        $isDeclined = DB::transaction(function () use ($consultId, $comes): bool {
-            $this->rows->lock($consultId);
+        $isDeclined = DB::transaction(function () use ($user, $consultId, $comes): bool {
+            $consult = $this->rows->lock($consultId);
+            if (! $this->mayEnter->isPatientSide($user, $this->mayEnter->assert($user, $consult), $consult)) {
+                throw new NotFoundHttpException;
+            }
             $session = $this->rows->openSession($consultId);
             $ring = $session === null ? null : CallRing::query()->where('call_session_id', $session->id)->orderByDesc('rung_at')->lockForUpdate()->first();
             if ($ring === null || $ring->answered_at !== null || $ring->declined_at !== null) {

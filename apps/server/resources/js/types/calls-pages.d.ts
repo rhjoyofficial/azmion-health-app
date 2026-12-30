@@ -185,6 +185,8 @@ export type CallState = {
     isOver: boolean;
     /** Why: the open room; null: none is open. Who: all. Basis: D4. */
     room: CallRoom | null;
+    /** Why: "a doctor now" may get another doctor while the page is open; then the page asks for the new name. Who: all. Basis: plan-WP-12 D40. */
+    doctorId: string | null;
     /** Why: one sentence about what is still missing; null: they can hear each other, or it is over. Who: all. Basis: D7. */
     waitsFor: CallWaitsFor | null;
     /** Why: everybody who is there, shown on every side. Who: all. Basis: D6. */
@@ -226,7 +228,7 @@ export type CallMe = {
     place: string;
     /** Why: the server sees me. Who: all. Basis: D9. */
     isIn: boolean;
-    /** Why: `left`, `call_over`, `right_lost`; null: nobody took me out. Who: all. Basis: D6. */
+    /** Why: `left`, `call_over`, `right_lost`, `other_doctor`; null: nobody took me out. Who: all. Basis: D6. */
     takenOut: string | null;
 };
 

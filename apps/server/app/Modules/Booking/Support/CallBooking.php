@@ -8,7 +8,9 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonGuard;
+use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Models\Booking;
@@ -23,10 +25,11 @@ use LogicException;
  * The door through which a call moves its booking (plan-WP-16, "Every end"): confirmed or assigned, in the call, completed; or called
  * off with everything owed back, because the call never came about. Only the Calls module asks it, and it knows no call.
  *
- * lock() takes the front of the lock order (person, slot, booking). Whoever locks a consult and may come here afterwards calls
+ * lock() takes the front of the lock order: person, slot, booking; for "a doctor now", which has no slot, person, seat of the doctor,
+ * booking, place in the line. Whoever locks a consult and may come here afterwards calls
  * lock() first, in the same transaction; the three writes call it themselves, which costs nothing the second time.
  *
- * TO CONNECT with WP-12b: a consult of "a doctor now" has a seat. finish() and callOff() then go through PatientLine::end().
+ * "A doctor now" ends through PatientLine alone, which also ends the place in the line and frees the seat of the doctor.
  */
 final class CallBooking
 {
@@ -35,6 +38,7 @@ final class CallBooking
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly SlotDesk $slots,
+        private readonly PatientLine $line,
         private readonly MoveConsult $moveConsult,
         private readonly BookingNotices $notices,
         private readonly AuditLogger $audit,
@@ -49,8 +53,9 @@ final class CallBooking
         return new CallBookingFacts(
             $booking->id,
             BookingStatus::from($booking->status),
-            $booking->scheduled_start ?? QueueEntry::query()->where('booking_id', $booking->id)->where('status', 'assigned')->first(['assigned_at'])?->assigned_at,
-            $booking->kind === 'instant',
+            // Also after the call: back in the line, the moment is taken away with the doctor.
+            $booking->scheduled_start ?? QueueEntry::query()->where('booking_id', $booking->id)->first(['assigned_at'])?->assigned_at,
+            $booking->kind === BookingKind::Instant->value,
             $booking->booked_by_user_id,
             $booking->acting_for,
             $rules->doctorGraceMinutes,
@@ -94,7 +99,12 @@ final class CallBooking
     public function finish(string $bookingId, ?User $actor = null): void
     {
         $booking = $this->locked($bookingId);
-        if ($booking->status !== BookingStatus::Completed->value) {
+        if ($booking->status === BookingStatus::Completed->value) {
+            return;
+        }
+        if ($booking->kind === BookingKind::Instant->value) {
+            $this->line->end($bookingId, static fn (): LineEnd => LineEnd::held($actor));
+        } else {
             $booking->transitionTo(BookingStatus::Completed, 'call_ended', $actor);
         }
     }
@@ -112,6 +122,11 @@ final class CallBooking
         $booking = $this->locked($bookingId);
         if (! in_array(BookingStatus::from($booking->status), self::BEFORE_THE_CALL, true)) {
             return false;
+        }
+        if ($booking->kind === BookingKind::Instant->value) {
+            $owed = $booking->fee_taka === 0 ? null : new RefundShare(RefundShare::ALL, $why);
+
+            return $this->line->end($bookingId, static fn (): LineEnd => new LineEnd(BookingStatus::Cancelled, QueueStatus::Left, $why->value, $owed, notice: BookingNotices::QUEUE_ENDED));
         }
         $from = $booking->status;
         $now = $this->clock->now();
@@ -134,8 +149,13 @@ final class CallBooking
         if (DB::transactionLevel() === 0) {
             throw new LogicException('the booking of a call is moved inside a transaction');
         }
-        $seen = Booking::query()->findOrFail($bookingId, ['id', 'person_id', 'slot_id']);
+        $seen = Booking::query()->findOrFail($bookingId, ['id', 'person_id', 'slot_id', 'kind']);
         $this->guard->hold($seen->person_id);
+        if ($seen->kind === BookingKind::Instant->value) {
+            $this->line->hold($bookingId);
+
+            return Booking::query()->findOrFail($bookingId);
+        }
         if ($seen->slot_id !== null) {
             $this->slots->lock($seen->slot_id);
         }

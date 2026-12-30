@@ -44,7 +44,8 @@ enum CallDoors
             'back' => match ($this) {
                 self::Side => "/app/people/{$consult->person_id}/bookings/{$consult->booking_id}",
                 self::Guest => '/app',
-                self::Doctor => "/console/bookings/{$consult->booking_id}",
+                // A patient of "a doctor now" came from the desk, and there the next one waits.
+                self::Doctor => $consult->duty_shift_id === null ? "/console/bookings/{$consult->booking_id}" : '/console/duty',
             },
         ];
     }

@@ -140,6 +140,7 @@ const waiting: CallState = {
     status: 'waiting',
     isOver: false,
     room: { id: 'room-1', startedAt: null, hearsSince: null, endsAt: null },
+    doctorId: 'd1',
     waitsFor: 'doctor',
     people: [],
     me: null,
