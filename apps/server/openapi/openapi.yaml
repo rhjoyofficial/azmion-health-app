@@ -7039,55 +7039,6 @@ components:
                             ],
                     }
                 checkout_id: { type: string, format: uuid }
-        DoctorEarnings:
-            type: object
-            additionalProperties: false
-            required:
-                [
-                    available_taka,
-                    pending_taka,
-                    in_payout_taka,
-                    paid_taka,
-                    minimum_taka,
-                    needed_taka,
-                    hold_days,
-                ]
-            properties:
-                available_taka:
-                    {
-                        type: integer,
-                        description: 'Below zero: a refund came after the money was withdrawn. The next earnings fill it.',
-                    }
-                pending_taka: { type: integer }
-                in_payout_taka: { type: integer }
-                paid_taka: { type: integer, minimum: 0 }
-                minimum_taka: { type: integer, minimum: 0 }
-                needed_taka:
-                    {
-                        type: integer,
-                        minimum: 0,
-                        description: 'How much more has to be ready before anything can be withdrawn.',
-                    }
-                hold_days: { type: integer, minimum: 0 }
-        DoctorWithdrawal:
-            type: object
-            additionalProperties: false
-            required:
-                [
-                    id,
-                    amount_taka,
-                    status,
-                    asked_at,
-                    reason,
-                    reason_code,
-                    paid_at,
-                    account_last4,
-                    reference,
-                ]
-            properties:
-                id: { type: string, format: uuid }
-                amount_taka: { type: integer, minimum: 1 }
-                status:
         MyWallet:
             type: object
             additionalProperties: false
@@ -7112,23 +7063,6 @@ components:
                             [
                                 requested,
                                 approved,
-                                in_payout,
-                                paid,
-                                failed,
-                                rejected,
-                                cancelled,
-                            ],
-                    }
-                asked_at: { type: string, format: date-time }
-                reason:
-                    {
-                        type: [string, 'null'],
-                        description: 'Why finance said no, in its own words.',
-                    }
-                reason_code: { type: [string, 'null'], enum: [not_covered, null] }
-                paid_at: { type: [string, 'null'], format: date-time }
-                account_last4: { type: [string, 'null'] }
-                reference: { type: [string, 'null'] }
                                 initiated,
                                 paid,
                                 failed,
@@ -7184,6 +7118,78 @@ components:
                         type: boolean,
                         description: 'A payment for it is running right now.',
                     }
+        DoctorEarnings:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    available_taka,
+                    pending_taka,
+                    in_payout_taka,
+                    paid_taka,
+                    minimum_taka,
+                    needed_taka,
+                    hold_days,
+                ]
+            properties:
+                available_taka:
+                    {
+                        type: integer,
+                        description: 'Below zero: a refund came after the money was withdrawn. The next earnings fill it.',
+                    }
+                pending_taka: { type: integer }
+                in_payout_taka: { type: integer }
+                paid_taka: { type: integer, minimum: 0 }
+                minimum_taka: { type: integer, minimum: 0 }
+                needed_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'How much more has to be ready before anything can be withdrawn.',
+                    }
+                hold_days: { type: integer, minimum: 0 }
+        DoctorWithdrawal:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    amount_taka,
+                    status,
+                    asked_at,
+                    reason,
+                    reason_code,
+                    paid_at,
+                    account_last4,
+                    reference,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                amount_taka: { type: integer, minimum: 1 }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                approved,
+                                in_payout,
+                                paid,
+                                failed,
+                                rejected,
+                                cancelled,
+                            ],
+                    }
+                asked_at: { type: string, format: date-time }
+                reason:
+                    {
+                        type: [string, 'null'],
+                        description: 'Why finance said no, in its own words.',
+                    }
+                reason_code: { type: [string, 'null'], enum: [not_covered, null] }
+                paid_at: { type: [string, 'null'], format: date-time }
+                account_last4: { type: [string, 'null'] }
+                reference: { type: [string, 'null'] }
         MyPayment:
             type: object
             additionalProperties: false
