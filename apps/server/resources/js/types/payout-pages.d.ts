@@ -1,0 +1,144 @@
+// The finance pages about the money of doctors (plan-WP-13 decisions 38 to 40). They name doctors, and no
+// patient and no consult.
+import type { CursorMeta } from '../kit/data/list-query';
+
+export type OfficePayoutAccount = {
+    method: 'bank' | 'mfs';
+    /** Finance compares it with the name of the doctor. */
+    holder: string;
+    /** The bank, or `bkash`, `nagad`. */
+    provider: string;
+    branch: string | null;
+    last4: string;
+};
+
+/** Why no batch may pay this doctor now. */
+export type PayoutProblem =
+    | 'payout_no_account'
+    | 'payout_on_hold'
+    | 'payout_account_new'
+    | 'payout_below_zero';
+
+export type OfficeWithdrawalRow = {
+    id: string;
+    doctorName: string;
+    amountTaka: number;
+    askedAt: string;
+    readyTaka: number;
+    account: OfficePayoutAccount | null;
+    problem: PayoutProblem | null;
+    /** The own money, or that of the family: another person does it. */
+    isOwnSide: boolean;
+    decideUrl: string | null;
+    stopUrl: string | null;
+};
+
+export type PayoutHoldRow = {
+    id: string;
+    doctorName: string;
+    reason: 'recovery_paired' | 'by_hand';
+    since: string;
+    /** Null: the system. */
+    openedBy: string | null;
+    /** Somebody has asked already: a second person answers on the first page of finance. */
+    isAsked: boolean;
+    liftUrl: string | null;
+};
+
+/** A doctor who has left and is still owed something: finance starts the last payout. */
+export type LeftDoctorRow = {
+    id: string;
+    doctorName: string;
+    readyTaka: number;
+    /** Not ready yet: from consults of the last days. */
+    waitingTaka: number;
+    account: OfficePayoutAccount | null;
+    problem:
+        | PayoutProblem
+        | 'last_payout_open'
+        | 'last_payout_too_small'
+        | null;
+    /** Somebody has asked already: a second person answers on the first page of finance. */
+    isAsked: boolean;
+    isOwnSide: boolean;
+    askUrl: string | null;
+};
+
+/** The answer of `accountUrl`. */
+export type WholePayoutAccount = Omit<OfficePayoutAccount, 'last4'> & {
+    number: string;
+};
+
+export type WithdrawalsPage = {
+    /** Oldest first. */
+    requests: { data: OfficeWithdrawalRow[]; meta: CursorMeta };
+    /** Agreed, and in no batch yet. */
+    approved: { rows: OfficeWithdrawalRow[]; hasMore: boolean };
+    holds: { rows: PayoutHoldRow[]; hasMore: boolean };
+    left: { rows: LeftDoctorRow[]; hasMore: boolean };
+    /** The day in Dhaka. */
+    today: string;
+    batchUrl: string | null;
+};
+
+export type BatchStatus = 'draft' | 'approved' | 'paid' | 'cancelled';
+
+export type BatchRow = {
+    id: string;
+    status: BatchStatus;
+    scheduledFor: string;
+    totalTaka: number;
+    itemsCount: number;
+    url: string;
+};
+
+export type BatchesPage = {
+    batches: { data: BatchRow[]; meta: CursorMeta };
+};
+
+/**
+ * payouts_stopped: somebody stopped the payouts of this doctor. make_anew: another account since the draft was made.
+ * account_changed: another account since the approval. below_zero: a refund took more than the doctor had left.
+ */
+export type ItemNotice =
+    | 'payouts_stopped'
+    | 'make_anew'
+    | 'account_changed'
+    | 'below_zero';
+
+export type BatchItemRow = {
+    id: string;
+    doctorName: string;
+    amountTaka: number;
+    status: 'pending' | 'paid' | 'failed';
+    /** Null: it was removed, some time after the payment. */
+    account: OfficePayoutAccount | null;
+    /** Gives the whole number, after the PIN, to whoever sends the money now. Each look is written down. */
+    accountUrl: string | null;
+    last4: string | null;
+    reference: string | null;
+    markedAt: string | null;
+    /** The bank sent it back after it was paid. */
+    returnedAt: string | null;
+    /** Of a line that is not marked yet: to be read before the number and before the money is sent. */
+    notices: ItemNotice[];
+    paidUrl: string | null;
+    failedUrl: string | null;
+    returnedUrl: string | null;
+};
+
+export type BatchPage = {
+    batch: BatchRow & { madeBy: string | null; approvedBy: string | null };
+    items: BatchItemRow[];
+    isOwnSide: boolean;
+    isMaker: boolean;
+    approveUrl: string | null;
+    cancelUrl: string | null;
+    listUrl: string;
+};
+
+export type PayoutPageComponents = {
+    'admin/money/withdrawals': WithdrawalsPage;
+    'admin/money/batches': BatchesPage;
+    'admin/money/batch': BatchPage;
+};

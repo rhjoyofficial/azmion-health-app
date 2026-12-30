@@ -251,6 +251,8 @@ export type WaitingRow = {
     amountTaka: number | null;
     /** The setting and its new value, in words; null for everything else. */
     setting: string | null;
+    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. */
+    whose: string | null;
     /** A refund by hand: true: we alone bear it; false: the doctor gives back their part. Null for everything else. */
     weAlone: boolean | null;
     /** The name of the colleague; null: nobody knows any more. */
@@ -433,12 +435,27 @@ export type RefundRequestOpen = {
     answerUrl: string | null;
 };
 
+/** The doctor did not come and the rule gave back less than all: nobody earned what is left. */
+export type LeftShareRow = {
+    id: string;
+    doctorName: string;
+    leftTaka: number;
+    since: string;
+    paymentUrl: string | null;
+    askUrl: string | null;
+    /** `waits`: somebody asked, and a second person has to answer. */
+    whyNot: 'own_side' | 'waits' | null;
+};
+
+export type LeftShareList = { rows: LeftShareRow[]; hasMore: boolean };
+
 /** What waits stands first: an asked refund never runs out by itself. */
 export type FinanceRefundsPage = {
     waiting: WaitingList;
     /** Oldest first; `hasMore` as in WaitingList. */
     stuck: { rows: FinanceRefundRow[]; hasMore: boolean };
     requests: { rows: RefundRequestRow[]; hasMore: boolean };
+    leftShares: LeftShareList;
     /** The one in the address (`?request=`). Null: none, or it is answered. */
     request: RefundRequestOpen | null;
     refunds: { data: FinanceRefundRow[]; meta: CursorMeta };

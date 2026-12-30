@@ -17,6 +17,10 @@ final class MoneyAddress
 
     public const string PAPERS = '/admin/money/papers';
 
+    public const string WITHDRAWALS = '/admin/money/withdrawals';
+
+    public const string BATCHES = '/admin/money/batches';
+
     public static function payment(string $id): string
     {
         return self::PAYMENTS."/{$id}";
@@ -38,6 +42,31 @@ final class MoneyAddress
     public static function approval(string $id, string $what): string
     {
         return self::HOME."/approvals/{$id}/{$what}";
+    }
+
+    public static function decideWithdrawal(string $id): string
+    {
+        return self::WITHDRAWALS."/{$id}/decide";
+    }
+
+    public static function batch(string $id): string
+    {
+        return self::BATCHES."/{$id}";
+    }
+
+    public static function payoutHold(string $doctorId): string
+    {
+        return self::HOME."/payout-holds/{$doctorId}";
+    }
+
+    public static function lastPayout(string $doctorId): string
+    {
+        return self::HOME."/last-payouts/{$doctorId}";
+    }
+
+    public static function leftShare(string $earningId): string
+    {
+        return self::HOME."/left-shares/{$earningId}";
     }
 
     public static function openRequest(string $id): string

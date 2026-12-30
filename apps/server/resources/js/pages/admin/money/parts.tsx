@@ -27,13 +27,23 @@ import type {
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
 
-const cardClass =
+export const cardClass =
     'flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4';
 
 const tabs = [
-    { key: 'home', href: '/admin/money', permission: 'payments.ledger.read' },
-    { key: 'payments', href: PAYMENTS, permission: 'payments.ledger.read' },
-    { key: 'refunds', href: REFUNDS, permission: 'payments.refunds.issue' },
+    { key: 'home', href: '/admin/money', anyOf: ['payments.ledger.read'] },
+    { key: 'payments', href: PAYMENTS, anyOf: ['payments.ledger.read'] },
+    { key: 'refunds', href: REFUNDS, anyOf: ['payments.refunds.issue'] },
+    {
+        key: 'withdrawals',
+        href: '/admin/money/withdrawals',
+        anyOf: ['payments.withdrawals.decide', 'payments.payout_holds.lift'],
+    },
+    {
+        key: 'batches',
+        href: '/admin/money/batches',
+        anyOf: ['payments.payout_runs.create', 'payments.payout_runs.approve'],
+    },
 ] as const;
 
 /** The pages about money, each only for whoever may open it. */
@@ -54,7 +64,9 @@ export function MoneyTabs({
             className="flex flex-wrap gap-2"
         >
             {tabs
-                .filter(({ permission }) => permissions.includes(permission))
+                .filter(({ anyOf }) =>
+                    anyOf.some((one) => permissions.includes(one)),
+                )
                 .map(({ key, href }) => (
                     <Link
                         key={key}
@@ -132,7 +144,7 @@ export type Decide = {
     /** Sends one decision. It asks for the PIN by itself, and two presses are one. */
     send: (
         url: string,
-        data: Record<string, string | number | boolean | null>,
+        data: Record<string, string | string[] | number | boolean | null>,
         onDone: () => void,
     ) => void;
     busy: boolean;
@@ -380,6 +392,7 @@ function useWhat(): (row: WaitingRow) => string {
             row.amountTaka === null
                 ? row.setting
                 : format.money(row.amountTaka),
+            row.whose,
         ]
             .filter(Boolean)
             .join(', ');
@@ -399,6 +412,9 @@ function WhatWaits({ row }: { row: WaitingRow }) {
             )}
             {row.setting === null ? null : (
                 <p className="wrap-anywhere">{row.setting}</p>
+            )}
+            {row.whose === null ? null : (
+                <p className="wrap-anywhere">{row.whose}</p>
             )}
             {row.weAlone === null ? null : (
                 <p>
