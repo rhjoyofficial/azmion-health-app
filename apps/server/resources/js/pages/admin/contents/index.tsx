@@ -14,8 +14,8 @@ import type {
     RxContentRow,
     RxContentsPageProps,
 } from '@/types/prescriptions-pages';
-import { WriteSheet, aboutOf } from './write-sheet';
-import type { ContentWrite } from './write-sheet';
+import { WriteSheet, aboutOf } from './parts/write-sheet';
+import type { ContentWrite } from './parts/write-sheet';
 
 export default function ContentsIndex({
     contents,
