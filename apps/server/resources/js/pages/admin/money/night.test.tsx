@@ -112,7 +112,7 @@ describe('the differences', () => {
         return within(screen.getByText(words).closest('li')!);
     };
 
-    it('are a number with its age, and how many are red, without a link', () => {
+    it('are a number with its age, and how many are red, and lead to their list', () => {
         const box = card({
             differenceCount: 7,
             differencesSince: '2027-01-03T20:10:00Z',
@@ -130,7 +130,10 @@ describe('the differences', () => {
                 w('en', 'money_office.home.red_differences', { count: 2 }),
             ),
         ).toBeInTheDocument();
-        expect(box.queryByRole('link')).toBeNull();
+        expect(box.getByRole('link')).toHaveAttribute(
+            'href',
+            '/admin/money/differences',
+        );
     });
 
     it('have no age and no red word when there are none', () => {

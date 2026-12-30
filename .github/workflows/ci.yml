@@ -70,6 +70,7 @@ jobs:
           python3 scripts/spec-columns.py --check
           python3 scripts/spec-settings.py --check
           python3 scripts/spec-permissions.py --check
+          python3 scripts/ai-contract.py --check
 
       - &php
         name: Setup PHP 8.5
@@ -178,6 +179,15 @@ jobs:
         env:
           SITE_READY_RULE: warn
         run: bash scripts/ci-site-journeys.sh
+
+  # The AI service (plan-WP-20 decision 1): its Python tests, the image that runs, its health, and every wall of its container.
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - name: AI service, tests, image, health and walls
+        run: pwsh -NoProfile -File scripts/check-ai-service.ps1 -Name ai-ci
 
   # The browser tests, split over two machines by test file (Vitest --shard); every file runs on exactly one of them.
   browser:

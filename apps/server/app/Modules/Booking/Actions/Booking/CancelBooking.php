@@ -26,10 +26,13 @@ use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\LineEnd;
+use App\Modules\Booking\Support\OpenOffer;
 use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Booking\Support\RefundShare;
+use App\Modules\Booking\Support\TimesOfBooking;
 use App\Modules\Calls\Actions\MoveConsult;
+use App\Modules\DoctorPortal\Support\Intervention;
 use App\Modules\Doctors\Support\CannotCome;
 use App\Modules\Doctors\Support\SlotDesk;
 use Illuminate\Auth\AuthenticationException;
@@ -60,6 +63,8 @@ final class CancelBooking
         private readonly PersonAccess $people,
         private readonly StillSignedIn $signedIn,
         private readonly SlotDesk $slots,
+        private readonly TimesOfBooking $bookingTimes,
+        private readonly OpenOffer $offers,
         private readonly CannotCome $cannotCome,
         private readonly MoveConsult $moveConsult,
         private readonly PatientLine $line,
@@ -90,7 +95,7 @@ final class CancelBooking
                 $this->signedIn->assert($by->user->id);
             }
             $seen = Booking::query()->findOrFail($bookingId, ['id', 'slot_id']);
-            $this->slots->lock($seen->slot_id ?? throw new LogicException("booking {$bookingId} lost its time"));
+            $offered = $this->bookingTimes->lock($bookingId, [$seen->slot_id ?? throw new LogicException("booking {$bookingId} lost its time")]);
             $booking = Booking::query()->whereKey($bookingId)->lockForUpdate()->firstOrFail();
             $this->assertMay($by, $booking);
             if ($this->isDoneAlready($by, $booking)) {
@@ -106,6 +111,8 @@ final class CancelBooking
             if ($booking->slot_id !== $seen->slot_id) {
                 throw new BookingProblem('not_open_any_more');
             }
+            // The answer of the patient's side, or nobody's: the offer of another doctor ends with the booking.
+            $this->offers->end($booking, $by->reason === RefundReason::PatientCancel ? Intervention::DECLINED : Intervention::LAPSED, $by->user, $offered);
             $this->end($booking, $by);
         }, 3);
 
@@ -195,7 +202,8 @@ final class CancelBooking
         $this->audit->audit('booking.cancelled', $booking, ['status' => $status->value], ['status' => $booking->status, ...$after]);
 
         if ($isPaid) {
-            $this->notices->patient($booking, BookingNotices::CANCELLED);
+            $isByTheDoctor = $by->reason === RefundReason::DoctorUnavailable && $by->user !== null;
+            $this->notices->patient($booking, $isByTheDoctor ? BookingNotices::OUT_CANCELLED : BookingNotices::CANCELLED);
             $this->notices->doctor($booking, BookingNotices::FOR_DOCTOR_CANCELLED);
             DB::afterCommit(static fn () => BookingCancelled::dispatch($booking->id));
         } else {
@@ -205,13 +213,14 @@ final class CancelBooking
 
     /**
      * The side cancels until the start (decision 30), the office also after it. The system ends only what decision 31 leaves to it:
-     * the consult should begin, the patient was told, and the doctor still cannot come.
+     * the consult should begin, the patient was told, and the doctor still cannot come. The doctor's side cancels until the start, once
+     * the time is out of the calendar (plan-WP-19 decision 15).
      */
     private function assertOpen(Booking $booking, CancelBy $by, BookingStatus $status, bool $doctorCannotCome): void
     {
         $hasBegun = $this->hasBegun($booking);
         $isOpen = match ($by->reason) {
-            RefundReason::DoctorUnavailable => $doctorCannotCome && $hasBegun && $booking->doctor_out_since !== null,
+            RefundReason::DoctorUnavailable => $doctorCannotCome && ($by->user !== null ? ! $hasBegun : $hasBegun && $booking->doctor_out_since !== null),
             default => in_array($status, [BookingStatus::PendingPayment, BookingStatus::Confirmed], true),
         };
         if (! $isOpen) {

@@ -31,6 +31,14 @@ const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
+    // WP-16: the calls of a day, and what waits for the office.
+    'consults' => ['operations > consults', '/admin/consults', ['calls.quality.read']],
+    'consults-waiting' => ['operations > consults-waiting', '/admin/consults/waiting', ['booking.no_shows.override']],
+    // WP-15b: the support desk (AD-17, AD-18).
+    'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
+    'complaints' => ['operations > complaints', '/admin/complaints', ['support.complaints.handle']],
+    'contact' => ['operations > contact', '/admin/support/contact', ['support.chat.answer', 'support.complaints.handle']],
+    'support-tasks' => ['operations > support-tasks', '/admin/support/tasks', ['support.call_tasks.work']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
     'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
@@ -69,10 +77,14 @@ const ADMIN_NAV_LEAVES = [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
     ]],
+    // WP-20a: the AI (AD-31).
+    'ai' => ['settings > ai', '/admin/ai', ['ai.switches.change', 'ai.usage.read']],
     'roles' => ['settings > roles', '/admin/roles', ['foundation.roles.manage']],
     'staff' => ['settings > staff', '/admin/staff', ['foundation.users.lock']],
     'staff-approvals' => ['settings > staff-approvals', '/admin/staff-approvals', ['foundation.roles.manage']],
     'areas' => ['settings > areas', '/admin/areas', ['admin.areas.manage']],
+    // WP-15b: who is woken by a danger word.
+    'alarm-phones' => ['settings > alarm-phones', '/admin/support/alarm-phones', ['settings.edit']],
     'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],

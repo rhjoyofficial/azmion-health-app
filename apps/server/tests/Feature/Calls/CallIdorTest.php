@@ -27,7 +27,7 @@ uses(RefreshDatabase::class);
 /** Method, address, body. The address is the end behind ".../call". */
 const CALL16_ROOM = [
     ['get', '', []], ['get', '/state', []], ['post', '/token', []], ['post', '/tried', ['reason' => 'no_camera']], ['post', '/published', []], ['post', '/leave', []],
-    ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']], ['get', '/papers', []], ['post', '/papers', []],
+    ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']], ['get', '/papers', []], ['post', '/papers', []], ['post', '/numbers', []],
 ];
 const CALL16_SIDE = [
     ['post', '/ring/answer', []], ['post', '/ring/decline', []],
@@ -56,7 +56,7 @@ function call16_side_url(CallScene $scene, ?string $person = null): string
 /** @return list<mixed> what a write could have changed, as text: a column of bytes is a new stream at every reading */
 function call16_picture(): array
 {
-    return array_map(fn (string $table): array => DB::table($table)->orderBy('id')->selectRaw("row_to_json({$table})::text AS line")->pluck('line')->all(), ['consults', 'call_sessions', 'call_participants', 'call_rings', 'consult_checklist_items', 'call_messages', 'call_invites', 'vault_items', 'bookings']);
+    return array_map(fn (string $table): array => DB::table($table)->orderBy('id')->selectRaw("row_to_json({$table})::text AS line")->pluck('line')->all(), ['consults', 'call_sessions', 'call_participants', 'call_rings', 'consult_checklist_items', 'call_messages', 'call_invites', 'call_quality_stats', 'vault_items', 'bookings']);
 }
 
 it('has every address of a call in its tables', function (): void {

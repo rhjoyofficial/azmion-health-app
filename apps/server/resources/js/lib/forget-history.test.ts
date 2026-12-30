@@ -249,6 +249,8 @@ describe('one rule, one place', () => {
         const withoutSession = [
             'kit/content/pdf-engine.ts',
             'kit/i18n/messages.ts',
+            // The form of the contact page: that address has no session, so its answer says nothing about one.
+            'site/send-json.ts',
         ];
         const asking = filesWith(/\bfetch\((?!\))/);
 

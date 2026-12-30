@@ -25,7 +25,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $text_enc
  * @property int $confidence_bp
  * @property list<string> $source_segment_ids
+ * @property string|null $source_type with source_id: the form, voice note or record behind a line of the brief
+ * @property string|null $source_id
+ * @property list<string> $flags
+ * @property array<string, mixed>|null $structured_enc
  * @property string|null $decision
+ * @property CarbonImmutable|null $decided_at
  * @property int $sort
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -40,13 +45,16 @@ final class AiDraftItem extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['text_enc'];
+    protected $hidden = ['text_enc', 'structured_enc'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'text_enc' => 'encrypted',
+            'structured_enc' => 'encrypted:array',
+            'flags' => PgArray::class,
+            'decided_at' => 'immutable_datetime',
             'confidence_bp' => 'integer',
             'source_segment_ids' => PgArray::class,
             'sort' => 'integer',

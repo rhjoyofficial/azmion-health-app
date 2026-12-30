@@ -147,5 +147,10 @@
     "admin_common.action.video.person_shown": "Marked: a person is shown who may not be shown",
     "admin_common.action.video.files_removed": "Files of the film removed",
     "admin_common.action.video_topic.created": "Video topic added",
-    "admin_common.action.video_topic.changed": "Video topic changed"
+    "admin_common.action.video_topic.changed": "Video topic changed",
+    "admin_common.phone.call": "Call {phone}",
+    "admin_common.phone.none": "No number",
+    "admin_common.phone.show": "Show the whole number",
+    "admin_common.phone.failed": "The number did not come. Try again.",
+    "admin_common.phone.hint": "It is written down that you saw it."
 }

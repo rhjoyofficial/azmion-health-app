@@ -44,12 +44,12 @@ const WP13A_MIGRATIONS = [
 /** The doors in the guards came last and hold words of their own (MoneyDoorsTest), so they go first and come back last. */
 const WP13A_DOORS = '2026_12_24_013016_add_doors_to_money_guards';
 
-/** 13b stands on top: a difference may be about its wallet payouts (Wp13WalletSchemaTest). */
-const WP13A_ON_TOP = '2026_12_24_013020_create_wallet_payouts_and_holds';
+/** 13b and 13c stand on top, oldest first: a difference may be about a wallet payout, and so may a row of the bank's file. */
+const WP13A_ON_TOP = ['2026_12_24_013020_create_wallet_payouts_and_holds', '2026_12_24_013025_guard_payouts_and_extend_bank_files'];
 
 function wp13_down(): void
 {
-    foreach ([WP13A_ON_TOP, WP13A_DOORS] as $name) {
+    foreach ([...array_reverse(WP13A_ON_TOP), WP13A_DOORS] as $name) {
         (require database_path("migrations/{$name}.php"))->down();
     }
     foreach (array_reverse(WP13A_MIGRATIONS) as $name) {
@@ -62,7 +62,7 @@ function wp13_up(): void
     foreach (WP13A_MIGRATIONS as $name) {
         (require database_path("migrations/{$name}.php"))->up();
     }
-    foreach ([WP13A_DOORS, WP13A_ON_TOP] as $name) {
+    foreach ([WP13A_DOORS, ...WP13A_ON_TOP] as $name) {
         (require database_path("migrations/{$name}.php"))->up();
     }
 }

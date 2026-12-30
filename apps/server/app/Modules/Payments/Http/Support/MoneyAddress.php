@@ -17,6 +17,14 @@ final class MoneyAddress
 
     public const string PAPERS = '/admin/money/papers';
 
+    public const string WITHDRAWALS = '/admin/money/withdrawals';
+
+    public const string BATCHES = '/admin/money/batches';
+
+    public const string BANK_FILES = '/admin/money/bank-files';
+
+    public const string DIFFERENCES = '/admin/money/differences';
+
     public const string DUES = '/admin/money/dues';
 
     public const string PAYOUTS = '/admin/money/wallet-payouts';
@@ -38,10 +46,45 @@ final class MoneyAddress
         return self::REFUNDS."/{$id}/{$what}";
     }
 
-    /** @param 'approve'|'refuse' $what */
+    /** @param 'approve'|'refuse'|'account' $what */
     public static function approval(string $id, string $what): string
     {
         return self::HOME."/approvals/{$id}/{$what}";
+    }
+
+    public static function decideWithdrawal(string $id): string
+    {
+        return self::WITHDRAWALS."/{$id}/decide";
+    }
+
+    public static function batch(string $id): string
+    {
+        return self::BATCHES."/{$id}";
+    }
+
+    public static function payoutHold(string $doctorId): string
+    {
+        return self::HOME."/payout-holds/{$doctorId}";
+    }
+
+    public static function leftAccount(string $doctorId): string
+    {
+        return self::HOME."/left-doctors/{$doctorId}/account";
+    }
+
+    public static function lastPayout(string $doctorId): string
+    {
+        return self::HOME."/last-payouts/{$doctorId}";
+    }
+
+    public static function leftShare(string $earningId): string
+    {
+        return self::HOME."/left-shares/{$earningId}";
+    }
+
+    public static function solve(string $differenceId): string
+    {
+        return self::DIFFERENCES."/{$differenceId}/solve";
     }
 
     public static function openRequest(string $id): string

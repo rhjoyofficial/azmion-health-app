@@ -19,6 +19,8 @@ export type SiteShellFrame = {
     languageHrefs?: LanguageHrefs;
     signInHref?: string;
     bookHref?: string;
+    /** The telephone of our support; null or nothing: there is none. */
+    supportPhone?: string | null;
 };
 
 const homes: LanguageHrefs = { bn: '/bn', en: '/en' };
@@ -45,6 +47,7 @@ export function SiteShell({
             signInHref={frame.signInHref ?? SIGN_IN}
             bookHref={frame.bookHref ?? `/${locale}/doctors`}
             languageHrefs={frame.languageHrefs ?? homes}
+            supportPhone={frame.supportPhone}
             banner={banner}
         >
             {children}

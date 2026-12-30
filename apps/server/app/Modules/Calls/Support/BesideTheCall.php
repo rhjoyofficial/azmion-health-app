@@ -7,6 +7,7 @@ namespace App\Modules\Calls\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Support\SwitchedOff;
 use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Enums\CallRole;
@@ -14,6 +15,7 @@ use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -22,7 +24,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * guest it is over `calls.guest_read_after_minutes` after the end already, because nobody may ever close the consult. A guest also sees only what was sent since their own yes (since()).
  *
  * Who asks is somebody MayEnter let in. One thing more counts for the doctor: a consult that was passed on shows the next doctor nothing
- * before the patient has said yes to them (plan-WP-19 decision 16).
+ * before the patient has said yes to them (plan-WP-19 decision 16). And neither a doctor nor a guest reads anything once the account of
+ * the patient is switched off, removed or erased (plan-WP-18 decision 63); the own side does not get past MayEnter then.
  */
 final class BesideTheCall
 {
@@ -35,6 +38,10 @@ final class BesideTheCall
 
     public function mayRead(Consult $consult, CallRole $role): bool
     {
+        if (($role === CallRole::Doctor || $role->isGuest())
+            && ! DB::table('persons as p')->where('p.id', $consult->person_id)->whereRaw(SwitchedOff::openSql('p'))->exists()) {
+            return false;
+        }
         if ($role->isGuest()) {
             return $this->isTime($consult) && ($consult->ended_at === null
                 || $this->clock->now()->lessThan($consult->ended_at->addMinutes($this->settings->int('calls.guest_read_after_minutes'))));

@@ -714,25 +714,25 @@ return [
         'scope' => null,
     ],
     [
-        'key' => 'support.complaints.file', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.complaints.file', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'File a complaint',
         'letters' => 'O O - O O O O O O N N N N N N',
         'scope' => 'O: the user\'s own complaints',
     ],
     [
-        'key' => 'support.complaints.handle', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.complaints.handle', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Handle a complaint',
         'letters' => 'N N - N N N S N N A N N S* A N',
         'scope' => 'SUP S: the own shift; ML S*: complaints tagged clinical',
     ],
     [
-        'key' => 'support.chat.use', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.chat.use', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Use support chat, ask for a call-back',
         'letters' => 'O O - O O O O O O N N N N N N',
         'scope' => 'O: the user\'s own chats',
     ],
     [
-        'key' => 'support.chat.answer', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.chat.answer', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Answer support chats',
         'letters' => 'N N - N N N N N N A N N N A N',
         'scope' => null,
@@ -1238,6 +1238,13 @@ return [
         'reason' => 'plan-WP-15 decision 18: its own key; it never shows the text of a message',
     ],
     [
+        'key' => 'support.complaints.answer_own', 'module' => 'M09', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Answer a question of ours about the own work',
+        'letters' => 'N N - N O O N N N N N N N N N',
+        'scope' => 'O: the questions put to this doctor; the complaint behind one is never shown',
+        'reason' => 'plan-WP-15 decisions 29 and 42: the doctor is asked before anything is decided about their work',
+    ],
+    [
         'key' => 'payments.payout_account.change_own', 'module' => 'M08', 'touches_health_data' => false,
         'spec_action' => null, 'description' => 'Change the own account that earnings are paid to',
         'letters' => 'N N - N O O O N N N N N N N N',
@@ -1257,5 +1264,12 @@ return [
         'letters' => 'N N - N N N N N N N R N N R N',
         'scope' => 'R: a written reason and a fresh PIN, never the own payouts',
         'reason' => 'plan-WP-13 decision 46: no row of spec/03 stops the payouts of one doctor',
+    ],
+    [
+        'key' => 'payments.payout_items.agree_not_paid', 'module' => 'M08', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Agree that a payout did not arrive or came back',
+        'letters' => 'N N - N N N N N N N R N N R N',
+        'scope' => 'R: as the second person only, with a fresh PIN, never the own payout and never what one asked for oneself',
+        'reason' => 'plan-WP-13 decision 44: an admin may be the second person of finance, but marks nothing as paid',
     ],
 ];

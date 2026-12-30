@@ -125,7 +125,7 @@ export type CallMedia = {
 
 /** Every write is POST but `checklist` (PUT); null = not for this person. */
 export type CallUrls = {
-    /** POST `{take_over?: boolean}` to CallPlace. 409 too_early, no_doctor_yet, call_over, call_paused, other_device, room_full; 422 consent_required, adult_missing; 503 call_service_unavailable, practice_only. Who: all. Basis: D4. */
+    /** POST `{take_over?: boolean}` to CallPlace. 409 too_early, no_doctor_yet, cannot_take_place, call_over, call_paused, other_device, room_full; 422 consent_required, adult_missing; 503 call_service_unavailable, practice_only. Who: all. Basis: D4. */
     token: string;
     /** GET to CallState. With the header `X-Dorodi-Poll: 1` it does not count as activity: send it while the page is NOT in the room, leave it out while it is. Who: all. Basis: D18. */
     state: string;
@@ -301,6 +301,8 @@ export type CallMessages = {
     isOpen: boolean;
     /** Why: more stand after the last one: ask again with its id. Who: all. Basis: lists are paged. */
     hasMore: boolean;
+    /** Why: another doctor has the patient since then and sees what was sent before. Who: all but the doctor; a guest only of a change since their own yes. Basis: D19, decision of 30 Dec. */
+    takenOver: { name: string; at: string } | null;
 };
 
 /** Also the answer of POST `urls.messages`. */

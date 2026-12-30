@@ -32,6 +32,7 @@ use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\RaceDoctors;
 use Tests\Support\ReviewFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\SwapFixtures;
@@ -98,6 +99,7 @@ afterEach(function (): void {
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+    RaceDoctors::delete($pdo, $this->marker);
     foreach ($tables as $table) {
         $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$this->marker]);
     }

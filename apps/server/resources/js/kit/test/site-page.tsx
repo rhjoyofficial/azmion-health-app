@@ -78,7 +78,7 @@ export function describeSitePage<Name extends keyof SiteContentProps>(
                 });
                 for (const link of main().queryAllByRole('link')) {
                     expect(link.getAttribute('href')).toMatch(
-                        /^(\/(bn|en)([/#?]|$)|\/app\b|tel:999$|#)/,
+                        /^(\/(bn|en)([/#?]|$)|\/app\b|tel:\+?\d+$|mailto:[^?]+$|https:\/\/www\.google\.com\/maps\/|#)/,
                     );
                 }
                 const text = wordsOf(screen.getByRole('main'));

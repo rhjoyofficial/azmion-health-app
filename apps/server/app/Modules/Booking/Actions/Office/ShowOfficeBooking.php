@@ -9,6 +9,7 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\OwnMoney;
+use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Http\Support\OfficeRows;
 use App\Modules\Booking\Models\Booking;
@@ -16,6 +17,7 @@ use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\RefundRule;
+use App\Modules\DoctorPortal\Support\Interventions;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +31,7 @@ final class ShowOfficeBooking
         private readonly OfficeRows $rows,
         private readonly BookingParts $parts,
         private readonly BookingPolicy $policy,
+        private readonly Interventions $interventions,
         private readonly Clock $clock,
         private readonly RefundRequestDoor $askRefund,
         private readonly CallPresence $presence,
@@ -64,11 +67,36 @@ final class ShowOfficeBooking
             'refund' => $this->parts->refund($booking),
             // Only the words of the office: what the patient's side wrote is not for it.
             'cancelReason' => $byOffice ? $booking->cancel_reason : null,
+            'doctorOut' => $this->doctorOut($viewer, $booking),
+            'cannotComeUrl' => $this->mayActForDoctor($viewer, $booking) ? "/admin/bookings/{$booking->id}/pass-doctors" : null,
             'cancel' => $this->cancel($viewer, $booking),
             'noShow' => $this->noShow($viewer, $booking),
             'askRefundUrl' => $this->askRefund->of($viewer, $booking->id),
             'listUrl' => '/admin/bookings',
         ];
+    }
+
+    /**
+     * What was done when the doctor could not come, with the words of the reason: they stand on the intervention and nowhere else
+     * (plan-WP-19 decision 19), and only whoever may act for a doctor reads them. The patient's side never does.
+     *
+     * @return array{action: string, decision: string, at: string, byStaffName: string|null, reason: string|null}|null DoctorOutLine
+     */
+    private function doctorOut(User $viewer, Booking $booking): ?array
+    {
+        $last = $this->interventions->lastOf($booking->id);
+
+        return $last === null ? null : [
+            'action' => $last->action, 'decision' => $last->decision, 'at' => $last->createdAt->toIso8601ZuluString(),
+            'byStaffName' => OfficeRows::staffNames([$last->actedBy])[$last->actedBy] ?? null,
+            'reason' => $viewer->can(BookingPermissions::DOCTOR_OUT) ? $this->interventions->reasonOf($last->id) : null,
+        ];
+    }
+
+    private function mayActForDoctor(User $viewer, Booking $booking): bool
+    {
+        return $booking->status === BookingStatus::Confirmed->value && $booking->slot_id !== null && $booking->scheduled_start !== null
+            && $this->clock->now()->lessThan($booking->scheduled_start) && $this->policy->actForDoctor($viewer, $booking)->allowed();
     }
 
     /** @return array<string, string|bool|null>|null NoShowBlock */

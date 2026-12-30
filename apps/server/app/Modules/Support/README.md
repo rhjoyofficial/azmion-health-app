@@ -21,6 +21,18 @@ The bell takes its number from the shared prop `unreadNotices` (`BellCount`): on
 
 `Reminders\BookingReminders` tells the side of a person of a consult that begins, at the marks of `reminders.before_consult_minutes`. Which bookings, how they stand under a lock, who is told and who gets the one SMS comes from `Booking\Support\BookingsToRemind`. Why nobody hears it twice: one key in `notice_keys` for the booking, its time and the mark, and one for each login, in the same commit as the notice. A worker that dies leaves neither, and the next minute hands the booking out again, up to 15 minutes late.
 
+## Support, complaints and the contact page (WP-15b)
+
+- **The conversation** (`Actions/Chat`) belongs to a login, not to a patient. A login has one open chat and one open wish to be called. The page says above every field that this is not an emergency service.
+- **A danger word** (`Urgent`) marks the case, opens the task `danger_message` and starts the alarm at night (`NightAlarm`). Only somebody who has opened the words may say "seen", and a case with an unseen danger word is not closed by any door, also not by the job that ends quiet conversations.
+- **Their own side** (`OwnSide`): nobody of the office reads or answers a conversation, or works the call-back, of themselves or of anybody the family module knows near them. The refusal leaves the audit line `support.own_side_refused`. A danger word nobody has seen may still be opened, with the number to call (`support.own_side_danger_opened`). When everybody who works today and holds the right to call is near that person, the own side may do the call-back (`support.own_side_called_alone`), never the conversation.
+- **A task** (`Actions/Tasks`) is one call to make. The list shows a masked number; the whole number is a request of its own and leaves a line in the access log. A must-arrive message that did not arrive opens the task `undelivered`.
+- **A complaint** (`Actions/Complaints`): who may read which one is asked in `ComplaintReaders` alone, and every no is a 404. The doctor gets a question of ours, never the complaint (`Actions/Complaints` and `QuestionController`). Its history is only added to.
+- **The contact page** (`Actions/Contact`) has no login and no cookie; its form carries a sealed token. A message about a complaint, or one that was handed over, leaves only through `SupportRetentionDoor`.
+- **The emergency page** and `GET /api/v1/emergency-info` may be kept by the phone, so that the numbers open without us.
+- **Data rights**: `DataRights/SupportSection` gives the copy and does the ending of an account; `EndContactMessagesJob` ends old contact messages.
+- **Links in our texts** go only to our own addresses; `Support/WebAddresses` is the one place that decides what an address is.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.

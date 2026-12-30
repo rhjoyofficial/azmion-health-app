@@ -88,6 +88,33 @@ it('asks a number, says how long the code counts, and empties the field', async 
     expect(screen.getByLabelText('Mobile number')).toHaveValue('');
 });
 
+it.each([
+    ['before the list is there', new Promise(() => {})],
+    [
+        'when the list cannot be loaded',
+        Promise.resolve({
+            ok: false,
+            status: 0,
+            errors: {},
+            code: null,
+            message: null,
+        }),
+    ],
+    ['with the list', Promise.resolve(ok([one('1')]))],
+])(
+    'says for every number that the person needs an account, %s',
+    async (_name, answer) => {
+        requestJson.mockReturnValue(answer);
+        renderKit(<CallInvite url={URL} news={0} />, { locale: 'en' });
+
+        expect(
+            await screen.findByText(
+                /The person needs a Dorodi account with this number\. The code goes by SMS to that account alone/,
+            ),
+        ).toBeVisible();
+    },
+);
+
 it('keeps the number and says why when it is refused', async () => {
     const user = userEvent.setup();
     renderKit(<CallInvite url={URL} news={0} />, { locale: 'en' });

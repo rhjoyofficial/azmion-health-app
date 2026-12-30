@@ -81,6 +81,17 @@ final class SlotDesk
     }
 
     /**
+     * Lets go of a time that was held until exactly then, and of no other: when the hold was forgotten and freeForgotten() let it go, the
+     * time may be held for somebody else by now.
+     */
+    public function freeHeldUntil(string $slotId, CarbonImmutable $until): bool
+    {
+        self::insideTransaction();
+
+        return DB::update("UPDATE slots SET status = 'open', booking_id = NULL, hold_expires_at = NULL WHERE id = ?::uuid AND status = 'held' AND hold_expires_at = ?::timestamptz", [$slotId, FreeSlots::text($until)]) === 1;
+    }
+
+    /**
      * The safety net of plan-WP-12 decision 23: held times whose hold is over and that no live booking names. There should be
      * none; the job that asks writes a warning for each. A slot somebody writes right now is left for the next run.
      *

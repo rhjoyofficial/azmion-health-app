@@ -4,15 +4,47 @@ declare(strict_types=1);
 
 namespace App\Modules\AI;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Events\AiListeningChanged;
+use App\Modules\AI\Actions\Brief\ShowBrief;
+use App\Modules\AI\Contracts\AiWork;
+use App\Modules\AI\DataRights\AiDraftsSection;
+use App\Modules\AI\Listeners\FollowTheVisit;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
+use App\Modules\AI\Settings\VendorModeIsTheCeiling;
+use App\Modules\AI\Work\BriefWork;
+use App\Modules\AI\Work\EvaluationWork;
+use App\Modules\AI\Work\VoiceNoteWork;
+use App\Modules\Booking\Contracts\VisitBrief;
+use App\Modules\Booking\Events\BookingCancelled;
+use App\Modules\Booking\Events\BookingConfirmed;
+use App\Modules\Booking\Events\BookingMoved;
+use App\Modules\Booking\Events\VisitWordsChanged;
+use App\Modules\Booking\Events\VisitWordsPurged;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
-/** M12 AI: adds its spec/08 section 4 save check (the adapter names an active vendor) to the settings service. */
+/** M12 AI: its save check on the settings (the adapter names an active vendor), and the kinds of work the AI can be asked for. */
 final class AIServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->tag([AdapterIsActiveVendor::class], SettingsService::CROSS_CHECKS);
+        $this->app->tag([AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class], SettingsService::CROSS_CHECKS);
+        $this->app->bind(VisitBrief::class, ShowBrief::class);
+        $this->app->tag(AiDraftsSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag([VoiceNoteWork::class, BriefWork::class, EvaluationWork::class], AiWork::TAG);
+    }
+
+    public function boot(): void
+    {
+        // Before the next line: what is old goes first.
+        Event::listen([VisitWordsChanged::class, VisitWordsPurged::class], [FollowTheVisit::class, 'words']);
+        Event::listen([BookingConfirmed::class, BookingMoved::class, BookingCancelled::class, VisitWordsChanged::class], [FollowTheVisit::class, 'visit']);
+        Event::listen(AiListeningChanged::class, [FollowTheVisit::class, 'listening']);
+        if (! $this->app->routesAreCached()) {
+            Route::middleware('web')->group(__DIR__.'/routes/admin.php');
+        }
     }
 }

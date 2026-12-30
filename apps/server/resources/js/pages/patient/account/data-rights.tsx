@@ -679,6 +679,13 @@ export default function DataRights(props: DataRightsPageProps) {
                             title={t('accounts.data_rights.hand_over_first')}
                         />
                     ) : null}
+                    {(person.deletionWarnings ?? []).map((word) => (
+                        <Alert
+                            key={word}
+                            tone="info"
+                            title={t(`accounts.data_rights.warning.${word}`)}
+                        />
+                    ))}
                     {alone.length > 0 && days !== undefined ? (
                         <Alert
                             tone="warning"

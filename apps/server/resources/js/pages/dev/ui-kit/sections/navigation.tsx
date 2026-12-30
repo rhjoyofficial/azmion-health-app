@@ -7,7 +7,8 @@ import type { ReactNode } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AccountSwitcher, UserMenu } from '@/kit/navigation/account';
-import { ActingForBar, SampleDataRibbon } from '@/kit/navigation/bars';
+import { ActingForBar } from '@/kit/navigation/acting-for-bar';
+import { SampleDataRibbon } from '@/kit/navigation/bars';
 import {
     LanguageToggle,
     LargeTextToggle,

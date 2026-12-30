@@ -203,6 +203,7 @@ it('takes everything of the patient off the page when the consult is no longer t
                       ],
                       isOpen: true,
                       hasMore: false,
+                      takenOver: null,
                   },
               }
             : besideAnswer(url),

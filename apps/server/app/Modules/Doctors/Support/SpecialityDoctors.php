@@ -29,6 +29,12 @@ final class SpecialityDoctors
         return $ids;
     }
 
+    /** Is this speciality switched on? */
+    public static function isOffered(string $specialityId): bool
+    {
+        return DB::table('specialities')->where('id', $specialityId)->where('is_active', true)->exists();
+    }
+
     /** Working doctors who have it as the primary one: above none it can not be switched off (decision 25). */
     public static function primaryCount(string $specialityId): int
     {

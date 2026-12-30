@@ -1,0 +1,286 @@
+{
+ "id": "01-child-fever",
+ "warning": "practice, not medical advice",
+ "title": "A child with fever, the mother speaks",
+ "voice": {
+  "lines": [
+   {
+    "speaker": "patient",
+    "start_ms": 800,
+    "end_ms": 3960,
+    "text": "আমার ছেলের তিন দিন ধরে জ্বর।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 4360,
+    "end_ms": 8220,
+    "text": "রাতে জ্বর বাড়ে, একশো দুই পর্যন্ত ওঠে।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 8620,
+    "end_ms": 11920,
+    "text": "খেতে চায় না, তবে পানি খাচ্ছে।",
+    "confidence_bp": 7600
+   }
+  ],
+  "summary": [
+   {
+    "text": {
+     "bn": "ছেলের তিন দিন ধরে জ্বর",
+     "en": "Son has had fever for three days"
+    },
+    "line": 1
+   },
+   {
+    "text": {
+     "bn": "রাতে ১০২ পর্যন্ত ওঠে",
+     "en": "Rises to 102 at night"
+    },
+    "line": 2
+   },
+   {
+    "text": {
+     "bn": "খাওয়ায় অরুচি, পানি খাচ্ছে",
+     "en": "Poor appetite, drinks water"
+    },
+    "line": 3
+   }
+  ]
+ },
+ "talk": [
+  {
+   "speaker": "doctor",
+   "start_ms": 800,
+   "end_ms": 4520,
+   "text": "আসসালামু আলাইকুম, বাচ্চার কী সমস্যা?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 5800,
+   "end_ms": 9240,
+   "text": "তিন দিন ধরে জ্বর, রাতে বেশি হয়।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 10800,
+   "end_ms": 13820,
+   "text": "সর্বোচ্চ কত উঠেছে মেপেছেন?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 15800,
+   "end_ms": 19450,
+   "text": "একশো দুই পর্যন্ত উঠেছিল গতকাল রাতে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 20800,
+   "end_ms": 24240,
+   "text": "কাশি, পাতলা পায়খানা বা বমি আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 25800,
+   "end_ms": 29870,
+   "text": "একটু কাশি আছে, বমি নেই, পায়খানা ঠিক আছে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 30800,
+   "end_ms": 34380,
+   "text": "শ্বাস নিতে কষ্ট বা খিঁচুনি হয়েছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 35800,
+   "end_ms": 38470,
+   "text": "না, সেরকম কিছু হয়নি।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 40800,
+   "end_ms": 43820,
+   "text": "কোনো ওষুধে অ্যালার্জি আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 45800,
+   "end_ms": 48680,
+   "text": "না, কোনো অ্যালার্জি নেই।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 50800,
+   "end_ms": 52770,
+   "text": "ওজন কত হবে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 55800,
+   "end_ms": 58050,
+   "text": "ষোলো কেজির মতো।",
+   "confidence_bp": 6400
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 60800,
+   "end_ms": 66480,
+   "text": "Sample Parace আধা ট্যাবলেট ছয় ঘণ্টা পর পর, জ্বর থাকলে, তিন দিন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 66880,
+   "end_ms": 70390,
+   "text": "বেশি করে পানি আর তরল খাবার দেবেন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 71880,
+   "end_ms": 77070,
+   "text": "তিন দিনে জ্বর না কমলে রক্তের একটা পরীক্ষা করাবেন, সিবিসি।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 77470,
+   "end_ms": 80490,
+   "text": "ঠিক আছে, তিন দিন পর জানাব।",
+   "confidence_bp": 9100
+  }
+ ],
+ "drafts": [
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "তিন দিন ধরে জ্বর, রাতে বাড়ে, সর্বোচ্চ ১০২। হালকা কাশি। বমি নেই।",
+    "en": "Fever for three days, worse at night, up to 102. Slight cough. No vomiting."
+   },
+   "medicine": null,
+   "lines": [
+    2,
+    4,
+    6
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "শ্বাসকষ্ট বা খিঁচুনি নেই।",
+    "en": "No trouble breathing, no fits."
+   },
+   "medicine": null,
+   "lines": [
+    8
+   ],
+   "confidence_bp": 9200
+  },
+  {
+   "section": "objective",
+   "text": {
+    "bn": "ওজন প্রায় ১৬ কেজি (মায়ের কথা)।",
+    "en": "Weight about 16 kg (the mother says)."
+   },
+   "medicine": null,
+   "lines": [
+    12
+   ],
+   "confidence_bp": 6400
+  },
+  {
+   "section": "assessment",
+   "text": {
+    "bn": "ভাইরাসজনিত জ্বর হতে পারে।",
+    "en": "Could be a viral fever."
+   },
+   "medicine": null,
+   "lines": [],
+   "confidence_bp": 4300
+  },
+  {
+   "section": "plan",
+   "text": {
+    "bn": "তিন দিনে না কমলে সিবিসি।",
+    "en": "CBC if not better in three days."
+   },
+   "medicine": null,
+   "lines": [
+    15
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "Sample Parace, আধা ট্যাবলেট, ৬ ঘণ্টা পর পর, ৩ দিন",
+    "en": "Sample Parace, half a tablet, every 6 hours, 3 days"
+   },
+   "medicine": {
+    "heard_name": "Sample Parace",
+    "strength": null,
+    "dose": "half a tablet",
+    "times": "every 6 hours if fever",
+    "days": 3
+   },
+   "lines": [
+    13
+   ],
+   "confidence_bp": 8300
+  },
+  {
+   "section": "test",
+   "text": {
+    "bn": "সিবিসি",
+    "en": "CBC"
+   },
+   "medicine": null,
+   "lines": [
+    15
+   ],
+   "confidence_bp": 8900
+  },
+  {
+   "section": "advice",
+   "text": {
+    "bn": "বেশি করে পানি ও তরল খাবার দিন।",
+    "en": "Give plenty of water and liquid food."
+   },
+   "medicine": null,
+   "lines": [
+    14
+   ],
+   "confidence_bp": 9300
+  },
+  {
+   "section": "follow_up",
+   "text": {
+    "bn": "তিন দিন পর জানাবেন।",
+    "en": "Tell us in three days."
+   },
+   "medicine": null,
+   "lines": [
+    16
+   ],
+   "confidence_bp": 9000
+  }
+ ],
+ "not_heard": [
+  "medicines_now"
+ ]
+}

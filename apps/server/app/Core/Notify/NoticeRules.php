@@ -21,21 +21,26 @@ final class NoticeRules
         'accounts.phone_move_requested', 'accounts.phone_return_requested',
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
         'staff.phone_changed_old', 'staff.phone_changed_new',
+        // A doctor who has left opens no page of earnings any more.
+        'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
 
     /** The names of `notifications.sms_by_notice` and their keys; SmsByNoticeTest holds this list to of(). */
     private const array SWITCHED = [
         'booking_confirmed' => ['booking.confirmed'],
-        'booking_changed' => ['booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come'],
+        'booking_changed' => [
+            'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come',
+            self::BOOKING_WORDS, 'booking.out_cancelled', 'booking.out_moved', 'booking.out_passed', 'booking.out_offer',
+        ],
         'reminder_minutes' => ['booking.reminder_day', 'booking.reminder_hour', 'booking.reminder_soon'],
-        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled'],
+        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled', 'booking.doctor_moved_by_us'],
         'complaint_answer' => ['complaint.answered'],
         'consult_without_prescription' => ['consult.closed_for_doctor'],
         'payment' => [
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum',
         ],
-        'support' => [self::SUPPORT_WORDS],
+        'support' => [self::SUPPORT_WORDS, 'support.answered'],
     ];
 
     /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
@@ -50,7 +55,10 @@ final class NoticeRules
         'accounts.account_deleted', 'accounts.deletion_in_progress', 'accounts.removed_deletion_in_progress', 'accounts.dependant_deletion_requested',
         'accounts.deletion_kept', 'accounts.deletion_accept_undone', 'accounts.invitation_stopped',
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
+        'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
+
+    public const string BOOKING_WORDS = 'booking.news';
 
     public const string PAYMENT_WORDS = 'payment.news';
 
@@ -72,6 +80,13 @@ final class NoticeRules
         return match ($templateKey) {
             'booking.confirmed' => new NoticeRule('booking_confirmed', circle: Circle::Side),
             'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true),
+            // What a doctor who cannot come did (plan-WP-19 decision 19). An offer has less than an hour, and no SMS says a doctor or a price.
+            'booking.out_cancelled' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: 'booking.cancelled'),
+            'booking.out_moved' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: 'booking.moved'),
+            'booking.out_passed', 'booking.out_offer', self::BOOKING_WORDS => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: self::BOOKING_WORDS),
+            'booking.doctor_moved_by_us' => new NoticeRule('doctor_booking', words: 'booking.doctor_moved'),
+            // In the app alone: the doctor did it, or the office with them; and work for the office.
+            'booking.doctor_given_away', 'booking.office_doctor_often_out' => null,
             'booking.reminder_day' => new NoticeRule('reminder_minutes', circle: Circle::Side, night: NoticeNight::Held, mark: 1440),
             'booking.reminder_hour' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 60),
             'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),
@@ -87,6 +102,8 @@ final class NoticeRules
             'prescription.report_sent', 'prescription.report_answered' => null,
             self::PRESCRIPTION_WORDS => new NoticeRule(null, Pot::Urgent, Circle::SidePrescriptions, mustArrive: true),
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            'support.answered' => new NoticeRule('support', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed' => new NoticeRule(null, night: NoticeNight::Held),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
@@ -95,6 +112,8 @@ final class NoticeRules
             // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.
             'money.wallet_payout_sent', 'money.wallet_payout_paid', 'money.wallet_payout_refused', 'money.wallet_payout_back', 'money.wallet_changed',
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,
+            // Work for the desk that looks after the AI: in the app alone.
+            'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.
@@ -160,7 +179,8 @@ final class NoticeRules
         return match ($channel) {
             NotifyChannel::InApp => null,
             NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count'] : [])],
-            NotifyChannel::Sms, NotifyChannel::Push => $always,
+            // The alarm to our own phones says how many, nothing else (decision 34).
+            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...($templateKey === 'staff.danger_words' ? ['count'] : [])],
         };
     }
 

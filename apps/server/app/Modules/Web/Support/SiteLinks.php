@@ -31,9 +31,12 @@ final class SiteLinks
     /** WP-23: the videos of a signed-in patient. */
     public const string VIDEOS_ROUTE = 'app.videos.index';
 
-    /** Website pages of other work packages. ASSUMPTION: their plans do not exist yet, so the names are proposals. */
+    /** plan-WP-15 decisions 32 and 33. */
     public const string CONTACT_ROUTE = 'site.contact';
 
+    public const string EMERGENCY_ROUTE = 'site.emergency';
+
+    /** Website pages of other work packages. ASSUMPTION: their plans do not exist yet, so the names are proposals. */
     public const string PARTNERS_ROUTE = 'site.partners';
 
     public const string VERIFY_ROUTE = 'site.verify';
@@ -71,6 +74,7 @@ final class SiteLinks
             'nav.website.faq' => ['route', 'site.faq'],
             'nav.website.blog' => ['route', 'site.blog'],
             'nav.footer.contact' => ['route', self::CONTACT_ROUTE],
+            'nav.footer.hospitals' => ['route', self::EMERGENCY_ROUTE],
             'nav.footer.verify_rx' => ['route', self::VERIFY_ROUTE],
             self::VIDEOS_WORD => ['videos', 'site.videos'],
         ],

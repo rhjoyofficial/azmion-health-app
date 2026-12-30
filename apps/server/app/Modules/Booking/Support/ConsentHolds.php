@@ -5,24 +5,52 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Core\Time\Clock;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Support\ConsultFacts;
+use App\Modules\DoctorPortal\Support\Interventions;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Does the yes to this consult still count (plan-WP-19 decision 16)? Its text says "a consult with this doctor" and "the doctor sees my
- * health information". So after the booking was passed to another doctor it is asked again, and until then the new doctor reads
- * nothing. The gate of a call, the token, "Start" and the reading of the record ask here and nowhere else.
+ * The one place that says whether the yes to the consult still counts (plan-WP-19 decision 16). Its text says "a consult with this doctor"
+ * and "the doctor sees my health information", so it does not go along when another doctor takes the consult: until the patient's side says
+ * yes again, the new doctor sees the time, the first name and the age, and no form, no voice note and no history. The form, the history, the
+ * messages, the gate of a call, its token and "Start" ask here and nowhere else.
  *
- * WP-19 writes the passes; it reads `booking_interventions` of the DoctorPortal by its columns, as that module has no class for it yet.
+ * What counts is the moment in which the doctor passed the booking on. The yes to a dearer doctor is given with the answer to the offer, so
+ * it is older than the money that lets the pass happen; while an offer waits, no other yes can be given (GiveBookingConsent).
  */
 final class ConsentHolds
 {
-    /** A pass that was made: at once, or after the patient said yes to the dearer doctor. */
-    private const array MADE = ['not_needed', 'accepted'];
+    public function __construct(private readonly Interventions $interventions, private readonly ConsultFacts $consults, private readonly Clock $clock) {}
 
-    public function __construct(private readonly Clock $clock) {}
+    /** May the doctor whom the booking has now read? A booking that was never passed on holds. */
+    public function for(Booking $booking): bool
+    {
+        return $this->ofMany([$booking->id])[$booking->id];
+    }
 
-    /** Is there a consent, and is it younger than the last pass? */
+    /**
+     * @param  list<string>  $bookingIds
+     * @return array<string, bool> by booking id
+     */
+    public function ofMany(array $bookingIds): array
+    {
+        $passedAt = $this->interventions->lastPassOf($bookingIds);
+        $holds = array_fill_keys($bookingIds, true);
+        if ($passedAt === []) {
+            return $holds;
+        }
+        $consults = $this->consults->ofMany(array_keys($passedAt));
+        $said = self::saidAt(array_values(array_filter(array_column($consults, 'consentRecordId'))));
+        foreach ($passedAt as $bookingId => $at) {
+            $holds[$bookingId] = self::isYounger($said[$consults[$bookingId]['consentRecordId'] ?? ''] ?? null, $at);
+        }
+
+        return $holds;
+    }
+
+    /** For the call: is there a consent, and is it younger than the last pass? */
     public function holds(string $bookingId, ?string $consentRecordId): bool
     {
         return $consentRecordId !== null && ! $this->mustBeAskedAgain($bookingId, $consentRecordId);
@@ -31,27 +59,28 @@ final class ConsentHolds
     /** Was the booking passed on since this consent (or since it was booked without one)? */
     public function mustBeAskedAgain(string $bookingId, ?string $consentRecordId): bool
     {
-        $passed = $this->passedAt($bookingId);
-        if ($passed === null) {
-            return false;
-        }
-        $given = $consentRecordId === null ? null : DB::table('consent_records')->where('id', $consentRecordId)->value('recorded_at');
+        $passedAt = $this->interventions->lastPassOf([$bookingId])[$bookingId] ?? null;
 
-        return ! is_string($given) || CarbonImmutable::parse($given)->lessThan($passed);
+        return $passedAt !== null && ! self::isYounger($consentRecordId === null ? null : self::saidAt([$consentRecordId])[$consentRecordId] ?? null, $passedAt);
     }
 
     /** The patient has not answered yet whether another doctor may take over: until then no call begins. */
     public function passIsOffered(string $bookingId): bool
     {
-        return DB::table('booking_interventions')->where('booking_id', $bookingId)->where('action', 'pass')->where('patient_decision', 'pending')
-            ->where('decision_due_at', '>', $this->clock->now())->exists();
+        return $this->interventions->pendingOf($bookingId)?->decisionDueAt?->greaterThan($this->clock->now()) === true;
     }
 
-    private function passedAt(string $bookingId): ?CarbonImmutable
+    /**
+     * @param  list<string>  $recordIds
+     * @return array<string, string> by the id of the evidence
+     */
+    private static function saidAt(array $recordIds): array
     {
-        $at = DB::table('booking_interventions')->where('booking_id', $bookingId)->where('action', 'pass')->whereIn('patient_decision', self::MADE)
-            ->max(DB::raw('coalesce(decided_at, created_at)'));
+        return DB::table('consent_records')->whereIn('id', $recordIds)->pluck('recorded_at', 'id')->map(strval(...))->all();
+    }
 
-        return is_string($at) ? CarbonImmutable::parse($at) : null;
+    private static function isYounger(?string $yes, CarbonImmutable $passedAt): bool
+    {
+        return $yes !== null && CarbonImmutable::parse($yes)->greaterThan($passedAt);
     }
 }

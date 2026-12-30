@@ -627,6 +627,33 @@ Plan decision 50. Every test was seen red first.
 | The care is accepted while the time is held | `Wp12RightsRaceTest`, with the real accept, two connections, both levels | red at REPEATABLE READ until `AcceptInvitation` wrote the row of the person instead of only locking it |
 | The copy says how long somebody waited and which consult was missed | `BookingExportTest` | never why the office changed it |
 
-- A booking asks the database 36 times instead of 33: three reads for this rule. One of them asks the login of the doctor, which has no patient side; it is asked all the same, so that nothing hangs on that.
+- An accepted link that opens nothing counts too (main, 30 Dec, with 12c): `OwnDoctorTest`, red first. An invitation, an ended link and one that was taken back do not.
+- A booking asks the database 37 times instead of 33: four reads for this rule, the fourth for such a link. One of them asks the login of the doctor, which has no patient side; it is asked all the same, so that nothing hangs on that.
 - **Not covered:** a doctor who uses another number as a patient is not found, as in the line.
 - **What ran on f5044317c and its two follow-ups, 30 Dec:** the races of the booking and of the rights 54 passed (`W12B-rr4`); the own doctor and the statements 13 (`W12B-own4`); the race of the accounts and the invitations 180 (`W12B-rr5`); the three browser files that got the new field 34 (`W12B-vb1`); Larastan whole 0. Before the last commit, on the same code but for the row of the person: 203 of 204 booking and data-rights tests (`W12B-g1`), the red one repaired (`W12B-ct`, 18 passed). The whole set runs on GitHub.
+
+## 12c: referrals (30 Dec, branch `wp/12c-referrals`)
+
+Plan decision 43. The tests were committed first (267c9ff08, 74dc88984) and seen red on 74dc88984 without the code: 48 of 48 failed, each for something that did not exist yet (`W12C-red2`). An earlier red run (`W12C-red1`) counts for nothing: a fixture of the tests was broken.
+
+| What | Test |
+|---|---|
+| One open referral of a kind for a consult, no yes without its consent, the migration forth and back | `Wp12ReferralSchemaTest`, `IndexUseTest`, `SpecColumnsTest` |
+| Yes, no, a no after a yes, the last day, who may answer, the audit without the reason, website and app | `AnswerReferralTest` |
+| Who, whom, why; the list without the reason; nothing for a caregiver; the access log | `ReferralPagesTest`, `referrals.test.tsx` |
+| The kind and the price, another doctor, twice, again after a cancel, what the second doctor reads | `BookReferralTest` |
+| The end of the days, by the job and before it | `ExpireReferralsTest` |
+| Who may propose, to whom, one open, the notice | `ProposeReferralTest`, `ServesConsultTest` |
+| The copy of the data and a deletion | `ReferralDataRightsTest`, `ErasureTest` |
+| Two clicks on yes, yes against the end, two clicks of the doctor, both isolation levels | `Wp12ReferralRaceTest` |
+
+**What ran on this PC, 30 Dec.** Before the merge of WP-17 (120902e1c): the three races, both levels, 8 passed (`W12C-race1`); the front tests 982 passed (`W12C-v1`, 749cc10c7). After it: Larastan and the type check without an error (`W12C-stan3`, `W12C-tsc2`); green as files: the own doctor, the staff number, erasure, the two of the booking's copy and deletion, the export files, the architecture rules, the statements of a booking, `ServesConsultTest`. **After the merge the referral tests failed 60 times** for one cause: WP-17 asks who closed a consult and why, and the fixture did not say it. Repaired in 8e2e0bb35; the green run after it is the one named in the PR.
+
+### Open in 12c
+
+| What | Now | Who |
+|---|---|---|
+| The text `referral_share` | A draft, and it says so | A lawyer, before real patients |
+| The form of the doctor (DC-28, DA-31) | `ProposeReferral` and `POST /api/v1/referrals` stand; there is no page | WP-19 |
+| The app of the patient can answer, but not read or book a referral | spec/05 has no address for it | The first patient app |
+| The new Bangla (`referrals`, the notice, the refusals) | Written here, not read by a native reader | A person |

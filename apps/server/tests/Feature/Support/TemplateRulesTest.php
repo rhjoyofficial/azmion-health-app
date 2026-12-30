@@ -102,7 +102,7 @@ it('refuses an address that somebody typed, in every channel, and our name as le
     foreach (['sms', 'in_app'] as $channel) {
         expect(array_keys(rulesWrong(TextFixtures::live(channel: $channel), "See {$words} now.")))->toBe(['body']);
     }
-})->with(['https://bad.example/x', 'www.bad', 'bad.example', "bad\u{200B}.example", '{{brand}}.com', 'Dorodi', 'দরদীর', 'DORODI']);
+})->with(['https://bad.example/x', 'www.bad', 'bad.example', "bad\u{200B}.example", "bad\u{3002}example", "bad\u{FF61}example", "bad\u{202E}.example", '203.0.113.7', '{{brand}}.com', 'Dorodi', 'দরদীর', 'DORODI']);
 
 it('knows our name from the settings of now, in both languages, and shows the new one where {{brand}} stands', function (): void {
     TextFixtures::admin();

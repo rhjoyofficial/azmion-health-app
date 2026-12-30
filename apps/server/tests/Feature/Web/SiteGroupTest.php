@@ -7,6 +7,7 @@ use App\Core\Ui\SharedUiProps;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
+use App\Modules\Web\Http\Middleware\KeptForAnHour;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -89,7 +90,7 @@ it('gives a signed-in caller the bytes of a guest, whatever language and data sa
     $signedIn = $this->actingAs($user)->withSession(['auth.active_role' => 'ADM', 'errors' => 'x'])->get($address);
 
     expect($signedIn->getStatusCode())->toBe($guest->getStatusCode())
-        ->and($signedIn->getContent())->toBe($guest->getContent());
+        ->and(SiteFixtures::withoutToken((string) $signedIn->getContent()))->toBe(SiteFixtures::withoutToken((string) $guest->getContent()));
 })->with('every anonymous address');
 
 it('sets no cookie and starts no session', function (string $address): void {
@@ -124,6 +125,8 @@ it('resolves to no middleware that could start a session, set a cookie or ask fo
         $route = Route::getRoutes()->getByName($name);
         expect($route)->not->toBeNull("no route {$name}");
         $classes = array_map(fn (string $middleware): string => explode(':', $middleware)[0], app(Router::class)->gatherRouteMiddleware($route));
+        // It refuses nobody and only sets how long a good answer may be kept (plan-WP-15 decision 33).
+        $classes = array_values(array_diff($classes, [KeptForAnHour::class]));
         expect($classes[0])->toBe(SiteRobotsHeader::class, "{$name}: the robots header is not the outermost");
         foreach ($classes as $class) {
             foreach ($forbidden as $bad) {

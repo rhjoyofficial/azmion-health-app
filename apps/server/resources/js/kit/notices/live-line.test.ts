@@ -1,5 +1,5 @@
-// Echo and Pusher weigh as much as a page. The notice centre the two pages of "a doctor now" and the two pages of a call load them after
-// they stand, and no other page of the app holds them.
+// Echo and Pusher weigh as much as a page. The notice centre, the page of support, the two pages of "a doctor now" and the two pages of a
+// call load them after they stand, and no other page of the app holds them.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vite-plus/test';
@@ -43,11 +43,17 @@ it('stands in three files, and only the pages of "a doctor now" and of a call lo
     }
 });
 
-it('is loaded by the notice centre only when that stands', () => {
+it('is loaded by the notice centre and the page of support alone, and only when those stand', () => {
     expect(holding(/['"](?:@\/kit\/notices|\.)\/live['"]/)).toEqual([
         'kit/notices/notice-centre.tsx',
+        'kit/support/support-page.tsx',
     ]);
-    expect(
-        readFileSync(join(root, 'kit/notices/notice-centre.tsx'), 'utf8'),
-    ).toMatch(/lazy\(\(\) => import\('\.\/live'\)\)/);
+    for (const page of [
+        'kit/notices/notice-centre.tsx',
+        'kit/support/support-page.tsx',
+    ]) {
+        expect(readFileSync(join(root, page), 'utf8')).toMatch(
+            /lazy\(\(\) => import\('(?:@\/kit\/notices|\.)\/live'\)\)/,
+        );
+    }
 });

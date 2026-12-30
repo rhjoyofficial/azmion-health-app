@@ -119,14 +119,29 @@ final class MoneySample extends SamplePart
         $papers = $ids('invoices', 'checkout_id', $baskets);
         $payouts = $ids('wallet_payouts', 'user_id', $logins);
         $byHand = $ids('wallet_adjustments', 'user_id', $logins);
+        $doctors = DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->pluck('d.id')->all();
+        $hours = array_values(DB::table('doctor_earnings')->where('kind', 'shift')->whereIn('doctor_id', $doctors)->pluck('id')->map(strval(...))->all());
+        $requests = $ids('withdrawal_requests', 'doctor_id', $doctors);
+        $items = $ids('payout_items', 'doctor_id', $doctors);
+        $batches = $this->batches($items);
+        $bankFiles = $ids('settlement_imports', 'gateway', [GatewayBinding::PRACTICE]);
 
         // A refund by hand books under the id of its request, which stands on the refund.
         $causes = array_values(DB::table('refunds')->whereIn('id', $refunds)->pluck('cause_ref')->map(strval(...))->all());
         $interventions = $ids('booking_interventions', 'booking_id', $bookings);
-        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand]);
+        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand, ...$hours, ...$requests, ...$items, ...$bankFiles]);
 
-        $files = DB::table('invoices')->whereIn('id', $papers)->whereNotNull('pdf_file_id')->pluck('pdf_file_id')->all();
-        $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers)->orWhereIn('wallet_payout_id', $payouts));
+        $files = DB::table('invoices')->whereIn('id', $papers)->whereNotNull('pdf_file_id')->pluck('pdf_file_id')->merge(DB::table('settlement_imports')->whereIn('id', $bankFiles)->pluck('file_id'))->all();
+        $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers)->orWhereIn('wallet_payout_id', $payouts)
+            ->orWhereIn('settlement_row_id', DB::table('settlement_rows')->whereIn('import_id', $bankFiles)->select('id')));
+        // Its lines go with a file.
+        $this->delete($tally, 'settlement_imports', static fn (Builder $q) => $q->whereIn('id', $bankFiles));
+        // A request and its item name each other.
+        DB::statement('SET CONSTRAINTS withdrawal_requests_payout_item_foreign DEFERRED');
+        $this->delete($tally, 'payout_items', static fn (Builder $q) => $q->whereIn('id', $items));
+        $this->delete($tally, 'withdrawal_requests', static fn (Builder $q) => $q->whereIn('id', $requests));
+        DB::statement('SET CONSTRAINTS withdrawal_requests_payout_item_foreign IMMEDIATE');
+        $this->delete($tally, 'payout_runs', static fn (Builder $q) => $q->whereIn('id', $batches));
         $this->delete($tally, 'wallet_payouts', static fn (Builder $q) => $q->whereIn('id', $payouts));
         $this->delete($tally, 'wallet_adjustments', static fn (Builder $q) => $q->whereIn('id', $byHand));
         $this->delete($tally, 'payout_holds', static fn (Builder $q) => $q->whereIn('doctor_id', DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->select('d.id')));
@@ -142,12 +157,29 @@ final class MoneySample extends SamplePart
         }
         $this->delete($tally, 'payment_events', static fn (Builder $q) => $q->whereIn('payment_id', $payments));
         $this->delete($tally, 'payments', static fn (Builder $q) => $q->whereIn('id', $payments));
-        $this->delete($tally, 'doctor_earnings', static fn (Builder $q) => $q->whereIn('id', $earnings));
+        $this->delete($tally, 'doctor_earnings', static fn (Builder $q) => $q->whereIn('id', [...$earnings, ...$hours]));
         $this->delete($tally, 'money_approvals', static fn (Builder $q) => $q->whereIn('id', $approvals));
         DB::table('bookings')->whereIn('checkout_id', $baskets)->update(['checkout_id' => null]);
         $this->delete($tally, 'checkout_lines', static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
         $this->delete($tally, 'patient_dues', static fn (Builder $q) => $q->whereIn('id', $dues));
         $this->delete($tally, 'checkouts', static fn (Builder $q) => $q->whereIn('id', $baskets));
+    }
+
+    /**
+     * The batches that are empty without these items. A batch in which a real doctor is paid too cannot lose one: the total of an approved
+     * batch never changes, so the database stops the reset there.
+     *
+     * @param  list<string>  $items
+     * @return list<string>
+     */
+    private function batches(array $items): array
+    {
+        return array_values(DB::table('payout_runs as r')->where(static fn (Builder $q) => $q
+            ->whereIn('r.id', DB::table('payout_items')->whereIn('id', $items)->select('payout_run_id'))
+            // A batch that was cancelled has no items left; it goes when a sample login made it.
+            ->orWhere(static fn (Builder $empty) => $empty->where('r.status', 'cancelled')->whereIn('r.created_by', DB::table('users')->where('is_sample', true)->select('id'))))
+            ->whereNotExists(static fn (Builder $q) => $q->from('payout_items as i')->whereColumn('i.payout_run_id', 'r.id')->whereNotIn('i.id', $items))
+            ->pluck('r.id')->map(strval(...))->all());
     }
 
     /**

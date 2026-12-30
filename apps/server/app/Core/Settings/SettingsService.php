@@ -275,7 +275,7 @@ final class SettingsService
             $this->writeChange('set', $key, $scopeType, $scopeId, $oldValue, $value, $version, $actorId, $reason, $effectiveFrom, $now);
             $this->audit->audit(
                 'setting.changed',
-                $this->subject($settingId),
+                $this->subject($settingId, $key),
                 ['value' => $oldValue],
                 ['value' => $value, 'effective_from' => $effectiveFrom->toIso8601ZuluString('microsecond')],
                 $reason,
@@ -326,7 +326,7 @@ final class SettingsService
             $this->writeChange('clear', $key, $scopeType, $scopeId, $oldValue, null, $version, $actorId, $reason, $effectiveFrom, $now);
             $this->audit->audit(
                 'setting.cleared',
-                $this->subject($settingId),
+                $this->subject($settingId, $key),
                 ['value' => $oldValue],
                 ['value' => null, 'effective_from' => $effectiveFrom->toIso8601ZuluString('microsecond')],
                 $reason,
@@ -404,7 +404,7 @@ final class SettingsService
             $this->runCrossChecks($key, $this->fresh($key, $level, $targetFrom), $level, $targetFrom);
             $this->audit->audit(
                 'setting.cancelled',
-                $this->subject($settingId),
+                $this->subject($settingId, $key),
                 ['value' => $oldValue, 'effective_from' => $targetFrom->toIso8601ZuluString('microsecond')],
                 [],
                 $reason,
@@ -1010,9 +1010,9 @@ final class SettingsService
     }
 
     /** The audit subject: the level's settings row (its uuid and its declared audit fields). */
-    private function subject(string $settingId): Setting
+    private function subject(string $settingId, string $key): Setting
     {
-        return (new Setting)->newFromBuilder(['id' => $settingId]);
+        return (new Setting)->newFromBuilder(['id' => $settingId, 'key' => $key]);
     }
 
     /**
