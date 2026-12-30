@@ -25,9 +25,9 @@ final class ObservationsController
     public function index(Request $request, ListValues $values): JsonResponse
     {
         $filter = $request->query('filter');
-        $code = is_array($filter) && is_string($filter['code'] ?? null) ? $filter['code'] : null;
-        $list = VaultListQuery::from($request)->filters(['code' => fn ($query) => $query]);
-        $page = $values->history(VaultPages::user($request), BindPerson::person($request)->id, $list, $code);
+        $kind = is_array($filter) && is_string($filter['type'] ?? null) ? $values->kind($filter['type']) : null;
+        $list = VaultListQuery::from($request)->filters(['type' => fn ($query) => $query]);
+        $page = $values->history(VaultPages::user($request), BindPerson::person($request)->id, $list, $kind);
         VaultPages::logRead($request);
 
         return response()->json(['data' => array_map(ObservationResource::api(...), ShownValue::of($page->data))] + $page->toArray())->header('Cache-Control', 'no-store');
@@ -39,7 +39,7 @@ final class ObservationsController
         $shown = ShownValue::of(array_map(fn (SavedValue $one) => $one->value, $saved));
 
         return response()->json(['data' => array_map(fn (ShownValue $value, SavedValue $one): array => [
-            ...ObservationResource::api($value), 'alert' => ObservationResource::alertState($one), 'alert_id' => $one->alert?->escalated_at === null ? null : $one->alert->id,
+            ...ObservationResource::api($value), 'alert' => ObservationResource::alertState($one),
         ], $shown, $saved)], 201)->header('Cache-Control', 'no-store');
     }
 

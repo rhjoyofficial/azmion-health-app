@@ -14,10 +14,12 @@ use App\Modules\Vault\Models\ObservationType;
 final readonly class ShownValue
 {
     /**
+     * @param  string|null  $typeId  its kind in our list; null for a code of a laboratory that the list does not have
      * @param  array{bn: string, en: string}  $name
      */
     private function __construct(
         public Observation $row,
+        public ?string $typeId,
         public array $name,
         public string $number,
         public ?string $low,
@@ -39,6 +41,7 @@ final readonly class ShownValue
             $type = $types->get("{$row->code} {$row->unit}");
             $shown[] = new self(
                 $row,
+                $type?->id,
                 // A value a laboratory sends under a code of its own keeps the label it came with.
                 $type === null ? ['bn' => $row->label, 'en' => $row->label] : ['bn' => $type->label('bn'), 'en' => $type->label('en')],
                 $row->value_num === null ? (string) $row->value_text : ExactNumber::plain($row->value_num),

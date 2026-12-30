@@ -4236,10 +4236,10 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - name: filter[code]
+                - name: filter[type]
                   in: query
-                  description: 'One kind of value, the code of an ObservationType.'
-                  schema: { type: string, maxLength: 41 }
+                  description: 'One kind of value, the id of an ObservationType. Never its code: the name of a test does not belong in an address.'
+                  schema: { type: string, format: uuid }
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
@@ -4465,10 +4465,10 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
-                - name: filter[code]
+                - name: filter[type]
                   in: query
-                  description: 'One kind of value, the code of an ObservationType.'
-                  schema: { type: string, maxLength: 41 }
+                  description: 'One kind of value, the id of an ObservationType. Never its code: the name of a test does not belong in an address.'
+                  schema: { type: string, format: uuid }
                 - { $ref: '#/components/parameters/Limit' }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
@@ -7893,6 +7893,7 @@ components:
             required:
                 [
                     id,
+                    type_id,
                     code,
                     name_bn,
                     name_en,
@@ -7911,6 +7912,10 @@ components:
                 id:
                     description: 'The value. Who: every reader of the values.'
                     type: string
+                    format: uuid
+                type_id:
+                    description: 'The kind of value, id of an ObservationType, for filter[type]; null for a code of a laboratory that the list does not have. Who: every reader of the values.'
+                    type: [string, 'null']
                     format: uuid
                 code:
                     description: 'The kind of value, code of an ObservationType. Who: every reader of the values.'
@@ -7968,6 +7973,7 @@ components:
             required:
                 [
                     id,
+                    type_id,
                     code,
                     name_bn,
                     name_en,
@@ -7982,12 +7988,15 @@ components:
                     source,
                     vault_item_id,
                     alert,
-                    alert_id,
                 ]
             properties:
                 id:
                     description: 'The value. Who: every reader of the values.'
                     type: string
+                    format: uuid
+                type_id:
+                    description: 'The kind of value, id of an ObservationType, for filter[type]; null for a code of a laboratory that the list does not have. Who: every reader of the values.'
+                    type: [string, 'null']
                     format: uuid
                 code:
                     description: 'The kind of value, code of an ObservationType. Who: every reader of the values.'
@@ -8047,10 +8056,6 @@ components:
                             asked,
                             escalated,
                         ]
-                alert_id:
-                    description: 'The alert to open when it is escalated. Who: whoever saved it.'
-                    type: [string, 'null']
-                    format: uuid
         ObservationType:
             description: 'A kind of value that may be typed.'
             type: object
@@ -8268,8 +8273,8 @@ components:
                         ]
                     properties:
                         id:
-                            description: 'The take-over names it. Who: the doctor on duty.'
-                            type: string
+                            description: 'The take-over names it; null when you may not take the alert over. Who: the doctor on duty.'
+                            type: [string, 'null']
                             format: uuid
                         name:
                             description: 'Who. Who: the doctor on duty.'

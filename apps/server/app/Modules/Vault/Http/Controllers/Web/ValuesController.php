@@ -38,7 +38,7 @@ use Inertia\Response;
 /** The measured values of a person (plan-WP-18 decisions 26, 29 and 36): the latest of each kind, one kind through time, save, delete. */
 final class ValuesController
 {
-    /** What the last save came to, for the page after it. No number and no name: it lies in the session. */
+    /** What the last save came to, for the page of that person after it. Ids and the state alone, no word about health: it lies in the session. */
     private const string SAVED = 'vault_values_saved';
 
     public function __construct(
@@ -52,7 +52,7 @@ final class ValuesController
     {
         $person = BindPerson::person($request);
         $viewer = VaultPages::user($request);
-        $rows = array_map(fn (ShownValue $value): array => ObservationResource::row($value, ['historyUrl' => VaultAddress::of($person->id, "values/{$value->row->code}")]), $this->values->latest($viewer, $person->id));
+        $rows = array_map(fn (ShownValue $value): array => ObservationResource::row($value, ['historyUrl' => VaultAddress::kind($person->id, $value->typeId)]), $this->values->latest($viewer, $person->id));
         $paper = $this->paper($request, $viewer, $person->id);
         VaultPages::logRead($request);
         $source = $paper === null ? ValueSource::Wellness : ValueSource::Report;
@@ -81,8 +81,8 @@ final class ValuesController
     {
         $person = BindPerson::person($request);
         $viewer = VaultPages::user($request);
-        $code = (string) $request->route('code');
-        $page = $this->values->history($viewer, $person->id, VaultListQuery::from($request), $code);
+        $kind = $this->values->kind((string) $request->route('type'));
+        $page = $this->values->history($viewer, $person->id, VaultListQuery::from($request), $kind);
         $shown = ShownValue::of($page->data);
         VaultPages::logRead($request);
         $basis = BindPerson::basis($request);
@@ -91,7 +91,7 @@ final class ValuesController
         return VaultPages::patient('value-history', [
             'personName' => $person->display_name,
             'barName' => VaultPages::barName($request),
-            'name' => $this->values->nameOf($code),
+            'name' => $kind->label(app()->getLocale()),
             'values' => ['data' => array_map(fn (ShownValue $value): array => ObservationResource::row($value, [
                 'paperUrl' => in_array($value->row->vault_item_id, $papers, true) ? VaultAddress::item($person->id, (string) $value->row->vault_item_id) : null,
                 'deleteUrl' => self::mayDelete($viewer, $basis, $value->row) ? VaultAddress::of($person->id, "values/{$value->row->id}") : null,
@@ -108,14 +108,14 @@ final class ValuesController
         $states = array_map(ObservationResource::alertState(...), $saved);
         $escalated = array_find($saved, fn (SavedValue $one): bool => ObservationResource::alertState($one) === 'escalated');
         $request->session()->flash(self::SAVED, [
-            'count' => count($saved),
+            'personId' => $personId,
+            'valueIds' => array_map(fn (SavedValue $one): string => $one->value->id, $saved),
             'alert' => match (true) {
                 $escalated !== null => 'escalated',
                 in_array('asked', $states, true) => 'asked',
                 default => 'none',
             },
             'alertId' => $escalated?->alert?->id,
-            'warnings' => array_values(array_unique(array_filter(array_column(array_map(ObservationResource::row(...), ShownValue::of(array_map(fn (SavedValue $one): Observation => $one->value, $saved))), 'warning')))),
         ]);
 
         return redirect(VaultAddress::of($personId, 'values'), 303);
@@ -132,13 +132,15 @@ final class ValuesController
     private function saved(Request $request, User $viewer, string $personId): ?array
     {
         $saved = $request->session()->get(self::SAVED);
-        if (! is_array($saved)) {
+        if (! is_array($saved) || $saved['personId'] !== $personId) {
             return null;
         }
         $alertId = $saved['alertId'];
+        $values = ShownValue::of($this->access->values($viewer, $personId)->whereIn('observations.id', $saved['valueIds'])->orderBy('observations.id')->get());
 
         return [
-            'count' => $saved['count'], 'alert' => $saved['alert'], 'warnings' => $saved['warnings'],
+            'count' => count($saved['valueIds']), 'alert' => $saved['alert'],
+            'warnings' => array_values(array_unique(array_filter(array_column(array_map(ObservationResource::row(...), $values), 'warning')))),
             'emergency' => is_string($alertId) ? $this->resource->patient($this->alerts->handle($viewer, $personId, $alertId)) : null,
         ];
     }

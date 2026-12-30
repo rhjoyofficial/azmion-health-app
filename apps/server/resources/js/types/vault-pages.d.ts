@@ -680,7 +680,7 @@ export type ValueRow = {
     observedAt: string;
     /** Why: "copied from a report" or "measured at home". Who: readers. Basis: D26, D29. */
     source: ValueOrigin;
-    /** Why: opens this kind through time; null on that page itself. Who: readers. Basis: route GET .../vault/values/{code}. */
+    /** Why: opens this kind through time; null on that page itself. Who: readers. Basis: route GET .../vault/values/{type}. */
     historyUrl: string | null;
     /** Why: opens the report it stands in; null without one the reader may open. Who: readers. Basis: D20, D29. */
     paperUrl: string | null;
@@ -750,8 +750,8 @@ export type ValuesForm = {
 
 /** A dangerous value, for the side of the patient (AlertResource::patient). */
 export type PatientAlert = {
-    /** Why: the words of the medical lead for this danger. Who: own side, caregiver. Basis: D36 c. */
-    message: string;
+    /** Why: the words of the medical lead for this danger; null once a doctor has answered. Who: own side, caregiver. Basis: D36 c. */
+    message: string | null;
     /** Why: a doctor has finished it. Who: own side, caregiver. Basis: D36. */
     isAnswered: boolean;
     /** Why: when; null while it waits. Who: own side, caregiver. Basis: D36. */
@@ -792,7 +792,7 @@ export type VaultValuesPageProps = {
     backUrl: string;
 };
 
-/** GET /app/people/{person}/vault/values/{code}. */
+/** GET /app/people/{person}/vault/values/{type}. */
 export type VaultValueHistoryPageProps = {
     /** Why: whose values these are. Who: readers. Basis: D29. */
     personName: string;
@@ -884,8 +884,8 @@ export type DutyAlertTaken = {
 
 /** Who has the alert now. */
 export type DutyAlertHolder = {
-    /** Why: the take-over names whom the page showed (seen_doctor_id). Who: the doctor on duty. Basis: D33. */
-    id: string;
+    /** Why: the take-over names whom the page showed (seen_doctor_id); null when this doctor may not take it over. Who: the doctor on duty. Basis: D33. */
+    id: string | null;
     /** Why: so two doctors do not call the same patient. Who: the doctor on duty. Basis: D33. */
     name: string | null;
     /** Why: "you have this alert". Who: the doctor on duty. Basis: D33. */

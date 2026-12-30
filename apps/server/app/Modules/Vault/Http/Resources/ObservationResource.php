@@ -51,6 +51,7 @@ final class ObservationResource
     {
         return [
             'id' => $value->row->id,
+            'type_id' => $value->typeId,
             'code' => $value->row->code,
             'name_bn' => $value->name['bn'],
             'name_en' => $value->name['en'],

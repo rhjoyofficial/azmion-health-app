@@ -15,17 +15,18 @@ export function PatientAlertView({ alert }: { alert: PatientAlert }) {
 
     return (
         <div className="flex flex-col gap-4">
-            {alert.isAnswered && alert.answeredAt !== null ? (
+            {alert.message === null ? null : (
+                <Alert tone="danger" title={alert.message}>
+                    {t('vault_pages.alert.no_doctor')}
+                </Alert>
+            )}
+            {alert.answeredAt === null ? null : (
                 <Alert
                     tone="info"
                     title={t('vault_pages.alert.answered', {
                         date: format.dateTime(alert.answeredAt),
                     })}
                 />
-            ) : (
-                <Alert tone="danger" title={alert.message}>
-                    {t('vault_pages.alert.no_doctor')}
-                </Alert>
             )}
             <EmergencyBlock />
             <section

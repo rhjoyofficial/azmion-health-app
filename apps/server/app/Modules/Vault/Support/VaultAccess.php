@@ -30,6 +30,9 @@ final class VaultAccess
      */
     private const string OTHERS_SEE = 'upload';
 
+    /** Where a value without a paper comes from when the patient's side typed it; a doctor's or a laboratory's is for the own side alone. */
+    private const array TYPED = ['report', 'wellness'];
+
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly PrivacyFilter $privacy,
@@ -88,7 +91,7 @@ final class VaultAccess
 
     /**
      * The values of this person the viewer may read (decision 20): whoever is not the own side does not see the value of a paper they may
-     * not see, and none of a paper that is gone. Add conditions with where(), as with items().
+     * not see, none of a paper that is gone, and without a paper only what the patient's side typed itself. Add conditions with where(), as with items().
      *
      * @return Builder<Observation>
      */
@@ -100,7 +103,7 @@ final class VaultAccess
             return $values->whereRaw('false');
         }
         if (! VaultRight::isOwnSide($basis)) {
-            $values->where(fn (Builder $seen) => $seen->whereNull('observations.vault_item_id')
+            $values->where(fn (Builder $seen) => $seen->where(fn (Builder $typed) => $typed->whereNull('observations.vault_item_id')->whereIn('observations.source', self::TYPED))
                 ->orWhereIn('observations.vault_item_id', $this->items($viewer, $personId)->select('vault_items.id')));
         }
 

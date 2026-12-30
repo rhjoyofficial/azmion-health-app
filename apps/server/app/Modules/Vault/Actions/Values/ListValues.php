@@ -16,6 +16,7 @@ use App\Modules\Vault\Support\ShownValue;
 use App\Modules\Vault\Support\ValueSource;
 use App\Modules\Vault\Support\VaultAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** The values of a person for one reader (plan-WP-18 decision 29): the latest of each kind, one kind through time, those of one paper. */
@@ -39,16 +40,12 @@ final readonly class ListValues
     /**
      * Newest first.
      *
-     * @param  string|null  $code  one kind; null: all of them, for the app
+     * @param  ObservationType|null  $kind  one kind; null: all of them, for the app
      * @return Paginated<Observation>
      */
-    public function history(User $viewer, string $personId, ListQuery $list, ?string $code = null): Paginated
+    public function history(User $viewer, string $personId, ListQuery $list, ?ObservationType $kind = null): Paginated
     {
-        if ($code !== null && ! ObservationType::query()->where('code', $code)->exists()) {
-            throw new NotFoundHttpException;
-        }
-
-        return $list->defaultSort('-observed_at')->cursor($this->access->values($viewer, $personId)->when($code !== null, fn ($values) => $values->where('observations.code', $code)));
+        return $list->defaultSort('-observed_at')->cursor($this->access->values($viewer, $personId)->when($kind !== null, fn ($values) => $values->where('observations.code', $kind?->code)));
     }
 
     /**
@@ -82,9 +79,10 @@ final readonly class ListValues
         return ShownValue::of($seen->where('observations.vault_item_id', $paper->id)->orderByDesc('observations.observed_at')->orderBy('observations.id')->limit(self::OF_PAPER)->get());
     }
 
-    public function nameOf(string $code): string
+    /** The kind an address names, also one that is not typed any more. */
+    public function kind(string $typeId): ObservationType
     {
-        return ObservationType::query()->where('code', $code)->orderByDesc('is_active')->orderBy('id')->firstOrFail()->label(app()->getLocale());
+        return (Str::isUuid($typeId) ? ObservationType::query()->find($typeId) : null) ?? throw new NotFoundHttpException;
     }
 
     /** @return list<ObservationType> what may be typed, in the order of the form */

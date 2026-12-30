@@ -88,7 +88,9 @@ final readonly class AlertResource
                 'high' => $shown->rule->high_critical === null ? null : ExactNumber::plain($shown->rule->high_critical),
             ],
             'taken' => $alert->acknowledged_at === null ? null : ['at' => $alert->acknowledged_at->toIso8601String(), 'by' => $shown->doctors[$alert->acknowledged_by ?? ''] ?? null],
-            'holder' => $alert->assigned_doctor_id === null ? null : ['id' => $alert->assigned_doctor_id, 'name' => $shown->doctors[$alert->assigned_doctor_id] ?? null, 'is_you' => $shown->isMine],
+            'holder' => $alert->assigned_doctor_id === null ? null : [
+                // Only the take-over names a doctor by the id.
+                'id' => $shown->mayTakeOver ? $alert->assigned_doctor_id : null, 'name' => $shown->doctors[$alert->assigned_doctor_id] ?? null, 'is_you' => $shown->isMine],
             'outcomes' => self::outcomes($shown),
             'may_acknowledge' => $shown->mayTake,
             'may_take_over' => $shown->mayTakeOver,
@@ -121,7 +123,8 @@ final readonly class AlertResource
     public function patient(PatientAlert $shown): array
     {
         return [
-            'message' => app()->getLocale() === 'en' ? $shown->rule->message_en : $shown->rule->message_bn,
+            // Once a doctor has answered, the words of the danger are over.
+            'message' => $shown->isAnswered() ? null : (app()->getLocale() === 'en' ? $shown->rule->message_en : $shown->rule->message_bn),
             'isAnswered' => $shown->isAnswered(),
             'answeredAt' => $shown->isAnswered() ? $shown->alert->outcome_at?->toIso8601String() : null,
             'value' => ObservationResource::row($shown->value),
