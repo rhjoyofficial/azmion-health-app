@@ -21,6 +21,7 @@ use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\BookingConfirmed;
 use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Events\VisitWordsChanged;
+use App\Modules\Booking\Events\VisitWordsPurged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -38,6 +39,8 @@ final class AIServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Before the next line: what is old goes first.
+        Event::listen([VisitWordsChanged::class, VisitWordsPurged::class], [FollowTheVisit::class, 'words']);
         Event::listen([BookingConfirmed::class, BookingMoved::class, BookingCancelled::class, VisitWordsChanged::class], [FollowTheVisit::class, 'visit']);
         Event::listen(AiListeningChanged::class, [FollowTheVisit::class, 'listening']);
         if (! $this->app->routesAreCached()) {

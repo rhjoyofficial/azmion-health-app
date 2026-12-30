@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\AI\Support;
 
 use App\Modules\AI\Contracts\AiAbout;
+use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Models\AiDraft;
 use App\Modules\AI\Work\VoiceNoteWork;
 use App\Modules\Booking\Support\VisitFacts;
@@ -25,7 +26,12 @@ final class VisitReader
 
     private const int MOST_SOURCES = 60;
 
-    public function __construct(private readonly VisitFacts $visits, private readonly ConsultFacts $consults) {}
+    public function __construct(
+        private readonly VisitFacts $visits,
+        private readonly ConsultFacts $consults,
+        private readonly MayListen $listen,
+        private readonly MayAnswer $answer,
+    ) {}
 
     public function about(string $bookingId): ?AiAbout
     {
@@ -52,12 +58,12 @@ final class VisitReader
     }
 
     /**
-     * Every question of the form, also those left open, and what the summary of the recording says. An empty list: the patient wrote and
-     * said nothing.
+     * Every question of the form, also those left open, and what the summary of the recording says while it may be used. An empty list:
+     * there is nothing to sum up.
      *
      * @return list<Source>
      */
-    public function sources(string $bookingId, string $consultId, string $language): array
+    public function sources(string $bookingId, AiAbout $about, string $language): array
     {
         $sources = [];
         $form = $this->visits->form($bookingId);
@@ -69,13 +75,59 @@ final class VisitReader
             $sources[] = self::source('form_field', (string) ($form['formId'] ?? ''), $question['id'], $question[$language === 'bn' ? 'labelBn' : 'labelEn'], $answer, $raw);
         }
         $voice = $this->visits->voice($bookingId);
-        $said = $voice === null ? '' : implode("\n", array_column($this->summary($consultId, $voice['id']), 'text'));
+        $said = $voice === null || ! $this->maySumUp($about) ? '' : implode("\n", array_column($this->summary((string) $about->consultId, $voice['id']), 'text'));
         if ($voice !== null && $said !== '') {
             $sources[] = self::source('voice_note', $voice['id'], null, $language === 'bn' ? 'রেকর্ডিং' : 'Recording', $said, $said);
         }
         $sources = array_slice($sources, -self::MOST_SOURCES);
 
         return array_filter($sources, static fn (array $source): bool => $source['text'] !== '') === [] ? [] : $sources;
+    }
+
+    /** What a recording says has a switch and a stop of its own: closed, it is neither shown nor given to a brief. */
+    public function maySumUp(AiAbout $about): bool
+    {
+        return $this->listen->no(VoiceNoteWork::SWITCH, $about) === null
+            && $this->answer->no(AiKind::VoiceNoteSummary, $this->answer->vendor(AiKind::VoiceNoteSummary)) === null;
+    }
+
+    /**
+     * The words a draft was made from, named and not repeated. It stands in the draft, because a line may hold words of a source it does
+     * not name.
+     *
+     * @param  list<Source>  $sources
+     * @return list<string>
+     */
+    public static function given(array $sources): array
+    {
+        return array_values(array_map(self::name(...), array_filter($sources, static fn (array $source): bool => $source['raw'] !== '')));
+    }
+
+    /**
+     * What a draft was made from and the patient has taken back since: the recording was deleted or made anew, an answer was emptied.
+     * A switch takes nothing back.
+     *
+     * @return list<string> names as in given()
+     */
+    public function takenBack(AiDraft $draft, string $bookingId): array
+    {
+        $form = $this->visits->form($bookingId);
+        $there = array_map(static fn (string $question): string => self::name(['type' => 'form_field', 'id' => $form['formId'] ?? '', 'key' => $question]),
+            array_keys(array_filter($form['answers'] ?? [], static fn (string $answer): bool => $answer !== '')));
+        $voice = $this->visits->voice($bookingId);
+        if ($voice !== null) {
+            $there[] = self::name(['type' => 'voice_note', 'id' => $voice['id'], 'key' => null]);
+        }
+        /** @var array{given?: list<string>} $content */
+        $content = json_decode($draft->content_enc ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+
+        return array_values(array_diff($content['given'] ?? [], $there));
+    }
+
+    /** @param  array{type: string, id: string, key: string|null, ...}  $source */
+    public static function name(array $source): string
+    {
+        return "{$source['type']}|{$source['id']}|{$source['key']}";
     }
 
     /**

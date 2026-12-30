@@ -58,7 +58,7 @@ final class BriefWork implements AiWork
     {
         $language = $this->reader->language($about);
         $bookingId = (string) $this->consults->bookingOf($subjectId);
-        $sources = $this->reader->sources($bookingId, $subjectId, $language);
+        $sources = $this->reader->sources($bookingId, $about, $language);
         if ($sources === []) {
             return null;
         }
@@ -70,8 +70,7 @@ final class BriefWork implements AiWork
 
     public function store(AiJob $job, AiAbout $about, array $result): void
     {
-        $consultId = (string) $job->subject_id;
-        $sources = $this->reader->sources((string) $this->consults->bookingOf($consultId), $consultId, $this->reader->language($about));
+        $sources = $this->reader->sources((string) $this->consults->bookingOf((string) $job->subject_id), $about, $this->reader->language($about));
         $byRef = [];
         foreach ($sources as $place => $source) {
             $byRef['s'.($place + 1)] = ['type' => $source['type'], 'id' => $source['id'], 'key' => $source['key']];
@@ -81,6 +80,6 @@ final class BriefWork implements AiWork
             'sure' => AnswerForm::number($row, 'confidence_bp', 10000),
             'sources' => array_values(array_intersect_key($byRef, array_flip(AnswerForm::names($row, 'source_refs')))),
         ], AnswerForm::rows($result, 'lines', self::MOST_LINES, ['section', 'text', 'source_refs', 'confidence_bp']));
-        $this->drafts->keep($job, $about, self::DRAFT, VisitReader::hash($sources), $lines);
+        $this->drafts->keep($job, $about, self::DRAFT, VisitReader::hash($sources), $lines, VisitReader::given($sources));
     }
 }

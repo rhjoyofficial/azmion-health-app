@@ -22,15 +22,18 @@ final class Drafts
 {
     public function __construct(private readonly Clock $clock) {}
 
-    /** @param  list<Line>  $lines */
-    public function keep(AiJob $job, AiAbout $about, string $kind, string $inputHash, array $lines): AiDraft
+    /**
+     * @param  list<Line>  $lines
+     * @param  list<string>  $given  what it was made from (VisitReader::given)
+     */
+    public function keep(AiJob $job, AiAbout $about, string $kind, string $inputHash, array $lines, array $given): AiDraft
     {
         $consultId = $about->consultId ?? throw new LogicException('a draft without a consult');
         $this->throwAway($consultId, [$kind]);
         $draft = AiDraft::query()->create([
             'consult_id' => $consultId, 'person_id' => $about->personId, 'for_doctor_id' => $about->doctorId, 'kind' => $kind, 'ai_job_id' => $job->id,
-            // The lines hold the words. This says only that there are some.
-            'status' => 'ready', 'content_enc' => json_encode(['lines' => count($lines)], JSON_THROW_ON_ERROR), 'input_hash' => $inputHash,
+            // The lines hold the words. This says how many there are and what they were made from.
+            'status' => 'ready', 'content_enc' => json_encode(['lines' => count($lines), 'given' => $given], JSON_THROW_ON_ERROR), 'input_hash' => $inputHash,
         ]);
         foreach ($lines as $place => $line) {
             $first = $line['sources'][0] ?? null;

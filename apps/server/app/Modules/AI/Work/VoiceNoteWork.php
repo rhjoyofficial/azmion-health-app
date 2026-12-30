@@ -74,7 +74,7 @@ final class VoiceNoteWork implements AiWork
             'sources' => [['type' => 'voice_note', 'id' => (string) $job->subject_id, 'key' => null]],
             'more' => ['start_ms' => AnswerForm::number($row, 'start_ms', self::MOST_SECONDS * 1000)],
         ], AnswerForm::rows($result, 'summary', self::MOST_LINES, ['text', 'start_ms', 'confidence_bp']));
-        $draft = $this->drafts->keep($job, $about, self::DRAFT, (string) $job->input_hash, $lines);
+        $draft = $this->drafts->keep($job, $about, self::DRAFT, (string) $job->input_hash, $lines, [VisitReader::name(['type' => 'voice_note', 'id' => (string) $job->subject_id, 'key' => null])]);
         $this->visits->nameSummary((string) $job->subject_id, $draft->id);
         // The brief waited for it, or was made without it.
         PrepareVisitJob::dispatch((string) $this->visits->bookingOfVoice((string) $job->subject_id))->afterCommit();

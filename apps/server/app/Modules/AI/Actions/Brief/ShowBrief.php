@@ -45,38 +45,47 @@ final class ShowBrief implements VisitBrief
         if ($about?->consultId === null) {
             return null;
         }
-        $no = $this->listen->no(BriefWork::SWITCH, $about) ?? $this->answer->no(AiKind::PreVisitBrief, $this->answer->vendor(AiKind::PreVisitBrief));
-        if ($no !== null) {
-            return $this->page($no->code === MayListen::PERSON_SAID_NO ? 'off' : 'unavailable');
-        }
-        $sources = $this->reader->sources($bookingId, $about->consultId, 'en');
         $voice = $this->visits->voice($bookingId);
-        $summary = $voice === null ? [] : $this->reader->summary($about->consultId, $voice['id']);
+        $maySumUp = $voice !== null && $this->reader->maySumUp($about);
+        $summary = $maySumUp ? $this->reader->summary($about->consultId, $voice['id']) : [];
         $said = array_map(fn (array $line): array => ['section' => 'summary', 'text' => $line['text'], 'sure' => $this->sure($line['sure']),
             'sources' => [['type' => 'voice_note', 'question' => null]]], $summary);
+        $isPractice = $summary[0]['isPractice'] ?? false;
+
+        $no = $this->listen->no(BriefWork::SWITCH, $about) ?? $this->answer->no(AiKind::PreVisitBrief, $this->answer->vendor(AiKind::PreVisitBrief));
+        if ($no !== null) {
+            // The summary has a switch of its own and may stand alone.
+            return $this->page($no->code === MayListen::PERSON_SAID_NO ? 'off' : 'unavailable', isPractice: $isPractice, voice: $said);
+        }
+        $sources = $this->reader->sources($bookingId, $about, 'en');
+        if ($sources === [] && ! $maySumUp) {
+            return $this->page($voice === null ? 'nothing' : 'unavailable');
+        }
         $draft = AiDraft::query()->with(['items' => fn ($items) => $items->orderBy('sort'), 'job.vendor'])->where('consult_id', $about->consultId)
             ->where('kind', BriefWork::DRAFT)->where('status', 'ready')->where('for_doctor_id', $about->doctorId)->first();
         $isChanged = $draft !== null && $draft->input_hash !== VisitReader::hash($sources);
-        $lines = $draft === null ? [] : $this->lines($draft, $sources);
-        $isNeeded = ($draft === null || $isChanged) && ($sources !== [] || $voice !== null) && $this->prepare->isNear($bookingId);
-        $isUnderWay = $isNeeded && $this->isAsked($bookingId, $about->consultId);
+        $lines = $draft === null ? [] : $this->lines($draft, $sources, $this->reader->takenBack($draft, $bookingId));
+        $isNeeded = ($draft === null || $isChanged) && $this->prepare->isNear($bookingId);
+        // Without a form the brief waits for the summary.
+        $isUnderWay = $isNeeded && ($sources === [] && $voice !== null
+            ? $this->isAsked($bookingId, $about->consultId, AiKind::VoiceNoteSummary, $voice['id'])
+            : $this->isAsked($bookingId, $about->consultId, AiKind::PreVisitBrief, $about->consultId));
 
         return $this->page(match (true) {
             $draft !== null => 'ready',
-            $sources === [] && $voice === null => 'nothing',
             $isUnderWay => 'making',
             $isNeeded => 'unavailable',
             default => 'later',
-        }, $isChanged, $draft?->job?->vendor?->kind === 'fake' || ($summary[0]['isPractice'] ?? false), $lines, $said);
+        }, $isChanged, $draft?->job?->vendor?->kind === 'fake' || $isPractice, $lines, $said);
     }
 
     /** Is one under way, or is one asked for now? */
-    private function isAsked(string $bookingId, string $consultId): bool
+    private function isAsked(string $bookingId, string $consultId, AiKind $kind, string $subjectId): bool
     {
-        if ($this->tries->isOpen(AiKind::PreVisitBrief, $consultId, $consultId)) {
+        if ($this->tries->isOpen($kind, $consultId, $subjectId)) {
             return true;
         }
-        $may = $this->tries->mayAsk(AiKind::PreVisitBrief, $consultId, $consultId);
+        $may = $this->tries->mayAsk($kind, $consultId, $subjectId);
         if ($may) {
             PrepareVisitJob::dispatch($bookingId);
         }
@@ -85,26 +94,27 @@ final class ShowBrief implements VisitBrief
     }
 
     /**
-     * A line goes with its last source: a recording that was taken back takes along what it said.
+     * A line is shown while everything it names may still be read. One that names nothing is never shown: nobody could check it.
      *
      * @param  list<Source>  $sources
+     * @param  list<string>  $takenBack
      * @return list<array<string, mixed>>
      */
-    private function lines(AiDraft $draft, array $sources): array
+    private function lines(AiDraft $draft, array $sources, array $takenBack): array
     {
         $there = [];
         foreach ($sources as $source) {
-            $there["{$source['type']}|{$source['id']}|{$source['key']}"] = ['type' => $source['type'], 'question' => $source['key']];
+            $there[VisitReader::name($source)] = ['type' => $source['type'], 'question' => $source['key']];
         }
+        $there = array_diff_key($there, array_flip($takenBack));
         $lines = [];
         foreach ($draft->items as $item) {
             /** @var list<array{type: string, id: string, key: string|null}> $named */
             $named = $item->structured_enc['sources'] ?? [];
-            $still = array_map(static fn (array $one): ?array => $there["{$one['type']}|{$one['id']}|{$one['key']}"] ?? null, $named);
-            if (in_array(null, $still, true)) {
-                continue;
+            $still = array_map(static fn (array $one): ?array => $there[VisitReader::name($one)] ?? null, $named);
+            if ($still !== [] && ! in_array(null, $still, true)) {
+                $lines[] = $this->line($item, $still);
             }
-            $lines[] = $this->line($item, $still);
         }
 
         return $lines;
