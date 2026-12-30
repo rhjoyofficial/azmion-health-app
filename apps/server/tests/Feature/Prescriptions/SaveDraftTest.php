@@ -135,7 +135,7 @@ it('takes no word after the signature, after 14 days, or when the patient gets m
     expect(Prescription::query()->count())->toBe(0);
 })->with([
     'closed for a doctor' => [['close_kind' => 'unable_to_complete', 'closed_for_doctor' => true], 'closed_without_care'],
-    'money goes back' => [['close_kind' => 'no_prescription', 'service_outcome' => 'not_enough'], 'money_goes_back'],
+    'money goes back' => [['close_kind' => 'no_prescription', 'service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound'], 'money_goes_back'],
 ]);
 
 it('lets the doctor write after "no prescription" by mistake', function (): void {
