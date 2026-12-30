@@ -27,6 +27,9 @@ What a part of the branch showed on the commit it stood on. The whole set of tes
 | Browser: weight of the first pages, head of the app, phone widths, footer | 77 passed | 0cd792a51 |
 | Build | no error | 0cd792a51 |
 | Types, Larastan, lint, format, Pint | no error | 0261353cf |
+| With `main` (b1ece9e42) in it: the tests of the files both sides changed, and the answers for the app | 71 passed | e865cd571 |
+| With `main` in it: the browser test of every page of this part | 144 passed | e865cd571 |
+| With `main` in it: types, Larastan, lint, format, Pint | no error | e865cd571 |
 
 The other samples were too slow for this PC in one run and were cut off; they run on GitHub.
 
