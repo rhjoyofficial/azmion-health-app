@@ -40,7 +40,8 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/video-covers/\{video\}/\{width\}$#' => 'the cover of a public health video (no session, no cookie; plan-WP-10 decision 24b)',
     // plan-WP-10 route table: the public website, no session, nobody asked who is reading (decision 5).
     '#^GET \{locale\}$#' => 'the website home',
-    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors|videos)$#' => 'website pages from live CMS entries, the public doctor list and the public health videos',
+    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors|videos|emergency)$#' => 'website pages from live CMS entries, the public doctor list and the public health videos',
+    '#^(GET|POST) \{locale\}/contact$#' => 'who we are, and a message to us without a login (throttle contact, a sealed token, nothing is sent; plan-WP-15 decision 32)',
     '#^GET \{locale\}/videos/\{video\}$#' => 'one public health video',
     '#^GET \{locale\}/(blog|legal)/\{slug\}$#' => 'one live post or legal text, else the common 404',
     '#^GET \{locale\}/doctors/\{doctor\}$#' => 'one public doctor, else the common 404',
@@ -59,6 +60,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET api/v1/doctors/\{id\}/slots$#' => 'the free times of a bookable doctor (throttle public)',
     '#^GET api/v1/emergency-help$#' => 'who to call and where to go (throttle public; decision 9)',
     '#^GET api/v1/emergency-help/areas$#' => 'the names of the districts and upazilas, to pick a place on the emergency page (throttle public; decision 9)',
+    '#^GET api/v1/emergency-info$#' => 'the same for the phone to keep (throttle public, cached; plan-WP-15 decision 33)',
     '#^POST api/v1/danger-checks$#' => 'the danger check of a guest: judged, never stored (throttle danger_check; decisions 7 and 11)',
     // plan-WP-13, "Routes": the bank and a browser that comes from it. Nothing that is sent there is believed; it only makes us ask the bank.
     '#^POST webhooks/sslcommerz/ipn$#' => 'the notice of the payment company (throttle webhooks; decision 11)',

@@ -2,6 +2,10 @@
 import { pageOf } from '@/kit/test/admin';
 import type {
     AlarmPhonesPage,
+    ContactCase,
+    ContactListPage,
+    ContactMessagePage,
+    ContactRow,
     SupportInboxPage,
     SupportTaskRow,
     SupportTasksPage,
@@ -133,3 +137,95 @@ export const phonesPage = (
     phonesUrl: '/admin/support/alarm-phones',
     ...values,
 });
+
+export const MESSAGE_URL = '/admin/support/contact/m-1';
+
+export function contactRow(values: Partial<ContactRow> = {}): ContactRow {
+    return {
+        id: 'm-1',
+        number: 'MSG-2027-000001',
+        topic: 'question',
+        state: 'open',
+        createdAt: AT,
+        dueAt: AT,
+        isLate: false,
+        isUrgent: false,
+        handledBy: null,
+        url: MESSAGE_URL,
+        ...values,
+    };
+}
+
+export function contactList(
+    values: Partial<ContactListPage> = {},
+): ContactListPage {
+    return {
+        list: pageOf([
+            contactRow(),
+            contactRow({
+                id: 'm-2',
+                number: 'MSG-2027-000002',
+                topic: 'complaint',
+                url: null,
+            }),
+        ]),
+        urgent: [],
+        videos: [],
+        topics: ['question', 'complaint', 'shown_in_video', 'my_data', 'other'],
+        ...values,
+    };
+}
+
+export function contactMessage(
+    values: Partial<ContactCase> = {},
+    page: Partial<ContactMessagePage> = {},
+): ContactMessagePage {
+    return {
+        message: {
+            id: 'm-1',
+            number: 'MSG-2027-000001',
+            topic: 'complaint',
+            state: 'in_progress',
+            words: 'Nobody called me back.',
+            language: 'en',
+            name: 'Karim Uddin',
+            phone: '+880••••••••91',
+            email: null,
+            createdAt: AT,
+            dueAt: AT,
+            isLate: false,
+            urgentAt: null,
+            seenBy: null,
+            handledBy: 'Mina Lead',
+            isMine: true,
+            isHandedOver: false,
+            outcome: null,
+            endedBy: null,
+            endedAt: null,
+            video: null,
+            complaint: null,
+            may: {
+                take: false,
+                handOver: false,
+                done: false,
+                complaint: true,
+                spam: false,
+            },
+            ...values,
+        },
+        topics: ['doctor_conduct', 'other'],
+        colleagues: [{ id: 'u-7', name: 'Omar Office' }],
+        doctors: null,
+        listUrl: '/admin/support/contact',
+        urls: {
+            take: `${MESSAGE_URL}/take`,
+            seen: `${MESSAGE_URL}/seen`,
+            handOver: `${MESSAGE_URL}/hand-over`,
+            complaint: `${MESSAGE_URL}/complaint`,
+            done: `${MESSAGE_URL}/done`,
+            spam: `${MESSAGE_URL}/spam`,
+            number: `${MESSAGE_URL}/number`,
+        },
+        ...page,
+    };
+}

@@ -87,7 +87,11 @@ it('takes the message, shows the red block in the same answer, puts it on top an
 
 it('says on the page before the first letter that we are no emergency service, and never that somebody was told', function (): void {
     $page = SupportFixtures::page($this->patient, '/app/support');
-    expect([$page['hours'], $page['isOpen'], $page['isDanger']])->toBe([['from' => '09:00', 'to' => '21:00'], false, false]);
+    expect([$page['hours'], $page['isOpen'], $page['isDanger']])->toBe([['from' => '09:00', 'to' => '21:00'], false, false])
+        // The number the catalogue comes with is a sample, and nobody may call it.
+        ->and($page['phone'])->toBeNull();
+    MessageFixtures::setting('brand.support_phone', '09612-345678');
+    expect(SupportFixtures::page($this->patient, '/app/support')['phone'])->toBe('09612-345678');
 });
 
 it('rings one round in ten minutes for the whole house, and what comes between is counted in the next', function (): void {

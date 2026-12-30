@@ -17,7 +17,7 @@ use Tests\Support\SiteFixturesVideos as Videos;
  * then names every public address in every enabled language, once, with its twin, and with the day of publishing.
  */
 
-const SITEMAP_FIXED = ['', '/services', '/faq', '/blog', '/legal', '/legal/consent', '/doctors'];
+const SITEMAP_FIXED = ['', '/services', '/faq', '/contact', '/emergency', '/blog', '/legal', '/legal/consent', '/doctors'];
 
 beforeEach(function (): void {
     $this->clock = SiteFixtures::boot();

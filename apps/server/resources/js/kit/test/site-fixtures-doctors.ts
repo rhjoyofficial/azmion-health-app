@@ -181,6 +181,7 @@ function doctorFrame(locale: Locale, path: string): SiteFrame {
         languageHrefs: { bn: `/bn${path}`, en: `/en${path}` },
         signInHref: '/app/sign-in',
         bookHref: `/${locale}/doctors`,
+        supportPhone: null,
     };
 }
 

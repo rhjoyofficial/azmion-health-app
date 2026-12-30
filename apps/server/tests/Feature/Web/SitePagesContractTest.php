@@ -176,6 +176,7 @@ function siteContractAddresses(): array
             "/{$locale}/blog/first-post" => 'post', "/{$locale}/legal" => 'legal-index', "/{$locale}/legal/privacy" => 'legal-page',
             "/{$locale}/legal/consent" => 'legal-consent', "/{$locale}/doctors" => 'doctors', "/{$locale}/doctors?q=khatun&filter[sex]=female" => 'doctors',
             "/{$locale}/doctors/{$doctor}" => 'doctor', "/{$locale}/videos" => 'videos', "/{$locale}/videos?topic=heart&cursor={$second}" => 'videos',
+            "/{$locale}/contact" => 'contact', "/{$locale}/contact?video={$first}" => 'contact', "/{$locale}/emergency" => 'emergency',
             "/{$locale}/videos/{$first}" => 'video', "/{$locale}/no-such-page" => 'error', "/{$locale}/blog/mark-draft" => 'error',
         ]);
     }
@@ -225,7 +226,7 @@ it('shows every part of every page in this world, so nothing is held to the cont
 it('puts an id only where a public address needs it, and none of the marks anywhere', function (): void {
     $pictures = DB::table('files')->where('object_key', 'like', 'cms/images/%')->whereNull('deleted_at')->pluck('id')->all();
     $public = [...$pictures, ...siteContractPublic('doctors'), ...siteContractPublic('health_videos', 'bn'), ...siteContractPublic('health_videos', 'en')];
-    $places = '~(/media/|/doctor-media/|/brand/logo/|/doctors/|/app/book/|/videos/|/media/video-covers/|"id":"|cursor=|"olderCursor":")\z~';
+    $places = '~(/media/|/doctor-media/|/brand/logo/|/doctors/|/app/book/|/videos/|/media/video-covers/|/contact\?video=|"id":"|cursor=|"olderCursor":")\z~';
     $ids = 0;
 
     foreach (array_keys(siteContractAddresses()) as $address) {

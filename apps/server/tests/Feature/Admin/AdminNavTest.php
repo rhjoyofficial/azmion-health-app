@@ -34,6 +34,7 @@ const ADMIN_NAV_LEAVES = [
     // WP-15b: the support desk (AD-17, AD-18).
     'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
     'complaints' => ['operations > complaints', '/admin/complaints', ['support.complaints.handle']],
+    'contact' => ['operations > contact', '/admin/support/contact', ['support.chat.answer', 'support.complaints.handle']],
     'support-tasks' => ['operations > support-tasks', '/admin/support/tasks', ['support.call_tasks.work']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
     'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
