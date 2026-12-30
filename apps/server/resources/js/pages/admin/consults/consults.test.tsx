@@ -72,6 +72,14 @@ it('says who could not come in and why, and what nobody saw', () => {
     ).toBeVisible();
 });
 
+it('says of a doctor that the patient went on to another one', () => {
+    renderKit(pages['one consult'], { locale: 'en' });
+
+    expect(
+        screen.getAllByText('The patient went on to another doctor'),
+    ).toHaveLength(1);
+});
+
 it('answers with a reason and a key, and sends the same key again after a lost answer', async () => {
     const user = userEvent.setup();
     renderKit(pages['what waits'], { locale: 'en' });

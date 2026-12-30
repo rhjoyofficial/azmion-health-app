@@ -103,6 +103,47 @@ it('tells a guest only when they were in a call, and nothing of it', function ()
         ->and($all)->not->toContain('fever')->not->toContain('Rahima')->not->toContain('Farhana')->not->toContain($this->scene->consultId);
 });
 
+/** Somebody else's consult, and an invitation out of it. @param array<string, mixed> $over */
+function rights16_asked(CallScene $scene, array $over): CallInvite
+{
+    return CallInvite::factory()->create(['consult_id' => $scene->consultId, 'invited_by' => $scene->patient->id, 'invited_user_id' => null, 'accepted_at' => null, ...$over]);
+}
+
+it('tells whoever was asked into a call by their number when that was and how it ended, and nothing of the call', function (): void {
+    [$asked, $own] = PeopleFixtures::patient('Uncle Kamal');
+    DB::table('persons')->where('id', $own->id)->update(['preferred_language' => 'en']);
+    $now = $this->scene->clock->now();
+    $mine = ['phone_hash' => $asked->refresh()->phone_hash, 'phone_last3' => '321'];
+    rights16_asked($this->scene, [...$mine, 'revoked_at' => $now, 'expires_at' => $now->addMinutes(30)]);
+    rights16_asked($this->scene, [...$mine, 'expires_at' => $now->subMinute()]);
+    rights16_asked($this->scene, ['phone_hash' => random_bytes(32), 'phone_last3' => '777', 'expires_at' => $now->addMinutes(30)]);
+    [$lines, , $all] = rights16_copy($asked, $own);
+    $told = array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Invited into a call of somebody else')));
+
+    expect($told)->toHaveCount(2)->and(implode(' ', $told))->toContain('cancelled')->toContain('expired')
+        ->and($all)->not->toContain('Rahima')->not->toContain('Farhana')->not->toContain($this->scene->consultId)->not->toContain('777')->not->toContain('321');
+});
+
+it('takes the number of the person who is deleted out of every invitation others sent to it', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    [$asked, $own] = PeopleFixtures::patient('Uncle Kamal');
+    $before = PeopleFixtures::patient('Karim Ali')[0];
+    $now = $this->scene->clock->now();
+    $mine = ['phone_hash' => $asked->refresh()->phone_hash, 'phone_last3' => '321'];
+    $waits = rights16_asked($this->scene, $mine);
+    $back = rights16_asked($this->scene, [...$mine, 'revoked_at' => $now]);
+    // Somebody had this number before, and came with it.
+    $taken = rights16_asked($this->scene, [...$mine, 'invited_user_id' => $before->id, 'accepted_at' => $now, 'terms_version' => 1, 'revoked_at' => $now]);
+    $other = rights16_asked($this->scene, ['phone_hash' => random_bytes(32), 'phone_last3' => '777']);
+
+    $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $own)));
+
+    expect($outcome['call_invites'])->toBe(['2 deleted', '1 anonymised (phone_hash,phone_last3)'])
+        ->and(CallInvite::query()->whereKey([$waits->id, $back->id])->exists())->toBeFalse()
+        ->and($taken->refresh())->phone_hash->toBeNull()->phone_last3->toBeNull()
+        ->and($other->refresh())->phone_hash->not->toBeNull()->phone_last3->toBe('777');
+});
+
 it('stops a deletion while a call runs and while the office has not answered', function (): void {
     $words = fn (): array => array_values(array_intersect(app(PersonDataRegistry::class)->blockersFor($this->scene->person->id), ['open_call']));
     expect($words())->toBe([]);
@@ -129,7 +170,7 @@ it('keeps the consult and its lines at a deletion, and takes the numbers of thos
     CallInvite::factory()->create([...$number, 'phone_hash' => random_bytes(32), 'invited_user_id' => null]);
 
     $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person)));
-    $kept = '1 kept (part of the health record, retention.health_records.years_after_last_activity, plan-WP-16)';
+    $kept = '1 kept (part of the health record, retention.health_records.years_after_last_activity, plan-WP-12 decision 48)';
 
     expect($outcome['consults'])->toBe([$kept])->and($outcome['call_messages'])->toBe([$kept])
         ->and($outcome['call_invites'])->toBe(['1 deleted', '1 anonymised (phone_hash,phone_last3)'])

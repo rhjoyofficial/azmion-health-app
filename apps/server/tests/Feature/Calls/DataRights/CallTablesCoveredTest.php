@@ -41,6 +41,12 @@ it('handles every row of the calls, and leaves only the recordings for WP-16b', 
         ->and(array_keys(array_filter(array_intersect_key($rows, array_flip(RIGHTS16_WAITS_FOR_16B)), fn (array $row): bool => $row['implemented'])))->toBe([]);
 });
 
+it('finds the person of an invitation by the consult and by the number of their login', function (): void {
+    foreach (['call_invites.phone_hash', 'call_invites.phone_last3'] as $column) {
+        expect(app(PersonDataMap::class)->foundThrough($column))->toEqualCanonicalizing(['consults.person_id', 'users.phone_hash']);
+    }
+});
+
 it('knows every table that hangs on a consult: with a row in the map, named by the section, or here with a reason', function (): void {
     $keys = DB::select("SELECT DISTINCT k.conrelid::regclass::text AS child, k.confrelid::regclass::text AS parent FROM pg_constraint k
         WHERE k.contype = 'f' AND k.connamespace = current_schema()::regnamespace AND k.conrelid <> k.confrelid

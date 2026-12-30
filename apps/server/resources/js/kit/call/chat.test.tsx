@@ -43,6 +43,7 @@ const no = (over: Record<string, unknown> = {}) => ({
 /** What the server has; a question gives what stands behind `after`. */
 let lines: CallMessage[];
 let isOpen: boolean;
+let takenOver: CallMessages['takenOver'];
 let answerToWrite: () => unknown;
 let pageSize: number;
 
@@ -66,6 +67,7 @@ beforeEach(() => {
         line('2', { isMe: true, isDoctor: false, name: 'Rahima Begum' }),
     ];
     isOpen = true;
+    takenOver = null;
     pageSize = 50;
     answerToWrite = () => {
         const mine = line('9', { isMe: true, isDoctor: false, body: 'Hello' });
@@ -84,6 +86,7 @@ beforeEach(() => {
                 messages: lines.slice(from, from + pageSize),
                 isOpen,
                 hasMore: lines.length > from + pageSize,
+                takenOver,
             };
 
             return ok(page);
@@ -142,6 +145,27 @@ describe('reading', () => {
         expect(requestJson.mock.calls.at(-1)?.[1].headers).toEqual({
             'X-Dorodi-Poll': '1',
         });
+    });
+
+    it('says where another doctor took over, between the lines of before and after', async () => {
+        takenOver = { name: 'Dr. Karim Uddin', at: '2027-01-15T07:05:00Z' };
+        lines = [...lines, line('3', { sentAt: '2027-01-15T07:06:00Z' })];
+        renderKit(<CallChat url={URL} news={0} />, { locale: 'en' });
+        await waitFor(() => expect(shown()).toHaveLength(4));
+
+        expect(shown()[2]).toBe(
+            'Dr. Karim Uddin has taken over. They can see what you have sent here.',
+        );
+        expect(shown()[3]).toContain('Line 3');
+    });
+
+    it('says it at the end, and also when nothing was written yet', async () => {
+        takenOver = { name: 'Dr. Karim Uddin', at: '2027-01-15T07:30:00Z' };
+        lines = [];
+        renderKit(<CallChat url={URL} news={0} />, { locale: 'en' });
+        await waitFor(() => expect(shown()).toHaveLength(1));
+
+        expect(shown()[0]).toContain('Dr. Karim Uddin has taken over.');
     });
 
     it('says so when nothing was written yet, and when the lines cannot be had', async () => {

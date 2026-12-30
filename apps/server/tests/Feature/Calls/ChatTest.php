@@ -195,7 +195,7 @@ it('shuts the lines for a guest with the consult, while the patient and the doct
         $consult->clone()->update(['status' => 'cancelled']);
     }
 
-    expect(chat16($guest, $url)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false])
+    expect(chat16($guest, $url)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false, 'takenOver' => null])
         ->and(chat16($guest, $url, 'Hello?')->assertStatus(409)->json('code'))->toBe('chat_closed')
         ->and(chat16($this->scene->patient, $this->side)->json('messages'))->toHaveCount(1)
         ->and(chat16($this->scene->doctorLogin, $this->desk)->json('messages'))->toHaveCount(1);
@@ -211,7 +211,7 @@ it('lets a guest read for 60 minutes after the end, also when nobody closes the 
     $this->scene->clock->set($end->addMinutes(59));
     expect(chat16($guest, $url)->json('messages'))->toHaveCount(1);
     $this->scene->clock->set($end->addMinutes(61));
-    expect(chat16($guest, $url)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false]);
+    expect(chat16($guest, $url)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false, 'takenOver' => null]);
     chat16($guest, $url, 'Hello?')->assertStatus(409)->assertJsonPath('code', 'chat_closed');
     expect(chat16($this->scene->patient, $this->side)->json('messages'))->toHaveCount(1);
     MessageFixtures::setting('calls.guest_read_after_minutes', 90);
@@ -251,7 +251,7 @@ it('shows the next doctor nothing of it before the patient has said yes to them'
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
     $login = RosterFixtures::login($next);
     $this->scene->passTo($next);
-    expect(chat16($login, $this->desk)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false])
+    expect(chat16($login, $this->desk)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false, 'takenOver' => null])
         // Nothing was shown, so nothing was read.
         ->and(OfficeFixtures::reads($login))->toBe([]);
     chat16($login, $this->desk, 'Hello')->assertStatus(409)->assertJsonPath('code', 'chat_closed');
