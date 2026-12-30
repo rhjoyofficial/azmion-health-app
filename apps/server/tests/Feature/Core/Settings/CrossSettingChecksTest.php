@@ -323,7 +323,7 @@ it('checks HH:MM times in the reminder list and the quiet hours pair', function 
     crossCheckRefused('notifications.quiet_hours', ['from' => '23:00', 'to' => '7:00'], 'to must be a time as HH:MM');
     crossCheckRefused('notifications.quiet_hours', ['from' => '23:00', 'to' => '07:00', 'days' => 'all'], 'may hold only from and to');
     crossCheckRefused('reminders.medicine_default_times', ['07:30', '21:59'], 'must hold at least three times: morning, noon and night');
-    crossCheckRefused('reminders.medicine_default_times', ['07:30', '07:30', '21:59'], 'must not hold the same time twice');
+    crossCheckRefused('reminders.medicine_default_times', ['07:30', '07:30', '21:59'], 'must not repeat an item');
     crossCheckSave('reminders.medicine_default_times', ['07:30', '13:00', '21:59']);
     crossCheckSave('notifications.quiet_hours', ['from' => '22:00', 'to' => '06:30']);
 
