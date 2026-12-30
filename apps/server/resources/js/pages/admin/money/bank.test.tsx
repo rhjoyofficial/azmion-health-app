@@ -165,7 +165,7 @@ describe('a difference', () => {
         renderKit(only(amountDiffers));
         await userEvent.click(
             screen.getByRole('button', {
-                name: new RegExp(say('differences.solve')),
+                name: new RegExp(say('differences.solve'), 'i'),
             }),
         );
         const dialog = within(screen.getByRole('alertdialog'));
