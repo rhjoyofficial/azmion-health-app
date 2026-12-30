@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Audit\AuditContext;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ETag;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
@@ -20,6 +21,7 @@ use App\Modules\Prescriptions\Actions\CloseForDoctor;
 use App\Modules\Prescriptions\Actions\Drafts\PreviewPrescription;
 use App\Modules\Prescriptions\Actions\Drafts\SaveDraft;
 use App\Modules\Prescriptions\Actions\Medicines\ForbidContent;
+use App\Modules\Prescriptions\Actions\Paper\MakePaper;
 use App\Modules\Prescriptions\Actions\SignPrescription;
 use App\Modules\Prescriptions\Actions\StartChange;
 use App\Modules\Prescriptions\Models\Prescription;
@@ -30,11 +32,12 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\PaperFixtures as Papers;
 use Tests\Support\RacePair;
 use Tests\Support\RxFixtures;
 
 /*
- * The races of a prescription (plan-WP-17, "Races", R1 to R7 and R11 to R14): two connections that commit, both orders, at READ COMMITTED
+ * The races of a prescription (plan-WP-17, "Races", R1 to R8 and R11 to R14): two connections that commit, both orders, at READ COMMITTED
  * and at REPEATABLE READ, ordered by what the database says and never by a pause.
  */
 
@@ -248,6 +251,30 @@ it('R14: owes the part of a call that was not enough once, when the end of the c
         ->and($this->pair->on(fn (): int => DB::table('audit_logs')->where('action', 'booking.refund_owed')->where('subject_id', $bookingId)->count()))->toBe(1)
         ->and($consult->only(['status', 'closed_for_doctor', 'service_outcome']))->toBe(['status' => 'closed', 'closed_for_doctor' => true, 'service_outcome' => 'not_enough']);
 })->with(RacePair::LEVELS)->with(['the call first' => true, 'the closing first' => false]);
+
+// No transaction is open while a paper is made, so there is no older picture of the database to look at: one level is all there is.
+it('R8: keeps one file when two workers make the same paper', function (): void {
+    ($this->ready)();
+    $versionId = $this->pair->committed(function (): string {
+        ($this->sign)();
+
+        return (string) Prescription::query()->whereKey($this->prescription)->value('current_version_id');
+    });
+    Papers::maker();
+    $make = static fn (): bool => app(MakePaper::class)->handle($versionId);
+    try {
+        $answer = $this->pair->race('READ COMMITTED', $make, $make);
+        [$fileId, $files] = $this->pair->on(static fn (): array => [PrescriptionVersion::query()->whereKey($versionId)->value('pdf_file_id'), StoredFile::query()->orderBy('id')->get()]);
+        $kept = $files->whereNull('deleted_at');
+
+        // The second one had made a paper of its own, and took it away again.
+        expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])->and($files)->toHaveCount(2)
+            ->and($kept->pluck('id')->all())->toBe([$fileId])
+            ->and($files->map(static fn (StoredFile $file): bool => Papers::bucket()->exists($file->object_key))->all())->toBe($files->map(static fn (StoredFile $file): bool => $file->id === $fileId)->all());
+    } finally {
+        $this->pair->on(static fn () => Papers::cleanBucket());
+    }
+});
 
 it('R11: signs nothing with a login that is signed out everywhere in the same instant', function (string $level, bool $outFirst): void {
     ($this->ready)();

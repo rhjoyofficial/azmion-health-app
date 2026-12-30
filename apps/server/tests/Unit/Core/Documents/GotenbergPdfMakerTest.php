@@ -53,6 +53,14 @@ it('counts the pages', function (): void {
     expect(($this->made)(2))->toBe(PaperFixtures::pdf('two', 2))->and(($this->why)(fn () => ($this->made)(1))->isAway)->toBeFalse();
 });
 
+it('takes a paper of any length up to the most it may have', function (): void {
+    Http::fake([PDF13_ADDRESS => Http::sequence([Http::response(PaperFixtures::pdf('three', 3)), Http::response(PaperFixtures::pdf('four', 4))])]);
+    $make = fn (): string => app(PdfMaker::class)->make(new PrintPage($this->page->html, 1, 3));
+
+    expect($make())->toBe(PaperFixtures::pdf('three', 3))
+        ->and(($this->why)($make)->getMessage())->toContain('4 pages instead of 1 to 3');
+});
+
 it('is away: it says so, and the page can be tried again', function (Closure $answer): void {
     Http::fake([PDF13_ADDRESS => $answer]);
 

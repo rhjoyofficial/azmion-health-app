@@ -63,6 +63,8 @@ const PERMS_ROUTE_PUBLIC = [
     // plan-WP-13, "Routes": the bank and a browser that comes from it. Nothing that is sent there is believed; it only makes us ask the bank.
     '#^POST webhooks/sslcommerz/ipn$#' => 'the notice of the payment company (throttle webhooks; decision 11)',
     '#^(GET|POST) payments/sslcommerz/return/\{result\}$#' => 'the way back from the page of the bank, sent without our cookie (throttle public; decision 10)',
+    // plan-WP-17 decisions 32 to 35: a pharmacy asks whether a paper is ours; no session, nothing about the patient without the number of the paper.
+    '#^(GET|POST) \{locale\}/rx/\{code\}/\{version\}$#' => 'the page behind the QR of a prescription (throttle qr_verify; wrong numbers are counted)',
     '#^(GET|POST) console/sign-up(/.*)?$#' => 'the public doctor sign-up: a number, a code, then the account with the single-use ticket (guest-surface; plan-WP-11 decision 5)',
     '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',
 ];

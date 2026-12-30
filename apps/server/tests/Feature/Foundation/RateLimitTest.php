@@ -107,6 +107,22 @@ it('counts invitation SMS per invitee phone through hitPhone, apart from the sig
         ->and(RateLimits::hitPhone('invite_sms', 'per_phone', BlindIndex::of(BlindIndex::PHONE, '+8801812345678')))->toBeNull();
 });
 
+it('counts wrong tries only: one that was right is given back, and the parts do not know each other (plan-WP-17 decision 35)', function (): void {
+    foreach (range(1, 6) as $ignored) {
+        expect(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.7'))->toBeNull();
+        RateLimits::giveBack('qr_check_number', 'per_hour', 'paper-1:203.0.113.7');
+    }
+    foreach (range(1, 5) as $ignored) {
+        expect(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.7'))->toBeNull();
+    }
+
+    expect(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.7'))->toBeInt()->toBeGreaterThan(3000)->toBeLessThanOrEqual(3600)
+        ->and(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.8'))->toBeNull()
+        ->and(RateLimits::hitPart('qr_check_number', 'per_day', 'paper-1:203.0.113.7'))->toBeNull();
+    RateLimits::giveBack('qr_check_number', 'per_day', 'never-counted');
+    expect(RateLimits::hitPart('qr_check_number', 'per_day', 'never-counted'))->toBeNull();
+});
+
 it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
     $request = codesLimitRequest('203.0.113.7', ['phone' => '01712345678', 'ticket' => codesLimitTicket('a')]);
     $pairs = fn (): array => array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], codesLimitsFor($name, $request));

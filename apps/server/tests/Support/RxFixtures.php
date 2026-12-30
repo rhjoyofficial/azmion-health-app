@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Core\RuleSets\RuleSetKind;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -64,10 +66,10 @@ final class RxFixtures
      * @param  array<string, mixed>  $values
      * @return array{0: Consult, 1: User}
      */
-    public static function writing(array $values = []): array
+    public static function writing(array $values = [], ?Person $person = null): array
     {
         $doctor = ApplyFixtures::doctor();
-        $booking = Booking::factory()->create(['slot_id' => Slot::factory()->create(['doctor_id' => $doctor->id])->id]);
+        $booking = Booking::factory()->create(['slot_id' => Slot::factory()->create(['doctor_id' => $doctor->id])->id, ...($person === null ? [] : ['person_id' => $person->id])]);
         $consult = Consult::factory()->inProgress()->create(['booking_id' => $booking->id, 'video_seconds' => 600]);
         $consult->update(['status' => 'ended', 'ended_at' => app(Clock::class)->now(), 'service_outcome' => 'enough', ...$values]);
         self::ticked($consult);
@@ -168,6 +170,16 @@ final class RxFixtures
         self::post("/console/prescriptions/{$saved->json('prescriptionId')}/sign", ['wordsHash' => self::hash($consult, $saved->json('version'))])->assertOk();
 
         return Prescription::query()->findOrFail($saved->json('prescriptionId'));
+    }
+
+    /** Somebody of ours sets the address of the check page, as on the settings page, so that it stands in the history. */
+    public static function checkAddress(string $address): void
+    {
+        $before = auth()->user();
+        auth()->setUser(User::factory()->create());
+        FactorsFixtures::allowSettings();
+        app(SettingsService::class)->set('rx.check_address', $address, SettingScope::global(), 'test');
+        $before === null ? auth()->logout() : auth()->setUser($before);
     }
 
     public static function databaseNow(): CarbonImmutable
