@@ -237,6 +237,21 @@ describe('a dearer doctor', () => {
 });
 
 describe('what is done already', () => {
+    it.each([
+        ['an offer', offered],
+        ['a doctor who has it already', given],
+    ])(
+        'says before the yes what the new doctor can see after it: %s',
+        (_, page) => {
+            renderKit(<NewDoctor {...page} />);
+            expect(
+                screen.getByText(
+                    /If you agree, they can see what you have sent here\.$/,
+                ),
+            ).toBeTruthy();
+        },
+    );
+
     it('asks for the yes to a doctor who has it already, and offers the ways out', async () => {
         renderKit(<NewDoctor {...given} />);
         expect(screen.getByText(mine('done.less', '200৳'))).toBeVisible();
