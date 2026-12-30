@@ -202,3 +202,22 @@ it('M14: a doctor changes the account while a batch is made: the batch keeps the
     expect($answer)->toBe($batchFirst ? ['waited' => true, 'value' => true, 'error' => null] : ['waited' => true, 'value' => null, 'error' => 'payout_account_new'])
         ->and($this->pair->on(fn (): array => PayoutItem::query()->pluck('account_last4')->all()))->toBe($batchFirst ? ['0123'] : []);
 })->with(RacePair::LEVELS)->with(['the batch first' => true, 'the doctor first' => false]);
+
+it('M14: a doctor changes the account while a batch is approved: approved with the account of before, or not at all', function (string $level, bool $approvalFirst): void {
+    [$login, $run] = $this->pair->committed(function (): array {
+        $doctor = Earn::doctor(3000);
+
+        return [Earn::working($doctor), app(MakeBatch::class)->handle($this->finance, [Earn::approved($this->finance, $doctor, 1000)->id], '2027-01-18')];
+    });
+    $change = static fn (): bool => app(ChangePayoutAccount::class)->handle($login, new PayoutAccount(PayoutAccount::BANK, 'Somebody Else', 'City Bank', 'Gulshan', '9999999998888'));
+    $approve = function () use ($run): string {
+        app(ApproveBatch::class)->handle($this->second, $run->id);
+
+        return 'approved';
+    };
+
+    $answer = $approvalFirst ? $this->pair->raceThenAgain($level, $approve, $change) : $this->pair->raceThenAgain($level, $change, $approve);
+
+    expect($answer)->toBe($approvalFirst ? ['waited' => true, 'value' => true, 'error' => null] : ['waited' => true, 'value' => null, 'error' => 'batch_account_changed'])
+        ->and($this->pair->on(fn (): string => $run->refresh()->status))->toBe($approvalFirst ? 'approved' : 'draft');
+})->with(RacePair::LEVELS)->with(['the approval first' => true, 'the doctor first' => false]);
