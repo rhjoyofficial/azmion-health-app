@@ -9,6 +9,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Payments\Contracts\DoctorPayee;
 use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Contracts\PayoutAccount;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /** Lends the doctors to the money (plan-WP-13 decisions 38 to 40): who gets it, on which account, and since when that account stands. */
@@ -35,7 +36,7 @@ final readonly class DoctorPayeesAdapter implements DoctorPayees
                 userId: $doctor->user_id,
                 name: $names[$doctor->user_id] ?? '',
                 account: PayoutAccount::read($doctor->payout_account_enc),
-                accountChangedAt: $doctor->payout_account_changed_at,
+                accountChangedAt: CarbonImmutable::make($doctor->payout_account_changed_at),
                 hasLeft: $doctor->status === DoctorStatus::Left->value,
                 recoveredBy: array_values(array_filter([$doctor->phone_changed_by, $doctor->second_step_reset_by])),
             );

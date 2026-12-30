@@ -29,7 +29,10 @@ final readonly class DutyHoursAdapter implements DutyHours
         }
         $seats = [];
         foreach (DutyShiftMember::query()->where('duty_shift_id', $shift->id)->whereNotNull('checked_in_at')->whereNotNull('checked_out_at')->orderBy('doctor_id')->get() as $seat) {
-            $seats[] = new WorkedSeat($seat->doctor_id, $seat->checked_in_at, $seat->checked_out_at);
+            [$from, $to] = [CarbonImmutable::make($seat->checked_in_at), CarbonImmutable::make($seat->checked_out_at)];
+            if ($from !== null && $to !== null) {
+                $seats[] = new WorkedSeat($seat->doctor_id, $from, $to);
+            }
         }
 
         return new ClosedShift($shift->id, $shift->starts_at, $shift->ends_at, $shift->hourly_rate_taka, $seats);
