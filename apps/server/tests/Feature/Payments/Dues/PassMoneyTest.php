@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Actions\Checkout\LetGoOfBasket;
 use App\Modules\Payments\Actions\Checkout\StartPayment;
 use App\Modules\Payments\Actions\Papers\IssuePaper;
@@ -27,6 +28,7 @@ use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PassStandIn;
 use Tests\Support\PayFixtures as Pay;
 
@@ -78,7 +80,7 @@ describe('what the page of the offer says', function (): void {
         $passId = ($this->pass)(700);
         Pay::wallet($this->user->id, 120);
         $offer = fn (): array => app(PassMoney::class)->offer($passId, $this->user);
-        expect($offer())->toBe(['old_taka' => 500, 'new_taka' => 700, 'difference_taka' => 200, 'wallet_taka' => 120, 'due_taka' => 80, 'due_allowed' => true, 'why_not' => null]);
+        expect($offer())->toBe(['old_taka' => 500, 'new_taka' => 700, 'difference_taka' => 200, 'wallet_taka' => 120, 'due_taka' => 80, 'due_allowed' => true, 'why_not' => null, 'checked_until' => null]);
 
         Pay::set('dues.max_open_taka', 79);
         expect($offer()['due_allowed'])->toBeFalse();
@@ -89,6 +91,24 @@ describe('what the page of the offer says', function (): void {
         // Nothing would stay, so nothing is asked.
         Pay::wallet($this->user->id, 80);
         expect($offer())->toMatchArray(['wallet_taka' => 200, 'due_taka' => 0, 'due_allowed' => true]);
+    });
+
+    it('says until when a payment for it is still being looked at, so nobody is asked to pay twice', function (): void {
+        $passId = ($this->pass)(700);
+        $until = fn (): ?string => app(PassMoney::class)->offer($passId, $this->user)['checked_until']?->toIso8601ZuluString();
+        $started = ($this->payNow)($passId, 200);
+        expect($until())->toBeNull();
+        Pay::press((string) $started->paymentId, PracticeButton::Risky);
+        $payment = Pay::check((string) $started->paymentId);
+
+        // 24 hours after 12:00 in Dhaka (`payments.held_hours`). The money of the booking itself is not meant: it is paid.
+        expect($payment->status)->toBe('on_hold')->and($until())->toBe('2027-01-16T06:00:00Z')
+            ->and(Pay::problem(fn () => ($this->payNow)($passId, 200))->problem)->toBe('being_checked');
+
+        app()->forgetScopedInstances();
+        app(DecideHeldPayment::class)->refuse(OfficeFixtures::office(['FIN']), $payment->id, 'The bank said it is not fine.');
+        Pay::commitChecks();
+        expect($until())->toBeNull();
     });
 });
 
