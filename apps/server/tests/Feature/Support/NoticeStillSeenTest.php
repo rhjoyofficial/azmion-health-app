@@ -239,7 +239,7 @@ it('shows finance a notice about money only while the role may open the page', f
 })->with([
     'a payment' => ['payment', '/admin/money/payments/ID', 'payments.ledger.read'],
     'a request' => ['refund_request', '/admin/money/refunds?request=ID', 'payments.refunds.issue'],
-    'what the night found' => ['money_difference', '/admin/money', 'payments.ledger.read'],
+    'what the night found' => ['money_difference', '/admin/money/differences', 'payments.reconciliation.run'],
     'a doctor who wants to withdraw' => ['withdrawal_request', '/admin/money/withdrawals', 'payments.withdrawals.decide'],
 ]);
 

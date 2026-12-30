@@ -125,6 +125,7 @@ export const home: MoneyHomePage = {
         held: `${HOME}/payments?filter[status]=on_hold`,
         refunds: `${HOME}/refunds`,
         papers: `${HOME}/papers`,
+        differences: `${HOME}/differences`,
     },
 };
 
