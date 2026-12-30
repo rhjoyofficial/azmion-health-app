@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Actions\Reports;
 
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Education\Actions\Watch\ReadVideos;
 use App\Modules\Education\Models\HealthVideo;
@@ -25,7 +26,7 @@ final class ReportVideo
     /** Staff hear of these at once, and they stand on top of the page. */
     public const array URGENT = ['person_shown', 'unsafe_advice'];
 
-    public function __construct(private readonly ReadVideos $videos) {}
+    public function __construct(private readonly ReadVideos $videos, private readonly Clock $clock) {}
 
     /**
      * @throws NotFoundHttpException 404: not shown to this person now
@@ -46,7 +47,7 @@ final class ReportVideo
             }
             $isFirst = ! $open->where('reason', $reason)->exists();
 
-            HealthVideoReport::query()->create(['video_id' => $video->id, 'reporter_user_id' => $user->id, 'reason' => $reason, 'note' => $note, 'status' => 'open']);
+            HealthVideoReport::query()->create(['video_id' => $video->id, 'reporter_user_id' => $user->id, 'reason' => $reason, 'note' => $note, 'status' => 'open', 'created_at' => $this->clock->now()]);
             if ($isFirst && in_array($reason, self::URGENT, true)) {
                 VideoNotices::toModerators($video);
             }

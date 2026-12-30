@@ -15,7 +15,7 @@ use App\Modules\Education\Support\WatchPages;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:'.VideoKeys::WATCH])
-    ->whereUuid(['video', 'file'])->where(['width' => '[0-9]{2,4}'])->group(function (): void {
+    ->whereUuid(['video', 'file'])->group(function (): void {
         Route::prefix('videos')->name('app.videos.')->group(function (): void {
             Route::get('/', [VideosController::class, 'index'])->middleware('throttle:api')->defaults('surface', 'app')->name('index');
             Route::get('{video}', [VideosController::class, 'show'])->middleware('throttle:api')->defaults('surface', 'app')->name('show');
@@ -26,5 +26,5 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
 
         Route::get('media/videos/{file}', [VideoMediaController::class, 'piece'])->middleware([SignedPlayAddress::class, 'throttle:video_play'])->defaults('surface', 'app')->name(WatchPages::PLAY_ROUTE);
         Route::get('media/video-captions/{video}', [VideoMediaController::class, 'captions'])->middleware('throttle:video_play')->defaults('surface', 'app')->name('app.media.video-captions.show');
-        Route::get('media/video-covers/{video}/{width}', [VideoMediaController::class, 'cover'])->middleware('throttle:media')->defaults('surface', 'app')->name('app.media.video-covers.show');
+        Route::get('media/video-covers/{video}/{width}', [VideoMediaController::class, 'cover'])->where('width', '[0-9]{2,4}')->middleware('throttle:media')->defaults('surface', 'app')->name('app.media.video-covers.show');
     });

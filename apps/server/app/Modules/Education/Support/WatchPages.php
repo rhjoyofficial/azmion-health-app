@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Education\Support;
 
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\CoverPicture;
 use App\Core\Ui\UiPreferences;
 use App\Modules\Education\Actions\Reports\ReportVideo;
 use App\Modules\Education\Actions\Watch\ReadVideos;
@@ -77,7 +78,7 @@ final class WatchPages
             'more' => array_map(fn (array $other): array => $this->card($other, $prefs->lowData()),
                 $this->videos->more($video['id'], $video['language'], $this->settings->int('site.video_more_count'))),
             'listHref' => self::to(),
-            'bookHref' => $video['doctorId'] === null ? null : route('app.book.doctor', ['doctor' => $video['doctorId']], false),
+            'bookHref' => $video['doctorId'] === null ? null : '/app/book/'.$video['doctorId'],
             'report' => ! $mayReport ? null : ['url' => self::to($video['id'], 'reports'), 'reasons' => ReportVideo::REASONS, 'maxNoteLength' => 500],
             'play' => self::to($video['id'], 'play'),
             'complete' => self::to($video['id'], 'complete'),

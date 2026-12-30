@@ -69,7 +69,7 @@ final class ReportsPage
             'notes' => $answers ? self::notes($noted->take(self::NOTES)) : null,
             'moreNotes' => $answers ? max(0, $noted->count() - self::NOTES) : 0,
             'answer' => $answers ? VideoSide::Company->to($video->id, 'reports/answer') : null,
-            'version' => $answers ? AnswerReports::version($reports->pluck('id')->all()) : null,
+            'version' => $answers ? AnswerReports::version($video, $reports->pluck('id')->all()) : null,
             'canComeOff' => $answers && $video->status === 'published',
             'canMarkPerson' => $answers && ($video->status === 'published' || ShownPerson::mayBeSaidOf($video)),
         ];

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Web\Support;
 
-use App\Modules\Education\Support\CoverPicture;
-use App\Modules\Education\Support\ShowableVideo;
+use App\Core\Ui\CoverPicture;
+use App\Modules\Education\Actions\ReadPublicVideos;
 
 /**
  * Public health videos as the website shows them (types/site-videos.d.ts): for the list, "More videos" and the cards of the
  * home page. A picture is an address of the video, never the id of a file.
  *
- * @phpstan-import-type Card from ShowableVideo
+ * @phpstan-import-type Card from ReadPublicVideos
  * @phpstan-import-type Picture from CoverPicture
  */
 final class VideoCards

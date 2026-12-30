@@ -206,6 +206,8 @@ export type MyVideoPageProps = {
      * Staff said that a person is shown who may not be shown. `reason` null: read the note of `sentBack` or `takenOff`. Never who
      * said it, and never who complained.
      */
+    /** Why the office judged against the video after its doctor had taken it off alone. */
+    officeSaid: { reason: string; at: IsoTime } | null;
     personShown: { reason: string | null; at: IsoTime } | null;
     submittedAt: IsoTime | null;
     publishedAt: IsoTime | null;

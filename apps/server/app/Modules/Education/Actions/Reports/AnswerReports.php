@@ -11,7 +11,9 @@ use App\Core\Http\StaleWrite;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Education\Actions\Staff\UnpublishVideo;
+use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoReport;
+use App\Modules\Education\Support\KnownFilm;
 use App\Modules\Education\Support\ShownPerson;
 use App\Modules\Education\Support\VideoNotices;
 use App\Modules\Education\Support\VideoProblem;
@@ -37,7 +39,7 @@ final class AnswerReports
      *
      * @throws ModelNotFoundException 404
      * @throws VideoProblem 403 `own_video`, 409 `already_decided`
-     * @throws StaleWrite 409: a report came that this page did not show
+     * @throws StaleWrite 409: another report came, or the state or the film changed, since the page was read
      */
     public function handle(User $staff, string $videoId, ?string $reason, bool $isPersonShown, ?string $version): void
     {
@@ -51,15 +53,12 @@ final class AnswerReports
             if ($count === 0) {
                 throw VideoProblem::of('already_decided');
             }
-            if (! ETag::matches($version, self::version((clone $open)->pluck('id')->all()))) {
+            if (! ETag::matches($version, self::version($video, (clone $open)->pluck('id')->all()))) {
                 throw new StaleWrite;
             }
 
-            if ($reason !== null && $video->status === 'published') {
-                $this->unpublish->handle($staff, $video->id, $reason, $isPersonShown);
-            } elseif ($reason !== null && $isPersonShown && ShownPerson::mayBeSaidOf($video)) {
-                $this->shown->mark($video, $reason);
-                VideoNotices::toDoctor($video, VideoNotices::TAKEN_OFF);
+            if ($reason !== null) {
+                $this->against($staff, $video, $reason, $isPersonShown);
             }
 
             $status = $reason === null ? 'dismissed' : 'actioned';
@@ -68,9 +67,33 @@ final class AnswerReports
         }, 2);
     }
 
-    /** @param  array<array-key, mixed>  $openIds  every open report of the video */
-    public static function version(array $openIds): string
+    /**
+     * The office agrees with the reports. The reported film is remembered whatever became of the video: its doctor may have been faster and
+     * taken it off, or put another film in. The film that came after it is judged by nobody here, unless it is what comes off now.
+     */
+    private function against(User $staff, HealthVideo $video, string $reason, bool $isPersonShown): void
     {
-        return ETag::ofSet('health_video_reports', array_map(fn (mixed $id): string => (string) $id, $openIds));
+        KnownFilm::remember($video, KnownFilm::reported($video), $this->clock->now());
+
+        if ($video->status === 'published') {
+            // This one tells the doctor by itself.
+            $this->unpublish->handle($staff, $video->id, $reason, $isPersonShown);
+
+            return;
+        }
+        if ($isPersonShown && ShownPerson::mayBeSaidOf($video)) {
+            $this->shown->mark($video, $reason);
+        }
+        VideoNotices::toDoctor($video, VideoNotices::TAKEN_OFF);
+    }
+
+    /**
+     * What the page showed: these reports, in this state, about this film.
+     *
+     * @param  array<array-key, mixed>  $openIds  every open report of the video
+     */
+    public static function version(HealthVideo $video, array $openIds): string
+    {
+        return ETag::ofSet('health_video_reports', [...array_map(fn (mixed $id): string => (string) $id, $openIds), "state:{$video->status}", 'film:'.($video->source_file_id ?? 'none')]);
     }
 }

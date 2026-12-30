@@ -105,6 +105,7 @@ final class MyVideoPages
                 'reason' => (string) $video->unpublish_reason,
                 'at' => $video->unpublished_at->toIso8601ZuluString(),
             ] : null,
+            'officeSaid' => self::officeSaid($video),
             'personShown' => $video->person_shown_at === null ? null
                 : ['reason' => $video->person_shown_reason, 'at' => $video->person_shown_at->toIso8601ZuluString()],
             'submittedAt' => $video->submitted_at?->toIso8601ZuluString(),
@@ -212,5 +213,21 @@ final class MyVideoPages
     public static function hasOwnCover(HealthVideo $video): bool
     {
         return $video->film_cover_file_id !== null && $video->cover_file_id !== $video->film_cover_file_id;
+    }
+
+    /**
+     * Why the office judged against a video that its doctor had taken off alone: the reason of the row is the doctor's own then. Not that
+     * somebody reported it. Gone when the video is published again.
+     *
+     * @return array{reason: string, at: string}|null
+     */
+    private static function officeSaid(HealthVideo $video): ?array
+    {
+        if ($video->unpublished_at === null || $video->unpublished_by !== $video->uploaded_by) {
+            return null;
+        }
+        $answer = $video->reports()->where('status', 'actioned')->where('handled_at', '>=', $video->unpublished_at)->orderByDesc('handled_at')->first();
+
+        return $answer?->handled_at === null ? null : ['reason' => (string) $answer->action_note, 'at' => $answer->handled_at->toIso8601ZuluString()];
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Education\Support;
+namespace App\Core\Ui;
 
 use App\Core\Settings\SettingsService;
 use Closure;
