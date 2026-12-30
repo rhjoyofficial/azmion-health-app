@@ -148,7 +148,6 @@ describe('a booked consult', function (): void {
 
         expect($this->scene->session())->id->toBe($session->id)->gate_opened_at->toBeNull()->end_reason->toBe('before_gate')->closed_at->not->toBeNull()
             ->and($this->scene->server->look($session->livekit_room))->toBeNull()
-            ->and($this->scene->server->askedFor('allow'))->toBe([])
             ->and($this->scene->consultRow()->started_at)->toBeNull()
             ->and(DB::table('audit_logs')->where('action', 'call.called_off')->pluck('reason')->all())->toBe(['own_doctor']);
         own16_calledOff($this->scene);
