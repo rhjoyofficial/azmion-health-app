@@ -2371,6 +2371,14 @@ return [
         'description' => 'Longest time, in years, an admin may keep one rejected doctor application.',
     ],
     [
+        'key' => 'retention.payout_accounts.days', 'spec_row' => null, 'type' => 'int',
+        'default' => 90,
+        'min' => 30, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days the bank account of a payout is kept after the payout has ended; its last four digits stay with the money.',
+    ],
+    [
         'key' => 'payments.fee.min_taka', 'spec_row' => null, 'type' => 'money_taka',
         'default' => 50,
         'min' => 0, 'max' => 100000, 'allowed' => null,

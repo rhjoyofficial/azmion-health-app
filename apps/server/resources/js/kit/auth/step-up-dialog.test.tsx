@@ -123,6 +123,46 @@ describe('useStepUp', () => {
         },
     );
 
+    it('asks first for a call that is no visit: it goes on after the PIN, never after a No', async () => {
+        const again = vi.fn();
+
+        function Caller() {
+            const { confirmFirst, dialog } = useStepUp({
+                stepUpUrl: '/admin/step-up',
+                method: 'pin',
+                stepUpMinutes: 10,
+            });
+
+            return (
+                <main>
+                    <button type="button" onClick={() => confirmFirst(again)}>
+                        Show it
+                    </button>
+                    {dialog}
+                </main>
+            );
+        }
+
+        const user = userEvent.setup();
+        renderKit(<Caller />);
+        const button = screen.getByRole('button', { name: 'Show it' });
+        await user.click(button);
+        await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(again).not.toHaveBeenCalled();
+
+        await user.click(button);
+        const dialog = await screen.findByRole('alertdialog');
+        await user.type(
+            dialog.querySelector('input') as HTMLInputElement,
+            '482913',
+        );
+        answer(0, (callbacks) => callbacks.onSuccess?.(pageWith(null)));
+        expect(again).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(post).toHaveBeenCalledTimes(1);
+    });
+
     it('a wrong PIN keeps the dialog open with the server words', async () => {
         const user = userEvent.setup();
         renderKit(<Harness />);

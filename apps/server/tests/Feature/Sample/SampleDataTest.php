@@ -401,11 +401,14 @@ describe('sample:seed', function (): void {
 });
 
 describe('sample:reset', function (): void {
-    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin; and the consent evidence of PAT, FAD and CG with their profiles (locked, no role)', function (): void {
+    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin; the consent evidence of PAT, FAD and CG with their profiles; and FIN, whose name stands in the books (all locked, no role)', function (): void {
         $reference = sampleDataCounts();
         sampleDataSeed();
         $adm = sampleDataUserOf('ADM');
         $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
+        // An entry of the books is never deleted, only reversed: whoever booked it by hand stays with it (WP-13b).
+        $finance = sampleDataUserOf('FIN')->id;
+        expect(DB::table('journal_entries')->where('created_by', $finance)->exists())->toBeTrue();
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
         // The consent to a sample consult goes with its consult, through the door of the reset (plan-WP-12, "Sample data"): of the two that
         // are over, and of the nine that were paid.
@@ -416,7 +419,7 @@ describe('sample:reset', function (): void {
         sampleDataReset();
 
         $kept = sampleDataCounts();
-        $keptIds = [$adm->id, ...$patients];
+        $keptIds = [$adm->id, $finance, ...$patients];
         sort($keptIds);
         expect(DB::table('users')->where('is_sample', true)->orderBy('id')->pluck('id')->all())->toBe($keptIds)
             ->and(DB::table('users')->whereIn('id', $keptIds)->where('status', '<>', 'locked')->count())->toBe(0)
@@ -438,7 +441,7 @@ describe('sample:reset', function (): void {
             expect($kept[$table])->toBe($reference[$table], "table {$table}");
         }
         expect(DB::table('ledger_balances')->where('balance', '<>', 0)->count())->toBe(0);
-        expect($kept['users'])->toBe($reference['users'] + 4)
+        expect($kept['users'])->toBe($reference['users'] + 5)
             // PAT, FAD, CG, and the child the parent answered for.
             ->and($kept['persons'])->toBe($reference['persons'] + 4);
     });

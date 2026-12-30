@@ -235,5 +235,16 @@
     "accounts_export.value.complaint_topic.refund": "money back",
     "accounts_export.value.complaint_topic.technical": "the app or the call did not work",
     "accounts_export.value.complaint_topic.privacy": "privacy",
-    "accounts_export.value.complaint_topic.other": "something else"
+    "accounts_export.value.complaint_topic.other": "something else",
+    "accounts_export.label.money_wallet_out": "Taken out of the wallet",
+    "accounts_export.value.money_wallet_out.requested": "asked for",
+    "accounts_export.value.money_wallet_out.approved": "agreed",
+    "accounts_export.value.money_wallet_out.initiated": "on its way",
+    "accounts_export.value.money_wallet_out.paid": "paid",
+    "accounts_export.value.money_wallet_out.refused": "not agreed, it stayed in the wallet",
+    "accounts_export.value.money_wallet_out.failed": "did not arrive, it is in the wallet again",
+    "accounts_export.value.money_wallet_out.returned": "sent back to us, it is in the wallet again",
+    "accounts_export.value.money_wallet_out_to.card": "to the card or bKash it came from",
+    "accounts_export.value.money_wallet_out_to.account": "to the account",
+    "accounts_export.section.payments_money": "Payments and wallet"
 }

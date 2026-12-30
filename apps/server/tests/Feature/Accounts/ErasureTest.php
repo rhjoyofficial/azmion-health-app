@@ -481,6 +481,8 @@ const ERASE_ELSEWHERE = [
     // failed_jobs: the payloads are encrypted, and `queue:prune-failed` empties it after 30 days (routes/console.php).
     // Who sent a film and who promised for it: a doctor or a member of staff, never a patient (the list of actors in person-data-map.php).
     'health_video_statements' => null, 'health_video_uploads' => null,
+    // The account of a doctor that a payout went to, never one of a patient (WP-13c wipes it).
+    'payout_items' => null,
     'ledger_accounts' => null, 'medicine_rules' => null, 'medicines' => null, 'notification_templates' => null, 'partners' => null, 'rule_set_contributors' => null, 'token_earn_rules' => null,
 ];
 
@@ -599,6 +601,8 @@ const ERASE_TYPED = [
     // name. Of the contact page nobody knows whose the words are; they go after a year (SupportDataTest).
     'complaints' => ['description_enc', 'resolution_enc'], 'support_messages' => ['body_enc'], 'support_tasks' => ['outcome_note_enc'],
     'contact_messages' => ['body_enc', 'email_enc', 'name_enc', 'outcome_note_enc', 'phone_enc'],
+    // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).
+    'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
 ];

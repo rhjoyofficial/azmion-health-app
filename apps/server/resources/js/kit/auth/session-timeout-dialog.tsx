@@ -430,7 +430,7 @@ const menus: Record<AuthSurface, NavNode[]> = {
         // WP-18: the own records; of the picked person once there is one (patientMenu below).
         {
             key: 'vault',
-            labelKey: 'vault_pages.title',
+            labelKey: 'nav.patient.health_records',
             icon: FolderHeart,
             href: '/app/vault',
             permission: 'vault.records.read',

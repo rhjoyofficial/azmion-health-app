@@ -73,8 +73,10 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // The complaints and the clean-up of the contact messages read their three: 144 to 146.
 // plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters join.
 // plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
-// 15b, 12b and 16a joined, counted from the list: 141.
-const SETTINGS_NOT_READ_YET_MAX = 141;
+// WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
+// WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
+// 15b, 12b, 13b and 16a joined, counted from the list: 138.
+const SETTINGS_NOT_READ_YET_MAX = 138;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -87,7 +89,6 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
-    'dues.allowed', 'dues.max_open_taka',
     'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
@@ -97,7 +98,7 @@ const SETTINGS_NOT_READ_YET = [
     'notifications.lock_screen_detail',
     'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
-    'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
+    'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',

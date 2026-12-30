@@ -56,10 +56,12 @@ export function useAdminStepUp(): AdminStepUp | null {
 
 /**
  * `run(action)` sends one write (POST, PUT or DELETE) and repeats it after a step-up when the
- * server asks for one. Render `dialog` once (AdminPage does it for its children when given).
+ * server asks for one. `confirmFirst(goOn)` does the same for a call that answers JSON; it is null
+ * on a page without the step-up data. Render `dialog` once (AdminPage does it for its children when given).
  */
 export function useAdminRun(): {
     run: RunAction;
+    confirmFirst: ((goOn: () => void) => void) | null;
     dialog: ReactNode;
 } {
     const { t } = useI18n();
@@ -96,6 +98,7 @@ export function useAdminRun(): {
         return {
             run: (action, options = {}) =>
                 withStepUp.run(action, orRefused(options)),
+            confirmFirst: withStepUp.confirmFirst,
             dialog: withStepUp.dialog,
         };
     }
@@ -114,7 +117,7 @@ export function useAdminRun(): {
         );
     };
 
-    return { run, dialog: null };
+    return { run, confirmFirst: null, dialog: null };
 }
 
 export type AdminPageProps = {

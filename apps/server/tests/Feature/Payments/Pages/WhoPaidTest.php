@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Support\WalletBalance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\PassStandIn;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PeopleFixtures;
 
@@ -63,6 +65,17 @@ it('names nobody when two logins paid a part of it', function (): void {
 
     expect(($this->paidBy)($this->user))->toBe(['who' => 'helper', 'name' => null]);
 });
+
+it('names nobody when another login paid the difference of a dearer doctor, and one name when it was the same', function (string $who, ?string $name): void {
+    PassStandIn::bind();
+    Pay::paid($this->karim, $this->booking->id);
+    $passId = PassStandIn::pass($this->booking->refresh(), 700);
+    app()->forgetScopedInstances();
+    $started = app(PassMoney::class)->pay($passId, $this->{$who}, false, 200);
+    Pay::press((string) $started->paymentId);
+    expect(Pay::check((string) $started->paymentId)->status)->toBe('paid')
+        ->and(($this->paidBy)($this->user))->toBe(['who' => 'helper', 'name' => $name]);
+})->with([['karim', 'Karim Uddin'], ['user', null]]);
 
 it('puts the money where it says: into the wallet of the one who paid', function (): void {
     Pay::paid($this->karim, $this->booking->id);

@@ -235,5 +235,16 @@
     "accounts_export.value.complaint_topic.refund": "টাকা ফেরত",
     "accounts_export.value.complaint_topic.technical": "অ্যাপ বা কল কাজ করেনি",
     "accounts_export.value.complaint_topic.privacy": "গোপনীয়তা",
-    "accounts_export.value.complaint_topic.other": "অন্য কিছু"
+    "accounts_export.value.complaint_topic.other": "অন্য কিছু",
+    "accounts_export.label.money_wallet_out": "ওয়ালেট থেকে তোলা",
+    "accounts_export.value.money_wallet_out.requested": "চাওয়া হয়েছে",
+    "accounts_export.value.money_wallet_out.approved": "অনুমোদন হয়েছে",
+    "accounts_export.value.money_wallet_out.initiated": "পাঠানো হয়েছে, পৌঁছায়নি",
+    "accounts_export.value.money_wallet_out.paid": "পরিশোধ হয়েছে",
+    "accounts_export.value.money_wallet_out.refused": "অনুমোদন হয়নি, টাকা ওয়ালেটেই আছে",
+    "accounts_export.value.money_wallet_out.failed": "পৌঁছায়নি, টাকা আবার ওয়ালেটে",
+    "accounts_export.value.money_wallet_out.returned": "ফেরত এসেছে, টাকা আবার ওয়ালেটে",
+    "accounts_export.value.money_wallet_out_to.card": "যে কার্ড বা বিকাশ থেকে এসেছিল সেখানে",
+    "accounts_export.value.money_wallet_out_to.account": "অ্যাকাউন্টে",
+    "accounts_export.section.payments_money": "পেমেন্ট ও ওয়ালেট"
 }

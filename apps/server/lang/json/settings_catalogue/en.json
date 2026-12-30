@@ -632,6 +632,8 @@
     "settings_catalogue.retention.doctor_applications.rejected_days.description": "Days a rejected doctor application and its documents are kept. Then they are erased.",
     "settings_catalogue.retention.doctor_applications.max_keep_years.label": "Longest keeping of a rejected application",
     "settings_catalogue.retention.doctor_applications.max_keep_years.description": "Longest time, in years, an admin may keep one rejected doctor application.",
+    "settings_catalogue.retention.payout_accounts.days.label": "Bank account of a payout: how long it is kept",
+    "settings_catalogue.retention.payout_accounts.days.description": "Days the bank account of a payout is kept after the payout has ended; its last four digits stay with the money.",
     "settings_catalogue.payments.fee.min_taka.label": "Smallest consultation fee",
     "settings_catalogue.payments.fee.min_taka.description": "Smallest consultation fee, in whole taka. Never above the largest fee. Change needs step-up.",
     "settings_catalogue.payments.fee.max_taka.label": "Largest consultation fee",
