@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Surface;
 use App\Models\User;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
 use App\Modules\Calls\Support\CallsCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CallScene;
+use Tests\Support\OfficeFixtures;
+use Tests\Support\RxFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -51,14 +54,22 @@ it('is red when a consult has waited a day for the answer of the office', functi
     expect(($this->problem)())->toBeNull();
 });
 
-it('still waits for the office when the doctor has closed the consult: closing answers nothing', function (): void {
+it('still waits for the office when somebody has closed the consult: closing answers nothing', function (string $who): void {
     $this->scene->talking(60);
     $this->scene->drop($this->scene->patient);
     $this->scene->run(7300);
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'checklist_done_at' => now(), 'closed_at' => now(), 'close_kind' => 'no_prescription']);
+    $at = "consults/{$this->scene->consultId}/close";
+    if ($who === 'the doctor') {
+        OfficeFixtures::signIn($this->scene->doctorLogin, Surface::Console);
+        RxFixtures::post("/console/{$at}", ['kind' => 'no_prescription', 'reason' => 'The line broke, we spoke by phone'])->assertOk();
+    } else {
+        RxFixtures::supervisor();
+        RxFixtures::post("/console/office/{$at}-for-doctor", ['reason' => 'The doctor is in hospital'])->assertOk();
+    }
+    expect($this->scene->state())->toBe(['closed', null, 'completed', 'to_office']);
     $this->scene->clock->advance('25 hours');
     expect(($this->problem)())->toContain('24 hours');
 
     app(AnswerEnough::class)->byOffice(User::factory()->kind('staff')->create(), $this->scene->consultId, true, 'the doctor told us by phone');
     expect(($this->problem)())->toBeNull()->and(DB::table('consults')->where('id', $this->scene->consultId)->value('status'))->toBe('closed');
-});
+})->with(['the doctor', 'the office']);

@@ -72,6 +72,30 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
     },
 );
 
+describe('the way from the call to the prescription', () => {
+    it('stands there once the call is over', () => {
+        show(asksEnough);
+
+        expect(
+            screen.getByRole('link', { name: w('call.end.over.write') }),
+        ).toHaveAttribute('href', '/console/consults/c1/prescription');
+    });
+
+    it.each([
+        ['while they talk', talkingState],
+        [
+            'when the consult was cancelled',
+            { ...asksEnough, status: 'cancelled' },
+        ],
+    ] as const)('is not there %s', (_when, state) => {
+        show(state as Partial<CallState>);
+
+        expect(
+            screen.queryByRole('link', { name: w('call.end.over.write') }),
+        ).toBeNull();
+    });
+});
+
 it('shows whom the doctor treats', () => {
     show();
 

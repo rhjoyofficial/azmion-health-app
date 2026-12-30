@@ -39,7 +39,7 @@ it('reminds the doctor once, half an hour after the call, in the app alone', fun
 
     $notices = ($this->told)($this->doctor, 'consult.not_signed');
     expect($notices)->toHaveCount(1)
-        ->and($notices->sole()->data)->toMatchArray(['type' => 'consult', 'id' => $this->consult->id])
+        ->and($notices->sole()->data)->toMatchArray(['type' => 'consult_prescription', 'id' => $this->consult->id])
         ->and(MessageLog::query()->where('template_key', 'consult.not_signed')->where('channel', 'sms')->count())->toBe(0);
 });
 

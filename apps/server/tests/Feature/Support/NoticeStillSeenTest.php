@@ -245,10 +245,10 @@ it('shows finance a notice about money only while the role may open the page', f
 it('leads the patient to the booking, and the doctor to the writing page, after a consult', function (): void {
     $consult = Consult::query()->where('booking_id', $this->booking->id)->sole();
     wp15b_booking($this->user, $this->booking, 'consult.closed_for_doctor');
-    NoticeFixtures::row($this->doctorLogin, 'consult.not_signed', ['type' => 'consult', 'id' => $consult->id]);
+    NoticeFixtures::row($this->doctorLogin, 'consult.not_signed', ['type' => 'consult_prescription', 'id' => $consult->id]);
     [$other] = VaultFixtures::doctor();
-    NoticeFixtures::row($other, 'consult.not_signed', ['type' => 'consult', 'id' => $consult->id]);
-    NoticeFixtures::row($this->user, 'consult.not_signed', ['type' => 'consult', 'id' => $consult->id]);
+    NoticeFixtures::row($other, 'consult.not_signed', ['type' => 'consult_prescription', 'id' => $consult->id]);
+    NoticeFixtures::row($this->user, 'consult.not_signed', ['type' => 'consult_prescription', 'id' => $consult->id]);
 
     wp15b_whole($this->user, 'consult.closed_for_doctor', "/app/people/{$this->person->id}/bookings/{$this->booking->id}");
     wp15b_whole($this->doctorLogin, 'consult.not_signed', "/console/consults/{$consult->id}/prescription");
