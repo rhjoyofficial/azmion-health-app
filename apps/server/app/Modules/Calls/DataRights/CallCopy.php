@@ -30,6 +30,9 @@ use Illuminate\Support\Facades\DB;
  * Who it was stands there by name only for the doctors and for those who manage or care for the person today (KnownToday). Of a consult
  * of somebody else, into which this person was invited, only the moment is told, and how the invitation ended: what was said there, and
  * whose consult it was, belongs to the other one.
+ *
+ * How a consult ended is told in our words. What the doctor wrote about that, and why it was closed without a prescription, is for the
+ * doctor and the office (plan-WP-17 decision 24): the copy may also go to a parent.
  */
 final class CallCopy
 {
@@ -59,6 +62,7 @@ final class CallCopy
             $head = $heads[$consult->booking_id] ?? null;
             $part->resource($this->encounter($consult, $head['doctorName'] ?? null));
             $part->line('call', $head['number'] ?? null, self::time($consult->started_at), self::time($consult->ended_at), $head['doctorName'] ?? null, SectionPart::word("call_status.{$consult->status}"));
+            $part->line('call_end', $this->outcome($consult), $this->closed($consult));
             foreach (($places->get($consult->id) ?? new Collection)->unique('user_id') as $place) {
                 $part->line('call_person', $who[$place->user_id], SectionPart::word("call_role.{$place->role}"));
             }
@@ -130,13 +134,36 @@ final class CallCopy
         return $who;
     }
 
+    /** @return array{word: string}|null */
+    private function outcome(Consult $consult): ?array
+    {
+        return $consult->ended_at === null ? null : SectionPart::word('call_outcome.'.($consult->service_outcome ?? 'open'));
+    }
+
+    /** @return array{word: string}|null */
+    private function closed(Consult $consult): ?array
+    {
+        $how = self::howClosed($consult);
+
+        return $how === null ? null : SectionPart::word("call_closed.{$how}");
+    }
+
+    private static function howClosed(Consult $consult): ?string
+    {
+        return $consult->close_kind === null ? null : ($consult->close_kind === 'signed' ? 'with_prescription' : 'without_prescription');
+    }
+
     /** @return array<string, mixed> */
     private function encounter(Consult $consult, ?string $doctor): array
     {
         return array_filter([
             'resourceType' => 'Encounter',
             'id' => $consult->id,
-            'extension' => [['url' => 'urn:dorodi:consult-status', 'valueString' => $consult->status]],
+            'extension' => array_values(array_filter([
+                ['url' => 'urn:dorodi:consult-status', 'valueString' => $consult->status],
+                ['url' => 'urn:dorodi:call-outcome', 'valueString' => $consult->service_outcome],
+                ['url' => 'urn:dorodi:consult-closed', 'valueString' => self::howClosed($consult)],
+            ], static fn (array $one): bool => $one['valueString'] !== null)),
             'status' => self::FHIR[$consult->status] ?? 'unknown',
             'class' => ['system' => 'http://terminology.hl7.org/CodeSystem/v3-ActCode', 'code' => 'VR'],
             'subject' => ['reference' => "Patient/{$consult->person_id}"],
