@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $reason_enc what the patient wrote
  * @property string $status
  * @property string|null $approved_by
+ * @property string|null $delivered_by never the one who approved
  * @property string|null $decision_reason
  * @property string|null $delivery_method
  * @property string|null $replay_id

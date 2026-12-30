@@ -31,6 +31,11 @@ Route::middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-pa
         Route::post('/', [RecordingController::class, 'play'])->middleware('throttle:video_play')->name('play');
         Route::post('close', [RecordingController::class, 'close'])->middleware('throttle:api')->name('close');
     });
+    // A supervisor is a doctor, and the complaint they handle lies on the console.
+    Route::prefix('console/recordings/{recording}')->whereUuid('recording')->name('recordings.')->group(function (): void {
+        Route::post('open', [StaffRecordingController::class, 'open'])->middleware('throttle:video_play')->name('open');
+        Route::post('close', [StaffRecordingController::class, 'close'])->middleware('throttle:api')->name('close');
+    });
     Route::get('console/media/recordings/{file}', [RecordingController::class, 'piece'])->whereUuid('file')
         ->middleware([SignedPlayAddress::class, 'throttle:video_play'])->name('media.recordings.play');
 });

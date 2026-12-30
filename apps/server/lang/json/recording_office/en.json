@@ -55,6 +55,7 @@
     "recording_office.requests.is.closed": "Closed",
     "recording_office.requests.none": "There is no request",
     "recording_office.requests.none_message": "When a patient asks for a recording, it stands here.",
+    "recording_office.requests.own": "A call of your own side. A colleague answers this.",
     "recording_office.reviews.title": "Quality of calls",
     "recording_office.reviews.one": "Quality of the call: {doctor}",
     "recording_office.reviews.description": "Every night some calls of the day before are given to you.",
@@ -65,6 +66,7 @@
     "recording_office.reviews.waits": "Waits for you",
     "recording_office.reviews.open_of": "Open {doctor}, {day}",
     "recording_office.reviews.no_lead": "There is no medical lead. Nobody looks at the calls.",
+    "recording_office.reviews.without_lead": "Calls that no medical lead may judge: {count}",
     "recording_office.reviews.none": "There is nothing to look at",
     "recording_office.reviews.none_message": "New calls come at night.",
     "recording_office.reviews.reason": "For the quality review",
@@ -78,6 +80,8 @@
     "recording_office.error.already_done": "This is done already.",
     "recording_office.error.questions_missing": "Answer every question.",
     "recording_office.error.request_open": "One of your requests is still open.",
-    "recording_office.error.own_request": "Nobody decides about an own request.",
+    "recording_office.error.own_request": "This is a call of your own side. A colleague must answer.",
+    "recording_office.error.own_review": "This is a call of your own side. Another medical lead judges it.",
+    "recording_office.error.second_person": "You agreed to this request. Somebody else must open the recording.",
     "recording_office.error.already_decided": "This request has been answered. Open the page again."
 }

@@ -60,7 +60,9 @@ export default function RecordingRequests({ requests }: RecordingRequestsPage) {
             priority: 1,
             cell: (row) => (
                 <span className="flex flex-col gap-1">
-                    {row.patient}
+                    {row.isOwn
+                        ? t('recording_office.requests.own')
+                        : row.patient}
                     {row.consultAt === null ? null : (
                         <span className="text-small text-text-secondary">
                             {format.dateTime(row.consultAt)}

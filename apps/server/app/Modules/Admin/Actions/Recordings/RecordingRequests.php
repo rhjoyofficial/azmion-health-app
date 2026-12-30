@@ -8,21 +8,26 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Support\SensitiveAction;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Admin\Support\RequestNotices;
 use App\Modules\Admin\Support\ReviewRefused;
+use App\Modules\Calls\Contracts\OwnConsults;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
  * A recording that can no longer be watched is asked for (FR-ADM-05, plan-WP-16 decision 36): the patient's side writes why, a medical
  * lead or an admin decides, operations deliver. Delivered means a new window on the same page, never a file; it closes by itself. One
- * request for a recording at a time, and never the same person twice in it.
+ * request for a recording at a time. Whoever asks, whoever decides and whoever delivers are three people, neither of the last two stands on
+ * a side of the consult (OwnConsults), and both give their PIN again.
  */
 final class RecordingRequests
 {
     public function __construct(
         private readonly RequestNotices $notices,
+        private readonly OwnConsults $own,
+        private readonly SensitiveAction $sensitive,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -57,10 +62,13 @@ final class RecordingRequests
 
     public function deliver(User $staff, string $requestId): RecordingRequest
     {
-        return $this->change($staff, $requestId, function (RecordingRequest $request): void {
+        return $this->change($staff, $requestId, function (RecordingRequest $request) use ($staff): void {
             $this->assertIs($request, 'approved');
+            if ($request->approved_by === $staff->id) {
+                throw new ReviewRefused('second_person', 403);
+            }
             $now = $this->clock->now();
-            $request->forceFill(['status' => 'delivered', 'delivery_method' => 'stream_link', 'delivered_at' => $now])->save();
+            $request->forceFill(['status' => 'delivered', 'delivery_method' => 'stream_link', 'delivered_at' => $now, 'delivered_by' => $staff->id])->save();
             $this->audit->audit('recording_request.delivered', $request, ['status' => 'approved'], ['status' => 'delivered']);
             $this->notices->answered($request, $now->addDays($this->settings->int('recordings.request_days')));
         });
@@ -78,9 +86,11 @@ final class RecordingRequests
     /** @param  callable(RecordingRequest): void  $change */
     private function change(User $staff, string $requestId, callable $change): RecordingRequest
     {
+        $this->sensitive->check($staff);
+
         return DB::transaction(function () use ($staff, $requestId, $change): RecordingRequest {
             $request = RecordingRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
-            if ($request->requested_by === $staff->id) {
+            if ($request->requested_by === $staff->id || $this->own->isOwn($staff, (string) DB::table('recordings')->where('id', $request->recording_id)->value('consult_id'))) {
                 throw new ReviewRefused('own_request', 403);
             }
             $change($request);

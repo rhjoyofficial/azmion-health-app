@@ -21,10 +21,13 @@ return new class extends Migration
             ALTER TABLE quality_reviews
                 ADD COLUMN criteria jsonb NOT NULL,
                 ADD COLUMN assigned_at timestamptz(6) NOT NULL DEFAULT now(),
+                ALTER COLUMN reviewer_id DROP NOT NULL,
                 ALTER COLUMN scores DROP NOT NULL,
                 ALTER COLUMN total_score DROP NOT NULL,
                 DROP CONSTRAINT quality_reviews_done_check,
                 ADD CONSTRAINT quality_reviews_criteria_check CHECK (jsonb_typeof(criteria) = 'array' AND jsonb_array_length(criteria) > 0),
+                -- Without a reviewer it waits: no medical lead may judge it now.
+                ADD CONSTRAINT quality_reviews_reviewer_check CHECK (reviewer_id IS NOT NULL OR status = 'assigned'),
                 -- Counted, so a NULL never slips through: points, answers and a time, or none of them.
                 ADD CONSTRAINT quality_reviews_done_check CHECK (num_nonnulls(scores, total_score, done_at) = CASE status WHEN 'done' THEN 3 ELSE 0 END);
 
@@ -62,8 +65,9 @@ return new class extends Migration
             -- The old table cannot hold a review without points: one that was only handed out goes, a judged one stays.
             DELETE FROM quality_reviews WHERE status = 'assigned';
             ALTER TABLE quality_reviews
-                DROP CONSTRAINT quality_reviews_done_check,
+                DROP CONSTRAINT quality_reviews_done_check, DROP CONSTRAINT quality_reviews_reviewer_check,
                 DROP COLUMN criteria, DROP COLUMN assigned_at,
+                ALTER COLUMN reviewer_id SET NOT NULL,
                 ALTER COLUMN scores SET NOT NULL,
                 ALTER COLUMN total_score SET NOT NULL,
                 ADD CONSTRAINT quality_reviews_done_check CHECK (status <> 'done' OR done_at IS NOT NULL);

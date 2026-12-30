@@ -12,6 +12,7 @@ import type { QualityReviewRow, QualityReviewsPage } from '@/types/recording-pag
 export default function QualityReviews({
     reviews,
     hasLeads,
+    withoutLead,
 }: QualityReviewsPage) {
     const { t } = useI18n();
     const format = useFormat();
@@ -64,6 +65,14 @@ export default function QualityReviews({
                 <Alert
                     tone="warning"
                     title={t('recording_office.reviews.no_lead')}
+                />
+            )}
+            {withoutLead === 0 ? null : (
+                <Alert
+                    tone="warning"
+                    title={t('recording_office.reviews.without_lead', {
+                        count: withoutLead,
+                    })}
                 />
             )}
             <DataTable

@@ -7,10 +7,11 @@ namespace App\Modules\Admin\Jobs;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use App\Modules\Admin\Actions\Quality\DrawSample;
+use App\Modules\Admin\Actions\Quality\PassReviewOn;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-/** Every night: the quality sample of yesterday, and of the days before that still wait for a medical lead (DrawSample). */
+/** Every night: open reviews that need another medical lead (PassReviewOn), then the quality sample of yesterday, and of the days before that still wait for a medical lead (DrawSample). */
 final class DrawSampleJob implements ShouldQueue
 {
     use Queueable;
@@ -24,8 +25,9 @@ final class DrawSampleJob implements ShouldQueue
         $this->onQueue(QueueName::Default);
     }
 
-    public function handle(DrawSample $draw, Clock $clock): void
+    public function handle(DrawSample $draw, PassReviewOn $passOn, Clock $clock): void
     {
+        $passOn->all();
         for ($back = 1; $back <= DrawSample::DAYS_BACK; $back++) {
             $draw->handle($clock->now()->subDays($back));
         }

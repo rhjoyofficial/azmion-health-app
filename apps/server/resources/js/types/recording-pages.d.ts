@@ -69,6 +69,8 @@ export type RecordingRulesPage = {
 
 export type RecordingRequestRow = {
     requestId: string;
+    /** A call of the reader's own side: nothing of it is shown and nothing can be done. */
+    isOwn: boolean;
     patient: string;
     consultAt: string | null;
     reason: string;
@@ -95,6 +97,8 @@ export type QualityReviewRow = {
 export type QualityReviewsPage = {
     reviews: Paginated<QualityReviewRow>;
     hasLeads: boolean;
+    /** Open reviews that no medical lead may judge now. */
+    withoutLead: number;
 };
 
 export type ReviewAnswer = 'no' | 'partly' | 'yes';

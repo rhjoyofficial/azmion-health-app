@@ -10,7 +10,7 @@ use App\Modules\Calls\Support\CallPermissions;
 use Illuminate\Support\Facades\Route;
 
 // Requests for older recordings and the quality review (plan-WP-16 decisions 36 and 38). The film itself plays through the routes of Calls.
-// A decision needs no idempotency key: the locked row takes one answer, and the second press gets 409 `already_decided`.
+// Deciding and delivering open a patient's film, so both ask for the PIN again. A decision needs no idempotency key: the locked row takes one answer, and the second press gets 409 `already_decided`.
 Route::post('app/people/{person}/consults/{consult}/recording/request', [RecordingRequestController::class, 'ask'])->whereUuid(['person', 'consult'])
     ->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:'.RecordingOffice::ASK, 'person:recordings', 'throttle:call_write'])
     ->name('app.people.consults.recording.request');
@@ -19,9 +19,9 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
     Route::prefix('recording-requests')->name('recording-requests.')->group(function (): void {
         Route::get('/', [RecordingRequestController::class, 'index'])->middleware('can_any:'.RecordingOffice::DECIDE.','.RecordingOffice::DELIVER)->name('index');
         Route::post('{recordingRequest}/decide', [RecordingRequestController::class, 'decide'])->whereUuid('recordingRequest')
-            ->middleware('can:'.RecordingOffice::DECIDE)->name('decide');
+            ->middleware(['can:'.RecordingOffice::DECIDE, 'step_up'])->name('decide');
         Route::post('{recordingRequest}/deliver', [RecordingRequestController::class, 'deliver'])->whereUuid('recordingRequest')
-            ->middleware('can:'.RecordingOffice::DELIVER)->name('deliver');
+            ->middleware(['can:'.RecordingOffice::DELIVER, 'step_up'])->name('deliver');
     });
     Route::prefix('quality-reviews')->middleware('can:'.RecordingOffice::REVIEW)->name('quality-reviews.')->group(function (): void {
         Route::get('/', [QualityReviewController::class, 'index'])->name('index');

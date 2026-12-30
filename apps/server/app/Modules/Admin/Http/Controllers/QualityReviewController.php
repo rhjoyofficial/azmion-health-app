@@ -8,9 +8,11 @@ use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
 use App\Core\Ui\Words;
 use App\Models\User;
-use App\Modules\Admin\Actions\Quality\DrawSample;
 use App\Modules\Admin\Actions\Quality\FinishReview;
 use App\Modules\Admin\Models\QualityReview;
+use App\Modules\Admin\Support\MedicalLeads;
+use App\Modules\Admin\Support\ReviewRefused;
+use App\Modules\Calls\Contracts\OwnConsults;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,14 +40,17 @@ final class QualityReviewController
                 'url' => PublicUrl::to(self::LIST."/{$one->id}"),
             ])->toArray(),
             // Without a medical lead the days wait; then nobody opens this page, so it is said to the admin on the health page too.
-            'hasLeads' => DrawSample::leads() !== [],
+            'hasLeads' => MedicalLeads::all() !== [],
+            'withoutLead' => QualityReview::query()->where('status', 'assigned')->whereNull('reviewer_id')->count(),
         ]);
     }
 
-    public function show(Request $request, string $review): Response
+    public function show(Request $request, string $review, OwnConsults $own): Response
     {
         $one = QualityReview::query()->whereKey($review)->where('reviewer_id', self::actor($request)->id)->firstOrFail();
         $consult = $this->consults([$one->consult_id])[$one->consult_id];
+        // Whoever has come to a side of this call judges it no more; the night gives it to another one.
+        $isShut = $one->status === 'done' || $own->isOwn(self::actor($request), $one->consult_id);
 
         return Inertia::render('admin/quality-reviews/show', [
             'reviewId' => $one->id,
@@ -58,8 +63,8 @@ final class QualityReviewController
             'remark' => $one->comments_enc,
             'isDone' => $one->status === 'done',
             'urls' => [
-                'save' => $one->status === 'done' ? null : PublicUrl::to(self::LIST."/{$one->id}"),
-                'open' => $one->status === 'done' || $consult['recordingId'] === null ? null : PublicUrl::to("/admin/recordings/{$consult['recordingId']}/open"),
+                'save' => $isShut ? null : PublicUrl::to(self::LIST."/{$one->id}"),
+                'open' => $isShut || $consult['recordingId'] === null ? null : PublicUrl::to("/admin/recordings/{$consult['recordingId']}/open"),
                 'close' => $consult['recordingId'] === null ? null : PublicUrl::to("/admin/recordings/{$consult['recordingId']}/close"),
                 'list' => PublicUrl::to(self::LIST),
             ],
@@ -75,8 +80,17 @@ final class QualityReviewController
         ]);
         /** @var array<string, string> $answers */
         $answers = $asked['answers'];
-        $finish->handle(self::actor($request), $review, $answers, $asked['remark'] ?? null);
-        Inertia::flash('toast', ['type' => 'success', 'message' => Words::get('recording_office.reviews.saved')]);
+        try {
+            $finish->handle(self::actor($request), $review, $answers, $asked['remark'] ?? null);
+            $toast = ['type' => 'success', 'message' => Words::get('recording_office.reviews.saved')];
+        } catch (ReviewRefused $refused) {
+            if ($refused->problem !== 'own_review' || ! $request->hasHeader('X-Inertia')) {
+                throw $refused;
+            }
+            // Its page is not theirs any more, so the word stands on the list.
+            $toast = ['type' => 'error', 'message' => Words::get('recording_office.error.own_review')];
+        }
+        Inertia::flash('toast', $toast);
 
         return new RedirectResponse(PublicUrl::to(self::LIST), 303);
     }

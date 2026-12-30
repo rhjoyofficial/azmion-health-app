@@ -34,7 +34,7 @@ final class StaffRecordingController
         $pass = $may->asStaff($user, $found, CaseKind::from($asked['case']), $asked['case_id'], $asked['reason'])
             ?? throw new CallProblem('case_unknown', 422, 'case_id');
 
-        return $press->answer($request, $user, $found, $pass, 'admin.media.recordings.play');
+        return $press->answer($request, $user, $found, $pass, $request->routeIs('console.*') ? 'console.media.recordings.play' : 'admin.media.recordings.play');
     }
 
     public function close(Request $request, string $recording, Viewings $viewings): JsonResponse

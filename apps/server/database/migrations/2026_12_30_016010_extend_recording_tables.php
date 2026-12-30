@@ -160,6 +160,13 @@ return new class extends Migration
             CREATE INDEX recording_access_logs_open_index ON recording_access_logs (started_at) WHERE ended_at IS NULL;
 
             ALTER TABLE recording_requests RENAME COLUMN reason TO reason_enc;
+            -- Three people: who asks, who approves, who delivers.
+            ALTER TABLE recording_requests
+                ADD COLUMN delivered_by uuid NULL,
+                ADD CONSTRAINT recording_requests_delivered_by_foreign FOREIGN KEY (delivered_by) REFERENCES users (id) ON DELETE RESTRICT,
+                ADD CONSTRAINT recording_requests_deliverer_check CHECK (num_nonnulls(delivered_at, delivered_by) <> 1
+                    AND (delivered_by IS NULL OR (delivered_by <> approved_by AND delivered_by <> requested_by)));
+            CREATE INDEX recording_requests_delivered_by_index ON recording_requests (delivered_by);
             CREATE UNIQUE INDEX recording_requests_one_open_unique ON recording_requests (recording_id) WHERE status IN ('requested','approved','delivered');
 
             ALTER TABLE call_sessions
@@ -234,6 +241,7 @@ return new class extends Migration
                 DROP COLUMN consent_confirmed_at;
 
             DROP INDEX recording_requests_one_open_unique;
+            ALTER TABLE recording_requests DROP COLUMN delivered_by;
             ALTER TABLE recording_requests RENAME COLUMN reason_enc TO reason;
 
             DROP TABLE recording_replay_files;

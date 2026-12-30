@@ -9,6 +9,7 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Support\ReviewRefused;
+use App\Modules\Calls\Contracts\OwnConsults;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -17,20 +18,28 @@ final class FinishReview
 {
     public const array ANSWERS = ['no' => 0, 'partly' => 1, 'yes' => 2];
 
-    public function __construct(private readonly AuditLogger $audit, private readonly Clock $clock) {}
+    public function __construct(
+        private readonly OwnConsults $own,
+        private readonly PassReviewOn $passOn,
+        private readonly AuditLogger $audit,
+        private readonly Clock $clock,
+    ) {}
 
     /**
      * @param  array<string, string>  $scores  an answer to every question of this review
      *
      * @throws ModelNotFoundException of somebody else, or none
-     * @throws ReviewRefused already_done (409), questions_missing (422)
+     * @throws ReviewRefused already_done (409), questions_missing (422), own_review (403): it was given to another one
      */
     public function handle(User $reviewer, string $reviewId, array $scores, ?string $remark): QualityReview
     {
-        return DB::transaction(function () use ($reviewer, $reviewId, $scores, $remark): QualityReview {
+        $done = DB::transaction(function () use ($reviewer, $reviewId, $scores, $remark): ?QualityReview {
             $review = QualityReview::query()->whereKey($reviewId)->where('reviewer_id', $reviewer->id)->lockForUpdate()->firstOrFail();
             if ($review->status === 'done') {
                 throw new ReviewRefused('already_done', 409);
+            }
+            if ($this->own->isOwn($reviewer, $review->consult_id)) {
+                return null;
             }
             $answers = [];
             foreach ($review->criteria as $question) {
@@ -47,5 +56,12 @@ final class FinishReview
 
             return $review;
         }, 3);
+        if ($done === null) {
+            $this->passOn->one($reviewId);
+
+            throw new ReviewRefused('own_review', 403);
+        }
+
+        return $done;
     }
 }

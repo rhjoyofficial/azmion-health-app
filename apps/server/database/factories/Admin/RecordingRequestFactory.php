@@ -47,6 +47,7 @@ final class RecordingRequestFactory extends Factory
             'status' => 'delivered',
             'delivery_method' => 'stream_link',
             'delivered_at' => CarbonImmutable::now(),
+            'delivered_by' => User::factory()->kind('staff'),
         ]);
     }
 

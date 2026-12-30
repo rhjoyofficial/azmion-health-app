@@ -55,6 +55,7 @@
     "recording_office.requests.is.closed": "শেষ",
     "recording_office.requests.none": "কোনো অনুরোধ নেই",
     "recording_office.requests.none_message": "রোগী রেকর্ড চাইলে এখানে আসবে।",
+    "recording_office.requests.own": "এটি আপনার নিজের পক্ষের কল। একজন সহকর্মী উত্তর দেবেন।",
     "recording_office.reviews.title": "কলের মান দেখা",
     "recording_office.reviews.one": "কলের মান: {doctor}",
     "recording_office.reviews.description": "প্রতি রাতে আগের দিনের কিছু কল আপনার কাছে আসে।",
@@ -65,6 +66,7 @@
     "recording_office.reviews.waits": "দেখা বাকি",
     "recording_office.reviews.open_of": "{doctor}, {day}: খুলুন",
     "recording_office.reviews.no_lead": "কোনো মেডিকেল লিড নেই। কল দেখার কেউ নেই।",
+    "recording_office.reviews.without_lead": "যে কলগুলো কোনো মেডিকেল লিড দেখতে পারেন না: {count}",
     "recording_office.reviews.none": "দেখার কিছু নেই",
     "recording_office.reviews.none_message": "নতুন কল রাতে আসবে।",
     "recording_office.reviews.reason": "মান দেখার জন্য",
@@ -78,6 +80,8 @@
     "recording_office.error.already_done": "এটি আগেই শেষ হয়েছে।",
     "recording_office.error.questions_missing": "সব প্রশ্নের উত্তর দিন।",
     "recording_office.error.request_open": "আপনার একটি অনুরোধ এখনো খোলা আছে।",
-    "recording_office.error.own_request": "নিজের অনুরোধে নিজে সিদ্ধান্ত দেওয়া যায় না।",
+    "recording_office.error.own_request": "এটি আপনার নিজের পক্ষের কল। একজন সহকর্মীকে সিদ্ধান্ত দিতে হবে।",
+    "recording_office.error.own_review": "এটি আপনার নিজের পক্ষের কল। অন্য একজন মেডিকেল লিড এটি দেখবেন।",
+    "recording_office.error.second_person": "আপনি এই অনুরোধে সম্মতি দিয়েছেন। রেকর্ডিংটি অন্য কাউকে খুলতে হবে।",
     "recording_office.error.already_decided": "এই অনুরোধে সিদ্ধান্ত হয়ে গেছে। পাতাটি আবার খুলুন।"
 }

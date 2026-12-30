@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Support;
 
 use App\Core\Audit\AccessBasis;
-use App\Core\Auth\Contracts\PermissionSet;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\HiddenItemType;
@@ -14,16 +13,15 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Calls\Contracts\OwnConsults;
 use App\Modules\Calls\Contracts\RecordingBasis;
 use App\Modules\Calls\Enums\CaseKind;
 use App\Modules\Calls\Enums\CopyKind;
-use App\Modules\Calls\Models\CallParticipant;
-use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingAccessLog;
 use App\Modules\Doctors\Support\ApprovedDoctor;
-use App\Modules\Doctors\Support\NotSelfRule;
+use App\Modules\Foundation\Support\PermissionSet;
 
 /**
  * Who may watch the recording of a consult, and as whom (plan-WP-16 decision 33): the one class that decides. Asked at the page, at the
@@ -56,7 +54,7 @@ final class MayWatch
         private readonly PersonGuard $people,
         private readonly PrivacyFilter $hidden,
         private readonly PermissionSet $permissions,
-        private readonly NotSelfRule $notSelf,
+        private readonly OwnConsults $own,
         private readonly RecordingBasis $cases,
         private readonly Clock $clock,
     ) {}
@@ -102,7 +100,7 @@ final class MayWatch
         $consult = $this->watchable($user, $recording);
         $roles = $this->permissions->rolesFor($user);
         $role = array_find_key(self::STAFF, static fn (array $cases, string $role): bool => in_array($role, $roles, true) && in_array($case, $cases, true));
-        if ($consult === null || $role === null || mb_strlen($reason) < self::REASON_LETTERS || $this->isOwnCase($user, $consult)
+        if ($consult === null || $role === null || mb_strlen($reason) < self::REASON_LETTERS || $this->own->isOwn($user, $consult->id)
             || ! $this->cases->isOpenFor($user, $consult->id, $case, $caseId)) {
             return null;
         }
@@ -138,13 +136,5 @@ final class MayWatch
     {
         return $user->status === 'active' && in_array($recording->status, ['ready', 'partial'], true) && ! OpenPiece::isShutByPatient($recording->consult_id)
             ? Consult::query()->find($recording->consult_id) : null;
-    }
-
-    /** Nobody of the office looks into a consult of their own: as its doctor, for its patient, or as somebody who was in the room. */
-    private function isOwnCase(User $user, Consult $consult): bool
-    {
-        return ($consult->doctor_id !== null && $this->notSelf->isSelf($user, $consult->doctor_id))
-            || $this->people->basisOf($user, $consult->person_id, Scope::Profile) !== null
-            || CallParticipant::query()->whereIn('call_session_id', CallSession::query()->where('consult_id', $consult->id)->select('id'))->where('user_id', $user->id)->exists();
     }
 }

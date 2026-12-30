@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $id
  * @property string $consult_id
  * @property string $sample_batch
- * @property string $reviewer_id
+ * @property string|null $reviewer_id null: no medical lead may judge it now, it waits
  * @property list<string> $criteria
  * @property array<string, string>|null $scores
  * @property int|null $total_score
