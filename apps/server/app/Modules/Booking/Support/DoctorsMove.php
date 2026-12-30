@@ -17,6 +17,18 @@ final class DoctorsMove
 
     public const string PASSED = 'doctor_passed';
 
+    /**
+     * The doctor chose the time and the patient's side never said that it fits.
+     *
+     * @param  iterable<BookingMove>  $moves  every move of one booking
+     */
+    public static function isUnanswered(iterable $moves): bool
+    {
+        $last = self::last($moves);
+
+        return $last?->cause === self::MOVED && $last->agreed_at === null;
+    }
+
     /** @param  iterable<BookingMove>  $moves  every move of one booking */
     public static function last(iterable $moves): ?BookingMove
     {
