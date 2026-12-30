@@ -86,6 +86,7 @@ const statuses = allOf<RefundStatus>({
 });
 const kinds = allOf<PriceLineKind>({
     doctor_service: true,
+    service_item: true,
     platform_fee: true,
     fee_difference: true,
     due: true,

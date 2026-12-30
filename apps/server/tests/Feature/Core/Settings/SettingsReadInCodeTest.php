@@ -79,7 +79,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // and five of before, five of its own wait: the same number, counted from the list.
 // 15b and 17a joined, counted from the list.
 // WP-13c: how long a share is held, and the smallest withdrawal: two less.
-const SETTINGS_NOT_READ_YET_MAX = 136;
+const SETTINGS_NOT_READ_YET_MAX = 138;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -145,6 +145,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.qr_check_number',
     // plan-WP-15 15b.
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    // plan-WP-22: read at run time by name, like the others.
+    'rate_limits.service_orders', 'rate_limits.partner_actions',
 ];
 
 /**

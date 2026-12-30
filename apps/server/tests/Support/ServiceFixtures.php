@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Core\Time\Clock;
+use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Modules\Payments\Actions\Checkout\StartPayment;
+use App\Modules\Payments\Jobs\IssueMissingPapersJob;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
+use App\Modules\Payments\Jobs\SettleSaleDebtsJob;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\StartedPayment;
+use App\Modules\Services\Models\Partner;
+use App\Modules\Services\Models\PartnerService;
+use App\Modules\Services\Models\PartnerUser;
+use App\Modules\Services\Models\ServiceOrder;
+use App\Modules\Services\Models\ServiceOrderItem;
+use App\Modules\Services\Support\OrderPurpose;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+
+/** Orders at partner labs and pharmacies for the tests of WP-22. The clock and the practice bank are those of PayFixtures. */
+final class ServiceFixtures
+{
+    public static function boot(): TestClock
+    {
+        $clock = PayFixtures::boot();
+        // Each test says itself when a debt is settled. This fake takes the place of the one of PayFixtures, so it names its jobs too.
+        Queue::fake([SettleSaleDebtsJob::class, SettleBookingDebtsJob::class, IssueMissingPapersJob::class]);
+
+        return $clock;
+    }
+
+    /** @param array<string, mixed> $values */
+    public static function lab(array $values = []): Partner
+    {
+        return Partner::factory()->create($values);
+    }
+
+    /** An order with one line and a fixed price that waits for its payment for half an hour. */
+    public static function unpaid(User $user, string $personId, int $taka = 1000, ?Partner $lab = null): ServiceOrder
+    {
+        $lab ??= self::lab();
+        $order = ServiceOrder::factory()->create(['person_id' => $personId, 'ordered_by' => $user->id, 'partner_id' => $lab->id, 'total_taka' => $taka]);
+        $test = PartnerService::factory()->create(['partner_id' => $lab->id, 'price_taka' => $taka]);
+        ServiceOrderItem::factory()->create(['order_id' => $order->id, 'partner_service_id' => $test->id, 'unit_price_taka' => $taka]);
+        $order->update(['priced_at' => self::now(), 'pay_by' => self::now()->addMinutes(30)]);
+
+        return $order->refresh();
+    }
+
+    /** A tap on "pay". */
+    public static function start(User $user, string $orderId, int $shown, bool $useWallet = false): StartedPayment
+    {
+        app()->forgetScopedInstances();
+        $started = app(StartPayment::class)->handle($user, OrderPurpose::TYPE, $orderId, $useWallet, $shown);
+        PayFixtures::commitChecks();
+
+        return $started;
+    }
+
+    /** Started, paid at the bank and settled. */
+    public static function paid(User $user, string $orderId, int $shown, bool $useWallet = false): Payment
+    {
+        $started = self::start($user, $orderId, $shown, $useWallet);
+        PayFixtures::press((string) $started->paymentId);
+        $payment = PayFixtures::check((string) $started->paymentId);
+        PayFixtures::commitChecks();
+
+        return $payment;
+    }
+
+    /** A login that works for this partner: the kind, the role with its scope and the row that PartnerSide reads. */
+    public static function partnerLogin(Partner $partner): User
+    {
+        $user = OfficeFixtures::office(['PU'], 'Lab Desk');
+        // The factory writes the scoped role; the one without a scope would open nothing and say nothing.
+        DB::table('user_roles')->where('user_id', $user->id)->delete();
+        PartnerUser::factory()->create(['partner_id' => $partner->id, 'user_id' => $user->id]);
+
+        return $user->refresh();
+    }
+
+    /** An order that is paid and stands on the page of the lab. */
+    public static function sent(User $user, string $personId, Partner $lab, int $taka = 1000): ServiceOrder
+    {
+        $order = self::unpaid($user, $personId, $taka, $lab);
+        self::paid($user, $order->id, $taka);
+
+        return $order->refresh();
+    }
+
+    public static function now(): CarbonImmutable
+    {
+        return app(Clock::class)->now();
+    }
+}

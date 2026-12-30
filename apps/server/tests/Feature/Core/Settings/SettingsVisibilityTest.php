@@ -44,7 +44,7 @@ const VISIBILITY_CE_KEYS = ['coverage.outside_text'];
 
 /** spec/08 section 0 money settings (step_up_class money): FIN reads them (spec/05 M11 "FIN (read money keys)"). */
 const VISIBILITY_MONEY_KEYS = [
-    'payments.money_model', 'payments.platform_fee_bp', 'doctor_chat.fee_taka', 'money.two_person_threshold_taka',
+    'payments.money_model', 'payments.platform_fee_bp', 'services.commission_bp', 'services.free_cancel_until', 'doctor_chat.fee_taka', 'money.two_person_threshold_taka',
     'payments.sslcommerz_ipn_ips', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
     'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
     'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.queue_leave_bp', 'refunds.queue_leave_after_doctor_bp', 'refunds.destination',
@@ -121,8 +121,8 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
 
     expect(VISIBILITY_ML_KEYS)->toHaveCount(33)
         ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(33)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(62)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(62)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(64)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(64)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
         ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')

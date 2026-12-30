@@ -21,6 +21,7 @@ const AREAS = [
     'patient_money',
     'patient_call',
     'patient_now',
+    'patient_orders',
     'console',
     'console_call',
     'admin',
@@ -58,6 +59,7 @@ const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient_money: 'patient_web',
     patient_call: 'patient_web',
     patient_now: 'patient_web',
+    patient_orders: 'patient_web',
     console: 'console',
     console_call: 'console',
     admin: 'admin',
@@ -208,6 +210,8 @@ describe('the area of a page', () => {
         ['console/calls/call', 'console_call'],
         ['patient/instant/start', 'patient_now'],
         ['patient/instant/wait', 'patient_now'],
+        ['patient/services/lab', 'patient_orders'],
+        ['patient/orders/show', 'patient_orders'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
@@ -289,6 +293,7 @@ describe('what the reading rests on', () => {
                 'patient_money',
                 'patient_call',
                 'patient_now',
+                'patient_orders',
                 'console',
                 'console_call',
                 'admin',
@@ -556,6 +561,8 @@ describe('words that stay with the staff', () => {
         expect(loadedBy('patient')).not.toContain('payments');
         expect(loadedBy('patient_now')).toContain('queue');
         expect(loadedBy('patient')).not.toContain('queue');
+        expect(loadedBy('patient_orders')).toContain('services');
+        expect(loadedBy('patient')).not.toContain('services');
     });
 
     it('the pages of a call have words of their own, and no other page carries them', () => {
@@ -572,6 +579,7 @@ describe('words that stay with the staff', () => {
         'patient_money',
         'patient_call',
         'patient_now',
+        'patient_orders',
     ] as const)('%s: no word of the staff', (area) => {
         expect(
             loadedBy(area).filter((name) =>
