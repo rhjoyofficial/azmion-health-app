@@ -94,14 +94,19 @@ final class MayWatch
             ? new WatchPass('DOC', 'consult_doctor', CopyKind::Full, AccessBasis::Consult) : null;
     }
 
+    /** The copy that this case opens for this login once a reason is given; null: none. For the page that shows the button. */
+    public function copyForCase(User $user, Recording $recording, CaseKind $case, string $caseId): ?CopyKind
+    {
+        $role = $this->roleFor($user, $recording, $case, $caseId);
+
+        return $role === null ? null : self::copyOf($role);
+    }
+
     public function asStaff(User $user, Recording $recording, CaseKind $case, string $caseId, string $reason): ?WatchPass
     {
         $reason = trim($reason);
-        $consult = $this->watchable($user, $recording);
-        $roles = $this->permissions->rolesFor($user);
-        $role = array_find_key(self::STAFF, static fn (array $cases, string $role): bool => in_array($role, $roles, true) && in_array($case, $cases, true));
-        if ($consult === null || $role === null || mb_strlen($reason) < self::REASON_LETTERS || $this->own->isOwn($user, $consult->id)
-            || ! $this->cases->isOpenFor($user, $consult->id, $case, $caseId)) {
+        $role = $this->roleFor($user, $recording, $case, $caseId);
+        if ($role === null || mb_strlen($reason) < self::REASON_LETTERS) {
             return null;
         }
         $purpose = match ($case) {
@@ -111,7 +116,7 @@ final class MayWatch
             CaseKind::Request => 'request_delivery',
         };
 
-        return new WatchPass($role, $purpose, in_array($role, self::WITH_PICTURE, true) ? CopyKind::Full : CopyKind::Sound, AccessBasis::StaffPermission, $reason, $case, $caseId);
+        return new WatchPass($role, $purpose, self::copyOf($role), AccessBasis::StaffPermission, $reason, $case, $caseId);
     }
 
     /** The same question again for a viewing that has begun. */
@@ -130,6 +135,20 @@ final class MayWatch
         $basis = $consult === null ? null : $this->people->basisOf($user, $consult->person_id, Scope::Recordings);
 
         return $consult === null || $basis === PersonBasis::Shared || $this->hidden->hides($user, $consult->person_id, HiddenItemType::Consult->value, $consult->id) ? null : $basis;
+    }
+
+    private function roleFor(User $user, Recording $recording, CaseKind $case, string $caseId): ?string
+    {
+        $consult = $this->watchable($user, $recording);
+        $roles = $this->permissions->rolesFor($user);
+        $role = array_find_key(self::STAFF, static fn (array $cases, string $role): bool => in_array($role, $roles, true) && in_array($case, $cases, true));
+
+        return $consult === null || $role === null || $this->own->isOwn($user, $consult->id) || ! $this->cases->isOpenFor($user, $consult->id, $case, $caseId) ? null : $role;
+    }
+
+    private static function copyOf(string $role): CopyKind
+    {
+        return in_array($role, self::WITH_PICTURE, true) ? CopyKind::Full : CopyKind::Sound;
     }
 
     private function watchable(User $user, Recording $recording): ?Consult

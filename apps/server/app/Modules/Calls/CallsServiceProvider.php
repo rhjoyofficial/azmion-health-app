@@ -14,6 +14,7 @@ use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Calls\Contracts\OwnConsults;
+use App\Modules\Calls\Contracts\RecordingOfComplaint;
 use App\Modules\Calls\Contracts\ServesConsult;
 use App\Modules\Calls\Contracts\WindowIsOver;
 use App\Modules\Calls\DataRights\CallSection;
@@ -22,6 +23,7 @@ use App\Modules\Calls\Events\ConsultCallEnded;
 use App\Modules\Calls\Listeners\SumUpEndedCall;
 use App\Modules\Calls\Support\CallTablePresence;
 use App\Modules\Calls\Support\DoctorOfConsult;
+use App\Modules\Calls\Support\DoorOfComplaint;
 use App\Modules\Calls\Support\DropStillOpen;
 use App\Modules\Calls\Support\InviteStillOpen;
 use App\Modules\Calls\Support\LiveKit\CallServer;
@@ -51,6 +53,7 @@ final class CallsServiceProvider extends ServiceProvider
         $this->app->bind(CallDoor::class, WayToCall::class);
         $this->app->bind(WindowIsOver::class, RecordingsPast::class);
         $this->app->bind(OwnConsults::class, OwnSides::class);
+        $this->app->bind(RecordingOfComplaint::class, DoorOfComplaint::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
         // The same class, so that "reads the person" and "serves the consult" are one rule.
         $this->app->bind(ServesConsult::class, DoctorOfConsult::class);
