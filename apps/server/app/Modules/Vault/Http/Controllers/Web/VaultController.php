@@ -11,19 +11,23 @@ use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\PaperOfPrescription;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Vault\Actions\Alerts\ShowPatientAlert;
 use App\Modules\Vault\Actions\Items\CreateVaultItem;
 use App\Modules\Vault\Actions\Items\DeleteVaultItem;
 use App\Modules\Vault\Actions\Items\ListVaultItems;
 use App\Modules\Vault\Actions\Items\ShowVaultItem;
 use App\Modules\Vault\Actions\Items\UpdateVaultItem;
+use App\Modules\Vault\Actions\Values\ListValues;
 use App\Modules\Vault\Http\Requests\CreateItemRequest;
 use App\Modules\Vault\Http\Requests\UpdateItemRequest;
+use App\Modules\Vault\Http\Resources\ObservationResource;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ItemPages;
 use App\Modules\Vault\Support\LiveShareCount;
 use App\Modules\Vault\Support\OpenedPaper;
 use App\Modules\Vault\Support\OwnSideOfPaper;
 use App\Modules\Vault\Support\SearchWord;
+use App\Modules\Vault\Support\ShownValue;
 use App\Modules\Vault\Support\UploadLimits;
 use App\Modules\Vault\Support\VaultAddress;
 use App\Modules\Vault\Support\VaultListQuery;
@@ -47,12 +51,12 @@ final class VaultController
     private const array READABLE = ['application/pdf', 'image/jpeg', 'image/png'];
 
     /** The vault of the signed-in person; `person:` binds them. */
-    public function home(Request $request, ListVaultItems $list): Response
+    public function home(Request $request, ListVaultItems $list, ShowPatientAlert $alerts): Response
     {
-        return $this->index($request, $list);
+        return $this->index($request, $list, $alerts);
     }
 
-    public function index(Request $request, ListVaultItems $list): Response
+    public function index(Request $request, ListVaultItems $list, ShowPatientAlert $alerts): Response
     {
         $person = BindPerson::person($request);
         $basis = BindPerson::basis($request);
@@ -66,6 +70,7 @@ final class VaultController
             $errors['errors'] = Inertia::always([$problem->field => $problem->words()]);
         }
         VaultPages::logRead($request);
+        $alertId = $alerts->waiting(VaultPages::user($request), $person->id);
 
         return VaultPages::patient('index', [
             'personName' => $person->display_name,
@@ -73,6 +78,9 @@ final class VaultController
             'items' => $items->toArray(),
             'addUrl' => VaultPages::rights($basis)['upload'] ? VaultAddress::of($person->id, 'add') : null,
             'timelineUrl' => VaultAddress::of($person->id, 'timeline'),
+            'valuesUrl' => VaultAddress::of($person->id, 'values'),
+            // Decision 36 (b): the banner, while no doctor has answered a dangerous value.
+            'alertUrl' => $alertId === null ? null : VaultAddress::of($person->id, "alerts/{$alertId}"),
             // The menu leads this reader to their own records; they came from the Family page.
             'familyUrl' => $basis === PersonBasis::Shared ? '/app/family' : null,
             ...(VaultRight::isOwnSide($basis) ? ['own' => ['shareLine' => self::shareLine($person->id), 'sharesUrl' => VaultAddress::of($person->id, 'shares')]] : []),
@@ -80,7 +88,7 @@ final class VaultController
         ]);
     }
 
-    public function show(Request $request, ShowVaultItem $show, ItemPages $pages): Response|RedirectResponse
+    public function show(Request $request, ShowVaultItem $show, ItemPages $pages, ListValues $values): Response|RedirectResponse
     {
         $person = BindPerson::person($request);
         $viewer = VaultPages::user($request);
@@ -103,6 +111,7 @@ final class VaultController
             'pages' => fn (): array => $pages->links($item, self::FILE_ROUTE),
             'linkMinutes' => app(SettingsService::class)->int('files.url_minutes'),
             'mayDownload' => $paper->mayDownload(),
+            'values' => array_map(fn (ShownValue $value): array => ObservationResource::row($value, ['historyUrl' => VaultAddress::of($person->id, "values/{$value->row->code}")]), $values->ofPaper($item)),
             'backUrl' => VaultAddress::of($person->id),
             ...($paper->isOwnSide() ? ['own' => fn (): array => self::own($request, $paper, $show->own($viewer, $item, self::FILE_ROUTE))] : []),
         ]);
@@ -193,6 +202,8 @@ final class VaultController
                 'hideUrl' => $own->hidden === null ? "/app/people/{$item->person_id}/hidden-items" : null,
                 'showAgainUrl' => $own->hidden['unhideUrl'] ?? null,
             ],
+            // The own side types the numbers of the report (decision 4); a picture of a bone has none, and nobody has to.
+            'valuesUrl' => VaultAddress::of($item->person_id, "values?item={$item->id}"),
             'shareUrl' => $own->hidden === null ? VaultAddress::of($item->person_id, "shares/new?item={$item->id}") : null,
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),

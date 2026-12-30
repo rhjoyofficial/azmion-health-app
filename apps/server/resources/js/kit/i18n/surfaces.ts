@@ -41,6 +41,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'rx_my',
         'rx_report',
         'vault_pages',
+        // Measured values and their marks.
+        'vault_values',
     ],
     // The pages about money. In the list above, their words would make every page of a patient heavier.
     patient_money: [
@@ -138,6 +140,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         // The player of a video.
         'site_videos',
         'videos_common',
+        'vault_values',
     ],
     // Staff. The names of settings and permissions come from the server as text.
     admin: [

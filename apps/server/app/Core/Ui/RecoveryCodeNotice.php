@@ -101,6 +101,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'console/consults/own-paper',
         'console/consults/prescription',
         'console/credentials/index',
+        'console/critical-alerts/index',
+        'console/critical-alerts/show',
         'console/duty/index',
         'console/duty/queue',
         'console/fee-offers/index',

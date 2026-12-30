@@ -1,0 +1,4 @@
+{
+    "vault_alerts.form.choose": "Choose the outcome.",
+    "vault_alerts.form.note_long": "The note can have at most {max} characters."
+}

@@ -5,10 +5,17 @@ declare(strict_types=1);
 namespace App\Modules\Vault;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Notify\AskAgain;
+use App\Core\Notify\Circle;
+use App\Core\Notify\Contracts\MayStillHear;
+use App\Core\Notify\Contracts\StillTrue;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\WaitingWork;
 use App\Modules\Accounts\Events\ItemHidden;
+use App\Modules\Vault\Console\EscalateAlertsCommand;
 use App\Modules\Vault\Contracts\ShareableDoctors;
+use App\Modules\Vault\DataRights\OpenAlertBlocker;
 use App\Modules\Vault\DataRights\VaultSection;
 use App\Modules\Vault\Defaults\TableDoctorDirectory;
 use App\Modules\Vault\Listeners\EndSharesOfHiddenItem;
@@ -19,6 +26,9 @@ use App\Modules\Vault\Settings\FoldWithinAcknowledge;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
 use App\Modules\Vault\Settings\ValuesOpenNeedsSms;
+use App\Modules\Vault\Support\AlertReceivers;
+use App\Modules\Vault\Support\AlertsWaiting;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +45,13 @@ final class VaultServiceProvider extends ServiceProvider
         $this->app->tag([ShareCustomMaxCoversPresets::class, UploadTargetReadable::class, FoldWithinAcknowledge::class, ValuesOpenNeedsSms::class], SettingsService::CROSS_CHECKS);
 
         $this->app->tag([VaultSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([OpenAlertBlocker::class], PersonDataRegistry::BLOCKERS);
+        $this->app->tag(AlertsWaiting::class, WaitingWork::TAG);
+
+        $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
+            $ask->circle(Circle::Critical, fn (): MayStillHear => $app->make(AlertReceivers::class));
+            $ask->about('critical_alert', fn (): StillTrue => $app->make(AlertReceivers::class));
+        });
 
         // bindIf: the module that owns the doctors binds its own answer, whichever provider comes first.
         $this->app->bindIf(ShareableDoctors::class, TableDoctorDirectory::class);
@@ -44,11 +61,12 @@ final class VaultServiceProvider extends ServiceProvider
     {
         Gate::policy(VaultItem::class, VaultItemPolicy::class);
         Event::listen(ItemHidden::class, EndSharesOfHiddenItem::class);
+        $this->commands([EscalateAlertsCommand::class]);
 
         if ($this->app->routesAreCached()) {
             return;
         }
-        foreach (['items', 'shares'] as $group) {
+        foreach (['items', 'shares', 'values', 'alerts'] as $group) {
             Route::middleware('web')->group(__DIR__."/routes/web-{$group}.php");
             Route::middleware('api')->prefix('api/v1')->group(__DIR__."/routes/api-{$group}.php");
         }
