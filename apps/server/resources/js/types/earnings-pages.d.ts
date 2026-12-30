@@ -1,7 +1,7 @@
 // The own money of a doctor (plan-WP-13 decisions 37 to 40): sums only. No page of it says which consult waits.
-import type { AuthProblem, SecondStepMethod } from './auth-pages';
-
-type StepUp = { url: string; method: SecondStepMethod; minutes: number };
+import type { CursorMeta } from '@/kit/data/list-query';
+import type { AccountStepUp } from './accounts-pages';
+import type { AuthProblem } from './auth-pages';
 
 export type WithdrawalState =
     | 'requested'
@@ -36,7 +36,7 @@ export type DutyPayRow = {
 };
 
 export type EarningsPageProps = {
-    stepUp: StepUp;
+    stepUp: AccountStepUp;
     problem: AuthProblem | null;
     /** Below zero: a refund took more than there was. */
     readyTaka: number;
@@ -51,7 +51,7 @@ export type EarningsPageProps = {
     hasOpenRequest: boolean;
     withdrawals: {
         data: WithdrawalRow[];
-        meta: Record<string, number | string | boolean | null>;
+        meta: CursorMeta;
     };
     shifts: DutyPayRow[];
     withdrawUrl: string | null;
@@ -61,7 +61,7 @@ export type EarningsPageProps = {
 export type PayoutMethod = 'bank' | 'mfs';
 
 export type PayoutAccountPageProps = {
-    stepUp: StepUp;
+    stepUp: AccountStepUp;
     problem: AuthProblem | null;
     doctorName: string;
     account: {
