@@ -12,6 +12,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
+use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
 use App\Modules\Calls\Support\LiveKit\Recorder;
@@ -76,7 +77,7 @@ final class KeepRecording
         [$start, $stop] = DB::transaction(fn (): array => $this->decide($session, $view, $jobs, $hasRoom), 3);
         $this->stop([...$stop, ...$this->nobodyAsked($jobs)]);
         $this->start($session, $start);
-        if ($session->gate_opened_at === null && $isWished) {
+        if ($isWished && ($session->gate_opened_at === null || ConsentTalk::runs($session))) {
             $this->waitForSound($session, $view);
         }
 

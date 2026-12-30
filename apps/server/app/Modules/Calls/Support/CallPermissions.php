@@ -18,6 +18,9 @@ final class CallPermissions
 
     public const string CHECKLIST = 'calls.checklist.fill';
 
+    /** The yes of a patient by voice (decision 24). */
+    public const string SPOKEN_CONSENT = 'calls.spoken_consent.record';
+
     /** The numbers and states of calls, for the office. */
     public const string QUALITY = 'calls.quality.read';
 }

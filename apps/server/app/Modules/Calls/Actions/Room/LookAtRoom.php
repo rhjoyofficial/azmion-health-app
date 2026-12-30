@@ -17,6 +17,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\Breaks;
 use App\Modules\Calls\Support\CallClock;
+use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
@@ -185,6 +186,12 @@ final class LookAtRoom
         $now = $this->recording->handle($session->refresh(), $consult->refresh(), $view);
         $this->pieces->seal($session->id);
         if ($this->gate->handle($consult->id, $this->why->now($session->refresh(), $consult, $now))) {
+            return;
+        }
+        if (ConsentTalk::runs($session) && $session->consent_until?->lessThanOrEqualTo($this->clock->now()) === true) {
+            // Nobody has confirmed in time: that is a no (row 5).
+            $this->end->bySystem($consult->id, EndReason::ConsentRefused, $session->id);
+
             return;
         }
         $started = $session->gate_opened_at ?? $session->created_at;

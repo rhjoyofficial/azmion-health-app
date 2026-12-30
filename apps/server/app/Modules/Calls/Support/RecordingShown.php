@@ -26,7 +26,7 @@ final class RecordingShown
             $consult->recording_mode === RecordingWish::OFF && $open->consent_agreed_at === null => 'off',
             $open->recorder_asked_at === null => null,
             RecordingTrack::query()->where('call_session_id', $open->id)->where('kind', 'audio')->where('status', PieceStatus::Active->value)->exists() => 'runs',
-            $open->gate_opened_at === null => 'waits',
+            $open->gate_opened_at === null || ConsentTalk::runs($open) => 'waits',
             $consult->recording_mode === RecordingWish::OFF => 'off',
             $open->recorder_waived_at !== null && ! RecordingTrack::query()->where('call_session_id', $open->id)->whereNotNull('started_at')->exists() => 'without',
             default => 'again',

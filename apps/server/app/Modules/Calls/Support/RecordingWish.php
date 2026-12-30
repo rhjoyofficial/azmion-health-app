@@ -31,15 +31,18 @@ final class RecordingWish
         if (! $this->hasRecorder() || $session->started_at === null || $session->ended_at !== null || ! in_array($consult->status, ConsultStatus::OPEN, true)) {
             return [];
         }
-        if ($session->consent_agreed_at !== null && $session->consent_confirmed_at === null) {
-            // The yes by voice is always recorded, also when the talk after it is not: it is the proof.
-            return self::ofMode($consult->recording_mode === self::OFF ? 'audio_only' : $consult->recording_mode);
+        if ($this->consent->passIsOffered($consult->booking_id)) {
+            return [];
         }
-        if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id) || $this->consent->passIsOffered($consult->booking_id)) {
+        if ($this->consent->holds($consult->booking_id, $consult->consent_record_id)) {
+            return self::ofMode($consult->recording_mode);
+        }
+        if ($session->consent_agreed_at === null) {
             return [];
         }
 
-        return self::ofMode($consult->recording_mode);
+        // The yes by voice is always recorded, also when the talk after it is not: it is the proof.
+        return self::ofMode($consult->recording_mode === self::OFF ? 'audio_only' : $consult->recording_mode);
     }
 
     /** @return list<'audio'|'video'> */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Http\Controllers;
 
+use App\Modules\Calls\Actions\Consent\TakeConsentBack;
 use App\Modules\Calls\Actions\Room\AnswerRing;
 use App\Modules\Calls\Actions\Room\AskToken;
 use App\Modules\Calls\Actions\Room\Leave;
@@ -66,6 +67,15 @@ final class RoomController
         $leave->handle($call->user, $call->consult->id);
 
         return $this->nothing();
+    }
+
+    /** "I take my consent back" while the call runs (decision 24): the patient's side, or the doctor who heard it. */
+    public function takeConsentBack(Request $request, TakeConsentBack $take, CallState $state): JsonResponse
+    {
+        $call = CallRequest::of($request);
+        $take->handle($call->user, $call->consult->id);
+
+        return $this->stateOf($call, $state);
     }
 
     public function answerRing(Request $request, AnswerRing $answer): Response

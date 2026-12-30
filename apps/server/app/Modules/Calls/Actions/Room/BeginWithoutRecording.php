@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Enums\PieceStatus;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
@@ -15,6 +16,7 @@ use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\CallNotices;
 use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\MayEnter;
 use App\Modules\Calls\Support\PracticeLock;
@@ -34,6 +36,7 @@ final class BeginWithoutRecording
         private readonly MayEnter $mayEnter,
         private readonly ConsultRows $rows,
         private readonly RecordingWish $wish,
+        private readonly ConsentHolds $consent,
         private readonly StorageRoom $room,
         private readonly LookAtRoom $look,
         private readonly CallNotices $notices,
@@ -55,7 +58,7 @@ final class BeginWithoutRecording
             if ($session === null || $session->started_at === null) {
                 throw new CallProblem('not_started');
             }
-            if ($session->gate_opened_at === null && $session->recorder_waived_at === null) {
+            if (($session->gate_opened_at === null || ConsentTalk::runs($session)) && $session->recorder_waived_at === null) {
                 if (! $this->mayBegin($session, $consult, $hasRoom)) {
                     // Still trying: a few seconds more and the button is there.
                     throw new CallProblem('recorder_not_ready');
@@ -73,9 +76,9 @@ final class BeginWithoutRecording
     /** May the doctor begin without a recording now? Asked by the page too. */
     public function mayBegin(CallSession $session, Consult $consult, bool $hasRoom): bool
     {
-        return $session->gate_opened_at === null && $session->recorder_asked_at !== null && $this->wish->kinds($consult, $session) !== []
+        return ($session->gate_opened_at === null || ConsentTalk::runs($session)) && $session->recorder_asked_at !== null && $this->wish->kinds($consult, $session) !== []
             // By voice nobody agreed to anything that is not on the recording (decision 24).
-            && $session->consent_until === null
+            && $this->consent->holds($consult->booking_id, $consult->consent_record_id)
             && (! $hasRoom || $session->recorder_asked_at->diffInSeconds($this->clock->now()) >= $this->settings->int('recordings.wait_seconds'));
     }
 
