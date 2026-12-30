@@ -18,6 +18,7 @@ use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\WalletAdjustment;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\Postings;
+use App\Modules\Payments\Support\WalletBalance;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -48,11 +49,11 @@ beforeEach(function (): void {
     $this->rows = fn (): array => array_filter(array_map(fn (string $table): int => DB::table($table)->count(), array_combine(MSAMPLE_TABLES, MSAMPLE_TABLES)));
 });
 
-const MSAMPLE_TABLES = ['checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'patient_dues', 'invoices', 'money_approvals', 'money_differences', 'doctor_earnings'];
+const MSAMPLE_TABLES = ['checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'patient_dues', 'invoices', 'money_approvals', 'money_differences', 'doctor_earnings', 'wallet_adjustments', 'wallet_payouts'];
 
 afterEach(fn () => ReviewPages::sweep());
 
-it('gives the pages what somebody wants to try: paid, given back, held, a wrong sum, one that came twice, and a request', function (): void {
+it('gives the pages what somebody wants to try: paid, given back, held, a wrong sum, one that came twice, a request, and a wallet', function (): void {
     ($this->run)(SampleAction::Seed);
     $of = fn (string $code): array => Payment::query()->whereHas('checkout', fn ($basket) => $basket->where('payer_user_id', ($this->login)($code)->id))->orderBy('status')->pluck('status')->all();
 
@@ -63,6 +64,10 @@ it('gives the pages what somebody wants to try: paid, given back, held, a wrong 
         ->and(Refund::query()->count())->toBeGreaterThanOrEqual(3)
         ->and(DB::table('refund_requests')->where('status', 'open')->count())->toBe(1)
         ->and(DB::table('money_differences')->where('kind', 'amount')->where('status', 'open')->count())->toBe(1)
+        // The patient has something in the wallet and wants a part of it on an account.
+        ->and(DB::table('wallet_payouts')->where('user_id', ($this->login)('PAT')->id)->get(['payment_id', 'status', 'amount_taka'])->map(fn (object $row): array => (array) $row)->all())
+        ->toBe([['payment_id' => null, 'status' => 'requested', 'amount_taka' => 200]])
+        ->and(app(WalletBalance::class)->free(($this->login)('PAT')->id))->toBeGreaterThanOrEqual(100)
         // Every paid consult has a basket behind it, and the books agree with themselves.
         ->and(DB::table('bookings as b')->join('persons as p', 'p.id', '=', 'b.person_id')->where('b.status', 'confirmed')->whereNotNull('b.checkout_id')->count())->toBeGreaterThanOrEqual(4)
         ->and(app(BalanceAudit::class)->differences())->toBe([])->and(Sums::found())->toBe(Sums::nothing());
@@ -116,9 +121,11 @@ it('takes wallet money out, a wallet corrected by hand and a hold on a sample do
         DB::table('payout_holds')->insert(['doctor_id' => $doctorId, 'reason' => 'recovery_paired', 'opened_at' => $this->clock->now()]);
     };
     $real = User::factory()->create(['is_sample' => false]);
-    $made($real->id, Doctor::factory()->create()->id);
+    // The doctor of the factory is a sample one.
+    $made($real->id, Doctor::factory()->create(['user_id' => User::factory()->kind('doctor')->create(['is_sample' => false])->id])->id);
     $kept = ($this->balances)();
-    $made(($this->login)('PAT')->id, (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id'));
+    // The caregiver: the patient has a wallet of the samples already.
+    $made(($this->login)('CG')->id, (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id'));
 
     ($this->run)(SampleAction::Reset);
     expect(DB::table('wallet_payouts')->pluck('user_id')->all())->toBe([$real->id])->and(DB::table('wallet_adjustments')->pluck('user_id')->all())->toBe([$real->id])

@@ -233,5 +233,6 @@
     "accounts_export.value.money_wallet_out.failed": "did not arrive, it is in the wallet again",
     "accounts_export.value.money_wallet_out.returned": "sent back to us, it is in the wallet again",
     "accounts_export.value.money_wallet_out_to.card": "to the card or bKash it came from",
-    "accounts_export.value.money_wallet_out_to.account": "to the account"
+    "accounts_export.value.money_wallet_out_to.account": "to the account",
+    "accounts_export.section.payments_money": "Payments and wallet"
 }

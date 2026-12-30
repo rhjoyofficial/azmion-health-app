@@ -15,8 +15,9 @@ use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
+use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\FeeLookup;
-use App\Modules\Payments\Contracts\PassDeals;
+use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\DataRights\MoneyUnderWayBlocker;
@@ -38,11 +39,12 @@ use App\Modules\Payments\Support\AskForPayerDoor;
 use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
+use App\Modules\Payments\Support\FeeDifferencePurpose;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyBeingChecked;
-use App\Modules\Payments\Support\NoPasses;
 use App\Modules\Payments\Support\OwnBookingMoney;
+use App\Modules\Payments\Support\PassMoneyDesk;
 use App\Modules\Payments\Support\SettingSecondPerson;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -68,9 +70,9 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
-        // WP-19 binds the real one.
-        $this->app->bindIf(PassDeals::class, NoPasses::class);
         $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
+        $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);
+        $this->app->bind(PassMoney::class, PassMoneyDesk::class);
         // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).
         $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('checkout', fn (): StillTrue => new BasketStillSays));
         $this->app->tag([WalletMoneyBlocker::class, OpenDueBlocker::class, MoneyUnderWayBlocker::class], PersonDataRegistry::BLOCKERS);
@@ -93,6 +95,7 @@ final class PaymentsServiceProvider extends ServiceProvider
             return;
         }
         Route::middleware('web')->group(__DIR__.'/routes/web-pay.php');
+        Route::middleware('web')->group(__DIR__.'/routes/web-wallet.php');
         Route::middleware('web')->group(__DIR__.'/routes/admin-money.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         // Outside of `web`: no session and no form token.

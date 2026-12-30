@@ -1507,6 +1507,198 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /me/wallet:
+        get:
+            operationId: showMyWallet
+            summary: 'What is in my wallet, and the money I asked to take out.'
+            description: 'held_taka is set aside for a payment that runs, and not in free_taka. dues_taka is still to pay (GET /me/dues). Taking money out asks for the PIN and is done on the website.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The wallet of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/MyWallet',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/wallet/entries:
+        get:
+            operationId: listMyWalletEntries
+            summary: 'What went into my wallet and out of it, the newest first.'
+            description: 'taka is below zero when it left the wallet.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/WalletMove',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/dues:
+        get:
+            operationId: listMyDues
+            summary: 'What I still owe, the newest first.'
+            description: 'The difference after a consult went to a doctor with a higher fee. It is paid here, or together with the next booking.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/OpenDue',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/dues/{due}/pay:
+        post:
+            operationId: payDue
+            summary: 'Pay an open amount alone.'
+            description: 'The same answer and the same problems as POST /bookings/{booking}/pay. Whoever owes it may pay it, and whoever holds the scope payments for the person.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: due,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [use_wallet, total]
+                            properties:
+                                use_wallet: { type: boolean }
+                                total:
+                                    {
+                                        type: integer,
+                                        minimum: 0,
+                                        maximum: 10000000,
+                                    }
+                                instead: { type: boolean }
+            responses:
+                '201':
+                    description: The payment has started, or nothing was left to pay.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required:
+                                                [
+                                                    checkout_id,
+                                                    payment_id,
+                                                    is_paid,
+                                                    address,
+                                                ],
+                                            properties:
+                                                {
+                                                    checkout_id:
+                                                        {
+                                                            type: string,
+                                                            format: uuid,
+                                                        },
+                                                    payment_id:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                            format: uuid,
+                                                        },
+                                                    is_paid: { type: boolean },
+                                                    address:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                        },
+                                                },
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
     /me/payments/{checkout}/stop:
         post:
             operationId: stopPayment
@@ -6905,6 +7097,85 @@ components:
                             ],
                     }
                 checkout_id: { type: string, format: uuid }
+        MyWallet:
+            type: object
+            additionalProperties: false
+            required: [free_taka, held_taka, dues_taka, payouts]
+            properties:
+                free_taka: { type: integer, minimum: 0 }
+                held_taka: { type: integer, minimum: 0 }
+                dues_taka: { type: integer, minimum: 0 }
+                payouts:
+                    type: array
+                    items: { $ref: '#/components/schemas/WalletPayout' }
+        WalletPayout:
+            type: object
+            additionalProperties: false
+            required: [id, state, taka, last_four, at, paid_after]
+            properties:
+                id: { type: string, format: uuid }
+                state:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                approved,
+                                initiated,
+                                paid,
+                                failed,
+                                refused,
+                                returned,
+                            ],
+                    }
+                taka: { type: integer, minimum: 1 }
+                last_four:
+                    {
+                        type: [string, 'null'],
+                        description: 'The end of the bank account; null = back to the card or bKash number it came from.',
+                    }
+                at: { type: string, format: date-time }
+                paid_after: { type: [string, 'null'], format: date-time }
+        WalletMove:
+            type: object
+            additionalProperties: false
+            required: [id, what, taka, at]
+            properties:
+                id: { type: string, format: uuid }
+                what:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                set_aside,
+                                came_back,
+                                paid,
+                                due_paid,
+                                difference_paid,
+                                difference_back,
+                                refund,
+                                gift,
+                                corrected,
+                                sent_out,
+                                out_came_back,
+                                other,
+                            ],
+                    }
+                taka: { type: integer }
+                at: { type: string, format: date-time }
+        OpenDue:
+            type: object
+            additionalProperties: false
+            required: [id, taka, at, is_at_bank]
+            properties:
+                id: { type: string, format: uuid }
+                taka: { type: integer, minimum: 1 }
+                at: { type: string, format: date-time }
+                is_at_bank:
+                    {
+                        type: boolean,
+                        description: 'A payment for it is running right now.',
+                    }
         MyPayment:
             type: object
             additionalProperties: false

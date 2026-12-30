@@ -10,6 +10,7 @@ use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\FeeDifferencePurpose;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +47,8 @@ final class MoneyUnderWayBlocker implements ErasureBlocker
     private function paidBookings(Builder $baskets): array
     {
         $ids = DB::table('checkouts')->whereIn('id', $baskets)->where('purpose_type', 'booking')->whereIn('status', CheckoutStatus::BOUGHT)->pluck('purpose_id')
+            ->merge(DB::table('checkouts')->join('booking_interventions', 'booking_interventions.id', '=', 'checkouts.purpose_id')->whereIn('checkouts.id', $baskets)
+                ->where('checkouts.purpose_type', FeeDifferencePurpose::TYPE)->whereIn('checkouts.status', CheckoutStatus::BOUGHT)->pluck('booking_interventions.booking_id'))
             ->merge(DB::table('patient_dues')->whereIn('paid_checkout_id', $baskets)->where('status', 'paid')->pluck('booking_id'));
 
         return array_values($ids->filter()->map(strval(...))->unique()->all());

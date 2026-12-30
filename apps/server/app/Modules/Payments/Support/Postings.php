@@ -95,7 +95,7 @@ final class Postings
     /**
      * P6, P6b, P6c, P6d, P8: it is decided that money goes back for a consult.
      *
-     * @param  'booking'|'refund_by_hand'  $sourceType  the debt of a booking, or the id made with a request by hand
+     * @param  'booking'|'refund_by_hand'|'booking_intervention'  $sourceType  the debt of a booking, the id made with a request by hand, or a pass to a cheaper doctor
      * @param  int  $doctorTaka  what is taken from the doctor (RefundParts)
      * @param  int  $leftToUsTaka  what this booking still leaves to us, read under the locks of this transaction
      * @return string|null null: nothing moves
@@ -233,6 +233,12 @@ final class Postings
     public function goodwill(string $sourceId, string $userId, int $taka, ?string $by = null): string
     {
         return $this->move(EntryKind::WalletAdjusted, 'wallet_adjustment', $sourceId, [self::GOODWILL, null], [self::WALLET, $userId], $taka, $by);
+    }
+
+    /** P19 the other way: what was put into a wallet by mistake goes out of it again. */
+    public function walletCorrected(string $sourceId, string $userId, int $taka, ?string $by = null): string
+    {
+        return $this->move(EntryKind::WalletAdjusted, 'wallet_adjustment', $sourceId, [self::WALLET, $userId], [self::GOODWILL, null], $taka, $by);
     }
 
     /**

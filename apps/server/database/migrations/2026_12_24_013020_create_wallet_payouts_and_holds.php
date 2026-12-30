@@ -72,7 +72,8 @@ return new class extends Migration
                     AND (status IN ('paid','failed','refused')) = (ended_at IS NOT NULL)),
                 CONSTRAINT wallet_payouts_sent_check CHECK (coalesce(char_length(gateway_refund_no), 0) <= 30
                     AND (gateway_refund_no IS NULL) = (sent_at IS NULL) AND (status <> 'initiated' OR gateway_refund_no IS NOT NULL)
-                    AND (next_check_at IS NULL OR status = 'initiated')),
+                    -- Also after two people said that it did not arrive: the bank is asked for some days more.
+                    AND (next_check_at IS NULL OR status IN ('initiated','failed'))),
                 CONSTRAINT wallet_payouts_paid_check CHECK (payment_id IS NOT NULL OR status <> 'paid'
                     OR (coalesce(char_length(btrim(reference)), 0) >= 3 AND ended_at >= pay_after)),
                 CONSTRAINT wallet_payouts_returned_check CHECK ((returned_at IS NULL) = (return_entry_id IS NULL)
@@ -265,6 +266,10 @@ return new class extends Migration
             CREATE OR REPLACE FUNCTION payout_holds_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
+                IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
+                   AND EXISTS (SELECT 1 FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = OLD.doctor_id AND u.is_sample) THEN
+                    RETURN OLD;
+                END IF;
                 IF TG_OP IN ('DELETE','TRUNCATE') THEN
                     RAISE EXCEPTION 'payout_holds: a hold is never removed, it is lifted' USING ERRCODE = 'restrict_violation';
                 END IF;
