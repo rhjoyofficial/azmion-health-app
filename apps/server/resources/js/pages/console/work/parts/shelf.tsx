@@ -1,6 +1,6 @@
 // "Use my templates" and "Save as a template" of the workspace (plan-WP-19 decision 10). What is taken goes into the draft of the page;
 // the server checks every line of it as if it was typed. The list is asked for when it is opened, and lives in this page only.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
@@ -20,6 +20,7 @@ import type {
     WorkTemplateKind,
 } from '@/types/work-pages';
 import { bodyFor, lineOf, marksOf, withTemplate } from './shelf-lines';
+import { useAsked } from './use-asked';
 import { isSameNote } from './use-notes';
 
 export type ShelfUrls = { templates: string; favourites: string };
@@ -34,6 +35,10 @@ const EMPTY: WorkNoteWords = {
     plan: '',
 };
 
+// Two lines taken in the same moment still need two keys.
+let keptLines = 0;
+const nextKey = () => `kept-${Date.now()}-${(keptLines += 1)}`;
+
 /** Above the medicines of a prescription. */
 export function PrescriptionShelf({
     input,
@@ -42,8 +47,6 @@ export function PrescriptionShelf({
     urls,
 }: Tools & { urls: ShelfUrls }) {
     const { t } = useI18n();
-    const count = useRef(0);
-    const nextKey = () => `kept-${Date.now()}-${(count.current += 1)}`;
     const [said, setSaid] = useState<Said | null>(null);
 
     const put = (taken: WorkTakenTemplate) => {
@@ -252,36 +255,23 @@ function Take({
     onTaken: (taken: WorkTakenTemplate) => void;
 }) {
     const { t } = useI18n();
-    const [shelf, setShelf] = useState<WorkShelf | null>(null);
-    const [hasFailed, setFailed] = useState(false);
+    const {
+        answer: shelf,
+        hasFailed,
+        isBusy,
+        again,
+    } = useAsked<WorkShelf>(`${urls.templates}/mine`);
     const [taking, setTaking] = useState<string | null>(null);
     const [isRefused, setRefused] = useState(false);
     const isGone = useRef(false);
 
-    const load = useCallback(async () => {
-        const answer = await requestJson<WorkShelf>(`${urls.templates}/mine`, {
-            method: 'GET',
-        });
-
-        if (isGone.current) {
-            return;
-        }
-
-        if (answer.ok) {
-            setShelf(answer.data);
-        } else {
-            setFailed(true);
-        }
-    }, [urls.templates]);
-
     useEffect(() => {
         isGone.current = false;
-        void load();
 
         return () => {
             isGone.current = true;
         };
-    }, [load]);
+    }, []);
 
     const take = async ({ id }: WorkTemplate) => {
         setRefused(false);
@@ -305,14 +295,11 @@ function Take({
     };
 
     if (shelf === null) {
-        return hasFailed ? (
+        return hasFailed && !isBusy ? (
             <StateBlock
                 kind="error"
                 title={t('work_shelf.failed')}
-                onRetry={() => {
-                    setFailed(false);
-                    void load();
-                }}
+                onRetry={again}
             />
         ) : (
             <StateBlock kind="loading" title={t('work_shelf.loading')} />

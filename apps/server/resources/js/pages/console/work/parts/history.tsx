@@ -1,6 +1,6 @@
 // The part "patient" of the workspace (plan-WP-19 decisions 6 to 8): fetched when the page opens, because the server writes every opening
 // into the access log. HEALTH DATA: it lives in the memory of this page only. A paper opens in a sheet beside the call, never in a tab.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
@@ -20,46 +20,24 @@ import type {
 import { NoteWords } from './notes';
 import { OpenedSheet } from './opened-sheet';
 import type { Opened } from './opened-sheet';
+import { useAsked } from './use-asked';
 
 export function HistoryPart({ url }: { url: string }) {
     const { t } = useI18n();
-    const [history, setHistory] = useState<WorkHistory | null>(null);
-    const [hasFailed, setFailed] = useState(false);
+    const {
+        answer: history,
+        hasFailed,
+        isBusy,
+        again,
+    } = useAsked<WorkHistory>(url);
     const [opened, setOpened] = useState<Opened | null>(null);
-    const isGone = useRef(false);
-
-    const load = useCallback(async () => {
-        const answer = await requestJson<WorkHistory>(url, { method: 'GET' });
-
-        if (isGone.current) {
-            return;
-        }
-
-        if (answer.ok) {
-            setHistory(answer.data);
-        } else {
-            setFailed(true);
-        }
-    }, [url]);
-
-    useEffect(() => {
-        isGone.current = false;
-        void load();
-
-        return () => {
-            isGone.current = true;
-        };
-    }, [load]);
 
     if (history === null) {
-        return hasFailed ? (
+        return hasFailed && !isBusy ? (
             <StateBlock
                 kind="error"
                 title={t('work_page.patient.failed')}
-                onRetry={() => {
-                    setFailed(false);
-                    void load();
-                }}
+                onRetry={again}
             />
         ) : (
             <StateBlock kind="loading" title={t('work_page.patient.loading')} />

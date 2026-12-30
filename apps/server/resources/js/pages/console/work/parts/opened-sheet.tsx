@@ -1,7 +1,6 @@
 // One opened paper beside the call: the server writes the opening down and gives links that live a few minutes. A page whose link ran
 // out asks for the paper again.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { requestJson } from '@/kit/admin/request-json';
+import { useRef } from 'react';
 import { Sheet } from '@/kit/feedback/sheet';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -11,6 +10,7 @@ import type {
     WorkOpenedPaper,
     WorkOpenedPrescription,
 } from '@/types/work-pages';
+import { useAsked } from './use-asked';
 
 export type Opened = {
     is: 'prescription' | 'paper';
@@ -41,47 +41,13 @@ export function OpenedSheet({
 
 function Paper({ opened }: { opened: Opened }) {
     const { t } = useI18n();
-    const [paper, setPaper] = useState<
-        WorkOpenedPaper | WorkOpenedPrescription | null
-    >(null);
-    const [hasFailed, setFailed] = useState(false);
-    const [isBusy, setBusy] = useState(true);
+    const {
+        answer: paper,
+        hasFailed,
+        isBusy,
+        again,
+    } = useAsked<WorkOpenedPaper | WorkOpenedPrescription>(opened.url);
     const frames = useRef(new Map<number, HTMLElement>());
-    const isGone = useRef(false);
-
-    const load = useCallback(async () => {
-        const answer = await requestJson<
-            WorkOpenedPaper | WorkOpenedPrescription
-        >(opened.url, { method: 'GET' });
-
-        if (isGone.current) {
-            return;
-        }
-
-        setBusy(false);
-        setFailed(!answer.ok);
-
-        if (answer.ok) {
-            setPaper(answer.data);
-        } else if (answer.status === 404 || answer.status === 403) {
-            // It is hidden or gone now: nothing of it stays.
-            setPaper(null);
-        }
-    }, [opened.url]);
-
-    useEffect(() => {
-        isGone.current = false;
-        void load();
-
-        return () => {
-            isGone.current = true;
-        };
-    }, [load]);
-
-    const again = () => {
-        setBusy(true);
-        void load();
-    };
 
     if (paper === null) {
         return hasFailed ? (
