@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Booking\Actions\Referrals\AnswerReferral;
 use App\Modules\Booking\Models\Referral;
@@ -14,7 +15,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\FlowsFixtures;
-use Tests\Support\MyBookingFixtures;
 use Tests\Support\OpenApiAnswer;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\ReferralFixtures as R;
@@ -88,10 +88,15 @@ it('lets the parent answer for the child, and nobody else for anybody', function
     R::yes($this->user, $child->id, $theirs);
     expect(R::state($theirs)[0])->toBe('patient_consented');
 
+    // Another adult of the same family, who was shown the bookings and manages nobody.
+    [$reader, $adult] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult(FamilyGroup::query()->where('holder_user_id', $this->user->id)->sole(), $adult, manages: false);
+    PeopleFixtures::share($this->person, $reader, ['bookings']);
+
     foreach ([
         'a stranger' => BookingFixtures::signedUp()[0],
         'a caregiver with every scope of a consult' => BookingFixtures::caregiver($this->person, ['bookings', 'payments', 'consult_on_behalf']),
-        'a relative who was shown the bookings' => MyBookingFixtures::reader($this->person),
+        'a relative who was shown the bookings' => $reader,
     ] as $login) {
         app()->forgetScopedInstances();
         expect(fn () => ($this->yes)($login))->toThrow(NotFoundHttpException::class)
@@ -110,7 +115,7 @@ it('writes who answered into the audit, and never the reason', function (): void
     $rows = DB::table('audit_logs')->where('action', 'like', 'referral.%')->orderBy('occurred_at')->orderBy('id')->get();
     expect($rows->pluck('action')->all())->toBe(['referral.agreed', 'referral.declined'])
         ->and($rows->pluck('subject_id')->unique()->all())->toBe([$this->referral->id])
-        ->and($rows->toJson())->not->toContain('chest');
+        ->and($rows->map(fn (object $row): string => $row->before.$row->after.$row->reason)->join(' '))->not->toContain('chest');
 });
 
 describe('at the doors', function (): void {

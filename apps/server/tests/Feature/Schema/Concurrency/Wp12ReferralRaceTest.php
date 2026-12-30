@@ -59,7 +59,7 @@ afterEach(function (): void {
 });
 
 it('writes one consent for two clicks on "yes"', function (string $level): void {
-    $second = $this->pair->race($level, $this->yes, $this->yes);
+    $second = $this->pair->raceThenAgain($level, $this->yes, $this->yes);
 
     expect([$second['waited'], $second['error'], $second['value']])->toBe([true, null, 'patient_consented'])
         ->and(($this->left)())->toBe(['patient_consented', ['given']]);
@@ -70,15 +70,14 @@ it('ends once when the yes comes as its days run out', function (string $level, 
         app()->forgetScopedInstances();
         // The job looks one moment after the last day; the yes was sent one moment before it.
         TestClock::install('2027-03-01 06:00:00');
-        $gone = app(ExpireReferrals::class)->handle();
 
-        return "{$gone} closed";
+        return app(ExpireReferrals::class)->one($this->referral->id) ? 'closed' : 'left alone';
     };
-    $second = $this->pair->race($level, $yesFirst ? $this->yes : $expire, $yesFirst ? $expire : $this->yes);
+    $second = $this->pair->raceThenAgain($level, $yesFirst ? $this->yes : $expire, $yesFirst ? $expire : $this->yes);
 
     expect($second['waited'])->toBeTrue()
         ->and(($this->left)())->toBe($yesFirst ? ['expired', ['given']] : ['expired', []])
-        ->and($second[$yesFirst ? 'value' : 'error'])->toBe($yesFirst ? '1 closed' : 'referral_closed');
+        ->and($second[$yesFirst ? 'value' : 'error'])->toBe($yesFirst ? 'closed' : 'referral_closed');
 })->with(RacePair::LEVELS)->with(['the yes first' => true, 'the end first' => false]);
 
 it('makes one referral of two clicks of the doctor', function (string $level): void {
@@ -87,7 +86,7 @@ it('makes one referral of two clicks of the doctor', function (string $level): v
 
         return app(ProposeReferral::class)->handle($this->login, new ReferralWish($this->consult, 'referral', $this->to, null, R::REASON))->status;
     };
-    $second = $this->pair->race($level, $ask, $ask);
+    $second = $this->pair->raceThenAgain($level, $ask, $ask);
 
     expect([$second['waited'], $second['error']])->toBe([true, 'referral_open_already'])
         ->and($this->pair->on(fn (): int => Referral::query()->where('from_consult_id', $this->consult)->where('kind', 'referral')->count()))->toBe(1);

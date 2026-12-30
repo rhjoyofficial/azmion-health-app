@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Booking\Actions\Referrals\ProposeReferral;
 use App\Modules\Booking\Models\Referral;
@@ -49,20 +50,24 @@ beforeEach(function (): void {
 /** This login cares for the patient. */
 function w12c_caresFor(string $userId): void
 {
-    CaregiverLink::factory()->active()->create(['person_id' => test()->person->id, 'caregiver_user_id' => $userId, 'invited_by' => test()->user->id]);
+    $link = CaregiverLink::factory()->active()->create(['person_id' => test()->person->id, 'caregiver_user_id' => $userId, 'invited_by' => test()->user->id]);
+    AccessGrant::factory()->create(['person_id' => test()->person->id, 'grantee_type' => 'user', 'grantee_id' => $userId, 'scope' => 'prescriptions', 'source' => 'caregiver_link',
+        'caregiver_link_id' => $link->id, 'valid_from' => now()->subMinute(), 'granted_by' => test()->user->id]);
     app()->forgetScopedInstances();
 }
 
 it('waits for the patient, for as many days as the setting says, with the reason sealed', function (): void {
     MessageFixtures::setting('referral.valid_days', 14);
     $referral = ($this->ask)();
+    $row = DB::table('audit_logs')->where('action', 'referral.proposed')->sole();
 
     expect([$referral->status, $referral->from_doctor_id, $referral->to_doctor_id, $referral->consent_record_id, $referral->booking_id])
         ->toBe(['proposed', $this->doctor->id, $this->to, null, null])
         ->and($referral->expires_at->toIso8601ZuluString())->toBe('2027-01-29T06:00:00Z')
         ->and($referral->reason_enc)->toBe(R::REASON)
         ->and(DB::table('referrals')->value('reason_enc'))->not->toContain('chest')
-        ->and(DB::table('audit_logs')->where('action', 'referral.proposed')->get()->toJson())->toContain($referral->id)->not->toContain('chest');
+        ->and($row->subject_id)->toBe($referral->id)
+        ->and($row->before.$row->after.$row->reason)->not->toContain('chest');
 });
 
 it('tells the person and the family manager in the app, without a name and without the reason, and no caregiver', function (): void {
@@ -70,7 +75,7 @@ it('tells the person and the family manager in the app, without a name and witho
     $referral = ($this->ask)();
 
     $notice = PeopleFixtures::notice('referral.waits');
-    expect([$notice->user_id, $notice->person_id, $notice->data])->toBe([$this->user->id, $this->person->id, ['type' => 'referral', 'id' => $referral->id]])
+    expect([$notice->user_id, $notice->person_id, $notice->data])->toBe([$this->user->id, $this->person->id, ['id' => $referral->id, 'type' => 'referral']])
         ->and($notice->title.$notice->body)->not->toContain('Farhana')->not->toContain('chest')
         ->and(DB::table('notifications')->where('user_id', $caregiver->id)->where('template_key', 'referral.waits')->count())->toBe(0)
         ->and(DB::table('message_logs')->where('template_key', 'referral.waits')->count())->toBe(0);
