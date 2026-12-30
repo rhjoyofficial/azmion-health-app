@@ -19,14 +19,13 @@ final readonly class ListPrescriptions
 {
     public function __construct(private PatientPapers $papers, private PrescriptionWords $words, private CourseDays $days, private Clock $clock) {}
 
-    /** @return Paginated<array{id: string, number: string, date: string, status: 'valid'|'cancelled', doctorNameBn: string, doctorNameEn: string, medicines: int, isRunning: bool}> */
+    /** @return Paginated<array{id: string, number: string, date: string, status: string, doctorNameBn: string, doctorNameEn: string, medicines: int, isRunning: bool}> */
     public function handle(User $viewer, string $personId, ListQuery $list): Paginated
     {
         $page = $list->defaultSort('-created_at')->cursor($this->papers->of($viewer, $personId)->with('currentVersion.start'));
         $today = DhakaTime::date($this->clock->now());
 
-        /** @return array{id: string, number: string, date: string, status: 'valid'|'cancelled', doctorNameBn: string, doctorNameEn: string, medicines: int, isRunning: bool} */
-        $row = function (Prescription $one) use ($today): array {
+        return $page->through(function (Prescription $one) use ($today): array {
             $words = $this->words->readPatient((string) $one->currentVersion?->patient_words_enc);
             $end = $this->days->end($words, $one->currentVersion?->start?->starts_on->toDateString());
 
@@ -35,8 +34,6 @@ final readonly class ListPrescriptions
                 'doctorNameBn' => $words->doctorNameBn, 'doctorNameEn' => $words->doctorNameEn, 'medicines' => count($words->lines),
                 'isRunning' => $one->status !== 'cancelled' && $words->lines !== [] && ($end === null || $end >= $today),
             ];
-        };
-
-        return $page->through($row);
+        });
     }
 }
