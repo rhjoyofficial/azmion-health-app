@@ -6,7 +6,6 @@ namespace App\Modules\Prescriptions\Http\Controllers\Admin;
 
 use App\Core\Http\PublicUrl;
 use App\Core\Settings\SettingsService;
-use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Prescriptions\Actions\CancelPrescription;
@@ -17,7 +16,6 @@ use App\Modules\Prescriptions\Http\Requests\ReasonRequest;
 use App\Modules\Prescriptions\Http\Support\SignedInUser;
 use App\Modules\Prescriptions\Http\Support\WordsJson;
 use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Support\OwnSide;
 use App\Modules\Prescriptions\Support\RxPermissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,12 +33,11 @@ final readonly class OfficePrescriptionController
     public function __construct(private PermissionSet $permissions) {}
 
     /** The page shows the number and asks for the reason. The words come only with the reason, in the answer to `read`. */
-    public function show(Request $request, string $prescription, OwnSide $sides, ConsultStates $consults): Response
+    public function show(Request $request, string $prescription): Response
     {
         $this->assertOffice($request);
         $row = Prescription::query()->findOrFail(strtolower($prescription));
         abort_if($row->status === 'draft', 404);
-        $viewer = SignedInUser::of($request);
 
         $isConsole = $request->routeIs('console.*');
         $here = $isConsole ? '/console/office/prescriptions' : '/admin/prescriptions';
@@ -51,9 +48,8 @@ final readonly class OfficePrescriptionController
             'actions' => [
                 'read' => PublicUrl::to("{$here}/{$row->id}/read"),
                 'privateWarnings' => ! $isConsole && ReadPrivateWarnings::exist($row->id) ? PublicUrl::to("{$here}/{$row->id}/private-warnings") : null,
-                // A doctor holds the right to cancel too, for the own ones: that is another door (OwnPrescriptionController). Nobody is offered
-                // the prescription of their own side: the answer would be no.
-                'cancel' => ! $isConsole && $row->status !== 'cancelled' && Gate::forUser($viewer)->allows(RxPermissions::CANCEL) && ! $sides->isOwn($viewer, $consults->get($row->consult_id))
+                // A doctor holds the right to cancel too, for the own ones: that is another door (OwnPrescriptionController).
+                'cancel' => ! $isConsole && Gate::forUser(SignedInUser::of($request))->allows(RxPermissions::CANCEL) && $row->status !== 'cancelled'
                     ? PublicUrl::to("{$here}/{$row->id}/cancel") : null,
             ],
         ]);
