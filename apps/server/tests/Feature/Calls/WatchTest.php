@@ -156,14 +156,14 @@ it('ends a viewing after five minutes of silence, and a copy after its time', fu
     $this->postJson(watch16_url($scene))->assertOk();
     watch16_compose();
     $this->postJson(watch16_url($scene))->assertOk();
-    $scene->clock->advance(200);
+    $scene->clock->advance('200 seconds');
     dispatch_sync(new ClearReplaysJob);
     expect(RecordingAccessLog::query()->sole()->ended_at)->toBeNull();
-    $scene->clock->advance(200);
+    $scene->clock->advance('200 seconds');
     dispatch_sync(new ClearReplaysJob);
     expect(RecordingAccessLog::query()->sole()->ended_at)->not->toBeNull()->and(RecordingReplay::query()->sole()->status)->toBe('ready');
 
-    $scene->clock->advance(25 * 3600);
+    $scene->clock->advance('25 hours');
     dispatch_sync(new ClearReplaysJob);
     expect(RecordingReplay::query()->sole()->status)->toBe('expired')
         ->and(StoredFile::query()->where('bucket', 'replay-cache')->whereNull('deleted_at')->count())->toBe(0)

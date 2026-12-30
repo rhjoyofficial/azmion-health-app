@@ -44,6 +44,10 @@ const ADMIN_NAV_LEAVES = [
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
     'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
     'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
+    // WP-16b: how calls are recorded, who asked to see one again, and the quality reviews.
+    'recording-rules' => ['operations > recording-rules', '/admin/recording-rules', ['calls.recording_mode.change']],
+    'recording-requests' => ['operations > recording-requests', '/admin/recording-requests', ['calls.recording_requests.approve', 'calls.recording_requests.deliver']],
+    'quality-reviews' => ['operations > quality-reviews', '/admin/quality-reviews', ['admin.quality_review.run']],
     'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
     'doctors' => ['operations > doctors', '/admin/doctors', [
         'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',

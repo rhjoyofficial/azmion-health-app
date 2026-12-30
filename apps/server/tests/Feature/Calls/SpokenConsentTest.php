@@ -55,8 +55,17 @@ function voice16_talk(string $mode = 'audio_video'): CallScene
 
 function voice16_step(CallScene $scene, string $action): void
 {
+    // Nobody presses in the very second in which the room was looked at: the second look of one second is left out.
+    $scene->clock->advance('1 second');
     app()->forgetScopedInstances();
     app($action)->handle($scene->doctorLogin, $scene->consultId);
+}
+
+/** The job of every minute: it stops and drops what a room left behind. */
+function voice16_minute(): void
+{
+    app()->forgetScopedInstances();
+    app()->call([new BringBackupInJob, 'handle']);
 }
 
 /** @return list<mixed> consult, booking, end of the room, consents */
@@ -123,6 +132,7 @@ it('is a no when a clock runs out, when somebody stays away, and when the doctor
     $scene = voice16_talk();
     $do($scene);
     $scene->look();
+    voice16_minute();
 
     expect(voice16_state($scene))->toBe(['cancelled', 'cancelled', 'consent_refused', 0])
         ->and(array_slice(MyBookingFixtures::debt($scene->bookingId), 0, 2))->toBe([10000, 'consent_refused'])
@@ -189,6 +199,7 @@ it('begins the consult as well when the consent is ticked during the talk', func
 });
 
 it('hears only a yes of somebody who may give it', function (): void {
+    CallScene::world();
     [$patient, $person] = BookingFixtures::signedUp();
     $child = BookingFixtures::child($person);
     PeopleFixtures::sync($person);
@@ -215,7 +226,7 @@ it('ends the call when the consent is taken back, and nobody calls again', funct
     expect([$scene->state()[0], $scene->session()->end_reason])->toBe(['interrupted', 'consent_withdrawn'])
         ->and([$taken->method, $taken->heard_by_doctor_id !== null, $taken->given_by_user_id])->toBe([...$evidence, $scene->patient->id])
         ->and(fn () => app(CallAgain::class)->handle($scene->doctorLogin, $scene->consultId))->toThrow(CallProblem::class, 'consent_withdrawn');
-    $scene->look();
+    voice16_minute();
     expect(app(Recorder::class)->running())->toBe([]);
 
     // Not enough for "held", although they talked long enough: the office looks.
@@ -239,6 +250,7 @@ it('takes nothing back before the consult has begun, and nothing from a guest', 
 it('says on both pages what step it is, over the addresses of the call', function (): void {
     $scene = voice16_talk();
     $ask = function (User $user, bool $isDoctor, string $method, string $end, array $body = []) use ($scene) {
+        $scene->clock->advance('1 second');
         app()->forgetScopedInstances();
         OfficeFixtures::signIn($user, $isDoctor ? Surface::Console : Surface::PatientWeb);
 

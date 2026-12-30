@@ -100,6 +100,11 @@ it('never gives a consult to its own doctor, and draws nothing when it is switch
 /** The medical lead is this human too, with another login: the same phone number. */
 function quality16_sameNumber(User $lead, User $atHome): void
 {
+    // A login of a factory has no number yet.
+    if ($atHome->refresh()->phone_hash === null) {
+        $made = User::factory()->withPhone()->make();
+        $atHome->forceFill(['phone_enc' => $made->phone_enc, 'phone_hash' => $made->phone_hash])->save();
+    }
     DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = ?', [$atHome->id, $lead->id]);
 }
 

@@ -102,7 +102,7 @@ it('stays shut for everybody once the consent was taken back in the call, and wh
 
 it('gives the machine nothing when only the consent was kept', function (): void {
     open16_sealed();
-    DB::table('recordings')->update(['mode' => 'audio_only', 'keep_from_ms' => 0]);
+    DB::table('recordings')->update(['mode' => 'audio_only', 'video_retention_until' => null, 'keep_from_ms' => 0]);
 
     expect(open16_read(OpenFor::Transcript))->toBe('shut: ai_off');
 });

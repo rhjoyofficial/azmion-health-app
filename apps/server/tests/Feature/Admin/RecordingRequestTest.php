@@ -122,6 +122,11 @@ it('is decided and opened by nobody who stands on a side of it', function (Closu
 /** One human with two logins: the same phone number. */
 function request16_sameNumber(User $office, User $atHome): User
 {
+    // A login of a factory has no number yet.
+    if ($atHome->refresh()->phone_hash === null) {
+        $made = User::factory()->withPhone()->make();
+        $atHome->forceFill(['phone_enc' => $made->phone_enc, 'phone_hash' => $made->phone_hash])->save();
+    }
     DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = ?', [$atHome->id, $office->id]);
 
     return $office->refresh();

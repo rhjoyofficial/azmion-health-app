@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\Partitions;
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Calls\Actions\Room\EndCall;
@@ -27,7 +28,7 @@ function old16_over(): CallScene
     $scene->talking(330);
     app()->forgetScopedInstances();
     app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
-    RecordingTrack::query()->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+    RecordingTrack::query()->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one, $one->kind === 'audio' ? ClearTracks::sound(900_000) : null));
     $scene->clock->advance('1 minute');
     app()->forgetScopedInstances();
     BringBackupInJob::dispatchSync();
@@ -39,6 +40,8 @@ function old16_over(): CallScene
 function old16_after(CallScene $scene, int $years): array
 {
     $scene->clock->advance(((int) round($years * 365.25) + 1).' days');
+    // The audit log has a part of its own for every month.
+    app(Partitions::class)->ensureAll();
     app()->forgetScopedInstances();
     dispatch_sync(new DeleteOldRecordingsJob);
     $left = fn (string $kind): int => StoredFile::query()->whereNull('deleted_at')->whereIn('id', RecordingTrack::query()->where('kind', $kind)->select('file_id'))->count();
@@ -65,11 +68,11 @@ it('keeps everything while somebody still needs it', function (Closure $need, Cl
     $end($row);
     expect(old16_after($scene, 0)[0])->toBe('deleted');
 })->with([
-    'a legal hold on the person' => [fn () => fn (CallScene $scene) => LegalHold::factory()->create(['person_id' => $scene->person->id, 'consult_id' => null]), fn () => fn (LegalHold $hold) => $hold->update(['released_at' => now(), 'released_by' => $hold->placed_by])],
+    'a legal hold on the person' => [fn (CallScene $scene) => LegalHold::factory()->create(['person_id' => $scene->person->id, 'consult_id' => null]), fn (LegalHold $hold) => $hold->update(['released_at' => now(), 'released_by' => $hold->placed_by])],
     'a complaint that is not closed' => [
-        fn () => fn (CallScene $scene) => Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct']),
+        fn (CallScene $scene) => Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct']),
         // Our answer alone is not the end: it may be opened again.
-        fn () => function (Complaint $one): void {
+        function (Complaint $one): void {
             $one->update(['status' => 'resolved', 'resolution_enc' => 'We have spoken with everybody.', 'resolved_at' => now()]);
             $one->update(['status' => 'closed', 'closed_at' => now()]);
         },

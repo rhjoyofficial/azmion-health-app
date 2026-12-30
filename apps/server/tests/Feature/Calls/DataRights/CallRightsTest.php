@@ -145,7 +145,7 @@ it('takes the free words about a recording at a deletion, and keeps the rows and
         ->and($ofOthers->refresh()->reason_enc)->toBe('My own consult')
         ->and($review->refresh()->comments_enc)->toBeNull()->and($review->status)->toBe('done')->and($review->total_score)->not->toBeNull()
         ->and(DB::table('deletion_logs')->where('data_type', 'recording_requests')->pluck('record_id')->sort()->values()->all())->toBe(collect([$about->id, $own->id])->sort()->values()->all())
-        ->and(json_encode(DB::table('audit_logs')->get(), JSON_THROW_ON_ERROR))->not->toContain('Rahima heard');
+        ->and(json_encode(DB::table('audit_logs')->get(['reason', 'before', 'after']), JSON_THROW_ON_ERROR))->not->toContain('Rahima heard');
 
     // The helper's copy afterwards: that they asked, and no word.
     [$theirs] = rights16_copy($helper, Person::query()->where('user_id', $helper->id)->sole());

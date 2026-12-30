@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\PublicUrl;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
@@ -16,6 +18,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CallScene;
+use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RecordingPagesContract;
@@ -61,6 +64,8 @@ function recpage16_try(User $user, Surface $surface, string $door, string $url):
 {
     app()->forgetScopedInstances();
     OfficeFixtures::signIn($user, $surface);
+    // The PIN is fresh: what an old one does has a test of its own.
+    DB::table('device_sessions')->where('user_id', $user->id)->update(['step_up_at' => app(Clock::class)->now()]);
 
     return test()->flushHeaders()->json(explode(' ', $door)[0], $url, [], ['Idempotency-Key' => (string) Str::uuid7()]);
 }
@@ -179,7 +184,7 @@ it('writes down who of the office read the words of a patient, and shows nobody 
         return RecordingPagesContract::page('/admin/recording-requests')[2]['requests']['data'][0];
     };
     $reads = fn (): int => DB::table('access_logs')->where('user_id', $lead->id)->where('person_id', $scene->person->id)->where('subject_id', $request->id)->count();
-    expect($row())->toMatchArray(['isOwn' => false, 'decideUrl' => "/admin/recording-requests/{$request->id}/decide"])->and($reads())->toBe(1);
+    expect($row())->toMatchArray(['isOwn' => false, 'decideUrl' => PublicUrl::to("/admin/recording-requests/{$request->id}/decide")])->and($reads())->toBe(1);
 
     // Whoever answered yes does not see the button of the second person.
     $request->update(['status' => 'approved', 'approved_by' => $lead->id]);
@@ -195,6 +200,7 @@ it('writes down who of the office read the words of a patient, and shows nobody 
 });
 
 it('asks for the PIN again before a decision and before a delivery', function (string $what): void {
+    MessageFixtures::boot();
     $staff = AccessFixtures::staff([$what === 'decide' ? 'ML' : 'OPS']);
     $request = RecordingRequest::factory()->create();
     OfficeFixtures::signIn($staff, Surface::Admin);
@@ -203,6 +209,7 @@ it('asks for the PIN again before a decision and before a delivery', function (s
 })->with(['decide', 'deliver']);
 
 it('keeps the review of one medical lead from another', function (): void {
+    MessageFixtures::boot();
     $review = QualityReview::factory()->create(['reviewer_id' => AccessFixtures::staff(['ML'])->id]);
     recpage16_try(AccessFixtures::staff(['ML'], 'Dr. Other'), Surface::Admin, 'GET x', "/admin/quality-reviews/{$review->id}")->assertNotFound();
 });

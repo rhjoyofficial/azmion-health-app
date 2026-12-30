@@ -10,12 +10,14 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\FakeRecorder;
+use Tests\Support\MessageFixtures;
 
 uses(RefreshDatabase::class);
 
 /* CR-10, plan-WP-16 decision 37: how calls are recorded, by speciality, by kind of consult or both. */
 
 it('ends the old rule and keeps it, and refuses the same again', function (): void {
+    MessageFixtures::boot();
     $staff = AccessFixtures::staff(['ADM']);
     AccessFixtures::signIn($staff);
     $kind = fn (string $mode) => app(SetRecordingRule::class)->set($staff, null, 'instant', $mode, 'The lawyer asked for it');

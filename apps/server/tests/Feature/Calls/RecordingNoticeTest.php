@@ -43,14 +43,21 @@ beforeEach(function (): void {
 });
 afterEach(fn () => ContentFixtures::removeObjects());
 
+/** The notice as it stands on the page of this login, in whichever language they read. @return array<string, mixed> */
+function notice16_shown(User $user): array
+{
+    app()->forgetScopedInstances();
+
+    return collect(NoticeFixtures::page($user)['list']['data'])->sole(fn (array $row): bool => in_array($row['title'], ['কলের রেকর্ড তৈরি', 'The recording of your call is ready'], true));
+}
+
 it('tells the patient and a caregiver with the right, once, and nobody else', function (): void {
     $may = BookingFixtures::caregiver($this->person, ['consults', 'recordings']);
     $mayNot = BookingFixtures::caregiver($this->person, ['consults']);
     $hiddenFrom = BookingFixtures::caregiver($this->person, ['consults', 'recordings']);
     PrivacyRule::factory()->create(['person_id' => $this->person->id, 'item_type' => 'consult', 'item_id' => $this->consult->id, 'hidden_from_user_id' => $hiddenFrom->id]);
     ($this->over)();
-    expect(($this->told)($this->scene->patient))->toBe(1)->and(($this->told)($may))->toBe(1)->and(($this->told)($mayNot))->toBe(0)->and(($this->told)($hiddenFrom))->toBe(0)
-        ->and(($this->told)($this->scene->doctorLogin))->toBe(0);
+    expect(array_map($this->told, [$this->scene->patient, $may, $mayNot, $hiddenFrom, $this->scene->doctorLogin]))->toBe([1, 1, 0, 0, 0]);
 
     app()->forgetScopedInstances();
     app(SettleRecording::class)->handle($this->consult->id);
@@ -67,11 +74,11 @@ it('leads to the recording as long as the reader has the right, and shows the ti
     $son = BookingFixtures::caregiver($this->person, ['consults', 'recordings']);
     ($this->over)();
     $address = "/app/people/{$this->person->id}/consults/{$this->consult->id}/recording";
-    expect(NoticeFixtures::shown($this->scene->patient, 'recording.ready')['href'])->toBe($address)
-        ->and(NoticeFixtures::shown($son, 'recording.ready')['href'])->toBe($address);
+    expect(notice16_shown($this->scene->patient)['href'])->toBe($address)
+        ->and(notice16_shown($son)['href'])->toBe($address);
 
     app()->forgetScopedInstances();
     app(EndCaregiverLink::class)->handle($this->scene->patient, (string) DB::table('caregiver_links')->where('caregiver_user_id', $son->id)->value('id'));
-    expect(NoticeFixtures::shown($son, 'recording.ready'))->toMatchArray(['body' => null, 'href' => null])
-        ->and(NoticeFixtures::shown($this->scene->patient, 'recording.ready')['href'])->toBe($address);
+    expect(notice16_shown($son))->toMatchArray(['body' => null, 'href' => null])
+        ->and(notice16_shown($this->scene->patient)['href'])->toBe($address);
 });
