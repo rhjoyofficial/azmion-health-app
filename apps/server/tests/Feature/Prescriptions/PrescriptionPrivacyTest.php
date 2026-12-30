@@ -35,7 +35,7 @@ it('leaves no word about health in a log line, a job, a notice or a table where 
     Log::listen(function ($line) use (&$lines): void {
         $lines[] = $line->message.' '.json_encode($line->context, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     });
-    RxFixtures::rules(['paracetamol'], [['generic_name' => 'aspirin', 'list_tag' => 'O', 'on_violation' => 'warn', 'applies_when' => '{"pregnancy":true}']]);
+    RxFixtures::rules(['paracetamol'], [['generic_name' => 'aspirin', 'list_tag' => 'O', 'on_violation' => 'warn', 'applies_when' => '{"pregnancy":true}', 'reason_en' => 'Ask.']]);
     array_map(IngredientFactory::named(...), ['paracetamol', 'aspirin']);
     [$user, $person] = PeopleFixtures::patient();
     [$consult, $doctor] = RxFixtures::writing(person: $person);
@@ -56,12 +56,13 @@ it('leaves no word about health in a log line, a job, a notice or a table where 
     RxFixtures::post('/console/reports/'.DoctorChat::query()->sole()->id.'/answer', ['text' => 'Zqxreply', 'offersVisit' => true])->assertNoContent();
     RxFixtures::post("/console/prescriptions/{$id}/cancel", ['reason' => 'Zqxcancel, she became ill'])->assertOk();
 
-    foreach (['Zqxdiagnosis', 'Zqxadvice', 'Zqxanswer', 'Zqxnote', 'Zqxreply'] as $word) {
+    foreach (['Zqxdiagnosis', 'Zqxanswer', 'Zqxnote', 'Zqxreply'] as $word) {
         expect(wp17_tables_with($word))->toBe([], $word);
     }
-    // The reason of a cancel stands on the page of the patient; it is nowhere else.
-    expect(array_values(array_diff(wp17_tables_with('Zqxcancel'), ['prescription_versions'])))->toBe([])
-        ->and(implode("\n", $lines))->not->toContain('Zqx')->not->toContain('aspirin');
+    // Advice and medicines stand readable in the version (spec/02), the reason of a cancel also in the audit log, and both nowhere else.
+    expect(wp17_tables_with('Zqxadvice'))->toBe(['prescription_versions'])
+        ->and(array_values(array_filter(wp17_tables_with('Zqxcancel'), static fn (string $table): bool => ! str_starts_with($table, 'audit_logs'))))->toBe(['prescription_versions']);
+    expect(implode("\n", $lines))->not->toContain('Zqx')->not->toContain('aspirin');
     foreach (Queue::pushedJobs() as $jobs) {
         foreach ($jobs as $job) {
             expect(serialize($job['job']))->not->toContain('Zqx')->not->toContain('aspirin');
