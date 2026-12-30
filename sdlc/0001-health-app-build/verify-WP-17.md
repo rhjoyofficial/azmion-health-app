@@ -2,10 +2,25 @@
 
 - Change folder: `sdlc/0001-health-app-build/`. Reads plan-WP-17.md.
 - This file holds part 17a (writing, checks, signing, closing). Part 17b adds its own block.
-- Date: 30 Dec 2026. Branch `wp/17-prescriptions`, head e9ca9b8c5 (main b1ece9e42 merged in). The whole test set of this head runs on GitHub; its result is written in the pull request and not here.
+- Date: 30 Dec 2026. Branch `wp/17-prescriptions`, code as of a024d5840 (main b1c1f939d merged in); after it only tests and this page changed. The whole test set runs on GitHub; its result is written in the pull request and not here.
 - Everything below ran on the developer PC, PostgreSQL 18.7, in databases of its own. Each number stands with the commit it was seen on.
 
-## On the head itself, e9ca9b8c5
+## After the first run on GitHub (e9ca9b8c5: nine tests in PHP and one of the pages red)
+
+All ten were read one by one. No rule of the product was wrong; the tests named old lists, an old end of a call, or a menu without the contents of medicines. Beside them the finished call had no way to the writing page; it has one now.
+
+| What | Result | Commit |
+|---|---|---|
+| Two connections at the same time: signing, the end of a call | 50 passed | a024d5840 |
+| Types of the front end and of the browser tests, Larastan | no error | 1e9dd4a24 |
+| The way a call ends, together with closing and its money | 48 passed | 421cdb34f |
+| Signing | 20 passed | 292cf9f09 |
+| What waits for the office after a call | 5 passed | 292cf9f09 |
+| Rules of the database for signing and closing, saving a draft | 121 passed | 58ac609fb |
+| The menu of each of the 14 sample logins | 1 passed; the rest of that file runs on GitHub | 58ac609fb |
+| The way from the call to the writing page | red without the code (2 in PHP, 1 on the page), green with it | 451cd9017, 1e9dd4a24 |
+
+## On e9ca9b8c5
 
 | What | Result |
 |---|---|
@@ -38,7 +53,7 @@ A guard is taken out of the code, its tests run, and they must turn red.
 | List | Red | Commit |
 |---|---|---|
 | Medicines that are never given from a distance | 13 of 13 | f0bf9fa1e, ccb6f5b36 |
-| Checks while writing and signing | all but one; that one ("the rules are not asked") had no test at first, has one since cbe87a838, and its red run is still to be read | ccb6f5b36, e9ca9b8c5 |
+| Checks while writing and signing | all; one ("the rules are not asked") had no test at first, has one since cbe87a838 and is red | ccb6f5b36, 58ac609fb |
 | Signing | all; two had no test at first, both have one now and are red | ccb6f5b36, c27040993 |
 | Nightly check of the seals | 18 of 18 | ccb6f5b36 |
 | Who may close for a doctor and read in the office | 11 of 11 | 394975626 |
