@@ -84,7 +84,7 @@ it('leads to the own signed paper after the days of reading', function (): void 
     $this->get("/console/consults/{$consult->id}/work")->assertRedirect("/console/prescriptions/{$paper->id}");
 });
 
-it('is there for the next doctor after a pass with the name alone, and with the record once the patient has said yes to them', function (): void {
+it('is there for the next doctor after a pass with first name and age alone, and with the record once the patient has said yes to them', function (): void {
     $scene = CallScene::booked();
     DB::table('persons')->where('id', $scene->person->id)->update(['sex' => 'female']);
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
@@ -93,7 +93,8 @@ it('is there for the next doctor after a pass with the name alone, and with the 
     app()->forgetScopedInstances();
     OfficeFixtures::signIn(RosterFixtures::login($next), Surface::Console);
     $props = workProps($scene->consultId);
-    expect($props['consult']['patient'])->toBe(['name' => 'Rahima Begum', 'age' => null, 'sex' => null])
+    expect($props['consult']['patient'])->toBe(['name' => 'Rahima', 'age' => 36, 'sex' => null])
+        ->and((string) json_encode($props['consult']))->not->toContain('Begum')
         ->and($props['consult']['urls']['history'])->toBeNull()
         ->and($props['call']['urls']['token'])->toBe("{$at}/call/token")
         ->and($props['writing'])->toBeNull()->and($props['notes'])->toBeNull();
