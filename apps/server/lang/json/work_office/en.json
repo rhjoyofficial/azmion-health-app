@@ -1,0 +1,15 @@
+{
+    "work_office.title": "Not finished by the doctor",
+    "work_office.list": "Consults that wait for the end",
+    "work_office.hint": "The call is over and the doctor has neither signed a prescription nor said that none is needed. Try to reach the doctor first.",
+    "work_office.ended": "The call ended at {time}",
+    "work_office.a_doctor": "A doctor",
+    "work_office.close": "Close for the doctor",
+    "work_office.close_one": "Close the consult of {name}, ended {time}",
+    "work_office.ask": "Close this consult for {name}?",
+    "work_office.text": "Nobody can sign for the doctor afterwards, and what they began to write is deleted. The patient gets the part back that our rules say and may book again. This cannot be undone. Write why, without health details.",
+    "work_office.done": "The consult is closed. The patient has been told.",
+    "work_office.unknown": "We do not know if that reached us. Please press again; it happens only once.",
+    "work_office.none.title": "Nothing waits",
+    "work_office.none.message": "Every consult has been finished by its doctor, or is still within the time for it."
+}

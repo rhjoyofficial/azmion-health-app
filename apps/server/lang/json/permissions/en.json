@@ -129,6 +129,8 @@
     "permissions.doctor_portal.queue.assign": "Assign a queue entry by hand (manual assign)",
     "permissions.doctor_portal.chat_cases.claim": "Claim a duty-queue doctor-reviewed chat case",
     "permissions.doctor_portal.patient_history.read": "See patient history for the consult",
+    "permissions.doctor_portal.notes.write": "Write and correct the notes of an own consult",
+    "permissions.doctor_portal.templates.manage_own": "Keep own templates and favourite medicines",
     "permissions.doctor_portal.consults.close": "Close a consult (after sign or \"no prescription\")",
     "permissions.doctor_portal.earnings.read_own": "See own earnings and payouts",
     "permissions.doctor_portal.performance.read": "See doctor performance",

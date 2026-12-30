@@ -129,6 +129,8 @@
     "permissions.doctor_portal.queue.assign": "সারির রোগী হাতে বরাদ্দ",
     "permissions.doctor_portal.chat_cases.claim": "ডিউটি সারির চ্যাট কেস নেওয়া",
     "permissions.doctor_portal.patient_history.read": "পরামর্শের জন্য রোগীর ইতিহাস দেখা",
+    "permissions.doctor_portal.notes.write": "নিজের পরামর্শের নোট লেখা ও সংশোধন করা",
+    "permissions.doctor_portal.templates.manage_own": "নিজের টেমপ্লেট ও পছন্দের ওষুধ রাখা",
     "permissions.doctor_portal.consults.close": "পরামর্শ বন্ধ করা",
     "permissions.doctor_portal.earnings.read_own": "নিজের আয় ও পেআউট দেখা",
     "permissions.doctor_portal.performance.read": "ডাক্তারের কাজের মান দেখা",

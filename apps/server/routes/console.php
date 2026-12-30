@@ -24,6 +24,8 @@ use App\Modules\Booking\Jobs\TickInstantQueueJob;
 use App\Modules\Calls\Jobs\DecideOverdueJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
+use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
+use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -184,3 +186,8 @@ Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone(
 
 // Messages, notices and planned reminders whose days are over (plan-WP-15 decision 40). Last in this file: nothing of its minute waits for it.
 Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')->withoutOverlapping(120);
+
+// Doctor chats (plan-WP-19 decision 24): what a doctor left without an answer waits for the next shift.
+Schedule::job(new GiveBackChatsJob)->everyMinute()->withoutOverlapping();
+// The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
+Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();

@@ -794,6 +794,22 @@ return [
         'scope' => 'S: the consult the doctor serves',
     ],
     [
+        // plan-WP-19 decision 9: the notes are written by the doctor of the consult alone.
+        'key' => 'doctor_portal.notes.write', 'module' => 'M10', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Write and correct the notes of an own consult',
+        'letters' => 'N N - N S S N N N N N N N N N',
+        'scope' => 'S: the consult the doctor serves',
+        'reason' => 'plan-WP-19 decision 9: notes are written and corrected by the doctor of the consult; reading a history is another right',
+    ],
+    [
+        // plan-WP-19 decision 10.
+        'key' => 'doctor_portal.templates.manage_own', 'module' => 'M10', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Keep own templates and favourite medicines',
+        'letters' => 'N N - N O O N N N N N N N N N',
+        'scope' => 'O: the doctor\'s own templates and favourites',
+        'reason' => 'plan-WP-19 decision 10: a template holds medicines, doses and advice, never a patient',
+    ],
+    [
         'key' => 'doctor_portal.consults.close', 'module' => 'M10', 'touches_health_data' => true,
         'spec_action' => 'Close a consult (after sign or "no prescription")',
         'letters' => 'N N - N S S N N N N N N N N N',

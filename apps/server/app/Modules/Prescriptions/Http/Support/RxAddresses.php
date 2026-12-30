@@ -33,6 +33,24 @@ final readonly class RxAddresses
         ];
     }
 
+    /**
+     * What ShowDraft read, with every address of it.
+     *
+     * @param  array<string, mixed>  $page
+     * @return array<string, mixed> RxWritingPage
+     */
+    public function added(array $page, User $doctor, ConsultState $consult): array
+    {
+        $page = [...$page, ...$this->page($doctor, $consult)];
+        foreach (['draft', 'signed'] as $part) {
+            if (is_array($page[$part])) {
+                $page[$part]['actions'] = self::of((string) $page[$part]['prescriptionId']);
+            }
+        }
+
+        return $page;
+    }
+
     /** @return array{sign: string, change: string, cancel: string} */
     public static function of(string $prescriptionId): array
     {
