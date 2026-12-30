@@ -21,6 +21,9 @@ final class CallPermissions
     /** The yes of a patient by voice (decision 24). */
     public const string SPOKEN_CONSENT = 'calls.spoken_consent.record';
 
+    /** Watch a recording; as whom and how much of it is MayWatch. */
+    public const string WATCH = 'calls.recordings.watch';
+
     /** The numbers and states of calls, for the office. */
     public const string QUALITY = 'calls.quality.read';
 }

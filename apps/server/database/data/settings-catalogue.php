@@ -2929,6 +2929,22 @@ return [
         'description' => 'After so many minutes a call ends by itself.',
     ],
     [
+        'key' => 'recordings.copy_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A copy of a recording that was made for watching is deleted so many hours after it was last played. The recording itself stays.',
+    ],
+    [
+        'key' => 'recordings.request_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 14, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'When a request for an older recording is delivered, the patient can watch it for so many days.',
+    ],
+    [
         'key' => 'calls.consent_talk_minutes', 'spec_row' => null, 'type' => 'int',
         'default' => 5,
         'min' => 2, 'max' => 15, 'allowed' => null,

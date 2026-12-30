@@ -156,4 +156,9 @@ return [
         'folder' => env('FILM_FOLDER', '/var/films'),
     ],
 
+    // The same for the film joiner, in memory: the pieces of one recording lie there in clear for seconds (plan-WP-16 decision 32).
+    'recordings' => [
+        'folder' => env('RECORDINGS_FOLDER', '/var/recordings'),
+    ],
+
 ];

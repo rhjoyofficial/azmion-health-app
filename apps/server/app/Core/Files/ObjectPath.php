@@ -86,6 +86,12 @@ final class ObjectPath
         return new self(Bucket::ClinicalDocs, 'bank-files/{yyyy}/{mm}/{fileId}');
     }
 
+    /** {replayId}/{participantId}/{fileId}.mp4: one film of a copy that is made for watching and goes again (plan-WP-16 decision 31). */
+    public static function recordingCopy(string $replayId, string $participantId): self
+    {
+        return new self(Bucket::ReplayCache, sprintf('%s/%s/{fileId}.mp4', self::id($replayId), self::id($participantId)));
+    }
+
     /** exports/{exportJobId}/{fileId} */
     public static function export(string $exportJobId): self
     {

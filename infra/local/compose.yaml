@@ -221,6 +221,7 @@ services:
       - films_in:/var/films/in:ro
       - films_out:/var/films/out:ro
       - films_signs:/var/films/signs:ro
+      - joiner_signs:/var/recordings/signs:ro
       # Read by TokenLifeTest: a token of ours must be dead before the call server forgets who was taken out.
       - ./livekit:/var/infra/local/livekit:ro
     ports:
@@ -241,6 +242,9 @@ services:
       - films_in:/var/films/in
       - films_out:/var/films/out
       - films_signs:/var/films/signs
+      - joiner_in:/var/recordings/in
+      - joiner_out:/var/recordings/out
+      - joiner_signs:/var/recordings/signs
     # Only the workers reach the PDF maker and the AI service, and those two reach nobody else.
     networks: [default, pdf, ai]
     healthcheck:
@@ -287,6 +291,31 @@ services:
       - films_in:/in:ro
       - films_out:/out
       - films_signs:/signs
+    restart: unless-stopped
+
+  # Puts the pieces of a recorded call together for watching (plan-WP-16 decisions 30 to 32): a stranger's browser made the pictures, so
+  # it is locked up like the film cutter. An own one, so that a long health film never holds up a patient.
+  film-joiner:
+    image: dorodi-film-joiner:7.1.6
+    build:
+      context: ./film-joiner
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    # The films in joiner_out lie in memory and count here.
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 2
+    cpu_shares: 128
+    pids_limit: 64
+    volumes:
+      - joiner_in:/in:ro
+      - joiner_out:/out
+      - joiner_signs:/signs
     restart: unless-stopped
 
   # Makes a page of ours into a PDF (plan-WP-13 decision 36): a Chromium that can open no address and no file and runs no script. MIT
@@ -395,6 +424,25 @@ volumes:
       o: "size=1m,nr_inodes=64,uid=0,gid=0,mode=0755,nosuid,nodev,noexec"
   # Pieces the store did not take: they must outlive a new start of the recorder.
   recorder_backup:
+  # The recorded pieces in clear, for the seconds in which they are put together: in memory, never on a disk.
+  joiner_in:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=2g,nr_inodes=4000,uid=0,gid=0,mode=0755,nosuid,nodev,noexec"
+  joiner_out:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=2g,nr_inodes=1200,uid=1000,gid=1000,mode=0755,nosuid,nodev,noexec"
+  joiner_signs:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,nr_inodes=64,uid=0,gid=0,mode=0755,nosuid,nodev,noexec"
   pgdata:
   valkeydata:
   garagedata:
