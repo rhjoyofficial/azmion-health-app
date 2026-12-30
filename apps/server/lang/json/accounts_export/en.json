@@ -15,6 +15,7 @@
     "accounts_export.label.booking_refund": "Money back",
     "accounts_export.label.call": "Video consult",
     "accounts_export.label.call_guest": "Guest in a call of somebody else",
+    "accounts_export.label.call_invited": "Invited into a call of somebody else",
     "accounts_export.label.call_message": "Message in the consult",
     "accounts_export.label.call_paper": "Paper sent in the consult",
     "accounts_export.label.call_person": "In the call",

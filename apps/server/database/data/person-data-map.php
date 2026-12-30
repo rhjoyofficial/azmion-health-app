@@ -54,6 +54,7 @@ return [
 
         // M01 Foundation and the Core logs the erasure keeps or deletes (WP-08, decision 33).
         'users.id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: the login is tombstoned by TombstoneLogin (status erased); other records point at it', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'users.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'anonymise:phone_hash', 'owner_wp' => 'WP-08', 'implemented' => true],
         'user_roles.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: every role is revoked; the row is the record of who held which role', 'owner_wp' => 'WP-08', 'implemented' => true],
         'user_two_factor.user_id' => ['subject' => 'person', 'export' => 'none: two-step secrets are never exported', 'erase' => 'keep_tombstoned: two-step is forced on and its secrets cleared by TombstoneLogin', 'owner_wp' => 'WP-08', 'implemented' => true],
         'device_sessions.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],

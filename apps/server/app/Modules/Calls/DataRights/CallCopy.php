@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace App\Modules\Calls\DataRights;
 
 use App\Core\DataRights\ExportBundle;
+use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Accounts\Support\Sections\KnownToday;
 use App\Modules\Accounts\Support\Sections\SectionPart;
 use App\Modules\Booking\Support\CallHeads;
 use App\Modules\Calls\Enums\CallRole;
+use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -25,7 +28,8 @@ use Illuminate\Support\Facades\DB;
  * it, the newest consult first. A paper is named here with its moment; the paper itself is in the part of the health record.
  *
  * Who it was stands there by name only for the doctors and for those who manage or care for the person today (KnownToday). Of a consult
- * of somebody else, into which this person was invited, only the moment is told: what was said there belongs to the other one.
+ * of somebody else, into which this person was invited, only the moment is told, and how the invitation ended: what was said there, and
+ * whose consult it was, belongs to the other one.
  */
 final class CallCopy
 {
@@ -36,6 +40,7 @@ final class CallCopy
         private readonly PersonNames $names,
         private readonly BookedWith $with,
         private readonly CallHeads $heads,
+        private readonly Clock $clock,
     ) {}
 
     public function write(string $key, string $personId, ExportBundle $bundle): void
@@ -69,12 +74,33 @@ final class CallCopy
 
     private function asGuest(SectionPart $part, string $personId): void
     {
+        $login = DB::table('persons')->where('id', $personId)->value('user_id');
+        if (! is_string($login)) {
+            return;
+        }
+        // By their number also when they never took it: that is all the row knows of them.
+        $asked = CallInvite::query()->where(static fn (Builder $any) => $any->where('invited_user_id', $login)
+            ->orWhereRaw('invited_user_id IS NULL AND phone_hash = (SELECT u.phone_hash FROM users u WHERE u.id = ?)', [$login]))
+            ->orderByDesc('created_at')->orderByDesc('id')->get();
+        foreach ($asked as $one) {
+            $part->line('call_invited', self::time($one->created_at), SectionPart::word('invite.'.$this->ended($one)));
+        }
         $moments = CallParticipant::query()->where('role', CallRole::Invitee->value)->whereNotNull('joined_at')
-            ->whereIn('user_id', DB::table('persons')->select('user_id')->where('id', $personId)->whereNotNull('user_id'))
+            ->where('user_id', $login)
             ->orderByDesc('joined_at')->orderByDesc('id')->get();
         foreach ($moments as $moment) {
             $part->line('call_guest', self::time($moment->joined_at));
         }
+    }
+
+    private function ended(CallInvite $invite): string
+    {
+        return match (true) {
+            $invite->accepted_at !== null => 'accepted',
+            $invite->revoked_at !== null => 'cancelled',
+            $invite->expires_at->lessThanOrEqualTo($this->clock->now()) => 'expired',
+            default => 'pending',
+        };
     }
 
     /**

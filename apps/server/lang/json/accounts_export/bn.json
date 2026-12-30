@@ -15,6 +15,7 @@
     "accounts_export.label.booking_refund": "টাকা ফেরত",
     "accounts_export.label.call": "ভিডিও পরামর্শ",
     "accounts_export.label.call_guest": "অন্য কারও পরামর্শে অতিথি",
+    "accounts_export.label.call_invited": "অন্য কারও কলে আমন্ত্রণ",
     "accounts_export.label.call_message": "পরামর্শের বার্তা",
     "accounts_export.label.call_paper": "পরামর্শে পাঠানো কাগজ",
     "accounts_export.label.call_person": "পরামর্শে ছিলেন",

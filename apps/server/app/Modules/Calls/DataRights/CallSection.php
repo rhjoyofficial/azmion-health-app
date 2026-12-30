@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * (CallCopy) and at a deletion.
  *
  * A deletion keeps them, sealed as they are: they are part of the health record, which has its own years. What goes now is the number of
- * everybody who was invited into these calls: nobody needs it once the calls are over.
+ * everybody who was invited into these calls: nobody needs it once the calls are over. And the person's own number goes out of every
+ * invitation that others sent to it, so this runs before the login loses its number (EraseAccount).
  */
 final class CallSection implements PersonDataSection
 {
@@ -37,7 +38,7 @@ final class CallSection implements PersonDataSection
         'consult_checklist_items' => 'which points the doctor ticked',
     ];
 
-    private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-16';
+    private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-12 decision 48';
 
     public function __construct(private readonly CallCopy $copy) {}
 
@@ -60,9 +61,10 @@ final class CallSection implements PersonDataSection
     {
         // Without a number a row must name who came (call_invites_whom_check): an invitation nobody took is only a number, so it goes.
         $own = 'consult_id IN (SELECT id FROM consults WHERE person_id = ?)';
-        $gone = ErasureLog::delete($ctx, 'call_invites', "DELETE FROM call_invites WHERE {$own} AND invited_user_id IS NULL RETURNING id", [$personId]);
+        $toThem = 'phone_hash = (SELECT u.phone_hash FROM users u WHERE u.id = ?)';
+        $gone = ErasureLog::delete($ctx, 'call_invites', "DELETE FROM call_invites WHERE ({$own} OR {$toThem}) AND invited_user_id IS NULL RETURNING id", [$personId, $ctx->userId]);
         $numbers = ErasureLog::anonymise($ctx, 'call_invites', "UPDATE call_invites SET phone_hash = NULL, phone_last3 = NULL
-            WHERE phone_hash IS NOT NULL AND invited_user_id IS NOT NULL AND ({$own} OR invited_user_id IN (SELECT user_id FROM persons WHERE id = ?)) RETURNING id", [$personId, $personId]);
+            WHERE phone_hash IS NOT NULL AND invited_user_id IS NOT NULL AND ({$own} OR {$toThem} OR invited_user_id = ?) RETURNING id", [$personId, $ctx->userId, $ctx->userId]);
 
         return (new ErasureReport)
             ->deleted('call_invites', $gone)
