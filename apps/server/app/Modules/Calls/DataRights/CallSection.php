@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Calls\DataRights;
+
+use App\Core\DataRights\ErasureContext;
+use App\Core\DataRights\ErasureReport;
+use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\PersonDataSection;
+use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * `calls.consults` (plan-WP-16): the consults of a person, who was in the call and what was written beside it, in the copy of their data
+ * (CallCopy) and at a deletion.
+ *
+ * A deletion keeps them, sealed as they are: they are part of the health record, which has its own years. What goes now is the number of
+ * everybody who was invited into these calls: nobody needs it once the calls are over.
+ */
+final class CallSection implements PersonDataSection
+{
+    public const string KEY = 'calls.consults';
+
+    /**
+     * Tables without a person of their own that hang on a consult or on one of its rooms (CallTablesCoveredTest asks the database). They
+     * stay with the consult for its years and go with it. None of them holds a name or a number; the only free words are the note of the
+     * doctor about how a call ended.
+     */
+    public const array STAYS_WITH_THE_CONSULT = [
+        'call_sessions' => 'the rooms of the consult: when they were open, how the call ended and what the doctor said about that',
+        'call_rings' => 'when the patient was rung',
+        'call_drops' => 'when a side was lost',
+        'call_quality_stats' => 'the numbers of the line, a minute each',
+        'call_look_gaps' => 'when nobody could see who was there',
+        'consult_checklist_items' => 'which points the doctor ticked',
+    ];
+
+    private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-16';
+
+    public function __construct(private readonly CallCopy $copy) {}
+
+    public function key(): string
+    {
+        return self::KEY;
+    }
+
+    public function tables(): array
+    {
+        return ['consults', 'call_invites', 'call_messages', 'call_participants'];
+    }
+
+    public function export(string $personId, ExportBundle $bundle): void
+    {
+        $this->copy->write(self::KEY, $personId, $bundle);
+    }
+
+    public function erase(string $personId, ErasureContext $ctx): ErasureReport
+    {
+        // Without a number a row must name who came (call_invites_whom_check): an invitation nobody took is only a number, so it goes.
+        $own = 'consult_id IN (SELECT id FROM consults WHERE person_id = ?)';
+        $gone = ErasureLog::delete($ctx, 'call_invites', "DELETE FROM call_invites WHERE {$own} AND invited_user_id IS NULL RETURNING id", [$personId]);
+        $numbers = ErasureLog::anonymise($ctx, 'call_invites', "UPDATE call_invites SET phone_hash = NULL, phone_last3 = NULL
+            WHERE phone_hash IS NOT NULL AND invited_user_id IS NOT NULL AND ({$own} OR invited_user_id IN (SELECT user_id FROM persons WHERE id = ?)) RETURNING id", [$personId, $personId]);
+
+        return (new ErasureReport)
+            ->deleted('call_invites', $gone)
+            ->anonymised('call_invites', $numbers, ['phone_hash', 'phone_last3'])
+            ->kept('consults', DB::table('consults')->where('person_id', $personId)->count(), self::RECORD)
+            ->kept('call_messages', self::ofConsults('call_messages', $personId)->count(), self::RECORD)
+            ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD);
+    }
+
+    private static function ofConsults(string $table, string $personId): Builder
+    {
+        return DB::table($table)->whereIn('consult_id', DB::table('consults')->select('id')->where('person_id', $personId));
+    }
+}

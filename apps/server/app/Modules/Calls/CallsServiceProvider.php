@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls;
 
 use App\Core\Auth\Contracts\ConsultAccessResolver;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
@@ -12,6 +13,8 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Calls\DataRights\CallSection;
+use App\Modules\Calls\DataRights\OpenCallBlocker;
 use App\Modules\Calls\Events\ConsultCallEnded;
 use App\Modules\Calls\Listeners\SumUpEndedCall;
 use App\Modules\Calls\Support\CallTablePresence;
@@ -40,6 +43,8 @@ final class CallsServiceProvider extends ServiceProvider
         $this->app->bind(CallPresence::class, CallTablePresence::class);
         $this->app->bind(CallDoor::class, WayToCall::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
+        $this->app->tag(CallSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(OpenCallBlocker::class, PersonDataRegistry::BLOCKERS);
         // plan-WP-15 decision 13: asked again when the SMS of a ring leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('ring', fn (): StillTrue => $app->make(RingStillRings::class));

@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Calls\DataRights;
+
+use App\Core\DataRights\ExportBundle;
+use App\Core\Time\DhakaTime;
+use App\Modules\Accounts\Support\PersonNames;
+use App\Modules\Accounts\Support\Sections\KnownToday;
+use App\Modules\Accounts\Support\Sections\SectionPart;
+use App\Modules\Booking\Support\CallHeads;
+use App\Modules\Calls\Enums\CallRole;
+use App\Modules\Calls\Models\CallMessage;
+use App\Modules\Calls\Models\CallParticipant;
+use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Support\BookedWith;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The consults of one person in the copy of their data (plan-WP-16): each one that began, who was in the call, and what was written beside
+ * it, the newest consult first. A paper is named here with its moment; the paper itself is in the part of the health record.
+ *
+ * Who it was stands there by name only for the doctors and for those who manage or care for the person today (KnownToday). Of a consult
+ * of somebody else, into which this person was invited, only the moment is told: what was said there belongs to the other one.
+ */
+final class CallCopy
+{
+    private const array FHIR = ['in_progress' => 'in-progress', 'interrupted' => 'onleave', 'ended' => 'finished', 'closed' => 'finished', 'cancelled' => 'cancelled'];
+
+    public function __construct(
+        private readonly KnownToday $known,
+        private readonly PersonNames $names,
+        private readonly BookedWith $with,
+        private readonly CallHeads $heads,
+    ) {}
+
+    public function write(string $key, string $personId, ExportBundle $bundle): void
+    {
+        $part = new SectionPart;
+        $consults = Consult::query()->where('person_id', $personId)->whereNotNull('started_at')->orderByDesc('started_at')->orderByDesc('id')->get();
+        $ids = $consults->pluck('id')->all();
+        $sessions = CallSession::query()->whereIn('consult_id', $ids)->pluck('consult_id', 'id')->all();
+        $places = CallParticipant::query()->whereIn('call_session_id', array_keys($sessions))->whereNotNull('joined_at')->whereNotNull('user_id')
+            ->orderBy('joined_at')->orderBy('id')->get()->groupBy(static fn (CallParticipant $one): string => $sessions[$one->call_session_id]);
+        $messages = CallMessage::query()->whereIn('consult_id', $ids)->orderBy('sent_at')->orderBy('id')->get()->groupBy('consult_id');
+        $heads = $this->heads->ofMany(array_values($consults->pluck('booking_id')->filter()->all()));
+        $who = $this->who($personId, [...$places->flatten(1)->pluck('user_id')->all(), ...$messages->flatten(1)->pluck('sender_user_id')->all()]);
+
+        foreach ($consults as $consult) {
+            $head = $heads[$consult->booking_id] ?? null;
+            $part->resource($this->encounter($consult, $head['doctorName'] ?? null));
+            $part->line('call', $head['number'] ?? null, self::time($consult->started_at), self::time($consult->ended_at), $head['doctorName'] ?? null, SectionPart::word("call_status.{$consult->status}"));
+            foreach (($places->get($consult->id) ?? new Collection)->unique('user_id') as $place) {
+                $part->line('call_person', $who[$place->user_id], SectionPart::word("call_role.{$place->role}"));
+            }
+            foreach ($messages->get($consult->id) ?? [] as $message) {
+                $part->resource($this->communication($message, $personId));
+                $part->line($message->file_id === null ? 'call_message' : 'call_paper', self::time($message->sent_at), $who[$message->sender_user_id], $message->body_enc);
+            }
+        }
+        $this->asGuest($part, $personId);
+
+        $bundle->put($key, $part->toArray());
+    }
+
+    private function asGuest(SectionPart $part, string $personId): void
+    {
+        $moments = CallParticipant::query()->where('role', CallRole::Invitee->value)->whereNotNull('joined_at')
+            ->whereIn('user_id', DB::table('persons')->select('user_id')->where('id', $personId)->whereNotNull('user_id'))
+            ->orderByDesc('joined_at')->orderByDesc('id')->get();
+        foreach ($moments as $moment) {
+            $part->line('call_guest', self::time($moment->joined_at));
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $userIds
+     * @return array<string, string|array{word: string}>
+     */
+    private function who(string $personId, array $userIds): array
+    {
+        $userIds = array_values(array_unique($userIds));
+        $own = $this->names->loginsOf([$personId])[$personId] ?? null;
+        $doctorIds = DB::table('doctors')->whereIn('user_id', $userIds)->pluck('id', 'user_id')->all();
+        $doctors = $this->with->doctors(array_values(array_map(strval(...), $doctorIds)));
+        $known = array_values(array_intersect($userIds, $this->known->of($personId)));
+        $names = $this->names->ofLogins($known);
+
+        $who = [];
+        foreach ($userIds as $id) {
+            $doctor = $doctors[$doctorIds[$id] ?? ''] ?? null;
+            $who[$id] = match (true) {
+                $id === $own => SectionPart::word('me'),
+                isset($doctorIds[$id]) => ($doctor['name'] ?? null) === null ? SectionPart::word('call_role.doctor') : trim("{$doctor['title']} {$doctor['name']}"),
+                in_array($id, $known, true) => $names[$id] ?? SectionPart::word('booking_by.helper'),
+                default => SectionPart::word('call_somebody'),
+            };
+        }
+
+        return $who;
+    }
+
+    /** @return array<string, mixed> */
+    private function encounter(Consult $consult, ?string $doctor): array
+    {
+        return array_filter([
+            'resourceType' => 'Encounter',
+            'id' => $consult->id,
+            'extension' => [['url' => 'urn:dorodi:consult-status', 'valueString' => $consult->status]],
+            'status' => self::FHIR[$consult->status] ?? 'unknown',
+            'class' => ['system' => 'http://terminology.hl7.org/CodeSystem/v3-ActCode', 'code' => 'VR'],
+            'subject' => ['reference' => "Patient/{$consult->person_id}"],
+            'participant' => $doctor === null ? null : [['individual' => ['display' => $doctor]]],
+            'appointment' => [['reference' => "Appointment/{$consult->booking_id}"]],
+            'period' => array_filter(['start' => SectionPart::moment($consult->started_at), 'end' => SectionPart::moment($consult->ended_at)]),
+        ], static fn (mixed $value): bool => $value !== null);
+    }
+
+    /** @return array<string, mixed> */
+    private function communication(CallMessage $message, string $personId): array
+    {
+        return array_filter([
+            'resourceType' => 'Communication',
+            'id' => $message->id,
+            'status' => 'completed',
+            'subject' => ['reference' => "Patient/{$personId}"],
+            'encounter' => ['reference' => "Encounter/{$message->consult_id}"],
+            'sent' => SectionPart::moment($message->sent_at),
+            'payload' => $message->body_enc === null ? null : [['contentString' => $message->body_enc]],
+        ], static fn (mixed $value): bool => $value !== null);
+    }
+
+    private static function time(?CarbonImmutable $at): ?string
+    {
+        return $at === null ? null : DhakaTime::toDhaka($at)->format('Y-m-d H:i');
+    }
+}
