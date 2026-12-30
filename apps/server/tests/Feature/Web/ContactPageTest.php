@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Modules\Support\Jobs\RingAlarmJob;
 use App\Modules\Support\Models\ContactMessage;
 use App\Modules\Support\Support\ComplaintNews;
 use App\Modules\Support\Support\StaffAlarm;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -108,8 +111,7 @@ it('takes three a day of one number, however it is typed, and five an hour of on
         wp15bContactSend(['phone' => $typed])->assertCreated();
         $this->clock->advance('61 minutes');
     }
-    $answer = wp15bContactSend()->assertTooManyRequests();
-    expect($answer->json('code'))->toBe('contact_enough')->and($answer->json('errors'))->toHaveKey('phone');
+    $ofTheNumber = wp15bContactSend()->assertTooManyRequests();
     $this->clock->advance('1 day');
     wp15bContactSend()->assertCreated();
 
@@ -117,8 +119,26 @@ it('takes three a day of one number, however it is typed, and five an hour of on
     foreach (range(1, 5) as $n) {
         wp15bContactSend(['phone' => "0171200009{$n}"])->assertCreated();
     }
-    wp15bContactSend(['phone' => '01712000099'])->assertTooManyRequests();
+    $ofTheAddress = wp15bContactSend(['phone' => '01712000099'])->assertTooManyRequests();
     expect(ContactMessage::query()->count())->toBe(9);
+
+    // Whoever types the number of somebody else hears nothing about it: both limits give one and the same answer.
+    $said = fn (TestResponse $answer): array => [
+        Arr::except((array) $answer->json(), ['request_id', 'instance']),
+        collect($answer->headers->all())->except(['date', 'x-request-id'])->map(fn (array $values): string => implode(',', $values))->sortKeys()->all(),
+    ];
+    expect($said($ofTheNumber))->toBe($said($ofTheAddress))
+        ->and($ofTheNumber->json('code'))->toBe('contact_enough')->and($ofTheNumber->json())->not->toHaveKey('errors')
+        ->and($ofTheNumber->json('title'))->toBe('Too many messages came just now. Write again later.')
+        ->and($ofTheNumber->headers->has('X-RateLimit-Remaining'))->toBeFalse()->and($ofTheNumber->headers->get('Retry-After'))->toBe('3600');
+});
+
+it('asks for a call when the limit is reached and we have a number', function (): void {
+    app(SettingsService::class)->asSystem()->set('brand.support_phone', '09611-123456', SettingScope::global(), 'A real number in the test');
+    foreach (range(1, 5) as $n) {
+        wp15bContactSend(['phone' => "0171200009{$n}"])->assertCreated();
+    }
+    expect(wp15bContactSend(['phone' => '01712000099'])->assertTooManyRequests()->json('title'))->toBe('Too many messages came just now. Please call us.');
 });
 
 it('brings help in the same answer when a danger word is in it, and wakes our people', function (): void {

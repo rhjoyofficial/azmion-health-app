@@ -113,6 +113,7 @@ it('refuses the task of a call-back of the own side, and shows no number, no wor
     wp15bChatUrl('About my pregnancy', 'call_back');
     $tie->call($this);
     $task = SupportFixtures::task('call_back');
+    $colleague = SupportFixtures::staff(['OPS'], 'Selim Office');
 
     $row = SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'][0];
     expect([$row['name'], $row['phone'], $row['note'], $row['caseUrl'], $row['isOwnSide']])->toBe(['Rahima Begum', null, null, null, true]);
@@ -124,10 +125,41 @@ it('refuses the task of a call-back of the own side, and shows no number, no wor
     $this->postJson("{$url}/number")->assertStatus(409)->assertJson(['code' => 'colleague_does']);
     expect([$task->refresh()->status, $task->assigned_to, $task->outcome_note_enc])->toBe(['open', null, null])->and(wp15bRefusals())->toBe(3);
 
-    $colleague = SupportFixtures::staff(['OPS'], 'Selim Office');
     expect(SupportFixtures::page($colleague, '/admin/support/tasks')['list']['data'][0]['isOwnSide'])->toBeFalse();
     SupportFixtures::post($colleague, "{$url}/take")->assertSessionHasNoErrors();
     expect($task->refresh()->assigned_to)->toBe($colleague->id);
+})->with($sides);
+
+it('lets somebody call their own side when nobody else active holds the right, with a line of its own, and keeps the conversation closed', function (Closure $tie): void {
+    $chat = wp15bChatUrl('About my pregnancy', 'call_back');
+    $tie->call($this);
+    $task = SupportFixtures::task('call_back');
+    $url = "/admin/support/tasks/{$task->id}";
+    $lines = fn (): int => DB::table('audit_logs')->where('action', OwnSide::CALLED_ALONE)->where('actor_user_id', $this->office->id)->where('subject_id', $task->id)->count();
+    // Neither a colleague who has left nor one without the right for these calls can do it.
+    SupportFixtures::staff(['OPS'], 'Gone Office')->update(['status' => 'locked']);
+    SupportFixtures::staff(['FIN'], 'Fahim Finance');
+
+    // The number, but neither the words nor the way to the conversation.
+    $row = SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'][0];
+    expect([$row['isOwnSide'], $row['isNobodyElse'], $row['caseUrl'], $row['note']])->toBe([true, true, null, null])->and($row['phone'])->toBeString();
+
+    SupportFixtures::post($this->office, "{$url}/number")->assertOk()->assertJson(['phone' => (string) $this->writer->phone_enc]);
+    SupportFixtures::post($this->office, "{$url}/take")->assertSessionHasNoErrors();
+    expect($lines())->toBe(2)->and($task->refresh()->assigned_to)->toBe($this->office->id);
+    SupportFixtures::get($this->office, $chat)->assertRedirect('/admin/support');
+    foreach (['take' => [], 'messages' => ['body' => 'I call you'], 'close' => []] as $door => $data) {
+        SupportFixtures::post($this->office, "{$chat}/{$door}", $data)->assertSessionHasErrors();
+    }
+
+    // Somebody with the right is there again: from this moment a colleague does it.
+    $colleague = SupportFixtures::staff(['OPS'], 'Selim Office');
+    SupportFixtures::post($this->office, "{$url}/outcome", ['reached' => true, 'note' => 'Reached'])->assertSessionHasErrors();
+    expect(SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'][0])->toMatchArray(['isOwnSide' => true, 'isNobodyElse' => false, 'phone' => null]);
+
+    $colleague->update(['status' => 'locked']);
+    SupportFixtures::post($this->office, "{$url}/outcome", ['reached' => true, 'note' => 'Reached'])->assertSessionHasNoErrors();
+    expect($task->refresh()->status)->toBe('done')->and($lines())->toBe(3);
 })->with($sides);
 
 it('leaves every other kind of call to whoever is there: it says only "please call"', function (): void {

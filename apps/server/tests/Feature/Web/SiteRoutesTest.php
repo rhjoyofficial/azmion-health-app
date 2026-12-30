@@ -8,6 +8,7 @@ use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Http\Middleware\HandleAppearance;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
 use App\Modules\Web\Http\Middleware\KeptForAnHour;
+use App\Modules\Web\Http\Middleware\SaysOnlyEnough;
 use App\Modules\Web\Http\Middleware\SiteLocale;
 use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
@@ -51,7 +52,7 @@ const SITE_ROUTES = [
     'site.videos.show' => ['{locale}/videos/{video}', ['site']],
     // plan-WP-15 decisions 32 and 33: the one form of the website, and a page that may be kept for an hour.
     'site.contact' => ['{locale}/contact', ['site']],
-    'site.contact.store' => ['{locale}/contact', ['site', 'throttle:contact']],
+    'site.contact.store' => ['{locale}/contact', ['site', SaysOnlyEnough::class, 'throttle:contact']],
     'site.emergency' => ['{locale}/emergency', [KeptForAnHour::class, 'site']],
     'site.page' => ['{locale}/{slug}', ['site']],
     'site.fallback' => ['{sitePath}', ['site']],

@@ -3,7 +3,14 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import {
     LOOKS,
     applyTheme,
@@ -118,7 +125,9 @@ describe('what is about their own side', () => {
 
     it('is a row without a link, and says who does it', () => {
         renderKit(
-            <SupportInbox {...inboxPage({ list: pageOf([threadRow({ url: null })]) })} />,
+            <SupportInbox
+                {...inboxPage({ list: pageOf([threadRow({ url: null })]) })}
+            />,
         );
         const table = within(screen.getByRole('table'));
 
@@ -160,6 +169,34 @@ describe('what is about their own side', () => {
             ),
         ).toBeVisible();
         none(ACTS);
+    });
+});
+
+describe('a call to the own side when nobody else is there', () => {
+    it('may be made, and says why', () => {
+        renderKit(
+            <SupportTasks
+                {...tasksPage([
+                    taskRow({
+                        kind: 'call_back',
+                        bookingUrl: null,
+                        caseUrl: null,
+                        isOwnSide: true,
+                        isNobodyElse: true,
+                    }),
+                ])}
+            />,
+        );
+        const table = within(screen.getByRole('table'));
+
+        expect(
+            table.getByText(
+                'This is about you or somebody near you. Nobody else is there, so you may call.',
+            ),
+        ).toBeVisible();
+        expect(table.queryByText('A colleague does this one')).toBeNull();
+        expect(table.getByRole('button', { name: 'I take it' })).toBeVisible();
+        expect(table.queryByRole('link')).toBeNull();
     });
 });
 
@@ -259,10 +296,9 @@ describe('a task', () => {
         await user.click(
             table.getByRole('button', { name: 'Show the whole number' }),
         );
-        expect(await table.findByRole('link', { name: /^Call/ })).toHaveAttribute(
-            'href',
-            'tel:+8801711000123',
-        );
+        expect(
+            await table.findByRole('link', { name: /^Call/ }),
+        ).toHaveAttribute('href', 'tel:+8801711000123');
         expect(fetching).toHaveBeenCalledWith(
             '/admin/support/tasks/k-1/number',
             expect.objectContaining({ method: 'POST' }),

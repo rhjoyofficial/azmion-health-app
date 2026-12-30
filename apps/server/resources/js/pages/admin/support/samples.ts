@@ -109,6 +109,7 @@ export function taskRow(values: Partial<SupportTaskRow> = {}): SupportTaskRow {
         endedAt: null,
         caseUrl: null,
         isOwnSide: false,
+        isNobodyElse: false,
         bookingUrl: '/admin/bookings/b-1',
         ...values,
     };
