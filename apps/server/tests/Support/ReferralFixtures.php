@@ -27,7 +27,7 @@ final class ReferralFixtures
 
         return Consult::factory()->create([
             'booking_id' => $booking->id, 'status' => $status, 'consent_record_id' => $consent->id, 'started_at' => $at, 'ended_at' => $at->addMinutes(20), 'service_outcome' => 'enough',
-            ...($status === 'closed' ? ['closed_at' => $at->addMinutes(30), 'close_kind' => 'no_prescription', 'checklist_done_at' => $at->addMinutes(25)] : []),
+            ...($status === 'closed' ? ['closed_at' => $at->addMinutes(30), 'close_kind' => 'no_prescription', 'close_reason_enc' => 'Advice only', 'checklist_done_at' => $at->addMinutes(25)] : []),
         ])->id;
     }
 
