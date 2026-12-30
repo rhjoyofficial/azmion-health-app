@@ -47,6 +47,7 @@ final class NotificationTemplateSeeder extends Seeder
         'security.pin_locked' => ['অ্যাকাউন্ট সাময়িক বন্ধ', 'অনেকবার ভুল চেষ্টার কারণে {{m}} মিনিট সাইন-ইন বন্ধ থাকবে।', 'Sign-in paused', 'Too many wrong tries: sign-in is paused for {{m}} minutes.'],
         'security.phone_changed' => ['ফোন নম্বর বদলানো হয়েছে', 'আপনার অ্যাকাউন্টের ফোন নম্বর বদলানো হয়েছে এবং অন্য সব ডিভাইস সাইন আউট করা হয়েছে।', 'Phone number changed', 'The phone number of your account was changed and every other device was signed out.'],
         'security.phone_change_not_me' => ['ফোন নম্বর বদল', 'দরদী: এই নম্বর থেকে আপনার অ্যাকাউন্ট অন্য নম্বরে সরানো হয়েছে। আপনি না করলে ৭২ ঘণ্টার মধ্যে এখানে চাপুন: {{link}}', 'Phone number moved', 'Dorodi: your account was moved from this number to another one. If this was not you, open within 72 hours: {{link}}'],
+        'security.payout_account_changed' => ['টাকা নেওয়ার অ্যাকাউন্ট বদলানো হয়েছে', 'আপনার আয়ের টাকা এখন থেকে নতুন অ্যাকাউন্টে যাবে। আপনি না বদলালে এখনই সাপোর্টে যোগাযোগ করুন।', 'Payout account changed', 'Your earnings go to a new account from now on. If you did not change it, contact support now.'],
         'security.account_locked' => ['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। সাহায্যের জন্য সাপোর্টে যোগাযোগ করুন।', 'Account locked', 'Your account was locked. Contact support for help.'],
         // B-N9: to the admins that are left, when an account was frozen from the owner's "this was not me" link.
         'security.account_frozen_by_link' => ['মালিকের লিংক থেকে অ্যাকাউন্ট বন্ধ', 'ফোন নম্বর বদলের পর মালিক "এটা আমি করিনি" লিংক থেকে একটি অ্যাকাউন্ট বন্ধ করেছেন। অডিট লগের সাপোর্ট কাজটি দেখুন।', 'Account frozen from the owner link', 'After a phone number change the owner froze an account from the "this was not me" link. See the support task in the audit log.'],
@@ -504,6 +505,11 @@ final class NotificationTemplateSeeder extends Seeder
         'security.phone_changed' => [
             'দরদী: আপনার অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। অন্য সব ডিভাইস সাইন আউট করা হয়েছে। আপনি না করলে সাপোর্টে যোগাযোগ করুন।',
             'Dorodi: your account now uses this number. Every other device was signed out. If this was not you, contact support.',
+        ],
+        // plan-WP-13 decision 39: where the earnings of a doctor go. No number, no name of a bank.
+        'security.payout_account_changed' => [
+            'দরদী: আপনার আয়ের টাকা নেওয়ার অ্যাকাউন্ট বদলানো হয়েছে। আপনি না বদলালে এখনই সাপোর্টে যোগাযোগ করুন।',
+            'Dorodi: the account your earnings go to was changed. If you did not change it, contact support now.',
         ],
         // plan-WP-11 decision 50: an admin reset the PIN of a doctor. No name, no reason, no link.
         'security.own_second_step_reset' => [

@@ -66,6 +66,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'console_videos',
         'data',
         'doctors',
+        'earnings',
         'feedback',
         'fees',
         'forms',

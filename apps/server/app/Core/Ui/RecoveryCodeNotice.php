@@ -94,6 +94,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'console/bookings/show',
         'console/consent/doctor',
         'console/credentials/index',
+        'console/earnings/account',
+        'console/earnings/index',
         'console/fee-offers/index',
         'console/home',
         'console/profile/edit',

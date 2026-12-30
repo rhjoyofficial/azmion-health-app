@@ -110,6 +110,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         }
         Route::middleware('web')->group(__DIR__.'/routes/web-pay.php');
         Route::middleware('web')->group(__DIR__.'/routes/admin-money.php');
+        Route::group([], __DIR__.'/routes/console-earnings.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         // Outside of `web`: no session and no form token.
         Route::group([], __DIR__.'/routes/webhooks.php');

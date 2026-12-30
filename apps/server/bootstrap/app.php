@@ -112,6 +112,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'title', 'occurred_on', 'kind', 'search',
             // The form before a consult and the ticked danger signs (plan-WP-12, privacy reading L8).
             'answers', 'signs',
+            // Where the earnings of a doctor go (plan-WP-13 decision 39).
+            'holder', 'provider', 'branch', 'number',
         ]);
 
         $exceptions->shouldRenderJsonWhen(
