@@ -25,7 +25,7 @@ use Illuminate\Support\Str;
 /**
  * Shows a report to the doctor of a consult (plan-WP-17 decision 39): papers of the record and a note, free, until the window of the consult
  * ends. No slot, no call, no booking. One for each consult; more papers can follow until the doctor has answered. The papers are shared with
- * this doctor until the same end. The locks: person, consult, chat, papers.
+ * this doctor until the same end, or until the answer is due when that is later. The locks: person, consult, chat, papers.
  */
 final readonly class SendReport
 {
@@ -71,7 +71,7 @@ final readonly class SendReport
                 throw new RxProblem('report_answered');
             }
 
-            $this->share->handle($by, $consult->personId, $ids, $chat->doctorId, ShareEnd::fixed($consult->followupUntil), tellDoctor: false);
+            $this->share->handle($by, $consult->personId, $ids, $chat->doctorId, ShareEnd::fixed(ReportAccess::papersUntil($consult, $chat->dueAt)), tellDoctor: false);
             $files = array_values(array_diff($this->papers->filesOf($consult->personId, $ids), $this->chats->files($chat->id)));
             if ($files === [] && $note === null) {
                 // Sent before, all of them: nothing is new and nobody is told.

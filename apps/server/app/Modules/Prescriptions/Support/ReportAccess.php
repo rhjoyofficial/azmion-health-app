@@ -15,6 +15,7 @@ use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\DoctorPortal\Support\ReportChat;
 use App\Modules\DoctorPortal\Support\ReportChats;
 use App\Modules\Doctors\Support\ApprovedDoctor;
+use Carbon\CarbonImmutable;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -59,6 +60,12 @@ final readonly class ReportAccess
     public function isOpen(ConsultState $consult): bool
     {
         return $consult->status === 'closed' && $consult->doctorId !== null && $consult->followupUntil?->isAfter($this->clock->now()) === true;
+    }
+
+    /** The papers are open to the doctor until the later of the two: the window ends, or the answer is due. */
+    public static function papersUntil(ConsultState $consult, CarbonImmutable $dueAt): CarbonImmutable
+    {
+        return $consult->followupUntil?->isAfter($dueAt) === true ? $consult->followupUntil : $dueAt;
     }
 
     /** Null: not the own side, or the consult is hidden from this reader. */

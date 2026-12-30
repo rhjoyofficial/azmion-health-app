@@ -147,6 +147,17 @@ it('shows under every address that was ever printed, and under no other name', f
     $this->get("https://other.dorodi.example{$path}")->assertNotFound()->assertDontSeeText('GENUINE');
 });
 
+it('never repeats the name it was asked under when that name was never printed, on reading and on typing', function (string $host): void {
+    config(['app.trusted_hosts' => ['other.dorodi.example']]);
+    $address = "https://{$host}".($this->address)();
+
+    foreach ([$this->get($address), $this->post($address, ['number' => $this->number])] as $answer) {
+        expect($answer->getStatusCode())->toBe($host === 'other.dorodi.example' ? 404 : 400)
+            ->and($answer->getContent())->not->toContain($host)->not->toContain('GENUINE')
+            ->and(implode("\n", array_merge(...array_values($answer->headers->all()))))->not->toContain($host);
+    }
+})->with(['one of our other names' => ['other.dorodi.example'], 'a stranger' => ['evil.example']]);
+
 describe('the six digits', function (): void {
     it('show the medicines, the first letters and the age group, and no name and no illness', function (): void {
         $answer = ($this->type)($this->number)->assertOk()->assertSeeText(['GENUINE', 'PARACETAMOL', 'R. K.', 'by mouth', 'for 5 days', 'Total: 10 tablets', 'Compare with the paper']);

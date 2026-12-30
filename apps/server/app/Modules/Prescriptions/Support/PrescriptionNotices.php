@@ -16,7 +16,7 @@ use App\Modules\Accounts\Support\HiddenItemType;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Scope;
-use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
@@ -68,7 +68,7 @@ final readonly class PrescriptionNotices
     public function shownToDoctor(Prescription $prescription, string $itemId): void
     {
         $version = PrescriptionVersion::query()->findOrFail((string) $prescription->current_version_id);
-        $doctor = User::query()->whereIn('id', Doctor::query()->select('user_id')->whereKey($version->signed_by_doctor_id))->first();
+        $doctor = User::query()->whereKey(DoctorRows::loginOf($version->signed_by_doctor_id))->first();
         if ($doctor === null || $version->signed_at === null) {
             return;
         }

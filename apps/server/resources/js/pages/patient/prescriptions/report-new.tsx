@@ -208,7 +208,14 @@ function SendForm(props: RxReportNewPage & { until: string }) {
             )}
             <div className="flex flex-col items-start gap-3">
                 <p className="text-body text-text-secondary">
-                    {t('rx_report.shared', { date: until })}
+                    {props.sharedUntil === null
+                        ? t('rx_report.shared_hours', { n: props.answerHours })
+                        : t(
+                              props.sharedUntil === props.until
+                                  ? 'rx_report.shared'
+                                  : 'rx_report.shared_late',
+                              { date: format.dateTime(props.sharedUntil) },
+                          )}
                 </p>
                 <Button type="submit" loading={busy} className={wrapButton}>
                     {t('rx_report.send')}

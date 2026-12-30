@@ -28,6 +28,8 @@ export type RxReportNewPage = {
     person: { name: string };
     /** Null: the days of sending are over. */
     until: string | null;
+    /** How long the doctor can open the papers. Null: `answerHours` from the sending on, because the window ends before that. */
+    sharedUntil: string | null;
     papers: Paginated<RxReportChoice>;
     maxPapers: number;
     noteMax: number;

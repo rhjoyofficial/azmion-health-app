@@ -27,9 +27,9 @@ final class VideoCovers
             <<<'SQL'
                 SELECT c.id AS cover_id, min(substr(split_part(k.object_key, '/', 3), 2)::int) AS width
                 FROM unnest(?::uuid[]) c (id)
-                JOIN files k ON k.bucket = ? AND k.deleted_at IS NULL
-                    AND k.object_key COLLATE "C" >= 'video-cover-variants/' || c.id || '/w'
-                    AND k.object_key COLLATE "C" < 'video-cover-variants/' || c.id || '/x'
+                CROSS JOIN LATERAL (SELECT f.object_key, f.size_bytes FROM files f WHERE f.bucket = ? AND f.deleted_at IS NULL
+                    AND f.object_key COLLATE "C" >= 'video-cover-variants/' || c.id || '/w'
+                    AND f.object_key COLLATE "C" < 'video-cover-variants/' || c.id || '/x' OFFSET 0) k
                 GROUP BY c.id
                 SQL,
             ['{'.implode(',', array_unique($covers)).'}', Bucket::PublicMedia->value],

@@ -36,7 +36,7 @@ final readonly class ShareEnd
         return new self(null, $at->utc());
     }
 
-    /** An end that the house sets and nobody has chosen: a report after a consult is open until its window ends (plan-WP-17 decision 39). */
+    /** An end that the house sets and nobody has chosen: a report after a consult is open until its window ends or its answer is due (plan-WP-17 decision 39). */
     public static function fixed(CarbonImmutable $at): self
     {
         return new self(null, $at->utc(), true);

@@ -68,10 +68,15 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
 
     protected $table = 'prescription_versions';
 
-    /** @return array<string, AuditField> the name and the hash of a list of seals (SealLists), readable: the nightly check compares them */
+    /**
+     * What stands in the log as it is: the name and the hash of a list of seals (SealLists), which the nightly check compares, that a
+     * reason was given, and that a medical lead cancelled for the own side.
+     *
+     * @return array<string, AuditField>
+     */
     public function auditFields(): array
     {
-        return ['list_file' => AuditField::Clear, 'list_sha256' => AuditField::Clear];
+        return array_fill_keys(['list_file', 'list_sha256', 'reason_given', 'own_side'], AuditField::Clear);
     }
 
     protected $guarded = [];

@@ -375,6 +375,15 @@ describe('015010: planned notices', function (): void {
 
 describe('there and back', function (): void {
     it('goes down, up and down again and leaves the same schema each time', function (): void {
+        // 017020 adds two circles to the list and takes them away again (PrescriptionPatientSideSchemaTest).
+        DB::unprepared(<<<'SQL'
+            ALTER TABLE message_logs
+                DROP CONSTRAINT message_logs_circle_check,
+                DROP CONSTRAINT message_logs_circle_person_check,
+                ADD CONSTRAINT message_logs_circle_check CHECK (circle IN ('login','side','side_payments','payer','critical','number')),
+                ADD CONSTRAINT message_logs_circle_person_check CHECK (
+                    circle NOT IN ('side','side_payments','critical') OR person_id IS NOT NULL OR status NOT IN ('queued','waiting'));
+            SQL);
         $with = wp15World();
         foreach ([2, 1, 0] as $number) {
             wp15Migration($number)->down();

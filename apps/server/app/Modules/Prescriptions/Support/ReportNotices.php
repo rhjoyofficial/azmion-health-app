@@ -16,7 +16,7 @@ use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Calls\Support\ConsultState;
 use App\Modules\DoctorPortal\Support\ReportChat;
-use Illuminate\Support\Facades\DB;
+use App\Modules\Doctors\Support\DoctorRows;
 
 /** The two notices about a report after a consult (plan-WP-17 decision 39), in the app alone: no word of the note, of a paper or of the answer. */
 final readonly class ReportNotices
@@ -26,7 +26,7 @@ final readonly class ReportNotices
     /** To the doctor, for each sending: papers can follow until the answer. */
     public function sent(ReportChat $chat, ConsultState $consult, string $sending): void
     {
-        $doctor = User::query()->whereKey(DB::table('doctors')->where('id', $chat->doctorId)->value('user_id'))->first();
+        $doctor = User::query()->whereKey(DoctorRows::loginOf($chat->doctorId))->first();
         if ($doctor !== null) {
             $this->tell($doctor, 'prescription.report_sent', $chat, ['date' => $consult->endedAt === null ? '' : DateFormat::date(DhakaTime::toDhaka($consult->endedAt))], null, $sending);
         }

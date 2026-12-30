@@ -72,6 +72,8 @@ final class CmsImageCopies
             return [];
         }
 
+        // One look into the index for each picture (LATERAL with OFFSET 0). As a plain join the database takes the range of a key for a ninth
+        // of all files, and reads the whole table for a page with a few pictures.
         $list = '{'.implode(',', $ids).'}';
         $rows = DB::select(
             <<<'SQL'
@@ -81,9 +83,9 @@ final class CmsImageCopies
                 UNION ALL
                 SELECT k.object_key, k.size_bytes, NULL, NULL
                 FROM unnest(?::uuid[]) c (id)
-                JOIN files k ON k.bucket = ? AND k.deleted_at IS NULL
-                    AND k.object_key COLLATE "C" >= 'cms-variants/' || c.id || '/w'
-                    AND k.object_key COLLATE "C" < 'cms-variants/' || c.id || '/x'
+                CROSS JOIN LATERAL (SELECT f.object_key, f.size_bytes FROM files f WHERE f.bucket = ? AND f.deleted_at IS NULL
+                    AND f.object_key COLLATE "C" >= 'cms-variants/' || c.id || '/w'
+                    AND f.object_key COLLATE "C" < 'cms-variants/' || c.id || '/x' OFFSET 0) k
                 SQL,
             [$list, Bucket::PublicMedia->value, $list, Bucket::PublicMedia->value],
         );

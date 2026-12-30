@@ -324,7 +324,7 @@ it('R15: says that it was the own side when a medical lead comes to care for the
     $this->pair->committed($this->sign);
     $care = function (): void {
         app(RxLocks::class)->person($this->consult->person_id);
-        PayFixtures::samePhone($this->office, BookingFixtures::caregiver(Person::query()->findOrFail($this->consult->person_id), ['bookings']));
+        PayFixtures::samePhone($this->office, BookingFixtures::caregiver(Person::query()->findOrFail($this->consult->person_id), ['bookings'], text: null));
     };
     $answer = $this->pair->raceThenAgain($level, $care, function (): string {
         ($this->as)($this->office);

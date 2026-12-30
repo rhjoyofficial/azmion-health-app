@@ -26,6 +26,12 @@ final class PersonNames
         return Person::query()->whereKey($personId)->value('display_name');
     }
 
+    /** The person who signs in with this login; null for a login without one. */
+    public function personOf(string $userId): ?string
+    {
+        return Person::query()->where('user_id', $userId)->value('id');
+    }
+
     /**
      * @param  array<array-key, string>  $personIds
      * @return array<string, string> the own login of each person who has one, by person

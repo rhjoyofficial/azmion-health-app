@@ -79,7 +79,7 @@ function siteRouteOf(string $path, string $method = 'GET'): string
 /** An address the route takes, each parameter filled with the first sample value its own pattern allows; null when none does. */
 function siteAddressFor(RoutingRoute $route): ?string
 {
-    $values = ['0193b6f2-7c1a-7000-8000-000000000001', 'sample', 'pin.max_attempts', '1', '480', 'a/b', 'success'];
+    $values = ['0193b6f2-7c1a-7000-8000-000000000001', 'sample', 'pin.max_attempts', '1', '480', 'a/b', 'success', '01JZX4K7Q2W9N5R8T3V6B1C0DE'];
     $fill = function (array $parameter) use ($route, $values): string {
         $pattern = $route->wheres[$parameter[1]] ?? '[^/]+';
 

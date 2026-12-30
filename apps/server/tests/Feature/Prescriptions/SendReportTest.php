@@ -180,6 +180,8 @@ it('keeps the papers open for the doctor until the answer is due, when that is l
 
     // Nobody has answered: the papers close when it was due, and the doctor can still write.
     $this->clock->advance('3 hours');
+    // What was allowed is kept for one request; a test is one long request.
+    app()->forgetScopedInstances();
     expect($papers())->toBe([]);
     $this->get($open[0])->assertNotFound();
 });

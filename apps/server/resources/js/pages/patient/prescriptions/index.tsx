@@ -75,9 +75,7 @@ function Row({ row }: { row: RxPatientRow }) {
             <div id={aboutId} className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                     {row.status === 'cancelled' ? (
-                        <Badge tone="danger">
-                            {t('rx_my.list.cancelled')}
-                        </Badge>
+                        <Badge tone="danger">{t('rx_my.list.cancelled')}</Badge>
                     ) : row.isRunning ? (
                         <Badge tone="success">{t('rx_my.list.running')}</Badge>
                     ) : null}
