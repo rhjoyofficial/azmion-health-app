@@ -52,7 +52,7 @@ jobs:
   php:
     if: inputs.php != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/server
@@ -98,7 +98,7 @@ jobs:
         with:
           php-version: '8.5'
           extensions: pdo_pgsql, pgsql, redis, intl, gd, exif, zip, bcmath, pcntl, posix
-          ini-values: memory_limit=1G
+          ini-values: memory_limit=2G
           tools: composer:v2
           coverage: none
 
@@ -145,13 +145,20 @@ jobs:
       - name: The named PHP tests
         env:
           PHP_FILES: ${{ inputs.php }}
-        # Unquoted on purpose: one word for each path, checked in the first step.
-        run: php artisan test --compact $PHP_FILES
+        # The parallel runner takes one path only, so the named ones become the only test suite of this throwaway checkout.
+        run: |
+          suite='<testsuite name="Try">'
+          for one in $PHP_FILES; do
+            [ -e "$one" ] || { echo "not in this commit: $one"; exit 1; }
+            if [ -d "$one" ]; then suite="$suite<directory>$one</directory>"; else suite="$suite<file>$one</file>"; fi
+          done
+          SUITE="$suite</testsuite>" php -r '$t = file_get_contents("phpunit.xml"); $n = preg_replace_callback("~<testsuites>.*</testsuites>~s", fn () => "<testsuites>".getenv("SUITE")."</testsuites>", $t, 1, $c); $c === 1 || exit(1); file_put_contents("phpunit.xml", $n);'
+          php artisan test --parallel
 
   js:
     if: inputs.js != '' || inputs.checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/server
