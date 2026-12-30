@@ -21,6 +21,14 @@ final class DoctorOutFixtures
     public const string REASON = 'My child has a high fever';
 
     /** The login of a doctor made by CalendarFixtures, with the role. */
+    /** One human with two logins: the doctor is also this patient. The phone number tells it. */
+    public static function isAlso(string $doctorId, User $patient): void
+    {
+        $set = DB::update('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p
+            WHERE p.id = ? AND p.phone_hash IS NOT NULL AND users.id = (SELECT user_id FROM doctors WHERE id = ?)', [$patient->id, $doctorId]);
+        $set === 1 || throw new LogicException('the patient has no number to share');
+    }
+
     public static function login(string $doctorId, string $role = 'DOC'): User
     {
         $user = User::query()->findOrFail(DB::table('doctors')->where('id', $doctorId)->value('user_id'));

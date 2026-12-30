@@ -14,6 +14,7 @@ use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\DoctorPortal\Support\Intervention;
 use App\Modules\Foundation\Models\UserRole;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -203,11 +204,12 @@ it('the call begins at the moment the doctor cancels: the call stands', function
 it('the doctor of the offer accepts the care of the patient while the patient says yes: never on both sides because of a yes that came second', function (string $level, bool $careFirst): void {
     $offer = wp19b_race_offer();
     [$carer, $invitation] = $this->pair->committed(function (): array {
+        (new NotificationTemplateSeeder)->run();
         // The doctor as a patient: a second login with the same number.
         [$carer] = BookingFixtures::patient();
         $number = '+8801812345679';
         $carer->forceFill(['phone_enc' => $number, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $number)])->save();
-        DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = (SELECT user_id FROM doctors WHERE id = ?)', [$carer->id, $this->dear]);
+        DoctorOutFixtures::isAlso($this->dear, $carer);
         $id = (string) Str::uuid7();
         $invitation = AccountInvitation::factory()->create(['id' => $id, 'kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $this->personId, 'scopes' => ['bookings'],
             'invited_by' => $this->user->id, 'phone_hash' => $carer->phone_hash, 'phone_last3' => substr($number, -3), 'invite_code_hash' => InviteCodeMac::of($id, '123456')]);

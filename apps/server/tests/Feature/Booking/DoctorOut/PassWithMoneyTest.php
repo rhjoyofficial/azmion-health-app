@@ -144,7 +144,7 @@ it('takes no money for a doctor who has come to the side of the patient, and sen
     $offer = ($this->pass)(700);
     $started = $isAtBank ? ($this->payNow)($offer, 200) : null;
     $payments = Payment::query()->count();
-    Pay::samePhone(BookingFixtures::caregiver($this->person, ['bookings']), DoctorOutFixtures::login($this->other));
+    DoctorOutFixtures::isAlso($this->other, BookingFixtures::caregiver($this->person, ['bookings']));
     app()->forgetScopedInstances();
 
     if ($started !== null) {

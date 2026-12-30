@@ -31,7 +31,6 @@ use Tests\Support\DoctorOutFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PassMoneyStandIn;
-use Tests\Support\PayFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -79,7 +78,7 @@ function wp19b_answer(): AnswerPass
 /** The doctor of the offer has a second login as a patient, with the same number, and now takes care of this person. */
 function wp19b_careIsGiven(): void
 {
-    PayFixtures::samePhone(BookingFixtures::caregiver(test()->person, ['bookings']), DoctorOutFixtures::login(test()->other));
+    DoctorOutFixtures::isAlso(test()->other, BookingFixtures::caregiver(test()->person, ['bookings']));
     app()->forgetScopedInstances();
 }
 
