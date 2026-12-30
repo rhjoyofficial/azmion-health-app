@@ -377,7 +377,9 @@ A reader who had not written the code read it twice (`d0621a792`, `24f3d7f7f`). 
 | All PHP tests of the module, with prescriptions, support, schema, settings | 8218 passed, 4 skipped, 26 red: two real faults, see below; the rest faults of the tests. All repaired | GitHub, run 52798609927, 762ad26d5 |
 | The two real faults without their repair | red for the right reason: error 500 in the app; no escalation and no worker in maintenance mode | GitHub, run 52821350671, 8d5a74417 (a commit for this run only) |
 | After the repairs: vault, prescriptions, support, the page tests, Pint, Larastan, lint, format, types | 2324 passed, 4 skipped, 1 red: the test of the two logs expected one line too few, repaired in 303d0abcf; the checks without an error | GitHub, run 52821962957, eeae8f41e |
-| STILL GOING: architecture, core, notices, health, foundation, schema, samples, and the repaired test | page tests of the kit green, no PHP result yet | GitHub, run 52822384744, 303d0abcf |
+| Architecture, health, notices, core, foundation, shared parts of the pages, the route table, and the repaired test of the two logs | 3429 passed, 3 skipped | GitHub, run 52849751004, 96913695c |
+| Schema with all races, and the samples | 5159 passed | GitHub, run 52849768327, 96913695c |
+| The same two in one run | no result: PostgreSQL ran out of connections, then the run was cut off after 40 minutes. The race tests kept their own connections open; no fault of 18b. The repair is on `fix/race-connections` | GitHub, run 52822384744, 303d0abcf |
 
 Not checked: a browser journey, a real phone, a real SMS, a native reader of the Bangla words, and the limits of the danger list, which are samples until the medical lead has signed them.
 
