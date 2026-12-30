@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\AI\Models\AiDraft;
 use App\Modules\AI\Models\AiJob;
+use App\Modules\Booking\Actions\Booking\GiveBookingConsent;
 use App\Modules\Doctors\Models\DoctorConsentRecord;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Foundation\SignIn\Surface;
@@ -32,7 +33,7 @@ beforeEach(function (): void {
     BookingFixtures::shop();
     PassMoneyStandIn::bind();
     $this->ai = VisitAiFixtures::service();
-    [$user, $person] = BookingFixtures::signedUp();
+    [$this->user, $person] = BookingFixtures::signedUp();
     if (app(DoctorConsentStatus::class)->currentVersion() === null) {
         ConsentDocument::factory()->published()->create(['key' => DoctorConsentStatus::DOCUMENT_KEY, 'audience' => 'doctor']);
     }
@@ -41,7 +42,7 @@ beforeEach(function (): void {
     DoctorConsentRecord::factory()->create(['doctor_id' => $this->first]);
     $this->login = DoctorOutFixtures::login($this->first);
     DoctorOutFixtures::works($this->first);
-    $this->booking = MyBookingFixtures::paid($user, $person->id, BookingFixtures::slot($this->first, DoctorOutFixtures::AT));
+    $this->booking = MyBookingFixtures::paid($this->user, $person->id, BookingFixtures::slot($this->first, DoctorOutFixtures::AT));
     $this->pass = function (int $taka): string {
         $second = DoctorOutFixtures::colleague($this->first, $taka);
         DoctorConsentRecord::factory()->create(['doctor_id' => $second]);
@@ -73,8 +74,16 @@ it('never shows the second doctor the brief that was made for the first one', fu
 
     expect(DB::table('bookings')->where('id', $this->booking->id)->value('doctor_id'))->toBe($second)
         ->and([$this->brief->refresh()->status, $this->brief->content_enc, $this->brief->items()->count()])->toBe(['discarded', null, 0])
-        ->and(AiDraft::query()->where('status', 'ready')->where('for_doctor_id', '<>', $second)->exists())->toBeFalse()
-        ->and(json_encode(($this->page)($second)))->not->toContain(VisitAiFixtures::LINE);
+        ->and(AiDraft::query()->where('status', 'ready')->where('for_doctor_id', '<>', $second)->exists())->toBeFalse();
+    // Before the patient says yes to them the page is not there at all.
+    app()->forgetScopedInstances();
+    OfficeFixtures::signIn(DoctorOutFixtures::login($second), Surface::Console);
+    OfficeFixtures::visit("/console/bookings/{$this->booking->id}")->assertNotFound();
+
+    $this->clock->advance('1 minute');
+    app()->forgetScopedInstances();
+    app(GiveBookingConsent::class)->handle($this->user, $this->booking->person_id, $this->booking->id, 1, 'en');
+    expect(json_encode(($this->page)($second)))->not->toContain(VisitAiFixtures::LINE);
 });
 
 it('leaves the brief with the first doctor while the patient is only asked', function (): void {
