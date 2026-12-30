@@ -276,7 +276,7 @@ export type WorkNumbersSpan = {
 export type WorkNumbers = {
     /** The last 7 and 30 days, today with them. */
     spans: Record<'today' | 'week' | 'month', WorkNumbersSpan>;
-    /** Null: patients give no stars. `average` null: fewer than `fewest`. */
+    /** The number of the public. Null: patients give no stars. `average` null: the public sees none yet, it takes `fewest`. */
     stars: { average: number | null; fewest: number } | null;
     countedAt: string;
 };

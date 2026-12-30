@@ -11,9 +11,9 @@
     "work_numbers.no_shows": "যে রোগীরা আসেননি",
     "work_numbers.none": "এখনও কোনো পরামর্শ নেই",
     "work_numbers.minutes": "{count} মিনিট",
-    "work_numbers.stars": "রোগীদের দেওয়া তারা, গত ৩০ দিন",
-    "work_numbers.stars_hint": "এখানে শুধু গড় দেখা যায়, কে কত দিয়েছেন তা নয়।",
-    "work_numbers.stars_few": "{count}টি রেটিং হলে এখানে গড় দেখা যাবে।",
+    "work_numbers.stars": "রোগীদের দেওয়া তারা",
+    "work_numbers.stars_hint": "রোগীরা ওয়েবসাইটে যে গড় দেখেন, এখানেও সেটিই। মাসে একবারের বেশি বদলায় না।",
+    "work_numbers.stars_few": "{count}টি রেটিং গোনা হলে এখানে গড় দেখা যাবে।",
     "work_numbers.stars_average": "৫-এর মধ্যে {average}",
     "work_numbers.counted": "{time}-এ গোনা হয়েছে। পরামর্শ শেষ হলে সেটি কলের দিনের হিসাবে আসে।",
     "work_numbers.title_office": "এই ডাক্তারের হিসাব দেখুন"
