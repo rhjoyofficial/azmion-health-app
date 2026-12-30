@@ -31,8 +31,17 @@ final class NewDoctorController
         $props = $part->page($viewer, $access->find($viewer, $personId, $booking));
 
         // Answered, over, or chosen anew, also behind the button "back": the booking says how it stands.
-        return $props === null ? self::toBooking($personId, $booking)
-            : AuthPages::render('patient/booking/new-doctor', [...$props, 'barName' => $parts->nameInBar(BindPerson::basis($request), $personId)]);
+        if ($props === null) {
+            // Why an answer was refused is for the page the person sees, not for this step.
+            $refused = $request->session()->get('errors')?->first('form');
+            if (is_string($refused) && $refused !== '') {
+                Inertia::flash('toast', ['type' => 'info', 'message' => $refused]);
+            }
+
+            return self::toBooking($personId, $booking);
+        }
+
+        return AuthPages::render('patient/booking/new-doctor', [...$props, 'barName' => $parts->nameInBar(BindPerson::basis($request), $personId)]);
     }
 
     public function accept(AcceptDoctorRequest $request, string $person, string $booking, AnswerPass $answer): Response

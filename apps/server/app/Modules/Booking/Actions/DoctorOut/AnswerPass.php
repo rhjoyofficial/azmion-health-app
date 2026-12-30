@@ -10,6 +10,7 @@ use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingProblem;
+use App\Modules\Booking\Support\DoctorOutOrder;
 use App\Modules\Booking\Support\OpenOffer;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\Calls\Support\ConsultFacts;
@@ -19,6 +20,7 @@ use App\Modules\Payments\Contracts\PassDeals;
 use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Support\StartedPayment;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -67,7 +69,7 @@ final class AnswerPass
             $this->deals->lock($this->offer($payer, $personId, $bookingId, $offerId)->id, $payer);
             // Asked again under the locks: a right that ended a moment ago says yes to nothing.
             $offer = $this->offer($payer, $personId, $bookingId, $offerId);
-            if ($offer->decision === Intervention::ACCEPTED) {
+            if ($offer->decision === Intervention::ACCEPTED && $this->isLast($offer)) {
                 return; // The second tap.
             }
             if ($this->deals->find($offer->id)?->isOffered !== true) {
@@ -87,7 +89,7 @@ final class AnswerPass
         DB::transaction(function () use ($user, $personId, $bookingId, $offerId): void {
             $this->deals->lock($this->named($user, $personId, $bookingId, $offerId)->id, $user);
             $offer = $this->named($user, $personId, $bookingId, $offerId);
-            if ($offer->decision === Intervention::DECLINED) {
+            if ($offer->decision === Intervention::DECLINED && $this->isLast($offer)) {
                 return;
             }
             if (! $offer->isPending()) {
@@ -129,13 +131,21 @@ final class AnswerPass
         return $this->deals->mayDecide($payer, $offer->id) ? $offer : throw new NotFoundHttpException;
     }
 
-    /** Only the last thing the doctor did, and only when it asked something. */
+    /** An offer that was made for this booking, also one that is over: then whoever answers hears that it is over. */
     private function named(User $user, string $personId, string $bookingId, string $offerId): Intervention
     {
         $this->access->side($user, $personId);
-        $offer = $this->interventions->lastOf($this->access->find($user, $personId, $bookingId)->id);
+        $booking = $this->access->find($user, $personId, $bookingId);
+        $offer = Str::isUuid($offerId) ? $this->interventions->find(strtolower($offerId)) : null;
 
-        return $offer !== null && $offer->id === strtolower($offerId) && $offer->decision !== Intervention::NOT_NEEDED ? $offer : throw new NotFoundHttpException;
+        return $offer !== null && $offer->bookingId === $booking->id && $offer->action === DoctorOutOrder::PASS && $offer->decision !== Intervention::NOT_NEEDED
+            ? $offer : throw new NotFoundHttpException;
+    }
+
+    /** Has the doctor done nothing since? An old "yes" is no second tap when the consult was cancelled after it. */
+    private function isLast(Intervention $offer): bool
+    {
+        return $this->interventions->lastOf($offer->bookingId)?->id === $offer->id;
     }
 
     private function sayYes(User $giver, string $personId, Intervention $offer, ?ShownConsent $consent): void
