@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use App\Core\Auth\Surface;
-use App\Core\Settings\SettingScope;
-use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Services\Models\ServiceOrder;
@@ -40,7 +38,7 @@ uses(RefreshDatabase::class);
 beforeEach(function (): void {
     VaultFixtures::boot();
     $this->clock = Svc::boot();
-    app(SettingsService::class)->set('services.lab_reports_open', true, SettingScope::global(), 'test: labs send reports');
+    Svc::setting('services.lab_reports_open', true);
     [$this->user, $this->person] = BookingFixtures::signedUp();
     $this->lab = Svc::lab();
     $this->order = Svc::sent($this->user, $this->person->id, $this->lab);
@@ -219,7 +217,7 @@ it('is not there for an order that is foreign, not that far, over for too long o
         return null;
     }],
     'labs send none' => [function (): ?string {
-        app(SettingsService::class)->set('services.lab_reports_open', false, SettingScope::global(), 'test: closed');
+        Svc::setting('services.lab_reports_open', false);
 
         return null;
     }],
@@ -320,10 +318,10 @@ it('lets the lab take it back for some hours only, and another lab never', funct
 });
 
 it('stays closed outside sample mode until a dangerous value reaches a doctor', function (): void {
-    app(SettingsService::class)->set('services.lab_reports_open', false, SettingScope::global(), 'test: closed');
+    Svc::setting('services.lab_reports_open', false);
     DB::table('doctors')->update(['is_bookable' => false]);
     DB::table('rule_sets')->where('sample_mode', true)->update(['status' => 'retired']);
-    app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'test: real people');
+    Svc::setting('system.sample_mode', false);
 
-    expect(fn () => app(SettingsService::class)->set('services.lab_reports_open', true, SettingScope::global(), 'test: too early'))->toThrow(Exception::class, 'WP-18b');
+    expect(fn () => Svc::setting('services.lab_reports_open', true))->toThrow(Exception::class, 'WP-18b');
 });

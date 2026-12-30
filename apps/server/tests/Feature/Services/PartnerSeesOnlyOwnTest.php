@@ -28,9 +28,8 @@ beforeEach(function (): void {
     $this->clock = Svc::boot();
     [$this->user, $this->person] = BookingFixtures::signedUp();
     $this->lab = Svc::lab(['upazila_id' => $this->person->upazila_id, 'areas_served' => [$this->person->upazila_id]]);
-    $this->order = Svc::sent($this->user, $this->person->id, $this->lab);
-    ServiceOrder::query()->whereKey($this->order->id)->update(['wanted_from' => '2027-01-16 02:00:00+00', 'wanted_to' => '2027-01-16 04:00:00+00', 'upazila_id' => $this->person->upazila_id]);
-    $this->order->refresh()->update(['address_enc' => 'House 7, Road 3']);
+    $this->order = Svc::sent($this->user, $this->person->id, $this->lab, values: ['kind' => 'lab_home_collection', 'wanted_from' => '2027-01-16 02:00:00+00',
+        'wanted_to' => '2027-01-16 04:00:00+00', 'upazila_id' => $this->person->upazila_id, 'address_enc' => 'House 7, Road 3']);
     $this->desk = Svc::partnerLogin($this->lab);
     OfficeFixtures::signIn($this->desk);
 });

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -20,6 +22,7 @@ use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderItem;
 use App\Modules\Services\Support\OrderPurpose;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -41,11 +44,22 @@ final class ServiceFixtures
         return Partner::factory()->create($values);
     }
 
-    /** An order with one line and a fixed price that waits for its payment for half an hour. */
-    public static function unpaid(User $user, string $personId, int $taka = 1000, ?Partner $lab = null): ServiceOrder
+    /** A setting as the system changes it, between two requests. */
+    public static function setting(string $key, mixed $value): void
+    {
+        app()->instance('request', Request::create('/'));
+        app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'for a test');
+    }
+
+    /**
+     * An order with one line and a fixed price that waits for its payment for half an hour.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function unpaid(User $user, string $personId, int $taka = 1000, ?Partner $lab = null, array $values = []): ServiceOrder
     {
         $lab ??= self::lab();
-        $order = ServiceOrder::factory()->create(['person_id' => $personId, 'ordered_by' => $user->id, 'partner_id' => $lab->id, 'total_taka' => $taka]);
+        $order = ServiceOrder::factory()->create(['person_id' => $personId, 'ordered_by' => $user->id, 'partner_id' => $lab->id, 'total_taka' => $taka, ...$values]);
         $test = PartnerService::factory()->create(['partner_id' => $lab->id, 'price_taka' => $taka]);
         ServiceOrderItem::factory()->create(['order_id' => $order->id, 'partner_service_id' => $test->id, 'unit_price_taka' => $taka]);
         $order->update(['priced_at' => self::now(), 'pay_by' => self::now()->addMinutes(30)]);
@@ -85,10 +99,14 @@ final class ServiceFixtures
         return $user->refresh();
     }
 
-    /** An order that is paid and stands on the page of the lab. */
-    public static function sent(User $user, string $personId, Partner $lab, int $taka = 1000): ServiceOrder
+    /**
+     * An order that is paid and stands on the page of the lab.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function sent(User $user, string $personId, Partner $lab, int $taka = 1000, array $values = []): ServiceOrder
     {
-        $order = self::unpaid($user, $personId, $taka, $lab);
+        $order = self::unpaid($user, $personId, $taka, $lab, $values);
         self::paid($user, $order->id, $taka);
 
         return $order->refresh();
