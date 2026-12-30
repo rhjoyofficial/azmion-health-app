@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Http\ListQuery;
 use App\Core\Notify\Models\Notification;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\PrivacyRule;
@@ -150,6 +152,16 @@ it('ends with the window of the consult, to the second', function (): void {
     expect([$page['until'], $paper['reportUrl']])->toBe([null, null]);
     ($this->send)($this->user, [$this->report->id])->assertConflict();
     expect(DoctorChat::query()->count())->toBe(0);
+});
+
+it('does not move a window that has begun when the setting changes', function (): void {
+    $until = $this->consult->followup_window_until;
+    app(SettingsService::class)->set('followup.report_window_days', 3, SettingScope::global(), 'test');
+    $this->clock->advance('5 days');
+    ($this->send)($this->user, [$this->report->id])->assertCreated();
+
+    expect($this->consult->fresh()->followup_window_until->equalTo($until))->toBeTrue()
+        ->and(AccessGrant::query()->where('item_id', $this->report->id)->sole()->valid_until->equalTo($until))->toBeTrue();
 });
 
 it('is there for a manager of the family, and a 404 for everybody else', function (string $who, bool $isIn): void {
