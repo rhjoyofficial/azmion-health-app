@@ -167,6 +167,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'resolved_at' => 'WP-15 27', 'reopened_count' => 'WP-15 27', 'soon_told_at' => 'WP-15 27', 'late_told_at' => 'WP-15 27',
     ],
     'complaint_events' => ['changed' => 'WP-15 27', 'seq' => 'WP-15 27'],
+    // plan-WP-15, migration 015030: whose review it is, what was written, why only the stars count, when it was taken down and counted.
+    'reviews' => ['doctor_id' => 'WP-15 35', 'comment_enc' => 'WP-15 36', 'words_left_out' => 'WP-15 36', 'taken_down_at' => 'WP-15 36', 'counted_at' => 'WP-15 38'],
     // plan-WP-16, migration 016000: the gate, the looks, the one open question of a call; who is connected, could not come in or was
     // taken out; the tries on a code and its terms; the doctor who heard a spoken yes.
     'call_sessions' => [

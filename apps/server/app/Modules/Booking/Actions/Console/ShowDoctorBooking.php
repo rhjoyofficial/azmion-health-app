@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
 use App\Modules\Booking\Contracts\CallDoor;
+use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\Http\Support\DoctorBookingRows;
 use App\Modules\Booking\Http\Support\ReferralPages;
@@ -39,6 +40,7 @@ final class ShowDoctorBooking
         private readonly OpenForm $form,
         private readonly CallDoor $call,
         private readonly ReferralPages $referrals,
+        private readonly ReviewDoor $review,
     ) {}
 
     /**
@@ -68,6 +70,7 @@ final class ShowDoctorBooking
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
             'callUrl' => $this->call->forDoctor($booking->id),
+            'note' => $this->review->forDoctor($doctor, $booking->id),
         ];
     }
 

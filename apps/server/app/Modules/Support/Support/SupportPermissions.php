@@ -29,4 +29,9 @@ final class SupportPermissions
 
     /** A doctor answers a question of ours; the complaint behind it is never shown (plan-WP-15 decision 29). */
     public const string QUESTION_ANSWER = 'support.complaints.answer_own';
+
+    /** A patient reviews, a doctor writes a note; whose consult it is is asked by ReviewSide and GiveFeedback (plan-WP-15 decision 35). */
+    public const string RATINGS_GIVE = 'support.ratings.give';
+
+    public const string REVIEWS_MODERATE = 'support.reviews.moderate';
 }

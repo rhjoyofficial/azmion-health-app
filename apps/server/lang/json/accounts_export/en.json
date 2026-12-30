@@ -311,5 +311,11 @@
     "accounts_export.value.money_wallet_out.returned": "sent back to us, it is in the wallet again",
     "accounts_export.value.money_wallet_out_to.card": "to the card or bKash it came from",
     "accounts_export.value.money_wallet_out_to.account": "to the account",
-    "accounts_export.section.payments_money": "Payments and wallet"
+    "accounts_export.section.payments_money": "Payments and wallet",
+    "accounts_export.label.review": "Review of a consult",
+    "accounts_export.value.review_state.waiting": "Not read yet",
+    "accounts_export.value.review_state.published": "Approved",
+    "accounts_export.value.review_state.stars_only": "Stars only",
+    "accounts_export.value.review_state.not_shown": "Not shown",
+    "accounts_export.value.review_state.taken_back": "Taken back"
 }

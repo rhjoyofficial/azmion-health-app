@@ -163,7 +163,7 @@ return [
         'scheduled_notifications.person_id' => ['subject' => 'person', 'export' => 'none: pending reminders', 'erase' => 'delete', 'owner_wp' => 'WP-15', 'implemented' => true],
         'complaints.person_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'complaints.raised_by' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => true],
-        'reviews.author_user_id' => ['subject' => 'person', 'export' => 'support.reviews', 'erase' => 'keep_until_retention:retention.reviews.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'reviews.author_user_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.reviews.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_threads.person_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_threads.user_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_messages.sender_user_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],

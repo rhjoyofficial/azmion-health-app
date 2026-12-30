@@ -1670,7 +1670,7 @@ return [
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Ratings switch: patients may rate, and ratings show in the doctor\'s own performance view.',
+        'description' => 'Ratings switch: the rating of a doctor and the published words are shown to everybody. Patients can always review a consult.',
     ],
     [
         'key' => 'reviews.ask_after_minutes', 'spec_row' => 'reviews.ask_after_minutes', 'type' => 'int',
@@ -2798,6 +2798,23 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days a message of the contact page is kept after it was answered. A complaint is kept for as long as every complaint.',
+    ],
+    // plan-WP-15 decision 41, 15c.
+    [
+        'key' => 'reviews.min_to_show', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 3, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A doctor with fewer published reviews than this shows no rating and no words at all.',
+    ],
+    [
+        'key' => 'reviews.group_size', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 3, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The rating of a doctor changes once a month, and only when so many reviews have come or gone. So nobody can work out who gave which stars.',
     ],
     [
         'key' => 'rate_limits.support_write', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',

@@ -54,6 +54,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         // WP-15b: complaints.
         'admin/complaints/list',
         'admin/complaints/one',
+        'admin/reviews/list',
+        'admin/reviews/notes',
         'admin/consent-log',
         'admin/consent-texts/edit',
         'admin/consent-texts/index',
@@ -186,6 +188,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/prescriptions/show',
         'patient/referrals/index',
         'patient/referrals/show',
+        'patient/reviews/one',
         'patient/settings/security',
         'patient/vault/add',
         'patient/vault/index',

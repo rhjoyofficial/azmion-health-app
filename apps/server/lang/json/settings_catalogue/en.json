@@ -415,7 +415,7 @@
     "settings_catalogue.documents.number_prefix.label": "Document number prefixes",
     "settings_catalogue.documents.number_prefix.description": "Number prefixes of receipts, invoices, credit notes and prescriptions (2 to 6 capital letters).",
     "settings_catalogue.reviews.ratings_enabled.label": "Ratings",
-    "settings_catalogue.reviews.ratings_enabled.description": "Ratings switch: patients may rate, and ratings show in the doctor's own performance view.",
+    "settings_catalogue.reviews.ratings_enabled.description": "Ratings switch: the rating of a doctor and the published words are shown to everybody. Patients can always review a consult.",
     "settings_catalogue.reviews.ask_after_minutes.label": "Review prompt delay",
     "settings_catalogue.reviews.ask_after_minutes.description": "Minutes after a consult before the review prompt.",
     "settings_catalogue.support.first_reply_hours.label": "Support first reply",
@@ -772,5 +772,9 @@
     "settings_catalogue.refunds.queue_leave_after_doctor_bp.label": "Refund for leaving after a doctor said yes",
     "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "Refund share when an instant patient leaves after a doctor said yes, in basis points.",
     "settings_catalogue.referral.valid_days.label": "Days a referral stays open",
-    "settings_catalogue.referral.valid_days.description": "Days a patient has to answer and book a referral of a doctor before it ends."
+    "settings_catalogue.referral.valid_days.description": "Days a patient has to answer and book a referral of a doctor before it ends.",
+    "settings_catalogue.reviews.min_to_show.label": "Reviews before a rating shows",
+    "settings_catalogue.reviews.min_to_show.description": "A doctor with fewer published reviews than this shows no rating and no words at all.",
+    "settings_catalogue.reviews.group_size.label": "Reviews counted together",
+    "settings_catalogue.reviews.group_size.description": "The rating of a doctor changes once a month, and only when so many reviews have come or gone. So nobody can work out who gave which stars."
 }

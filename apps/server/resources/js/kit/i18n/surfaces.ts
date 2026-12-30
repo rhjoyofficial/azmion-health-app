@@ -12,6 +12,7 @@ export type WordSurface =
     | 'patient_money'
     | 'patient_call'
     | 'patient_now'
+    | 'patient_review'
     | 'console'
     | 'console_call'
     | 'admin'
@@ -76,6 +77,19 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'queue',
+    ],
+    // "How was it?", opened from a notice: few words, and no other page carries them.
+    patient_review: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'reviews',
     ],
     // The page of a call: the first thing it needs is the line, so it carries few words (`forms` came with the papers), and no other page carries its own.
     patient_call: [
@@ -188,6 +202,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'papers',
+        'reviews_desk',
         'roster',
         'roster_swaps',
         // WP-17: the contents of medicines, and a prescription read by the office.

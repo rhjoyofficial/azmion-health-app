@@ -4,6 +4,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { DoctorNote } from '@/kit/booking/doctor-note';
 import { Badge } from '@/kit/display/badge';
 import { Button } from '@/kit/actions/button';
 import { applyDigits } from '@/kit/i18n/format';
@@ -30,6 +31,7 @@ export default function ConsoleBooking({
     patientCanWrite,
     listUrl,
     callUrl,
+    note,
 }: ConsoleBookingPage) {
     const { t } = useI18n();
     const format = useFormat();
@@ -117,6 +119,7 @@ export default function ConsoleBooking({
                         <Recording voice={voice} />
                     )}
                 </AdminCard>
+                {note === null ? null : <DoctorNote note={note} />}
             </div>
         </AuthWorkArea>
     );
