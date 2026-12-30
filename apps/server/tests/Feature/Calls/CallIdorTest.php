@@ -30,11 +30,11 @@ const CALL16_ROOM = [
     ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']], ['get', '/papers', []], ['post', '/papers', []], ['post', '/numbers', []],
 ];
 const CALL16_SIDE = [
-    ['post', '/ring/answer', []], ['post', '/ring/decline', []],
+    ['post', '/ring/answer', []], ['post', '/ring/decline', []], ['post', '/consent/take-back', []],
     ['get', '/invitations', []], ['post', '/invitations', ['phone' => '01712345678']], ['delete', '/invitations/{invitation}', []],
 ];
 const CALL16_DOCTOR = [
-    ['post', '/start', []], ['post', '/without-recording', []], ['post', '/ring', []], ['post', '/end', []], ['post', '/call-again', []],
+    ['post', '/start', []], ['post', '/without-recording', []], ['post', '/spoken-consent', ['step' => 'agreed']], ['post', '/consent/take-back', []], ['post', '/ring', []], ['post', '/end', []], ['post', '/call-again', []],
     ['put', '/checklist', ['key' => 'said_name_degree', 'state' => 'done']], ['post', '/enough', ['is_enough' => true]],
 ];
 
