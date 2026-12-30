@@ -8,6 +8,7 @@ use App\Modules\Payments\Support\MoneyRights;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 /*
@@ -18,6 +19,10 @@ use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 const PAY_PATIENT = ['web', 'auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'];
 
 const PAY_ADMIN = ['web', 'auth', 'device-session', 'surface:admin', 'idle', 'auth-page'];
+
+const PAY_CONSOLE = ['web', 'auth', 'device-session', 'surface:console', 'idle', 'auth-page'];
+
+const PAY_DOCTOR_APP = ['api', 'auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor', 'consent-current', 'auth-page', 'can:payments.withdrawals.request'];
 
 const PAY_APP = ['api', 'auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current', 'auth-page'];
 
@@ -68,6 +73,22 @@ const PAY_APP_ROUTES = [
     'POST api/v1/me/refunds/{refund}/to-wallet' => ['can:payments.refunds.request', 'throttle:api', Idempotency::class],
 ];
 
+/** The doctor and the own money (WP-13c). */
+const PAY_CONSOLE_ROUTES = [
+    'GET console/earnings' => ['can:payments.withdrawals.request', 'throttle:api'],
+    'POST console/earnings/withdrawals' => ['can:payments.withdrawals.request', 'step_up', 'throttle:api'],
+    'POST console/earnings/withdrawals/{withdrawal}/cancel' => ['can:payments.withdrawals.request', 'step_up', 'throttle:api'],
+    'GET console/earnings/statements/{item}' => ['signed', 'can:payments.withdrawals.request', 'throttle:api'],
+    'GET console/earnings/account' => ['can:payments.payout_account.change_own', 'throttle:api'],
+    'PUT console/earnings/account' => ['can:payments.payout_account.change_own', 'step_up', 'throttle:api'],
+];
+
+const PAY_DOCTOR_APP_ROUTES = [
+    'GET api/v1/doctor/me/earnings' => ['throttle:api'],
+    'GET api/v1/doctor/me/withdrawals' => ['throttle:api'],
+    'POST api/v1/doctor/me/withdrawals' => ['step_up', 'throttle:api', Idempotency::class],
+];
+
 /** Nobody is signed in here: no session, no form token. The only two. */
 const PAY_BANK_ROUTES = [
     'POST webhooks/sslcommerz/ipn' => ['throttle:webhooks'],
@@ -81,7 +102,8 @@ function pay13_wanted(): array
     $anyOf = 'can_any:'.implode(',', MoneyRights::agreeing());
     $approvals = array_fill_keys(['POST admin/money/approvals/{approval}/approve', 'POST admin/money/approvals/{approval}/refuse'], [$anyOf, 'step_up', 'throttle:api']);
     $with = static fn (array $before, array $routes): array => array_map(static fn (array $own): array => [...$before, ...$own], $routes);
-    $all = [...$with(PAY_PATIENT, PAY_PATIENT_ROUTES), ...$with(PAY_ADMIN, [...PAY_ADMIN_ROUTES, ...$approvals]), ...$with(PAY_APP, PAY_APP_ROUTES), ...PAY_BANK_ROUTES];
+    $all = [...$with(PAY_PATIENT, PAY_PATIENT_ROUTES), ...$with(PAY_ADMIN, [...PAY_ADMIN_ROUTES, ...$approvals]), ...$with(PAY_APP, PAY_APP_ROUTES),
+        ...$with(PAY_CONSOLE, PAY_CONSOLE_ROUTES), ...$with(PAY_DOCTOR_APP, PAY_DOCTOR_APP_ROUTES), ...PAY_BANK_ROUTES];
     ksort($all);
 
     return $all;

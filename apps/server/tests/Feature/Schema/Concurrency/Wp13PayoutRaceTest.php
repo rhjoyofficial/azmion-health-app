@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Doctors\Actions\ChangePayoutAccount;
 use App\Modules\Payments\Actions\Earnings\ReleaseEarning;
 use App\Modules\Payments\Actions\Payouts\ApproveBatch;
 use App\Modules\Payments\Actions\Payouts\MakeBatch;
@@ -13,6 +14,7 @@ use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Withdrawals\AskWithdrawal;
 use App\Modules\Payments\Actions\Withdrawals\CancelWithdrawal;
 use App\Modules\Payments\Actions\Withdrawals\DecideWithdrawal;
+use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
@@ -168,25 +170,6 @@ it('M14: the payouts are stopped while a batch is made or approved: the batch of
     expect($answer)->toBe($batchFirst ? ['waited' => true, 'value' => 'stopped', 'error' => null] : ['waited' => true, 'value' => null, 'error' => 'payout_on_hold']);
 })->with(RacePair::LEVELS)->with(['the batch first' => true, 'the hold first' => false])->with(['made' => false, 'approved' => true]);
 
-it('M14: the account is changed while a batch is made: the old account, or the 48 hours', function (string $level, bool $batchFirst): void {
-    [$doctor, $request] = $this->pair->committed(function (): array {
-        $doctor = Earn::doctor(3000);
-
-        return [$doctor, Earn::approved($this->finance, $doctor, 2000)];
-    });
-    $batch = fn (): string => (string) PayoutItem::query()->where('payout_run_id', app(MakeBatch::class)->handle($this->finance, [$request->id], '2027-01-18')->id)->sole()->account_last4;
-    $change = static function () use ($doctor): string {
-        Earn::account($doctor, '7777777777', daysAgo: 0);
-
-        return 'changed';
-    };
-
-    $answer = $batchFirst ? $this->pair->raceThenAgain($level, $batch, $change) : $this->pair->raceThenAgain($level, $change, $batch);
-
-    expect($answer)->toBe($batchFirst ? ['waited' => true, 'value' => 'changed', 'error' => null] : ['waited' => true, 'value' => null, 'error' => 'payout_account_new'])
-        ->and($this->pair->on(fn (): array => PayoutItem::query()->pluck('account_last4')->all()))->toBe($batchFirst ? ['0123'] : []);
-})->with(RacePair::LEVELS)->with(['the batch first' => true, 'the change first' => false]);
-
 it('one item is marked paid by two at once: one entry', function (string $level): void {
     $item = $this->pair->committed(function (): PayoutItem {
         $run = app(MakeBatch::class)->handle($this->finance, [Earn::approved($this->finance, Earn::doctor(3000), 2000)->id], '2027-01-18');
@@ -204,3 +187,18 @@ it('one item is marked paid by two at once: one entry', function (string $level)
 
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'item_moved'])->and(($this->books)($item->doctor_id))->toBe([0, 1000, 0]);
 })->with(RacePair::LEVELS);
+
+it('M14: a doctor changes the account while a batch is made: the batch keeps the old account, or is not made at all', function (string $level, bool $batchFirst): void {
+    [$login, $request] = $this->pair->committed(function (): array {
+        $doctor = Earn::doctor(3000);
+
+        return [Earn::working($doctor), Earn::approved($this->finance, $doctor, 1000)];
+    });
+    $change = static fn (): bool => app(ChangePayoutAccount::class)->handle($login, new PayoutAccount(PayoutAccount::BANK, 'Somebody Else', 'City Bank', 'Gulshan', '9999999998888'));
+    $batch = fn (): int => app(MakeBatch::class)->handle($this->finance, [$request->id], '2027-01-18')->total_taka;
+
+    $answer = $batchFirst ? $this->pair->raceThenAgain($level, $batch, $change) : $this->pair->raceThenAgain($level, $change, $batch);
+
+    expect($answer)->toBe($batchFirst ? ['waited' => true, 'value' => true, 'error' => null] : ['waited' => true, 'value' => null, 'error' => 'payout_account_new'])
+        ->and($this->pair->on(fn (): array => PayoutItem::query()->pluck('account_last4')->all()))->toBe($batchFirst ? ['0123'] : []);
+})->with(RacePair::LEVELS)->with(['the batch first' => true, 'the doctor first' => false]);

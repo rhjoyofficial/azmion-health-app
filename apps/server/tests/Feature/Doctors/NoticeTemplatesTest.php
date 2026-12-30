@@ -38,6 +38,8 @@ const WP11W12_NOTICES = [
     'staff.duty_seat_empty' => ['date', 'time'],
     'staff.doctor_application_not_erased' => [], 'staff.doctor_expiry_failed' => [],
     'security.doctor_approved' => [], 'security.doctor_recovery_paired' => [], 'security.own_second_step_reset' => [],
+    // A new account for the earnings (plan-WP-13 decision 39).
+    'security.payout_account_changed' => [],
     // Of WP-07, sent by the change of a number and the reset of a PIN too. The link is the one that locks the account.
     'security.phone_changed' => [], 'security.second_step_reset' => [], 'security.phone_change_not_me' => ['brand', 'link'],
 ];
@@ -102,7 +104,7 @@ it('has words in Bangla and in English, with the same values and no other', func
     }
 })->with(array_keys(WP11W12_NOTICES));
 
-it('has the two notices that also go by SMS in both languages, with the hours to set a new PIN and no link', function (string $key, array $values): void {
+it('has the notices that also go by SMS in both languages, with the hours to set a new PIN and no link', function (string $key, array $values): void {
     $rows = DB::table('notification_templates')->where(['key' => $key, 'channel' => 'sms', 'status' => 'published'])->pluck('body', 'locale');
 
     expect($rows->keys()->sort()->values()->all())->toBe(['bn', 'en']);
@@ -111,6 +113,7 @@ it('has the two notices that also go by SMS in both languages, with the hours to
     }
 })->with([
     'the new number' => ['security.phone_changed', ['brand']],
+    'a new account for the earnings' => ['security.payout_account_changed', ['brand']],
     'the reset by an admin' => ['security.own_second_step_reset', ['brand', 'hours']],
 ]);
 
