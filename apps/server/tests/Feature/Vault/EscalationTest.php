@@ -158,7 +158,7 @@ it('says no word about health in the SMS and in the notices', function (): void 
     $notice = Notification::query()->where('template_key', AlertNotices::ESCALATED)->sole();
 
     expect($notice->person_id)->toBe($this->person->id)->and($notice->data)->toMatchArray(['type' => 'critical_alert'])
-        ->and(json_encode([$notice->title, $notice->body_enc, $sms->getAttributes()], JSON_UNESCAPED_UNICODE))->not->toContain('30', 'lucose', 'ugar', 'সুগার', $this->person->display_name);
+        ->and(implode(' ', [$notice->title, $notice->body_enc, $sms->body_enc]))->not->toContain('30', 'lucose', 'ugar', 'সুগার', $this->person->display_name);
 });
 
 it('never takes the escalation back when a message fails, and says to the doctors when nobody was told', function (Closure $break, int $told, int $texted): void {

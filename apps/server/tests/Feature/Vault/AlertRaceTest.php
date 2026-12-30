@@ -10,8 +10,11 @@ use App\Modules\Vault\Actions\Alerts\TakeOverAlert;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Support\AlertNotices;
+use App\Modules\Vault\Support\PersonRow;
 use Illuminate\Support\Facades\Queue;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AlertFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RacePair;
 
@@ -114,3 +117,18 @@ it('never lets a new danger join an alert that a doctor takes at the same moment
     expect($answer)->toMatchArray(['waited' => true, 'error' => null])
         ->and([$alerts, $folded])->toBe($isDoctorFirst ? [2, 0] : [1, 1]);
 })->with(RacePair::LEVELS)->with(['the doctor is first' => true, 'the value is first' => false]);
+
+it('saves no value and raises no alert for a person who is switched off at the same moment', function (string $level, bool $isValueFirst): void {
+    $off = function (): string {
+        app()->forgetScopedInstances();
+        app(PersonRow::class)->lock($this->person->id);
+        DeletionFixtures::off($this->person, $this->user);
+
+        return 'off';
+    };
+    $answer = $isValueFirst ? $this->pair->raceThenAgain($level, $this->danger, $off) : $this->pair->raceThenAgain($level, $off, $this->danger);
+
+    expect($answer['waited'])->toBeTrue()
+        ->and((string) $answer['error'])->{$isValueFirst ? 'toBe' : 'toStartWith'}($isValueFirst ? '' : NotFoundHttpException::class)
+        ->and($this->pair->on(fn (): array => [Observation::query()->count(), CriticalAlert::query()->count()]))->toBe($isValueFirst ? [1, 1] : [0, 0]);
+})->with(RacePair::LEVELS)->with(['the value is first' => true, 'the switching off is first' => false]);

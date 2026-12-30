@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Core\Auth\Surface;
 use App\Models\User;
+use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Vault\Models\CriticalAlert;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -35,7 +35,7 @@ beforeEach(function (): void {
         return $this->actingAs($who)->withSession(FlowsFixtures::webSession($who, Surface::Console))
             ->post($url, $data, ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'referer' => url(DAP_DESK."/{$this->alert->id}")]);
     };
-    $this->app = function (User $who, string $method, string $path = '', array $data = []): TestResponse {
+    $this->api = function (User $who, string $method, string $path = '', array $data = []): TestResponse {
         app('auth')->forgetGuards();
         [$token] = FlowsFixtures::appToken($who, Surface::DoctorApp);
 
@@ -47,7 +47,7 @@ beforeEach(function (): void {
 it('lists what waits, without a name, a number or an id of the person', function (): void {
     $this->clock->advance('4 minutes');
     $props = ($this->page)($this->doctor, 'console/critical-alerts/index', DAP_DESK);
-    $app = ($this->app)($this->doctor, 'GET')->assertOk();
+    $app = ($this->api)($this->doctor, 'GET')->assertOk();
 
     expect(VaultPagesContract::mismatchesFor('console/critical-alerts/index', $props, ownSide: false))->toBe([])
         ->and($props)->toMatchArray(['tab' => 'open', 'nextUrl' => null, 'isOnDuty' => true])
@@ -66,7 +66,7 @@ it('opens an alert with what a doctor needs, writes the look down, and has no wa
         ->and($props['value'])->toMatchArray(['name' => 'Glucose', 'number' => '31.25', 'unit' => 'mmol/L', 'isFromReport' => false])
         ->and($props['limits'])->toBe(['low' => '3', 'high' => '20'])
         ->and([$props['acknowledgeUrl'], $props['takeOverUrl'], $props['outcomeUrl'], $props['numberUrl']])->toBe(["{$this->one}/acknowledge", null, null, null])
-        ->and((string) json_encode($props))->not->toContain($this->person->id, '/vault', '01')
+        ->and((string) json_encode($props))->not->toContain($this->person->id, '/vault', substr((string) $this->user->phone_enc, -10))
         ->and(DB::table('access_logs')->where('person_id', $this->person->id)->where('user_id', $this->doctor->id)->value('basis'))->toBe('staff_permission');
 });
 
@@ -107,24 +107,24 @@ it('is closed to a doctor off duty, to the patient and to the office; the list s
     $list = ($this->page)($this->doctor, 'console/critical-alerts/index', DAP_DESK);
 
     expect([$list['isOnDuty'], $list['alerts']])->toBe([false, []]);
-    ($this->app)($this->doctor, 'GET')->assertNotFound();
+    ($this->api)($this->doctor, 'GET')->assertNotFound();
     $supportLogin = FlowsFixtures::login(['OPS']);
     expect(ShareFixtures::console($this->user, DAP_DESK)->getStatusCode())->not->toBe(200)
         ->and(ShareFixtures::console($supportLogin, DAP_DESK)->getStatusCode())->not->toBe(200);
 });
 
 it('does the same in the doctor app', function (): void {
-    $open = ($this->app)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
-    $taken = ($this->app)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertOk();
-    $number = ($this->app)($this->doctor, 'POST', "/{$this->alert->id}/phone")->assertOk();
-    ($this->app)($this->doctor, 'POST', "/{$this->alert->id}/outcome", ['outcome' => 'false_alarm'])->assertUnprocessable()->assertJsonPath('code', 'alert_note_required');
-    $done = ($this->app)($this->doctor, 'POST', "/{$this->alert->id}/outcome", ['outcome' => 'false_alarm', 'note' => 'Typed wrong'])->assertOk();
+    $open = ($this->api)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
+    $taken = ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertOk();
+    $number = ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/phone")->assertOk();
+    ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/outcome", ['outcome' => 'false_alarm'])->assertUnprocessable()->assertJsonPath('code', 'alert_note_required');
+    $done = ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/outcome", ['outcome' => 'false_alarm', 'note' => 'Typed wrong'])->assertOk();
 
     expect([$open->json('data.may_acknowledge'), $open->json('data.may_see_number'), $open->json('data.person.name')])->toBe([true, false, 'Rahima Begum'])
         ->and([$taken->json('data.state'), $taken->json('data.holder.is_you')])->toBe(['taken', true])
         ->and($number->json('data'))->toHaveKeys(['number', 'whose', 'is_own'])
         ->and($done->json('data'))->toBe(['id' => $this->alert->id, 'state' => 'closed'])
-        ->and(($this->app)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertConflict()->json('code'))->toBe('already_acknowledged');
+        ->and(($this->api)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertConflict()->json('code'))->toBe('already_acknowledged');
 });
 
 it('shows the latest value that joined the alert beside the first one, on the console and in the app', function (): void {
@@ -134,7 +134,7 @@ it('shows the latest value that joined the alert beside the first one, on the co
     $this->clock->advance('3 minutes');
     AlertFixtures::danger($this->user, $this->person, '36.5');
     $props = ($this->page)($this->doctor, 'console/critical-alerts/show', $this->one);
-    $app = ($this->app)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
+    $app = ($this->api)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
 
     expect(VaultPagesContract::mismatchesFor('console/critical-alerts/show', $props, ownSide: false))->toBe([])
         ->and([$props['value']['number'], $props['latest']['number']])->toBe(['31.25', '36.5'])
@@ -145,7 +145,7 @@ it('shows the latest value that joined the alert beside the first one, on the co
 it('gives the doctor app no way to the record: neither the value nor the report has an id there', function (): void {
     $fields = ['name_bn', 'name_en', 'number', 'unit', 'ref_low', 'ref_high', 'observed_at', 'source'];
     AlertFixtures::danger($this->user, $this->person, '36.5');
-    $app = ($this->app)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
+    $app = ($this->api)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
 
     expect(array_keys($app->json('data.value')))->toBe($fields)->and(array_keys($app->json('data.latest')))->toBe($fields)
         ->and($app->getContent())->not->toContain($this->alert->observation_id, 'vault_item_id', $this->person->id);

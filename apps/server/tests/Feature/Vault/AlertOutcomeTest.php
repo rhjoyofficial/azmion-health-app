@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\ActingFor;
 use Tests\Support\AlertFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\DutyFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures;
@@ -258,6 +259,7 @@ it('still gives the number of the manager who typed the value when the child was
     $this->alert = AlertFixtures::danger($this->user, $child);
     app()->forgetScopedInstances();
     $this->actingAs($this->user);
+    DeletionFixtures::steppedUp();
     app(RemoveDependant::class)->handle($this->user, $group->id, $child->id);
     ($this->take)($this->doctor);
 
