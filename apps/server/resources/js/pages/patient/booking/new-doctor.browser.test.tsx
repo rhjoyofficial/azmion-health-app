@@ -7,7 +7,7 @@ import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
 import { everyLook, viewer } from '@/kit/test/every-look';
 import { w } from '@/kit/test/lang-words';
-import { given, movedByDoctor, offered, own, show } from './mine-fixtures';
+import { doctorOut, given, movedByDoctor, offered } from './mine-fixtures';
 import NewDoctor from './new-doctor';
 import BookingShow from './show';
 
@@ -39,8 +39,11 @@ everyLook({
         url: '/app/people/p1/bookings/b1',
         node: (
             <BookingShow
-                {...show}
-                own={{ ...own, doctorActed: { kind: 'offer', url: PATIENT } }}
+                {...doctorOut}
+                own={{
+                    ...doctorOut.own!,
+                    doctorActed: { kind: 'offer', url: PATIENT },
+                }}
             />
         ),
     },
