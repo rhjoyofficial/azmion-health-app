@@ -76,7 +76,7 @@ it('says in every refusal that nothing was saved, that no doctor has seen it, an
 })->with(['not_plausible', 'unit_not_checked', 'danger_check_not_ready', 'values_not_open', 'value_type_unknown', 'range_wrong', 'observed_in_future', 'observed_before_birth'])
     ->with([
         ['en', 'This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.'],
-        ['bn', 'সংখ্যাটি সেভ হয়নি, আর কোনো ডাক্তার এটি দেখেননি। সংখ্যাটি ঠিক হলে অথবা খারাপ লাগলে এখনই ৯৯৯ নম্বরে কল করুন বা হাসপাতালে যান।'],
+        ['bn', 'সংখ্যাটি সেভ হয়নি, আর কোনো ডাক্তার এটি দেখেননি। সংখ্যাটি ঠিক হলে অথবা খারাপ লাগলে এখনই 999 নম্বরে কল করুন বা হাসপাতালে যান।'],
     ]);
 
 it('does not hold a young child against the limits of an adult, and keeps that it did not', function (string $birthDate, string $code, string $number, array $row): void {
