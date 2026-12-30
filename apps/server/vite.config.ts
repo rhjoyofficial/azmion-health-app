@@ -74,6 +74,13 @@ const chunkGroups = [
         ),
         priority: 30,
     },
+    // What places a window beside its button and moves through a group with the arrow keys: the menu of an account, a tooltip, the
+    // calendar, a choice of one. Every signed-in page has a menu, and without this group it brought the calendar along.
+    {
+        name: 'floating',
+        test: /[\\/]@radix-ui[\\/]react-(?:popper|roving-focus)[\\/]/,
+        priority: 28,
+    },
     // What every form has, and what reads a phone number or a date: 5 kB. The small forms of the website need no more than this.
     {
         name: 'inputs',
@@ -82,19 +89,31 @@ const chunkGroups = [
         ),
         priority: 25,
     },
-    // The larger fields, with the calendar and its window: 24 kB, for the filter of the doctors and the pages of a login.
+    // One choice of a few: the first page of the staff has one, and no other field.
+    {
+        name: 'choice',
+        test: ours('kit/forms/radio-group'),
+        priority: 22,
+    },
+    // The larger fields, with the calendar: 9 kB, for the filter of the doctors and the forms of a login.
     {
         name: 'fields',
-        test: ours('kit/forms/(?:radio-group|money-input|date-input)'),
+        test: ours('kit/forms/(?:money-input|date-input)'),
         priority: 20,
     },
     // The website: its frame and the parts its pages are made of.
     {
         name: 'site',
         test: ours(
-            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip)|kit/content/content-blocks',
+            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|emergency-strip|doctor-strip|list-focus|language-label)',
         ),
         priority: 10,
+    },
+    // What our people write in blocks, and the questions with their answers: not for the pages of the doctors and the videos.
+    {
+        name: 'content',
+        test: ours('kit/content/content-blocks|site/question-list'),
+        priority: 5,
     },
 ];
 
