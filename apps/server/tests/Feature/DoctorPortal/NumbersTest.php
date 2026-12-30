@@ -32,6 +32,8 @@ beforeEach(function (): void {
 function numbersClosed(string $consultId, string $endedAt): void
 {
     $end = CarbonImmutable::parse($endedAt, 'UTC');
+    // A table with checks that still wait for the end of the transaction can not be altered.
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     DB::statement('ALTER TABLE consults DISABLE TRIGGER USER');
     DB::table('consults')->where('id', $consultId)->update([
         'started_at' => $end->subMinutes(10), 'ended_at' => $end, 'status' => 'closed', 'close_kind' => 'no_prescription', 'closed_at' => $end, 'checklist_done_at' => $end,
@@ -42,6 +44,7 @@ function numbersClosed(string $consultId, string $endedAt): void
     DB::statement('ALTER TABLE bookings DISABLE TRIGGER USER');
     DB::table('bookings')->where('id', DB::table('consults')->where('id', $consultId)->value('booking_id'))->update(['scheduled_start' => $end->subMinutes(15)]);
     DB::statement('ALTER TABLE bookings ENABLE TRIGGER USER');
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
 }
 
 function numbersStar(string $doctorId, int $stars, string $at): void
@@ -107,6 +110,9 @@ it('gives a doctor the own numbers without money, and the office those of anybod
     $this->get("/admin/doctors/{$other->id}/performance")->assertForbidden();
 
     OfficeFixtures::signIn(OfficeFixtures::office(['ADM']));
+    // Somebody who only applied has no numbers to look at.
+    $this->get("/admin/doctors/{$this->doctorId}/performance")->assertNotFound();
+    DB::table('doctors')->where('id', $this->doctorId)->update(['approved_at' => '2027-01-01 05:00:00']);
     $this->get("/admin/doctors/{$this->doctorId}/performance")->assertOk();
     OfficeFixtures::signIn(OfficeFixtures::office(['OPS']));
     $this->get("/admin/doctors/{$this->doctorId}/performance")->assertForbidden();
