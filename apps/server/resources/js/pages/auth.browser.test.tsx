@@ -704,7 +704,7 @@ const shots: Shot[] = [
         locales: ['en'],
         url: '/console',
         shared: (locale) => signedIn('console', locale),
-        render: (locale) => <ConsoleHome comingIn={words[locale].comingIn} />,
+        render: () => <ConsoleHome day={null} />,
     },
     // DC-32 session ended (the doctor was away past the idle limit)
     {

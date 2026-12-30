@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Core\Ids\SystemActor;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\DoctorPortal\Models\DoctorFavourite;
+use App\Modules\DoctorPortal\Models\DoctorTemplate;
 use App\Modules\Doctors\Enums\ErasureOutcome;
 use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
@@ -59,8 +61,13 @@ it('removes what was needed to work here and keeps who signed', function (): voi
     ['doctor' => $doctor] = Erasing::everywhere('left');
     ScheduleTemplate::factory()->create(['doctor_id' => $doctor->id]);
     ScheduleException::factory()->create(['doctor_id' => $doctor->id, 'starts_at' => '2026-05-01 03:00:00+00', 'ends_at' => '2026-05-02 03:00:00+00', 'note' => 'An operation']);
+    DoctorTemplate::factory()->create(['doctor_id' => $doctor->id]);
+    DoctorFavourite::factory()->create(['doctor_id' => $doctor->id]);
+    $other = DoctorTemplate::factory()->create();
 
-    expect(wp11left_remove($doctor))->toBe(ErasureOutcome::Erased);
+    expect(wp11left_remove($doctor))->toBe(ErasureOutcome::Erased)
+        ->and(DB::table('doctor_templates')->pluck('id')->all())->toBe([$other->id])
+        ->and(DB::table('doctor_favourites')->count())->toBe(0);
 
     $row = DB::table('doctors')->where('id', $doctor->id)->first();
     foreach (['bio_en', 'bio_bn', 'contact_phone', 'photo_file_id', 'pending_bio_en', 'pending_bio_bn', 'pending_photo_file_id', 'pending_submitted_at', 'payout_account_enc'] as $column) {
