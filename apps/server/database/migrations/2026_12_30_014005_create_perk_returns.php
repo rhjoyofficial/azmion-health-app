@@ -173,7 +173,7 @@ return new class extends Migration
                 END IF;
             ELSE
                 PERFORM 1 FROM perk_returns pr JOIN checkouts k ON k.id = pr.checkout_id
-                 WHERE e.source_type = 'perk_return' AND pr.id = e.source_id AND k.payer_user_id = l.user_id AND pr.tokens = l.amount;
+                 WHERE e.source_type = 'perk_return' AND pr.id = e.source_id AND k.payer_user_id = l.user_id AND l.amount = pr.tokens;
                 IF NOT FOUND THEN
                     RAISE EXCEPTION 'lot %: its entry is not a return of % tokens to the payer', p_lot, l.amount
                         USING ERRCODE = 'check_violation';
