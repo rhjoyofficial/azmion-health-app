@@ -348,7 +348,7 @@ it('deletes a file that is refused for a week, and somebody hears of it', functi
     $scene->clock->advance('6 days');
     seal16_minute($scene);
     FakeRecorder::free(500);
-    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->only(['clear_deleted_at', 'seal_refusals']))->toBe(['clear_deleted_at' => null, 'seal_refusals' => 3])
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull()->and($piece->refused_files[$key]['times'])->toBe(3)
         ->and(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'have not come');
     Log::shouldNotHaveReceived('critical');
 
@@ -378,7 +378,7 @@ it('deletes nothing while sealing itself is out of order, calls somebody once a 
     config(['core.files.buckets.recordings' => 'dorodi-no-such-bucket']);
     app()->forgetInstance(BucketDisks::class);
     app()->forgetScopedInstances();
-    expect(fn () => app(SealPiece::class)->handle($piece->id))->toThrow(Exception::class)->and($piece->refresh()->seal_refusals)->toBe(0);
+    expect(fn () => app(SealPiece::class)->handle($piece->id))->toThrow(Exception::class)->and($piece->refresh()->refused_files)->toBe([]);
     $scene->clock->advance('9 days');
     seal16_minute($scene);
     seal16_minute($scene);
@@ -393,12 +393,75 @@ it('deletes nothing while sealing itself is out of order, calls somebody once a 
     expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->status)->toBe('complete');
 });
 
-it('counts the refusals of the file that lies there, not those of one before it', function (): void {
-    [$scene, $piece] = seal16_failed(20);
-    $piece->forceFill(['seal_refusals' => 9, 'seal_refused_from' => $scene->clock->now()->subDays(10)])->save();
+/** The same piece once more under another name, as the backup folder brings it. */
+function seal16_second(RecordingTrack $piece, string $bytes, string $name = '-again'): string
+{
+    ClearTracks::put($key = PieceName::of($piece->id).$name.'.ogg', $bytes);
+
+    return $key;
+}
+
+it('seals the good one of two files, whichever comes first, and says that the other was no copy of it', function (string $name): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    ClearTracks::arrive($piece, SEAL16_BROKEN);
+    seal16_second($piece, ClearTracks::sound(), $name);
+    app(SealPiece::class)->handle($piece->id);
+
+    expect($piece->refresh()->status)->toBe('complete')->and($piece->refused_files)->toBe([])->and(seal16_clear())->toBe([])
+        ->and(app(FileStore::class)->read(StoredFile::query()->findOrFail($piece->file_id)))->toBe(ClearTracks::sound());
+    Log::shouldHaveReceived('critical')->once();
+})->with(['before it by name' => '-again', 'after it by name' => '.second']);
+
+it('says nothing about a second file that is the same', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    ClearTracks::arrive($piece);
+    seal16_second($piece, ClearTracks::sound());
+    app(SealPiece::class)->handle($piece->id);
+    expect($piece->refresh()->status)->toBe('complete')->and(seal16_clear())->toBe([]);
+    Log::shouldNotHaveReceived('critical');
+});
+
+it('tries a new file under the old name from the beginning, and nothing goes', function (): void {
+    [$scene, $piece] = seal16_failed(0);
     $key = ClearTracks::arrive($piece, SEAL16_BROKEN);
+    Queue::fake([SealTrackJob::class]);
+    seal16_refused($scene, $piece, 3);
+    $scene->clock->advance('7 days');
+    ClearTracks::arrive($piece);
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull();
+    Queue::assertPushed(SealTrackJob::class, 1);
+    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->status)->toBe('complete');
+});
+
+it('takes away the refused file alone when another one has come beside it', function (): void {
+    [$scene, $piece] = seal16_failed(0);
+    $key = ClearTracks::arrive($piece, SEAL16_BROKEN);
+    Queue::fake([SealTrackJob::class]);
+    seal16_refused($scene, $piece, 2);
+    $scene->clock->advance('7 days');
+    $new = seal16_second($piece, ClearTracks::sound());
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeFalse()->and(app(Intake::class)->has($new))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull();
+    Queue::assertPushed(SealTrackJob::class, 1);
+});
+
+it('deletes two files that are both refused for a week, each with its own count', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    ClearTracks::arrive($piece, SEAL16_BROKEN);
+    Queue::fake([SealTrackJob::class]);
     seal16_refused($scene, $piece);
-    expect($piece->refresh()->seal_refusals)->toBe(1)->and($piece->seal_refused_from?->equalTo($scene->clock->now()))->toBeTrue()->and(app(Intake::class)->has($key))->toBeTrue();
+    seal16_second($piece, SEAL16_BROKEN.' either');
+    seal16_refused($scene, $piece, 2);
+    expect(collect($piece->refresh()->refused_files)->pluck('times')->sort()->values()->all())->toBe([2, 3]);
+
+    $scene->clock->advance('7 days');
+    seal16_minute($scene);
+    expect(seal16_clear())->toBe([])->and($piece->refresh()->clear_deleted_at)->not->toBeNull()->and($piece->failed_reason)->toBe('never_sealed');
+    Log::shouldHaveReceived('critical')->once();
 });
 
 it('seals on a queue of its own', function (): void {

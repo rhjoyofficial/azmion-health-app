@@ -114,8 +114,7 @@ describe('recording_tracks: one row is one piece', function (): void {
         schemaRefuses(fn () => wp16b_piece($values), $constraint);
     })->with([
         'a place before the beginning' => [['offset_ms' => -1], 'recording_tracks_offset_ms_check'],
-        'refused less than never' => [['seal_refusals' => -1], 'recording_tracks_seal_refusals_check'],
-        'refused at no time' => [['seal_refusals' => 1], 'recording_tracks_seal_refusals_check'],
+        'refused files without their names' => [['refused_files' => [1, 2]], 'recording_tracks_refused_files_check'],
         'a short hash' => [['sha256' => '\\xab'], 'recording_tracks_sha256_check'],
         'an end before its start' => [['started_at' => '2027-01-10 10:00+00', 'ended_at' => '2027-01-10 09:00+00'], 'recording_tracks_ended_check'],
         'failed without a reason' => [['status' => 'failed'], 'recording_tracks_failed_check'],
