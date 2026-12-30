@@ -105,8 +105,8 @@ it('asks again when the discount is another one than the page showed', function 
 });
 
 it('buys a consult without any money, and gives all of it back the same way', function (): void {
-    DB::table('loyalty_statuses')->update(['tier_id' => null]);
-    Perks::coupon(['code' => 'BIG300', 'value_taka' => 300]);
+    DB::table('loyalty_status')->update(['tier_id' => null]);
+    Perks::coupon(['code' => 'BIG300', 'value_taka' => 300, 'max_uses' => 3]);
     Pay::set('tokens.max_redeem_bp', 10000);
     $started = Perks::start($this->user, $this->booking->id, 0, 'BIG300', 200);
 

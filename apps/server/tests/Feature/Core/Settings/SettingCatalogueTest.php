@@ -396,6 +396,7 @@ const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'booking.doctor_drop_hold_minutes' => 'how long the slot waits for a call-back; money back is the doctor\'s enough-service answer and refunds.not_enough_service_bp',
     'calls.token_minutes' => 'life of a call join token (a credential, not reward tokens)',
     'rate_limits.call_token' => 'plan-WP-16: places in a call for each minute, no key and no role',
+    'rate_limits.coupon_check' => 'how many wrong codes somebody may type; no money moves on it',
     'text.max_chars' => 'length of free text fields',
     'retention.finance.years' => 'how long finance records are kept; no money moves on it',
     'ai.adapter.stt_batch' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
@@ -696,12 +697,13 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-16 decisions 11 and 42: seventeen new rows, calls.enough_minutes and noshow.doctor_busy_extra_minutes of class money, the others none; calls.invite_number_days, none.
         // plan-WP-19 decisions 18 and 19: one of class money, one none.
         // WP-13b: how long the account of a payout is kept, class none.
+        // plan-WP-14: five, four of class money, the limiter of wrong codes none.
         // All joined, counted from the file.
         // plan-WP-15 15b: eight more of class none (support, complaints, contact page, alarm phones).
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
         // plan-WP-20a: three, all of class none.
         // WP-12c: referral.valid_days, class none.
-        ->toBe(['brand' => 5, 'money' => 63, 'none' => 239, 'role' => 44, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 67, 'none' => 240, 'role' => 44, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -733,7 +735,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(113); // plan-WP-19 decision 18: money back after a move by the doctor; plan-WP-17 decision 41: signing and the address in the QR; plan-WP-12 decision 47: two shares of the instant line; plan-WP-16 decision 11: noshow.doctor_busy_extra_minutes; plan-WP-15 decision 41: SMS for each notice, SMS parts per day, codes to one number a day; plan-WP-13 decision 24: refunds.on_its_way_days, decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(117); // plan-WP-14: codes, earning, returned tokens and the signal; plan-WP-19 decision 18: money back after a move by the doctor; plan-WP-17 decision 41: signing and the address in the QR; plan-WP-12 decision 47: two shares of the instant line; plan-WP-16 decision 11: noshow.doctor_busy_extra_minutes; plan-WP-15 decision 41: SMS for each notice, SMS parts per day, codes to one number a day; plan-WP-13 decision 24: refunds.on_its_way_days, decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {

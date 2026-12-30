@@ -123,12 +123,12 @@ final class PerkFixtures
     /** @return array<string, int> open, let_go, returned: the uses of all coupons */
     public static function uses(): array
     {
-        return DB::table('coupon_redemptions')->selectRaw("coalesce(reversed_as, 'open') AS how, count(*) AS n")->groupBy('how')->orderBy('how')->pluck('n', 'how')->map(intval(...))->all();
+        return DB::table('coupon_redemptions')->selectRaw("coalesce(reversed_as, 'open') AS how, count(*) AS n")->groupBy('how')->orderBy('how')->pluck('n', 'how')->map(static fn (mixed $n): int => (int) $n)->all();
     }
 
     /** @return array<string, int> open, let_go, spent: tokens put aside */
     public static function holds(): array
     {
-        return DB::table('token_holds')->selectRaw("coalesce(closed_as, 'open') AS how, sum(tokens) AS n")->groupBy('how')->orderBy('how')->pluck('n', 'how')->map(intval(...))->all();
+        return DB::table('token_holds')->selectRaw("coalesce(closed_as, 'open') AS how, sum(tokens) AS n")->groupBy('how')->orderBy('how')->pluck('n', 'how')->map(static fn (mixed $n): int => (int) $n)->all();
     }
 }

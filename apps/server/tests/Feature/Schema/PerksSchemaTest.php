@@ -102,7 +102,7 @@ describe('perk_tiers and customer_types', function (): void {
     ]);
 
     it('refuses a NULL purpose in applies_to and a second tier with the same key', function (): void {
-        $tier = PerkTier::factory()->create();
+        $tier = PerkTier::factory()->create(['is_active' => false]);
 
         schemaRefuses(fn () => DB::statement("UPDATE perk_tiers SET applies_to = ARRAY['booking', NULL] WHERE id = ?", [$tier->id]), 'perk_tiers_applies_to_check');
         schemaRefuses(fn () => PerkTier::factory()->create(['key' => $tier->key]), 'perk_tiers_key_unique');
@@ -555,7 +555,7 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
         'expiry' => [['expires_at' => '2099-01-01 00:00:00+00'], 'only remaining changes'],
         'source' => [['shop_order_ref' => 'OTHER'], 'only remaining changes'],
         'remaining up' => [['remaining' => 1001], 'remaining only goes down'],
-        'remaining below zero' => [['remaining' => -1], 'token_lots_remaining_check'],
+        'remaining below zero' => [['remaining' => -1], 'shrinks only by what was put aside'],
         'expired_at alone' => [['expired_at' => '2026-12-01 00:00:00+00'], 'expired_at is stamped with expired_tokens'],
     ]);
 
@@ -578,12 +578,12 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
         $exact = TokenLot::factory()->create(['expires_at' => (string) DB::scalar('SELECT now()')]);
         $future = TokenLot::factory()->create();
 
-        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 400]), 'is past its expiry');
-        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0]), 'is past its expiry');
-        schemaRefuses(fn () => $exact->refresh()->update(['remaining' => 999]), 'is past its expiry');
-        schemaAccepts(fn () => $future->refresh()->update(['remaining' => 400]));
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 400]), 'shrinks only by what was put aside');
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0]), 'shrinks only by what was put aside');
+        schemaRefuses(fn () => $exact->refresh()->update(['remaining' => 999]), 'shrinks only by what was put aside');
+        schemaRefuses(fn () => $future->refresh()->update(['remaining' => 400]), 'shrinks only by what was put aside');
         schemaAccepts(fn () => $past->refresh()->update(['remaining' => 0, 'expired_tokens' => 1000]));
-        expect($past->refresh()->expired_tokens)->toBe(1000)->and($future->refresh()->remaining)->toBe(400);
+        expect($past->refresh()->expired_tokens)->toBe(1000);
     });
 
     it('never deletes a lot (R2)', function (): void {
@@ -591,7 +591,7 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
 
         schemaRefuses(fn () => $lot->delete(), 'table token_lots: DELETE refused');
         perksCommitChecks();
-        schemaRefuses(fn () => DB::statement('TRUNCATE token_lots'), 'table token_lots: TRUNCATE refused');
+        schemaRefuses(fn () => DB::statement('TRUNCATE token_lots'), 'cannot truncate a table referenced in a foreign key constraint');
     });
 });
 

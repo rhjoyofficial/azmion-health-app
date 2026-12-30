@@ -478,6 +478,8 @@ describe('R1 part: the redeem tie (exactly one redeem of tokens_spent on the pay
                 'checkout still open' => tokenBookRedeemEntry(tokenBookTokenCheckout($user, 'open'), 2400),
                 'checkout spent nothing' => tokenBookRedeemEntry(tokenBookPaidCheckout($user), 100),
             };
+            // Asked first, or the sum of the lots (another rule, WP-14a) sees most of these before it.
+            DB::statement('SET CONSTRAINTS checkouts_token_redeem_check IMMEDIATE');
         }, $message);
     })->with([
         'too few' => ['too few', 'spent 2400 tokens but its redeem entry takes 2399 from the payer\'s T2000'],

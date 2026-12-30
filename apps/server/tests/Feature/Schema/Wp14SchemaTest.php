@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\Slot;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /*
- * The database rules of WP-14a's three migrations (plan-WP-14 "Database first", holes V1 to V5 and V8): discounts are put aside while a
+ * The database rules of WP-14a's four migrations (plan-WP-14 "Database first", holes V1 to V5 and V8): discounts are put aside while a
  * payment runs, what comes back stands in one row, two people for what we give away, and the way back. Deferred checks fire at COMMIT;
  * RefreshDatabase never commits, so they run with SET CONSTRAINTS ALL IMMEDIATE. Two at the same moment: Wp14PerksRaceTest.
  */
@@ -36,6 +37,7 @@ const WP14A_MIGRATIONS = [
     '2026_12_30_014000_put_discounts_aside',
     '2026_12_30_014005_create_perk_returns',
     '2026_12_30_014010_two_people_for_coupons_and_steps',
+    '2026_12_30_014015_create_perk_credits',
 ];
 
 beforeEach(fn () => $this->seed(SettingDefinitionSeeder::class));
@@ -322,7 +324,7 @@ describe('what comes back of our discounts stands in one row (V5)', function ():
         $basket = wp14_basket(tokens: 20, lot: wp14_lot());
         wp14_commit(fn () => wp14_settle($basket));
 
-        wp14_refuses(fn () => wp14_return($basket, tokenTaka: 10, lotOf: 2400), 'its entry is not a return of 2400 tokens');
+        wp14_refuses(fn () => wp14_return($basket, tokenTaka: 10, lotOf: 2400), '1200 tokens come back, but there is no lot for them');
         wp14_refuses(fn () => wp14_return($basket, tokenTaka: 10, lotOf: 0), 'there is no lot for them');
         wp14_refuses(fn () => wp14_return($basket, tokenTaka: 10, more: ['tokens' => 600], lotOf: 600), 'one taka was 120 tokens there');
         wp14_refuses(fn () => wp14_lot_of($basket->payer_user_id, 1200, 'perk_return', (string) Str::uuid7()), 'its entry is not a return of 1200 tokens');
@@ -338,7 +340,7 @@ describe('what comes back of our discounts stands in one row (V5)', function ():
 
         wp14_refuses(fn () => wp14_return($basket, coupon: 10, more: ['cause_ref' => $cause]), 'perk_returns_cause_unique');
         schemaRefuses(fn () => DB::table('perk_returns')->update(['coupon_taka' => 1]), 'a row is only added');
-        schemaRefuses(fn () => DB::table('perk_returns')->delete(), 'a row is only added');
+        schemaRefuses(fn () => DB::table('perk_returns')->delete(), 'table perk_returns: DELETE refused');
         schemaRefuses(fn () => DB::statement('TRUNCATE perk_returns'), 'perk_returns');
         wp14_refuses(fn () => wp14_return($basket, more: ['coupon_taka' => 0]), 'perk_returns_amounts_check');
     });
@@ -390,10 +392,10 @@ describe('nobody pays with a coupon or tokens at themselves', function (): void 
         $doctorLogin = User::query()->findOrFail($doctor->user_id);
         $person = Person::factory()->create(['user_id' => $patientLogin->id]);
         if ($who === 'the same phone') {
-            DB::update('UPDATE users SET phone_hash = (SELECT phone_hash FROM users WHERE id = ?) WHERE id = ?', [$patientLogin->id, $doctorLogin->id]);
+            DB::update('UPDATE users SET (phone_enc, phone_hash) = (SELECT phone_enc, phone_hash FROM users WHERE id = ?) WHERE id = ?', [$patientLogin->id, $doctorLogin->id]);
         }
         $payer = $who === 'the payer' ? $doctorLogin->id : $patientLogin->id;
-        $booking = Booking::factory()->create(['doctor_id' => $doctor->id, 'person_id' => $person->id, 'booked_by_user_id' => $patientLogin->id]);
+        $booking = Booking::factory()->create(['slot_id' => Slot::factory()->create(['doctor_id' => $doctor->id])->id, 'person_id' => $person->id, 'booked_by_user_id' => $patientLogin->id]);
         $lot = wp14_lot(more: ['user_id' => $payer]);
         $more = ['payer_user_id' => $payer, 'person_id' => $person->id, 'purpose_type' => 'booking', 'purpose_id' => $booking->id];
 
@@ -417,6 +419,19 @@ describe('two people for what we give away', function (): void {
         DB::table('coupons')->where('id', $first->id)->update(['switched_on_at' => now()->subYear(), 'switched_on_by' => null]);
         schemaRefuses(fn () => $offer(), 'in 30 days 4000');
         schemaAccepts(fn () => $offer(['is_active' => false]));
+    });
+
+    it('leaves a coupon out of the sum of one person only while the yes covers what it costs now', function (): void {
+        [$asks, $agrees] = User::factory()->count(2)->create()->modelKeys();
+        [$first, $second] = [wp14_offer(['value_taka' => 50, 'max_uses' => 2, 'created_by' => $asks]), wp14_offer(['value_taka' => 50, 'max_uses' => 2, 'created_by' => $asks])];
+        foreach ([$first, $second] as $offer) {
+            wp14_ask('coupon_cost', $offer->id, 100, $asks, $agrees);
+        }
+
+        schemaAccepts(fn () => $first->refresh()->update(['max_uses' => 38]));
+        schemaRefuses(fn () => $second->refresh()->update(['max_uses' => 38]), 'can cost 1900 taka, with the others of this person in 30 days 3800');
+        wp14_ask('coupon_cost', $second->id, 1900, $asks, $agrees);
+        schemaAccepts(fn () => $second->refresh()->update(['max_uses' => 38]));
     });
 
     it('wants a number of uses, and a largest sum for a percent coupon', function (): void {
@@ -482,9 +497,10 @@ describe('two people for what we give away', function (): void {
     ]);
 
     it('asks again when a loyalty step that has ended gets a later end', function (): void {
-        $step = LoyaltyTier::factory()->create(['valid_from' => now()->subDays(3), 'valid_to' => now()->subDay()]);
+        $step = LoyaltyTier::factory()->create(['valid_from' => now()->subDays(3), 'valid_to' => now()->subDay(), 'is_active' => false]);
         $change = fn (array $values): int => DB::table('loyalty_tiers')->where('id', $step->id)->update($values);
 
+        schemaAccepts(fn () => $change(['is_active' => true]));
         schemaRefuses(fn () => $change(['valid_to' => now()->addYear()]), 'a second person must agree to these terms');
     });
 

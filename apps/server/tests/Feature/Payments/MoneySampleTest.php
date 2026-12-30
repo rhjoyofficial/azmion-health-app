@@ -212,6 +212,7 @@ it('stands without money where the test system of the real bank is used, and ask
     $bank = Bank::boot();
     ($this->run)(SampleAction::Seed);
 
-    expect(($this->rows)())->toBe([])->and(DB::table('bookings')->where('status', 'confirmed')->count())->toBeGreaterThan(20);
+    // The one request is no money: a step of the samples that a second person has agreed to (plan-WP-14).
+    expect(($this->rows)())->toBe(['money_approvals' => 1])->and(DB::table('money_approvals')->value('kind'))->toBe('step_terms')->and(DB::table('bookings')->where('status', 'confirmed')->count())->toBeGreaterThan(20);
     expect($bank->calls)->toBe([]);
 });

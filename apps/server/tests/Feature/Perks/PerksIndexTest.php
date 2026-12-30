@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
-use Tests\Support\MyBookingFixtures;
+use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Support\DoctorSignal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\IndexPlan;
+use Tests\Support\MyBookingFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PerkFixtures as Perks;
@@ -47,7 +48,11 @@ beforeEach(function (): void {
 it('for the price, the payment and the way back', function (): void {
     expect(($this->whole)(fn () => Perks::quote($this->user->id, $this->person->id, code: 'WELCOME50', tokenTaka: 40)))->toBe([])
         ->and(($this->whole)(fn () => Perks::paid($this->user, $this->booking->id, 410, 'WELCOME50', 40)))->toBe([])
-        ->and(($this->whole)(fn () => MyBookingFixtures::cancel($this->user, $this->booking->id, 10000, 'original_method')))->toBe([]);
+        ->and(($this->whole)(function (): void {
+            MyBookingFixtures::cancel($this->user, $this->booking->id, 10000, 'original_method');
+            app()->forgetScopedInstances();
+            app(SettleBookingDebts::class)->handle($this->booking->id);
+        }))->toBe([]);
 });
 
 it('for the list of the office, and for the signal at a withdrawal', function (): void {

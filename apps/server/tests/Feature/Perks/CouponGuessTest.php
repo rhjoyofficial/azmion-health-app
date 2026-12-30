@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Support\PaymentProblem;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\PayFixtures as Pay;
@@ -48,6 +50,22 @@ it('stops after ten wrong codes, also for a right one, and lets the patient pay 
     expect(($this->try)('WELCOME50'))->toBe('too_many_codes')->and(Perks::start($this->user, $this->booking->id, 500)->paymentId)->not->toBeNull();
     $this->clock->advance('11 minutes');
     expect(($this->try)('WELCOME50'))->toBe('ok');
+});
+
+it('counts a try before it looks: of two at the same moment after nine wrong ones only one is read', function (): void {
+    for ($i = 0; $i < 9; $i++) {
+        ($this->try)("WRONG{$i}");
+    }
+    $second = null;
+    // While the tenth is looked for, somebody tries once more.
+    DB::listen(function (QueryExecuted $query) use (&$second): void {
+        if ($second === null && str_contains($query->sql, 'from "coupons"')) {
+            $second = '';
+            $second = ($this->try)('WELCOME50');
+        }
+    });
+
+    expect(($this->try)('WRONG9'))->toBe('coupon_wrong')->and($second)->toBe('too_many_codes');
 });
 
 it('does not count a right code as a try', function (): void {

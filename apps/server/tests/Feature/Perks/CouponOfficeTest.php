@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Support\TwoPeople;
 use App\Modules\Perks\Models\Coupon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -61,7 +62,7 @@ describe('making one', function (): void {
 
         expect(($this->rows)()[0])->toMatchArray(['code' => 'OPENING', 'state' => 'off', 'isWaiting' => false, 'takaOff' => 50, 'percentBp' => null, 'appliesTo' => ['booking'],
             'from' => '2027-01-15', 'until' => '2027-01-31', 'uses' => 0, 'mostUses' => 40, 'usesEach' => 1, 'givenTaka' => 0, 'canCostTaka' => 2000, 'offUrl' => null, 'usesUrl' => null])
-            ->and(DB::table('audit_logs')->where('action', 'coupon.made')->where('user_id', $this->ann->id)->count())->toBe(1);
+            ->and(DB::table('audit_logs')->where('action', 'coupon.made')->where('actor_user_id', $this->ann->id)->count())->toBe(1);
     });
 
     it('makes 8 letters that nobody guesses when no code is given', function (): void {
@@ -110,7 +111,7 @@ describe('switching on', function (): void {
 
         Back::signIn($this->ben);
         expect(Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0])->toMatchArray(['asks' => 'coupon', 'amountTaka' => 2050,
-            'setting' => 'Code OPENING: 50 taka, 41 uses', 'askedBy' => 'Ann Admin', 'note' => COUPON14_NOTE, 'whyNot' => null]);
+            'setting' => 'কোড OPENING: 50 টাকা, 41 বার', 'askedBy' => 'Ann Admin', 'note' => COUPON14_NOTE, 'whyNot' => null]);
         ($this->answer)($this->ben, 'approve')->assertSessionHasNoErrors();
         expect($coupon->refresh())->is_active->toBeTrue()->switched_on_by->toBe($this->ann->id);
     });
@@ -140,6 +141,22 @@ describe('switching on', function (): void {
         Back::signIn($this->ben);
         ($this->press)($second, 'on');
         expect($second->refresh()->is_active)->toBeTrue();
+    });
+
+    it('counts a code that somebody agreed to again when it is raised above what they agreed to', function (): void {
+        $codes = array_map(fn (string $code): Coupon => ($this->made)(['code' => $code, 'max_uses' => 2]), ['OPENING1', 'OPENING2']);
+        foreach ($codes as $coupon) {
+            // Asked once for 100 taka, when other codes had used up the sum of one person.
+            $asked = app(TwoPeople::class)->ask('coupon_cost', $coupon->id, 100, $this->ann, COUPON14_NOTE, payload: ['max_uses' => 2]);
+            ($this->answer)($this->ben, 'approve')->assertSessionHasNoErrors();
+            expect($asked->refresh()->status)->toBe('approved');
+        }
+        Back::signIn($this->ann);
+        ($this->press)($codes[0], 'uses', ['max_uses' => 38])->assertSessionHasNoErrors();
+        ($this->press)($codes[1], 'uses', ['max_uses' => 38])->assertSessionHasNoErrors();
+
+        expect($codes[0]->refresh()->max_uses)->toBe(38)->and($codes[1]->refresh()->max_uses)->toBe(2)
+            ->and(MoneyApproval::query()->where('status', 'pending')->sole()->only(['subject_id', 'amount_taka']))->toBe(['subject_id' => $codes[1]->id, 'amount_taka' => 1900]);
     });
 
     it('asks again for more uses, and only more', function (): void {

@@ -78,7 +78,7 @@ it("refuses each of the {$settingsEnforcementStepUp} needs_step_up settings with
         if (in_array($key, SettingsService::SECOND_PERSON_KEYS, true)) {
             // plan-WP-13 decision 47: one person only asks; SettingSecondPersonTest has the rest.
             expect(fn () => app(SettingsService::class)->set($key, $value, SettingScope::global(), 'Enforcement test'))->toThrow(InvalidSettingValue::class, 'a second person must agree');
-            expect(DB::table('money_approvals')->where('kind', 'setting_value')->where('requested_by', $this->editor->id)->count())->toBe(1, $key);
+            expect(DB::table('money_approvals')->where('kind', 'setting_value')->where('payload->key', $key)->where('requested_by', $this->editor->id)->count())->toBe(1, $key);
 
             continue;
         }

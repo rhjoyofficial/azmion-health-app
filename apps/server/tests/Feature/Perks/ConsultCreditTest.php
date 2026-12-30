@@ -64,7 +64,10 @@ it('waits for a "not enough" too: what was kept of the money is asked when it co
 });
 
 it('writes nothing for a consult that nobody paid money for', function (): void {
+    // What is paid stands for ever, so the test writes past the guards.
+    DB::statement('SET LOCAL session_replication_role = replica');
     DB::table('checkouts')->where('id', $this->basket->id)->update(['money_paid_taka' => 0, 'total_taka' => 0, 'subtotal_taka' => 0]);
+    DB::statement('SET LOCAL session_replication_role = DEFAULT');
     ($this->end)();
     expect(PerkCredit::query()->count())->toBe(0)->and($this->scene->state()[0])->toBe('ended');
 });

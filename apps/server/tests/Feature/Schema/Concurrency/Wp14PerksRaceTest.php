@@ -26,7 +26,7 @@ use Tests\Support\PerkFixtures as Perks;
 use Tests\Support\RacePair;
 
 /*
- * The races of discounts (plan-WP-14, R1, R2, R4 to R6, R15): two connections that commit, at READ COMMITTED and at REPEATABLE READ. Whoever
+ * The races of discounts (plan-WP-14, R1, R2, R4 to R6, R15, R16): two connections that commit, at READ COMMITTED and at REPEATABLE READ. Whoever
  * wins, a code is used as often as it may be, a token once, and nothing comes back twice. R3 and R7 to R14 need the counting of 14b.
  */
 
@@ -112,9 +112,10 @@ it('R6: late money against somebody who takes the last use: paid with it, or all
     $id = $this->pair->on(fn (): string => (string) Perks::start($this->user, $this->booking->id, 450, 'WELCOME50')->paymentId);
     $this->pair->on(fn () => Pay::press($id));
     $basketId = $this->pair->on(fn (): string => Payment::query()->findOrFail($id)->checkout_id);
-    [$other, $theirs] = ($this->patient)('2027-01-18 09:00');
     $this->clock->set($this->booking->pay_by->addSecond());
     $this->pair->on(fn (): bool => app(LetGoOfBasket::class)->handle($basketId));
+    // Booked after that moment, or their own kept time is over too.
+    [$other, $theirs] = ($this->patient)('2027-01-18 09:00');
     $settles = static fn (): string => trim(Pay::check($id)->status.' '.Pay::check($id)->unused_reason);
     $takes = ($this->start)($other, $theirs, 450, 'WELCOME50');
 
@@ -166,3 +167,22 @@ it('R15: one person switches on two codes of 2,000 taka: the second one asks a s
         ->and($this->pair->on(fn (): array => Coupon::query()->whereIn('id', $codes)->orderBy('code')->pluck('is_active')->all()))->toBe([true, false])
         ->and($this->pair->on(fn (): int => MoneyApproval::query()->where('subject_id', $codes[1])->where('status', 'pending')->count()))->toBe(1);
 })->with(RacePair::LEVELS);
+
+it('R16: the terms change in the moment somebody asks for the code: what is asked for is what stands there', function (string $level, bool $asksFirst): void {
+    [$ann, $id] = $this->pair->committed(function (): array {
+        $ann = User::factory()->create();
+
+        return [$ann, Perks::coupon(['max_uses' => 41, 'is_active' => false, 'created_by' => $ann->id])->id];
+    });
+    $asks = static function () use ($ann, $id): bool {
+        app()->forgetScopedInstances();
+
+        return app(SaveCoupon::class)->switchOn($ann, $id, 'For the opening.');
+    };
+    $changes = static fn (): int => DB::update('UPDATE coupons SET value_taka = 100 WHERE id = ?', [$id]);
+
+    $answer = $asksFirst ? $this->pair->raceThenAgain($level, $asks, $changes) : $this->pair->raceThenAgain($level, $changes, $asks);
+
+    expect($answer)->toBe(['waited' => true, 'value' => $asksFirst ? null : false, 'error' => $asksFirst ? '23514' : null])
+        ->and($this->pair->on(fn (): array => [Coupon::query()->sole()->value_taka, MoneyApproval::query()->sole()->amount_taka]))->toBe($asksFirst ? [50, 2050] : [100, 4100]);
+})->with(RacePair::LEVELS)->with(['the question first' => true, 'the change first' => false]);

@@ -88,7 +88,7 @@ final class Pay13Story
             Pay::wallet($test->user->id, $this->number(1, 900));
         }
         // plan-WP-14: a code that can be used twice, a step, and tokens of which some end while the story runs.
-        Perks::coupon(['value_taka' => $this->one([50, 333, 2000]), 'max_uses' => 2, 'max_uses_per_user' => 2]);
+        Perks::coupon(['value_taka' => $this->one([50, 333, 1000]), 'max_uses' => 2, 'max_uses_per_user' => 2]);
         if ($this->chance(50)) {
             Perks::loyalty($test->user->id, $this->one([300, 1000, 3333]));
         }

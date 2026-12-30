@@ -75,7 +75,7 @@ describe('steps', function (): void {
         'the shop has said nothing for 30 days' => [fn (object $test) => Perks::shop($test->user, importedAt: '2026-12-16 06:00:00+00')],
         'the link has ended' => [function (object $test): void {
             Perks::shop($test->user);
-            DB::table('bionic_links')->update(['unlinked_at' => DB::raw('now()')]);
+            DB::table('bionic_links')->update(['unlinked_at' => DB::raw('linked_at')]);
         }],
     ]);
 });
@@ -90,7 +90,7 @@ describe('a code', function (): void {
         expect(($this->cut)('WELCOME50', list: $list)[2])->toBe($taka);
     })->with([
         'a sum' => [[], 0, 500, 50],
-        'a sum above what is left' => [['value_taka' => 450], 2000, 500, 400],
+        'a sum above what is left' => [['value_taka' => 450, 'max_uses' => 4], 2000, 500, 400],
         'nothing is left' => [[], 10000, 500, 0],
         'a part, of the list price' => [['kind' => 'percent', 'value_bp' => 1000, 'value_taka' => null, 'max_discount_taka' => 100], 2000, 500, 50],
         'a part, half up' => [['kind' => 'percent', 'value_bp' => 500, 'value_taka' => null, 'max_discount_taka' => 100], 0, 350, 18],
@@ -184,14 +184,16 @@ describe('at oneself', function (): void {
     });
 
     it('neither a code nor tokens; the step stays', function (): void {
-        DB::table('doctors')->where('id', $this->doctor)->update(['user_id' => $this->user->id]);
+        Perks::tokens($this->doctorUser, 60000);
+        Perks::loyalty($this->doctorUser);
 
-        expect(Pay::problem(fn () => ($this->cut)('WELCOME50', doctor: $this->doctor))->problem)->toBe('coupon_not_for_this')
-            ->and(($this->cut)(tokenTaka: 100, doctor: $this->doctor))->toBe([0, 50, 0, 0]);
+        expect(Pay::problem(fn () => Perks::quote($this->doctorUser, $this->person->id, $this->doctor, code: 'WELCOME50'))->problem)->toBe('coupon_not_for_this');
+        $cut = Perks::quote($this->doctorUser, $this->person->id, $this->doctor, tokenTaka: 100);
+        expect([$cut->loyaltyTaka, $cut->couponTaka, $cut->tokenTaka])->toBe([50, 0, 0]);
     });
 
     it('nor for a login with the same phone', function (): void {
-        DB::update('UPDATE users SET phone_hash = (SELECT phone_hash FROM users WHERE id = ?) WHERE id = ?', [$this->user->id, $this->doctorUser]);
+        DB::update('UPDATE users SET (phone_enc, phone_hash) = (SELECT phone_enc, phone_hash FROM users WHERE id = ?) WHERE id = ?', [$this->user->id, $this->doctorUser]);
 
         expect(($this->cut)(tokenTaka: 100, doctor: $this->doctor))->toBe([0, 50, 0, 0]);
     });

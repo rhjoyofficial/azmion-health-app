@@ -64,7 +64,7 @@ it('makes a step that is off, and asks a second person to switch it on', functio
         'mostTaka' => 100, 'measure' => 'spend_taka', 'threshold' => 2000, 'onUrl' => null, 'termsUrl' => null]);
 
     Back::signIn($this->ben);
-    expect(Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0])->toMatchArray(['asks' => 'step', 'amountTaka' => null, 'setting' => 'Silver: 3%, at most 100 taka', 'whyNot' => null]);
+    expect(Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0])->toMatchArray(['asks' => 'step', 'amountTaka' => null, 'setting' => 'সিলভার: 3%, সর্বোচ্চ 100 টাকা', 'whyNot' => null]);
     ($this->agree)($this->ann)->assertSessionHasErrors(['form' => __('payment_errors.second_person_same')]);
     ($this->agree)($this->fin);
     expect($step->refresh()->is_active)->toBeFalse();
