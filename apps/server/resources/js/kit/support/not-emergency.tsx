@@ -100,7 +100,11 @@ export function NotEmergency({
                     {t('support.not_emergency.phone')}
                 </PhoneLink>
             )}
-            <Button asChild variant="danger" className="self-start max-sm:w-full">
+            <Button
+                asChild
+                variant="danger"
+                className="self-start max-sm:w-full"
+            >
                 <a href={EMERGENCY_TEL}>{t('feedback.emergency.call')}</a>
             </Button>
         </section>

@@ -14,7 +14,10 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { NotEmergency } from '@/kit/support/not-emergency';
 import { useKeyedSend } from '@/kit/support/use-keyed-send';
-import type { OwnComplaintLine, OwnComplaintPage } from '@/types/complaint-pages';
+import type {
+    OwnComplaintLine,
+    OwnComplaintPage,
+} from '@/types/complaint-pages';
 import { OwnState } from './own-state';
 import { BackLink } from './parts';
 

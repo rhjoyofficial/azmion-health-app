@@ -19,7 +19,12 @@ import type { ComplaintPage } from '@/types/complaint-pages';
 function useAsked(run: RunAction): {
     ask: (url: string, data: Record<string, unknown>) => void;
     errors: Record<string, string>;
-    confirm: { open: boolean; busy: boolean; onYes: () => void; onNo: () => void };
+    confirm: {
+        open: boolean;
+        busy: boolean;
+        onYes: () => void;
+        onNo: () => void;
+    };
 } {
     const [write, setWrite] = useState<{
         url: string;
@@ -233,7 +238,11 @@ export function AddVisit({
                         />
                     )}
                 </FormField>
-                <Button type="submit" variant="secondary" className="self-start">
+                <Button
+                    type="submit"
+                    variant="secondary"
+                    className="self-start"
+                >
                     {t('complaints_desk.add_visit.find')}
                 </Button>
             </form>
@@ -250,7 +259,9 @@ export function AddVisit({
                         })}
                     </p>
                     <Button
-                        onClick={() => ask(urls.visit, { visit: visitFound.id })}
+                        onClick={() =>
+                            ask(urls.visit, { visit: visitFound.id })
+                        }
                     >
                         {t('complaints_desk.add_visit')}
                     </Button>

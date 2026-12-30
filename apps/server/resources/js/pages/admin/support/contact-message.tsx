@@ -34,7 +34,8 @@ export default function ContactMessage(page: ContactMessagePage) {
     const { run, dialog } = useAdminRun();
     const [errors, setErrors] = useState<Record<string, string>>({});
     const { message, urls, listUrl } = page;
-    const isInWork = message.state === 'open' || message.state === 'in_progress';
+    const isInWork =
+        message.state === 'open' || message.state === 'in_progress';
 
     return (
         <AdminPage
@@ -88,7 +89,9 @@ export default function ContactMessage(page: ContactMessagePage) {
                         </p>
                     </AdminCard>
                     {message.outcome === null ? null : <Outcome page={page} />}
-                    {message.may.complaint ? <MakeComplaint page={page} /> : null}
+                    {message.may.complaint ? (
+                        <MakeComplaint page={page} />
+                    ) : null}
                     {message.may.done || message.may.spam ? (
                         <EndIt page={page} />
                     ) : isInWork && !message.isMine ? (
@@ -268,7 +271,11 @@ function HandOver({
     );
 }
 
-function EndIt({ page: { message, urls, listUrl } }: { page: ContactMessagePage }) {
+function EndIt({
+    page: { message, urls, listUrl },
+}: {
+    page: ContactMessagePage;
+}) {
     const { t } = useI18n();
     const { send, busy, errors } = useKeyedSend();
     const [note, setNote] = useState('');

@@ -52,5 +52,9 @@ const CONTACT_TONES: Record<ContactState, BadgeTone> = {
 export function ContactStateBadge({ state }: { state: ContactState }) {
     const { t } = useI18n();
 
-    return <Badge tone={CONTACT_TONES[state]}>{t(`contact_desk.state.${state}`)}</Badge>;
+    return (
+        <Badge tone={CONTACT_TONES[state]}>
+            {t(`contact_desk.state.${state}`)}
+        </Badge>
+    );
 }

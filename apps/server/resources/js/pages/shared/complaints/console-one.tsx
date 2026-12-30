@@ -8,11 +8,7 @@ export default function ConsoleComplaint(props: OwnComplaintPage) {
     const title = props.complaint.number;
 
     return (
-        <AuthWorkArea
-            surface="console"
-            title={title}
-            activeKey="complaints"
-        >
+        <AuthWorkArea surface="console" title={title} activeKey="complaints">
             <Head title={title} />
             <OwnComplaint page={props} />
         </AuthWorkArea>

@@ -2539,7 +2539,11 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: before, in: query, schema: { type: string, format: uuid } }
+                - {
+                      name: before,
+                      in: query,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '200':
                     description: 'The conversation.'
@@ -2550,7 +2554,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/OwnSupport' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/OwnSupport',
+                                        }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
@@ -2568,8 +2575,7 @@ paths:
                 required: true
                 content:
                     application/json:
-                        schema:
-                            { $ref: '#/components/schemas/WordsToUs' }
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
             responses:
                 '201':
                     description: 'We have it.'
@@ -2580,7 +2586,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/Received' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -2596,14 +2605,18 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: thread, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: thread,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
                 - { $ref: '#/components/parameters/IdempotencyKey' }
             requestBody:
                 required: true
                 content:
                     application/json:
-                        schema:
-                            { $ref: '#/components/schemas/WordsToUs' }
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
             responses:
                 '201':
                     description: 'We have it.'
@@ -2614,7 +2627,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/Received' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -2653,7 +2669,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/Received' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -2682,9 +2701,18 @@ paths:
                                 properties:
                                     data:
                                         type: array
-                                        items: { $ref: '#/components/schemas/OwnComplaintRow' }
-                                    meta: { $ref: '#/components/schemas/CursorMeta' }
-                                    links: { $ref: '#/components/schemas/CursorLinks' }
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/OwnComplaintRow',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
@@ -2707,8 +2735,16 @@ paths:
                             additionalProperties: false
                             required: [topic, body, clinical]
                             properties:
-                                topic: { $ref: '#/components/schemas/ComplaintTopic' }
-                                body: { type: string, minLength: 1, maxLength: 2000 }
+                                topic:
+                                    {
+                                        $ref: '#/components/schemas/ComplaintTopic',
+                                    }
+                                body:
+                                    {
+                                        type: string,
+                                        minLength: 1,
+                                        maxLength: 2000,
+                                    }
                                 clinical: { type: boolean }
                                 visit: { type: [string, 'null'], format: uuid }
             responses:
@@ -2744,7 +2780,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: complaint, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '200':
                     description: 'The complaint.'
@@ -2755,7 +2796,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/OwnComplaint' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/OwnComplaint',
+                                        }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -2768,14 +2812,18 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: complaint, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
                 - { $ref: '#/components/parameters/IdempotencyKey' }
             requestBody:
                 required: true
                 content:
                     application/json:
-                        schema:
-                            { $ref: '#/components/schemas/WordsToUs' }
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
             responses:
                 '201':
                     description: 'We have it.'
@@ -2786,7 +2834,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/Received' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -2803,7 +2854,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: complaint, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
                 - { $ref: '#/components/parameters/IdempotencyKey' }
             responses:
                 '204':
@@ -2823,14 +2879,18 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: complaint, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
                 - { $ref: '#/components/parameters/IdempotencyKey' }
             requestBody:
                 required: true
                 content:
                     application/json:
-                        schema:
-                            { $ref: '#/components/schemas/WordsToUs' }
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
             responses:
                 '201':
                     description: 'We look at it again.'
@@ -2841,7 +2901,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/Received' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -2857,7 +2920,11 @@ paths:
             tags: [Support]
             security: []
             parameters:
-                - { name: upazila_id, in: query, schema: { type: string, format: uuid } }
+                - {
+                      name: upazila_id,
+                      in: query,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '200':
                     description: 'The numbers.'
@@ -2868,7 +2935,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/EmergencyInfo' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/EmergencyInfo',
+                                        }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
     /me/notifications:
@@ -6570,7 +6640,17 @@ components:
         OwnSupport:
             type: object
             additionalProperties: false
-            required: [chat, call_back, call_times, hours, is_open, phone, help, is_danger]
+            required:
+                [
+                    chat,
+                    call_back,
+                    call_times,
+                    hours,
+                    is_open,
+                    phone,
+                    help,
+                    is_danger,
+                ]
             properties:
                 chat:
                     type: [object, 'null']

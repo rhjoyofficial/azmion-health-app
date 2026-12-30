@@ -10,11 +10,7 @@ export default function ConsoleComplaints(props: OwnComplaintsPage) {
     const title = t('complaints.title');
 
     return (
-        <AuthWorkArea
-            surface="console"
-            title={title}
-            activeKey="complaints"
-        >
+        <AuthWorkArea surface="console" title={title} activeKey="complaints">
             <Head title={title} />
             <OwnComplaintList page={props} />
         </AuthWorkArea>

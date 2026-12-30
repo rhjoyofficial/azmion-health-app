@@ -258,9 +258,7 @@ function CodeForm({
                 className="flex max-w-md flex-col gap-4"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    setErrors(
-                        code === '' ? { code: t('forms.required') } : {},
-                    );
+                    setErrors(code === '' ? { code: t('forms.required') } : {});
 
                     if (code === '' || busy) {
                         return;

@@ -33,7 +33,9 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
     const { send, busy, errors } = useKeyedSend();
     const isForPerson = way === 'reply' || way === 'resolve';
     const isUnheard =
-        way === 'resolve' && complaint.doctor !== null && !complaint.doctor.isHeard;
+        way === 'resolve' &&
+        complaint.doctor !== null &&
+        !complaint.doctor.isHeard;
 
     return (
         <AdminCard title={t('complaints_desk.write')}>
@@ -118,9 +120,7 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
                         checked={isSure}
                         disabled={busy}
                         error={errors.without_doctor}
-                        onCheckedChange={(checked) =>
-                            setSure(checked === true)
-                        }
+                        onCheckedChange={(checked) => setSure(checked === true)}
                     />
                 ) : null}
                 <Button type="submit" loading={busy} className="self-start">

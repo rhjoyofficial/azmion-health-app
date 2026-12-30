@@ -21,7 +21,13 @@ function CallLink({ phone }: { phone: string }) {
 }
 
 /** The whole number comes only when it is asked for, and stays on this page alone. */
-export function WholeNumber({ masked, url }: { masked: string | null; url: string }) {
+export function WholeNumber({
+    masked,
+    url,
+}: {
+    masked: string | null;
+    url: string;
+}) {
     const { t } = useI18n();
     const [phone, setPhone] = useState<string | null>(null);
     const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -52,10 +58,12 @@ export function WholeNumber({ masked, url }: { masked: string | null; url: strin
                 loading={state === 'busy'}
                 onClick={() => {
                     setState('busy');
-                    void requestJson<{ phone: string | null }>(url).then((answer) => {
-                        setPhone(answer.ok ? answer.data.phone : null);
-                        setState(answer.ok ? 'idle' : 'failed');
-                    });
+                    void requestJson<{ phone: string | null }>(url).then(
+                        (answer) => {
+                            setPhone(answer.ok ? answer.data.phone : null);
+                            setState(answer.ok ? 'idle' : 'failed');
+                        },
+                    );
                 }}
             >
                 {t('admin_common.phone.show')}
@@ -103,7 +111,8 @@ export function ActButton({
                 run(
                     { method: 'post', url, data },
                     {
-                        onError: (errors) => onRefused(errors as Record<string, string>),
+                        onError: (errors) =>
+                            onRefused(errors as Record<string, string>),
                         onFinish: () => setBusy(false),
                     },
                 );

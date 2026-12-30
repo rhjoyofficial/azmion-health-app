@@ -146,9 +146,7 @@ function ContactForm({
         setErrors(answer.errors);
         const hasField = FIELDS.some((field) => field in answer.errors);
         setFailure(
-            hasField
-                ? null
-                : (answer.message ?? t('site.contact.failed')),
+            hasField ? null : (answer.message ?? t('site.contact.failed')),
         );
         requestAnimationFrame(() =>
             form.current

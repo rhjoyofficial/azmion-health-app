@@ -46,10 +46,7 @@ export default function SupportThread({
         >
             <OtherErrors errors={errors} fields={[]} />
             {thread.isUrgent ? (
-                <Alert
-                    tone="danger"
-                    title={t('support_office.danger.title')}
-                >
+                <Alert tone="danger" title={t('support_office.danger.title')}>
                     <p>{t('support_office.danger.body')}</p>
                     {thread.isOwnSide ? (
                         <p>{t('support_office.danger.own_side')}</p>
