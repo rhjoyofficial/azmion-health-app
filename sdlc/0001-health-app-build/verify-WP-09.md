@@ -1941,3 +1941,15 @@ Gate after round 3 fixes (gate-wave14, code head 28bdfe7, `H:/WORK/AZMION/wp09-s
 ALL CHECKS PASSED
 GATE_EXIT=0
 ```
+
+## After WP-09: no staff role without a phone number (30 Dec, branch `wp/foundation-staff-number`)
+
+Where two people are needed, `users_same_person` tells by the phone number that two logins are one human. A staff login without a number was therefore never recognised.
+
+- `GrantRole` is the only place in the code that gives a role; it refuses a staff role for a login without a number (`staff_without_number`, 422). It reads the row under the lock.
+- Only `TombstoneLogin` takes a number away, and it ends every role first. `StaffNumberTest` holds it to that.
+- `StaffWithoutNumberJob`, daily at 08:10: every admin gets one notice a day for each active staff login that holds a staff role and has no number, also for logins that are older than this rule.
+- `users_same_person` is unchanged on purpose: a deleted payer has no number, and a refund to them must stay possible.
+- **Open:** until an admin acts on the notice, such an old login keeps its rights.
+- **No index of its own:** the daily question reads the table of logins once, at 08:10. With very many logins a small partial index on staff logins without a number would answer it.
+- **What ran, 30 Dec, on main 3dd708b74:** roles, staff pages, notices, jobs 272 passed (`W12B-bg`), the races of the role giver 18 (`W12B-brace`), `StaffNumberTest` red before the code (`W12B-bred`, 4 of 6) and green after the last edit (`W12B-bg2`, 6), Larastan whole 0 (`W12B-bstan2`). The whole set runs on GitHub.
