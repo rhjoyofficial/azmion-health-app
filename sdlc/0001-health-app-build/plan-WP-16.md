@@ -138,7 +138,7 @@ What has to be done when we grow stands in the table "When we grow" at the end.
 | Table | Column or rule | Why |
 |---|---|---|
 | `recordings` | `gap_ms bigint NOT NULL DEFAULT 0`, `keep_from_ms` (only for "consent by voice, mode off") | "partial" says how much is missing |
-| `recordings` | status `not_recorded`; CHECK it has no tracks and carries `not_recorded_reason` | decision 26: a call without the recorder leaves a row, not silence |
+| `recordings` | status `not_recorded`; CHECK it carries `not_recorded_reason`. Tracks that failed may stand beside it; the first one that runs turns it back into `recording` | decision 26: a call without the recorder leaves a row, not silence |
 | `recording_tracks` | `started_at`, `ended_at`, `offset_ms` (place in the call), `sha256 bytea` 32 bytes, `sealed_at`, `clear_deleted_at`, `intake_key`; `piece_no`; `status` gets `asked`, `sealing`, `deleted`; `egress_id` may be NULL while `asked` | from the recorder to the locked file, each step visible |
 | `recording_tracks` | partial index (`created_at`) `WHERE clear_deleted_at IS NULL` | nothing in clear is forgotten |
 | `recording_replays` | `purpose` and `hls_prefix` go; `kind` (`full`, `sound`); partial UNIQUE (`recording_id`, `kind`) `WHERE status IN ('queued','composing','ready')` | one copy serves everybody who may watch. **Who** watched and **why** stands in the log, where it belongs |
@@ -278,7 +278,7 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 23. **In pieces of `recordings.piece_minutes` (5).** Egress writes a recording to its own disk and sends it only at the end. **When it was killed in our test, nothing at all was left.** So our server starts a new recording of the same track every 5 minutes and stops the old one when the new one runs (tried with 5 seconds of overlap). At most 5 minutes can be lost, files in clear are small and are locked soon, and no single job gets big. The smaller pieces that Egress could make itself (HLS) are refused for `PASSTHROUGH`.
     - `recording_tracks` holds one row per piece: `piece_no`, UNIQUE (`call_participant_id`, `kind`, `piece_no`).
     - **The seam needs no clock.** Old and new piece hold the same packets, byte for byte. The join looks for the beginning of the new piece in the old one (a key picture; 50 sound packets in a row) and drops what is there twice. Sound is glued this way; it is the clock of the film. Each picture piece is then put at its own place, the difference of Egress's `started_at`, so small errors do not add up.
-    - **`started_at` is true to 13 to 69 ms, but not for the first recordings of a newly started recorder.** Measured with four of them: the sound lies half a second wrong (0.47 and 0.56) through the whole piece, the picture only in its first 7 seconds. So a recorder is "ready" only after a short recording of nothing. **And the join checks it:** at the first seam the packets say how long the first sound piece really is; its beginning is counted back from the start of the second one. Tried on these bad pieces: from the seventh second on at most 16 ms apart instead of 550. "End minus the length of the file", our first idea, is dropped (33 to 128 ms wrong with a warm recorder).
+    - **`started_at` is true to 13 to 69 ms, but not for the first recordings of a newly started recorder.** Measured with four of them: the sound lies half a second wrong (0.47 and 0.56) through the whole piece, the picture only in its first 7 seconds. **Tried on 30 Dec against Egress 1.16.0:** the recorder reads the list of its media parts at the first recording, and that takes the second. `gst-inspect-1.0` once before it starts does the same without a recording: worst error 0.069 seconds in four new recorders (0.045 to 0.064 for the sound, 0.050 to 0.069 for the picture) against 2.59 and 1.20 without it. So it stands in the start command, and the recorder reports for work only afterwards; no recording of nothing is needed (0.118 with one). **And the join checks it:** at the first seam the packets say how long the first sound piece really is; its beginning is counted back from the start of the second one. Tried on these bad pieces: from the seventh second on at most 16 ms apart instead of 550. "End minus the length of the file", our first idea, is dropped (33 to 128 ms wrong with a warm recorder).
     - The first piece of each track has a random length between half and whole, so the changes of a full hour do not fall together.
     - **Does a recording run?** Only when both say so: `ListEgress`, which calls a dead recorder `ACTIVE` for good, and its place in the room (gone 20 seconds after its death, but still there after a new start of LiveKit). Else new recordings are started at once and the hole is written down.
     - **`EGRESS_FAILED` does not mean "no file".** When LiveKit was killed, every recording ended by itself; two of four were called failed, and all four files held everything up to the kill. We judge the file, not the word.
@@ -319,9 +319,9 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 | Patient; managing adults of a dependant; the grown child alone after the move to an own account | until `patient_replay_until` | picture and sound | none; PIN again (`step-up`), not within 24 hours after a PIN reset |
 | Caregiver | only with the scope `recordings`, which exists only while `caregiver.may_share_recordings` is on (today off) | as the patient | none |
 | Doctor of the consult | as long as it exists | picture and sound | none; two-step again |
-| Medical lead, admin | the consult is in a quality sample handed to them, or a complaint, an incident (`RecordingBasis`) | picture and sound | 10 letters or more |
-| Operations | a complaint, or delivering a request | sound only | the same |
-| Supervisor | an incident in the own shift | sound only | the same |
+| Medical lead, admin | the consult is in a quality sample handed to them, or a complaint they handle, an incident (`RecordingBasis`) | picture and sound | 10 letters or more |
+| Operations | a complaint they handle, or delivering a request | sound only | the same |
+| Supervisor | a complaint they handle, an incident in the own shift | sound only | the same |
 | Everybody else | never | 404 | |
 
     - "Sound only" is another file, not a hidden picture: the copy of kind `sound` never held one.
@@ -531,7 +531,7 @@ All NEW unless marked. Module path `app/Modules/Calls/`.
 
 **3. Stitching (lead),** two browsers with made-up camera (`--use-fake-device-for-media-stream`), then two phones. `verify-WP-16a.md`, verifier in a fresh context, pull request.
 
-**4. 16b, cut from `main`:** **first try, before any code:** is ONE short recording of nothing enough to warm up a new recorder (23)? If not, as many as the measurement says, and `RecorderTest` holds the number. Then the lead: `PieceCipher`, bucket, recorder, `MayWatch`, the script and the folders for the locked container of WP-23a, races C5, C7, C8. Then E `dorodi_test_wp16b_e`, F `..._f`, G `..._g`. Stitching, phones, verify, pull request.
+**4. 16b, cut from `main`:** **first try, before any code:** how is a new recorder warmed up (23)? Answered on 30 Dec: `gst-inspect-1.0` once in its start command. Then the lead: `PieceCipher`, bucket, recorder, `MayWatch`, the script and the folders for the locked container of WP-23a, races C5, C7, C8. Then E `dorodi_test_wp16b_e`, F `..._f`, G `..._g`. Stitching, phones, verify, pull request.
 
 Rules for every group: as in plan-WP-12 ("Rules for every group").
 
@@ -688,7 +688,7 @@ LiveKit 1.14.1, Egress 1.16.0 (3 processors, 2.5 GB allowed), Garage 2.6.0, Valk
 | Call server | 11 to 19 percent of one processor, 32 MB |
 | Recorder | 22 to 34 percent of one processor, 207 MB |
 | Size | picture 9.84 MB in 85.5 seconds (921 kbps), sound 0.30 MB in 87.5 seconds (28 kbps). **Two people, 15 minutes: 213 MB; one hour: 0.85 GB; 100 consults a day: 21 GB a day, 7.8 TB a year** |
-| From our question to the first written second | 0.25 to 0.59 seconds in 42 of 48 recordings; 1.7 to 3.3 seconds in the six that came first after a recorder was newly set up. So the recorder is warmed up with a short recording of nothing after every start |
+| From our question to the first written second | 0.25 to 0.59 seconds in 42 of 48 recordings; 1.7 to 3.3 seconds in the six that came first after a recorder was newly set up. So the recorder is warmed up before it reports for work (30 Dec: `gst-inspect-1.0` once is enough, decision 23) |
 | When the notice about it arrives | mostly after 0.3 to 1.9 seconds, but 15 to 27 seconds when other notices hang before it. **So the gate asks Egress itself four times a second and does not wait for the notice** |
 | Opening the gate (`UpdateParticipant`) | 5 to 18 ms; the sound is there after 0.06, the picture after 0.14 seconds |
 | A second device of the same person | the first is out at once with `DUPLICATE_IDENTITY`; its two recordings end cleanly; the new device has new tracks and needs new recordings |
