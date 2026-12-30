@@ -12,6 +12,7 @@ use App\Modules\Calls\Events\ConsultMoved;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -30,6 +31,9 @@ uses(RefreshDatabase::class);
  * their doctor after the payment, so the call asks once more when it opens: at "Start" and at the place of whoever comes in. Then there is
  * no call and everything goes back. A call that has begun is never cut off.
  */
+
+// That a debt becomes a refund is tested with WP-13; here counts that it is asked for, once.
+beforeEach(fn () => Queue::fake([SettleBookingDebtsJob::class, TickInstantQueueJob::class]));
 
 /** @return array{0: string, 1: string|null} the word of the refusal and its sentence */
 function own16_no(Closure $work): array
@@ -77,6 +81,7 @@ function own16_calledOff(CallScene $scene): void
         ->and(array_slice(MyBookingFixtures::debt($scene->bookingId), 0, 2))->toBe([10000, 'call_not_started'])
         ->and(CallSession::query()->where('consult_id', $scene->consultId)->whereNull('ended_at')->count())->toBe(0)
         ->and(CallParticipant::query()->where('connected', true)->count())->toBe(0);
+    Queue::assertPushed(SettleBookingDebtsJob::class, 1);
 }
 
 describe('a booked consult', function (): void {
@@ -168,8 +173,6 @@ describe('a booked consult', function (): void {
 });
 
 describe('"a doctor now"', function (): void {
-    beforeEach(fn () => Queue::fake([TickInstantQueueJob::class]));
-
     it('ends the place in the line, frees the seat and gives everything back', function (bool $isStart): void {
         $scene = CallScene::fromTheLine();
         MyBookingFixtures::basket($scene->bookingRow());
