@@ -45,9 +45,9 @@ beforeEach(function (): void {
     $this->files = fn (): array => ($this->page)('/admin/money/bank-files', 'admin/money/bank-files');
     $this->differences = fn (string $query = '', ?User $by = null): array => ($this->page)("/admin/money/differences{$query}", 'admin/money/differences', $by)['differences']['data'];
     $this->ledger = fn (string $query = ''): array => ($this->page)("/admin/money/ledger{$query}", 'admin/money/ledger');
-    $this->send = function (array $change = []) {
+    $this->send = function (array $change = [], bool $stepUp = true) {
         app()->forgetScopedInstances();
-        Back::signIn($this->ann, stepUp: false);
+        Back::signIn($this->ann, stepUp: $stepUp);
         $file = new UploadedFile(Sheets::csv([['Tran ID', 'Amount', 'Fee'], [$this->payment->tran_id, '500', '9.25']]), 'january.csv', null, null, true);
 
         return Back::write('/admin/money/bank-files', ['file' => $file, 'from' => '2027-01-15', 'to' => '2027-01-15', 'paid' => '490.75', 'number' => 'Tran ID', 'amount' => 'Amount', 'fee' => 'Fee', 'day' => '', ...$change], '/admin/money/bank-files');
@@ -62,6 +62,12 @@ describe('the files', function (): void {
 
         expect($page['files']['data'][0])->toMatchArray(['from' => '2027-01-15', 'to' => '2027-01-15', 'importedBy' => 'Ann Office', 'rowCount' => 1, 'matchedCount' => 1, 'openCount' => 0, 'netPaisa' => 49_075, 'roundedPaisa' => 25])
             ->and($page['headings'])->toBe(['number' => 'Tran ID', 'amount' => 'Amount', 'fee' => 'Fee', 'day' => '']);
+    });
+
+    it('asks for the PIN first: it writes to the books', function (): void {
+        ($this->send)(stepUp: false)->assertSessionHas('auth_problem.code', 'step_up_required');
+
+        expect(SettlementImport::query()->exists())->toBeFalse()->and(DB::table('files')->exists())->toBeFalse();
     });
 
     it('keeps the file itself where nobody can read it without us', function (): void {
@@ -124,6 +130,14 @@ describe('the differences', function (): void {
         Back::write("/admin/money/differences/{$one->id}/solve", ['note' => BANK13_NOTE]);
 
         expect(Back::written())->not->toContain(BANK13_NOTE);
+    });
+
+    it('keeps the sentence in the audit trail when the difference belongs to nobody', function (): void {
+        $one = MoneyDifference::factory()->create(['kind' => 'ledger', 'payment_id' => null, 'ledger_account_id' => DB::table('ledger_accounts')->where('code', '1100-gateway-clearing')->value('id')]);
+        Back::signIn($this->ann);
+        Back::write("/admin/money/differences/{$one->id}/solve", ['note' => BANK13_NOTE])->assertSessionHasNoErrors();
+
+        expect(DB::table('audit_logs')->where('action', 'money_difference.solved')->sole()->reason)->toBe(BANK13_NOTE);
     });
 
     it('has no button for the own side, and the server refuses it too', function (): void {

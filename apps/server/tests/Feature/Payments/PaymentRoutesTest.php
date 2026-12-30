@@ -91,7 +91,7 @@ const PAY_ADMIN_ROUTES = [
     'POST admin/money/wallet-payouts/{payout}/panel' => ['can:payments.refunds.issue', 'step_up', 'throttle:api'],
     // WP-13c: the bank and the books.
     'GET admin/money/bank-files' => ['can:payments.reconciliation.run', 'throttle:api'],
-    'POST admin/money/bank-files' => ['can:payments.reconciliation.run', 'throttle:api'],
+    'POST admin/money/bank-files' => ['can:payments.reconciliation.run', 'step_up', 'throttle:api'],
     'GET admin/money/differences' => ['can:payments.reconciliation.run', 'throttle:api'],
     'POST admin/money/differences/{difference}/solve' => ['can:payments.reconciliation.run', 'step_up', 'throttle:api'],
     'GET admin/money/ledger' => ['can:payments.ledger.read', 'throttle:api'],

@@ -135,7 +135,7 @@ const SPEC_COLUMN_DEPARTURES = [
         'marked_by' => 'WP-13 40', 'marked_at' => 'WP-13 40'],
     // plan-WP-13: the file of the bank counts once, in paisa, with one entry; a row may be a refund or wallet money to a card (013025).
     'settlement_imports' => ['column_map' => 'WP-13 43', 'file_sha256' => 'WP-13 43', 'net_paisa' => 'WP-13 43', 'journal_entry_id' => 'WP-13 43'],
-    'settlement_rows' => ['kind' => 'WP-13 43', 'amount_paisa' => 'WP-13 43', 'fee_paisa' => 'WP-13 43', 'refund_id' => 'WP-13 43', 'wallet_payout_id' => 'WP-13 43'],
+    'settlement_rows' => ['kind' => 'WP-13 43', 'amount_paisa' => 'WP-13 43', 'fee_paisa' => 'WP-13 43', 'refund_id' => 'WP-13 43', 'wallet_payout_id' => 'WP-13 43', 'repeat_no' => 'WP-13 43'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,

@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Core\Ledger\SharedBalances;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Doctors\Actions\ChangePayoutAccount;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\LeftDoctorData;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
+use App\Modules\Payments\Actions\Bank\ImportBankFile;
 use App\Modules\Payments\Actions\Earnings\ReleaseEarning;
 use App\Modules\Payments\Actions\Payouts\ApproveBatch;
 use App\Modules\Payments\Actions\Payouts\LeftAccount;
@@ -20,8 +22,13 @@ use App\Modules\Payments\Actions\Withdrawals\CancelWithdrawal;
 use App\Modules\Payments\Actions\Withdrawals\DecideWithdrawal;
 use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Models\DoctorEarning;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
+use App\Modules\Payments\Models\SettlementImport;
+use App\Modules\Payments\Models\SettlementRow;
+use App\Modules\Payments\Support\BankColumns;
+use App\Modules\Payments\Support\BankFileOrder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -30,6 +37,7 @@ use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\RacePair;
+use Tests\Support\SheetFixtures as Sheets;
 
 /*
  * The races of the doctor's money (plan-WP-13, "Lock order", M11 to M14): two connections that commit, at READ COMMITTED and at REPEATABLE READ.
@@ -253,3 +261,20 @@ it('the working data of a doctor who has left goes while a second person agrees 
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'left_account_over'])
         ->and($this->pair->on(fn (): array => [Doctor::query()->findOrFail($doctor)->payout_account_enc, DB::table('money_approvals')->where('id', $asked)->value('account_enc')]))->toBe([null, null]);
 })->with(RacePair::LEVELS);
+
+it('the same report of the bank is read twice at once, saved in two ways: it is in the books once', function (string $level, bool $hasDays): void {
+    $payment = $this->pair->committed(function (): Payment {
+        [$user, $person] = BookingFixtures::patient();
+
+        return Pay::paid($user, Pay::booked($user, $person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-17 09:00'))->id);
+    });
+    $read = fn (string $path, BankColumns $columns): Closure => fn (): int => app(ImportBankFile::class)->handle($this->finance, new BankFileOrder(
+        gateway: 'practice', path: $path, name: 'january', columns: $columns, from: '2027-01-15', to: '2027-01-15', paidPaisa: 49_075))->row_count;
+    $first = $read(Sheets::csv([['Tran ID', 'Amount', 'Fee', 'Date'], [$payment->tran_id, '500.00', '9.25', '15/01/2027']]), new BankColumns('Tran ID', 'Amount', 'Fee', 'Date'));
+    $second = $read(Sheets::xlsx([['Tran ID', 'Amount', 'Fee', 'Date'], [$payment->tran_id, 500, 9.25, '2027-01-15']]), new BankColumns('Tran ID', 'Amount', 'Fee', $hasDays ? 'Date' : null));
+
+    $answer = $this->pair->raceThenAgain($level, $first, $second);
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'bank_file_lines_all_known'])
+        ->and($this->pair->on(fn (): array => [SettlementImport::query()->count(), SettlementRow::query()->count(), app(SharedBalances::class)->of('1000-bank')]))->toBe([1, 1, 491]);
+})->with(RacePair::LEVELS)->with(['with its days' => true, 'without them' => false]);

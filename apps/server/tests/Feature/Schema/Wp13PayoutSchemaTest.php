@@ -175,12 +175,23 @@ describe('the file of the bank (decision 43)', function (): void {
         expect([$row->getAttribute('amount_paisa'), $row->getAttribute('fee_paisa'), $row->getAttribute('kind')])->toBe([50_000, 900, 'payment']);
     });
 
+    it('takes a line of the bank once over all files, with or without its day', function (?string $day): void {
+        $line = ['tran_id' => 'BANK-LINE-1', 'amount_taka' => null, 'fee_taka' => null, 'amount_paisa' => 50_000, 'fee_paisa' => 925, 'settled_on' => $day];
+        $row = SettlementRow::factory()->create($line);
+
+        schemaRefuses(fn () => SettlementRow::factory()->create($line), 'settlement_rows_once_unique');
+        // The second of two equal lines in one file, and another fee: other lines.
+        schemaAccepts(fn () => SettlementRow::factory()->create([...$line, 'import_id' => $row->import_id, 'repeat_no' => 2]));
+        schemaAccepts(fn () => SettlementRow::factory()->create([...$line, 'fee_paisa' => 900]));
+        schemaRefuses(fn () => SettlementRow::factory()->create([...$line, 'repeat_no' => 0]), 'settlement_rows_repeat_no_check');
+    })->with(['with a day' => '2027-01-15', 'without' => null]);
+
     it('never changes what the bank wrote', function (array $values): void {
         $row = SettlementRow::factory()->create();
 
         schemaRefuses(fn () => $row->refresh()->update($values), 'what the bank wrote never changes');
         schemaAccepts(fn () => $row->refresh()->update(['resolution_note' => 'The payment came by hand']));
-    })->with([[['amount_paisa' => 1]], [['fee_paisa' => 1]], [['tran_id' => 'OTHER']], [['kind' => 'refund', 'amount_paisa' => -1]]]);
+    })->with([[['amount_paisa' => 1]], [['fee_paisa' => 1]], [['tran_id' => 'OTHER']], [['kind' => 'refund', 'amount_paisa' => -1]], [['repeat_no' => 2]]]);
 
     it('refuses values outside the rules', function (array $values, string $constraint): void {
         schemaRefuses(fn () => SettlementRow::factory()->create(['amount_taka' => null, 'fee_taka' => null, 'amount_paisa' => 100, 'fee_paisa' => 0, ...$values]), $constraint);

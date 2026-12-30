@@ -1,8 +1,7 @@
 // The finance pages about the bank and the books (plan-WP-13 decisions 41 and 43): what stands there and what
 // a press sends.
-import { router as core } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -78,7 +77,6 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
 
 describe('a file of the bank', () => {
     it('goes with its days, its sum and its headings', async () => {
-        const send = vi.spyOn(core, 'post').mockImplementation(() => undefined);
         renderKit(<BankFiles {...bankFiles} />);
         const file = csv();
         await userEvent.upload(
@@ -95,8 +93,8 @@ describe('a file of the bank', () => {
             screen.getByRole('button', { name: say('bank_files.send') }),
         );
 
-        expect(send.mock.lastCall?.[0]).toBe('/admin/money/bank-files');
-        expect(send.mock.lastCall?.[1]).toMatchObject({
+        expect(post.mock.lastCall?.[0]).toBe('/admin/money/bank-files');
+        expect(post.mock.lastCall?.[1]).toMatchObject({
             file,
             paid: '490.75',
             number: 'Tran ID',
@@ -104,11 +102,27 @@ describe('a file of the bank', () => {
             fee: 'Fee',
             day: '',
         });
-        send.mockRestore();
+        // Two presses are one file, and what the server refuses stands at its field.
+        await userEvent.click(
+            screen.getByRole('button', { name: say('bank_files.send') }),
+        );
+        expect(post).toHaveBeenCalledTimes(1);
+        const options = post.mock.lastCall?.[2] as {
+            onError: (errors: Record<string, string>) => void;
+            onFinish: () => void;
+        };
+        act(() => {
+            options.onError({ file: 'Lines 3 and 4 are in the books.' });
+            options.onFinish();
+        });
+        expect(
+            screen.getByLabelText(new RegExp(`^${say('bank_files.file')}`)),
+        ).toHaveAccessibleDescription(
+            expect.stringContaining('Lines 3 and 4 are in the books.'),
+        );
     });
 
     it('that is too large is not sent at all', async () => {
-        const send = vi.spyOn(core, 'post').mockImplementation(() => undefined);
         renderKit(<BankFiles {...bankFiles} mostBytes={1024 * 1024} />);
         await userEvent.upload(
             screen.getByLabelText(new RegExp(`^${say('bank_files.file')}`)),
@@ -121,8 +135,7 @@ describe('a file of the bank', () => {
         expect(
             screen.getByText(say('bank_files.too_big', { most: '1' })),
         ).toBeInTheDocument();
-        expect(send).not.toHaveBeenCalled();
-        send.mockRestore();
+        expect(post).not.toHaveBeenCalled();
     });
 
     it('leads to its open differences', () => {

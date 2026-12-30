@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Ledger\SharedBalances;
+use App\Models\User;
 use App\Modules\Payments\Actions\Bank\ImportBankFile;
 use App\Modules\Payments\Jobs\CheckPaymentJob;
 use App\Modules\Payments\Models\MoneyDifference;
@@ -121,11 +122,61 @@ it('keeps another amount, a second line and an unknown payment apart', function 
         ->and(Payment::query()->pluck('status')->unique()->all())->toBe(['paid']);
 });
 
-it('sees a payment again that an earlier file had', function (): void {
+it('sees a payment again that an earlier file had with another fee', function (): void {
     ($this->read)([($this->line)($this->one)], '490.75');
-    ($this->read)([($this->line)($this->one), ($this->line)($this->two)], '981.50');
+    ($this->read)([($this->line)($this->one, '500.00', '9.30'), ($this->line)($this->two)], '981.45');
 
     expect(array_column(($this->differences)(), 0))->toBe(['twice', 'ours_only']);
+});
+
+it('takes no report a second time, however it was saved', function (Closure $again): void {
+    ($this->read)([($this->line)($this->one), ($this->line)($this->two)], '981.50');
+    [$rows, $order] = $again->call($this);
+    $refused = ($this->refused)($rows, '981.50', [...$order, 'before' => 1]);
+
+    expect($refused->problem)->toBe('bank_file_lines_all_known')->and($refused->field)->toBe('file')->and($refused->facts)->toMatchArray(['from' => '15/01/2027', 'to' => '15/01/2027'])
+        ->and(($this->books)())->toBe([982, 0, 18])->and(SettlementRow::query()->count())->toBe(2)->and(($this->differences)())->toBe([]);
+})->with([
+    'with a space more' => [fn (): array => [[($this->line)($this->one), ($this->line)($this->two, ' 500.00')], []]],
+    'the lines the other way round' => [fn (): array => [[($this->line)($this->two), ($this->line)($this->one)], []]],
+    'as a workbook' => [fn (): array => [[], ['path' => Sheets::xlsx([['Tran ID', 'Amount', 'Store fee', 'Date'], [$this->one->tran_id, 500, 9.25, 46402], [$this->two->tran_id, 500, 9.25, '2027-01-15']])]]],
+    'without its days' => [fn (): array => [[], ['path' => Sheets::csv([['Tran ID', 'Amount', 'Store fee'], [$this->one->tran_id, '500', '9.25'], [$this->two->tran_id, '500', '9.25']]), 'columns' => new BankColumns('Tran ID', 'Amount', 'Store fee')]]],
+]);
+
+it('takes nothing of a file with some lines that are in the books, and names them', function (): void {
+    ($this->read)([($this->line)($this->one)], '490.75');
+    $refused = ($this->refused)([($this->line)($this->two), ($this->line)($this->one)], '981.50', ['before' => 1]);
+
+    // Line 1 is the name of the bank and line 2 the headings.
+    expect($refused->problem)->toBe('bank_file_lines_known')->and($refused->facts)->toMatchArray(['lines' => '4'])->and(($this->books)()[0])->toBe(491);
+
+    ($this->read)([($this->line)($this->two)], '490.75');
+    expect(($this->books)()[0])->toBe(982);
+});
+
+it('names twenty lines at most', function (): void {
+    $rows = array_map(static fn (int $n): array => ["OLD-{$n}", '10.00', '0', '15/01/2027'], range(1, 25));
+    ($this->read)($rows, '250.00');
+
+    expect(($this->refused)([...$rows, ['NEW-1', '10.00', '0', '']], '260.00', ['before' => 1])->facts['lines'])->toBe(implode(', ', range(3, 22)).' ...');
+});
+
+it('takes equal lines inside one file as what they are, and the same sum of another day too', function (): void {
+    $back = [$this->two->tran_id, '-100.00', '', '15/01/2027'];
+    $import = ($this->read)([($this->line)($this->one), ($this->line)($this->two), $back, $back], '781.50');
+    expect($import->refresh()->row_count)->toBe(4)->and(SettlementRow::query()->where('kind', 'refund')->orderBy('repeat_no')->pluck('repeat_no')->all())->toBe([1, 2]);
+
+    ($this->read)([['OTHER-1', '300.00', '0', '16/01/2027'], [$this->two->tran_id, '-100.00', '', '16/01/2027']], '200.00', ['from' => '2027-01-14', 'to' => '2027-01-14']);
+    expect(SettlementRow::query()->where('kind', 'refund')->count())->toBe(3);
+});
+
+it('does not close a missing payment of the side of whoever sends the file: somebody else answers', function (): void {
+    ($this->read)([($this->line)($this->one)], '490.75');
+    $this->user->forceFill(User::factory()->withPhone()->make()->only(['phone_enc', 'phone_hash']))->save();
+    Pay::samePhone($this->ann, $this->user);
+    ($this->read)([($this->line)($this->two)], '490.75');
+
+    expect(($this->differences)())->toBe([['ours_only', 'open', 50_000, 0]])->and(($this->books)()[0])->toBe(982);
 });
 
 it('asks the bank about a payment that is not paid here, and does not change it', function (): void {
