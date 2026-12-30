@@ -607,6 +607,8 @@ export function AuthWorkArea({
         | 'duty'
         | 'application'
         | 'schedule'
+        | 'prescriptions'
+        | 'reports'
         | 'shared-records'
         | 'credentials'
         | 'profile'
