@@ -528,7 +528,7 @@ The built triggers go from the payment to its basket (`payments_guard` l.126, `p
 | M11 | refund against the release of the earnings | taken from `2100` or from `2110`, never from both, never from none |
 | M12 | withdrawal approved against a refund that takes the share back | approved with what is really there, or refused |
 | M13 | two batches take one request | one |
-| M14 | account changed against batch made | the old account and a batch that waits, or the new one with 48 hours |
+| M14 | account changed against batch made or approved | the old account in a batch that waits and cannot be approved any more (cancel, make anew), or the new one with 48 hours |
 | M15 | 20 receipts at once | 20 numbers without a gap; one failure in the middle leaves none |
 | M16 | wallet payout against wallet used in a basket | one |
 | M17 | a new tap against the answer to the old attempt | one buys; the other is closed or goes back |
