@@ -12,6 +12,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\RxPermissions;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\Support\AccessFixtures;
@@ -36,6 +37,10 @@ beforeEach(function (): void {
     $this->why = ['reason' => 'Zqxreason, and the doctor has left us'];
     $this->lines = fn (string $action): int => DB::table('audit_logs')->where('action', $action)->count();
     $this->ownSide = fn (): mixed => json_decode((string) DB::table('audit_logs')->where('action', 'prescription.cancelled')->sole()->after, true)['own_side'] ?? 'not said';
+    $this->giveKey = fn (string $role): bool => DB::table('role_permissions')->insert([
+        'role_id' => DB::table('roles')->where('code', $role)->value('id'),
+        'permission_id' => DB::table('permissions')->where('key', RxPermissions::CANCEL)->value('id'),
+    ]);
     // Nothing of a cancel has happened, and nothing says that it has.
     $this->untouched = function (): void {
         expect(Prescription::query()->findOrFail($this->prescription->id)->status)->toBe('signed')
@@ -47,13 +52,17 @@ beforeEach(function (): void {
 
 it('is closed to an office role that is not the medical lead, also when that role was given the key', function (string $role): void {
     AccessFixtures::actor([$role]);
-    DB::table('role_permissions')->insert([
-        'role_id' => DB::table('roles')->where('code', $role)->value('id'),
-        'permission_id' => DB::table('permissions')->where('key', RxPermissions::CANCEL)->value('id'),
-    ]);
+    ($this->giveKey)($role);
     RxFixtures::post("{$this->url}/cancel", $this->why)->assertForbidden();
     ($this->untouched)();
-})->with(['OPS', 'ADM', 'FIN', 'CE']);
+})->with(['OPS', 'FIN']);
+
+it('is closed to the administrator and the content editor, whom the database never lets have the key', function (string $role): void {
+    AccessFixtures::actor([$role]);
+    expect(fn () => DB::transaction(fn () => ($this->giveKey)($role)))->toThrow(QueryException::class, 'guard');
+    RxFixtures::post("{$this->url}/cancel", $this->why)->assertForbidden();
+    ($this->untouched)();
+})->with(['ADM', 'CE']);
 
 it('lets the medical lead cancel, also one who is an administrator as well', function (array $roles): void {
     $lead = AccessFixtures::actor($roles);
