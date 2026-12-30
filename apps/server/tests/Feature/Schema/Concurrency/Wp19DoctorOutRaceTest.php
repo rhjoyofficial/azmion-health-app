@@ -9,6 +9,7 @@ use App\Modules\Booking\Actions\DoctorOut\AnswerPass;
 use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\DoctorPortal\Support\Intervention;
+use App\Modules\Foundation\Models\UserRole;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -36,6 +37,8 @@ beforeEach(function (): void {
     [$this->user, $this->personId, $this->doctor, $this->login, $this->old, $this->booking, $this->same, $this->dear] = $this->pair->committed(function (): array {
         BookingFixtures::shop();
         [$user, $person] = BookingFixtures::patient();
+        // The answer to a dearer doctor is a right of the patient's role; every other step of the patient asks for none.
+        UserRole::factory()->code('PAT')->create(['user_id' => $user->id]);
         $doctor = CalendarFixtures::doctor();
         DoctorOutFixtures::works($doctor);
         $old = BookingFixtures::slot($doctor, DoctorOutFixtures::AT);
