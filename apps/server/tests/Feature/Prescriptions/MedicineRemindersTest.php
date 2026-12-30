@@ -180,7 +180,7 @@ it('rings no more from the moment the paper is cancelled or replaced', function 
 
     expect($one->refresh()->is_active)->toBeFalse()->and(app(MedicineTimes::class)->stillWanted($one->id, $this->user->id))->toBeFalse()->and(($this->planned)())->toBe([])
         ->and(($this->rows)())->toHaveCount($what === 'cancelled' ? 1 : 2);
-});
+})->with(['cancelled', 'replaced']);
 
 it('is changed by nobody but the own side', function (string $who, int $status): void {
     $child = PeopleFixtures::dependant(PeopleFixtures::group($this->person));
