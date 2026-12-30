@@ -274,6 +274,14 @@ final class BookingAccess
             && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null);
     }
 
+    /** The same by the id of the booking, for a module that holds only that. */
+    public function doctorServesId(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->doctorServes($doctorId, $booking);
+    }
+
     /** A start that is still to come passes too. */
     private function insideWindow(CarbonImmutable $from): bool
     {

@@ -6,7 +6,6 @@ namespace App\Modules\Calls\Support;
 
 use App\Core\Auth\Contracts\ConsultAccessResolver;
 use App\Models\User;
-use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Calls\Contracts\ServesConsult;
 use App\Modules\Doctors\Support\ApprovedDoctor;
@@ -32,8 +31,7 @@ final class DoctorOfConsult implements ConsultAccessResolver, ServesConsult
     {
         $doctorId = ApprovedDoctor::idOf($user);
         $bookingId = $this->consults->byId($consultId)['bookingId'] ?? null;
-        $booking = $doctorId === null || $bookingId === null ? null : Booking::query()->find($bookingId);
 
-        return $doctorId !== null && $booking !== null && $this->bookings->doctorServes($doctorId, $booking);
+        return $doctorId !== null && $bookingId !== null && $this->bookings->doctorServesId($doctorId, $bookingId);
     }
 }
