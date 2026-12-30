@@ -95,7 +95,7 @@ function cmsCopiesWidths(string $fileId): array
 
 function cmsCopiesObjectExists(string $key): bool
 {
-    $base = config('filesystems.disks.'.config('core.files.disk'));
+    $base = config('filesystems.disks.'.config('core.files.disks.public-media'));
 
     return Storage::build(['bucket' => config('core.files.buckets.public-media'), 'throw' => true] + (is_array($base) ? $base : []))->exists($key);
 }

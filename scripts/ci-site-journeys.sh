@@ -23,7 +23,7 @@ if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then refuse "port ${port}
 export APP_ENV=local APP_DEBUG=false APP_URL="$origin" DB_DATABASE=dorodi_site PHP_CLI_SERVER_WORKERS=4
 export CACHE_STORE=file SESSION_DRIVER=file LOG_CHANNEL=stderr QUEUE_CONNECTION=sync BROADCAST_CONNECTION=null MAIL_MAILER=array
 export AUDIT_HMAC_KEY=ci-only-audit-hmac-key-not-a-secret BLIND_INDEX_KEY=ci-only-blind-index-key-not-a-secret SAMPLE_LOGIN_PIN=274913
-for bucket in vault clinical-docs recordings replay-cache staging exports public-media backups health-videos; do
+for bucket in vault clinical-docs recordings replay-cache staging exports public-media backups health-videos intake; do
   variable="FILES_BUCKET_${bucket^^}"
   export "${variable//-/_}=dorodi-test-${bucket}"
 done

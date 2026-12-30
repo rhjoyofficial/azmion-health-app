@@ -34,6 +34,7 @@
         <env name="BLIND_INDEX_KEY" value="test-only-blind-index-key-not-a-secret"/>
         <!-- PIN hashing (plan-WP-07 decision 11): a throwaway pepper and a low argon2id cost, test values only. -->
         <env name="LIVEKIT_API_KEY" value="devkey" force="true"/>
+        <env name="LIVEKIT_RECORDER" value="false" force="true"/>
         <env name="LIVEKIT_API_SECRET" value="a-secret-of-thirty-two-letters-xx" force="true"/>
         <env name="PIN_PEPPER_KEY" value="test-only-pin-pepper-key-not-a-secret-000"/>
         <env name="ARGON_MEMORY" value="1024"/>
@@ -54,6 +55,7 @@
         <env name="FILES_BUCKET_PUBLIC_MEDIA" value="dorodi-test-public-media"/>
         <env name="FILES_BUCKET_BACKUPS" value="dorodi-test-backups"/>
         <env name="FILES_BUCKET_HEALTH_VIDEOS" value="dorodi-test-health-videos"/>
+        <env name="FILES_BUCKET_INTAKE" value="dorodi-test-intake"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
