@@ -8,7 +8,10 @@ import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { RecordingPage as Page, RequestStatus } from '@/types/recording-pages';
+import type {
+    RecordingPage as Page,
+    RequestStatus,
+} from '@/types/recording-pages';
 import { RecordedCall } from './two-films';
 
 const REASON = { min: 10, max: 500 };

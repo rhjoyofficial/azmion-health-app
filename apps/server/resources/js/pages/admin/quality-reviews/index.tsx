@@ -7,7 +7,10 @@ import { Alert } from '@/kit/feedback/alert';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage } from '@/kit/layouts/admin-page';
-import type { QualityReviewRow, QualityReviewsPage } from '@/types/recording-pages';
+import type {
+    QualityReviewRow,
+    QualityReviewsPage,
+} from '@/types/recording-pages';
 
 export default function QualityReviews({
     reviews,

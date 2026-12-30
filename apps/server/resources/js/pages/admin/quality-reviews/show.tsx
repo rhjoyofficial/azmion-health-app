@@ -127,7 +127,10 @@ export default function QualityReview(page: QualityReviewPage) {
                         label={question}
                         value={answers[question] ?? null}
                         onChange={(answer) =>
-                            setAnswers((old) => ({ ...old, [question]: answer }))
+                            setAnswers((old) => ({
+                                ...old,
+                                [question]: answer,
+                            }))
                         }
                         options={ANSWERS.map((answer) => ({
                             value: answer,

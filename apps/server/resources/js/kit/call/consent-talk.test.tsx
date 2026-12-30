@@ -10,7 +10,13 @@ import type { CallPage, CallState } from '@/types/calls-pages';
 import { ConsentTalk, TakeConsentBack } from './consent-talk';
 import { RecordingLine } from './recording-line';
 import type { CallRoomStore, CallView } from './room-store';
-import { doctorPage, forDoctor, patientPage, talkingState, waitingState } from './samples';
+import {
+    doctorPage,
+    forDoctor,
+    patientPage,
+    talkingState,
+    waitingState,
+} from './samples';
 
 const act = vi.fn();
 const room = { act } as unknown as CallRoomStore;
@@ -73,7 +79,9 @@ describe('the doctor', () => {
             doctor: forDoctor,
         });
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.consent.agreed') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.consent.agreed'),
+            }),
         );
         unmount();
         show(doctorPage, {
@@ -81,7 +89,9 @@ describe('the doctor', () => {
             doctor: forDoctor,
         });
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.consent.confirmed') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.consent.confirmed'),
+            }),
         );
 
         expect(act.mock.calls.map(([, sent]) => sent.body)).toEqual([
@@ -113,11 +123,15 @@ describe('the doctor', () => {
     it('asks once more before a no ends the call', async () => {
         show(doctorPage, { consentTalk: talk, doctor: forDoctor });
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.consent.refused') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.consent.refused'),
+            }),
         );
         expect(act).not.toHaveBeenCalled();
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.consent.refused') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.consent.refused'),
+            }),
         );
         expect(act.mock.calls[0][1].body).toEqual({ step: 'refused' });
     });
@@ -128,7 +142,9 @@ describe('the doctor', () => {
             doctor: forDoctor,
         });
         expect(
-            screen.queryByRole('button', { name: w('en', 'call.recording.go_on') }),
+            screen.queryByRole('button', {
+                name: w('en', 'call.recording.go_on'),
+            }),
         ).toBeNull();
         unmount();
         show(doctorPage, {
@@ -136,7 +152,9 @@ describe('the doctor', () => {
             doctor: { ...forDoctor, mayBeginWithout: true },
         });
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.recording.go_on') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.recording.go_on'),
+            }),
         );
         expect(act).toHaveBeenCalledWith(doctorPage.urls.withoutRecording);
     });
@@ -153,10 +171,14 @@ describe('the patient', () => {
     it('takes the consent back while the call runs, after one question', async () => {
         show(patientPage, talkingState);
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.consent.back.side') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.consent.back.side'),
+            }),
         );
         await userEvent.click(
-            screen.getByRole('button', { name: w('en', 'call.consent.back.yes') }),
+            screen.getByRole('button', {
+                name: w('en', 'call.consent.back.yes'),
+            }),
         );
         expect(act).toHaveBeenCalledWith(patientPage.urls.takeConsentBack);
     });
