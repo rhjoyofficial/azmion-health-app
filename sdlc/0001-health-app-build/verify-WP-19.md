@@ -52,6 +52,6 @@ What the failures were:
 - `SettingsReadInCodeTest`: the list changed when 15c joined; green in the later run.
 - `ErasureAndSendingTest`: rows that another test had left in the same database. Main has a repair for that (af928bcc0), which c689fb52e did not hold. Not run again here.
 - `app-pages.test.ts` (a page of 15c) and `DutyApiTest` (doors of 18b): repaired in wp/join-9 2756a920b.
-- Larastan, one type in `ReferralOffer`: repaired in 2bb522850.
+- Larastan, one type in `ReferralOffer`: repaired in 2bb522850; the code checks and the tests of the referrals are green on e778c02d3 (GitHub).
 
 Not checked: the open sheet of the referral form in a real browser (its page tests and axe are green), and anything with a real patient, doctor or phone.
