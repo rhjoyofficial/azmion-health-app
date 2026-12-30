@@ -199,7 +199,7 @@ return [
         'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
-        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by',
+        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by', 'critical_alerts.outcome_by',
         'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
         'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
         // An offer goes with its doctor, whoever made it (plan-WP-11 decision 58).

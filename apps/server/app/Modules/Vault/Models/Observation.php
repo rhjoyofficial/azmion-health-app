@@ -38,6 +38,7 @@ final class Observation extends Model
             'ref_high' => 'decimal:4',
             'is_critical' => 'boolean',
             'observed_at' => 'immutable_datetime',
+            'deleted_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -53,6 +54,12 @@ final class Observation extends Model
     public function enteredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'entered_by');
+    }
+
+    /** @return BelongsTo<CriticalAlert, $this> the waiting alert this value joined (plan-WP-18 decision 28) */
+    public function foldedInto(): BelongsTo
+    {
+        return $this->belongsTo(CriticalAlert::class, 'folded_into_alert_id');
     }
 
     /** @return HasOne<CriticalAlert, $this> */

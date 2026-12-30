@@ -32,9 +32,13 @@ final class CriticalAlert extends Model
     {
         return [
             'outcome_note_enc' => 'encrypted',
+            'earlier_outcomes_enc' => 'encrypted:array',
             'raised_at' => 'immutable_datetime',
             'acknowledged_at' => 'immutable_datetime',
             'escalated_at' => 'immutable_datetime',
+            'outcome_at' => 'immutable_datetime',
+            'patient_sms_at' => 'immutable_datetime',
+            'nobody_told_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
