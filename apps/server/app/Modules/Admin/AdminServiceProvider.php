@@ -13,6 +13,8 @@ use App\Modules\Admin\Console\MakeCmsImageVariants;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
 use App\Modules\Admin\Support\AreaScopeTargets;
 use App\Modules\Admin\Support\CachedAreaTree;
+use App\Modules\Admin\Support\CasesOfRecordings;
+use App\Modules\Calls\Contracts\RecordingBasis;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -37,6 +39,9 @@ final class AdminServiceProvider extends ServiceProvider
         // Group A: the area targets of a setting override (decision 6).
         $this->app->singleton(AreaScopeTargets::class);
         $this->app->tag([AreaScopeTargets::class], ScopeTargets::TAG);
+
+        // plan-WP-16 decision 33: behind which case staff may open a recording.
+        $this->app->bind(RecordingBasis::class, CasesOfRecordings::class);
     }
 
     public function boot(): void
