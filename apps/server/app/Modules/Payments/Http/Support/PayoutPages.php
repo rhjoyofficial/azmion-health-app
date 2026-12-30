@@ -54,15 +54,16 @@ final readonly class PayoutPages
         $own = $this->own($viewer, $doctors);
         $mayStop = Gate::forUser($viewer)->allows('payments.payout_holds.lift');
         $mayDecide = Gate::forUser($viewer)->allows('payments.withdrawals.decide');
+        $waitHours = $this->checks->waitHours();
 
-        return array_values($requests->map(function (WithdrawalRequest $request) use ($doctors, $ready, $stopped, $own, $mayStop, $mayDecide): array {
+        return array_values($requests->map(function (WithdrawalRequest $request) use ($doctors, $ready, $stopped, $waitHours, $own, $mayStop, $mayDecide): array {
             $doctor = $doctors[$request->doctor_id];
             $isOwn = $own[$doctor->userId];
             $isStopped = $stopped->has($doctor->doctorId);
 
             return ['id' => $request->id, 'doctorName' => $doctor->name, 'amountTaka' => $request->amount_taka, 'askedAt' => $request->created_at->toIso8601ZuluString(),
                 'readyTaka' => $ready[$doctor->doctorId] ?? 0, 'account' => self::account($doctor->account),
-                'problem' => $this->checks->problem($doctor, $ready[$doctor->doctorId] ?? 0, $isStopped),
+                'problem' => $this->checks->problem($doctor, $ready[$doctor->doctorId] ?? 0, $isStopped, $waitHours),
                 'isOwnSide' => $isOwn,
                 'decideUrl' => $isOwn || ! $mayDecide ? null : MoneyAddress::decideWithdrawal($request->id),
                 'stopUrl' => $isOwn || $isStopped || ! $mayStop ? null : MoneyAddress::payoutHold($doctor->doctorId)];
@@ -111,15 +112,16 @@ final readonly class PayoutPages
         $open = WithdrawalRequest::query()->whereIn('doctor_id', $some)->whereIn('status', PayoutsUnderWay::OPEN)->pluck('doctor_id')->flip();
         $stopped = PayoutHold::query()->whereIn('doctor_id', $some)->whereNull('lifted_at')->pluck('doctor_id')->flip();
         $minimum = $this->settings->int('payouts.min_withdrawal_taka');
+        $waitHours = $this->checks->waitHours();
         $mayAsk = Gate::forUser($viewer)->allows('payments.withdrawals.decide');
 
-        return ['rows' => array_map(function (string $id) use ($doctors, $ready, $waiting, $own, $open, $stopped, $asked, $minimum, $mayAsk): array {
+        return ['rows' => array_map(function (string $id) use ($doctors, $ready, $waiting, $own, $open, $waitHours, $stopped, $asked, $minimum, $mayAsk): array {
             $doctor = $doctors[$id];
             $taka = $ready[$id] ?? 0;
             $problem = match (true) {
                 $open->has($id) => 'last_payout_open',
                 $taka < $minimum && $taka >= 0 => 'last_payout_too_small',
-                default => $this->checks->problem($doctor, $taka, $stopped->has($id)),
+                default => $this->checks->problem($doctor, $taka, $stopped->has($id), $waitHours),
             };
             $isAsked = in_array($id, $asked, true);
 

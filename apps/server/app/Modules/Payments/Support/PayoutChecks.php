@@ -30,23 +30,30 @@ final readonly class PayoutChecks
 
     /**
      * @param  bool|null  $isStopped  null: it is asked here; a page that has asked for all its rows says it
+     * @param  int|null  $waitHours  the same for waitHours()
      * @return string|null a word of `payment_errors`; null: nothing stands in the way
      */
-    public function problem(DoctorPayee $doctor, int $readyTaka, ?bool $isStopped = null): ?string
+    public function problem(DoctorPayee $doctor, int $readyTaka, ?bool $isStopped = null, ?int $waitHours = null): ?string
     {
         return match (true) {
             $doctor->account === null => 'payout_no_account',
             $isStopped ?? PayoutHold::query()->where('doctor_id', $doctor->doctorId)->whereNull('lifted_at')->exists() => 'payout_on_hold',
-            $this->isNew($doctor) => 'payout_account_new',
+            $this->isNew($doctor, $waitHours ?? $this->waitHours()) => 'payout_account_new',
             // A refund took more than was left since this withdrawal was agreed: first it is filled again.
             $readyTaka < 0 => 'payout_below_zero',
             default => null,
         };
     }
 
-    private function isNew(DoctorPayee $doctor): bool
+    /** So long no money goes to a new account. */
+    public function waitHours(): int
+    {
+        return $this->settings->int('payouts.bank_change_cooloff_hours');
+    }
+
+    private function isNew(DoctorPayee $doctor, int $waitHours): bool
     {
         return $doctor->accountChangedAt !== null
-            && $doctor->accountChangedAt->addHours($this->settings->int('payouts.bank_change_cooloff_hours'))->greaterThan($this->clock->now());
+            && $doctor->accountChangedAt->addHours($waitHours)->greaterThan($this->clock->now());
     }
 }
