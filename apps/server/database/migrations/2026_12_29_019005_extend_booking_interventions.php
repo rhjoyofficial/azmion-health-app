@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
  *   lost answer is one action, and the time before and after. All frozen like the rest of what was done. A cancel has no new time, a pass
  *   keeps the time (RT-26), another time is another one.
  * - booking_interventions_guard has one door (plan-WP-11 decision 49): the reset of the sample data may delete the rows of a SAMPLE PERSON.
+ * - and one for the deletion of a person (dorodi.person_erase = this person, set by Interventions only): the typed reason becomes
+ *   '(erased text)', and nothing else in the row changes with it.
  * - slots_open_at_index: who is free at exactly this time in this speciality. slots_open_index begins with the doctor, so without this one
  *   the picker reads the open times of every doctor.
  * - booking_interventions_doctor_created_index: how often a doctor acted in 30 days. It takes the place of the plain one.
@@ -58,6 +60,13 @@ return new class extends Migration
                                     RETURN OLD;
                                 END IF;
             SQL,
+            <<<'SQL'
+
+                            IF NEW.reason = '(erased text)' AND to_jsonb(NEW) - 'reason' = to_jsonb(OLD) - 'reason'
+                               AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = OLD.booking_id AND b.person_id::text = current_setting('dorodi.person_erase', true)) THEN
+                                RETURN NEW;
+                            END IF;
+            SQL,
         );
     }
 
@@ -69,7 +78,7 @@ return new class extends Migration
             throw new RuntimeException('2026_12_29_019005 cannot go back: it would forget who acted in '.count($ids).' row(s) of booking_interventions: '.implode(', ', $ids));
         }
 
-        $this->guard('', '', '');
+        $this->guard('', '', '', '');
         DB::unprepared(<<<'SQL'
             DROP INDEX slots_open_at_index, booking_interventions_doctor_created_index;
             CREATE INDEX booking_interventions_doctor_id_index ON booking_interventions (doctor_id);
@@ -84,13 +93,15 @@ return new class extends Migration
     }
 
     /**
-     * booking_interventions_guard() word for word as 2026_12_14_001310 wrote it, with more frozen columns and a door in its DELETE.
+     * booking_interventions_guard() word for word as 2026_12_14_001310 wrote it, with more frozen columns, a door in its DELETE and one
+     * for the words of the reason.
      *
      * @param  literal-string  $new
      * @param  literal-string  $old
      * @param  literal-string  $door
+     * @param  literal-string  $words
      */
-    private function guard(string $new, string $old, string $door): void
+    private function guard(string $new, string $old, string $door, string $words): void
     {
         DB::unprepared(<<<SQL
             CREATE OR REPLACE FUNCTION booking_interventions_guard() RETURNS trigger
@@ -124,7 +135,7 @@ return new class extends Migration
                             USING ERRCODE = 'check_violation';
                     END IF;
                     RETURN NEW;
-                END IF;
+                END IF;{$words}
 
                 IF (NEW.booking_id, NEW.doctor_id, NEW.action, NEW.reason, NEW.new_doctor_id, NEW.new_slot_id,
                     NEW.old_fee_taka, NEW.new_fee_taka, NEW.fee_difference_taka, NEW.support_task_id{$new})

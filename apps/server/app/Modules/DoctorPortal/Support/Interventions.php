@@ -17,6 +17,9 @@ use LogicException;
  */
 final class Interventions
 {
+    /** What stands in place of the words of the reason after the deletion of the patient; the column is never empty. */
+    public const string ERASED = '(erased text)';
+
     /** A pass that counts: done at once, or after the yes of the patient. */
     private const array DONE = [Intervention::NOT_NEEDED, Intervention::ACCEPTED];
 
@@ -154,6 +157,23 @@ final class Interventions
     public function reasonOf(string $id): string
     {
         return (string) BookingIntervention::query()->whereKey($id)->sole(['reason'])->reason;
+    }
+
+    /**
+     * The deletion of a person: what a doctor or the office typed about these consults goes; what happened, when and by whom stays. The guard
+     * of the table lets this column change for this person only, and only while the door stands open.
+     *
+     * @return list<string> the rows whose words are gone
+     */
+    public function forgetReasons(string $personId): array
+    {
+        self::insideTransaction();
+        DB::select("SELECT set_config('dorodi.person_erase', ?, true)", [$personId]);
+        $rows = DB::select('UPDATE booking_interventions SET reason = ? WHERE reason <> ? AND booking_id IN (SELECT id FROM bookings WHERE person_id = ?) RETURNING id',
+            [self::ERASED, self::ERASED, $personId]);
+        DB::select("SELECT set_config('dorodi.person_erase', '', true)");
+
+        return array_values(array_map(static fn (object $row): string => (string) data_get($row, 'id'), $rows));
     }
 
     private static function of(?BookingIntervention $row): ?Intervention

@@ -10,6 +10,7 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use App\Modules\DoctorPortal\Support\Interventions;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,7 +26,7 @@ final class BookingSection implements PersonDataSection
 
     private const string RECORD = 'part of the health record, '.HealthRecordYears::RULE.', plan-WP-12 decision 48';
 
-    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years) {}
+    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years, private readonly Interventions $interventions) {}
 
     public function key(): string
     {
@@ -45,6 +46,8 @@ final class BookingSection implements PersonDataSection
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
         $words = ErasureLog::anonymise($ctx, 'bookings', 'UPDATE bookings SET cancel_reason = NULL WHERE person_id = ? AND cancel_reason IS NOT NULL RETURNING id', [$personId]);
+        $reasons = $this->interventions->forgetReasons($personId);
+        ErasureLog::write($ctx, 'booking_interventions', $reasons, 'anonymised');
         $lastDay = $this->years->endFor($personId);
         $until = 'kept until '.($lastDay === null ? 'the years are over' : DhakaTime::date($lastDay)).', later if the health record grows or a legal hold stands: '.self::RECORD;
         $ofBookings = fn (string $table): int => DB::table($table)->whereIn('booking_id', DB::table('bookings')->select('id')->where('person_id', $personId))->count();
@@ -54,6 +57,7 @@ final class BookingSection implements PersonDataSection
             ->kept('bookings', DB::table('bookings')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('booking_status_history', $ofBookings('booking_status_history'), self::RECORD)
             ->kept('booking_moves', $ofBookings('booking_moves'), self::RECORD)
+            ->anonymised('booking_interventions', count($reasons), ['reason'])
             ->kept('booking_interventions', $ofBookings('booking_interventions'), self::RECORD)
             ->kept('danger_sign_checks', DB::table('danger_sign_checks')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('intake_forms', $ofBookings('intake_forms'), $until)
