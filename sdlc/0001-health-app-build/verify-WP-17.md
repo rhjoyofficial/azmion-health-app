@@ -1,7 +1,7 @@
 # Verify: WP-17 Prescriptions
 
 - Change folder: `sdlc/0001-health-app-build/`. Reads plan-WP-17.md.
-- This file holds part 17a (writing, checks, signing, closing). Part 17b adds its own block.
+- This file holds part 17a (writing, checks, signing, closing). Part 17b stands at the end.
 - Date: 30 Dec 2026. Branch `wp/17-prescriptions`, code as of a024d5840 (main b1c1f939d merged in); after it only tests and this page changed, and main c80c6f136 was merged in (5b6f06bbd). The whole test set runs on GitHub; its result is written in the pull request and not here.
 - Everything below ran on the developer PC, PostgreSQL 18.7, in databases of its own. Each number stands with the commit it was seen on.
 
@@ -72,3 +72,47 @@ A guard is taken out of the code, its tests run, and they must turn red.
 - Real phones, Safari and Firefox, a screen reader, a slow real line.
 - Real medicines. The lists hold 200 made-up brands, and no doctor has approved a rule yet. Signing is switched off for that reason.
 - The Bangla has not been read by a native reader.
+
+# Part 17b: the paper, the patient's side, the report after a consult
+
+- Date: 30 Dec 2026. Branch `wp/17b-paper`, main a3a5b732a (with 17a) merged in at b644175e0. The whole test set runs on GitHub; its result is written in the pull request and not here.
+- Same PC and databases as above. Each number stands with the commit it was seen on; a file that changed later ran again.
+
+| What | Result | Commit |
+|---|---|---|
+| Paper, page behind the code, hidden medicines, changes nobody opened, bells, reports, copy of the data | 167 passed, 1 red (the index of the round for papers), repaired: see the next line | b3ce38de0 to a38d055ee |
+| The paper, erasure, checks between settings, messages asked again | OPEN: running when this was written | 5a9509a4b |
+| Signing, the end of a call, drafts, unsigned, writing page, who may read, settings that nobody reads | 103 passed | b3ce38de0 to a38d055ee |
+| Map of personal data, list of routes, SMS by notice, with the three files repaired above | 204 passed, 3 red, repaired | b3ce38de0 to a38d055ee |
+| Health records and hidden things | OPEN: running when this was written | b3ce38de0 to a38d055ee |
+| No word about health in a log, a job, a notice or an open table; signing | 22 passed | a38d055ee |
+| Races on two connections: report, bell against cancel, private warning, signing | 61 passed | cd962d0d2 |
+| Settings, map of personal data, columns against spec/02, routes, notices, what the office reads | 164 passed; 6 races red by a missing text in the test, green in the line above | 6a148bada |
+| The pages of the patient's side in the browser tests of the components | 337 passed | about 0e2ea3ca7; again on 5a9509a4b: OPEN: running when this was written |
+| Larastan | no error | b644175e0 |
+| Types of the front end | OPEN: running when this was written | b644175e0 |
+| The way back of the migration and up again: is the dump of the schema the same? | OPEN: running when this was written | 5a9509a4b |
+
+## Seen red before it was green
+
+| What | Red | Commit of the test |
+|---|---|---|
+| A report after a consult | 14 of 14 | f15fc15ca |
+| A shared look opens nothing, a medicine shown to one doctor has no name in the record, no bell twice at one time | 21 | 5aaf2c3f7 |
+| The copy of somebody's data, and the bells at a deletion | 4 | 2137e3aab |
+| The audit log holds no reason; the patient's side counts as built | 3 | db78f80bd |
+
+The guards of 17b were not taken out one by one as those of 17a were.
+
+## What the checks of 17b found
+
+- Signing beside a hidden medicine that nobody had shown to the doctor ended in an error page (500). Repaired in 8287fe921, before any push.
+- The reason that a doctor types for a change or a cancel stood readable in the audit log, since 17a. The log now says only that one was given and for which version. Rows written before stay as they are, because the log can never be changed; so far those exist on practice machines only.
+- The round that makes missing papers reads the longest untried first, and its index stood in another order. Repaired in the migration of 17b.
+- Two notices built the word for "what this is about" from a constant, so the test that asks for an answer to each such word could not read it. The word is written out now; the answer was there all along.
+
+## Not checked in 17b
+
+- Browser journeys of 17b, real phones, a real printer, a real camera on the code of a paper.
+- The Bangla has not been read by a native reader.
+- The parts of the sample data with 17b: GitHub runs them.
