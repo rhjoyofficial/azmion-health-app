@@ -68,6 +68,7 @@ dataset('old senders', [
     'security.pin_locked' => ['security.pin_locked', 'urgent', 'login', true],
     'security.phone_changed' => ['security.phone_changed', 'urgent', 'login', true],
     'security.own_second_step_reset' => ['security.own_second_step_reset', 'urgent', 'login', true],
+    'security.wallet_payout_asked' => ['security.wallet_payout_asked', 'urgent', 'login', true],
     'security.phone_change_not_me' => ['security.phone_change_not_me', 'urgent', 'number', true],
     'staff.invite' => ['staff.invite', 'urgent', 'number', true],
     'staff.phone_changed_old' => ['staff.phone_changed_old', 'urgent', 'number', true],

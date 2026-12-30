@@ -13,6 +13,7 @@ use App\Modules\Payments\Http\Support\PaymentPages;
 use App\Modules\Payments\Support\OwnPayment;
 use App\Modules\Payments\Support\OwnPayments;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\Purposes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ final class PaymentsController
     private const array PRIVATE = ['Cache-Control' => 'no-store, private'];
 
     /** @throws PaymentProblem nothing_to_pay (409): paid, given up or run out */
-    public function quote(Request $request, string $booking, QuoteCheckout $quote): JsonResponse
+    public function quote(Request $request, string $booking, QuoteCheckout $quote, Purposes $purposes): JsonResponse
     {
         $offer = $quote->handle(AccountPages::user($request), 'booking', $booking);
         if (! $offer->facts->wanted) {
@@ -44,7 +45,7 @@ final class PaymentsController
             // Named only to somebody who may see that payment.
             'running_checkout_id' => $offer->runs?->id,
             'running_payment_id' => $offer->attemptId,
-            'running_booking_id' => $offer->runs?->purpose_id,
+            'running_booking_id' => $offer->runs === null ? null : $purposes->bookingOf($offer->runs),
         ]);
     }
 
@@ -73,7 +74,7 @@ final class PaymentsController
 
         return self::data([
             ...self::row($payment),
-            'booking_id' => $page['bookingUrl'] === null ? null : $payment->basket->purpose_id,
+            'booking_id' => $page['bookingUrl'] === null ? null : Str::afterLast($page['bookingUrl'], '/'),
             'lines' => $page['lines'],
             'refunds' => array_map(static fn (array $one): array => self::snake([...array_diff_key($one, ['toWalletUrl' => true]), 'mayTakeWallet' => $one['toWalletUrl'] !== null]), $page['refunds']),
             'may_ask_refund' => $page['askRefundUrl'] !== null,

@@ -26,6 +26,12 @@ pest()->extend(TestCase::class)
 // No payment test reaches a bank: a call that nobody faked is an error (plan-WP-13, 13a group A).
 uses()->beforeEach(fn () => Http::preventStrayRequests())->in('Feature/Payments');
 
+// The races commit on connections of their own and clean up by id. The SMS counts of a day have no id, so they would stay for every later
+// test of this database (EndOldTest met two of them). Taken away after the test's own transaction is rolled back, or this would wait for it.
+uses()->beforeEach(function (): void {
+    $this->beforeApplicationDestroyed(static fn () => DB::table('sms_day_pots')->delete());
+})->in('Feature/Schema/Concurrency');
+
 // Core kit and module unit tests get the app container (config, Clock binding) but no database.
 pest()->extend(TestCase::class)
     ->in('Unit/Core', 'Unit/Foundation', 'Unit/Accounts');

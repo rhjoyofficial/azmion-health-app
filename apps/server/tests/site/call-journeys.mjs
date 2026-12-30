@@ -238,23 +238,37 @@ async function person(who, viewport, name = who) {
                     bytes: 0,
                     sent: 0,
                     soundSent: 0,
+                    /** Streams of a picture that arrive at this moment. */
+                    pictureStreams: 0,
                 };
                 for (const line of window.lines) {
                     if (line.connectionState === 'closed') {
                         continue;
                     }
+                    // A stream that the page lets go vanishes from the numbers of the browser with all it had brought: what it was at the
+                    // last look is kept, or a picture that is switched off would count backwards.
+                    line.arrived ??= new Map();
                     for (const one of (await line.getStats()).values()) {
                         if (one.type === 'inbound-rtp') {
-                            sum.bytes += one.bytesReceived;
-                            sum[one.kind === 'audio' ? 'sound' : 'picture'] +=
-                                one.kind === 'audio'
-                                    ? one.packetsReceived
-                                    : one.framesDecoded;
+                            line.arrived.set(one.id, {
+                                kind: one.kind,
+                                bytes: one.bytesReceived,
+                                pieces:
+                                    one.kind === 'audio'
+                                        ? one.packetsReceived
+                                        : one.framesDecoded,
+                            });
+                            sum.pictureStreams += one.kind === 'video' ? 1 : 0;
                         } else if (one.type === 'outbound-rtp') {
                             sum.sent += one.packetsSent;
                             sum.soundSent +=
                                 one.kind === 'audio' ? one.packetsSent : 0;
                         }
+                    }
+                    for (const one of line.arrived.values()) {
+                        sum.bytes += one.bytes;
+                        sum[one.kind === 'audio' ? 'sound' : 'picture'] +=
+                            one.pieces;
                     }
                 }
 
@@ -585,10 +599,14 @@ try {
             ((heardAfter.bytes - heardBefore.bytes) * 8) / 60_000,
         );
         say(
-            `6. With 200 kbps down for a minute ${(arrived * 100).toFixed(1)} of 100 pieces of sound arrived, ${heardAfter.picture - heardBefore.picture} pictures, ${kbps} kbps in all.`,
+            `6. With 200 kbps down for a minute ${(arrived * 100).toFixed(1)} of 100 pieces of sound arrived, ${heardAfter.picture - heardBefore.picture} pictures, ${kbps} kbps in all. Streams of a picture: ${heardBefore.pictureStreams} before the minute, ${heardAfter.pictureStreams} after it.`,
         );
         assert.ok(kbps < 230, `the line was never narrow: ${kbps} kbps`);
         assert.ok(arrived >= 0.95, 'the sound did not win');
+        assert.ok(
+            heardAfter.picture >= heardBefore.picture,
+            'a count went backwards',
+        );
         await patient.page.evaluate(() => {
             window.narrowPort = null;
         });

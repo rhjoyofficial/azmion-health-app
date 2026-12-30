@@ -216,6 +216,7 @@ describe('at a deletion', function (): void {
             }
         }
         sort($columns);
-        expect($columns)->toBe(['money_approvals.reason', 'money_differences.note', 'patient_dues.waive_reason', 'payments.hold_note', 'refund_requests.answer', 'refund_requests.reason', 'refunds.rule_snapshot']);
+        expect($columns)->toBe(['money_approvals.reason', 'money_differences.note', 'patient_dues.waive_reason', 'payments.hold_note', 'refund_requests.answer', 'refund_requests.reason', 'refunds.rule_snapshot',
+            'wallet_adjustments.reason', 'wallet_payouts.account_enc', 'wallet_payouts.account_name']);
     });
 });

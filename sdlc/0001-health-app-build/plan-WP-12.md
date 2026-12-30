@@ -391,6 +391,12 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - No sale and no notice for a person on the way to deletion (`SwitchedOffPeople`).
 49. **Notices.** In-app only here, each with a Bangla and an English text. Without a health word, without the speciality, without a reason. Patient's side: confirmed, paid too late (with a link to book again; for `too_late` and `cancelled_before`), moved, cancelled, doctor cannot come, doctor found, nobody found, back in line, no-show. Doctor: new booking, moved, cancelled. Office: bookings without a doctor, a doctor with many no-shows, a danger patient nobody can take. Supervisor and office: patients wait and no doctor is there; a doctor said yes and nothing happened. **Corrected 25 Dec (H1):** nobody gets a notice about a consult that is hidden from them, asked when it leaves; `time_clash` tells everybody but the person one neutral sentence.
     - **Who "the patient's side" is, is asked at the moment of sending**, never read from `booked_by_user_id`: NEW door `Accounts\Support\PersonSide::userIds(personId, scope)`: the person's own login, the managers of the family, the caregivers with the scope `bookings`, each asked through `PersonAccess::basis()` (corrected 24 Dec 2026: `allows()` binds the request to one person and throws for a second one). Only the answers own login, manager and caregiver count; `Shared` is a no, so a parent with whom a grown child shares some papers gets no notices. A caregiver whose access ended, or a parent whose child has an own account now, hears nothing. Today `PersonAccess` answers for one login at a time and `Families::managersOfId()` (l.175) knows only managers, so this list is new.
+50. **A doctor is never on both sides of a booked consult** (added 30 Dec; decided by the lead of the build, not yet by the owner or the medical lead). One login cannot sit on both sides of a call.
+    - **Refused:** the doctor themselves, and everybody whose patient side the doctor holds: a child in the family they manage, a person they are the caregiver of, whatever the link opens. The doctor is every login with the phone number of the doctor, because a doctor is a patient with a second login.
+    - **Allowed:** other adults of the family. They choose their doctor knowingly. A paper that was shared changes nothing. For "a doctor now" the stricter rule of decision 40 stays.
+    - **Asked** (`DoctorOfOwnSide`): when the times are shown, at the booking, at a move, before money leaves, and again when the money arrives, because the care may have been given while the time was held. Then everything is owed back and the time is free. The question comes after the lock of the person, and the accept of a care link writes the same row, so whoever comes second reads what the first one did.
+    - **Words:** the doctor reads the reason. Everybody else reads one neutral sentence, so nobody learns from it who acts for whom. The API answers 409 `own_doctor`.
+    - **After the payment:** when the doctor is given the care of the patient only then, the booking stands. It can be cancelled, a move to another time of that doctor is refused, and the call asks again when it opens (WP-16).
 
 ## Threat model
 
@@ -716,6 +722,7 @@ Nothing clinical is live before these are signed. Until then the pages use the s
 9. How should the page ask about a visit in person before, so that "BMDC follow-up" is right (decision 20)?
 10. For which specialities is audio alone not enough for a first consult?
 11. How long may the doctor before the call and after it read the form and hear the note? We take 14 days after.
+12. May a doctor treat close family at all? Today a doctor cannot be booked by themselves, nor for a child or a person in their care (decision 50); a husband, a wife, a parent or a grown-up child may book them for a normal time. In "a doctor now" nobody of the family is offered to them. Should the same hold for booked times?
 
 ## Questions for Joy
 

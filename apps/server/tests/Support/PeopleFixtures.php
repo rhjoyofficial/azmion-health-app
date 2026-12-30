@@ -118,7 +118,7 @@ final class PeopleFixtures
     {
         $page = json_decode((string) json_encode(self::visit($url)->assertOk()->viewData('page')), true);
         $component = (string) $page['component'];
-        $shared = array_filter(self::SHARED, fn (string $key): bool => ! AccountsPagesContract::declares($component, $key));
+        $shared = array_filter(self::SHARED, fn (string $key): bool => ! AccountsPagesContract::declares($component, $key) && ! PaymentPagesContract::declares($component, $key));
 
         return [$component, array_diff_key($page['props'], array_flip($shared))];
     }

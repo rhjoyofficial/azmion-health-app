@@ -9,26 +9,35 @@ import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
 import { onePage } from '../bookings/samples';
 import OfficeBooking from '../bookings/show';
+import FinanceDues from './dues';
 import MoneyHome from './index';
 import FinancePayment from './payment';
 import FinancePayments from './payments';
 import FinanceRefunds from './refunds';
 import {
     asked,
+    dues,
     heldPayment,
     home,
     nights,
     onePayment,
     payments,
+    payouts,
     refunds,
     request,
     wrongAmount,
 } from './samples';
+import FinanceWalletPayouts from './wallet-payouts';
 
 const props = {
     auth: {
         user: { id: 'u', name: 'Rafiq Hasan' },
-        permissions: ['payments.ledger.read', 'payments.refunds.issue'],
+        permissions: [
+            'payments.ledger.read',
+            'payments.refunds.issue',
+            'payments.dues.read',
+            'payments.balances.adjust',
+        ],
     },
 };
 
@@ -86,6 +95,28 @@ const pages: Record<string, { url: string; node: ReactElement }> = {
         node: <FinanceRefunds {...refunds} request={request} />,
     },
     booking: { url: '/admin/bookings/b-2', node: booking },
+    'open-amounts': {
+        url: '/admin/money/dues',
+        node: <FinanceDues {...dues} />,
+    },
+    'wallet-payouts': {
+        url: '/admin/money/wallet-payouts',
+        node: <FinanceWalletPayouts {...payouts} />,
+    },
+    wallet: {
+        url: '/admin/money/payments/p-1',
+        node: (
+            <FinancePayment
+                {...onePayment}
+                handRefund={null}
+                wallet={{
+                    freeTaka: 1_234_567,
+                    aloneUpToTaka: 2000,
+                    adjustUrl: '/x',
+                }}
+            />
+        ),
+    },
 };
 
 /** Buttons, links and boxes of the page itself that are smaller than a finger. */

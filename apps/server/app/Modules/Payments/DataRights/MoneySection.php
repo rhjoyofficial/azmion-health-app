@@ -43,7 +43,8 @@ final class MoneySection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['checkouts', 'payments', 'refunds', 'patient_dues', 'invoices', OwnerBalances::TABLE, 'money_approvals', 'money_differences', 'refund_requests'];
+        return ['checkouts', 'payments', 'refunds', 'patient_dues', 'invoices', OwnerBalances::TABLE, 'money_approvals', 'money_differences', 'refund_requests',
+            'wallet_payouts', 'wallet_adjustments'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -73,6 +74,8 @@ final class MoneySection implements PersonDataSection
             $report->kept(OwnerBalances::TABLE, count($this->balances->accounts('user', $login)), self::RECORD);
             $kept['money_approvals'] = DB::table('money_approvals')->where('beneficiary_user_id', $login);
             $kept['refund_requests'] = DB::table('refund_requests')->where(static fn (Builder $query) => $query->where('asked_by', $login)->orWhere('for_user_id', $login));
+            $kept['wallet_payouts'] = DB::table('wallet_payouts')->where('user_id', $login);
+            $kept['wallet_adjustments'] = DB::table('wallet_adjustments')->where('user_id', $login);
         }
         foreach ($kept as $table => $rows) {
             $report->kept($table, $rows->count(), self::RECORD);
@@ -104,6 +107,13 @@ final class MoneySection implements PersonDataSection
         self::empty($report, $ctx, 'patient_dues', ['waive_reason'], <<<'SQL'
             UPDATE patient_dues SET waive_reason = ? WHERE payer_user_id = ? AND waive_reason <> ? RETURNING id
             SQL, [self::ERASED, $payer, self::ERASED]);
+        self::empty($report, $ctx, 'wallet_adjustments', ['reason'], <<<'SQL'
+            UPDATE wallet_adjustments SET reason = ? WHERE user_id = ? AND reason <> ? RETURNING id
+            SQL, [self::ERASED_REASON, $payer, self::ERASED_REASON]);
+        // Every one of them has ended: an open one blocks the deletion (MoneyUnderWayBlocker). The last digits stay with the money.
+        self::empty($report, $ctx, 'wallet_payouts', ['account_name', 'account_enc'], <<<'SQL'
+            UPDATE wallet_payouts SET account_name = NULL, account_enc = NULL WHERE user_id = ? AND ended_at IS NOT NULL AND account_enc IS NOT NULL RETURNING id
+            SQL, [$payer]);
         // A difference names a payment, a refund, a paper, a line of the bank or an account, mostly one of them alone (CompareSums).
         self::empty($report, $ctx, 'money_differences', ['note'], <<<'SQL'
             WITH paid AS (SELECT p.id FROM payments p JOIN checkouts c ON c.id = p.checkout_id WHERE c.payer_user_id = ?)
@@ -111,9 +121,10 @@ final class MoneySection implements PersonDataSection
             WHERE note <> ? AND (payment_id IN (SELECT id FROM paid)
                 OR settlement_row_id IN (SELECT s.id FROM settlement_rows s JOIN paid ON paid.id = s.payment_id)
                 OR refund_id IN (SELECT r.id FROM refunds r JOIN checkouts c ON c.id = r.checkout_id WHERE c.payer_user_id = ?)
+                OR wallet_payout_id IN (SELECT w.id FROM wallet_payouts w WHERE w.user_id = ?)
                 OR invoice_id IN (SELECT i.id FROM invoices i JOIN checkouts c ON c.id = i.checkout_id WHERE c.payer_user_id = ?)
                 OR ledger_account_id = ANY (?::uuid[])) RETURNING id
-            SQL, [$payer, self::ERASED_REASON, self::ERASED_REASON, $payer, $payer, '{'.implode(',', $this->balances->accounts('user', $payer)).'}']);
+            SQL, [$payer, self::ERASED_REASON, self::ERASED_REASON, $payer, $payer, $payer, '{'.implode(',', $this->balances->accounts('user', $payer)).'}']);
     }
 
     /**

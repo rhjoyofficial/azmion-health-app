@@ -122,9 +122,12 @@ function PayDeskPage(props: PayPage) {
           : t(isThisRunning ? 'payments.pay.go_on' : 'payments.pay.button', {
                 taka,
             });
+    const back = t(
+        props.isDueAlone ? 'payments.pay.to_wallet' : 'payments.pay.to_booking',
+    );
     const toBooking = (
         <Button asChild variant="secondary" className={wrapButton}>
-            <Link href={props.bookingUrl}>{t('payments.pay.to_booking')}</Link>
+            <Link href={props.bookingUrl}>{back}</Link>
         </Button>
     );
     const lookAgain = (
@@ -142,7 +145,7 @@ function PayDeskPage(props: PayPage) {
         <AuthWorkArea
             surface="patient_web"
             title={t('payments.pay.title')}
-            activeKey="bookings"
+            activeKey={props.isDueAlone ? 'payments' : 'bookings'}
             actingFor={
                 props.barName === null ? null : (
                     <ActingForPersonBar name={props.barName} />
@@ -156,7 +159,18 @@ function PayDeskPage(props: PayPage) {
                     <LeftWhilePaying desk={desk} parts={PARTS} />
                 ) : null}
                 {props.checkedUntil === null ? null : (
-                    <BeingChecked until={props.checkedUntil}>
+                    <BeingChecked
+                        until={props.checkedUntil}
+                        {...(props.isDueAlone
+                            ? {
+                                  title: t('payments.pay.checked_due.title'),
+                                  body: (time: string) =>
+                                      t('payments.pay.checked_due.body', {
+                                          time,
+                                      }),
+                              }
+                            : {})}
+                    >
                         {toBooking}
                     </BeingChecked>
                 )}
@@ -177,10 +191,12 @@ function PayDeskPage(props: PayPage) {
                 ) : null}
                 {isChecked ? null : (
                     <>
-                        <HoldClock
-                            payBy={props.payBy}
-                            serverNow={props.serverNow}
-                        />
+                        {props.isDueAlone ? null : (
+                            <HoldClock
+                                payBy={props.payBy}
+                                serverNow={props.serverNow}
+                            />
+                        )}
                         <AccountCard title={t('payments.pay.what')}>
                             {props.firstGoesBack ? (
                                 <Alert
@@ -223,10 +239,20 @@ function PayDeskPage(props: PayPage) {
                                 <Alert
                                     tone="warning"
                                     announce
-                                    title={t('payments.pay.over')}
+                                    title={t(
+                                        props.isDueAlone
+                                            ? 'payments.pay.over_due'
+                                            : 'payments.pay.over',
+                                    )}
                                 >
                                     <div className="flex flex-col items-start gap-3">
-                                        <p>{t('payments.pay.over_body')}</p>
+                                        <p>
+                                            {t(
+                                                props.isDueAlone
+                                                    ? 'payments.pay.over_due_body'
+                                                    : 'payments.pay.over_body',
+                                            )}
+                                        </p>
                                         {toBooking}
                                     </div>
                                 </Alert>
@@ -317,9 +343,7 @@ function PayDeskPage(props: PayPage) {
                         variant="ghost"
                         className={`${wrapButton} self-start`}
                     >
-                        <Link href={props.bookingUrl}>
-                            {t('payments.pay.to_booking')}
-                        </Link>
+                        <Link href={props.bookingUrl}>{back}</Link>
                     </Button>
                 )}
             </div>
