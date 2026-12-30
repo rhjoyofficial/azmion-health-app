@@ -9,9 +9,9 @@ use App\Core\Http\Paginated;
 use App\Models\User;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Support\Models\Review;
+use App\Modules\Support\Support\LoginNames;
 use App\Modules\Support\Support\ReviewDesk;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -24,14 +24,14 @@ final class ListDoctorNotes
 
     public function __construct(private readonly PermissionSet $roles) {}
 
-    /** @return Paginated<array<string, mixed>> */
+    /** @return Paginated<array{id: string, words: string|null, doctor: string|null, givenAt: string}> */
     public function handle(User $staff, Request $request): Paginated
     {
         if (array_intersect(self::READERS, $this->roles->rolesFor($staff)) === []) {
             throw new NotFoundHttpException;
         }
         $page = ListQuery::from($request)->defaultSort('-created_at')->cursor(ReviewDesk::of($staff)->where('author_side', 'doctor')->where('status', 'approved'));
-        $doctors = DB::table('doctors')->whereIn('id', array_unique(array_column($page->data, 'doctor_id')))->whereNull('erased_at')->pluck('full_name', 'id')->all();
+        $doctors = LoginNames::ofDoctors(array_column($page->data, 'doctor_id'));
 
         return $page->through(fn (Review $one): array => [
             'id' => $one->id,

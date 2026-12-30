@@ -30,15 +30,15 @@ final class ReviewNumbers
         $byStaff = [];
         $now = $this->clock->now();
         foreach (DB::table('reviews')->where('author_side', 'patient')->where('status', 'pending')->groupBy('rating')->selectRaw('rating, count(*) AS n, min(created_at) AS oldest')->get() as $row) {
-            $byStars[$row->rating]['waiting'] = $row->n;
+            $byStars[$row->rating]['waiting'] = (int) $row->n;
             $byStars[$row->rating]['oldest'] = (int) $now->parse($row->oldest)->diffInDays($now);
         }
         $decided = DB::table('reviews')->where('author_side', 'patient')->whereIn('status', ['approved', 'rejected'])->where('moderated_at', '>=', $now->subDays(self::DAYS))
             ->groupByRaw('1, 2, 3')->selectRaw('rating, moderated_by, '.self::STATE.' AS state, count(*) AS n')->get();
         foreach ($decided as $row) {
-            $byStars[$row->rating][$row->state] += $row->n;
+            $byStars[$row->rating][$row->state] += (int) $row->n;
             $byStaff[$row->moderated_by ?? ''] ??= self::NONE;
-            $byStaff[$row->moderated_by ?? ''][$row->state] += $row->n;
+            $byStaff[$row->moderated_by ?? ''][$row->state] += (int) $row->n;
         }
         $names = LoginNames::of(array_keys($byStaff));
 

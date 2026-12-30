@@ -6,9 +6,9 @@ namespace App\Modules\Support\Actions\Reviews;
 
 use App\Models\User;
 use App\Modules\Support\Models\Review;
+use App\Modules\Support\Support\LoginNames;
 use App\Modules\Support\Support\ReviewSide;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The page of one consult for whoever may review it (plan-WP-15 decisions 35 and 39): the stars to give, or what became of the review that is
@@ -30,7 +30,7 @@ final class OwnReview
 
         return [
             'consultId' => $consult->id,
-            'doctor' => DB::table('doctors')->where('id', $consult->doctor_id)->whereNull('erased_at')->value('full_name'),
+            'doctor' => LoginNames::ofDoctors([$consult->doctor_id])[$consult->doctor_id] ?? null,
             'heldAt' => $consult->started_at === null ? null : CarbonImmutable::parse($consult->started_at)->toIso8601ZuluString(),
             'canGive' => $review === null && $why === null,
             'why' => $why,

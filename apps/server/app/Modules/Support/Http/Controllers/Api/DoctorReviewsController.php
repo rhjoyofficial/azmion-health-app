@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Support\Http\Controllers\Api;
 
 use App\Core\Directory\PublicDoctorDirectory;
-use App\Modules\Support\Support\PublicReviews;
+use App\Modules\Support\Actions\Reviews\PublicReviews;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\App;
 

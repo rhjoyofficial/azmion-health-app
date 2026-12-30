@@ -16,7 +16,6 @@ use App\Modules\Support\Support\ReviewDesk;
 use App\Modules\Support\Support\ReviewMarks;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The reviews for our own people (plan-WP-15 decision 36): what waits, the oldest first, and what was decided, the newest first. No name of
@@ -28,7 +27,7 @@ final class ListReviews
 
     public function __construct(private readonly ReviewMarks $marks, private readonly Clock $clock) {}
 
-    /** @return Paginated<array<string, mixed>> */
+    /** @return Paginated<array{id: string, stars: int|null, words: string|null, marks: list<string>, doctor: string|null, reason: string|null, givenAt: string, isLate: bool, decidedAt: string|null, decidedBy: string|null}> */
     public function handle(User $staff, Request $request): Paginated
     {
         $state = $request->input('filter.state', 'waiting');
@@ -49,7 +48,7 @@ final class ListReviews
         ])->defaultSort($state === 'waiting' ? 'created_at' : '-moderated_at')->cursor($reviews);
 
         $staffNames = LoginNames::of(array_column($page->data, 'moderated_by'));
-        $doctors = DB::table('doctors')->whereIn('id', array_unique(array_column($page->data, 'doctor_id')))->whereNull('erased_at')->pluck('full_name', 'id')->all();
+        $doctors = LoginNames::ofDoctors(array_column($page->data, 'doctor_id'));
         $lateFrom = $this->clock->now()->subDays(LateReviewsJob::DAYS);
 
         return $page->through(fn (Review $one): array => [

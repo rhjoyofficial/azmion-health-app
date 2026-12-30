@@ -6,7 +6,7 @@ namespace App\Modules\Web\Http\Controllers;
 
 use App\Core\Directory\DoctorCard;
 use App\Core\Directory\PublicDoctorDirectory;
-use App\Modules\Support\Support\PublicReviews;
+use App\Modules\Support\Actions\Reviews\PublicReviews;
 use App\Modules\Web\Support\Seo;
 use App\Modules\Web\Support\SiteLinks;
 use App\Modules\Web\Support\SiteProps;

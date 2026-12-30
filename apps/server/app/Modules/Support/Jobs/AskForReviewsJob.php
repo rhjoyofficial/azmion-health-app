@@ -19,6 +19,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Every minute: "how was your consult?", `reviews.ask_after_minutes` after it was closed (plan-WP-15 decision 35). In the app alone, once,
@@ -51,9 +52,9 @@ final class AskForReviewsJob implements ShouldQueue
             ->whereNotExists(fn (Builder $q) => $q->selectRaw('1')->from('complaints')->whereIn('complaints.status', ListComplaints::IN_WORK)
                 ->where(fn (Builder $about) => $about->whereColumn('complaints.consult_id', 'c.id')->orWhereColumn('complaints.booking_id', 'c.booking_id')))
             ->orderBy('c.closed_at')->limit(self::AT_ONCE)->get(['c.id', 'c.person_id']);
-        $once = fn (object $consult): string => self::NOTICE.":{$consult->id}:all";
+        $once = fn (stdClass $consult): string => self::NOTICE.":{$consult->id}:all";
         $untold = array_flip($keys->untold(array_values($consults->map($once)->all())));
-        $asked = $consults->filter(fn (object $consult): bool => isset($untold[$once($consult)]));
+        $asked = $consults->filter(fn (stdClass $consult): bool => isset($untold[$once($consult)]));
         $sides = $people->ofMany(array_values($asked->pluck('person_id')->unique()->all()), Scope::Bookings);
 
         foreach ($asked as $consult) {

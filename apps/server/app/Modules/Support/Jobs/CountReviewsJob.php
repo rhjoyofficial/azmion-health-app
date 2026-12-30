@@ -26,7 +26,8 @@ final class CountReviewsJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $timeout = 300;
+    /** Under the 90 seconds after which the queue would hand the job to a second worker. A doctor it did not come to waits for the next month. */
+    public int $timeout = 80;
 
     public function __construct()
     {

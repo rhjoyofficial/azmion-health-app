@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Support\Support;
+namespace App\Modules\Support\Actions\Reviews;
 
 use App\Modules\Support\Models\Review;
+use App\Modules\Support\Support\RatingOf;
 use Illuminate\Support\Facades\DB;
 
 /**

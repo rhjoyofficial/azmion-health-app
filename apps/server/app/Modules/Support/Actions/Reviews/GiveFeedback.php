@@ -76,7 +76,7 @@ final class GiveFeedback
 
     private static function find(User $doctor, string $consultId): ?stdClass
     {
-        return DB::table('consults')->where('id', $consultId)->whereIn('doctor_id', DB::table('doctors')->select('id')->where('user_id', $doctor->id)->whereNull('erased_at'))
+        return DB::table('consults')->where('id', $consultId)->whereIn('doctor_id', DB::table('doctors')->select('id')->where('user_id', $doctor->id))
             ->first(['id', 'status', 'close_kind', 'started_at', 'ended_at', 'closed_at']);
     }
 }
