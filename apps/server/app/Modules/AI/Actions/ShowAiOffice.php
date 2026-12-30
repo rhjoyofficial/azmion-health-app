@@ -71,7 +71,7 @@ final class ShowAiOffice
 
         return [
             'isThere' => $this->service->hasAnswered(),
-            'isPractice' => $vendor->kind === 'fake',
+            'isPractice' => $vendor?->kind === 'fake',
             'mayAnswer' => $no === null,
             'stopped' => array_values(array_filter(self::CAPABILITIES, $this->breaker->isStopped(...))),
             'today' => $this->usage->today(self::CAPABILITIES),

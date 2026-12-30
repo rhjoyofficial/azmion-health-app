@@ -8,7 +8,6 @@ use App\Core\Settings\SettingsService;
 use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Models\AiVendor;
 use Illuminate\Contracts\Foundation\Application;
-use LogicException;
 
 /**
  * Who answers, and may it (plan-WP-20 decisions 5 and 6)? THE LOCK OF THE PRACTICE AI: its answers are made up, so it speaks only on a
@@ -37,17 +36,21 @@ final class MayAnswer
         private readonly Application $app,
     ) {}
 
-    /** The vendor the office chose for this kind of work. */
-    public function vendor(AiKind $kind): AiVendor
+    /** The vendor the office chose for this kind of work. Null: he does not stand in the table (AiVendorSeeder did not run). */
+    public function vendor(AiKind $kind): ?AiVendor
     {
         $key = $this->settings->fresh("ai.adapter.{$kind->adapter()}");
 
-        return AiVendor::query()->where('key', $key)->first() ?? throw new LogicException("no AI vendor for {$kind->adapter()}: run AiVendorSeeder");
+        return AiVendor::query()->where('key', $key)->first();
     }
 
     /** Null: yes. */
-    public function no(AiKind $kind, AiVendor $vendor): ?Ending
+    public function no(AiKind $kind, ?AiVendor $vendor): ?Ending
     {
+        if ($vendor === null) {
+            return Ending::unavailable(self::VENDOR_OFF);
+        }
+
         return match (true) {
             ! $vendor->is_active, ! in_array($kind->adapter(), $vendor->capabilities, true),
             ! in_array($vendor->kind, self::UNDER[$this->settings->fresh('ai.vendor_mode')] ?? [], true) => Ending::unavailable(self::VENDOR_OFF),

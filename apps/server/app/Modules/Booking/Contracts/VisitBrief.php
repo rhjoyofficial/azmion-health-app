@@ -10,7 +10,7 @@ use App\Models\User;
 interface VisitBrief
 {
     /**
-     * Asked after ShowDoctorBooking has let this doctor in. It never waits for the AI and never fails the page.
+     * Asked after ShowDoctorBooking has let this doctor in. It never waits for the AI. When it breaks, the page opens without it.
      *
      * @return array<string, mixed>|null VisitAi (booking-pages.d.ts); null: this login does not see the work of the AI
      */

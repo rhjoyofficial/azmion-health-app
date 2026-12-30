@@ -35,7 +35,6 @@ final class ShowDoctorBooking
         private readonly AccessLogger $access,
         private readonly FileStore $files,
         private readonly OpenForm $form,
-        private readonly VisitBrief $brief,
         private readonly CallDoor $call,
     ) {}
 
@@ -60,7 +59,8 @@ final class ShowDoctorBooking
             'questions' => $intake['version'] === null ? [] : $intake['questions'],
             'answers' => $intake['answers'],
             'voice' => $this->voice($intake['voice']),
-            'ai' => $this->brief->forDoctor($doctor, $booking->id),
+            // Made here and not in the constructor: whatever is wrong with the AI, the doctor gets the form and the recording.
+            'ai' => rescue(fn (): ?array => app(VisitBrief::class)->forDoctor($doctor, $booking->id)),
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
             'callUrl' => $this->call->forDoctor($booking->id),

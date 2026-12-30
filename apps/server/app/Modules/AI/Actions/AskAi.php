@@ -18,6 +18,7 @@ use App\Modules\AI\Support\MayAnswer;
 use App\Modules\AI\Support\MayListen;
 use App\Modules\AI\Support\UsageDays;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -43,7 +44,7 @@ final class AskAi
 
     /**
      * @param  string  $capability  the switch it hangs on (`ai_jobs.capability`)
-     * @return AiJob|null the new task, the open one for the same thing, or the last one when it got the same no (`wasRecentlyCreated` tells); null: there is nothing to ask about
+     * @return AiJob|null the new task, the open one for the same thing, or the last one when it got the same no (`wasRecentlyCreated` tells); null: there is nothing to ask about, or nobody to ask
      */
     public function handle(AiKind $kind, string $capability, string $subjectId): ?AiJob
     {
@@ -53,6 +54,12 @@ final class AskAi
             return null;
         }
         $vendor = $this->answer->vendor($kind);
+        if ($vendor === null) {
+            // A task names its vendor, so there is no row that could say this.
+            Log::warning('ai.no_vendor', ['adapter' => $kind->adapter()]);
+
+            return null;
+        }
         $no = $this->no($kind, $capability, $about, $vendor);
         if ($no?->code === self::BUDGET_REACHED) {
             DB::afterCommit(fn () => $this->budget->reached($capability, $vendor->id));

@@ -17,7 +17,7 @@ final class TryTheAi
 
     public function handle(): AiJob
     {
-        $vendor = $this->answer->vendor(AiKind::Evaluation);
+        $vendor = $this->answer->vendor(AiKind::Evaluation) ?? abort(404);
         $job = $this->ask->handle(AiKind::Evaluation, MayListen::NO_SWITCH, $vendor->id) ?? abort(404);
         $this->audit->audit('ai.tried', $job, [], ['status' => $job->status]);
 

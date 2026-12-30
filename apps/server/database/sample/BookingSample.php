@@ -479,6 +479,9 @@ final class BookingSample extends SamplePart
     private function deleteConsults(SampleTally $tally, array $bookingIds): void
     {
         $consults = array_values(DB::table('consults')->whereIn('booking_id', $bookingIds)->pluck('id')->map(strval(...))->all());
+        // What the AI made of a sample visit goes first (the lines go with their draft): a consult that has it cannot be deleted.
+        $this->delete($tally, 'ai_drafts', fn (Builder $q) => $q->whereIn('consult_id', $consults));
+        $this->delete($tally, 'ai_jobs', fn (Builder $q) => $q->whereIn('consult_id', $consults));
         $removed = DB::selectOne(<<<'SQL'
             WITH consult AS (DELETE FROM consults WHERE id = ANY (?::uuid[]) RETURNING id),
                  yes AS (DELETE FROM consent_records WHERE consult_id = ANY (?::uuid[]) RETURNING id)
