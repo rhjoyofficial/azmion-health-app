@@ -17,6 +17,9 @@ final readonly class PayoutAccount
 
     public const string MFS = 'mfs';
 
+    /** The wallets a doctor may name with MFS. */
+    public const array WALLETS = ['bkash', 'nagad'];
+
     /** @param string $provider the name of the bank, or `bkash`, `nagad` */
     public function __construct(
         public string $method,

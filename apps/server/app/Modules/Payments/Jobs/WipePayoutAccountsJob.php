@@ -9,6 +9,8 @@ use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Support\LegalHolds;
+use App\Modules\Payments\Actions\Payouts\LeftAccount;
+use App\Modules\Payments\Models\MoneyApproval;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +42,8 @@ final class WipePayoutAccountsJob implements ShouldQueue
         $days = $settings->int('retention.payout_accounts.days');
         $before = $clock->now()->subDays($days)->format('Y-m-d H:i:s.uP');
         $run = strtolower((string) Str::uuid7());
+        // A question about the account of a doctor who has left that nobody answered in time (LeftAccount): it never counted, so nothing is logged.
+        MoneyApproval::query()->where('kind', LeftAccount::KIND)->where('status', 'pending')->where('expires_at', '<=', $clock->now())->update(['status' => 'expired', 'account_enc' => null]);
         foreach (['wallet_payouts', 'payout_items'] as $table) {
             do {
                 $wiped = DB::transaction(function () use ($table, $before, $days, $run, $clock): int {

@@ -97,9 +97,10 @@ final readonly class PayoutPages
      * Doctors who have left and are still owed something, those with the most first.
      *
      * @param  list<string>  $asked  the doctors for whom somebody has asked for the last payout
+     * @param  list<string>  $accountAsked  and those for whom somebody has typed another account
      * @return array{rows: list<array<string, mixed>>, hasMore: bool} LeftDoctorRow
      */
-    public function left(User $viewer, array $asked): array
+    public function left(User $viewer, array $asked, array $accountAsked): array
     {
         $ids = $this->doctors->left();
         $ready = $this->balance->readyOf($ids);
@@ -115,7 +116,7 @@ final readonly class PayoutPages
         $waitHours = $this->checks->waitHours();
         $mayAsk = Gate::forUser($viewer)->allows('payments.withdrawals.decide');
 
-        return ['rows' => array_map(function (string $id) use ($doctors, $ready, $waiting, $own, $open, $waitHours, $stopped, $asked, $minimum, $mayAsk): array {
+        return ['rows' => array_map(function (string $id) use ($doctors, $ready, $waiting, $own, $open, $waitHours, $stopped, $asked, $accountAsked, $minimum, $mayAsk): array {
             $doctor = $doctors[$id];
             $taka = $ready[$id] ?? 0;
             $problem = match (true) {
@@ -124,9 +125,11 @@ final readonly class PayoutPages
                 default => $this->checks->problem($doctor, $taka, $stopped->has($id), $waitHours),
             };
             $isAsked = in_array($id, $asked, true);
+            $isAccountAsked = in_array($id, $accountAsked, true);
 
             return ['id' => $id, 'doctorName' => $doctor->name, 'readyTaka' => $taka, 'waitingTaka' => $waiting[$id] ?? 0, 'account' => self::account($doctor->account),
-                'problem' => $problem, 'isAsked' => $isAsked, 'isOwnSide' => $own[$doctor->userId],
+                'problem' => $problem, 'isAsked' => $isAsked, 'isAccountAsked' => $isAccountAsked, 'isOwnSide' => $own[$doctor->userId],
+                'changeAccountUrl' => ! $isAccountAsked && $mayAsk && ! $own[$doctor->userId] ? MoneyAddress::leftAccount($id) : null,
                 'askUrl' => $problem === null && ! $isAsked && $mayAsk && ! $own[$doctor->userId] ? MoneyAddress::lastPayout($id) : null];
         }, $some), 'hasMore' => count($owed) > self::LEFT];
     }
@@ -194,7 +197,7 @@ final readonly class PayoutPages
     }
 
     /** @return array{method: string, holder: string, provider: string, branch: string|null, last4: string}|null */
-    private static function account(?PayoutAccount $account): ?array
+    public static function account(?PayoutAccount $account): ?array
     {
         return $account === null ? null : ['method' => $account->method, 'holder' => $account->holder, 'provider' => $account->provider, 'branch' => $account->branch, 'last4' => $account->last4()];
     }

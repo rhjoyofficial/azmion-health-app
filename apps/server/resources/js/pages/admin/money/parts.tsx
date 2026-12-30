@@ -23,6 +23,7 @@ import type {
     WaitingList,
     WaitingRow,
 } from '@/types/payment-pages';
+import { AccountLines } from './account-lines';
 
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
@@ -428,6 +429,9 @@ function WhatWaits({ row }: { row: WaitingRow }) {
             )}
             {row.whose === null ? null : (
                 <p className="wrap-anywhere">{row.whose}</p>
+            )}
+            {row.account === null ? null : (
+                <AccountLines account={row.account} />
             )}
             {row.weAlone === null ? null : (
                 <p>

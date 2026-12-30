@@ -65,8 +65,11 @@ export type LeftDoctorRow = {
     problem: LastPayoutProblem | null;
     /** Somebody has asked already: a second person answers on the first page of finance. */
     isAsked: boolean;
+    /** The same for another account. */
+    isAccountAsked: boolean;
     isOwnSide: boolean;
     askUrl: string | null;
+    changeAccountUrl: string | null;
 };
 
 /** The answer of `accountUrl`. */

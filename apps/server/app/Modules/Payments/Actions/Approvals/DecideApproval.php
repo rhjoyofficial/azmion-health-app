@@ -9,6 +9,7 @@ use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
+use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
 use App\Modules\Payments\Actions\Wallet\AdjustWallet;
@@ -35,6 +36,7 @@ final readonly class DecideApproval
         private LiftPayoutHold $hold,
         private LeftShare $share,
         private LastPayout $last,
+        private LeftAccount $account,
         private TellPayoutPanel $payoutPanel,
         private DecideWalletPayout $payout,
         private AdjustWallet $adjust,
@@ -65,6 +67,7 @@ final readonly class DecideApproval
             LiftPayoutHold::KIND => $this->hold->decide($by, $row, $agrees),
             LeftShare::KIND => $this->share->decide($by, $row, $agrees),
             LastPayout::KIND => $this->last->decide($by, $row, $agrees),
+            LeftAccount::KIND => $this->account->decide($by, $row, $agrees),
             default => throw new NotFoundHttpException,
         };
     }

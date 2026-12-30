@@ -27,4 +27,10 @@ interface DoctorPayees
      * @return array<string, DoctorPayee> by doctor, read under the lock
      */
     public function lock(array $doctorIds): array;
+
+    /**
+     * The new account of a doctor who has left, after two people of ours agreed (LeftAccount). Inside the transaction that called lock(). The
+     * waiting time of a new account starts, and the doctor is told on every way we have.
+     */
+    public function changeAccountOfOneWhoLeft(string $doctorId, PayoutAccount $account): void;
 }

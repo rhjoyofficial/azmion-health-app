@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $reason
  * @property array<string, mixed>|null $payload
  * @property string $payload_hash
+ * @property string|null $account_enc the new account of a doctor who has left, while the question waits
  * @property string $requested_by
  * @property string $status
  * @property CarbonImmutable $expires_at
@@ -50,6 +51,7 @@ final class MoneyApproval extends Model
         return [
             'amount_taka' => 'integer',
             'payload' => 'array',
+            'account_enc' => 'encrypted',
             'expires_at' => 'immutable_datetime',
             'decided_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

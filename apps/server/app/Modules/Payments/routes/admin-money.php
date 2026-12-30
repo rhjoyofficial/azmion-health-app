@@ -48,6 +48,7 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
         Route::post('withdrawals/{withdrawal}/decide', [WithdrawalsController::class, 'decide'])->middleware([$decides, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('withdrawals.decide');
         // A doctor who has left cannot ask any more: one person of finance starts the last payout, a second one agrees.
         Route::post('last-payouts/{doctor}', [WithdrawalsController::class, 'last'])->middleware([$decides, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('last-payouts.ask');
+        Route::post('left-doctors/{doctor}/account', [WithdrawalsController::class, 'account'])->middleware([$decides, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('left-doctors.account');
         Route::middleware(['can:payments.payout_holds.lift', 'step_up', 'throttle:api'])->group(function (): void {
             Route::post('payout-holds/{doctor}', [WithdrawalsController::class, 'stop'])->defaults('surface', 'admin')->name('payout-holds.open');
             Route::post('payout-holds/{doctor}/lift', [WithdrawalsController::class, 'lift'])->defaults('surface', 'admin')->name('payout-holds.lift');

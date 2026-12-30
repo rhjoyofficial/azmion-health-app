@@ -63,6 +63,11 @@ final class MoneyAddress
         return self::HOME."/payout-holds/{$doctorId}";
     }
 
+    public static function leftAccount(string $doctorId): string
+    {
+        return self::HOME."/left-doctors/{$doctorId}/account";
+    }
+
     public static function lastPayout(string $doctorId): string
     {
         return self::HOME."/last-payouts/{$doctorId}";

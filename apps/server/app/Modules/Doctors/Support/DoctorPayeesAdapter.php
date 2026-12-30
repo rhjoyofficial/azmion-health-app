@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Payments\Contracts\DoctorPayee;
 use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Contracts\PayoutAccount;
@@ -15,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 /** Lends the doctors to the money (plan-WP-13 decisions 38 to 40): who gets it, on which account, and since when that account stands. */
 final readonly class DoctorPayeesAdapter implements DoctorPayees
 {
-    public function __construct(private DoctorDisplayName $names) {}
+    public function __construct(private DoctorDisplayName $names, private AuditLogger $audit, private Clock $clock) {}
 
     public function doctorOf(string $userId): ?string
     {
@@ -60,5 +64,14 @@ final readonly class DoctorPayeesAdapter implements DoctorPayees
         }
 
         return $this->of($doctorIds);
+    }
+
+    public function changeAccountOfOneWhoLeft(string $doctorId, PayoutAccount $account): void
+    {
+        $doctor = Doctor::query()->whereKey($doctorId)->where('status', DoctorStatus::Left->value)->whereNull('erased_at')->firstOrFail();
+        $before = ['payout_account_changed_at' => $doctor->payout_account_changed_at];
+        $doctor->forceFill(['payout_account_enc' => $account->toText(), 'payout_account_changed_at' => $this->clock->now()])->save();
+        $this->audit->audit('doctor.payout_account_changed', $doctor, $before, ['payout_account_changed_at' => $doctor->payout_account_changed_at, 'kind' => $account->method]);
+        SecurityNotices::sendAfterCommit(User::query()->findOrFail($doctor->user_id), 'security.payout_account_changed');
     }
 }

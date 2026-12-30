@@ -32,7 +32,21 @@ return new class extends Migration
                 WHERE needs_decision_at IS NOT NULL AND released_at IS NULL AND release_at IS NULL AND share_taka > clawed_back_taka;
             ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
             ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout',
-                'held_payment','bank_panel','item_failed','left_share','last_payout','payout_hold_lift','setting_value'));
+                'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value'));
+            -- The new account of a doctor who has left stands here only while the question waits: with the answer it goes to the doctor or away.
+            ALTER TABLE money_approvals ADD COLUMN account_enc text NULL,
+                ADD CONSTRAINT money_approvals_account_check CHECK ((account_enc IS NOT NULL) = (kind = 'left_account' AND status = 'pending'));
+            CREATE OR REPLACE FUNCTION money_approvals_account_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.account_enc IS NOT NULL AND NEW.account_enc IS DISTINCT FROM OLD.account_enc THEN
+                    RAISE EXCEPTION 'money approval %: the account that was asked for is set once', OLD.id USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER money_approvals_account_guard BEFORE UPDATE OF account_enc ON money_approvals
+                FOR EACH ROW EXECUTE FUNCTION money_approvals_account_guard();
             -- What does not agree any more, the last answer first. What is open has its own index (013015).
             CREATE INDEX money_differences_closed_index ON money_differences (solved_at DESC, id DESC) WHERE status <> 'open';
             -- The page of one account of the books, the newest line first.
@@ -224,6 +238,7 @@ return new class extends Migration
             'payout items with the person who marked them' => 'SELECT count(*) FROM payout_items WHERE marked_by IS NOT NULL',
             'questions about a share that nobody earned' => "SELECT count(*) FROM money_approvals WHERE kind = 'left_share'",
             'questions about the last payout of a doctor' => "SELECT count(*) FROM money_approvals WHERE kind = 'last_payout'",
+            'questions about the account of a doctor who has left' => "SELECT count(*) FROM money_approvals WHERE kind = 'left_account'",
             'files of the practice bank' => "SELECT count(*) FROM settlement_imports WHERE gateway = 'practice'",
             'bank files with their sum' => 'SELECT count(*) FROM settlement_imports WHERE num_nonnulls(file_sha256, net_paisa, journal_entry_id, column_map) > 0',
             'rows of a bank file with a refund or with paisa' => 'SELECT count(*) FROM settlement_rows WHERE num_nonnulls(refund_id, wallet_payout_id) > 0
@@ -272,6 +287,9 @@ return new class extends Migration
             DROP FUNCTION withdrawal_requests_people_guard();
             ALTER TABLE payout_items
                 DROP CONSTRAINT payout_items_ended_check, DROP CONSTRAINT payout_items_reference_check, DROP COLUMN marked_by, DROP COLUMN marked_at;
+            DROP TRIGGER money_approvals_account_guard ON money_approvals;
+            DROP FUNCTION money_approvals_account_guard();
+            ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_account_check, DROP COLUMN account_enc;
             ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
             ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout','held_payment',
                 'bank_panel','item_failed','payout_hold_lift','setting_value'));

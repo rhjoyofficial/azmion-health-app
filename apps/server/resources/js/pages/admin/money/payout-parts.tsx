@@ -1,10 +1,10 @@
-// What the pages about payouts share: the account of a doctor, its whole number, and the state of a batch.
+// What the pages about payouts share: the whole number of an account, and the state of a batch.
 import { useState } from 'react';
 import { requestJson } from '@/kit/admin/request-json';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { BatchStatus, OfficePayoutAccount } from '@/types/payout-pages';
+import type { BatchStatus } from '@/types/payout-pages';
 import type { Decide } from './parts';
 
 /**
@@ -47,43 +47,6 @@ export function useWholeAccount<Facts>(
         isAsking,
         ask: () => void ask(),
     };
-}
-
-/** The name on it, where it is, and its number: whole when somebody asked for it, else the last four digits. */
-export function AccountLines({
-    account,
-    number = null,
-}: {
-    account: OfficePayoutAccount | null;
-    number?: string | null;
-}) {
-    const { t } = useI18n();
-
-    if (account === null) {
-        return <span>{t('money_office.account.none')}</span>;
-    }
-
-    return (
-        <span className="flex flex-col wrap-anywhere">
-            <span>{account.holder}</span>
-            <span>
-                {[
-                    account.method === 'mfs'
-                        ? t(`money_office.account.${account.provider}`)
-                        : account.provider,
-                    account.branch,
-                ]
-                    .filter(Boolean)
-                    .join(', ')}
-            </span>
-            <span className="tabular-nums">
-                {number ??
-                    t('money_office.account.ends_with', {
-                        last4: account.last4,
-                    })}
-            </span>
-        </span>
-    );
 }
 
 const tones: Record<BatchStatus, BadgeTone> = {

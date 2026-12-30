@@ -11,12 +11,14 @@ use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
+use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
 use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Contracts\DoctorPayees;
+use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
@@ -45,7 +47,7 @@ final class WaitingRows
     public const int AT_ONCE = 50;
 
     /** Kinds about money that waits. A change of a setting is shown only to whoever may change settings. */
-    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND];
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, LeftAccount::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND];
 
     public function __construct(private readonly OwnSide $ownSide, private readonly DoctorPayees $payees, private readonly Clock $clock) {}
 
@@ -115,14 +117,14 @@ final class WaitingRows
         foreach ($first as $refund) {
             $said = $refund->rule_snapshot;
             $rows[] = ['id' => $refund->id, 'asks' => self::asksRefund($refund->reason_code),
-                'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null, 'whose' => null,
+                'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null, 'whose' => null, 'account' => null,
                 'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
         }
         $doctors = $this->doctors($approvals);
         foreach ($approvals as $row) {
             $about = $payments->get($row->subject_id) ?? $onTheirWay->get($row->subject_id);
-            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND], true) ? null : $row->amount_taka, 'setting' => self::setting($row), 'whose' => $doctors[$row->id] ?? null,
+            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND, LeftAccount::KIND], true) ? null : $row->amount_taka, 'setting' => self::setting($row), 'whose' => $doctors[$row->id] ?? null, 'account' => PayoutPages::account(PayoutAccount::read($row->account_enc)),
                 'weAlone' => null, 'by' => $row->requested_by, 'note' => $row->reason, 'at' => $row->created_at, 'endsAt' => $row->expires_at,
                 'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id,
                 // A wallet and a due have no basket of their own: the request names who gets the money.
@@ -178,7 +180,7 @@ final class WaitingRows
                 default => null,
             };
 
-            return ['id' => $row['id'], 'asks' => $row['asks'], 'amountTaka' => $row['amountTaka'], 'setting' => $row['setting'], 'whose' => $row['whose'], 'weAlone' => $row['weAlone'],
+            return ['id' => $row['id'], 'asks' => $row['asks'], 'amountTaka' => $row['amountTaka'], 'setting' => $row['setting'], 'whose' => $row['whose'], 'account' => $row['account'], 'weAlone' => $row['weAlone'],
                 'askedBy' => $names[$row['by']] ?? null, 'note' => $row['note'], 'askedAt' => $row['at']->toIso8601ZuluString(), 'endsAt' => $row['endsAt']?->toIso8601ZuluString(),
                 'paymentUrl' => $row['paymentId'] === null || ! $mayRead ? null : MoneyAddress::payment($row['paymentId']),
                 'approveUrl' => $whyNot === null ? self::address($row, 'approve') : null, 'refuseUrl' => $whyNot === null ? self::address($row, 'refuse') : null, 'whyNot' => $whyNot];
@@ -209,6 +211,7 @@ final class WaitingRows
             LiftPayoutHold::KIND => 'payout_hold_lift',
             LeftShare::KIND => ($row->payload['to'] ?? null) === LeftShare::TO_DOCTOR ? 'share_to_doctor' : 'share_to_patient',
             LastPayout::KIND => 'last_payout',
+            LeftAccount::KIND => 'left_account',
             DecideWalletPayout::KIND => match ($row->payload['what'] ?? null) {
                 'failed' => 'payout_failed',
                 'returned' => 'payout_returned',
@@ -231,7 +234,7 @@ final class WaitingRows
         $of = static fn (string $kind): Collection => $approvals->where('kind', $kind)->pluck('subject_id', 'id');
         $items = PayoutItem::query()->whereKey($of(ItemFailed::KIND)->values())->pluck('doctor_id', 'id');
         $shares = DoctorEarning::query()->whereKey($of(LeftShare::KIND)->values())->pluck('doctor_id', 'id');
-        $doctorIds = $of(LiftPayoutHold::KIND)->union($of(LastPayout::KIND))->union($of(ItemFailed::KIND)->map(static fn (string $id): mixed => $items->get($id)))
+        $doctorIds = $of(LiftPayoutHold::KIND)->union($of(LastPayout::KIND))->union($of(LeftAccount::KIND))->union($of(ItemFailed::KIND)->map(static fn (string $id): mixed => $items->get($id)))
             ->union($of(LeftShare::KIND)->map(static fn (string $id): mixed => $shares->get($id)))->map(strval(...));
         $doctors = $doctorIds->isEmpty() ? [] : $this->payees->of(array_values($doctorIds->unique()->all()));
         $names = [];

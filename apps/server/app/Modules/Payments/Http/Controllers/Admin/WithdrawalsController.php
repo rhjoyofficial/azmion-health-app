@@ -7,11 +7,13 @@ namespace App\Modules\Payments\Http\Controllers\Admin;
 use App\Core\Http\ListQuery;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
+use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Payouts\StopPayouts;
 use App\Modules\Payments\Actions\Withdrawals\DecideWithdrawal;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Http\Requests\DecideWithdrawalRequest;
+use App\Modules\Payments\Http\Requests\LeftAccountRequest;
 use App\Modules\Payments\Http\Requests\MakeBatchRequest;
 use App\Modules\Payments\Http\Requests\MoneyNoteRequest;
 use App\Modules\Payments\Http\Support\MoneyAddress;
@@ -37,14 +39,14 @@ final class WithdrawalsController
         $asked = ListQuery::from($request)->defaultSort('id')->cursor(WithdrawalRequest::query()->where('status', 'requested'));
         $approved = WithdrawalRequest::query()->where('status', 'approved')->orderBy('created_at')->orderBy('id')->limit(MakeBatchRequest::MOST + 1)->get();
         $holds = PayoutHold::query()->whereNull('lifted_at')->orderBy('opened_at')->orderBy('id')->limit(self::HOLDS + 1)->get();
-        $asks = MoneyApproval::query()->whereIn('kind', [LiftPayoutHold::KIND, LastPayout::KIND])->where('status', 'pending')->where('expires_at', '>', $clock->now())->get(['kind', 'subject_id']);
+        $asks = MoneyApproval::query()->whereIn('kind', [LiftPayoutHold::KIND, LastPayout::KIND, LeftAccount::KIND])->where('status', 'pending')->where('expires_at', '>', $clock->now())->get(['kind', 'subject_id']);
         $askedFor = static fn (string $kind): array => array_values(array_map(strval(...), $asks->where('kind', $kind)->pluck('subject_id')->all()));
 
         return Inertia::render('admin/money/withdrawals', [
             'requests' => ['data' => $pages->requests($viewer, $asked->data), 'meta' => $asked->meta],
             'approved' => ['rows' => $pages->requests($viewer, $approved->take(MakeBatchRequest::MOST)), 'hasMore' => $approved->count() > MakeBatchRequest::MOST],
             'holds' => ['rows' => $pages->holds($viewer, $holds->take(self::HOLDS), $askedFor(LiftPayoutHold::KIND)), 'hasMore' => $holds->count() > self::HOLDS],
-            'left' => $pages->left($viewer, $askedFor(LastPayout::KIND)),
+            'left' => $pages->left($viewer, $askedFor(LastPayout::KIND), $askedFor(LeftAccount::KIND)),
             'today' => DhakaTime::date($clock->now()),
             'batchUrl' => Gate::forUser($viewer)->allows('payments.payout_runs.create') ? MoneyAddress::BATCHES : null,
         ]);
@@ -79,6 +81,13 @@ final class WithdrawalsController
     public function last(MoneyNoteRequest $request, string $doctor, LastPayout $last): RedirectResponse
     {
         $last->ask(MoneyToast::staff($request), strtolower($doctor), $request->note());
+
+        return self::back('waits');
+    }
+
+    public function account(LeftAccountRequest $request, string $doctor, LeftAccount $account): RedirectResponse
+    {
+        $account->ask(MoneyToast::staff($request), strtolower($doctor), $request->account(), $request->note());
 
         return self::back('waits');
     }

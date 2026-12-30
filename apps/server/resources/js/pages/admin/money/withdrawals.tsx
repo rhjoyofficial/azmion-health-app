@@ -17,6 +17,7 @@ import type {
     PayoutHoldRow,
     WithdrawalsPage,
 } from '@/types/payout-pages';
+import { AccountLines } from './account-lines';
 import { LeftDoctors } from './left-doctors';
 import {
     DecideNews,
@@ -27,7 +28,6 @@ import {
     useDecide,
 } from './parts';
 import type { Decide } from './parts';
-import { AccountLines } from './payout-parts';
 
 const ALLOWED = { filters: [], sorts: [] } as const;
 

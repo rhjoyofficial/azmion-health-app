@@ -24,8 +24,9 @@ import {
     cardClass,
     useDecide,
 } from './parts';
+import { AccountLines } from './account-lines';
 import type { Decide } from './parts';
-import { AccountLines, BatchBadge, useWholeAccount } from './payout-parts';
+import { BatchBadge, useWholeAccount } from './payout-parts';
 
 type Way = 'paid' | 'failed' | 'returned';
 
