@@ -112,6 +112,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // The workspace of a consult (WP-19): the call, the record of the patient, the notes and the prescription.
     console_work: [
         'accounts',
+        'admin_common',
         // The lines of the menu, as on every page of the console.
         'admin_nav',
         'auth',
@@ -131,12 +132,12 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'roster',
+        // The warnings that only the doctor of the prescription may read (WP-17).
+        'rx_office',
         'rx_page',
         'vault_pages',
         'work_page',
         'work_shelf',
-        // The words of a write that got no answer (use-once.ts).
-        'videos_common',
     ],
     console: [
         'accounts',

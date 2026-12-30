@@ -54,16 +54,26 @@ function Span({ span }: { span: WorkNumbersSpan }) {
 
     return (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile label={t('work_numbers.consults')} value={span.consults} />
             <StatTile
+                trend={null}
+                label={t('work_numbers.consults')}
+                value={span.consults}
+            />
+            <StatTile
+                trend={null}
                 label={t('work_numbers.length')}
                 value={minutes(span.lengthSeconds)}
             />
             <StatTile
+                trend={null}
                 label={t('work_numbers.wait')}
                 value={minutes(span.waitSeconds)}
             />
-            <StatTile label={t('work_numbers.no_shows')} value={span.noShows} />
+            <StatTile
+                trend={null}
+                label={t('work_numbers.no_shows')}
+                value={span.noShows}
+            />
         </div>
     );
 }

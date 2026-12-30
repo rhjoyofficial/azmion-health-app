@@ -9,7 +9,7 @@
     "console_day.unsigned.hint": "কল শেষ। রোগী আপনার প্রেসক্রিপশনের অপেক্ষায় আছেন, অথবা জানতে চান যে কোনো প্রেসক্রিপশন লাগবে না।",
     "console_day.unsigned.ended": "কল শেষ হয়েছে {time}",
     "console_day.unsigned.finish": "এখন শেষ করুন",
-    "console_day.unsigned.finish_one": "{name}-এর পরামর্শ শেষ করুন",
+    "console_day.unsigned.finish_one": "এখন শেষ করুন: {name}-এর পরামর্শ",
     "console_day.unsigned.more": "আরও আছে। সবচেয়ে পুরোনোটি আগে শেষ করুন।",
     "console_day.today.title": "আজকের রোগী",
     "console_day.today.all": "পুরো দিন দেখুন",

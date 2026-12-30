@@ -28,11 +28,12 @@ export function StatTile({
     /** A whole number (formatted) or ready content such as <MoneyText />. */
     value: number | ReactNode;
     delta?: ReactNode;
-    trend?: keyof typeof trends;
+    /** null: nothing is compared, so nothing is said about it. */
+    trend?: keyof typeof trends | null;
     className?: string;
 }) {
     const { t, digits, grouping } = useI18n();
-    const look = trends[trend];
+    const look = trend === null ? null : trends[trend];
 
     return (
         <div
@@ -49,18 +50,20 @@ export function StatTile({
                     ? formatNumber(value, { digits, grouping })
                     : value}
             </span>
-            <span
-                className={cn(
-                    'flex items-center gap-1 text-caption',
-                    look.tone,
-                )}
-            >
-                <Icon icon={look.icon} size="sm" />
-                <span className={delta ? 'sr-only' : undefined}>
-                    {t(look.key)}
+            {look === null ? null : (
+                <span
+                    className={cn(
+                        'flex items-center gap-1 text-caption',
+                        look.tone,
+                    )}
+                >
+                    <Icon icon={look.icon} size="sm" />
+                    <span className={delta ? 'sr-only' : undefined}>
+                        {t(look.key)}
+                    </span>
+                    {delta}
                 </span>
-                {delta}
-            </span>
+            )}
         </div>
     );
 }

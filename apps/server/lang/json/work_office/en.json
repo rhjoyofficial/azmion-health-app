@@ -5,7 +5,7 @@
     "work_office.ended": "The call ended at {time}",
     "work_office.a_doctor": "A doctor",
     "work_office.close": "Close for the doctor",
-    "work_office.close_one": "Close the consult of {name}, ended {time}",
+    "work_office.close_one": "Close for the doctor: {name}, call ended {time}",
     "work_office.ask": "Close this consult for {name}?",
     "work_office.text": "Nobody can sign for the doctor afterwards, and what they began to write is deleted. The patient gets the part back that our rules say and may book again. This cannot be undone. Write why, without health details.",
     "work_office.done": "The consult is closed. The patient has been told.",

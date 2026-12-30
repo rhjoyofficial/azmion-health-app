@@ -44,6 +44,6 @@
     "work_shelf.delete_one": "Delete {name}",
     "work_shelf.delete_title": "Delete “{name}”?",
     "work_shelf.delete_text": "Prescriptions you have written stay as they are.",
-    "work_shelf.remove_one": "Take {name} out of the favourites",
+    "work_shelf.remove_one": "Take out {name} from the favourites",
     "work_shelf.remove": "Take out"
 }

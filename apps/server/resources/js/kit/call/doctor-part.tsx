@@ -26,7 +26,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import type { CallPage } from '@/types/calls-pages';
 
-const LiveCall = lazy(() => import('./live'));
+const LiveCall = lazy(() => import('@/kit/call/live'));
 
 /** What the page around the call has to know of it. */
 export type DoctorCallNews = {

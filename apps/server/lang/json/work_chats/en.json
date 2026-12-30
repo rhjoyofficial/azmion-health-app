@@ -18,7 +18,7 @@
     "work_chats.shift_hint": "You can give a chat back to those that wait, for example when a doctor had to leave.",
     "work_chats.a_doctor": "A doctor",
     "work_chats.take_back": "Give it to another doctor",
-    "work_chats.take_back_one": "Give the chat of {name} to another doctor",
+    "work_chats.take_back_one": "Give it to another doctor: the chat of {name}",
     "work_chats.take_back_ask": "Give this chat to another doctor?",
     "work_chats.take_back_text": "It goes back to those that wait and keeps its time. Write why. Please write no health details.",
     "work_chats.unsent": "That did not reach us. Please try again.",

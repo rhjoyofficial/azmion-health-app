@@ -221,7 +221,7 @@ export function SignCard({
             ) : null}
             <Button
                 variant={isFresh ? 'secondary' : 'primary'}
-                className="self-start"
+                className="h-auto min-h-touch max-w-full self-start py-2 whitespace-normal"
                 loading={isLooking}
                 onClick={() => void preview()}
             >

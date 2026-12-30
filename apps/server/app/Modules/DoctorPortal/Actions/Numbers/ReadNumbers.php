@@ -82,6 +82,6 @@ final readonly class ReadNumbers
         $rows = array_filter($rows, static fn (object $row): bool => $row->{$column} !== null);
         $consults = self::sum(array_values($rows), 'consults');
 
-        return $consults === 0 ? null : (int) round(array_sum(array_map(static fn (object $row): int => (int) $row->{$column} * (int) $row->consults, $rows)) / $consults);
+        return $consults === 0 ? null : (int) round(array_sum(array_map(static fn (object $row): int => self::sum([$row], $column) * self::sum([$row], 'consults'), $rows)) / $consults);
     }
 }
