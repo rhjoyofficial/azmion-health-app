@@ -27,6 +27,7 @@ import { AccountLines } from './account-lines';
 
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
+export const DIFFERENCES = '/admin/money/differences';
 export const DUES = '/admin/money/dues';
 export const PAYOUTS = '/admin/money/wallet-payouts';
 
@@ -52,6 +53,21 @@ const tabs = [
         key: 'payouts',
         href: PAYOUTS,
         anyOf: ['payments.balances.adjust'],
+    },
+    {
+        key: 'bank_files',
+        href: '/admin/money/bank-files',
+        anyOf: ['payments.reconciliation.run'],
+    },
+    {
+        key: 'differences',
+        href: DIFFERENCES,
+        anyOf: ['payments.reconciliation.run'],
+    },
+    {
+        key: 'ledger',
+        href: '/admin/money/ledger',
+        anyOf: ['payments.ledger.read'],
     },
 ] as const;
 

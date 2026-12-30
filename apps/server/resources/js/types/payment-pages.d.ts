@@ -440,6 +440,7 @@ export type MoneyHomePage = {
         held: string;
         refunds: string | null;
         papers: string;
+        differences: string | null;
     };
 };
 

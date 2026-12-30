@@ -21,6 +21,10 @@ final class MoneyAddress
 
     public const string BATCHES = '/admin/money/batches';
 
+    public const string BANK_FILES = '/admin/money/bank-files';
+
+    public const string DIFFERENCES = '/admin/money/differences';
+
     public const string DUES = '/admin/money/dues';
 
     public const string PAYOUTS = '/admin/money/wallet-payouts';
@@ -76,6 +80,11 @@ final class MoneyAddress
     public static function leftShare(string $earningId): string
     {
         return self::HOME."/left-shares/{$earningId}";
+    }
+
+    public static function solve(string $differenceId): string
+    {
+        return self::DIFFERENCES."/{$differenceId}/solve";
     }
 
     public static function openRequest(string $id): string

@@ -58,5 +58,19 @@
     "payment_errors.bank_still_working": "ব্যাংক বলছে, টাকা এখনো পথে আছে। কিছু বদলানো হয়নি। পরে আবার চেষ্টা করুন।",
     "payment_errors.bank_gives_no_answer": "ব্যাংক এখন উত্তর দিচ্ছে না, তাই কিছু বদলানো হয়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
     "payment_errors.payout_too_early": "মালিকের থামানোর সময় এখনো শেষ হয়নি। তার পরে টাকা পাঠান।",
-    "payment_errors.left_account_same": "এটি আগের অ্যাকাউন্টই। বদলানোর কিছু নেই।"
+    "payment_errors.left_account_same": "এটি আগের অ্যাকাউন্টই। বদলানোর কিছু নেই।",
+    "payment_errors.bank_file_paid": "টাকার অঙ্কটি সংখ্যায় লিখুন, যেমন 1250.50",
+    "payment_errors.bank_file_not_a_sheet": "এটি CSV বা XLSX ফাইল নয়, অথবা ফাইলটি নষ্ট।",
+    "payment_errors.bank_file_too_big": "ফাইলটি অনেক বড়। কম দিনের ফাইল নিন।",
+    "payment_errors.bank_file_headings": "এই কলামগুলো ফাইলে পাওয়া যায়নি। ফাইলে আছে: {found}",
+    "payment_errors.bank_file_empty": "ফাইলে কোনো লাইন নেই।",
+    "payment_errors.bank_file_line_number": "{line} নম্বর লাইনে পেমেন্টের নম্বর ঠিক নেই। ফাইলের কিছুই নেওয়া হয়নি।",
+    "payment_errors.bank_file_line_amount": "{line} নম্বর লাইনে টাকার অঙ্ক ঠিক নেই। ফাইলের কিছুই নেওয়া হয়নি।",
+    "payment_errors.bank_file_line_fee": "{line} নম্বর লাইনে ফি ঠিক নেই। ফাইলের কিছুই নেওয়া হয়নি।",
+    "payment_errors.bank_file_line_day": "{line} নম্বর লাইনে তারিখ ঠিক নেই। ফাইলের কিছুই নেওয়া হয়নি।",
+    "payment_errors.bank_file_sum": "ফাইলের মোট {file} টাকা, আপনি লিখেছেন {typed} টাকা। স্টেটমেন্ট আর ফাইল আবার মিলিয়ে দেখুন।",
+    "payment_errors.bank_file_nothing_paid": "এই ফাইলে ব্যাংক আমাদের কোনো টাকা দেয়নি। এমন ফাইল এখানে নেওয়া যায় না, কারিগরি দলকে জানান।",
+    "payment_errors.bank_file_known": "এই ফাইলটি আগেই পড়া হয়েছে।",
+    "payment_errors.difference_closed": "এই পার্থক্যটি এর মধ্যে মিটে গেছে।",
+    "payment_errors.difference_is_refund": "এর উত্তর ফেরতের পাতায় দিতে হয়, কারণ সেখানে টাকার সিদ্ধান্ত হয়।"
 }

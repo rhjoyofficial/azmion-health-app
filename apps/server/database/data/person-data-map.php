@@ -132,6 +132,8 @@ return [
         'patient_dues.waive_reason' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:waive_reason', 'owner_wp' => 'WP-13', 'implemented' => true],
         // Where a payer is named. Why a limit of the office was changed names none and stays.
         'money_approvals.reason' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
+        // Nobody writes it: how a line of the bank was solved stands in money_differences.note. If somebody ever does, it goes too.
+        'settlement_rows.resolution_note' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:resolution_note', 'owner_wp' => 'WP-13', 'implemented' => true],
         'money_differences.note' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:note', 'owner_wp' => 'WP-13', 'implemented' => true],
         // Free words of the payer, and of the office to the payer: a name may stand in them. They go with the account of the payer
         // (for_user_id). asked_by may be a colleague who wrote for them: that is office work and stays with the request.
@@ -239,7 +241,7 @@ return [
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked', 'message_logs.to_enc',
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason', 'no_show_records.override_reason',
         'refund_requests.reason', 'refund_requests.answer',
-        'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note',
+        'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note', 'settlement_rows.resolution_note',
         'wallet_payouts.account_name', 'wallet_payouts.account_enc', 'wallet_adjustments.reason',
     ],
 ];

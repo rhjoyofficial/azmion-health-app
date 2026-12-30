@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\Payments\Http\Controllers\Admin\ApprovalsController;
+use App\Modules\Payments\Http\Controllers\Admin\BankFilesController;
 use App\Modules\Payments\Http\Controllers\Admin\BatchesController;
+use App\Modules\Payments\Http\Controllers\Admin\DifferencesController;
+use App\Modules\Payments\Http\Controllers\Admin\LedgerController;
 use App\Modules\Payments\Http\Controllers\Admin\LeftSharesController;
 use App\Modules\Payments\Http\Controllers\Admin\MoneyHomeController;
 use App\Modules\Payments\Http\Controllers\Admin\PapersController;
@@ -16,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 
 // WP-13a, finance (plan-WP-13, "Routes"). Every write that moves money asks for a fresh proof of who is there (`step_up`).
 Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'auth-page'])
-    ->name('admin.money.')->whereUuid(['payment', 'refund', 'checkout', 'request', 'invoice', 'approval', 'withdrawal', 'run', 'item', 'doctor', 'earning'])->group(function (): void {
+    ->name('admin.money.')->whereUuid(['payment', 'refund', 'checkout', 'request', 'invoice', 'approval', 'withdrawal', 'run', 'item', 'doctor', 'earning', 'difference'])->group(function (): void {
         $read = 'can:payments.ledger.read';
         $issue = 'can:payments.refunds.issue';
         $held = ['can:payments.held_payments.decide', 'step_up', 'throttle:api'];
@@ -68,6 +71,13 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
         // The whole account number, one line at a time: the PIN, the limit for whoever looks up people, and an audit line for each.
         Route::post('batches/{run}/items/{item}/account', [BatchesController::class, 'account'])->middleware(['can:payments.payout_items.mark_paid', 'can:doctors.bank_details.read', 'step_up', 'throttle:patient_lookup'])
             ->defaults('surface', 'admin')->name('batches.items.account');
+        // WP-13c: the files of the bank, what does not agree, and the books. Only an answer to a difference asks for the PIN.
+        $compares = 'can:payments.reconciliation.run';
+        Route::get('bank-files', [BankFilesController::class, 'index'])->middleware([$compares, 'throttle:api'])->name('bank-files.index');
+        Route::post('bank-files', [BankFilesController::class, 'store'])->middleware([$compares, 'throttle:api'])->defaults('surface', 'admin')->name('bank-files.store');
+        Route::get('differences', [DifferencesController::class, 'index'])->middleware([$compares, 'throttle:api'])->name('differences.index');
+        Route::post('differences/{difference}/solve', [DifferencesController::class, 'solve'])->middleware([$compares, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('differences.solve');
+        Route::get('ledger', [LedgerController::class, 'index'])->middleware([$read, 'throttle:api'])->name('ledger.index');
         // Each kind of request has its own right: the route asks for one of them, TwoPeople for the one of the row.
         Route::middleware(['can_any:'.implode(',', MoneyRights::agreeing()), 'step_up', 'throttle:api'])->group(function (): void {
             Route::post('approvals/{approval}/approve', [ApprovalsController::class, 'approve'])->defaults('surface', 'admin')->name('approvals.approve');

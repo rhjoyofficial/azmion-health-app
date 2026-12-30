@@ -30,6 +30,8 @@ final class PersonDataMap
         // Through its payment, refund, paper or bank line to the basket, or through the account of a wallet.
         'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
+        // A line of the bank: through its payment or its refund to the basket, or through wallet money that went out.
+        'settlement_rows.resolution_note' => ['checkouts.payer_user_id', 'wallet_payouts.user_id'],
         'no_show_records.override_reason' => ['bookings.person_id'],
     ];
 

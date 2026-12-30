@@ -56,7 +56,7 @@ final class NoticeAddresses
         'payment' => ['admin' => '/admin/money/payments/{id}'],
         'refund_request' => ['admin' => '/admin/money/refunds?request={id}'],
         // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
-        'money_difference' => ['admin' => '/admin/money'],
+        'money_difference' => ['admin' => '/admin/money/differences'],
         // One page for all three: the wallet shows the dues of its owner too, also of somebody they may not see any more.
         'patient_due' => ['app' => '/app/wallet'],
         'wallet_adjustment' => ['app' => '/app/wallet'],

@@ -58,5 +58,19 @@
     "payment_errors.bank_still_working": "The bank says that the money is still on its way. Nothing has changed. Try again later.",
     "payment_errors.bank_gives_no_answer": "The bank gives no answer now, so nothing has changed. Try again in a while.",
     "payment_errors.payout_too_early": "The time in which the owner can stop it is not over yet. Pay it after that.",
-    "payment_errors.left_account_same": "This is the account we already have. There is nothing to change."
+    "payment_errors.left_account_same": "This is the account we already have. There is nothing to change.",
+    "payment_errors.bank_file_paid": "Write the sum in numbers, for example 1250.50",
+    "payment_errors.bank_file_not_a_sheet": "This is not a CSV or XLSX file, or it is broken.",
+    "payment_errors.bank_file_too_big": "The file is too large. Take one with fewer days.",
+    "payment_errors.bank_file_headings": "These columns are not in the file. It has: {found}",
+    "payment_errors.bank_file_empty": "There are no lines in the file.",
+    "payment_errors.bank_file_line_number": "The number of the payment in line {line} is not right. Nothing of the file was taken.",
+    "payment_errors.bank_file_line_amount": "The amount in line {line} is not right. Nothing of the file was taken.",
+    "payment_errors.bank_file_line_fee": "The fee in line {line} is not right. Nothing of the file was taken.",
+    "payment_errors.bank_file_line_day": "The date in line {line} is not right. Nothing of the file was taken.",
+    "payment_errors.bank_file_sum": "The file adds up to {file} taka, and you wrote {typed} taka. Compare the statement and the file once more.",
+    "payment_errors.bank_file_nothing_paid": "The bank paid us nothing by this file. Such a file cannot be taken here: tell the technical team.",
+    "payment_errors.bank_file_known": "This file was read before.",
+    "payment_errors.difference_closed": "This difference has ended in the meantime.",
+    "payment_errors.difference_is_refund": "This is answered on the page of refunds, because there the answer moves money."
 }

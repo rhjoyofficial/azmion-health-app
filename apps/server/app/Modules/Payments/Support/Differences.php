@@ -51,6 +51,16 @@ final class Differences
     }
 
     /**
+     * Both sides are equal for all of these.
+     *
+     * @param  list<string>  $ids
+     */
+    public function goneFor(DifferenceKind $kind, string $column, array $ids): void
+    {
+        MoneyDifference::query()->where('kind', $kind->value)->where('status', 'open')->whereIn($column, $ids)->update(['status' => 'gone', 'solved_at' => $this->now()]);
+    }
+
+    /**
      * Both sides are equal for everything that is not named here.
      *
      * @param  list<string>  $ids  what still differs
