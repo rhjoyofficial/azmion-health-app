@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Ledger\SharedBalances;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -29,6 +30,7 @@ use App\Modules\Payments\Models\SettlementImport;
 use App\Modules\Payments\Models\SettlementRow;
 use App\Modules\Payments\Support\BankColumns;
 use App\Modules\Payments\Support\BankFileOrder;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -236,6 +238,14 @@ it('M14: a doctor changes the account while a batch is approved: approved with t
 })->with(RacePair::LEVELS)->with(['the approval first' => true, 'the doctor first' => false]);
 
 it('the working data of a doctor who has left goes while a second person agrees to another account: no number is written back', function (string $level): void {
+    // Who may act is not under test here: every key, in the child too.
+    app()->instance(PermissionLookup::class, new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return array_column(PermissionCatalogueSeeder::matrix(), 'key');
+        }
+    });
     [$doctor, $two, $asked] = $this->pair->committed(function (): array {
         [$one, $two, $doctor] = [OfficeFixtures::office(['FIN'], 'Finance One'), OfficeFixtures::office(['FIN'], 'Finance Two'), Earn::doctor(3000)];
         Earn::login($doctor);

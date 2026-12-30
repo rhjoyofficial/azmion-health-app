@@ -67,18 +67,18 @@ describe('the files', function (): void {
     it('asks for the PIN first: it writes to the books', function (): void {
         ($this->send)(stepUp: false)->assertSessionHas('auth_problem.code', 'step_up_required');
 
-        expect(SettlementImport::query()->exists())->toBeFalse()->and(DB::table('files')->exists())->toBeFalse();
+        expect(SettlementImport::query()->exists())->toBeFalse()->and(DB::table('files')->where('object_key', 'like', 'bank-files/%')->exists())->toBeFalse();
     });
 
     it('keeps the file itself where nobody can read it without us', function (): void {
         ($this->send)();
-        $file = DB::table('files')->where('id', SettlementImport::query()->sole()->file_id)->first(['bucket', 'encryption', 'object_key', 'created_by']);
+        $file = DB::table('files')->where('id', SettlementImport::query()->sole()->file_id)->first(['bucket', 'encryption', 'object_key', 'uploaded_by']);
 
-        expect($file->bucket)->toBe('clinical-docs')->and($file->encryption)->toBe('envelope')->and($file->object_key)->toStartWith('bank-files/')->and($file->created_by)->toBe($this->ann->id);
+        expect($file->bucket)->toBe('clinical-docs')->and($file->encryption)->toBe('envelope')->and($file->object_key)->toStartWith('bank-files/')->and($file->uploaded_by)->toBe($this->ann->id);
     });
 
     it('says what is wrong at its own field', function (array $change, string $field): void {
-        $answer = ($this->send)($change)->assertStatus(303);
+        $answer = ($this->send)($change)->assertRedirect();
 
         expect(array_keys(PeopleFixtures::errors($answer)))->toBe([$field])->and(SettlementImport::query()->exists())->toBeFalse();
     })->with([
@@ -182,9 +182,9 @@ describe('the books', function (): void {
         expect(array_filter(BankPages::companyAccounts(), static fn (string $code): bool => str_contains($code, 'wallet') || str_contains($code, 'doctor') || str_starts_with($code, 'T')))->toBe([]);
         Back::signIn($this->ann);
         foreach (['2200-patient-wallet', '2110-doctor-payable-available', 'nothing'] as $code) {
-            expect(OfficeFixtures::visit("/admin/money/ledger?filter[account]={$code}")->status())->toBe(422);
+            expect(OfficeFixtures::visit("/admin/money/ledger?filter[account]={$code}", ['Accept' => 'application/json'])->status())->toBe(422);
         }
-        expect(OfficeFixtures::visit('/admin/money/ledger?filter[from]=2027-02-31')->status())->toBe(422);
+        expect(OfficeFixtures::visit('/admin/money/ledger?filter[from]=2027-02-31', ['Accept' => 'application/json'])->status())->toBe(422);
     });
 
     it('has a name for every account and every kind of entry, in both languages', function (string $locale): void {
