@@ -153,6 +153,7 @@ const SPEC_COLUMN_DEPARTURES = [
         'safety_facts_enc' => 'WP-17 7', 'patient_words_enc' => 'WP-17 20', 'record_words_enc' => 'WP-17 20', 'record_hash' => 'WP-17 20',
         'check_number_enc' => 'WP-17 35', 'seal' => 'WP-17 23', 'seal_key_id' => 'WP-17 23', 'cancelled_at' => 'WP-17 26', 'cancelled_by' => 'WP-17 26',
     ],
+    'medication_reminders' => ['step_days' => 'WP-17 37', 'week_days' => 'WP-17 37', 'month_day' => 'WP-17 37', 'minutes_before' => 'WP-17 37'],
     'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24'],
 ];
 
