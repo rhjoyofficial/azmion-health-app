@@ -81,6 +81,7 @@ const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
     // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28). So has
     // the message log (support.message_log.read, plan-WP-15 decision 18). The texts of our messages: content editors and admins.
+    // The contents of medicines: the medical lead and admins (plan-WP-17 decision 10).
     // Money and its papers: finance, admins and approvers (payments.ledger.read, plan-WP-13).
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
@@ -91,12 +92,12 @@ const SAMPLE_DATA_MENUS = [
     'FIN' => ['home', 'bookings', 'money', 'money-papers', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
-        'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
+        'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
         'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
+        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
         'message-texts', 'settings-all', 'roles', 'staff',
         'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],

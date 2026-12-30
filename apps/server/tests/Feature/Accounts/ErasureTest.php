@@ -474,10 +474,12 @@ const ERASE_ELSEWHERE = [
     // Rows of a parent that is mapped: while the parent's work package has not built its part, a person with a row there is not erased.
     'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'consult_notes' => 'consults',
     'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'payments' => 'checkouts', 'prescription_tests' => 'prescriptions',
-    'prescription_versions' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
+    'prescription_versions' => 'prescriptions', 'prescription_warnings' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
-    'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null, 'job_batches' => null, 'jobs' => null,
+    'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null,
+    // What a medicine holds, its other names and groups, and which of our people decided about it.
+    'ingredient_decisions' => null, 'ingredient_groups' => null, 'ingredient_names' => null, 'ingredients' => null, 'job_batches' => null, 'jobs' => null,
     // failed_jobs: the payloads are encrypted, and `queue:prune-failed` empties it after 30 days (routes/console.php).
     // Who sent a film and who promised for it: a doctor or a member of staff, never a patient (the list of actors in person-data-map.php).
     'health_video_statements' => null, 'health_video_uploads' => null,

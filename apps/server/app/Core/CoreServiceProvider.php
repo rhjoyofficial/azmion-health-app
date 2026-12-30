@@ -88,6 +88,7 @@ use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
+use App\Core\Settings\Checks\RxCheckAddress;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\SemanticVersions;
 use App\Core\Settings\Checks\SmsAmounts;
@@ -179,6 +180,7 @@ final class CoreServiceProvider extends ServiceProvider
             ClockTimes::class,
             SemanticVersions::class,
             DocumentNumberPrefixes::class,
+            RxCheckAddress::class,
             DocumentIssuer::class,
             PaymentCheckPlan::class,
             ConfidenceBandsOrdered::class,

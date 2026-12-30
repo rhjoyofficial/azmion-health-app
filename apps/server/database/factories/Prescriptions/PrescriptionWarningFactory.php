@@ -24,7 +24,8 @@ final class PrescriptionWarningFactory extends Factory
             'version_id' => PrescriptionVersion::factory(),
             'kind' => 'interaction',
             'item_id' => null,
-            'detail' => 'Sample interaction warning.',
+            'code' => 'sample-1',
+            'detail_enc' => 'Sample interaction warning.',
             'severity' => 'warning',
             'acknowledged_by_doctor' => true,
         ];

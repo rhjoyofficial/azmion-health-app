@@ -87,11 +87,16 @@ describe('consults', function (): void {
     })->with(['in_progress', 'interrupted', 'ended']);
 
     it('refuses closing without the checklist, the close kind or the close time', function (): void {
-        $closed = ['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => CarbonImmutable::now(), 'checklist_done_at' => CarbonImmutable::now()];
+        $closed = [
+            'status' => 'closed', 'close_kind' => 'signed', 'closed_at' => CarbonImmutable::now(), 'checklist_done_at' => CarbonImmutable::now(),
+            'closed_by' => User::factory()->create()->id,
+        ];
 
         schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'checklist_done_at' => null]), 'consults_checklist_check');
-        schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'close_kind' => null]), 'consults_closed_check');
+        schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'close_kind' => null, 'close_reason_enc' => 'x']), 'consults_closed_check');
         schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'closed_at' => null]), 'consults_closed_check');
+        // plan-WP-17 decision 24: who closed it.
+        schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'closed_by' => null]), 'consults_closed_by_check');
         schemaAccepts(fn () => Consult::factory()->inProgress()->create($closed));
     });
 
@@ -518,7 +523,7 @@ describe('verifier round 1 (WP-04): consult status machine', function (): void {
         if ($from === 'closed') {
             $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
             $consult->refresh()->update(['status' => 'ended', 'ended_at' => now()]);
-            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'no_prescription', 'closed_at' => now(), 'checklist_done_at' => now()]);
+            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'no_prescription', 'closed_at' => now(), 'checklist_done_at' => now(), 'closed_by' => User::factory()->create()->id, 'close_reason_enc' => 'Advice was enough.']);
         }
 
         schemaRefuses(fn () => $consult->refresh()->update(['status' => 'waiting']), "may not move from {$from} to waiting");
@@ -531,7 +536,7 @@ describe('verifier round 1 (WP-04): consult status machine', function (): void {
             $consult->refresh()->update(['status' => 'interrupted']);
             $consult->refresh()->update(['status' => 'in_progress']);
             $consult->refresh()->update(['status' => 'ended', 'ended_at' => now()]);
-            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => now(), 'checklist_done_at' => now()]);
+            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => now(), 'checklist_done_at' => now(), 'closed_by' => User::factory()->create()->id]);
         });
     });
 

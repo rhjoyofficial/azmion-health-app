@@ -117,6 +117,13 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.clinical',
         icon: Stethoscope,
         children: [
+            // WP-17 (plan-WP-17 decision 10): what a medicine holds, and what is never given by telemedicine.
+            {
+                key: 'medicine-contents',
+                labelKey: 'admin_nav.medicine_contents',
+                href: '/admin/contents',
+                permissions: ['prescriptions.medicine_rules.edit'],
+            },
             // WP-09 (plan-WP-09 decision 46): the clinical rule data, read by OPS, CE, ML and ADM.
             {
                 key: 'medicine-rules',

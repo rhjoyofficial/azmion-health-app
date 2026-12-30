@@ -129,6 +129,9 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'notices',
         'roster',
         'roster_swaps',
+        // WP-17: the prescription of a consult, and one that a supervisor reads for the office.
+        'rx_office',
+        'rx_page',
         'schedule',
         // The player of a video.
         'site_videos',
@@ -169,6 +172,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'papers',
         'roster',
         'roster_swaps',
+        // WP-17: the contents of medicines, and a prescription read by the office.
+        'rx_contents',
+        'rx_office',
+        'rx_page',
         'schedule',
         'site_videos',
         'videos_common',

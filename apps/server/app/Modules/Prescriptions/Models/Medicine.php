@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * One medicine of the imported list (spec/02 medicines, FHIR Medication, FR-RX-04, DR-19). Never deleted: an import
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $import_batch_id
  * @property bool $is_active
  * @property bool $is_sample
+ * @property CarbonImmutable|null $contents_closed_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -46,6 +48,7 @@ final class Medicine extends Model
         return [
             'is_active' => 'boolean',
             'is_sample' => 'boolean',
+            'contents_closed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -55,5 +58,11 @@ final class Medicine extends Model
     public function importBatch(): BelongsTo
     {
         return $this->belongsTo(MedicineImportBatch::class, 'import_batch_id');
+    }
+
+    /** @return BelongsToMany<Ingredient, $this> */
+    public function ingredients(): BelongsToMany
+    {
+        return $this->belongsToMany(Ingredient::class, 'medicine_ingredients', 'medicine_id', 'ingredient_id')->withPivot('strength');
     }
 }

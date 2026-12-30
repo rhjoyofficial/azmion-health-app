@@ -42,7 +42,7 @@ it('gives the patient the page before the call: who will be there, and when', fu
         ->and($props['doctor']['name'])->toBe('Farhana Haque')->and($props['doctor']['bmdcNumber'])->toStartWith('SAMPLE-')
         ->and($props['patient'])->toBe(['name' => 'Rahima Begum', 'age' => null, 'sex' => null])
         ->and($props['media'])->toBe(['lines' => 540, 'kbps' => 900, 'reconnectSeconds' => 20, 'maxPeople' => 6])
-        ->and([$props['urls']['token'], $props['urls']['start'], $props['urls']['ringAnswer']])->toBe(["{$this->side}/token", null, "{$this->side}/ring/answer"])
+        ->and([$props['urls']['token'], $props['urls']['start'], $props['urls']['ringAnswer'], $props['urls']['prescription']])->toBe(["{$this->side}/token", null, "{$this->side}/ring/answer", null])
         ->and($props['state'])->toMatchArray(['status' => 'waiting', 'isOver' => false, 'room' => null, 'waitsFor' => 'doctor', 'people' => [], 'me' => null, 'ring' => null, 'held' => null, 'doctor' => null]);
 });
 
@@ -53,7 +53,8 @@ it('gives the doctor the page with the checklist, the age and the sex', function
 
     expect(CallPagesContract::mismatches('CallPage', $props))->toBe([])
         ->and($props['patient'])->toBe(['name' => 'Rahima Begum', 'age' => 36, 'sex' => 'female'])
-        ->and([$props['enoughMinutes'], $props['urls']['ringAnswer'], $props['urls']['invitations'], $props['urls']['end']])->toBe([5, null, null, "{$this->room}/end"])
+        ->and([$props['enoughMinutes'], $props['urls']['ringAnswer'], $props['urls']['invitations'], $props['urls']['end'], $props['urls']['prescription']])
+        ->toBe([5, null, null, "{$this->room}/end", "/console/consults/{$this->scene->consultId}/prescription"])
         ->and($props['state']['doctor']['checklist'])->toBe([['key' => 'said_name_degree', 'state' => 'open'], ['key' => 'confirmed_age_identity', 'state' => 'open']]);
 });
 

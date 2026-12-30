@@ -393,6 +393,16 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.reminder' => ['আপনার পরামর্শ আছে', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ।', 'You have a consult', 'With {{doctor}} on {{date}} at {{time}}.'],
     ];
 
+    /**
+     * plan-WP-17 decisions 24 and 25, in-app only: the end of a consult. No medicine, no illness, no reason.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array CONSULTS = [
+        'consult.closed_for_doctor' => ['কলের পর প্রেসক্রিপশন দেওয়া হয়নি', '{{person}}: {{date}} তারিখের কলের পর ডাক্তার প্রেসক্রিপশন দেননি। আপনার টাকা ও নতুন বুকিং এখানে দেখুন।', 'No prescription after the call', '{{person}}: after the call on {{date}} the doctor gave no prescription. Here you see your money and can book again.'],
+        'consult.not_signed' => ['একটি পরামর্শ এখনো খোলা', '{{date}} তারিখে {{time}}-এ কল শেষ হয়েছে। রোগী অপেক্ষা করছেন। সই করুন, অথবা প্রেসক্রিপশন ছাড়া শেষ করুন।', 'A consult is still open', 'The call on {{date}} ended at {{time}}. The patient is waiting. Sign, or end it without a prescription.'],
+    ];
+
     /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */
     public const array DOCTOR_BOOKING_MAIL = [
         'booking.doctor_new' => ['{{brand}}: নতুন বুকিং', '{{date}} তারিখে {{time}}-এ একজন রোগী আপনার সময় নিয়েছেন। বিস্তারিত অ্যাপে।', '{{brand}}: new booking', 'A patient booked your time on {{date}} at {{time}}. The details are in the app.'],
@@ -433,6 +443,7 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.doctor_moved' => ['{{brand}}: একটি বুকিং সরে এখন {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: a booking was moved to {{date}} at {{time}}. Open the app to see it.'],
         'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
         'booking.news' => ['{{brand}}: {{date}}, {{time}}-এর পরামর্শের খবর। অ্যাপ খুলুন।', '{{brand}}: there is news about your consult on {{date}} at {{time}}. Open the app.'],
+        'consult.closed_for_doctor' => ['{{brand}}: আপনার পরামর্শের খবর আছে। টাকা ও নতুন বুকিং অ্যাপে দেখুন।', '{{brand}}: there is news about your consult. Open the app: it shows your money and a new booking.'],
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
     ];
@@ -585,7 +596,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

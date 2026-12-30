@@ -28,6 +28,8 @@ const SMS_TODAY = [
     'booking.reminder_day' => false, 'booking.reminder_hour' => true, 'booking.reminder_soon' => false,
     'booking.doctor_new' => true, 'booking.doctor_moved' => true, 'booking.doctor_cancelled' => true, 'booking.doctor_moved_by_us' => true,
     'complaint.answered' => true,
+    // plan-WP-17 decision 24.
+    'consult.closed_for_doctor' => true,
     'payment.news' => false,
     'money.paid' => false, 'money.checking' => false, 'money.refund_on_its_way' => false, 'money.refund_arrived' => false,
     'money.refund_in_wallet' => false, 'money.refund_delayed' => false, 'money.request_answered' => false,
@@ -91,6 +93,7 @@ it('switches each notice for itself', function (string $name, mixed $off, mixed 
     ['reminder_minutes', [], [60, 10], ['booking.reminder_hour', 'booking.reminder_soon']],
     ['doctor_booking', false, true, ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled', 'booking.doctor_moved_by_us']],
     ['complaint_answer', false, true, ['complaint.answered']],
+    ['consult_without_prescription', false, true, ['consult.closed_for_doctor']],
     ['payment', false, true, [
         'payment.news', 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
         'money.request_answered', 'money.wrong_sum',

@@ -159,6 +159,8 @@ export type CallUrls = {
     enough: string | null;
     /** POST to CallDoctorAnswer: a new room. 409 consent_withdrawn, hold_over. Who: doctor. Basis: D17. */
     callAgain: string | null;
+    /** The page where the doctor writes the prescription or closes without one. Who: doctor. Basis: plan-WP-17. */
+    prescription: string | null;
     /** Where the page leads back to. Who: all. Basis: routes. */
     back: string;
 };
