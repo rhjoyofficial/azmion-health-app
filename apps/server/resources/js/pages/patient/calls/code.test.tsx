@@ -43,6 +43,7 @@ it('sends the code with the version and the language of the text that was ticked
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Join the call' }));
 
+    // oxlint-disable-next-line typescript/unbound-method
     expect(vi.mocked(router.post).mock.calls[0]?.slice(0, 2)).toEqual([
         '/app/calls/code',
         { code: '482913', version: 3, locale: 'en', agreed: true },
@@ -57,6 +58,7 @@ it('sends nothing without the tick or with half a code, and says what is missing
 
     expect(await screen.findByText('Type all six digits.')).toBeVisible();
     expect(screen.getByText('Accept the terms before you join.')).toBeVisible();
+    // oxlint-disable-next-line typescript/unbound-method
     expect(router.post).not.toHaveBeenCalled();
 });
 
