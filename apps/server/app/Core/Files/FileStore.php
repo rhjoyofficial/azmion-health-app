@@ -46,7 +46,7 @@ use Throwable;
  *   $url  = $files->link($file, 'vault.files.show');             // after the module's Policy check
  *   return $files->serve($request, $file, fn (StoredFile $f) => $user->can('view', $item));   // in that route
  *
- * Health buckets get envelope encryption, so S3 holds only ciphertext and a presigned S3 URL would serve
+ * Health files and recordings are sealed by us, so S3 holds only ciphertext and a presigned S3 URL would serve
  * ciphertext: every link is therefore a signed app route that decrypts while it streams. Its life is the setting
  * files.url_minutes, measured by the Clock.
  */
@@ -205,7 +205,7 @@ final class FileStore
     }
 
     /**
-     * The plain content, chunk by chunk (decrypted for envelope files).
+     * The plain content, chunk by chunk (opened, when we sealed it).
      *
      * @return Generator<int, string>
      *
@@ -606,15 +606,19 @@ final class FileStore
         $body = $intake['stream'];
         $sealed = null;
         $wrapped = null;
-        if ($encryption === Encryption::Envelope) {
-            $dataKey = EnvelopeCipher::newKey();
+        if ($encryption->isOurs()) {
+            $dataKey = $encryption === Encryption::Pieces ? PieceCipher::newKey() : EnvelopeCipher::newKey();
             $wrapped = $this->encrypter->encryptString(base64_encode($dataKey));
             $sealed = fopen('php://temp/maxmemory:'.self::MEMORY_BYTES, 'w+b');
             if ($sealed === false) {
                 throw new RuntimeException('could not open a temp stream');
             }
             rewind($body);
-            EnvelopeCipher::encrypt($body, $sealed, $dataKey, $id);
+            if ($encryption === Encryption::Pieces) {
+                PieceCipher::encrypt($body, $sealed, $dataKey, $id, $intake['size']);
+            } else {
+                EnvelopeCipher::encrypt($body, $sealed, $dataKey, $id);
+            }
             sodium_memzero($dataKey);
             $body = $sealed;
         }
@@ -623,7 +627,7 @@ final class FileStore
         try {
             rewind($body);
             $disk->writeStream($key, $body, [
-                'ContentType' => $encryption === Encryption::Envelope ? 'application/octet-stream' : $mime,
+                'ContentType' => $encryption->isOurs() ? 'application/octet-stream' : $mime,
             ]);
         } finally {
             if ($sealed !== null) {
@@ -689,10 +693,12 @@ final class FileStore
         }
 
         try {
-            if ($file->encryption === Encryption::Envelope) {
+            if ($file->encryption->isOurs()) {
                 $dataKey = $this->unwrap($file);
                 try {
-                    yield from EnvelopeCipher::decrypt($stream, $dataKey, $file->id);
+                    yield from $file->encryption === Encryption::Pieces
+                        ? PieceCipher::decrypt($stream, $dataKey, $file->id, $file->size_bytes)
+                        : EnvelopeCipher::decrypt($stream, $dataKey, $file->id);
                 } finally {
                     sodium_memzero($dataKey);
                 }
@@ -718,8 +724,24 @@ final class FileStore
         return $file->bucket->isStreamOnly() && $file->encryption !== Encryption::Envelope;
     }
 
-    /** These bytes and no others from the storage: Flysystem reads whole objects only, so the S3 client is asked itself. */
+    /** The plain bytes of a range. Of a sealed file the one or two pieces under it are read and opened, never the rest. */
     private function readPiece(StoredFile $file, ByteRange $range): string
+    {
+        if ($file->encryption !== Encryption::Pieces) {
+            return $this->readObject($file, $range->first, $range->last);
+        }
+
+        $sealed = $this->readObject($file, ...PieceCipher::objectRange($file->size_bytes, $range->first, $range->last));
+        $dataKey = $this->unwrap($file);
+        try {
+            return PieceCipher::open($sealed, $dataKey, $file->id, $file->size_bytes, $range->first, $range->last);
+        } finally {
+            sodium_memzero($dataKey);
+        }
+    }
+
+    /** These bytes and no others from the storage: Flysystem reads whole objects only, so the S3 client is asked itself. */
+    private function readObject(StoredFile $file, int $first, int $last): string
     {
         $disk = $this->disk($file->bucket, public: true);
         if (! $disk instanceof AwsS3V3Adapter) {
@@ -730,7 +752,7 @@ final class FileStore
             $answer = $disk->getClient()->getObject([
                 'Bucket' => $file->bucket->s3Name(),
                 'Key' => $disk->path($file->object_key),
-                'Range' => "bytes={$range->first}-{$range->last}",
+                'Range' => "bytes={$first}-{$last}",
             ]);
         } catch (S3Exception $e) {
             throw match (true) {
@@ -742,7 +764,7 @@ final class FileStore
 
         $piece = (string) $answer['Body'];
         // Checked before a byte is sent: a storage that ignores the range, or a cut object, must not pass as this piece.
-        if (($answer['@metadata']['statusCode'] ?? null) !== 206 || strlen($piece) !== $range->length()) {
+        if (($answer['@metadata']['statusCode'] ?? null) !== 206 || strlen($piece) !== $last - $first + 1) {
             throw FileUnavailable::damaged($file->id, 'the storage gave other bytes than asked for');
         }
 
