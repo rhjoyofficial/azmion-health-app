@@ -43,7 +43,10 @@ const VPC_FIELDS = [
     'SignedPage' => ['page' => 'number', 'width' => 'number', 'height' => 'number', 'url' => 'string'],
     'VaultItemRow' => ['kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pageCount' => 'number', 'url' => 'string'],
     'VaultShareLine' => ['doctorsNow' => 'number', 'lastSharedAt' => 'string | null'],
-    'VaultIndexOwnSide' => ['shareLine' => 'VaultShareLine | null', 'sharesUrl' => 'string'],
+    'VaultIndexOwnSide' => ['shareLine' => 'VaultShareLine | null', 'sharesUrl' => 'string', 'withdrawn' => 'WithdrawnPaper[]'],
+    // Reports that a lab took back after a doctor had read them (plan-WP-22 decision 17).
+    'WithdrawnPaper' => ['title' => 'string', 'lab' => 'string | null', 'withdrawnAt' => 'string'],
+    'WithdrawnFromDoctor' => ['title' => 'string', 'lab' => 'string', 'withdrawnAt' => 'string', 'person' => 'string'],
     'VaultIndexPageProps' => [
         'personName' => 'string', 'barName' => 'string | null', 'items' => 'VaultList<VaultItemRow>', 'addUrl' => 'string | null', 'timelineUrl' => 'string',
         'familyUrl' => 'string | null', 'own?' => 'VaultIndexOwnSide',
@@ -94,7 +97,7 @@ const VPC_FIELDS = [
         'shareWindow' => 'ShareWindow', 'now' => 'string', 'searchUrl' => 'string', 'shareUrl' => 'string', 'backUrl' => 'string',
     ],
     'SharedPersonRow' => ['name' => 'string', 'itemCount' => 'number', 'endsAt' => 'string', 'url' => 'string'],
-    'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>', 'mayRead' => 'boolean'],
+    'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>', 'mayRead' => 'boolean', 'withdrawn' => 'WithdrawnFromDoctor[]'],
     'SharedItemRow' => ['kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pageCount' => 'number', 'url' => 'string'],
     'SharedPersonPageProps' => ['personName' => 'string', 'items' => 'VaultList<SharedItemRow>', 'backUrl' => 'string'],
     'SharedItemPageProps' => [
@@ -436,7 +439,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
     $item = vpcItemProps();
     $own = ['own' => vpcItemOwn()];
     $index = vpcIndexProps();
-    $indexOwn = ['own' => ['shareLine' => null, 'sharesUrl' => '/s']];
+    $indexOwn = ['own' => ['shareLine' => null, 'sharesUrl' => '/s', 'withdrawn' => []]];
     $check = VaultPagesContract::mismatchesFor(...);
 
     expect($check('patient/vault/item', $item, false))->toBe([])
@@ -453,7 +456,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
 });
 
 it('has no own side on the console, and no other reader on "My shares" and the share form', function (): void {
-    $people = ['people' => vpcList(), 'mayRead' => true];
+    $people = ['people' => vpcList(), 'mayRead' => true, 'withdrawn' => []];
     $shares = ['personName' => 'Rahima Begum', 'barName' => null, 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'now' => '2027-01-15T06:00:00+00:00', 'newUrl' => '/n', 'backUrl' => '/b'];
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, false))->toBe([])

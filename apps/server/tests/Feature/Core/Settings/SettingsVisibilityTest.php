@@ -18,7 +18,7 @@ use Tests\Support\FlowsFixtures;
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
  * matrix: ML edits exactly its 33 clinical keys (20 settings.edit_clinical + 13 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 31; CE edits exactly coverage.outside_text; FIN reads the 62 money keys,
+ * them sensitive, so ML opens the history of 31; CE edits exactly coverage.outside_text; FIN reads the 65 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
@@ -172,7 +172,7 @@ it('answers every definition for every sample login exactly as the hand-written 
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
         'ML' => ['value' => 33, 'edit' => 33, 'history' => 31, 'listed' => 33],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 63, 'edit' => 0, 'history' => 0, 'listed' => 63],
+        'FIN' => ['value' => 65, 'edit' => 0, 'history' => 0, 'listed' => 65],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

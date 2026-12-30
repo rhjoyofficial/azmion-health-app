@@ -29,6 +29,9 @@ const PAY_APP = ['api', 'auth:sanctum', 'token-fresh', CheckForAnyAbility::class
 const PAY_PATIENT_ROUTES = [
     'GET app/people/{person}/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:bookings', 'person:payments'],
     'POST app/people/{person}/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:bookings', 'person:payments'],
+    // An order at a partner (WP-22).
+    'GET app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:bookings', 'person:payments'],
+    'POST app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:bookings', 'person:payments'],
     'GET app/payments' => ['can:payments.payments.read_own', 'throttle:api'],
     'GET app/payments/{checkout}' => ['can:payments.payments.read_own', 'throttle:api'],
     // Never `booking_write`: whoever has used up that hour can still stop.
@@ -102,6 +105,8 @@ const PAY_ADMIN_ROUTES = [
 const PAY_APP_ROUTES = [
     'GET api/v1/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:api'],
     'POST api/v1/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
+    'GET api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api'],
+    'POST api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
     'GET api/v1/payments/{payment}' => ['can:payments.checkout.pay', 'throttle:api'],
     'GET api/v1/me/payments' => ['can:payments.payments.read_own', 'throttle:api'],
     'GET api/v1/me/payments/{checkout}' => ['can:payments.payments.read_own', 'throttle:api'],

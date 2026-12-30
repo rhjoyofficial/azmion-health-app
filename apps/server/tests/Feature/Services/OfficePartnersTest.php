@@ -110,14 +110,14 @@ it('writes a new partner down, which takes no order before its place is known', 
 
 it('saves what it says about a partner once, and refuses a save from an older page and a place that is none', function (): void {
     $version = off22_page("/{$this->lab->id}")['partner']['version'];
-    $data = ['name' => 'Green Lab Two', 'upazila_id' => $this->person->upazila_id, 'areas' => [$this->person->upazila_id], 'phone' => '02-9876543', 'address' => 'Road 5', 'version' => $version];
+    $data = ['name' => 'Green Lab Two', 'upazila_id' => $this->person->upazila_id, 'areas_served' => [$this->person->upazila_id], 'phone' => '02-9876543', 'address' => 'Road 5', 'version' => $version];
     off22_write('', $data, 'PUT')->assertStatus(303)->assertSessionHasNoErrors();
     expect($this->lab->refresh()->only(['name', 'phone', 'address']))->toBe(['name' => 'Green Lab Two', 'phone' => '02-9876543', 'address' => 'Road 5']);
 
     off22_write('', [...$data, 'name' => 'From an old page'], 'PUT');
     expect($this->lab->refresh()->name)->toBe('Green Lab Two');
     $fresh = off22_page("/{$this->lab->id}")['partner']['version'];
-    off22_write('', [...$data, 'version' => $fresh, 'areas' => [(string) Str::uuid7()]], 'PUT')->assertSessionHasErrors('areas');
+    off22_write('', [...$data, 'version' => $fresh, 'areas_served' => [(string) Str::uuid7()]], 'PUT')->assertSessionHasErrors('areas_served');
     off22_write('', [...$data, 'version' => $fresh, 'commission_bp' => 0], 'PUT')->assertSessionHasNoErrors();
     expect($this->lab->refresh()->commission_bp)->toBeNull();
 });

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 
 const VAULT_WEB_PATIENT = ['web', 'auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'];
 const VAULT_WEB_CONSOLE = ['web', 'auth', 'device-session', 'surface:console', 'idle', 'auth-page'];
+
+const VAULT_WEB_ADMIN = ['web', 'auth', 'device-session', 'surface:admin', 'idle', 'auth-page'];
 const VAULT_API = ['api', 'auth:sanctum', 'token-fresh'];
 
 const VAULT_ROUTES = [
@@ -42,6 +44,14 @@ const VAULT_ROUTES = [
     'GET console/shared-records/{person}' => ['read', 'throttle:api'],
     'GET console/shared-records/{person}/items/{item}' => ['read', 'throttle:api'],
     'GET console/vault/files/{file}' => ['read', 'throttle:vault_files'],
+
+    // A report of a partner lab, into the record of the person of its order (plan-WP-22 decision 15).
+    'GET admin/partner/orders/{order}/report' => ['lab_report', 'throttle:api'],
+    'POST admin/partner/orders/{order}/report' => ['lab_report', 'throttle:partner_actions'],
+    'POST admin/partner/orders/{order}/report/uploads' => ['lab_report', 'throttle:upload'],
+    'POST admin/partner/orders/{order}/report/uploads/{upload}/pages' => ['lab_report', 'throttle:upload_pages'],
+    'DELETE admin/partner/orders/{order}/report/uploads/{upload}' => ['lab_report', 'throttle:partner_actions'],
+    'POST admin/partner/orders/{order}/report/{item}/withdraw' => ['lab_report', 'throttle:partner_actions'],
 
     'GET api/v1/me/vault-items' => ['read', 'throttle:api', 'person:vault_all'],
     'POST api/v1/me/vault-items' => ['upload', 'throttle:api', 'person:vault_all', 'idempotency'],
@@ -78,6 +88,7 @@ const VAULT_ROUTE_WORDS = [
     'delete' => 'can:vault.items.delete_own',
     'share' => 'can:vault.shares.create',
     'stop' => 'can:vault.shares.revoke',
+    'lab_report' => 'can:services.lab_reports.upload',
     'idempotency' => 'App\Core\Http\Middleware\Idempotency',
 ];
 
@@ -90,6 +101,7 @@ function vaultRouteSignIn(string $route): array
     return match (true) {
         str_starts_with($uri, 'app/') => VAULT_WEB_PATIENT,
         str_starts_with($uri, 'console/') => VAULT_WEB_CONSOLE,
+        str_starts_with($uri, 'admin/') => VAULT_WEB_ADMIN,
         str_starts_with($uri, 'api/v1/doctor/') => [...$app('CheckAbilities', 'app:doctor'), 'consent-current'],
         str_starts_with($uri, 'api/v1/vault/') => [...$app('CheckForAnyAbility', 'app:patient,app:doctor'), 'consent-current'],
         default => [...$app('CheckForAnyAbility', 'app:patient'), 'consent-current'],

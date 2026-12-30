@@ -1024,7 +1024,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 37: AlarmPhones joins (Core provider, plan-WP-15 decision 34).
     // 39: RxCheckAddress (Core provider) and RxNumbers (PrescriptionsServiceProvider) join (plan-WP-17 decision 41).
     // 40: VendorModeIsTheCeiling joins (AIServiceProvider, plan-WP-20 "Settings").
-    expect($checks)->toBe(40)
+    // 42: VisitWindows and ReportsWaitForAlarms join (ServicesServiceProvider, plan-WP-22).
+    expect($checks)->toBe(42)
         ->and($problems)->toBe([]);
 });
 

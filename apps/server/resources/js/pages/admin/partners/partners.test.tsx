@@ -52,7 +52,7 @@ const page: OfficePartnerPage = {
         address: 'Road 5',
         version: 'v1',
     },
-    areas: {
+    places: {
         districts: [
             { id: 'd1', name: 'Dhaka' },
             { id: 'd2', name: 'Khulna' },
@@ -161,7 +161,11 @@ describe('one partner', () => {
         expect(visit.mock.lastCall?.[0]).toBe(AT);
         expect(visit.mock.lastCall?.[1]).toMatchObject({
             method: 'put',
-            data: { areas: ['u1', 'u2'], upazila_id: 'u1', version: 'v1' },
+            data: {
+                areas_served: ['u1', 'u2'],
+                upazila_id: 'u1',
+                version: 'v1',
+            },
         });
     });
 
