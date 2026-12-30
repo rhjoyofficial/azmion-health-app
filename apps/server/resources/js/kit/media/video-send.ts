@@ -359,5 +359,3 @@ function keyAnswer({
           ? 'running'
           : null;
 }
-
-export { newKey };

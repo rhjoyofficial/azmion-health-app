@@ -43,7 +43,9 @@ function wp12a_d_ask_all(string $bookingId): array
     return array_map(fn (TestResponse $answer): int => $answer->status(), [
         'list' => OfficeFixtures::visit('/admin/bookings'), 'page' => OfficeFixtures::visit("/admin/bookings/{$bookingId}"),
         'cancel' => OfficeFixtures::post("/admin/bookings/{$bookingId}/cancel", $cancel), 'called' => OfficeFixtures::post("/admin/bookings/{$bookingId}/called"),
+        'cannot come' => OfficeFixtures::visit("/admin/bookings/{$bookingId}/pass-doctors"),
         'own list' => OfficeFixtures::visit('/console/bookings'), 'own page' => OfficeFixtures::visit("/console/bookings/{$bookingId}"),
+        'own cannot come' => OfficeFixtures::visit("/console/bookings/{$bookingId}/pass-doctors"),
     ]);
 }
 
@@ -67,14 +69,14 @@ it('opens each page to the roles of the plan and to no other', function (string 
     'a patient' => ['PAT', []], 'a family admin' => ['FAD', []], 'a caregiver' => ['CG', []],
     'a doctor' => ['DOC', ['own list']], 'a duty doctor' => ['DUT', ['own list']], 'a duty supervisor' => ['SUP', ['own list']],
     'a health worker' => ['HW', []], 'a partner' => ['PU', []],
-    'operations' => ['OPS', ['list', 'page', 'cancel', 'called']], 'finance' => ['FIN', ['list', 'page']],
+    'operations' => ['OPS', ['list', 'page', 'cancel', 'called', 'cannot come']], 'finance' => ['FIN', ['list', 'page']],
     'a content editor' => ['CE', []], 'the medical lead' => ['ML', []], 'an admin' => ['ADM', []], 'an approver' => ['APR', []],
 ]);
 
 it('opens the own page to the doctor of the booking, and nothing of the office', function (): void {
     OfficeFixtures::signIn(RosterFixtures::login($this->treating), Surface::Console);
 
-    expect(array_keys(array_filter(wp12a_d_ask_all($this->booking->id), fn (int $status): bool => in_array($status, [200, 303], true))))->toBe(['own list', 'own page'])
+    expect(array_keys(array_filter(wp12a_d_ask_all($this->booking->id), fn (int $status): bool => in_array($status, [200, 303], true))))->toBe(['own list', 'own page', 'own cannot come'])
         ->and(OfficeFixtures::reads())->toHaveCount(1);
 });
 

@@ -36,8 +36,26 @@ final class MoveOffers
             return null;
         }
         $rule = MoveRule::now($booking, $booking->moves()->get(), $now, $this->parts->doctorCannotCome($booking));
+
+        return [
+            'url' => $rule->refusal === null ? "/app/people/{$booking->person_id}/bookings/{$booking->id}/move" : null,
+            'movesLeft' => $rule->movesLeft,
+            'until' => $rule->until?->toIso8601ZuluString(),
+            ...$this->calendar($booking, $askedDay, $rule->refusal === null),
+        ];
+    }
+
+    /**
+     * The other free times of the same doctor, field and type, day by day, and the times of one day.
+     *
+     * @param  bool  $isOpen  false: nothing can be chosen, so nothing is read
+     * @return array{day: string, days: list<array{day: string, free: int}>, times: list<array{id: string, startsAt: string, endsAt: string, modes: list<string>}>}
+     */
+    public function calendar(Booking $booking, mixed $askedDay, bool $isOpen = true): array
+    {
+        $now = $this->clock->now();
         $byDay = [];
-        if ($rule->refusal === null) {
+        if ($isOpen) {
             $lastDay = $this->free->lastDayEnds($now);
             for ($day = DhakaTime::dayStart($now); $day->lessThan($lastDay); $day = $day->addDay()) {
                 $byDay[DhakaTime::date($day)] = [];
@@ -49,9 +67,6 @@ final class MoveOffers
         $day = is_string($askedDay) && isset($byDay[$askedDay]) ? $askedDay : array_key_first(array_filter($byDay)) ?? DhakaTime::date($now);
 
         return [
-            'url' => $rule->refusal === null ? "/app/people/{$booking->person_id}/bookings/{$booking->id}/move" : null,
-            'movesLeft' => $rule->movesLeft,
-            'until' => $rule->until?->toIso8601ZuluString(),
             'day' => $day,
             'days' => array_map(fn (string $one): array => ['day' => $one, 'free' => count($byDay[$one])], array_keys($byDay)),
             'times' => array_map(fn (SlotOffer $offer): array => [

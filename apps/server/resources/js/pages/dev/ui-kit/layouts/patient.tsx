@@ -3,10 +3,10 @@
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
-import { PageStateBlock } from '@/kit/layouts/slots';
+import { PageStateBlock } from '@/kit/layouts/page-state';
 import { PatientWebLayout } from '@/kit/layouts/work-area-layouts';
 import { AccountSwitcher } from '@/kit/navigation/account';
-import { ActingForBar } from '@/kit/navigation/bars';
+import { ActingForBar } from '@/kit/navigation/acting-for-bar';
 import { DemoCards, DemoStateLinks, demoState } from '../demo-content';
 import type { DemoProps } from '../demo-content';
 import { patientMenu } from '../demo-menus';

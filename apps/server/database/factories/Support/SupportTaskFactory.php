@@ -33,4 +33,10 @@ final class SupportTaskFactory extends Factory
             'outcome_note_enc' => null,
         ];
     }
+
+    /** Done, with the word about what happened that every end needs. */
+    public function done(string $note = 'Spoke to the patient'): static
+    {
+        return $this->state(['status' => 'done', 'done_at' => CarbonImmutable::now(), 'outcome_note_enc' => $note]);
+    }
 }

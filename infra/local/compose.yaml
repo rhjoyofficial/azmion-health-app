@@ -24,12 +24,16 @@ x-server: &server
 services:
   postgres:
     image: postgres:18.7
+    # As process 1 Postgres took a stray `docker exec` process that ended badly for a crash of its own: eight minutes without a database
+    # (30 Dec). `init` puts a small starter in front that takes such strays.
+    init: true
     # 147 tables + 600 indexes after WP-04: `migrate:fresh` drops them all in one transaction, one lock each.
     # 12 parallel test processes at the default 64 x 100 lock slots ran out ("out of shared memory", 13 Dec).
     # The three log settings: by itself the server adds the whole row to every write that fails ("DETAIL: Failing row contains ..."),
     # a name or a word about health in plain text (plan-WP-12, T11). `terse` leaves DETAIL, HINT, QUERY and CONTEXT out; the two others
     # keep bound values out. The database of the real website needs the same: the health page asks for it (DatabaseLogCheck).
-    command: ["postgres", "-c", "max_locks_per_transaction=256", "-c", "log_error_verbosity=terse",
+    # recovery_init_sync_method: for this PC only. After a crash the disk is written once, not each file of all the test databases.
+    command: ["postgres", "-c", "max_locks_per_transaction=256", "-c", "recovery_init_sync_method=syncfs", "-c", "log_error_verbosity=terse",
       "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0"]
     environment:
       POSTGRES_USER: ${DB_USERNAME:-dorodi}
@@ -237,8 +241,8 @@ services:
       - films_in:/var/films/in
       - films_out:/var/films/out
       - films_signs:/var/films/signs
-    # Only the workers reach the PDF maker, and it reaches nobody else.
-    networks: [default, pdf]
+    # Only the workers reach the PDF maker and the AI service, and those two reach nobody else.
+    networks: [default, pdf, ai]
     healthcheck:
       test: ["CMD", "php", "artisan", "horizon:status"]
       interval: 30s
@@ -331,11 +335,44 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Our own AI service (plan-WP-20 decision 1, services/ai): one task in, one answer out, nothing kept. It has no password to the
+  # database, the store or the call server, and no way out. scripts/check-ai-service.ps1 tries every wall of it.
+  ai:
+    image: dorodi-ai:1
+    build:
+      context: ../../services/ai
+      target: run
+    environment:
+      # One secret for each direction. Without them it does not start and the doctor works by hand; no `:?` here, which would stop
+      # every command of an older .env. scripts/setup-local.ps1 adds them.
+      AI_REQUEST_SECRET: ${AI_REQUEST_SECRET:-}
+      AI_ANSWER_SECRET: ${AI_ANSWER_SECRET:-}
+    # A network without a way out and without our database: only horizon stands in it too.
+    networks: [ai]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # 96 MB of sounds at most wait in memory; the rest is Python. No swap, so no sound ever lies on a disk.
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
+    cpu_shares: 128
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
 networks:
   pdf:
     internal: true
   # The recorder's: no way out, and of ours only the call server and the file store (scripts/check-recorder-reach.ps1).
   calls:
+    internal: true
+  ai:
     internal: true
 
 volumes:

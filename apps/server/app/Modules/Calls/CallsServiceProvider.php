@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls;
 
 use App\Core\Auth\Contracts\ConsultAccessResolver;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
@@ -12,6 +13,11 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Calls\Contracts\ServesConsult;
+use App\Modules\Calls\DataRights\CallSection;
+use App\Modules\Calls\DataRights\OpenCallBlocker;
+use App\Modules\Calls\Events\ConsultCallEnded;
+use App\Modules\Calls\Listeners\SumUpEndedCall;
 use App\Modules\Calls\Support\CallTablePresence;
 use App\Modules\Calls\Support\DoctorOfConsult;
 use App\Modules\Calls\Support\DropStillOpen;
@@ -25,13 +31,14 @@ use App\Modules\Calls\Support\RingStillRings;
 use App\Modules\Calls\Support\RingStillShown;
 use App\Modules\Calls\Support\WayToCall;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /** The Calls module (plan-WP-16): the call server behind one door, its routes, and what it answers for the other modules. */
 final class CallsServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-room.php', 'web-beside.php', 'console-room.php', 'console-beside.php'];
+    private const array WEB = ['web-room.php', 'web-beside.php', 'console-room.php', 'console-beside.php', 'admin.php'];
 
     public function register(): void
     {
@@ -39,6 +46,10 @@ final class CallsServiceProvider extends ServiceProvider
         $this->app->bind(CallPresence::class, CallTablePresence::class);
         $this->app->bind(CallDoor::class, WayToCall::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
+        // The same class, so that "reads the person" and "serves the consult" are one rule.
+        $this->app->bind(ServesConsult::class, DoctorOfConsult::class);
+        $this->app->tag(CallSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(OpenCallBlocker::class, PersonDataRegistry::BLOCKERS);
         // plan-WP-15 decision 13: asked again when the SMS of a ring leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('ring', fn (): StillTrue => $app->make(RingStillRings::class));
@@ -58,6 +69,7 @@ final class CallsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(ConsultCallEnded::class, SumUpEndedCall::class);
         if ($this->app->routesAreCached()) {
             return;
         }

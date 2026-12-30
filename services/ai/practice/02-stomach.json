@@ -1,0 +1,237 @@
+{
+ "id": "02-stomach",
+ "warning": "practice, not medical advice",
+ "title": "Burning in the stomach",
+ "voice": {
+  "lines": [
+   {
+    "speaker": "patient",
+    "start_ms": 800,
+    "end_ms": 4450,
+    "text": "দুই সপ্তাহ ধরে বুক জ্বালাপোড়া করে।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 4850,
+    "end_ms": 7800,
+    "text": "খালি পেটে থাকলে বেশি হয়।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 8200,
+    "end_ms": 11430,
+    "text": "রাতে শুয়ে থাকলে টক পানি আসে।",
+    "confidence_bp": 9100
+   }
+  ],
+  "summary": [
+   {
+    "text": {
+     "bn": "দুই সপ্তাহ ধরে বুক জ্বালাপোড়া",
+     "en": "Burning in the chest for two weeks"
+    },
+    "line": 1
+   },
+   {
+    "text": {
+     "bn": "খালি পেটে বেশি",
+     "en": "Worse on an empty stomach"
+    },
+    "line": 2
+   }
+  ]
+ },
+ "talk": [
+  {
+   "speaker": "doctor",
+   "start_ms": 800,
+   "end_ms": 3400,
+   "text": "বলুন, কী কষ্ট হচ্ছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 5800,
+   "end_ms": 10220,
+   "text": "দুই সপ্তাহ ধরে বুক জ্বালা করে, খালি পেটে বেশি।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 10800,
+   "end_ms": 14590,
+   "text": "কালো পায়খানা বা বমির সাথে রক্ত গেছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 15800,
+   "end_ms": 18120,
+   "text": "না, রক্ত যায়নি।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 20800,
+   "end_ms": 23680,
+   "text": "ব্যথার ওষুধ খান নিয়মিত?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 25800,
+   "end_ms": 30290,
+   "text": "হাঁটুর ব্যথার জন্য মাঝে মাঝে Sample Diceva খাই।",
+   "confidence_bp": 7100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 30800,
+   "end_ms": 34660,
+   "text": "ওটা আপাতত বন্ধ রাখেন, পেটের ক্ষতি করে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 35800,
+   "end_ms": 41270,
+   "text": "Sample Omecor বিশ মিলিগ্রাম, সকালে খালি পেটে একটা, চৌদ্দ দিন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 41670,
+   "end_ms": 44480,
+   "text": "নাস্তার কতক্ষণ আগে খাব?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 46670,
+   "end_ms": 51650,
+   "text": "আধা ঘণ্টা আগে। ভাজাপোড়া আর রাতে দেরিতে খাওয়া কমাবেন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 52050,
+   "end_ms": 55490,
+   "text": "অ্যালার্জি আছে একটা, পেনিসিলিনে।",
+   "confidence_bp": 8200
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 57050,
+   "end_ms": 61400,
+   "text": "আচ্ছা, লিখে রাখলাম। দুই সপ্তাহ পর দেখা করবেন।",
+   "confidence_bp": 9100
+  }
+ ],
+ "drafts": [
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "দুই সপ্তাহ ধরে বুক জ্বালাপোড়া, খালি পেটে বেশি। রক্তপাত নেই।",
+    "en": "Burning in the chest for two weeks, worse on an empty stomach. No bleeding."
+   },
+   "medicine": null,
+   "lines": [
+    2,
+    4
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "মাঝে মাঝে Sample Diceva খান। পেনিসিলিনে অ্যালার্জি।",
+    "en": "Takes Sample Diceva now and then. Allergic to penicillin."
+   },
+   "medicine": null,
+   "lines": [
+    6,
+    11
+   ],
+   "confidence_bp": 7600
+  },
+  {
+   "section": "assessment",
+   "text": {
+    "bn": "গ্যাস্ট্রিকের প্রদাহ হতে পারে।",
+    "en": "Could be gastritis."
+   },
+   "medicine": null,
+   "lines": [],
+   "confidence_bp": 4600
+  },
+  {
+   "section": "plan",
+   "text": {
+    "bn": "ব্যথার ওষুধ আপাতত বন্ধ।",
+    "en": "Pain medicine paused for now."
+   },
+   "medicine": null,
+   "lines": [
+    7
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "Sample Omecor ২০ মি.গ্রা., সকালে খালি পেটে ১টা, ১৪ দিন",
+    "en": "Sample Omecor 20 mg, one in the morning before food, 14 days"
+   },
+   "medicine": {
+    "heard_name": "Sample Omecor",
+    "strength": "20 mg",
+    "dose": "1",
+    "times": "morning, before food",
+    "days": 14
+   },
+   "lines": [
+    8
+   ],
+   "confidence_bp": 9200
+  },
+  {
+   "section": "test",
+   "text": {
+    "bn": "হেলিকোব্যাক্টর পাইলোরি পরীক্ষা",
+    "en": "Test for Helicobacter pylori"
+   },
+   "medicine": null,
+   "lines": [],
+   "confidence_bp": 4100
+  },
+  {
+   "section": "advice",
+   "text": {
+    "bn": "নাস্তার আধা ঘণ্টা আগে ওষুধ খাবেন। ভাজাপোড়া কমাবেন, রাতে দেরি করে খাবেন না।",
+    "en": "Take the medicine half an hour before breakfast. Less fried food, no late dinner."
+   },
+   "medicine": null,
+   "lines": [
+    10
+   ],
+   "confidence_bp": 9000
+  },
+  {
+   "section": "follow_up",
+   "text": {
+    "bn": "দুই সপ্তাহ পর দেখা করবেন।",
+    "en": "Come back in two weeks."
+   },
+   "medicine": null,
+   "lines": [
+    12
+   ],
+   "confidence_bp": 9100
+  }
+ ],
+ "not_heard": [
+  "pregnancy"
+ ]
+}

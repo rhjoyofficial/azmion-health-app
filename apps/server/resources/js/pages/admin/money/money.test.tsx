@@ -415,6 +415,7 @@ describe('a patient who asks', () => {
         renderKit(
             <FinanceRefunds
                 {...refunds}
+                leftShares={{ rows: [], hasMore: false }}
                 request={{ ...request, answerUrl: null }}
             />,
         );

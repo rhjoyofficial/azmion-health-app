@@ -49,6 +49,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     'recording_access_logs.basis_id' => 'polymorphic',
     'scheduled_notifications.ref_id' => 'polymorphic',
     'timeline_entries.ref_id' => 'polymorphic',
+    'support_tasks.source_id' => 'polymorphic (plan-WP-15 decision 23)',
     'user_roles.scope_id' => 'polymorphic',
     'settings.scope_id' => 'polymorphic setting scope',
     'setting_changes.scope_id' => 'polymorphic setting scope',
@@ -59,6 +60,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     'ledger_accounts.owner_id' => 'polymorphic ledger owner',
     'ai_jobs.subject_id' => 'polymorphic (decision 4)',
     'ai_draft_diffs.final_id' => 'polymorphic (decision 4)',
+    'ai_draft_items.source_id' => 'polymorphic: form, voice note or record (plan-WP-20, 020000)',
     'entitlement_usages.source_id' => 'polymorphic, checked by its guard (decision 10)',
     'personal_access_tokens.tokenable_id' => 'framework, polymorphic',
     // Kit cache, framework tables, and device sessions (pruned by retention while the records stay).

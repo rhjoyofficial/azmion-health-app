@@ -9,9 +9,11 @@ import { ImageOff, Info, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
-import type { CmsBlock, CmsSpan } from '@/types/admin-pages';
-import type { SiteBlock, SitePictureCopy } from '@/types/site-pages';
+import type { CmsBlock } from '@/types/admin-pages';
+import type { SiteBlock } from '@/types/site-pages';
 import { safeHref } from './safe-href';
+import { Spans } from './spans';
+import { srcSetOf } from './src-set';
 
 /** A stored block of the admin or a block of the website: a picture differs, the rest is the same. */
 export type ContentBlock = CmsBlock | SiteBlock;
@@ -32,46 +34,6 @@ export type ContentBlocksProps = {
     imageSizes?: string;
     className?: string;
 };
-
-function Span({ span }: { span: CmsSpan }) {
-    let node: ReactNode = span.text;
-    const href = safeHref(span.href);
-
-    if (span.marks?.includes('italic')) {
-        node = <em>{node}</em>;
-    }
-
-    if (span.marks?.includes('bold')) {
-        node = <strong>{node}</strong>;
-    }
-
-    if (href) {
-        node = (
-            <a
-                href={href}
-                className="text-text-link underline underline-offset-4"
-            >
-                {node}
-            </a>
-        );
-    }
-
-    return node;
-}
-
-/** A run of text with its marks, for example the answer of a question. */
-export function Spans({ spans }: { spans: readonly CmsSpan[] }) {
-    return spans.map((span, index) => <Span key={index} span={span} />);
-}
-
-/** The value of `srcset`, or undefined when there are no copies to choose from. */
-export function srcSetOf(
-    copies: readonly SitePictureCopy[],
-): string | undefined {
-    return copies.length === 0
-        ? undefined
-        : copies.map((copy) => `${copy.url} ${copy.width}w`).join(', ');
-}
 
 /** The place of a picture that is not shown: it was taken back, or it is too heavy for low data. */
 function NoPicture({ children }: { children: ReactNode }) {

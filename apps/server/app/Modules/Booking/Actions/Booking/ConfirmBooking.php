@@ -14,6 +14,7 @@ use App\Modules\Booking\Enums\ConfirmAnswer;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Events\BookingConfirmed;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\BookedReferral;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Booking\Support\JoinLine;
@@ -47,6 +48,7 @@ final class ConfirmBooking
         private readonly DoctorOfOwnSide $ownSide,
         private readonly JoinLine $line,
         private readonly MoveConsult $moveConsult,
+        private readonly BookedReferral $referral,
         private readonly BookingNotices $notices,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -132,6 +134,7 @@ final class ConfirmBooking
         $booking->transitionTo(BookingStatus::Confirmed, $paidBy->word, $actor);
         $this->slots->take((string) $booking->slot_id, $booking->id);
         $this->moveConsult->handle($booking->id, 'waiting');
+        $this->referral->confirmed($booking);
         $this->audit->audit('booking.confirmed', $booking, ['status' => $from], ['status' => $booking->status, 'answer' => $answer->value, 'paid_by' => $paidBy->word]);
         $this->notices->patient($booking, BookingNotices::CONFIRMED);
         $this->notices->doctor($booking, BookingNotices::FOR_DOCTOR_NEW);

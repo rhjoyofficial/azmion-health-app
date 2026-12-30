@@ -375,6 +375,8 @@ describe('015010: planned notices', function (): void {
 
 describe('there and back', function (): void {
     it('goes down, up and down again and leaves the same schema each time', function (): void {
+        // 015020 lays an index of its own on the messages and takes it away again (Wp15bSchemaTest).
+        DB::statement('DROP INDEX message_logs_must_arrive_about_index');
         // 017020 adds two circles to the list and takes them away again (PrescriptionPatientSideSchemaTest).
         DB::unprepared(<<<'SQL'
             ALTER TABLE message_logs

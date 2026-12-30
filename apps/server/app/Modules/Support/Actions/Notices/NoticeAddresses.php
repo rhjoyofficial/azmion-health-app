@@ -22,6 +22,8 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // plan-WP-12 decision 43: a doctor asks the patient to see another doctor.
+        'referral' => ['app' => '/app/people/{person}/referrals/{id}'],
         // The page where the doctor writes, signs and ends (WP-17).
         'consult_prescription' => ['console' => '/console/consults/{id}/prescription'],
         // The patient's page; for the doctor the one paper that doctor signed; for the medical lead the page that asks for a reason first.
@@ -62,11 +64,27 @@ final class NoticeAddresses
         'payment' => ['admin' => '/admin/money/payments/{id}'],
         'refund_request' => ['admin' => '/admin/money/refunds?request={id}'],
         // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
-        'money_difference' => ['admin' => '/admin/money'],
+        'money_difference' => ['admin' => '/admin/money/differences'],
+        'support_thread' => [
+            'app' => '/app/support',
+            'console' => '/console/support',
+            'admin' => '/admin/support/threads/{id}',
+        ],
+        'complaint' => ['app' => '/app/complaints/{id}', 'console' => '/console/complaints/{id}'],
+        // For whoever handles it; a supervisor has the login of a doctor.
+        'complaint_case' => ['admin' => '/admin/complaints/{id}', 'console' => '/console/shift-complaints/{id}'],
+        'complaint_question' => ['console' => '/console/questions/{id}'],
+        'contact_message' => ['admin' => '/admin/support/contact/{id}'],
+        'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
         // One page for all three: the wallet shows the dues of its owner too, also of somebody they may not see any more.
         'patient_due' => ['app' => '/app/wallet'],
         'wallet_adjustment' => ['app' => '/app/wallet'],
         'wallet_payout' => ['app' => '/app/wallet', 'admin' => '/admin/money/wallet-payouts'],
+        // To the doctor whose money it is; the page shows the own earnings only.
+        'doctor_earnings' => ['console' => '/console/earnings'],
+        'withdrawal_request' => ['admin' => '/admin/money/withdrawals'],
+        // The money of the AI for today is spent (WP-20).
+        'ai_vendor' => ['admin' => '/admin/ai'],
     ];
 
     public static function knows(string $type): bool

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Booking\Actions\Booking\BookConsult;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Booking\MoveBooking;
@@ -83,6 +84,26 @@ describe('booking', function (): void {
 
         expect(w12b_ownBook($this->user, $this->person->id))->toBe(['own_doctor', __('booking_errors.own_doctor_other')]);
     })->with(['the bookings' => [['bookings']], 'only the vault' => [['prescriptions']]]);
+
+    it('refuses the doctor whose link to the patient opens nothing: closeness counts, not access', function (): void {
+        $carer = BookingFixtures::caregiver($this->person, []);
+        w12b_isAlso($this->doctor, $carer);
+
+        expect(app(PersonAccess::class)->anyBasis($carer, $this->person->id))->toBeNull()
+            ->and(w12b_ownBook($this->user, $this->person->id))->toBe(['own_doctor', __('booking_errors.own_doctor_other')]);
+    });
+
+    it('lets the patient book when such a link is only an invitation, has ended or was taken back', function (Closure $link): void {
+        $carer = BookingFixtures::caregiver($this->person, []);
+        CaregiverLink::query()->where('caregiver_user_id', $carer->id)->update($link());
+        w12b_isAlso($this->doctor, $carer);
+
+        expect(w12b_ownBook($this->user, $this->person->id))->toBe(['pending_payment', null]);
+    })->with([
+        'an invitation' => [fn (): array => ['status' => 'invited', 'accepted_at' => null]],
+        'its last day is over' => [fn (): array => ['created_at' => now()->subDays(2), 'accepted_at' => now()->subDays(2), 'valid_until' => now()->subDay()]],
+        'taken back' => [fn (): array => ['status' => 'revoked', 'revoked_at' => now()]],
+    ]);
 
     it('refuses a caregiver of the doctor in the same neutral words', function (): void {
         $carer = BookingFixtures::caregiver($this->person, ['bookings']);

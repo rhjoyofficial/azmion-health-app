@@ -2,7 +2,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { LiteLayout } from '@/kit/layouts/lite-layout';
-import { PageStateBlock } from '@/kit/layouts/slots';
+import { PageStateBlock } from '@/kit/layouts/page-state';
 import { StatusChip } from '@/kit/navigation/top-bars';
 import { DemoCards, DemoStateLinks, demoState } from '../demo-content';
 import type { DemoProps } from '../demo-content';

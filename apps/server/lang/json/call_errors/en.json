@@ -8,6 +8,7 @@
     "call_errors.other_device": "You are in this call on another device. If you join here, the other device leaves the call.",
     "call_errors.room_full": "The call is full. Try again when somebody has left.",
     "call_errors.call_over": "This call is over.",
+    "call_errors.cannot_take_place": "This consult cannot take place. Everything that was paid for it goes back in full.",
     "call_errors.call_paused": "The call is paused. When the doctor calls again, you join from here.",
     "call_errors.only_doctor": "Only the doctor of this consult can do this.",
     "call_errors.consent_due": "The patient has not given consent to this consult yet. You can start once it is there.",

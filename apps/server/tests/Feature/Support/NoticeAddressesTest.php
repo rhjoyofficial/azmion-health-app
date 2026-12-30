@@ -42,7 +42,10 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['admin', 'prescription', '/admin/prescriptions/'.NOTICE_THING],
     // plan-WP-16: the code of an invitation is typed on one page for everybody; the notice names no call.
     ['app', 'call_invite', '/app/calls/code'],
+    ['admin', 'consult', '/admin/consults/waiting?consult='.NOTICE_THING],
     ['console', 'call_invite', null],
+    ['app', 'referral', '/app/people/'.NOTICE_PERSON.'/referrals/'.NOTICE_THING],
+    ['console', 'referral', null],
     ['app', 'family_member', '/app/family'],
     ['app', 'caregiver_link', '/app/caregivers'],
     ['app', 'vault_shares', '/app/people/'.NOTICE_THING.'/vault/shares'],
@@ -64,8 +67,7 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['app', 'payment', null],
     ['admin', 'refund_request', '/admin/money/refunds?request='.NOTICE_THING],
     ['app', 'refund_request', null],
-    // What the night found: the list of the differences comes with WP-13b, the first page of finance counts them.
-    ['admin', 'money_difference', '/admin/money'],
+    ['admin', 'money_difference', '/admin/money/differences'],
     ['app', 'money_difference', null],
     ['app', 'patient_due', '/app/wallet'],
     ['app', 'wallet_adjustment', '/app/wallet'],

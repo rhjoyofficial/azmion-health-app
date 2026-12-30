@@ -35,14 +35,17 @@ final class PassStandIn implements PassDeals
         return $deals;
     }
 
-    /** The doctor hands the booking on. A dearer doctor waits for the patient, 30 minutes long. */
-    public static function pass(Booking $booking, int $newTaka, ?string $newDoctorId = null): string
+    /**
+     * The doctor hands the booking on. A dearer doctor waits for the patient, 30 minutes long. Whoever ends the booking itself needs the
+     * time that is held for the offer (WP-19 OpenOffer); the money alone does not look at it.
+     */
+    public static function pass(Booking $booking, int $newTaka, ?string $newDoctorId = null, ?string $heldSlotId = null): string
     {
         $now = app(Clock::class)->now();
         $fee = (int) DB::table('bookings')->where('id', $booking->id)->value('fee_taka');
 
         return (string) BookingIntervention::factory()->pass($fee, $newTaka)->create([
-            'booking_id' => $booking->id, 'new_doctor_id' => $newDoctorId ?? CalendarFixtures::doctor(),
+            'booking_id' => $booking->id, 'new_doctor_id' => $newDoctorId ?? CalendarFixtures::doctor(), 'new_slot_id' => $heldSlotId,
             'decision_due_at' => $newTaka > $fee ? $now->addMinutes(30) : null,
         ])->getKey();
     }

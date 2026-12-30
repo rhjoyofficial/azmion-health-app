@@ -23,6 +23,10 @@ import { siteProps } from './site-props';
  * the lists of the other areas (work-areas.ts), 175,212 and 204,919. A page that goes over names what a visitor needs it for.
  */
 const START_CEILING = 206_000;
+/** With a search field or a small form, and without the calendar and the choices of the filter of the doctors. */
+const FORM_START_CEILING = 190_000;
+/** The one page of the website with a calendar. */
+const WITH_CALENDAR = ['website/doctors'];
 /** The first page of most visitors has no form and stays lighter. */
 const HOME_START_CEILING = 176_000;
 const START_FILES = 13;
@@ -141,7 +145,11 @@ it('starts little script on every page of the website, and nothing of a work are
         expect
             .soft(start.gzip, name)
             .toBeLessThanOrEqual(
-                name === 'website/home' ? HOME_START_CEILING : START_CEILING,
+                name === 'website/home'
+                    ? HOME_START_CEILING
+                    : WITH_CALENDAR.includes(name)
+                      ? START_CEILING
+                      : FORM_START_CEILING,
             );
         expect.soft(start.files, name).toBeLessThanOrEqual(START_FILES);
     }

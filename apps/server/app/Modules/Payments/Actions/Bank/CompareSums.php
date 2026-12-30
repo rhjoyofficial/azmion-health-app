@@ -51,7 +51,7 @@ final class CompareSums
             }
         });
         foreach ([SumLists::DUES => $this->lists->dues(...), SumLists::WALLET_HELD => $this->lists->walletHeld(...), SumLists::SHARES => $this->lists->shares(...),
-            SumLists::OWED_BACK => $this->lists->owedBack(...)] as $code => $list) {
+            SumLists::IN_PAYOUT => $this->lists->inPayout(...), SumLists::OWED_BACK => $this->lists->owedBack(...)] as $code => $list) {
             $isWhole = $this->check(function () use ($code, $list, &$wrong): void {
                 foreach ($list() as $one) {
                     $id = $one['account_id'] ?? $this->accountOf($code, (string) $one['owner_id']);
@@ -95,7 +95,7 @@ final class CompareSums
     {
         return $this->accounts->forOwner($code, match ($code) {
             SumLists::DUES, SumLists::WALLET_HELD => 'user',
-            SumLists::SHARES => 'doctor',
+            SumLists::SHARES, SumLists::IN_PAYOUT => 'doctor',
             default => throw new LogicException("{$code} has no owners"),
         }, $ownerId);
     }

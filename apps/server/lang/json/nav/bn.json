@@ -49,6 +49,7 @@
     "nav.footer.label": "আরও লিংক",
     "nav.footer.tagline": "বাংলাদেশের পরিবারের জন্য টেলিমেডিসিন। Azmion-এর একটি সেবা।",
     "nav.footer.emergency": "জরুরি? 999 নম্বরে কল করুন",
+    "nav.footer.support": "সাপোর্ট: {phone}",
     "nav.footer.copyright": "© {year} Azmion।",
     "nav.footer.photos": "ছবি: Unsplash / Pexels; ছবির মানুষেরা মডেল, ব্যবহারকারী নন।",
     "nav.footer.col.service": "সেবা",
@@ -61,6 +62,7 @@
     "nav.footer.careers": "চাকরি",
     "nav.footer.help_centre": "সহায়তা কেন্দ্র",
     "nav.footer.contact": "যোগাযোগ",
+    "nav.footer.hospitals": "জরুরি সাহায্য ও হাসপাতাল",
     "nav.footer.verify_rx": "প্রেসক্রিপশন যাচাই",
     "nav.footer.legal": "আইনি তথ্য",
     "nav.footer.consent": "সম্মতিপত্র",
@@ -75,7 +77,6 @@
     "nav.console.reports": "রোগীদের রিপোর্ট",
     "nav.console.inbox": "ইনবক্স",
     "nav.console.videos": "আমার ভিডিও",
-    "nav.console.earnings": "আয়",
     "nav.console.settings": "সেটিংস",
     "nav.patient.home": "হোম",
     "nav.patient.now": "এখনই ডাক্তার",
@@ -133,5 +134,10 @@
     "nav.sidebar.drawer_description": "এই পাতার প্রধান মেনু।",
     "nav.console.application": "আমার আবেদন",
     "nav.console.shifts": "আমার শিফট",
-    "nav.console.credentials": "আমার সনদ"
+    "nav.console.earnings": "আমার আয়",
+    "nav.console.credentials": "আমার সনদ",
+    "nav.support": "সাপোর্ট",
+    "nav.complaints": "অভিযোগ",
+    "nav.console.questions": "আপনার কাছে প্রশ্ন",
+    "nav.console.shift_complaints": "আমার শিফটের অভিযোগ"
 }

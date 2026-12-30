@@ -1,4 +1,4 @@
-// The pages of the office (AD-15) and of the doctor in the real browser (plan-WP-12, group D): nothing
+// The pages of the office (AD-15) in the real browser (plan-WP-12, group D): nothing
 // wider than a phone of 360 with text of 130 %, axe with the contrast rule on, targets of 44 px, and a
 // picture of each to look at.
 import type { ReactElement } from 'react';
@@ -8,14 +8,6 @@ import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
-import ConsoleBookings from '@/pages/console/bookings/index';
-import {
-    baby,
-    doctorDay,
-    onePatient,
-    visit,
-} from '@/pages/console/bookings/samples';
-import ConsoleBooking from '@/pages/console/bookings/show';
 import OfficeBookings from './index';
 import { called, masked, missed, officeList, onePage, toCall } from './samples';
 import OfficeBooking from './show';
@@ -44,14 +36,6 @@ const pages: Record<string, { url: string; node: ReactElement }> = {
     'AD-15-no-show': {
         url: '/admin/bookings/b-2',
         node: <OfficeBooking {...missed} />,
-    },
-    'DC-bookings-day': {
-        url: '/console/bookings?day=2027-01-17',
-        node: <ConsoleBookings {...doctorDay([visit, baby])} />,
-    },
-    'DC-bookings-one': {
-        url: '/console/bookings/b-1',
-        node: <ConsoleBooking {...onePatient} />,
     },
 };
 

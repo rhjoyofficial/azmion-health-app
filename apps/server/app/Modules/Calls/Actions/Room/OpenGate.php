@@ -19,6 +19,7 @@ use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
 use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Calls\Support\OwnDoctor;
 use App\Modules\Calls\Support\PracticeLock;
 use App\Modules\Calls\Support\RightsNow;
 use App\Modules\Calls\Support\Sides;
@@ -38,6 +39,7 @@ final class OpenGate
         private readonly PracticeLock $door,
         private readonly CallBooking $bookings,
         private readonly ConsentHolds $consent,
+        private readonly OwnDoctor $ownDoctor,
         private readonly ConsultRows $rows,
         private readonly CallStates $states,
         private readonly Sides $sides,
@@ -60,12 +62,19 @@ final class OpenGate
         if (! $this->couldOpen($consultId) || ! $this->door->isOpen()) {
             return false;
         }
-        $opened = DB::transaction(function () use ($consultId, $reason): ?array {
+        // An array: it opened. False: a doctor who acts for the patient. Null: not yet.
+        $opened = DB::transaction(function () use ($consultId, $reason): array|false|null {
             $consult = $this->rows->lockWithBooking($consultId);
             $session = $this->rows->openSession($consultId);
             if ($session === null || $session->started_at === null || $session->gate_opened_at !== null
-                || ! in_array($consult->status, ConsultStatus::OPEN, true)
-                || ! $this->consent->holds($consult->booking_id, $consult->consent_record_id) || $this->consent->passIsOffered($consult->booking_id)) {
+                || ! in_array($consult->status, ConsultStatus::OPEN, true)) {
+                return null;
+            }
+            // The care of the patient may have been given to their doctor since "Start". Nobody is waited for then.
+            if ($this->ownDoctor->callsOff($consult)) {
+                return false;
+            }
+            if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id) || $this->consent->passIsOffered($consult->booking_id)) {
                 return null;
             }
             $there = $this->rows->participants($session->id)->where('connected', true);
@@ -87,7 +96,10 @@ final class OpenGate
 
             return [$session, $consult, $there];
         }, 3);
-        if ($opened === null) {
+        if ($opened === false) {
+            $this->ownDoctor->close($consultId);
+        }
+        if (! is_array($opened)) {
             return false;
         }
         $this->letHear(...$opened);

@@ -80,6 +80,12 @@ final class ObjectPath
         ));
     }
 
+    /** bank-files/{yyyy}/{mm}/{fileId}: a file of the payment company with the payments of many people, locked with our own key like the papers. */
+    public static function bankFile(): self
+    {
+        return new self(Bucket::ClinicalDocs, 'bank-files/{yyyy}/{mm}/{fileId}');
+    }
+
     /** exports/{exportJobId}/{fileId} */
     public static function export(string $exportJobId): self
     {

@@ -24,6 +24,9 @@ use Illuminate\Support\Str;
 
 const WP13B_MIGRATION = '2026_12_24_013020_create_wallet_payouts_and_holds';
 
+/** 13c stands on top: a row of the bank's file may be about a wallet payout. */
+const WP13B_ON_TOP = '2026_12_24_013025_guard_payouts_and_extend_bank_files';
+
 /** A payment by card of 500 taka, of which $given were given back into the wallet of its payer. */
 function wp13b_card(int $given = 200, array $user = [], string $gateway = 'sslcommerz'): Payment
 {
@@ -409,6 +412,7 @@ describe('the way back', function (): void {
         $indexes = fn (): string => (string) DB::table('pg_indexes')->where('indexname', 'money_differences_one_open_unique')->value('indexdef');
         $now = $indexes();
 
+        (require database_path('migrations/'.WP13B_ON_TOP.'.php'))->down();
         $migration->down();
         expect([Schema::hasTable('wallet_payouts'), Schema::hasTable('wallet_adjustments'), Schema::hasTable('payout_holds'), Schema::hasColumn('payout_items', 'account_enc'),
             Schema::hasColumn('money_differences', 'wallet_payout_id')])->toBe([false, false, false, false, false])

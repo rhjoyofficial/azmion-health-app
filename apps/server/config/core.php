@@ -66,8 +66,9 @@ return [
     // wp11-wp18-3: the website, the videos and the papers joined, one value for all of them.
     // wp11-wp12a-wp23-wp18-1: the bookings beside them (plan-WP-12): the consent of a consult, the notices about bookings, the general form.
     // wp11-wp12a-wp23-wp18-1: the videos of the sample doctors in every state (plan-WP-23).
+    // wp11-wp12a-wp13a-wp15b-wp23-wp18-1: something for every desk of support (plan-WP-15): conversations, a call to make, complaints, messages.
     'sample' => [
-        'seed_version' => 'wp11-wp12a-wp13a-wp23-wp18-1',
+        'seed_version' => 'wp11-wp12a-wp13a-wp15b-wp23-wp18-1',
         // The sample login PIN (plan-WP-05 decision 24, plan-WP-07 decision 41 and R27: no password any more): only from
         // the environment, never in git. scripts/setup-local.ps1 draws one the PIN rules accept into apps/server/.env;
         // phpunit.xml carries a throwaway test value. The seed refuses a missing or too-easy PIN and stores it only as
@@ -136,6 +137,18 @@ return [
         'connect_seconds' => 2,
         // Longer than the container works on one page (--api-timeout), shorter than the job that waits for it.
         'total_seconds' => 20,
+    ],
+
+    // The container `ai` (services/ai; plan-WP-20 decisions 1 to 3): it knows nothing and reaches nobody.
+    'ai' => [
+        'url' => env('AI_SERVICE_URL', 'http://ai:8000'),
+        // One secret for each direction, 32 characters or more (scripts/setup-local.ps1 makes them).
+        'request_secret' => env('AI_REQUEST_SECRET'),
+        'answer_secret' => env('AI_ANSWER_SECRET'),
+        'connect_seconds' => 2,
+        // Longer than the service holds a task back before it says "still running" (10), shorter than the job that waits for it.
+        'total_seconds' => 15,
+        'delete_seconds' => 5,
     ],
 
     // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).

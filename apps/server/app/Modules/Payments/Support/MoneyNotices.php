@@ -9,6 +9,7 @@ use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\TemplateNotFound;
 use App\Models\User;
+use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Models\Checkout;
 use Illuminate\Support\Facades\DB;
 
@@ -72,7 +73,26 @@ final class MoneyNotices
 
     public const string FOR_FINANCE_REFUND_STUCK = 'money.finance_refund_stuck';
 
-    public function __construct(private readonly Notifier $notifier) {}
+    /** To a doctor: once a day, however many shares became ready. */
+    public const string EARNINGS_READY = 'doctor.earnings_ready';
+
+    public const string WITHDRAWAL_APPROVED = 'doctor.withdrawal_approved';
+
+    public const string WITHDRAWAL_REFUSED = 'doctor.withdrawal_refused';
+
+    public const string WITHDRAWAL_PAID = 'doctor.withdrawal_paid';
+
+    /** The bank did not pay it, or sent it back: the money is ready again. */
+    public const string WITHDRAWAL_FAILED = 'doctor.withdrawal_failed';
+
+    /** To a doctor who has left: that login opens no page any more, so these also go by SMS (NoticeRules). */
+    public const string LAST_PAYOUT_AGREED = 'doctor.last_payout_agreed';
+
+    public const string LAST_PAYOUT_PAID = 'doctor.last_payout_paid';
+
+    public const string LAST_PAYOUT_FAILED = 'doctor.last_payout_failed';
+
+    public function __construct(private readonly Notifier $notifier, private readonly DoctorPayees $doctors) {}
 
     /**
      * To the login that paid this basket.
@@ -82,6 +102,17 @@ final class MoneyNotices
     public function payer(string $checkoutId, string $key, string $event): void
     {
         $this->send(Checkout::query()->whereKey($checkoutId)->pluck('payer_user_id')->all(), $key, new NotificationLink('checkout', $checkoutId), $event, new MessageAbout('checkout', $checkoutId));
+    }
+
+    /** To the login of a doctor. No sum and no consult: their page of earnings shows it behind the login. */
+    public function doctor(string $doctorId, string $key, string $event): void
+    {
+        $doctor = $this->doctors->of([$doctorId])[$doctorId] ?? null;
+        if ($doctor !== null) {
+            $key = $doctor->hasLeft ? self::afterLeaving($key) : $key;
+            // "Your earnings are ready" helps nobody who cannot ask for them.
+            $key === null || $this->send([$doctor->userId], $key, new NotificationLink('doctor_earnings', $doctorId), $event);
+        }
     }
 
     /**
@@ -122,5 +153,16 @@ final class MoneyNotices
                 }
             });
         }
+    }
+
+    /** The words for a doctor who has left; null: such a doctor does not hear of it. */
+    private static function afterLeaving(string $key): ?string
+    {
+        return match ($key) {
+            self::WITHDRAWAL_APPROVED => self::LAST_PAYOUT_AGREED,
+            self::WITHDRAWAL_PAID => self::LAST_PAYOUT_PAID,
+            self::WITHDRAWAL_REFUSED, self::WITHDRAWAL_FAILED => self::LAST_PAYOUT_FAILED,
+            default => null,
+        };
     }
 }

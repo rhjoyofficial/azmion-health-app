@@ -28,9 +28,18 @@ final class FhirShape
 
     private const array ORDER_STATUSES = ['active', 'on-hold', 'cancelled', 'completed', 'entered-in-error', 'stopped', 'draft', 'unknown'];
 
+    private const array CONSULT_STATUSES = ['planned', 'arrived', 'triaged', 'in-progress', 'onleave', 'finished', 'cancelled', 'entered-in-error', 'unknown'];
+
+    private const array MESSAGE_STATUSES = ['preparation', 'in-progress', 'not-done', 'on-hold', 'stopped', 'completed', 'entered-in-error', 'unknown'];
+
+    private const array REQUEST_STATUSES = ['draft', 'active', 'on-hold', 'revoked', 'completed', 'entered-in-error', 'unknown'];
+
+    private const array REQUEST_INTENTS = ['proposal', 'plan', 'directive', 'order', 'original-order', 'reflex-order', 'filler-order', 'instance-order', 'option'];
+
     /** The field of each type that must point at the Patient of the file. */
     private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient',
-        'DocumentReference' => 'subject', 'Observation' => 'subject', 'MedicationRequest' => 'subject'];
+        'DocumentReference' => 'subject', 'Observation' => 'subject', 'MedicationRequest' => 'subject',
+        'Encounter' => 'subject', 'Communication' => 'subject', 'ServiceRequest' => 'subject'];
 
     /**
      * @param  array<array-key, mixed>  $bundle
@@ -191,6 +200,39 @@ final class FhirShape
                     if (! is_array($item) || ! is_string($item['linkId'] ?? null) || $item['linkId'] === '') {
                         $wrong[] = 'item.linkId';
                     }
+                }
+                break;
+            case 'Encounter':
+                if (! in_array($resource['status'] ?? null, self::CONSULT_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                // R4: how it was held, one coding and not a concept.
+                if (! is_string(data_get($resource, 'class.code')) || data_get($resource, 'class.code') === '') {
+                    $wrong[] = 'class';
+                }
+                $period = $resource['period'] ?? [];
+                if (! is_array($period) || array_filter($period, fn (mixed $at): bool => ! self::isMoment($at)) !== []) {
+                    $wrong[] = 'period';
+                }
+                break;
+            case 'Communication':
+                if (! in_array($resource['status'] ?? null, self::MESSAGE_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (! self::isMoment($resource['sent'] ?? null)) {
+                    $wrong[] = 'sent';
+                }
+                // A paper has no words here: it stands in the part of the health record.
+                if (array_key_exists('payload', $resource) && ! is_string(data_get($resource, 'payload.0.contentString'))) {
+                    $wrong[] = 'payload';
+                }
+                break;
+            case 'ServiceRequest':
+                if (! in_array($resource['status'] ?? null, self::REQUEST_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (! in_array($resource['intent'] ?? null, self::REQUEST_INTENTS, true)) {
+                    $wrong[] = 'intent';
                 }
                 break;
             default:

@@ -141,6 +141,23 @@ it('knows for words without a person beside them which columns find the person, 
     expect($problems)->toBe([]);
 });
 
+it('calls typed by hand only words of a public page in a table that names nobody, so the row says of no person that it is theirs', function (): void {
+    $map = app(PersonDataMap::class);
+    $typed = PersonDataMap::TYPED_BY_HAND;
+    $tables = array_values(array_unique(array_map(fn (string $column): string => explode('.', $column, 2)[0], $typed)));
+    $keys = array_column(DB::select("SELECT k.conrelid::regclass::text || '.' || a.attname AS col FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+        WHERE k.contype = 'f' AND k.confrelid IN ('persons'::regclass, 'users'::regclass) AND k.conrelid::regclass::text = ANY (?::text[])", ['{'.implode(',', $tables).'}']), 'col');
+
+    expect($tables)->toBe(['contact_messages'])
+        ->and(array_values(array_filter(array_keys($map->rows()), fn (string $column): bool => str_starts_with($column, 'contact_messages.'))))->toEqualCanonicalizing($typed)
+        // The keys there are only say who of ours worked on it.
+        ->and(array_values(array_diff($keys, $map->actorReferences())))->toBe([])
+        ->and(DB::scalar("SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND udt_name = 'uuid' AND table_name || '.' || column_name = ANY (?::text[])", ['{'.implode(',', $typed).'}']))->toBe(0);
+    foreach ($typed as $column) {
+        expect($map->row($column)['export'] ?? '')->toStartWith('none: typed by hand on a public page');
+    }
+});
+
 it('hands every M01 and M02 row and the Core logs to WP-08, and writes every WP-08 row as subject person', function (): void {
     $wrong = [];
     foreach (app(PersonDataMap::class)->rows() as $column => $row) {

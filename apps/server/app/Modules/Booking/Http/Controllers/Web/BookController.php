@@ -15,16 +15,19 @@ use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Booking\Actions\Referrals\BookReferral;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Http\Requests\FindDoctors;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Http\Support\BookingWay;
 use App\Modules\Booking\Http\Support\ChosenPerson;
 use App\Modules\Booking\Http\Support\DangerQuestions;
+use App\Modules\Booking\Http\Support\ReferralPages;
 use App\Modules\Booking\Http\Support\TimesOnOffer;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\DangerGate;
 use App\Modules\Booking\Support\DoctorOfOwnSide;
+use App\Modules\Booking\Support\ReferralAccess;
 use App\Modules\Booking\Support\UpcomingBookings;
 use App\Modules\Doctors\Support\FreeSlots;
 use App\Modules\Foundation\Http\AuthPages;
@@ -115,7 +118,7 @@ final class BookController
 
     public function times(
         Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, BookingWay $way, PublicDoctorDirectory $directory, TimesOnOffer $offer, FreeSlots $slots, ConsentStatus $consents,
-        UpcomingBookings $upcoming, SettingsService $settings, DoctorOfOwnSide $ownSide, Clock $clock, string $person, string $doctor,
+        UpcomingBookings $upcoming, SettingsService $settings, DoctorOfOwnSide $ownSide, BookReferral $referrals, ReferralPages $referralPages, Clock $clock, string $person, string $doctor,
     ): Response {
         $user = AccountPages::user($request);
         $personId = BindPerson::person($request)->id;
@@ -131,6 +134,8 @@ final class BookController
         $check = $gate->clearCheck($personId, $user->id);
         $mayBook = $ownDoctor === null && $payments->isOpen() && $way->area($personId) === 'covered' && $consents->isCurrentFor($personId)
             && ! $gate->isDue($personId, $user->id);
+        // The browser never names a kind: whoever agreed to a referral to this doctor books it here, at the same price.
+        $referral = $mayBook && ReferralAccess::mayAnswer($basis) ? $referrals->waitingFor($personId, $card->id) : null;
         // Too many unpaid bookings are counted for the login, so the one to pay may be of another person of the family.
         $unpaid = $upcoming->personOfUnpaid($user->id);
 
@@ -142,7 +147,12 @@ final class BookController
             'times' => $byDay[$day] ?? [],
             'holdMinutes' => $settings->int('booking.hold_minutes'),
             'ownDoctor' => $ownDoctor,
-            'bookUrl' => $mayBook ? "/app/people/{$personId}/bookings" : null,
+            'referral' => $referralPages->note($referral),
+            'bookUrl' => match (true) {
+                ! $mayBook => null,
+                $referral !== null => ReferralPages::bookUrl($personId, $referral),
+                default => "/app/people/{$personId}/bookings",
+            },
             'dangerCheckId' => $check?->id,
             'bookingsUrl' => '/app/people/'.($unpaid !== null && $access->isSide($user, $unpaid) ? $unpaid : $personId).'/bookings',
             'startUrl' => BookingWay::start($personId, $card->id),

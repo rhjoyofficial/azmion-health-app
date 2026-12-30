@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property string $id
  * @property string $consult_id
- * @property string $invited_user_id
+ * @property string|null $invited_user_id
  * @property string $invited_by
  * @property string $code_hash
  * @property string|null $phone_hash

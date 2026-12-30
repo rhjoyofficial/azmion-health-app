@@ -18,6 +18,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Support\BookingNotices;
+use App\Modules\Booking\Support\DoctorsMove;
 use App\Modules\Booking\Support\LineEnd;
 use App\Modules\Booking\Support\PatientLine;
 use App\Modules\Booking\Support\RuleSnapshot;
@@ -93,12 +94,13 @@ final class CheckNoShows
             if ($party === null) {
                 return false;
             }
-            $owed = $booking->fee_taka === 0 ? null : $party->owed(RuleSnapshot::of($booking));
+            $isDoctorsTime = $party === NoShowParty::Patient && $this->settings->bool('noshow.free_after_doctor_move') && DoctorsMove::isUnanswered($booking->moves()->get());
+            $owed = $booking->fee_taka === 0 ? null : $party->owed(RuleSnapshot::of($booking), $isDoctorsTime);
             $after = $owed === null ? [] : ['refund_bp' => $owed->bp, 'refund_reason' => $owed->reason->value, 'refund_decided_at' => $this->clock->now()];
             $booking->forceFill($after)->transitionTo($party->status(), self::reason($party));
             $this->slots->free($slotId);
             $this->moveConsult->handle($booking->id, 'cancelled');
-            $this->record($booking, $party);
+            $this->record($booking, $party, $isDoctorsTime);
             $this->audit->audit('booking.ended', $booking, ['status' => BookingStatus::Confirmed->value], ['status' => $booking->status, ...$after]);
             $this->notices->patient($booking, $party->notice());
             // The refund starts with it.
@@ -173,11 +175,11 @@ final class CheckNoShows
         return $from === null ? null : NoShowParty::absent($this->presence->of($booking->id), RuleSnapshot::of($booking), $from, $this->clock->now());
     }
 
-    private function record(Booking $booking, NoShowParty $party): void
+    private function record(Booking $booking, NoShowParty $party, bool $isDoctorsTime = false): void
     {
         NoShowRecord::query()->create([
             'booking_id' => $booking->id, 'party' => $party->value, 'detected_at' => $this->clock->now(),
-            'rule_snapshot' => $party->rulesUsed(RuleSnapshot::of($booking)), 'fee_taka' => $booking->fee_taka,
+            'rule_snapshot' => $party->rulesUsed(RuleSnapshot::of($booking), $isDoctorsTime), 'fee_taka' => $booking->fee_taka,
         ]);
     }
 

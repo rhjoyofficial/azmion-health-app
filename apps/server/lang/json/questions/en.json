@@ -1,0 +1,21 @@
+{
+    "questions.title": "Questions to you",
+    "questions.description": "Our team asks you something about your work. You answer once.",
+    "questions.list": "Questions",
+    "questions.empty.title": "No questions",
+    "questions.empty.message": "Nobody has asked you anything.",
+    "questions.column.asked": "Asked on",
+    "questions.column.until": "Answer by",
+    "questions.column.state": "State",
+    "questions.open": "Waits for you",
+    "questions.late": "The date is over",
+    "questions.answered": "Answered",
+    "questions.one": "Question",
+    "questions.back": "All questions",
+    "questions.visit": "It is about your visit of {time}.",
+    "questions.until": "Please answer by {date}.",
+    "questions.your_answer": "Your answer",
+    "questions.answer_hint": "You cannot change it afterwards. Name no patient.",
+    "questions.send": "Send the answer",
+    "questions.toast.answered": "Your answer was sent."
+}

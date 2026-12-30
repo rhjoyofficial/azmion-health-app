@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $release_at
  * @property CarbonImmutable|null $released_at
  * @property CarbonImmutable|null $ended_at
+ * @property CarbonImmutable|null $needs_decision_at the doctor did not come and the refund left something: two people say who gets it
  * @property string|null $posted_entry_id
  * @property string|null $released_entry_id
  * @property CarbonImmutable $created_at
@@ -54,6 +55,7 @@ final class DoctorEarning extends Model
             'release_at' => 'immutable_datetime',
             'released_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
+            'needs_decision_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

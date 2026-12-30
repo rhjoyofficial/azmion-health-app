@@ -144,6 +144,8 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     // MayDestroy: every path of the vault that destroys something (plan-WP-18 decision 53).
     // The others count or show holds and destroy nothing.
     expect($askers)->toBe([
-        'DeletionChecks', 'ErasedRecord', 'ErasureHold', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgeIntakeAfterYearsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+        'DeletionChecks', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgeIntakeAfterYearsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+        // Ends a conversation, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
+        'SupportRetentionDoor',
     ]);
 });

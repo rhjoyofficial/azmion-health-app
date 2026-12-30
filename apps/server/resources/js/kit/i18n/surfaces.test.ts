@@ -351,6 +351,10 @@ const SAME_FILE: Record<string, string[]> = {
         'asks.movedBody',
     ],
     'pages/website/videos.tsx': ['word'],
+    'pages/admin/money/ledger.tsx': [
+        'accountWord(code)',
+        'accountWord(account)',
+    ],
 };
 // The only keys the server sends: the menu and the footer of the website. All other words of the server are text.
 const SITE_LINKS = 'app/Modules/Web/Support/SiteLinks.php';

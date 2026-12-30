@@ -11,6 +11,7 @@ use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\ErasureOutcome;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Payments\Contracts\PayoutAccount;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -55,7 +56,7 @@ final class DoctorDataSection implements UserDataSection
                 'name' => $doctor->full_name, 'title' => $doctor->title, 'bmdc_number' => $doctor->bmdc_number, 'sex' => $doctor->sex,
                 'languages' => $doctor->languages, 'bio_bn' => $doctor->bio_bn, 'bio_en' => $doctor->bio_en,
                 'waiting_bio_bn' => $doctor->pending_bio_bn, 'waiting_bio_en' => $doctor->pending_bio_en,
-                'contact_phone' => $doctor->contact_phone, 'payout_account' => $doctor->payout_account_enc,
+                'contact_phone' => $doctor->contact_phone, 'payout_account' => PayoutAccount::read($doctor->payout_account_enc)?->facts() ?? $doctor->payout_account_enc,
                 'photo_file_id' => $doctor->photo_file_id, 'waiting_photo_file_id' => $doctor->pending_photo_file_id,
                 'status' => $doctor->status, 'submitted_at' => CarbonImmutable::make($doctor->submitted_at)?->toIso8601ZuluString(),
             ],

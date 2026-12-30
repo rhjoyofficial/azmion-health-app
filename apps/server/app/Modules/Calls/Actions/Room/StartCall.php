@@ -13,6 +13,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallProblem;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Calls\Support\OwnDoctor;
 use App\Modules\Calls\Support\PracticeLock;
 use App\Modules\Calls\Support\RingPatient;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ final class StartCall
         private readonly PracticeLock $door,
         private readonly MayEnter $mayEnter,
         private readonly ConsentHolds $consent,
+        private readonly OwnDoctor $ownDoctor,
         private readonly ConsultRows $rows,
         private readonly OpenSession $sessions,
         private readonly LookAtRoom $look,
@@ -34,18 +36,21 @@ final class StartCall
         private readonly Clock $clock,
     ) {}
 
-    /** @throws CallProblem consent_due, pass_offered, call_over, call_paused (409), practice_only, call_service_unavailable (503) */
+    /** @throws CallProblem cannot_take_place, consent_due, pass_offered, call_over, call_paused (409), practice_only, call_service_unavailable (503) */
     public function handle(User $doctor, string $consultId): void
     {
         $this->door->assertOpen();
         EndCall::assertDoctor($this->mayEnter->assert($doctor, Consult::query()->findOrFail($consultId)));
 
-        $sessionId = DB::transaction(function () use ($doctor, $consultId): string {
-            $consult = $this->rows->lock($consultId);
+        $sessionId = DB::transaction(function () use ($doctor, $consultId): ?string {
+            $consult = $this->rows->lockForPresence($consultId);
             // Asked again on the locked row: the patient may have gone to another doctor while we waited.
             EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
             if (! in_array($consult->status, ConsultStatus::OPEN, true)) {
                 throw CallProblem::over();
+            }
+            if ($this->ownDoctor->callsOff($consult)) {
+                return null;
             }
             if ($this->consent->passIsOffered($consult->booking_id)) {
                 throw new CallProblem('pass_offered');
@@ -60,6 +65,9 @@ final class StartCall
 
             return $session->id;
         }, 3);
+        if ($sessionId === null) {
+            $this->ownDoctor->refuse($consultId);
+        }
 
         if (! $this->look->handle($sessionId)) {
             throw CallProblem::away();

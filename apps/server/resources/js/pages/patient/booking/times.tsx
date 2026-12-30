@@ -34,6 +34,7 @@ export default function BookingTimes({
     times,
     holdMinutes,
     ownDoctor,
+    referral,
     bookUrl,
     dangerCheckId,
     bookingsUrl,
@@ -80,7 +81,14 @@ export default function BookingTimes({
             { day: next },
             nextPage(
                 dayVisit.options({
-                    only: ['day', 'days', 'times', 'bookUrl', 'dangerCheckId'],
+                    only: [
+                        'day',
+                        'days',
+                        'times',
+                        'referral',
+                        'bookUrl',
+                        'dangerCheckId',
+                    ],
                     preserveState: true,
                     replace: true,
                     onSuccess: () => setSlotId(null),
@@ -194,6 +202,14 @@ export default function BookingTimes({
                 </div>
                 {ownDoctor === null ? null : (
                     <Alert tone="warning" title={ownDoctor} />
+                )}
+                {referral === null ? null : (
+                    <Alert
+                        tone="info"
+                        title={t(`referrals.note.${referral.kind}`, {
+                            doctor: referral.from ?? t('referrals.nameless'),
+                        })}
+                    />
                 )}
                 {bookUrl === null && ownDoctor === null && !refusal ? (
                     <Alert

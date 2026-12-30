@@ -25,6 +25,7 @@ use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
 use App\Modules\Calls\Support\LiveKit\CallToken;
 use App\Modules\Calls\Support\MayEnter;
+use App\Modules\Calls\Support\OwnDoctor;
 use App\Modules\Calls\Support\PracticeLock;
 use App\Modules\Calls\Support\RightsNow;
 use App\Modules\Calls\Support\Sides;
@@ -46,6 +47,7 @@ final class AskToken
         private readonly MayEnter $mayEnter,
         private readonly CallBooking $bookings,
         private readonly ConsentHolds $consent,
+        private readonly OwnDoctor $ownDoctor,
         private readonly ConsultRows $rows,
         private readonly OpenSession $sessions,
         private readonly Sides $sides,
@@ -63,10 +65,13 @@ final class AskToken
         // The quick no, without a lock.
         $this->mayComeNow($user, Consult::query()->findOrFail($consultId));
 
-        [$consult, $session, $place, $people] = DB::transaction(function () use ($user, $consultId, $takeOver): array {
+        $given = DB::transaction(function () use ($user, $consultId, $takeOver): ?array {
             $consult = $this->rows->lockForPresence($consultId);
             // Asked again on the locked row: the patient may have gone to another doctor while we waited. This role counts.
             $role = $this->mayComeNow($user, $consult);
+            if ($this->ownDoctor->callsOff($consult)) {
+                return null;
+            }
             $session = $this->sessions->handle($consult, $role);
             $people = $this->rows->participants($session->id);
             $this->assertAdult($consult, $role, $people);
@@ -79,6 +84,10 @@ final class AskToken
 
             return [$consult, $session, $place, $this->rows->participants($session->id)];
         }, 3);
+        if ($given === null) {
+            $this->ownDoctor->refuse($consultId);
+        }
+        [$consult, $session, $place, $people] = $given;
 
         $this->makeRoom($session, $place);
         $there = $people->where('connected', true);

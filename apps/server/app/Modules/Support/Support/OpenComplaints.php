@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Support\Support;
+
+use App\Modules\Support\Actions\Complaints\ListComplaints;
+use App\Modules\Support\Models\Complaint;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What an open complaint about a visit holds back (plan-WP-15 decision 28). The share of the doctor is asked by Payments
+ * (SharesHeldByComplaints). TO CONNECT: the recording, by WP-16 (RecordingBasis), which binds its own contract to the question here.
+ */
+final class OpenComplaints
+{
+    /** Never for a question about money or about the app. */
+    private const array NEEDS_RECORDING = ['doctor_conduct', 'prescription', 'privacy', 'no_show', 'other'];
+
+    /** The share of the doctor waits, from the filing until our answer is out. One that the doctor filed holds nothing. */
+    public function holdsShareOf(string $bookingId): bool
+    {
+        return self::ofBooking($bookingId)->whereIn('status', ListComplaints::IN_WORK)->whereNotExists(fn ($own) => $own->selectRaw('1')->from('bookings as b')
+            ->join('doctors as d', 'd.id', '=', 'b.doctor_id')->whereColumn('d.user_id', 'complaints.raised_by')->where('b.id', $bookingId))->exists();
+    }
+
+    /** The case with which this login may hear the recording: the one they handle. Null: none. */
+    public function recordingBasis(string $userId, string $consultId): ?string
+    {
+        $case = self::aboutRecording($consultId)->where('assigned_to', $userId)->whereIn('status', ListComplaints::IN_WORK)->first();
+
+        return $case === null || ComplaintParties::isPartyId($case, $userId) ? null : $case->id;
+    }
+
+    /** Until it is closed the recording is not deleted. */
+    public function keepsRecording(string $consultId): bool
+    {
+        return self::aboutRecording($consultId)->where('status', '<>', 'closed')->exists();
+    }
+
+    /** @return Builder<Complaint> */
+    private static function ofBooking(string $bookingId): Builder
+    {
+        return Complaint::query()->where(fn (Builder $either) => $either->where('booking_id', $bookingId)
+            ->orWhereIn('consult_id', DB::table('consults')->select('id')->where('booking_id', $bookingId)));
+    }
+
+    /** @return Builder<Complaint> */
+    private static function aboutRecording(string $consultId): Builder
+    {
+        return Complaint::query()->whereIn('category', self::NEEDS_RECORDING)->where(fn (Builder $either) => $either->where('consult_id', $consultId)
+            ->orWhereIn('booking_id', DB::table('consults')->select('booking_id')->where('id', $consultId)));
+    }
+}

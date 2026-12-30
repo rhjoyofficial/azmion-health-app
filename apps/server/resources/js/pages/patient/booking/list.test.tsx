@@ -127,3 +127,18 @@ it('says when the doctor of a coming consult cannot come', () => {
         screen.getByText('Your doctor cannot come at this time'),
     ).toBeVisible();
 });
+
+it('says that a doctor waits for an answer, and keeps a plain way once none does', () => {
+    const url = '/app/people/p1/referrals';
+    const { rerender } = renderKit(
+        <BookingList {...list} referrals={{ waiting: 1, url }} />,
+    );
+    expect(screen.getByText('A doctor waits for your answer')).toBeVisible();
+    expect(
+        screen.getByRole('link', { name: 'Another doctor' }),
+    ).toHaveAttribute('href', url);
+
+    rerender(<BookingList {...list} referrals={{ waiting: 0, url }} />);
+    expect(screen.queryByText('A doctor waits for your answer')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Another doctor' })).toBeVisible();
+});

@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Models\User;
+use App\Modules\Foundation\Events\AccountFrozenByOwner;
 use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
@@ -70,7 +71,7 @@ final class LockAccount
 
     /**
      * The owner's "this was not me" link after a phone move (decision 38, R12): the account is frozen the same way,
-     * and the audit row stands as the ops task until WP-15's support queue exists.
+     * and the office gets a task on its list (AccountFrozenByOwner, Support); the audit row says it in the history of the account.
      *
      * Owner decision of 17 Dec 2026 (B-N9): the link ALWAYS freezes, also the only active admin. The `last_admin`
      * rule above is for staff locking staff; here the owner says the account is in the wrong hands, and an open
@@ -91,6 +92,7 @@ final class LockAccount
             $this->lock->lockUser($target->id);
             $this->lockNow($target, 'Frozen by the owner from the phone change link', null, 'account.frozen_by_link');
             $this->audit->audit('support.task_queued', $target, after: ['task' => 'phone_change_not_me']);
+            AccountFrozenByOwner::dispatch($target->id);
             SecurityNotices::sendToAdminsAfterCommit('security.account_frozen_by_link');
 
             if ($admin && $this->admins->othersThan($target->id) === 0) {

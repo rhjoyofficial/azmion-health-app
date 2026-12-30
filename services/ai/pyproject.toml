@@ -1,0 +1,21 @@
+[tool.ruff]
+line-length = 140
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["ALL"]
+# COM812, D and ANN: ruff's own formatter, plain comments and mypy strict do that work. EXE002 sees file rights that Windows makes up.
+ignore = ["ANN", "COM812", "CPY", "D", "EM", "EXE002", "FBT", "PLR0913", "PLR0915", "PLR0917", "S104", "TC", "TRY003", "TRY301"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR2004", "S101", "S105", "S106", "INP001"]
+"testing/*" = ["INP001"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+files = ["app", "testing", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"

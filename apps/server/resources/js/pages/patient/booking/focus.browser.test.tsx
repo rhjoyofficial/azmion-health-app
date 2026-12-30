@@ -53,6 +53,7 @@ const times: BookingTimesPage = {
     })),
     holdMinutes: 10,
     ownDoctor: null,
+    referral: null,
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
     bookingsUrl: '/app/people/p2/bookings',

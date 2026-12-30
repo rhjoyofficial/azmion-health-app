@@ -27,9 +27,13 @@ pest()->extend(TestCase::class)
 uses()->beforeEach(fn () => Http::preventStrayRequests())->in('Feature/Payments');
 
 // The races commit on connections of their own and clean up by id. The SMS counts of a day have no id, so they would stay for every later
-// test of this database (EndOldTest met two of them). Taken away after the test's own transaction is rolled back, or this would wait for it.
+// test of this database (EndOldTest met two of them), and so would the keys of what was told (NoticeKeysTest met those of the queue).
+// Taken away after the test's own transaction is rolled back, or this would wait for it.
 uses()->beforeEach(function (): void {
-    $this->beforeApplicationDestroyed(static fn () => DB::table('sms_day_pots')->delete());
+    $this->beforeApplicationDestroyed(static function (): void {
+        DB::table('sms_day_pots')->delete();
+        DB::table('notice_keys')->delete();
+    });
 })->in('Feature/Schema/Concurrency');
 
 // Core kit and module unit tests get the app container (config, Clock binding) but no database.
