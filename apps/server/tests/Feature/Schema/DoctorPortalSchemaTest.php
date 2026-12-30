@@ -161,7 +161,7 @@ describe('doctor_chats: shape', function (): void {
         'negative fee' => [fn () => DoctorChat::factory()->withFee()->create(['fee_taka' => -1, 'status' => 'waiting']), 'doctor_chats_fee_taka_check'],
         'fee without a checkout' => [fn () => DoctorChat::factory()->create(['fee_taka' => 100, 'status' => 'awaiting_payment']), 'doctor_chats_checkout_check'],
         'missing person' => [fn () => DoctorChat::factory()->create(['person_id' => portalMissingId()]), 'doctor_chats_person_id_foreign'],
-        'missing doctor' => [fn () => DoctorChat::factory()->create(['assigned_doctor_id' => portalMissingId()]), 'doctor_chats_assigned_doctor_id_foreign'],
+        'missing doctor' => [fn () => DoctorChat::factory()->create()->update(['status' => 'assigned', 'assigned_at' => CarbonImmutable::now(), 'assigned_doctor_id' => portalMissingId()]), 'doctor_chats_assigned_doctor_id_foreign'],
     ]);
 
     it('accepts a free chat, a chat with a fee, a report follow-up and a chat linked to an AI session; refuses a missing session', function (): void {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Database\RowVersion;
 use App\Modules\DoctorPortal\Models\ConsultNote;
+use App\Modules\DoctorPortal\Models\DoctorChat;
+use App\Modules\Doctors\Models\Doctor;
 use Carbon\CarbonImmutable;
 use Database\Factories\DoctorPortal\ConsultNoteFactory;
 use Illuminate\Support\Facades\DB;
@@ -70,3 +72,27 @@ it('goes back and comes again, and refuses to go back over a note that was close
 
     expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'closed without a signature');
 });
+
+/* Migrations 2026_12_30_019020 and 019025 (plan-WP-19 decisions 24 and 25). */
+
+it('lets a chat go back to those that wait only when it belongs to nobody any more', function (): void {
+    $doctor = Doctor::factory()->create();
+    $chat = DoctorChat::factory()->create();
+    schemaRefuses(fn () => $chat->fresh()?->update(['assigned_doctor_id' => $doctor->id]), 'doctor_chats_waiting_check');
+    $chat->update(['status' => 'assigned', 'assigned_doctor_id' => $doctor->id, 'assigned_at' => CarbonImmutable::now()]);
+    schemaRefuses(fn () => $chat->fresh()?->update(['status' => 'waiting']), 'doctor_chats_waiting_check');
+    schemaAccepts(fn () => $chat->fresh()?->update(['status' => 'waiting', 'assigned_doctor_id' => null, 'assigned_at' => null]));
+});
+
+it('takes both steps back and makes them again', function (string $file, string $index): void {
+    $exists = fn (): bool => DB::table('pg_indexes')->where('indexname', $index)->exists();
+    $migration = require base_path("database/migrations/{$file}.php");
+    $migration->down();
+    expect($exists())->toBeFalse();
+    $migration->up();
+
+    expect($exists())->toBeTrue();
+})->with([
+    ['2026_12_30_019020_doctor_chat_claims', 'doctor_chats_claimed_shift_id_index'],
+    ['2026_12_30_019025_doctor_numbers_indexes', 'consults_closed_ended_at_index'],
+]);

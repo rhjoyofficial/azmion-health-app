@@ -175,6 +175,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'check_number_enc' => 'WP-17 35', 'seal' => 'WP-17 23', 'seal_key_id' => 'WP-17 23', 'cancelled_at' => 'WP-17 26', 'cancelled_by' => 'WP-17 26',
     ],
     'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24', 'doctor_changed_at' => 'WP-16 19'],
+    'consult_notes' => ['closed_unsigned_at' => 'WP-19 9'],
+    'doctor_chats' => ['claimed_shift_id' => 'WP-19 24', 'release_reason' => 'WP-19 24'],
 ];
 
 /** Spec columns with another name: health data is encrypted, and an encrypted column says so (plan-WP-17 decision 20). */
