@@ -90,6 +90,7 @@ it('registers all 35 limiters (spec/03 8.3, media, the three of the website, the
     // plan-WP-18 decision 47: pages sent and pictures opened, per user.
     'upload_pages (per user; plan-WP-18)' => ['upload_pages', [[300, 3600]]],
     'vault_files (per user; plan-WP-18)' => ['vault_files', [[600, 60]]],
+    'vault_values (per user; plan-WP-18)' => ['vault_values', [[60, 3600]]],
     // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
     'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
     'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
@@ -155,7 +156,7 @@ it('names exactly the 36 limiters of the settings catalogue', function (): void 
     // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
     // the three of plan-WP-23 decision 25, otp_number_day of plan-WP-15 decision 6, the five of the calls (plan-WP-16 step 1), and
     // qr_check_number of plan-WP-17 decision 35.
-    expect(RateLimits::LIMITERS)->toHaveCount(36)
+    expect(RateLimits::LIMITERS)->toHaveCount(37)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 
