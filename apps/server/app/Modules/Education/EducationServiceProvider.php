@@ -17,7 +17,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * M16 Health videos: its two save checks of settings (low data below standard, both versions fit the folder of the film cutter),
- * the rule of one video (HealthVideoPolicy), the pages of doctors and staff, and the public files (plan-WP-10 decision 24a).
+ * the rule of one video (HealthVideoPolicy), the pages of doctors, staff and patients, and the public files (plan-WP-10 decision 24a).
  */
 final class EducationServiceProvider extends ServiceProvider
 {
@@ -35,7 +35,7 @@ final class EducationServiceProvider extends ServiceProvider
             return;
         }
 
-        foreach (['console.php', 'admin.php'] as $file) {
+        foreach (['console.php', 'admin.php', 'app.php'] as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
         Route::group([], __DIR__.'/routes/media.php');

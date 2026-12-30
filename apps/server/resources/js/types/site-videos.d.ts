@@ -2,7 +2,7 @@
 // the same rules: anybody can read these props, so a key here is published, also when no screen shows it.
 //
 // What is never here: a status, the public flag, who uploaded or reviewed a video, a note, a count of views, the key or the
-// id of a stored file, and any sign that a private or doctor's video exists. The id of a video stands inside its address
+// id of a stored file, and any sign that a private video exists, or one of a doctor who may not be booked now. The id of a video stands inside its address
 // and nowhere else: it is that address. The two addresses to play are asked for by a press and stand in no first HTML.
 import type { SiteFrame, SitePicture, SiteSeo } from '@/types/site-pages';
 
@@ -52,11 +52,10 @@ export type SiteVideosPageProps = {
     empty: boolean;
 };
 
-/** The answer to a press: two signed addresses and the moment they die (ISO 8601, UTC). */
+/** The answer to a press: two signed addresses. How long they live stands on no page (privacy read L1). */
 export type SiteVideoPlay = {
     standard: string;
     lowData: string;
-    expiresAt: string;
 };
 
 /** component `website/video` */
@@ -74,6 +73,8 @@ export type SiteVideoPageProps = {
     picture: SitePicture | null;
     /** The size of each file, for the two quality buttons. */
     bytes: { standard: number; lowData: number };
+    /** The subtitles (WebVTT, in the language of the page); null: nobody speaks. */
+    captionsUrl: string | null;
     /** The same topic first, then the newest; never this video. Empty: no such part. */
     more: SiteVideoCard[];
     listHref: string;

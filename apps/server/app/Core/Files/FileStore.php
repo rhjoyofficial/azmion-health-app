@@ -348,7 +348,7 @@ final class FileStore
         if ($maxAgeSeconds < 0) {
             throw new InvalidArgumentException('servePublic: the cache time is never negative');
         }
-        if ($file->bucket !== Bucket::PublicMedia || $file->isDeleted() || $isPublicNow($file) !== true) {
+        if (! self::isSmall($file) || $file->isDeleted() || $isPublicNow($file) !== true) {
             throw new NotFoundHttpException;
         }
 
@@ -386,8 +386,7 @@ final class FileStore
      */
     public function servePrivate(Request $request, StoredFile $file, Closure $mayRead): StreamedResponse
     {
-        $isSmall = $file->bucket === Bucket::PublicMedia || ($file->bucket === Bucket::HealthVideos && $file->mime === 'text/vtt');
-        if (! $isSmall || $file->isDeleted() || $mayRead($file) !== true) {
+        if (! self::isSmall($file) || $file->isDeleted() || $mayRead($file) !== true) {
             throw new NotFoundHttpException;
         }
 
@@ -719,6 +718,12 @@ final class FileStore
     }
 
     /** In a bucket that is only played, and stored so that a piece can be read without the rest. */
+    /** A picture of the public store, or the subtitles of a health video: sent whole. Never a film, a piece of one or a health file. */
+    private static function isSmall(StoredFile $file): bool
+    {
+        return $file->bucket === Bucket::PublicMedia || ($file->bucket === Bucket::HealthVideos && $file->mime === 'text/vtt');
+    }
+
     private static function isPlayed(StoredFile $file): bool
     {
         return $file->bucket->isStreamOnly() && $file->encryption !== Encryption::Envelope;
