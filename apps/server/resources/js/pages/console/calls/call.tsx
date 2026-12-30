@@ -4,6 +4,7 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { CallChat } from '@/kit/call/chat';
 import { Checklist } from '@/kit/call/checklist';
 import { secondsBetween, useServerNow } from '@/kit/call/clock';
+import { ConsentTalk, TakeConsentBack } from '@/kit/call/consent-talk';
 import { DeviceCheck } from '@/kit/call/devices';
 import {
     CallAgainButton,
@@ -18,6 +19,7 @@ import { useCallNews } from '@/kit/call/news';
 import { CallPapers } from '@/kit/call/papers';
 import { PeopleStrip } from '@/kit/call/people-strip';
 import { ProblemLine } from '@/kit/call/problem';
+import { RecordingLine } from '@/kit/call/recording-line';
 import { useCallRoom } from '@/kit/call/room';
 import { Stage } from '@/kit/call/stage';
 import { DateText } from '@/kit/display/text';
@@ -73,7 +75,11 @@ export default function DoctorCall(page: CallPage) {
                                 title={t('call.doctor.adult_missing')}
                             />
                         ) : null}
-                        {state.waitsFor === null || isPaused ? null : (
+                        <RecordingLine page={page} view={view} room={room} />
+                        <ConsentTalk page={page} view={view} room={room} />
+                        {state.waitsFor === null ||
+                        state.consentTalk !== null ||
+                        isPaused ? null : (
                             <p
                                 role="status"
                                 className="text-body-strong text-text-primary"
@@ -154,6 +160,11 @@ export default function DoctorCall(page: CallPage) {
                                             body: { key, state: to },
                                         })
                                     }
+                                />
+                                <TakeConsentBack
+                                    page={page}
+                                    view={view}
+                                    room={room}
                                 />
                             </div>
                         </div>

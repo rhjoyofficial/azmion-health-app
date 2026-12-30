@@ -75,7 +75,8 @@ final class RoomController
         $call = CallRequest::of($request);
         $take->handle($call->user, $call->consult->id);
 
-        return $this->stateOf($call, $state);
+        // The shape of every write of a call page.
+        return new JsonResponse(['state' => $state->of(Consult::query()->findOrFail($call->consult->id), $call->user->id, $call->role)], 200, self::NOT_KEPT);
     }
 
     public function answerRing(Request $request, AnswerRing $answer): Response
