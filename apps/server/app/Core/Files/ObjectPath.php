@@ -52,7 +52,10 @@ final class ObjectPath
         return new self(Bucket::ClinicalDocs, 'invoices/{yyyy}/{mm}/{fileId}.pdf');
     }
 
-    /** consults/{consultId}/{callSessionId}/{participantId}/{trackKind}-{egressId}.{ext} (one object per track, F10). */
+    /**
+     * consults/{consultId}/{callSessionId}/{participantId}/{trackKind}-{egressId}-{fileId}.{ext} (one object per piece of a track, F10).
+     * The id of the file stands in it because two workers may seal the same piece: each writes its own object, and one of them goes.
+     */
     public static function recordingTrack(
         string $consultId,
         string $callSessionId,
@@ -72,7 +75,7 @@ final class ObjectPath
         }
 
         return new self(Bucket::Recordings, sprintf(
-            'consults/%s/%s/%s/%s-%s.%s',
+            'consults/%s/%s/%s/%s-%s-{fileId}.%s',
             self::id($consultId), self::id($callSessionId), self::id($participantId), $trackKind, $egressId, $extension,
         ));
     }
