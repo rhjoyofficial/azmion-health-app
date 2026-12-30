@@ -223,6 +223,8 @@ final class CallScene
             $slots->take($new, $this->bookingId);
             DB::table('consults')->where('id', $this->consultId)->update(['doctor_id' => $next->id, 'consent_record_id' => null]);
         });
+        // Nobody reads of the new doctor and says yes in the same moment, and a yes that is not later than the pass does not count.
+        $this->clock->advance('1 second');
         app()->forgetScopedInstances();
     }
 

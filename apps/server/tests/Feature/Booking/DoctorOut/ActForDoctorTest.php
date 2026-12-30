@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Core\Http\StaleWrite;
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Booking\Actions\Booking\GiveBookingConsent;
 use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
+use App\Modules\Booking\Support\ConsentHolds;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -141,6 +143,25 @@ it('gives the patient at once to a doctor who costs the same or less, and calls 
     // One second later the first doctor may do nothing with it, not even learn that it exists.
     expect(wp19b_refused(fn () => DoctorOutFixtures::cancel($this->login, $booking)))->toBe('404');
 })->with(['the same' => [500], 'less' => [300]]);
+
+it('counts only a yes that is later than the pass: one of the same moment was for the doctor before', function (): void {
+    $yes = fn (): string => app(GiveBookingConsent::class)->handle($this->user, $this->person->id, $this->booking->id, 1, 'en');
+    $holds = function (): array {
+        app()->forgetScopedInstances();
+        $record = DB::table('consults')->where('booking_id', $this->booking->id)->value('consent_record_id');
+
+        // The way of the form and the papers, and the way of the call.
+        return [app(ConsentHolds::class)->for($this->booking->refresh()), app(ConsentHolds::class)->holds($this->booking->id, $record)];
+    };
+    $yes();
+    expect($holds())->toBe([true, true]);
+    DoctorOutFixtures::pass($this->login, $this->booking, DoctorOutFixtures::colleague($this->doctor, 500), 500);
+    expect($holds())->toBe([false, false]);
+
+    $this->clock->advance('1 second');
+    $yes();
+    expect($holds())->toBe([true, true]);
+});
 
 it('says once that the booking has moved when another doctor has it, and nothing while the patient is only asked', function (int $taka, int $times): void {
     // What was prepared for the first doctor is thrown away on this event (WP-20), so a pass without it would show it to the second one.
