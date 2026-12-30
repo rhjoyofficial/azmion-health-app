@@ -197,6 +197,28 @@ it('is never closed by a supervisor for their own side: that would be their own 
 
         return $boss;
     }],
+    'they are married to the patient' => [function (): User {
+        $boss = RxFixtures::supervisor();
+        RxFixtures::marry($boss, Person::query()->findOrFail($this->consult->person_id));
+
+        return $boss;
+    }],
+    'they are married to whoever paid' => [function (): User {
+        [$payer, $record] = BookingFixtures::signedUp();
+        Checkout::factory()->paid()->create(['person_id' => $this->consult->person_id, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $this->consult->booking_id]);
+        $boss = RxFixtures::supervisor();
+        RxFixtures::marry($boss, $record);
+
+        return $boss;
+    }],
+    'they are married to the doctor' => [function (): User {
+        $boss = RxFixtures::supervisor();
+        [$atHome, $record] = BookingFixtures::signedUp();
+        PayFixtures::samePhone($this->doctor, $atHome);
+        RxFixtures::marry($boss, $record);
+
+        return $boss;
+    }],
 ]);
 
 it('keeps the question open whether the call gave care, when nobody has answered it before the end', function (string $how): void {

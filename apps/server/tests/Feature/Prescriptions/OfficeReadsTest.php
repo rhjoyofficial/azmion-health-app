@@ -137,6 +137,19 @@ it('gives nobody of the office the record of their own side: another medical lea
         Checkout::factory()->paid()->create(['person_id' => $this->consult->person_id, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $this->consult->booking_id]);
         PayFixtures::samePhone($reader, $payer);
     }],
+    'they are married to the patient' => [function (User $reader): void {
+        RxFixtures::marry($reader, Person::query()->findOrFail($this->consult->person_id));
+    }],
+    'they are married to whoever paid' => [function (User $reader): void {
+        [$payer, $record] = BookingFixtures::signedUp();
+        Checkout::factory()->paid()->create(['person_id' => $this->consult->person_id, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $this->consult->booking_id]);
+        RxFixtures::marry($reader, $record);
+    }],
+    'they are married to the doctor' => [function (User $reader): void {
+        [$atHome, $record] = BookingFixtures::signedUp();
+        PayFixtures::samePhone($this->doctor, $atHome);
+        RxFixtures::marry($reader, $record);
+    }],
     'they are the doctor who signed' => [function (User $reader): ?User {
         if ($reader->account_kind !== 'doctor') {
             PayFixtures::samePhone($reader, $this->doctor);

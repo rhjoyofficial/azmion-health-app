@@ -8,6 +8,7 @@ use App\Core\RuleSets\RuleSetKind;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
@@ -233,6 +234,14 @@ final class RxFixtures
         PrescriptionVersionFactory::sign($version);
 
         return Prescription::query()->findOrFail($version->prescription_id);
+    }
+
+    /** Husband and wife: somebody of the office, by the login they have at home, and this person are two adults of one family, without a child and without a share. */
+    public static function marry(User $office, Person $person): void
+    {
+        [$atHome, $record] = BookingFixtures::signedUp();
+        PayFixtures::samePhone($office, $atHome);
+        PeopleFixtures::adult(PeopleFixtures::group($person), $record, manages: false);
     }
 
     public static function hide(Prescription $prescription, ?User $from = null): void
