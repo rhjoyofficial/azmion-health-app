@@ -9,7 +9,7 @@ use App\Modules\DoctorPortal\Support\Intervention;
 use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\Payment;
-use Database\Seeders\Core\PermissionCatalogueSeeder;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
