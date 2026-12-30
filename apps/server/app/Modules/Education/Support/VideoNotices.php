@@ -66,7 +66,7 @@ final class VideoNotices
         $identity = app(DoctorIdentityCheck::class);
 
         foreach ($holders as $id) {
-            if ($template === self::REPORTED && $video->doctor_id !== null && $identity->isSelf(User::query()->findOrFail($id), $video->doctor_id)) {
+            if ($template === self::REPORTED && $video->doctor_id !== null && $identity->isSelf(User::query()->findOrFail((string) $id), $video->doctor_id)) {
                 continue;
             }
             DoctorNotices::sendAfterCommit((string) $id, $template, [], self::link($video));

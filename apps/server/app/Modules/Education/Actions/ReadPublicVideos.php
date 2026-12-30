@@ -11,7 +11,10 @@ use stdClass;
  * The health videos anybody may see, on the public website (plan-WP-10 decision 24): the rule of ShowableVideo, and `is_public`, which by
  * the CHECK of the table means published.
  *
+ * @phpstan-import-type Card from ShowableVideo as ShownCard
  * @phpstan-import-type Found from ShowableVideo
+ *
+ * @phpstan-type Card ShownCard
  */
 final class ReadPublicVideos extends ShowableVideo
 {
