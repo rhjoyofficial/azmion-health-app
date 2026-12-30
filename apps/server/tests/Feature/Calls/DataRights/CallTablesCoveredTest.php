@@ -43,7 +43,12 @@ it('handles every row of the calls, and leaves only the recordings for WP-16b', 
 
 it('knows every table that hangs on a consult: with a row in the map, named by the section, or here with a reason', function (): void {
     $keys = DB::select("SELECT DISTINCT k.conrelid::regclass::text AS child, k.confrelid::regclass::text AS parent FROM pg_constraint k
-        WHERE k.contype = 'f' AND k.connamespace = current_schema()::regnamespace AND k.conrelid <> k.confrelid");
+        WHERE k.contype = 'f' AND k.connamespace = current_schema()::regnamespace AND k.conrelid <> k.confrelid
+        AND NOT EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = k.conrelid AND c.relispartition)");
+    // A foreign key is not everything: the minutes of the line and a few older tables name the consult or its room without one.
+    $without = array_column(DB::select("SELECT DISTINCT c.relname AS child FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+        WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND NOT a.attisdropped
+          AND a.attname ~ '(^|_)(consult|call_session|call_participant)_id$'"), 'child');
     // Down from the consult through the tables of a call and of its recording, not through a booking or a paper that has its own owner.
     $inside = ['consults'];
     do {
@@ -55,8 +60,8 @@ it('knows every table that hangs on a consult: with a row in the map, named by t
             }
         }
     } while (count($inside) > $before);
-    $hanging = array_values(array_unique(array_map(fn (object $key): string => (string) data_get($key, 'child'),
-        array_filter($keys, fn (object $key): bool => in_array((string) data_get($key, 'parent'), $inside, true)))));
+    $byKey = array_map(fn (object $key): string => (string) data_get($key, 'child'), array_filter($keys, fn (object $key): bool => in_array((string) data_get($key, 'parent'), $inside, true)));
+    $hanging = array_values(array_unique([...$byKey, ...$without]));
     $mapped = array_map(fn (string $column): string => explode('.', $column)[0], array_keys(app(PersonDataMap::class)->rows()));
     $named = array_keys(CallSection::STAYS_WITH_THE_CONSULT);
 

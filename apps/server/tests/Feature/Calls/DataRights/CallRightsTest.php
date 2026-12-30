@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\PersonDataRegistry;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\Export\FhirShape;
 use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
@@ -75,6 +76,20 @@ it('holds the consult, who was in it and every line beside it', function (): voi
         ->and(count(array_filter($resources, fn (array $one): bool => $one['resourceType'] === 'Communication')))->toBe(2);
 });
 
+it('takes a consult and a line only of the one person of the file, with what each of them must say', function (): void {
+    $check = fn (array ...$resources): array => FhirShape::check(['resourceType' => 'Bundle', 'type' => 'collection', 'entry' => array_map(fn (array $one): array => ['resource' => $one],
+        [['resourceType' => 'Patient', 'id' => 'p1', 'name' => [['text' => 'Rahima']]], ...$resources])])['errors'];
+    $consult = ['resourceType' => 'Encounter', 'id' => 'e1', 'status' => 'finished', 'class' => ['code' => 'VR'], 'subject' => ['reference' => 'Patient/p1'], 'period' => ['start' => '2027-01-15T06:00:00Z']];
+    $line = ['resourceType' => 'Communication', 'id' => 'm1', 'status' => 'completed', 'subject' => ['reference' => 'Patient/p1'], 'sent' => '2027-01-15T06:01:00Z', 'payload' => [['contentString' => 'Hello']]];
+    $paper = array_diff_key($line, ['payload' => true]);
+
+    expect($check($consult, $line, $paper))->toBe([])
+        ->and($check([...$consult, 'status' => 'over', 'class' => [], 'subject' => ['reference' => 'Patient/p2'], 'period' => ['start' => 'today']]))
+        ->toEqualCanonicalizing(['Encounter/e1: subject.reference', 'Encounter/e1: status', 'Encounter/e1: class', 'Encounter/e1: period'])
+        ->and($check([...$line, 'status' => 'sent', 'subject' => ['reference' => 'Patient/p2'], 'sent' => 'today', 'payload' => [[]]]))
+        ->toEqualCanonicalizing(['Communication/m1: subject.reference', 'Communication/m1: status', 'Communication/m1: sent', 'Communication/m1: payload']);
+});
+
 it('tells a guest only when they were in a call, and nothing of it', function (): void {
     [$guest, $own] = PeopleFixtures::patient('Uncle Kamal');
     DB::table('persons')->where('id', $own->id)->update(['preferred_language' => 'en']);
@@ -117,7 +132,7 @@ it('keeps the consult and its lines at a deletion, and takes the numbers of thos
     $kept = '1 kept (part of the health record, retention.health_records.years_after_last_activity, plan-WP-16)';
 
     expect($outcome['consults'])->toBe([$kept])->and($outcome['call_messages'])->toBe([$kept])
-        ->and($outcome['call_invites'])->toBe(['1 deleted', '1 anonymised (phone_hash, phone_last3)'])
+        ->and($outcome['call_invites'])->toBe(['1 deleted', '1 anonymised (phone_hash,phone_last3)'])
         ->and(DB::table('call_invites')->pluck('id')->all())->toBe([$came->id])
         ->and((array) DB::table('call_invites')->first(['phone_hash', 'phone_last3']))->toBe(['phone_hash' => null, 'phone_last3' => null])
         ->and(DB::table('call_messages')->count())->toBe(1);

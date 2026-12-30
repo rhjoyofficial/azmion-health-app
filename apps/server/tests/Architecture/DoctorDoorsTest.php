@@ -33,6 +33,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_24_013016_add_doors_to_money_guards.php',
     // health_video_papers_guard: the promises and reviews of a sample video go with sample:reset only (plan-WP-23, 023020).
     'database/migrations/2026_12_25_023020_create_video_review_tables.php',
+    // call_messages_guard: a line beside the consult of a sample PERSON goes with sample:reset only (plan-WP-16, CallMessageSampleDoorTest).
+    'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */
