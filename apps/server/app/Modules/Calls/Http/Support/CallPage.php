@@ -9,6 +9,7 @@ use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonFacts;
+use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Enums\CallRole;
@@ -65,21 +66,22 @@ final class CallPage
     }
 
     /**
-     * The doctor sees whom they treat, a guest whom they came for. After a pass the new doctor learns no more than the name before the
-     * consent was given again (plan-WP-19 decision 16).
+     * The doctor sees whom they treat, a guest whom they came for. After a pass the new doctor learns no more than first name and age before
+     * the consent was given again (plan-WP-19 decision 16).
      *
      * @return array{name: string|null, age: int|null, sex: string|null}
      */
     private function patient(Consult $consult, CallRole $role, ?CarbonImmutable $from): array
     {
         $person = $this->people->forCall($consult->person_id);
-        $isFull = $role === CallRole::Doctor && ! $this->consent->mustBeAskedAgain($consult->booking_id, $consult->consent_record_id);
+        $isDoctor = $role === CallRole::Doctor;
+        $waitsForYes = $isDoctor && $this->consent->mustBeAskedAgain($consult->booking_id, $consult->consent_record_id);
 
         return [
-            'name' => $person?->name,
-            'age' => $isFull && $person?->birthDate !== null
+            'name' => $waitsForYes ? PersonNames::first($person?->name) : $person?->name,
+            'age' => $isDoctor && $person?->birthDate !== null
                 ? max(0, (int) $person->birthDate->diffInYears(CarbonImmutable::parse(DhakaTime::date($from ?? $this->clock->now()), 'UTC'))) : null,
-            'sex' => $isFull && in_array($person?->sex, ['female', 'male', 'other'], true) ? $person->sex : null,
+            'sex' => $isDoctor && ! $waitsForYes && in_array($person?->sex, ['female', 'male', 'other'], true) ? $person->sex : null,
         ];
     }
 }

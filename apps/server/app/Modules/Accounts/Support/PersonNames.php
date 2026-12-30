@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Modules\Accounts\Models\Person;
+use Illuminate\Support\Str;
 
 /**
  * The names people gave themselves, for a page that says who did something. Null or no entry when there is none: never a masked
@@ -19,6 +20,12 @@ final class PersonNames
     public function ofLogins(array $userIds): array
     {
         return Person::query()->whereIn('user_id', array_values($userIds))->whereNotNull('display_name')->pluck('display_name', 'user_id')->all();
+    }
+
+    /** The first name: all of it that a doctor sees whom the patient has not said yes to (plan-WP-19 decision 16). */
+    public static function first(?string $name): ?string
+    {
+        return $name === null ? null : (Str::before(Str::squish($name), ' ') ?: null);
     }
 
     public function ofPerson(string $personId): ?string

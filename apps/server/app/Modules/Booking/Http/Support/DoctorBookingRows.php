@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Http\Support;
 
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
+use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
@@ -14,7 +15,6 @@ use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * A booking as its doctor sees it (ConsoleBookingRow): whom, when, and whether there is a form or a recording. No phone, no price
@@ -45,7 +45,7 @@ final class DoctorBookingRows
             $person = $people[$booking->person_id] ?? null;
             $start = $booking->scheduled_start ?? $booking->created_at;
             $rows[] = [
-                'patientName' => $holds[$booking->id] ? $person?->display_name : self::firstName($person?->display_name),
+                'patientName' => $holds[$booking->id] ? $person?->display_name : PersonNames::first($person?->display_name),
                 'patientAge' => self::ageOn($person?->birth_date, $start),
                 'patientSex' => $holds[$booking->id] && in_array($person?->sex, ['female', 'male', 'other'], true) ? $person->sex : null,
                 'startsAt' => $start->toIso8601ZuluString(),
@@ -63,11 +63,6 @@ final class DoctorBookingRows
         }
 
         return $rows;
-    }
-
-    private static function firstName(?string $name): ?string
-    {
-        return $name === null ? null : Str::before(Str::squish($name), ' ');
     }
 
     /** Whole years on the Dhaka day of the consult: a doctor doses by the age on that day. */
