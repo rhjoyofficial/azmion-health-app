@@ -216,6 +216,53 @@ it('matches money that went back by the number of the payment or of the refund, 
         ->toBe(['refund_id' => $refund->id, 'match_status' => 'matched', 'amount_paisa' => -20_000]);
 })->with(['payment', 'our number', 'the number of the bank']);
 
+it('matches money that went back also when it has arrived before the file comes', function (string $by): void {
+    $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $this->two->checkout_id, 'payment_id' => $this->two->id, 'amount_taka' => 200, 'cash_taka' => 200,
+        'completed_at' => $this->clock->now(), 'reason_code' => 'complaint', 'gateway_refund_no' => 'R-77', 'gateway_refund_ref' => 'BANK-77', 'base_taka' => 200]);
+    $number = ['payment' => $this->two->tran_id, 'our number' => 'R-77', 'the number of the bank' => 'BANK-77'][$by];
+
+    ($this->read)([($this->line)($this->one), ($this->line)($this->two), [$number, '-200.00', '', '']], '781.50');
+
+    expect(($this->differences)())->toBe([])->and(SettlementRow::query()->where('kind', 'refund')->sole()->only(['refund_id', 'match_status', 'amount_paisa']))
+        ->toBe(['refund_id' => $refund->id, 'match_status' => 'matched', 'amount_paisa' => -20_000]);
+})->with(['payment', 'our number', 'the number of the bank']);
+
+it('expects only the part for the card when the rest went into the wallet', function (): void {
+    Pay::wallet($this->user->id, 120);
+    $mixed = Pay::paid($this->user, Pay::booked($this->user, $this->person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-17 11:00'))->id, true, 380);
+    expect($mixed->amount_taka)->toBe(380);
+    Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $mixed->checkout_id, 'payment_id' => $mixed->id, 'amount_taka' => 500, 'cash_taka' => 380, 'wallet_taka' => 120,
+        'completed_at' => $this->clock->now(), 'reason_code' => 'complaint', 'gateway_refund_no' => 'R-78', 'base_taka' => 500]);
+
+    ($this->read)([($this->line)($this->one), ($this->line)($this->two), ($this->line)($mixed, '380.00'), ['R-78', '-380.00', '', '']], '972.25');
+
+    expect(($this->differences)())->toBe([])->and(SettlementRow::query()->where('kind', 'refund')->sole()->match_status)->toBe('matched');
+});
+
+it('shows a refund that came to nothing for us and that the bank has paid all the same', function (): void {
+    $about = ['checkout_id' => $this->two->checkout_id, 'payment_id' => $this->two->id, 'amount_taka' => 200, 'cash_taka' => 200, 'reason_code' => 'complaint', 'base_taka' => 200];
+    $failed = Refund::factory()->walkedTo('failed')->create([...$about, 'gateway_refund_no' => 'R-1', 'gateway_refund_ref' => 'BANK-1']);
+    $next = Refund::factory()->walkedTo('succeeded')->create([...$about, 'completed_at' => $this->clock->now(), 'gateway_refund_no' => 'R-2', 'gateway_refund_ref' => 'BANK-2', 'retry_of_id' => $failed->id]);
+
+    ($this->read)([($this->line)($this->one), ($this->line)($this->two), ['BANK-2', '-200.00', '', ''], ['BANK-1', '-200.00', '', '']], '581.50');
+
+    expect(($this->differences)())->toBe([['refund_amount', 'open', 0, -20_000]])
+        ->and(SettlementRow::query()->where('kind', 'refund')->orderBy('id')->get()->map(static fn (SettlementRow $row): array => [$row->refund_id, $row->match_status])->all())
+        ->toBe([[$next->id, 'matched'], [$failed->id, 'amount_mismatch']]);
+});
+
+it('matches our number of an earlier try when the bank paid that one late', function (): void {
+    // RecordRefundAnswer::arrivedEarlier: the follower ended with the number that the bank gave to the first try.
+    $about = ['checkout_id' => $this->two->checkout_id, 'payment_id' => $this->two->id, 'amount_taka' => 200, 'cash_taka' => 200, 'reason_code' => 'complaint', 'base_taka' => 200, 'gateway_refund_ref' => 'BANK-1'];
+    $first = Refund::factory()->walkedTo('failed')->create([...$about, 'gateway_refund_no' => 'R-1']);
+    $next = Refund::factory()->walkedTo('succeeded')->create([...$about, 'completed_at' => $this->clock->now(), 'gateway_refund_no' => 'R-2', 'retry_of_id' => $first->id]);
+
+    ($this->read)([($this->line)($this->one), ($this->line)($this->two), ['R-1', '-200.00', '', '']], '781.50');
+
+    expect(($this->differences)())->toBe([])->and(SettlementRow::query()->where('kind', 'refund')->sole()->only(['refund_id', 'match_status']))
+        ->toBe(['refund_id' => $next->id, 'match_status' => 'matched']);
+});
+
 it('shows money that went back and that we never sent', function (): void {
     ($this->read)([($this->line)($this->one), ($this->line)($this->two), [$this->two->tran_id, '-200.00', '', '']], '781.50');
 
