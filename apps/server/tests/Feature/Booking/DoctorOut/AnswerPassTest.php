@@ -31,6 +31,7 @@ use Tests\Support\DoctorOutFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PassMoneyStandIn;
+use Tests\Support\PayFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -73,6 +74,13 @@ function wp19b_answer(): AnswerPass
     app()->forgetScopedInstances();
 
     return app(AnswerPass::class);
+}
+
+/** The doctor of the offer has a second login as a patient, with the same number, and now takes care of this person. */
+function wp19b_careIsGiven(): void
+{
+    PayFixtures::samePhone(BookingFixtures::caregiver(test()->person, ['bookings']), DoctorOutFixtures::login(test()->other));
+    app()->forgetScopedInstances();
 }
 
 function wp19b_word(Closure $act): string
@@ -138,6 +146,38 @@ it('the money comes too late: nothing moves', function (Closure $meanwhile): voi
     'they said no' => [fn (Intervention $offer) => wp19b_answer()->decline(test()->user, test()->person->id, test()->booking->id, $offer->id)],
     'the doctor cancelled' => [fn () => DoctorOutFixtures::cancel(test()->login, test()->booking)],
 ]);
+
+it('gives nobody to a doctor who has come to their side since the offer: no yes counts, no bank page opens, and the offer is over', function (string $how): void {
+    $offer = wp19b_offer();
+    wp19b_careIsGiven();
+    $yes = $how === 'later' ? fn () => app(AnswerPass::class)->payLater($this->user, $this->person->id, $this->booking->id, $offer->id, $this->consent)
+        : fn () => app(AnswerPass::class)->payNow($this->user, $this->person->id, $this->booking->id, $offer->id, $this->consent, false, 300);
+
+    // The word that every offer has when its time is over: it says nothing of who cares for whom.
+    expect(wp19b_word($yes))->toBe('offer_over')->and(($this->now)())->toBe($this->asBefore)->and(($this->decision)())->toBe('lapsed')
+        ->and(CalendarFixtures::state($this->offered)[0])->toBe('open')->and($this->money->calls)->toBe(["lapse {$offer->id}"])
+        ->and(AccessFixtures::notices(DoctorOutFixtures::login($this->other), BookingNotices::FOR_DOCTOR_NEW))->toBe(0);
+    Queue::assertPushed(TellPatientsDoctorIsOutJob::class, 1);
+})->with(['now', 'later']);
+
+it('ends such an offer within the minute, also when nobody answers or the money is on its way, and leaves the others open', function (bool $isAtBank): void {
+    $offer = wp19b_offer();
+    if ($isAtBank) {
+        wp19b_answer()->payNow($this->user, $this->person->id, $this->booking->id, $offer->id, $this->consent, false, 300);
+    }
+    app()->call([new PassOfferLapseJob, 'handle']);
+    expect(($this->decision)())->toBe('pending');
+
+    wp19b_careIsGiven();
+    if ($isAtBank) {
+        expect($this->money->payArrives($offer->id))->toBeFalse();
+    }
+    app()->forgetScopedInstances();
+    app()->call([new PassOfferLapseJob, 'handle']);
+
+    expect(($this->decision)())->toBe('lapsed')->and(($this->now)())->toBe($this->asBefore)->and(CalendarFixtures::state($this->offered)[0])->toBe('open');
+    Queue::assertPushed(TellPatientsDoctorIsOutJob::class, 1);
+})->with(['nobody answers' => false, 'the money is on its way' => true]);
 
 it('asks for the yes to the consult in the same step, and says so', function (): void {
     $offer = wp19b_offer();

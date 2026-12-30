@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
+use App\Core\Crypto\InviteCodeMac;
 use App\Core\Time\TestClock;
+use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
+use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Actions\DoctorOut\AnswerPass;
@@ -195,3 +199,33 @@ it('the call begins at the moment the doctor cancels: the call stands', function
 
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'too_late_for_doctor'])->and(($this->end)()[0])->toBe('confirmed');
 })->with(RacePair::LEVELS);
+
+it('the doctor of the offer accepts the care of the patient while the patient says yes: never on both sides because of a yes that came second', function (string $level, bool $careFirst): void {
+    $offer = wp19b_race_offer();
+    [$carer, $invitation] = $this->pair->committed(function (): array {
+        // The doctor as a patient: a second login with the same number.
+        [$carer] = BookingFixtures::patient();
+        $number = '+8801812345679';
+        $carer->forceFill(['phone_enc' => $number, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $number)])->save();
+        DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = (SELECT user_id FROM doctors WHERE id = ?)', [$carer->id, $this->dear]);
+        $id = (string) Str::uuid7();
+        $invitation = AccountInvitation::factory()->create(['id' => $id, 'kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $this->personId, 'scopes' => ['bookings'],
+            'invited_by' => $this->user->id, 'phone_hash' => $carer->phone_hash, 'phone_last3' => substr($number, -3), 'invite_code_hash' => InviteCodeMac::of($id, '123456')]);
+
+        return [$carer, $invitation->id];
+    });
+    $care = function () use ($carer, $invitation): string {
+        app()->forgetScopedInstances();
+
+        return app(AcceptInvitation::class)->handle($carer, $invitation, '123456', [], [])->status;
+    };
+    $yes = fn (): string => wp19b_race_answer('yes', $offer);
+
+    $answer = $careFirst ? $this->pair->raceThenAgain($level, $care, $yes) : $this->pair->raceThenAgain($level, $yes, $care);
+
+    // After the yes the patient may still let their doctor in: they know who it is.
+    expect($answer)->toBe(['waited' => true, 'value' => $careFirst ? null : 'accepted', 'error' => $careFirst ? 'offer_over' : null]);
+    [$status, $who, , , $offered] = ($this->end)();
+    expect([$status, $who, $offered])->toBe($careFirst ? ['confirmed', 'first', 'open'] : ['confirmed', 'dear', 'booked'])
+        ->and($this->pair->on(fn (): string => (string) DB::table('booking_interventions')->where('id', $offer->id)->value('patient_decision')))->toBe($careFirst ? 'lapsed' : 'accepted');
+})->with(RacePair::LEVELS)->with(['the care first' => true, 'the yes first' => false]);

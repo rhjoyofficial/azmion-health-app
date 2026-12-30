@@ -11,6 +11,7 @@ use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\PassMoneyDesk;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\StartedPayment;
@@ -138,6 +139,24 @@ it('sends money back that comes after the end of the offer; the first consult st
         ->and(array_map(static fn (array $one): array => [$one[1], $one[2]], Pay::refunds()))->toBe([['approved', 200]])
         ->and(Pay::balances())->toBe([1100 => 700, 2100 => 400, 2210 => 200, 4110 => 100])->and(($this->shares)())->toBe([[false, 400, false]]);
 })->with(['no', 'nobody answered']);
+
+it('takes no money for a doctor who has come to the side of the patient, and sends back what was on its way', function (bool $isAtBank): void {
+    $offer = ($this->pass)(700);
+    $started = $isAtBank ? ($this->payNow)($offer, 200) : null;
+    $payments = Payment::query()->count();
+    Pay::samePhone(BookingFixtures::caregiver($this->person, ['bookings']), DoctorOutFixtures::login($this->other));
+    app()->forgetScopedInstances();
+
+    if ($started !== null) {
+        ($this->arrives)($started);
+    } else {
+        expect(Pay::problem(fn () => ($this->payNow)($offer, 200))->problem)->toBe('offer_over');
+    }
+
+    expect(array_slice(($this->state)(), 0, 3))->toBe([false, false, 500])->and(Payment::query()->count())->toBe($payments)
+        ->and(array_map(static fn (array $one): array => [$one[1], $one[2]], Pay::refunds()))->toBe($isAtBank ? [['approved', 200]] : [])
+        ->and(Pay::balances())->toBe($isAtBank ? [1100 => 700, 2100 => 400, 2210 => 200, 4110 => 100] : WP19B_SOLD)->and(($this->shares)())->toBe([[false, 400, false]]);
+})->with(['before the bank page' => false, 'at the bank' => true]);
 
 it('gives back all that was paid, the difference too, when the patient does not want the new doctor after all', function (): void {
     ($this->arrives)(($this->payNow)(($this->pass)(700), 200));
