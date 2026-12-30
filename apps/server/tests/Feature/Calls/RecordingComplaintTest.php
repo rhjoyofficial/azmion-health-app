@@ -11,8 +11,12 @@ use App\Modules\Calls\Support\MayWatch;
 use App\Modules\Calls\Support\WatchPass;
 use App\Modules\Support\Models\Complaint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
+use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\SupportFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -87,3 +91,45 @@ it('opens by each of two cases of the same person, and the log names the one tha
         expect(complaint16_pass($this->staff, $case)?->caseId)->toBe($case->id);
     }
 });
+
+/** @return array<string, mixed>|null what the page of the case says about the recording */
+function complaint16_prop(User $staff, Complaint $case): ?array
+{
+    app()->forgetScopedInstances();
+    $isConsole = $staff->account_kind === 'doctor';
+    $props = SupportFixtures::page($staff, ($isConsole ? '/console/shift-complaints/' : '/admin/complaints/').$case->id);
+
+    return $props['recording'];
+}
+
+it('shows the door to the recording on the page of the case, to the one who handles it alone', function (): void {
+    $id = Recording::query()->sole()->id;
+    $case = ($this->filed)();
+    $admin = AccessFixtures::staff(['ADM']);
+    expect(complaint16_prop($this->staff, $case))->toMatchArray(['open' => "/admin/recordings/{$id}/open", 'close' => "/admin/recordings/{$id}/close", 'hasPicture' => false])
+        ->and(complaint16_prop($this->staff, $case)['stepUp'])->toHaveKeys(['url', 'method', 'minutes'])
+        ->and(complaint16_prop($admin, $case))->toBeNull();
+
+    $case->update(['assigned_to' => $admin->id]);
+    expect(complaint16_prop($admin, $case))->toMatchArray(['hasPicture' => true]);
+});
+
+it('leads the supervisor of the shift to the address of the console', function (): void {
+    $lead = FlowsFixtures::login(['DOC', 'SUP']);
+    // The shift that this supervisor ran, and the consult was on it.
+    $shift = CalendarFixtures::shift([CalendarFixtures::doctor()], '2027-01-14 10:00', '2027-01-14 14:00');
+    DB::table('doctors')->where('id', DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('role', 'supervisor')->value('doctor_id'))->update(['user_id' => $lead->id]);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['duty_shift_id' => $shift]);
+    $case = ($this->filed)(['consult_id' => null, 'booking_id' => $this->scene->bookingId, 'assigned_to' => $lead->id]);
+    expect(complaint16_prop($lead, $case))->toMatchArray(['open' => '/console/recordings/'.Recording::query()->sole()->id.'/open', 'hasPicture' => false]);
+});
+
+it('shows no door without a recording that can be heard, or for a question about money', function (Closure $change): void {
+    $case = ($this->filed)();
+    $change($case);
+    expect(complaint16_prop($this->staff, $case))->toBeNull();
+})->with([
+    'still being sealed' => [fn () => Recording::query()->sole()->update(['status' => 'processing'])],
+    'about money' => [fn (Complaint $case) => $case->update(['category' => 'payment'])],
+    'no visit' => [fn (Complaint $case) => $case->update(['consult_id' => null, 'booking_id' => null])],
+]);

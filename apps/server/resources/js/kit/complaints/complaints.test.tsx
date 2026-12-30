@@ -347,3 +347,54 @@ describe('a question to a doctor', () => {
         expect(screen.queryByRole('textbox')).toBeNull();
     });
 });
+
+describe('the recording of the call on a case', () => {
+    const recording = {
+        open: '/admin/recordings/r-1/open',
+        close: '/admin/recordings/r-1/close',
+        hasPicture: false,
+        stepUp: { url: '/step-up', method: 'totp' as const, minutes: 10 },
+    };
+
+    it('says nothing when there is none for this reader', () => {
+        setAdminPage(CASE_URL);
+        renderKit(<DeskComplaint Frame={AdminDesk} page={caseOne()} />);
+        expect(screen.queryByText('Recording of the call')).toBeNull();
+    });
+
+    it('asks for a reason first, and sends it with the case', async () => {
+        setAdminPage(CASE_URL);
+        const user = userEvent.setup();
+        const fetched = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValue(
+                new Response(JSON.stringify({ copy: 'making', films: [] }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                }),
+            );
+        renderKit(
+            <DeskComplaint
+                Frame={AdminDesk}
+                page={caseOne({}, { recording })}
+            />,
+        );
+        expect(screen.getByText('You hear the sound only.')).toBeVisible();
+        const reason = field(/^Why do you need it/);
+        await user.type(reason, 'short');
+        await user.click(button('Go to the recording'));
+        expect(screen.getByText('Write at least 10 characters.')).toBeVisible();
+
+        await user.clear(reason);
+        await user.type(reason, 'The patient says nobody came');
+        await user.click(button('Go to the recording'));
+        await user.click(button('Watch the recording'));
+        expect(fetched.mock.lastCall?.[0]).toContain(recording.open);
+        expect(JSON.parse(String(fetched.mock.lastCall?.[1]?.body))).toEqual({
+            case: 'complaint',
+            case_id: 'c-1',
+            reason: 'The patient says nobody came',
+        });
+        fetched.mockRestore();
+    });
+});

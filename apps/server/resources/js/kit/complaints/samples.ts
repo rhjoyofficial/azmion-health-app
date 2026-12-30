@@ -212,6 +212,7 @@ export function caseOne(
         topics: ['no_show', 'staff_conduct', 'other'],
         visitFound: null,
         askDays: 3,
+        recording: null,
         urls: {
             self: CASE_URL,
             take: `${CASE_URL}/take`,
