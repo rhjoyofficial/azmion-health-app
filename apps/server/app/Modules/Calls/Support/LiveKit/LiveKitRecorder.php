@@ -47,11 +47,11 @@ final readonly class LiveKitRecorder implements Recorder
     {
         $said = $this->calls->ask('Egress', 'ListEgress', ['room_name' => $room], self::GRANT);
 
-        return array_values(array_filter(array_map(self::job(...), Twirp::rows($said['items'] ?? null))));
+        return array_values(array_filter(array_map(self::asked(...), Twirp::rows($said['items'] ?? null))));
     }
 
     /** @param  array<array-key, mixed>  $row */
-    private static function job(array $row): ?RecorderJob
+    private static function asked(array $row): ?RecorderJob
     {
         if (! is_string($row['egress_id'] ?? null)) {
             return null;

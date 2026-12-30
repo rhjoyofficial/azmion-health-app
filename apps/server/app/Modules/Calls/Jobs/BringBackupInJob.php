@@ -7,6 +7,7 @@ namespace App\Modules\Calls\Jobs;
 use App\Core\Files\Intake;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
+use App\Modules\Calls\Actions\Recording\DropPieces;
 use App\Modules\Calls\Actions\Recording\FollowPieces;
 use App\Modules\Calls\Actions\Recording\SettleRecording;
 use App\Modules\Calls\Enums\PieceStatus;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Every minute (plan-WP-16 decision 27): whatever a notice, a job or the recorder has left lying. A piece whose room is shut finds its
  * end, a file that came late through the backup folder is sealed, one that never came is given up after 15 minutes, and a clear file
- * nobody waits for is deleted.
+ * nobody waits for, or that does not seal for a week, is deleted. That nothing lies in clear is written down only after a look.
  */
 final class BringBackupInJob implements ShouldQueue
 {
@@ -50,7 +51,7 @@ final class BringBackupInJob implements ShouldQueue
         return [new WithoutOverlapping('bring-backup-in')->dontRelease()->expireAfter($this->timeout)];
     }
 
-    public function handle(FollowPieces $follow, SettleRecording $settle, Intake $intake, Clock $clock): void
+    public function handle(FollowPieces $follow, SettleRecording $settle, Intake $intake, DropPieces $drop, Clock $clock): void
     {
         CallSession::query()->whereNotNull('ended_at')->whereIn('id', RecordingTrack::query()->select('call_session_id')->whereNull('clear_deleted_at')->whereIn('status', PieceStatus::unfinished()))
             ->orderBy('id')->each($follow->handle(...));
@@ -58,9 +59,11 @@ final class BringBackupInJob implements ShouldQueue
         CallSession::query()->whereNull('ended_at')->whereIn('id', RecordingTrack::query()->select('call_session_id')->whereNull('clear_deleted_at')->where('status', PieceStatus::Sealing->value))
             ->orderBy('id')->pluck('id')->each($follow->seal(...));
         $this->giveUp($clock);
-        $this->lateFiles($intake, $clock);
         Recording::query()->whereIn('status', ['recording', 'processing'])
             ->whereIn('consult_id', DB::table('consults')->select('id')->whereIn('status', ['ended', 'closed', 'cancelled']))->orderBy('id')->pluck('consult_id')->each($settle->handle(...));
+        // Last: the store is asked here, and when it does not answer the rest is done.
+        $this->closeOld($intake, $drop, $clock);
+        $this->lateFiles($intake, $clock);
     }
 
     private function giveUp(Clock $clock): void
@@ -73,9 +76,22 @@ final class BringBackupInJob implements ShouldQueue
                     $piece->forceFill(['status' => PieceStatus::Failed->value, 'failed_reason' => 'no_file'])->save();
                 }
             }));
-        // Nothing came in a week: nothing in clear is left to look for.
-        RecordingTrack::query()->where('status', PieceStatus::Failed->value)->whereNull('clear_deleted_at')->where('created_at', '<', $clock->now()->subDays(self::LATE_DAYS))
-            ->update(['clear_deleted_at' => $clock->now()]);
+    }
+
+    /** After a week nobody waits any more. The store is asked for each piece, and a file that lies there and never sealed goes, with an alert. */
+    private function closeOld(Intake $intake, DropPieces $drop, Clock $clock): void
+    {
+        $old = RecordingTrack::query()->where('status', PieceStatus::Failed->value)->whereNull('file_id')->whereNull('clear_deleted_at')
+            ->where('created_at', '<', $clock->now()->subDays(self::LATE_DAYS))->orderBy('id')->pluck('id');
+        foreach ($old as $id) {
+            $neverSealed = $intake->keys(PieceName::folder($id)) !== [];
+            if ($neverSealed) {
+                $drop->clear($id);
+                Log::critical('a clear piece of a recording did not seal for a week and was deleted', ['piece' => $id]);
+            }
+            RecordingTrack::query()->whereKey($id)->where('status', PieceStatus::Failed->value)->whereNull('file_id')
+                ->update(['clear_deleted_at' => $clock->now()] + ($neverSealed ? ['failed_reason' => 'never_sealed'] : []));
+        }
     }
 
     private function lateFiles(Intake $intake, Clock $clock): void
@@ -85,6 +101,8 @@ final class BringBackupInJob implements ShouldQueue
             $id = PieceName::idIn($key);
             $status = $id === null ? null : RecordingTrack::query()->whereKey($id)->value('status');
             if ($id !== null && $status === PieceStatus::Failed->value) {
+                // Something lies in clear again, also when it was closed before: it is sealed now, or goes with the next round.
+                RecordingTrack::query()->whereKey($id)->where('status', $status)->whereNotNull('clear_deleted_at')->update(['clear_deleted_at' => null]);
                 SealTrackJob::dispatch($id);
             } elseif (! in_array($status, PieceStatus::unfinished(), true) && ($status !== null || $writtenAt->lessThan($old))) {
                 // Sent twice by the backup, or deleted while the recorder still wrote, or no piece of ours at all.

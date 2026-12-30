@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Support;
 
+use App\Core\Files\Intake;
 use App\Core\Health\HealthCheck;
 use App\Core\Time\Clock;
 use App\Modules\Calls\Enums\PieceStatus;
 use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\RecordingTrack;
+use Illuminate\Database\Eloquent\Builder;
 use RuntimeException;
 
 /**
@@ -21,7 +23,7 @@ final class RecordingsCheck implements HealthCheck
     /** A recorder begins in seconds; after this it does not work. */
     private const int BEGIN_MINUTES = 2;
 
-    public function __construct(private readonly StorageRoom $room, private readonly PracticeLock $door, private readonly Clock $clock) {}
+    public function __construct(private readonly StorageRoom $room, private readonly PracticeLock $door, private readonly Intake $intake, private readonly Clock $clock) {}
 
     public function name(): string
     {
@@ -41,10 +43,19 @@ final class RecordingsCheck implements HealthCheck
             ->whereIn('call_session_id', CallSession::query()->whereNull('ended_at')->select('id'))->exists()) {
             throw new RuntimeException('the recorder does not begin to record an open call');
         }
-        $late = RecordingTrack::query()->whereNull('clear_deleted_at')->whereIn('status', [PieceStatus::Sealing->value, PieceStatus::Failed->value])
-            ->where('created_at', '<', $now->subMinutes(BringBackupInJob::MINUTES))->where('ended_at', '<', $now->subMinutes(BringBackupInJob::MINUTES))->count();
+        $since = $now->subMinutes(BringBackupInJob::MINUTES);
+        // Counted from the end of its room too: when the queue stands still, nobody has written down that the piece ended.
+        $late = RecordingTrack::query()->whereNull('clear_deleted_at')->whereIn('status', [...PieceStatus::unfinished(), PieceStatus::Failed->value])
+            ->where('created_at', '<', $since)->where(static fn (Builder $end) => $end->where('ended_at', '<', $since)
+            ->orWhere(static fn (Builder $room) => $room->whereNotNull('started_at')->whereNull('ended_at')->whereIn('call_session_id', CallSession::query()->where('ended_at', '<', $since)->select('id'))))
+            ->count();
         if ($late > 0) {
             throw new RuntimeException("{$late} pieces of recordings have not come for more than ".BringBackupInJob::MINUTES.' minutes: a clear file may lie on the machine of the recorder');
+        }
+        foreach ($this->intake->keys(PieceName::FOLDER) as $writtenAt) {
+            if ($writtenAt->lessThan($since)) {
+                throw new RuntimeException('a piece of a recording lies in clear in the file store for more than '.BringBackupInJob::MINUTES.' minutes');
+            }
         }
     }
 }
