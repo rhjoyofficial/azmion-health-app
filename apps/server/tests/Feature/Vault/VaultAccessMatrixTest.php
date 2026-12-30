@@ -16,17 +16,17 @@ use Tests\Support\PeopleFixtures;
 use Tests\Support\VaultFixtures;
 
 /*
- * plan-WP-18 decision 4: who may do what in a person's vault, cell by cell. The cells about values and alerts, and the
- * column of the duty doctor, come with 18b.
+ * plan-WP-18 decision 4: who may do what in a person's vault, cell by cell. What a
+ * doctor on duty may do with an alert is asked by AlertDesk (AlertOutcomeTest).
  */
 
-const VAM_ALL_RIGHTS = ['Read', 'Original', 'Upload', 'Change', 'Share'];
+const VAM_ALL_RIGHTS = ['Read', 'Original', 'Upload', 'Change', 'Share', 'LogValue', 'ConfirmValue'];
 
 /** The rights each kind of visitor has; a kind that is not named has none. */
 const VAM_RIGHTS = [
-    'own' => ['Read', 'Original', 'Upload', 'Change', 'Share'],
-    'family manager' => ['Read', 'Original', 'Upload', 'Change', 'Share'],
-    'caregiver with vault_all' => ['Read', 'Upload'],
+    'own' => VAM_ALL_RIGHTS,
+    'family manager' => VAM_ALL_RIGHTS,
+    'caregiver with vault_all' => ['Read', 'Upload', 'LogValue'],
     'adult with a family share' => ['Read'],
 ];
 

@@ -20,6 +20,17 @@ it('keeps no title, date or kind of a paper after a refused change', function ()
         ->and(json_encode(session()->all()))->not->toContain('HIV');
 });
 
+it('keeps no measured number and no report after a refused form of values', function (): void {
+    Route::post('vault-session-probe', fn () => request()->validate(['source' => 'in:nothing']))->middleware('web');
+
+    $this->post('vault-session-probe', [
+        'source' => 'report', 'vault_item_id' => '0195b3c6-7f00-7000-8000-00000000dead', 'values' => [['type_id' => 't', 'number' => '31.25', 'observed_at' => '2027-01-15T11:30']],
+    ])->assertSessionHasErrors('source');
+
+    expect(session('_old_input'))->toBe(['source' => 'report'])
+        ->and(json_encode(session()->all()))->not->toContain('31.25');
+});
+
 it('keeps no search word after a refused search, should a builder ever merge it into the request (props review R2, N2)', function (): void {
     Route::get('vault-session-probe', function (): array {
         request()->merge(['search' => 'HIV']);

@@ -92,18 +92,18 @@ const SAMPLE_DATA_MENUS = [
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
-        'home', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
     'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'settings-all', 'ai', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
-        'home', 'complaints', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
+        'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
-        'home', 'consults', 'support', 'complaints', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
@@ -343,7 +343,8 @@ describe('sample:seed', function (): void {
             ->and(DB::table('medicine_rules')->distinct()->pluck('list_tag')->sort()->values()->all())->toBe(['A', 'B1', 'B2', 'O', 'blocked'])
             ->and(DB::table('helplines')->where('number', '999')->where('scope', 'national')->exists())->toBeTrue()
             ->and(DB::table('hospitals')->distinct()->count('upazila_id'))->toBe(6)
-            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())->toBe(['glucose', 'haemoglobin', 'potassium'])
+            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())
+            ->toBe(DB::table('observation_types')->where('danger_limits', 'required')->orderBy('code')->pluck('code')->all())
             ->and(DB::table('danger_signs')->count())->toBe(11);
     });
 
@@ -394,7 +395,7 @@ describe('sample:seed', function (): void {
     it('writes the seed version of WP-10, WP-11, WP-12, WP-13, WP-15 and WP-18 on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp15b-wp23-wp18-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp15b-wp23-wp18-2');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {

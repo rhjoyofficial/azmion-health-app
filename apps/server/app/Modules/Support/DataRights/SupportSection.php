@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  * waits for the person ends: nobody can be called or answered any more, and the years begin with the end. Only a danger word that nobody
  * of ours has looked at keeps its conversation open.
  *
+ * Of a review the words go, everywhere and for good; its stars stay as a number that leads to nobody (decision 39).
+ *
  * What came through the contact page is not here: anybody could type any name and number there, so no row of it is known to be of this
  * person. It ends by itself after `retention.contact_messages.days`.
  */
@@ -38,7 +40,7 @@ final class SupportSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['complaints', 'support_threads', 'support_messages', 'support_tasks', 'contact_messages'];
+        return ['complaints', 'support_threads', 'support_messages', 'support_tasks', 'contact_messages', 'reviews'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -60,6 +62,11 @@ final class SupportSection implements PersonDataSection
         $ofThem('support_tasks', 'user_id')->whereIn('status', ['open', 'in_progress'])->where('kind', '<>', 'danger_message')
             ->when($login === null, static fn (Builder $tasks) => $tasks->whereNull('user_id'))
             ->update(['status' => 'cancelled', 'updated_at' => $now]);
+        // Also what a parent wrote about the consult of a child who is deleted: it is about the child.
+        $reviews = static fn (): Builder => DB::table('reviews')->where('author_side', 'patient')
+            ->where(static fn (Builder $either) => $either->whereIn('consult_id', DB::table('consults')->select('id')->where('person_id', $personId))
+                ->when($login !== null, static fn (Builder $also) => $also->orWhere('author_user_id', $login)));
+        $reviews()->whereNotNull('comment_enc')->update(['comment' => null, 'comment_enc' => null, 'updated_at' => $now]);
 
         $complaints = sprintf(self::RECORD, 'retention.complaints.years');
         $support = sprintf(self::RECORD, 'retention.support.years');
@@ -68,6 +75,7 @@ final class SupportSection implements PersonDataSection
             ->kept('complaints', $ofThem('complaints', 'raised_by')->count(), $complaints)
             ->kept('support_threads', $ofThem('support_threads', 'user_id')->count(), $support)
             ->kept('support_messages', $login === null ? 0 : DB::table('support_messages')->where('sender_user_id', $login)->count(), $support)
-            ->kept('support_tasks', $ofThem('support_tasks', 'user_id')->count(), $support);
+            ->kept('support_tasks', $ofThem('support_tasks', 'user_id')->count(), $support)
+            ->kept('reviews', $reviews()->count(), 'only the stars, '.sprintf(self::RECORD, 'retention.reviews.years'));
     }
 }

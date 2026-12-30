@@ -163,7 +163,7 @@ return [
         'scheduled_notifications.person_id' => ['subject' => 'person', 'export' => 'none: pending reminders', 'erase' => 'delete', 'owner_wp' => 'WP-15', 'implemented' => true],
         'complaints.person_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'complaints.raised_by' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => true],
-        'reviews.author_user_id' => ['subject' => 'person', 'export' => 'support.reviews', 'erase' => 'keep_until_retention:retention.reviews.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'reviews.author_user_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.reviews.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_threads.person_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_threads.user_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_messages.sender_user_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
@@ -193,8 +193,8 @@ return [
         'files.owner_person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'upload_sessions.person_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
-        'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
-        'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
+        'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
+        'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
         'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
         'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'anonymise:content_enc', 'owner_wp' => 'WP-20', 'implemented' => true],
         'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
@@ -222,7 +222,7 @@ return [
         // Our own people and what they did. Whom of us a complaint is about stays with the complaint, for its years.
         'complaints.about_user_id', 'complaints.assigned_to', 'complaints.urgent_seen_by', 'consent_documents.published_by',
         'contact_messages.assigned_to', 'contact_messages.done_by', 'contact_messages.urgent_seen_by',
-        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by',
+        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by', 'critical_alerts.outcome_by',
         'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
         'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
         // An offer goes with its doctor, whoever made it (plan-WP-11 decision 58).

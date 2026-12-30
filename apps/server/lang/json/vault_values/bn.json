@@ -1,0 +1,21 @@
+{
+    "vault_values.danger.age_not_covered": "এই বয়সের শিশুর জন্য এই মান যাচাই করা হয় না। চিন্তা হলে 999 নম্বরে কল করুন অথবা হাসপাতালে যান।",
+    "vault_values.danger.too_old": "{date} তারিখে এটি বিপজ্জনক মান ছিল। এরপর ডাক্তার না দেখিয়ে থাকলে এখনই দেখান।",
+    "vault_values.danger.not_sent": "এই মানের কথা কোনো ডাক্তারকে জানানো হয়নি। এরপর ডাক্তার না দেখিয়ে থাকলে এখনই দেখান।",
+    "vault_values.form.number_missing": "সংখ্যাটি লিখুন।",
+    "vault_values.form.time_missing": "মাপার দিন ও সময় লিখুন।",
+    "vault_values.form.nothing": "অন্তত একটি সংখ্যা লিখুন।",
+    "vault_values.form.too_many": "একবারে সর্বোচ্চ {max}টি সংখ্যা সেভ করা যায়।",
+    "vault_values.view.dangerous": "বিপজ্জনক মান",
+    "vault_values.view.outside": "সীমার বাইরে",
+    "vault_values.view.range": "রিপোর্টে লেখা স্বাভাবিক সীমা: {low} থেকে {high}",
+    "vault_values.view.range_from": "রিপোর্টে লেখা স্বাভাবিক সীমা: {low} বা তার বেশি",
+    "vault_values.view.range_to": "রিপোর্টে লেখা স্বাভাবিক সীমা: সর্বোচ্চ {high}",
+    "vault_values.view.measured": "মাপা হয়েছে {date}",
+    "vault_values.view.source.report": "রিপোর্ট দেখে লেখা",
+    "vault_values.view.source.wellness": "বাড়িতে মাপা",
+    "vault_values.view.source.partner_lab": "ল্যাব থেকে",
+    "vault_values.view.source.doctor": "একজন ডাক্তারের লেখা",
+    "vault_values.view.source.ocr": "কাগজ থেকে পড়া",
+    "vault_values.view.from_paper": "এই কাগজের মান"
+}

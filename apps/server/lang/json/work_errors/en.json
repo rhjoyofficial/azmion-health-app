@@ -1,0 +1,15 @@
+{
+    "work_errors.closed": "This consult is closed. To change the notes, write a correction.",
+    "work_errors.draft_unknown": "This draft does not belong to this consult.",
+    "work_errors.not_closed": "This consult is still open. Just write in the notes.",
+    "work_errors.closed_for_doctor": "Our office closed this consult, so its notes stay as they are. Please call us.",
+    "work_errors.nothing_written": "Write something first.",
+    "work_errors.nothing_changed": "Nothing has changed.",
+    "work_errors.name_taken": "You have a template with this name already.",
+    "work_errors.shelf_full": "You have kept as many as fit here. Delete one first.",
+    "work_errors.medicine_gone": "This medicine is not on our list any more.",
+    "work_errors.chat_taken": "Another doctor has this chat already.",
+    "work_errors.chat_own_side": "This chat is not for you. Another doctor takes it.",
+    "work_errors.chat_answered": "This chat has its answer already.",
+    "work_errors.chat_over": "This chat is closed."
+}

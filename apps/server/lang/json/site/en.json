@@ -142,5 +142,7 @@
     "site.emergency.none": "We have no hospital of this place on our list yet. Call 999.",
     "site.emergency.open_room": "Has an emergency room",
     "site.emergency.map": "Show on the map",
-    "site.emergency.failed": "The hospitals could not be loaded. Choose again, or call 999."
+    "site.emergency.failed": "The hospitals could not be loaded. Choose again, or call 999.",
+    "site.doctor.reviews": "What patients say",
+    "site.doctor.rating": "{average} out of {most}, {count} reviews"
 }

@@ -88,12 +88,53 @@ final class DutySeats
      */
     public function present(ShiftKind $kind): array
     {
-        $free = array_column($this->onDuty->now($kind), 'doctorId');
-        $shifts = $this->runningShifts($kind);
-        $busy = $shifts === [] ? [] : DB::table('duty_shift_members')->whereIn('duty_shift_id', $shifts)->where('role', MemberRole::DutyDoctor->value)
-            ->where('availability', DutyAvailability::Busy->value)->whereNull('checked_out_at')->pluck('doctor_id')->all();
+        return array_values(array_unique(array_merge(...array_values($this->presentByShift($kind)))));
+    }
 
-        return array_values(array_unique([...$free, ...array_map(strval(...), $busy)]));
+    /**
+     * The same by shift, the shift that started first before the others. A shift where nobody is there is not in it.
+     *
+     * @return array<string, list<string>> doctor ids by shift id
+     */
+    public function presentByShift(ShiftKind $kind): array
+    {
+        $shifts = $this->runningShifts($kind);
+        if ($shifts === []) {
+            return [];
+        }
+        $there = array_fill_keys($shifts, []);
+        foreach ($this->onDuty->now($kind) as $seat) {
+            $there[$seat['shiftId']][] = $seat['doctorId'];
+        }
+        $busy = DB::table('duty_shift_members')->whereIn('duty_shift_id', $shifts)->where('role', MemberRole::DutyDoctor->value)
+            ->where('availability', DutyAvailability::Busy->value)->whereNull('checked_out_at')->orderBy('id')->get(['duty_shift_id', 'doctor_id']);
+        foreach ($busy as $seat) {
+            $there[(string) $seat->duty_shift_id][] = (string) $seat->doctor_id;
+        }
+
+        return array_filter($there, static fn (array $doctors): bool => $doctors !== []);
+    }
+
+    /**
+     * The seat of this doctor on the shift of this kind that runs now. There is one at most, also at the handover: the database refuses an
+     * open seat on two shifts whose times overlap (duty_shift_members_one_place_guard, for new times duty_shifts_one_place_guard), and a
+     * shift runs from its start up to its end, the end not counted, as those guards count it.
+     *
+     * @return array{shiftId: string, endsAt: CarbonImmutable, availability: DutyAvailability, isSupervisor: bool}|null
+     */
+    public function seatNow(ShiftKind $kind, string $doctorId): ?array
+    {
+        $shifts = $this->runningShifts($kind);
+        $row = $shifts === [] ? null : DB::table('duty_shift_members as m')->join('duty_shifts as s', 's.id', '=', 'm.duty_shift_id')
+            ->whereIn('m.duty_shift_id', $shifts)->where('m.doctor_id', $doctorId)->whereNull('m.checked_out_at')
+            ->orderBy('s.starts_at')->orderBy('s.id')->first(['s.id', 's.ends_at', 'm.availability', 'm.role']);
+
+        return $row === null ? null : [
+            'shiftId' => (string) $row->id,
+            'endsAt' => CarbonImmutable::parse($row->ends_at)->utc(),
+            'availability' => DutyAvailability::from($row->availability),
+            'isSupervisor' => $row->role === MemberRole::Supervisor->value,
+        ];
     }
 
     /**

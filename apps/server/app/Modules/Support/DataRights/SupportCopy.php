@@ -7,8 +7,10 @@ namespace App\Modules\Support\DataRights;
 use App\Core\DataRights\ExportBundle;
 use App\Models\User;
 use App\Modules\Accounts\Support\Sections\SectionPart;
+use App\Modules\Support\Actions\Reviews\OwnReview;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Models\ComplaintEvent;
+use App\Modules\Support\Models\Review;
 use App\Modules\Support\Models\SupportThread;
 use App\Modules\Support\Support\OwnComplaint;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +33,7 @@ final class SupportCopy
         $login = User::query()->whereIn('id', DB::table('persons')->select('user_id')->where('id', $personId))->first();
         $this->conversations($part, $personId, $login);
         $this->complaints($part, $personId, $login);
+        $this->reviews($part, $personId, $login);
 
         $bundle->put($key, $part->toArray());
     }
@@ -46,6 +49,20 @@ final class SupportCopy
             }
             foreach ($thread->messages as $line) {
                 $part->line($line->sender_side === 'user' ? 'support_own_words' : 'support_our_words', SectionPart::moment($line->sent_at), $line->body_enc);
+            }
+        }
+    }
+
+    /** What was given about their consults. The words go to whoever wrote them, as on the page (OwnReview). */
+    private function reviews(SectionPart $part, string $personId, ?User $login): void
+    {
+        $reviews = Review::query()->where('author_side', 'patient')
+            ->where(fn (Builder $any) => $any->whereIn('consult_id', DB::table('consults')->select('id')->where('person_id', $personId))->when($login !== null, fn (Builder $also) => $also->orWhere('author_user_id', $login?->id)))
+            ->orderBy('created_at')->orderBy('id')->get();
+        foreach ($reviews as $one) {
+            $part->line('review', SectionPart::moment($one->created_at), "{$one->rating} / 5", SectionPart::word('review_state.'.OwnReview::state($one)));
+            if ($one->comment_enc !== null && $one->author_user_id === $login?->id) {
+                $part->line('support_own_words', $one->comment_enc);
             }
         }
     }

@@ -55,6 +55,20 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
     });
 });
 
+it('leads to the review of the consult only when the server says so', () => {
+    const link = () =>
+        screen.queryByRole('link', {
+            name: w('en', 'booking_mine.show.review'),
+        });
+    const { unmount } = renderKit(<BookingShow {...show} />);
+    expect(link()).toBeNull();
+    unmount();
+
+    const own = { ...show.own!, reviewUrl: '/app/consults/c1/review' };
+    renderKit(<BookingShow {...show} own={own} />);
+    expect(link()).toHaveAttribute('href', '/app/consults/c1/review');
+});
+
 describe('the way to the call', () => {
     it.each(['bn', 'en'] as const)('is one button, in %s', (locale) => {
         renderKit(<BookingShow {...show} />, { locale });

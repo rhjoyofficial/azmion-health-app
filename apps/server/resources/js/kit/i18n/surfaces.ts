@@ -13,8 +13,10 @@ export type WordSurface =
     | 'patient_call'
     | 'patient_now'
     | 'patient_videos'
+    | 'patient_review'
     | 'console'
     | 'console_call'
+    | 'console_work'
     | 'admin'
     | 'all';
 
@@ -46,6 +48,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'rx_report',
         'support',
         'vault_pages',
+        // Measured values and their marks.
+        'vault_values',
     ],
     // The pages about money. In the list above, their words would make every page of a patient heavier.
     patient_money: [
@@ -92,6 +96,19 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'site_videos',
         'videos',
     ],
+    // "How was it?", opened from a notice: few words, and no other page carries them.
+    patient_review: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'reviews',
+    ],
     // The page of a call: the first thing it needs is the line, so it carries few words (`forms` came with the papers), and no other page carries its own.
     patient_call: [
         'accounts',
@@ -127,6 +144,36 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'vault_pages',
     ],
     // Doctors.
+    // The workspace of a consult (WP-19): the call, the record of the patient, the notes and the prescription.
+    console_work: [
+        'accounts',
+        'admin_common',
+        // The lines of the menu, as on every page of the console.
+        'admin_nav',
+        'auth',
+        // Signing asks for the PIN again.
+        'auth_errors',
+        'booking',
+        'booking_office',
+        'call',
+        'common',
+        'console_vault',
+        'data',
+        'doctors',
+        'duty_desk',
+        'feedback',
+        'fees',
+        'forms',
+        'nav',
+        'notices',
+        'roster',
+        // The warnings that only the doctor of the prescription may read (WP-17).
+        'rx_office',
+        'rx_page',
+        'vault_pages',
+        'work_page',
+        'work_shelf',
+    ],
     console: [
         'accounts',
         'admin_common',
@@ -141,6 +188,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'common',
         'complaints',
         'complaints_desk',
+        // The home page: the day of the doctor (WP-19).
+        'console_day',
         'console_vault',
         'console_videos',
         'data',
@@ -165,6 +214,11 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'site_videos',
         'support',
         'videos_common',
+        'vault_values',
+        'work_chats',
+        'work_numbers',
+        'work_office',
+        'work_shelf',
     ],
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
@@ -204,6 +258,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'papers',
+        'reviews_desk',
         'roster',
         'roster_swaps',
         // WP-17: the contents of medicines, and a prescription read by the office.
@@ -214,6 +269,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'site_videos',
         'support_office',
         'videos_common',
+        // The numbers of a doctor (WP-19).
+        'work_numbers',
     ],
 };
 

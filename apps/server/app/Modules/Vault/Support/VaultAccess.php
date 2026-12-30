@@ -10,6 +10,7 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\VaultItem;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -28,6 +29,9 @@ final class VaultAccess
      * `vault_all` (decision 24): a signed prescription asks for the scope `prescriptions`, and the rest is for the own side alone.
      */
     private const string OTHERS_SEE = 'upload';
+
+    /** Where a value without a paper comes from when the patient's side typed it; a doctor's or a laboratory's is for the own side alone. */
+    private const array TYPED = ['report', 'wellness'];
 
     public function __construct(
         private readonly PersonGuard $guard,
@@ -83,6 +87,32 @@ final class VaultAccess
         }
 
         return $items->withoutHiddenFor($viewer, $personId);
+    }
+
+    /**
+     * The values of this person the viewer may read (decision 20): whoever is not the own side does not see the value of a paper they may
+     * not see, none of a paper that is gone, and without a paper only what the patient's side typed itself. Add conditions with where(), as with items().
+     *
+     * @return Builder<Observation>
+     */
+    public function values(User $viewer, string $personId): Builder
+    {
+        $values = Observation::query()->whereNull('observations.deleted_at');
+        $basis = $this->basis($viewer, $personId, VaultRight::Read);
+        if ($basis === null) {
+            return $values->whereRaw('false');
+        }
+        if (! VaultRight::isOwnSide($basis)) {
+            $values->where(fn (Builder $seen) => $seen->where(fn (Builder $typed) => $typed->whereNull('observations.vault_item_id')->whereIn('observations.source', self::TYPED))
+                ->orWhereIn('observations.vault_item_id', $this->items($viewer, $personId)->select('vault_items.id')));
+        }
+
+        return $values->withoutHiddenFor($viewer, $personId);
+    }
+
+    public function seesValue(User $viewer, Observation $value): bool
+    {
+        return $this->values($viewer, $value->person_id)->whereKey($value->id)->exists();
     }
 
     private static function showsSource(PersonBasis $basis, VaultItem $item): bool

@@ -44,5 +44,14 @@
     "support_errors.contact_only_complaint": "A complaint ends only as a real one. Press \"Make it a complaint\".",
     "support_errors.contact_spam_admin": "Only an admin may call a complaint spam.",
     "support_errors.doctor_unknown": "This doctor was not found. Search again.",
-    "support_errors.colleague_does": "This is about you or somebody near you. A colleague does this one."
+    "support_errors.colleague_does": "This is about you or somebody near you. A colleague does this one.",
+    "support_errors.review_there": "This consult has its review already.",
+    "support_errors.review_too_soon": "You can review it when the consult is closed.",
+    "support_errors.review_not_held": "This consult was not completed, so it cannot be reviewed.",
+    "support_errors.review_too_late": "The time to review this consult is over.",
+    "support_errors.review_own": "Nobody can review themselves.",
+    "support_errors.review_taken_back": "Whoever wrote this review has taken it back.",
+    "support_errors.review_no_words": "There are no words in this review.",
+    "support_errors.review_decided": "Somebody has decided about this review already. Look at the list again.",
+    "support_errors.review_not_now": "A note about this consult cannot be sent now."
 }

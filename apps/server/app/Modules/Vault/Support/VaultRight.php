@@ -22,12 +22,18 @@ enum VaultRight
     /** Share with a doctor, extend, stop, see the shares. */
     case Share;
 
+    /** Type a number measured at home, and take an own one back. */
+    case LogValue;
+
+    /** Type a number from a report: the number is the report's word, so only the own side says it (decision 4). */
+    case ConfirmValue;
+
     public function isFor(PersonBasis $basis): bool
     {
         return match ($this) {
             self::Read => true,
-            self::Upload => $basis !== PersonBasis::Shared,
-            self::Original, self::Change, self::Share => self::isOwnSide($basis),
+            self::Upload, self::LogValue => $basis !== PersonBasis::Shared,
+            self::Original, self::Change, self::Share, self::ConfirmValue => self::isOwnSide($basis),
         };
     }
 

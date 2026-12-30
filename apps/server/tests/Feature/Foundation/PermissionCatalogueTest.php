@@ -168,6 +168,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'prescriptions.consults.close_for_doctor',
             // plan-WP-13 decision 44: an admin may be the second person of finance, and only that.
             'payments.payout_items.agree_not_paid',
+            // plan-WP-19 decisions 9 and 10: the notes of an own consult, own templates and favourites.
+            'doctor_portal.notes.write', 'doctor_portal.templates.manage_own',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')

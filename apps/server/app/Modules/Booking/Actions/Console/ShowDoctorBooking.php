@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
 use App\Modules\Booking\Contracts\CallDoor;
+use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\Http\Support\DoctorBookingRows;
 use App\Modules\Booking\Http\Support\ReferralPages;
@@ -39,6 +40,7 @@ final class ShowDoctorBooking
         private readonly OpenForm $form,
         private readonly CallDoor $call,
         private readonly ReferralPages $referrals,
+        private readonly ReviewDoor $review,
     ) {}
 
     /**
@@ -53,21 +55,42 @@ final class ShowDoctorBooking
             throw new NotFoundHttpException;
         }
         $this->access->log($booking->person_id, $booking, AccessBasis::Consult);
-        // Asked from the container: the class is final, and a test may put a stand-in there.
-        $intake = app(ReadIntake::class)->handle($booking);
 
         return [
             'booking' => $this->rows->of([$booking])[0],
-            // Without a form there is no question to show: the template of today was never answered.
-            'questions' => $intake['version'] === null ? [] : $intake['questions'],
-            'answers' => $intake['answers'],
-            'voice' => $this->voice($intake['voice']),
+            ...$this->form($booking),
             // Made here and not in the constructor: whatever is wrong with the AI, the doctor gets the form and the recording.
             'ai' => rescue(fn (): ?array => app(VisitBrief::class)->forDoctor($doctor, $booking->id)),
             'referral' => $this->referrals->reason($booking, (string) ApprovedDoctor::idOf($doctor)),
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
             'callUrl' => $this->call->forDoctor($booking->id),
+            'note' => $this->review->forDoctor($doctor, $booking->id),
+        ];
+    }
+
+    /**
+     * What the patient wrote and said, for the history beside a consult (plan-WP-19 decision 7). Whoever asks has asked for the right to
+     * this consult and has written the access log.
+     *
+     * @return array<string, mixed>
+     */
+    public function formOf(string $bookingId): array
+    {
+        return $this->form(Booking::query()->findOrFail($bookingId));
+    }
+
+    /** @return array<string, mixed> questions, answers and voice */
+    private function form(Booking $booking): array
+    {
+        // Asked from the container: the class is final, and a test may put a stand-in there.
+        $intake = app(ReadIntake::class)->handle($booking);
+
+        return [
+            // Without a form there is no question to show: the template of today was never answered.
+            'questions' => $intake['version'] === null ? [] : $intake['questions'],
+            'answers' => $intake['answers'],
+            'voice' => $this->voice($intake['voice']),
         ];
     }
 
