@@ -273,7 +273,9 @@ describe('the answer to a save', () => {
             />,
         );
 
-        expect(screen.getByText(patientAlert.message)).toBeInTheDocument();
+        expect(
+            screen.getByText(/This value can be dangerous/),
+        ).toBeInTheDocument();
         expect(screen.getByText('Sample Hospital')).toBeInTheDocument();
         expect(screen.getByText('Health line')).toBeInTheDocument();
         expect(screen.queryByText('Open the message')).toBeNull();
@@ -295,6 +297,7 @@ describe('the page of the message', () => {
                 {...alertPage}
                 alert={{
                     ...patientAlert,
+                    message: null,
                     isAnswered: true,
                     answeredAt: '2026-12-30T12:00:00+00:00',
                 }}
@@ -303,7 +306,7 @@ describe('the page of the message', () => {
         expect(
             screen.getByText(/A doctor has dealt with this value/),
         ).toBeInTheDocument();
-        expect(screen.queryByText(patientAlert.message)).toBeNull();
+        expect(screen.queryByText(/This value can be dangerous/)).toBeNull();
     });
 
     it('shows a caregiver no empty list of hospitals', () => {

@@ -136,6 +136,16 @@ it('does not show the value of a hidden or a deleted paper to anybody but the ow
     expect(($this->seen)($caregiver, $person))->toBe([$atHome])->and(($this->seen)($user, $person))->toBe([$ofPaper, $atHome]);
 });
 
+it('does not show a value that a doctor or a laboratory wrote, and that has no paper, to anybody but the own side', function (string $source): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $caregiver = ActingFor::asCaregiver($person, ['vault_all']);
+    ($this->save)($user, $person, ValueSource::Wellness);
+    $atHome = Observation::query()->sole()->id;
+    $theirs = Observation::factory()->create(['person_id' => $person->id, 'source' => $source, 'vault_item_id' => null])->id;
+
+    expect(($this->seen)($caregiver, $person))->toBe([$atHome])->and(($this->seen)($user, $person))->toEqualCanonicalizing([$atHome, $theirs]);
+})->with(['doctor', 'partner_lab']);
+
 it('lets the own side take back any typed value, and a caregiver only an own one', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     $caregiver = ActingFor::asCaregiver($person, ['vault_all']);

@@ -112,7 +112,7 @@ const VPC_FIELDS = [
     'ValueKind' => ['id' => 'string', 'name' => 'string', 'unit' => 'string', 'otherUnit' => 'string | null'],
     'ValuesPaper' => ['id' => 'string', 'title' => 'string', 'occurredOn' => 'string'],
     'ValuesForm' => ['isOpen' => 'boolean', 'source' => "'report' | 'wellness'", 'paper' => 'ValuesPaper | null', 'kinds' => 'ValueKind[]', 'maxValues' => 'number', 'now' => 'string', 'saveUrl' => 'string'],
-    'PatientAlert' => ['message' => 'string', 'isAnswered' => 'boolean', 'answeredAt' => 'string | null', 'value' => 'ValueRow', 'help' => 'HelpNow'],
+    'PatientAlert' => ['message' => 'string | null', 'isAnswered' => 'boolean', 'answeredAt' => 'string | null', 'value' => 'ValueRow', 'help' => 'HelpNow'],
     'ValuesSaved' => ['count' => 'number', 'alert' => "'none' | 'asked' | 'escalated'", 'warnings' => 'string[]', 'emergency' => 'PatientAlert | null'],
     'VaultValuesPageProps' => ['personName' => 'string', 'barName' => 'string | null', 'values' => 'ValueRow[]', 'form' => 'ValuesForm | null', 'saved' => 'ValuesSaved | null', 'alertUrl' => 'string | null', 'backUrl' => 'string'],
     'VaultValueHistoryPageProps' => ['personName' => 'string', 'barName' => 'string | null', 'name' => 'string', 'values' => 'VaultList<ValueRow>', 'alertUrl' => 'string | null', 'backUrl' => 'string'],
@@ -122,7 +122,7 @@ const VPC_FIELDS = [
     'DutyAlertPerson' => ['name' => 'string | null', 'age' => 'number | null', 'sex' => 'string | null'],
     'DutyAlertValue' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'observedAt' => 'string', 'isFromReport' => 'boolean'],
     'DutyAlertTaken' => ['at' => 'string', 'by' => 'string | null'],
-    'DutyAlertHolder' => ['id' => 'string', 'name' => 'string | null', 'isYou' => 'boolean'],
+    'DutyAlertHolder' => ['id' => 'string | null', 'name' => 'string | null', 'isYou' => 'boolean'],
     'DutyAlertOutcome' => ['outcome' => 'AlertOutcomeWord', 'note' => 'string | null', 'at' => 'string', 'by' => 'string | null'],
     'DutyAlertPageProps' => ['state' => 'AlertState', 'secondsLeft' => 'number | null', 'raisedAt' => 'string', 'escalatedAt' => 'string | null', 'escalation' => "'no_shift' | 'not_acknowledged' | 'no_outcome' | 'not_reached' | null", 'isNobodyTold' => 'boolean', 'person' => 'DutyAlertPerson', 'value' => 'DutyAlertValue', 'latest' => 'DutyAlertValue | null', 'limits' => 'ValueRange', 'taken' => 'DutyAlertTaken | null', 'holder' => 'DutyAlertHolder | null', 'outcomes' => 'DutyAlertOutcome[]', 'acknowledgeUrl' => 'string | null', 'takeOverUrl' => 'string | null', 'outcomeUrl' => 'string | null', 'numberUrl' => 'string | null', 'backUrl' => 'string'],
     'CallNumber' => ['number' => 'string | null', 'whose' => 'string | null', 'isOwn' => 'boolean'],
@@ -162,7 +162,7 @@ const VPC_DOCTOR_SCHEMAS = [
 
 /** The fields of a measured value, for every reader of the patient app (FHIR Observation). */
 const VPC_API_VALUE = [
-    'id' => 'string uuid', 'code' => 'string', 'name_bn' => 'string', 'name_en' => 'string', 'number' => 'string', 'unit' => 'string', 'ref_low' => 'string|null',
+    'id' => 'string uuid', 'type_id' => 'string|null uuid', 'code' => 'string', 'name_bn' => 'string', 'name_en' => 'string', 'number' => 'string', 'unit' => 'string', 'ref_low' => 'string|null',
     'ref_high' => 'string|null', 'is_outside_range' => 'boolean', 'is_dangerous' => 'boolean', 'warning' => 'string|null', 'observed_at' => 'string date-time',
     'source' => 'string report/wellness/partner_lab/doctor/ocr', 'vault_item_id' => 'string|null uuid',
 ];
@@ -172,7 +172,7 @@ const VPC_ALERT_STATES = 'waiting/escalated/taken/taken_late/not_reached/closed'
 /** The answers of the values and of the alerts (18b), as VPC_SCHEMAS writes them. */
 const VPC_VALUE_SCHEMAS = [
     'Observation' => VPC_API_VALUE,
-    'ObservationSaved' => [...VPC_API_VALUE, 'alert' => 'string none/asked/escalated', 'alert_id' => 'string|null uuid'],
+    'ObservationSaved' => [...VPC_API_VALUE, 'alert' => 'string none/asked/escalated'],
     'ObservationType' => [
         'id' => 'string uuid', 'sources' => 'array of string report/wellness', 'code' => 'string', 'name_bn' => 'string', 'name_en' => 'string', 'unit' => 'string', 'other_unit' => 'string|null',
     ],
@@ -184,7 +184,7 @@ const VPC_VALUE_SCHEMAS = [
         'id' => 'string uuid', 'state' => 'string '.VPC_ALERT_STATES, 'seconds_left' => 'integer|null', 'raised_at' => 'string date-time', 'escalated_at' => 'string|null date-time',
         'escalation' => 'string|null', 'is_nobody_told' => 'boolean', 'person' => 'object', 'person.name' => 'string|null', 'person.age' => 'integer|null', 'person.sex' => 'string|null',
         'value' => 'DutyAlertValue', 'latest' => 'DutyAlertValue|null', 'limits' => 'object', 'limits.low' => 'string|null', 'limits.high' => 'string|null', 'taken' => 'object|null', 'taken.at' => 'string date-time',
-        'taken.by' => 'string|null', 'holder' => 'object|null', 'holder.id' => 'string uuid', 'holder.name' => 'string|null', 'holder.is_you' => 'boolean', 'outcomes' => 'array of object',
+        'taken.by' => 'string|null', 'holder' => 'object|null', 'holder.id' => 'string|null uuid', 'holder.name' => 'string|null', 'holder.is_you' => 'boolean', 'outcomes' => 'array of object',
         'outcomes.outcome' => 'string contacted_patient/advised_emergency/not_reached/false_alarm/other', 'outcomes.note' => 'string|null', 'outcomes.at' => 'string date-time',
         'outcomes.by' => 'string|null', 'may_acknowledge' => 'boolean', 'may_take_over' => 'boolean', 'may_write_outcome' => 'boolean', 'may_see_number' => 'boolean',
     ],

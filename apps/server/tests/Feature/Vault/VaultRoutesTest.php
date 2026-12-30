@@ -38,7 +38,7 @@ const VAULT_ROUTES = [
     'DELETE app/people/{person}/vault/shares/{grant}' => ['stop', 'throttle:api', 'person:vault_all'],
     'DELETE app/people/{person}/vault/shares/doctors/{doctor}' => ['stop', 'throttle:api', 'person:vault_all'],
     'GET app/people/{person}/vault/values' => ['read', 'throttle:api', 'person:vault_all'],
-    'GET app/people/{person}/vault/values/{code}' => ['read', 'throttle:api', 'person:vault_all'],
+    'GET app/people/{person}/vault/values/{type}' => ['read', 'throttle:api', 'person:vault_all'],
     // The key for the source that is sent is asked by RecordValuesRequest (ValuesPagesTest).
     'POST app/people/{person}/vault/values' => ['read', 'throttle:vault_values', 'person:vault_all'],
     'DELETE app/people/{person}/vault/values/{value}' => ['log', 'throttle:api', 'person:vault_all'],

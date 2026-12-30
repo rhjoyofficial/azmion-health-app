@@ -25,7 +25,7 @@ export const potassium: ValueRow = {
     warning: null,
     observedAt: '2026-12-29T04:30:00+00:00',
     source: 'report',
-    historyUrl: `${vault}/values/potassium`,
+    historyUrl: `${vault}/values/t3`,
     paperUrl: null,
     deleteUrl: null,
 };
@@ -38,7 +38,7 @@ export const glucose: ValueRow = {
     isOutsideRange: false,
     isDangerous: false,
     source: 'wellness',
-    historyUrl: `${vault}/values/glucose`,
+    historyUrl: `${vault}/values/t1`,
 };
 
 export const homeForm: ValuesForm = {

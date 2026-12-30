@@ -95,6 +95,10 @@ it('says to the second doctor who was first, and lets nobody but the holder see 
     expect(implode(' ', PeopleFixtures::errors($refused)))->toContain('Another doctor');
     ($this->post)($second, "{$this->one}/phone")->assertNotFound();
     $seen = ($this->page)($second, 'console/critical-alerts/show', $this->one);
+    // The id of a doctor goes out only with the take-over that names it.
+    expect($seen['holder']['id'])->toBeNull();
+    ($this->post)($this->doctor, "{$this->one}/outcome", ['outcome' => 'not_reached']);
+    expect(($this->page)($second, 'console/critical-alerts/show', $this->one)['holder']['id'])->toBe(AlertFixtures::doctorId($this->doctor));
     expect([$seen['holder']['isYou'], $seen['numberUrl'], $seen['outcomeUrl'], $seen['taken']['by']])->toBe([false, null, null, 'Duty Doctor']);
 });
 

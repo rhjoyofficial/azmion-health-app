@@ -25,9 +25,11 @@ beforeEach(function (): void {
     $this->clock = AlertFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient();
     $this->at = fn (string $below = '', ?Person $person = null): string => '/app/people/'.($person ?? $this->person)->id."/vault{$below}";
+    // A kind of value stands in an address only as the id of its row.
+    $this->kind = fn (string $code): string => ObservationType::query()->active()->where('code', $code)->sole()->id;
     $this->body = fn (string $code, string $number, array $more = [], string $source = 'wellness', ?string $paper = null): array => [
         'source' => $source, 'vault_item_id' => $paper,
-        'values' => [['type_id' => ObservationType::query()->active()->where('code', $code)->sole()->id, 'number' => $number, 'observed_at' => '2027-01-15T11:30', ...$more]],
+        'values' => [['type_id' => ($this->kind)($code), 'number' => $number, 'observed_at' => '2027-01-15T11:30', ...$more]],
     ];
 });
 
@@ -43,7 +45,7 @@ it('shows the latest value of each kind with its marks, and the form for what wa
         ->and(array_keys($rows))->toEqualCanonicalizing(['Glucose', 'Pulse'])
         ->and([$rows['Glucose']['number'], $rows['Glucose']['isOutsideRange'], $rows['Glucose']['range']])->toBe(['6.8', false, null])
         ->and([$rows['Pulse']['isOutsideRange'], $rows['Pulse']['isDangerous'], $rows['Pulse']['range']])->toBe([true, false, ['low' => '60', 'high' => '70']])
-        ->and($rows['Glucose']['historyUrl'])->toBe(($this->at)('/values/glucose'))
+        ->and($rows['Glucose']['historyUrl'])->toBe(($this->at)('/values/'.($this->kind)('glucose')))
         ->and([$props['form']['isOpen'], $props['form']['source'], $props['form']['paper'], $props['form']['maxValues'], $props['form']['now']])->toBe([true, 'wellness', null, 10, '2027-01-15T12:00'])
         ->and([$props['saved'], $props['alertUrl'], $props['backUrl']])->toBe([null, null, ($this->at)()]);
 });
@@ -105,6 +107,19 @@ it('says at once that a doctor was asked, and shows the emergency at once when n
         ->and($escalated['alertUrl'])->toBe(($this->at)("/alerts/{$alert->id}"));
 });
 
+it('keeps only ids of a save in the session, and tells it on the page of that person alone', function (): void {
+    $child = PeopleFixtures::dependant(PeopleFixtures::group($this->person));
+    $old = ['observed_at' => '2026-12-20T11:30'];
+    ShareFixtures::send($this->user, 'post', ($this->at)('/values'), ($this->body)('glucose', '30', $old));
+    $kept = (string) json_encode(session()->all(), JSON_UNESCAPED_UNICODE);
+    $words = PeopleFixtures::page(($this->at)('/values'))[1]['saved']['warnings'];
+    ShareFixtures::send($this->user, 'post', ($this->at)('/values'), ($this->body)('glucose', '30', $old));
+
+    expect($words)->toHaveCount(1)
+        ->and($kept)->toContain(Observation::query()->orderBy('id')->firstOrFail()->id)->not->toContain($words[0], 'warnings', 'glucose')
+        ->and(PeopleFixtures::page(($this->at)('/values', $child))[1]['saved'])->toBeNull();
+});
+
 it('puts a refusal at its field, saves nothing, and keeps neither the number nor the name in the session', function (): void {
     $answer = ShareFixtures::send($this->user, 'post', ($this->at)('/values'), ($this->body)('glucose', '900'));
 
@@ -143,8 +158,8 @@ it('shows one kind through time, pages it, and gives the way to the paper and to
     AlertFixtures::type($this->user, $this->person, AlertFixtures::value('glucose', '5.5'));
     VaultFixtures::hide($hidden);
     $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
-    [$page, $props] = ShareFixtures::page($this->user, ($this->at)('/values/potassium'));
-    $first = ShareFixtures::page($this->user, ($this->at)('/values/potassium?limit=1'))[1]['values'];
+    [$page, $props] = ShareFixtures::page($this->user, $address = ($this->at)('/values/'.($this->kind)('potassium')));
+    $first = ShareFixtures::page($this->user, "{$address}?limit=1")[1]['values'];
 
     expect(VaultPagesContract::mismatchesFor($page, $props, ownSide: true))->toBe([])
         ->and($props['name'])->toBe('Potassium')
@@ -153,12 +168,15 @@ it('shows one kind through time, pages it, and gives the way to the paper and to
         ->and($props['values']['data'][1]['deleteUrl'])->toBe(($this->at)('/values/'.Observation::query()->where('value_num', '4.1')->sole()->id))
         ->and([$first['meta']['has_more'], count($first['data'])])->toBe([true, 1])
         ->and(VaultPagesContract::cursorMismatches($page, $first['meta']['next_cursor']))->toBe([])
-        ->and(array_map(fn (array $row): array => [$row['number'], $row['deleteUrl']], ShareFixtures::page($caregiver, ($this->at)('/values/potassium'))[1]['values']['data']))->toBe([['4.1', null]]);
+        ->and(array_map(fn (array $row): array => [$row['number'], $row['deleteUrl']], ShareFixtures::page($caregiver, $address)[1]['values']['data']))->toBe([['4.1', null]]);
 });
 
 it('does not know a kind of value that is not in the list', function (): void {
     PeopleFixtures::web($this->user);
-    PeopleFixtures::visit(($this->at)('/values/nothing'))->assertNotFound();
+    foreach (['glucose', (string) Str::uuid7()] as $unknown) {
+        PeopleFixtures::visit(($this->at)("/values/{$unknown}"))->assertNotFound();
+        expect(ShareFixtures::app($this->user, 'GET', "/me/observations?filter[type]={$unknown}")->getStatusCode())->not->toBe(200);
+    }
 });
 
 it('takes a value back from the page and from the app, and never one a doctor was shown', function (): void {
@@ -184,6 +202,17 @@ it('opens the message only once no doctor has answered in time, or one has', fun
         ->and(VaultPagesContract::mismatchesFor($page, $props, ownSide: true))->toBe([])
         ->and([$props['alert']['isAnswered'], $props['alert']['answeredAt'], $props['alert']['value']['number']])->toBe([false, null, '30'])
         ->and(PeopleFixtures::page(($this->at)())[1]['alertUrl'])->toBe(($this->at)("/alerts/{$alert->id}"));
+});
+
+it('sends the words of the danger no more once a doctor has answered', function (): void {
+    [, $doctor] = AlertFixtures::duty();
+    $alert = AlertFixtures::danger($this->user, $this->person);
+    $alert->forceFill(['acknowledged_at' => now(), 'acknowledged_by' => AlertFixtures::doctorId($doctor), 'assigned_doctor_id' => AlertFixtures::doctorId($doctor),
+        'outcome' => 'contacted_patient', 'outcome_at' => now(), 'outcome_by' => $doctor->id])->save();
+    [$page, $props] = ShareFixtures::page($this->user, ($this->at)("/alerts/{$alert->id}"));
+
+    expect(VaultPagesContract::mismatchesFor($page, $props, ownSide: true))->toBe([])
+        ->and([$props['alert']['isAnswered'], $props['alert']['message']])->toBe([true, null]);
 });
 
 it('gives the message to nobody but the own side and a caregiver, and to the caregiver without the hospitals', function (): void {
@@ -219,13 +248,13 @@ it('answers the app with the fields of the contract, once for one key', function
     $key = (string) Str::uuid7();
     $first = ShareFixtures::app($this->user, 'POST', '/me/observations', ($this->body)('glucose', '30.50'), $key)->assertCreated();
     $again = ShareFixtures::app($this->user, 'POST', '/me/observations', ($this->body)('glucose', '30.50'), $key)->assertCreated();
-    $list = ShareFixtures::app($this->user, 'GET', '/me/observations?filter[code]=glucose')->assertOk();
+    $list = ShareFixtures::app($this->user, 'GET', '/me/observations?limit=1&filter[type]='.($this->kind)('glucose'))->assertOk();
 
-    expect($first->json('data.0'))->toMatchArray(['code' => 'glucose', 'number' => '30.5', 'is_dangerous' => true, 'alert' => 'escalated', 'alert_id' => CriticalAlert::query()->sole()->id])
+    expect($first->json('data.0'))->toMatchArray(['code' => 'glucose', 'number' => '30.5', 'is_dangerous' => true, 'alert' => 'escalated', 'type_id' => ($this->kind)('glucose')])
         ->and($again->json('data'))->toBe($first->json('data'))
         ->and(Observation::query()->count())->toBe(1)
-        ->and(array_diff_key($first->json('data.0'), ['alert' => 1, 'alert_id' => 1]))->toBe($list->json('data.0'))
-        ->and(ShareFixtures::app($this->user, 'GET', '/me/observations?filter[code]=pulse')->assertOk()->json('data'))->toBe([])
+        ->and(array_diff_key($first->json('data.0'), ['alert' => 1]))->toBe($list->json('data.0'))
+        ->and(ShareFixtures::app($this->user, 'GET', '/me/observations?filter[type]='.($this->kind)('pulse'))->assertOk()->json('data'))->toBe([])
         ->and($list->headers->get('Cache-Control'))->toContain('no-store')
         ->and(ShareFixtures::app($this->user, 'GET', '/observation-types')->assertOk()->json('data.0'))->toHaveKeys(['id', 'sources', 'code', 'name_bn', 'name_en', 'unit', 'other_unit']);
 });
@@ -234,7 +263,7 @@ it('writes a look of a caregiver at the values and at the message into the acces
     $alert = AlertFixtures::danger($this->user, $this->person);
     $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
     $before = DB::table('access_logs')->where('person_id', $this->person->id)->count();
-    foreach (['/values', '/values/glucose', "/alerts/{$alert->id}"] as $below) {
+    foreach (['/values', '/values/'.($this->kind)('glucose'), "/alerts/{$alert->id}"] as $below) {
         ShareFixtures::page($this->user, ($this->at)($below));
         ShareFixtures::page($caregiver, ($this->at)($below));
     }

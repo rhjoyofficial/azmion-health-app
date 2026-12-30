@@ -7,6 +7,7 @@ use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Vault\Actions\Values\RecordObservations;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Models\Observation;
+use App\Modules\Vault\Models\ObservationType;
 use App\Modules\Vault\Support\ValueSource;
 use Carbon\CarbonImmutable;
 use Tests\Support\ActingFor;
@@ -39,7 +40,7 @@ beforeEach(function (): void {
     $this->family = fn (User $who): array => [
         'the paper' => array_column(ShareFixtures::page($who, "{$this->at}/items/{$this->paper->id}")[1]['values'], 'name'),
         'the latest' => array_column(ShareFixtures::page($who, "{$this->at}/values")[1]['values'], 'name'),
-        'the history' => array_column(ShareFixtures::page($who, "{$this->at}/values/potassium")[1]['values']['data'], 'number'),
+        'the history' => array_column(ShareFixtures::page($who, "{$this->at}/values/".ObservationType::query()->active()->where('code', 'potassium')->sole()->id)[1]['values']['data'], 'number'),
         'the app' => array_column(ShareFixtures::app($who, 'GET', "/profiles/{$this->person->id}/observations")->assertOk()->json('data'), 'code'),
     ];
     $this->shared = function (User $doctor): array {
