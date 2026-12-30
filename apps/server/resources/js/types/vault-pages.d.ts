@@ -649,7 +649,7 @@ export type ValueOrigin =
     | 'report'
     | 'wellness'
     | 'partner_lab'
-    | 'consult'
+    | 'doctor'
     | 'ocr';
 
 /** A range with one or two ends. */
@@ -927,6 +927,8 @@ export type DutyAlertPageProps = {
     person: DutyAlertPerson;
     /** Why: the dangerous value. Who: the doctor on duty. Basis: D32. */
     value: DutyAlertValue;
+    /** Why: the last value that joined it while it waited; null when none did. Who: the doctor on duty. Basis: D28, D32. */
+    latest: DutyAlertValue | null;
     /** Why: the limits of the danger list this alert was raised by. Who: the doctor on duty. Basis: D32. */
     limits: ValueRange;
     /** Why: null while nobody has it. Who: the doctor on duty. Basis: D32. */

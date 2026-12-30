@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A critical value raised to the duty doctor (spec/02 critical_alerts, FR-VLT-09, RT-25, RT-35; FHIR Flag).
@@ -48,6 +49,12 @@ final class CriticalAlert extends Model
     public function observation(): BelongsTo
     {
         return $this->belongsTo(Observation::class, 'observation_id');
+    }
+
+    /** @return HasMany<Observation, $this> the values that joined it while it waited, the latest first (plan-WP-18 decision 28) */
+    public function joined(): HasMany
+    {
+        return $this->hasMany(Observation::class, 'folded_into_alert_id')->orderByDesc('created_at')->orderByDesc('id');
     }
 
     /** @return BelongsTo<CriticalValueRule, $this> */

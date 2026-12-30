@@ -45,7 +45,7 @@ final class EscalateAlert
         // Nothing leaves for a person who is switched off (CR-28); the notice waits in the app for their return.
         $maySms = ! $this->off->isOff($value->person_id) && ! ($reason === EscalationReason::NoShift && $this->wasTextedJustNow($alert, $value->person_id));
         [$isTold, $texted] = [false, []];
-        foreach ($this->receivers->of($value) as $user) {
+        foreach ($this->receivers->of($alert) as $user) {
             $told = $this->notices->escalated($user, $alert, $value, $maySms && $run?->has($user->id, $value->person_id) !== true);
             $isTold = $isTold || $told['isTold'];
             if ($told['hasSms']) {

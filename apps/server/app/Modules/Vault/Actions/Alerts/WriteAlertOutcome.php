@@ -63,7 +63,7 @@ final class WriteAlertOutcome
                 'is_own_side' => in_array($value->person_id, $this->near->of($user), true)]);
 
             if ($outcome->isFinal()) {
-                foreach ($this->receivers->of($value) as $receiver) {
+                foreach ($this->receivers->of($alert) as $receiver) {
                     $this->notices->answered($receiver, $alert, $value);
                 }
             } elseif ($alert->escalated_at === null) {

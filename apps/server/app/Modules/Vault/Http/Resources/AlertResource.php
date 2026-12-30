@@ -81,7 +81,8 @@ final readonly class AlertResource
             'escalation' => $alert->escalation,
             'is_nobody_told' => $alert->nobody_told_at !== null,
             'person' => ['name' => $shown->person?->name, 'age' => $shown->age, 'sex' => $shown->person?->sex],
-            'value' => ObservationResource::api($shown->value),
+            'value' => ObservationResource::duty($shown->value),
+            'latest' => $shown->latest === null ? null : ObservationResource::duty($shown->latest),
             'limits' => [
                 'low' => $shown->rule->low_critical === null ? null : ExactNumber::plain($shown->rule->low_critical),
                 'high' => $shown->rule->high_critical === null ? null : ExactNumber::plain($shown->rule->high_critical),

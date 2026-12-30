@@ -12,6 +12,7 @@ use App\Modules\Vault\Models\CriticalValueRule;
 final readonly class DutyAlert
 {
     /**
+     * @param  ShownValue|null  $latest  the last value that joined it while it waited; null: none did
      * @param  DutyFacts|null  $person  null: erased since
      * @param  int|null  $age  in full years on the day of the measurement
      * @param  array<string, string>  $doctors  names by doctor id: who took it, who has it now
@@ -20,6 +21,7 @@ final readonly class DutyAlert
     public function __construct(
         public CriticalAlert $alert,
         public ShownValue $value,
+        public ?ShownValue $latest,
         public CriticalValueRule $rule,
         public ?DutyFacts $person,
         public ?int $age,

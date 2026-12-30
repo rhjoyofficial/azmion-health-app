@@ -36,13 +36,16 @@ final readonly class ShowDutyAlert
         $person = $this->facts->forDuty($value->person_id);
         $this->access->log($value->person_id, $alert, AccessBasis::StaffPermission);
 
+        $latest = $alert->joined()->first();
+        $shown = ShownValue::of($latest === null ? [$value] : [$value, $latest]);
         $seat = $this->desk->seat($user);
         $isMine = AlertDesk::isTheirs($alert, ApprovedDoctor::idOf($user));
         $isOpen = AlertOutcome::isOpen($alert);
 
         return new DutyAlert(
             alert: $alert,
-            value: ShownValue::of([$value])[0],
+            value: $shown[0],
+            latest: $shown[1] ?? null,
             rule: $alert->rule()->firstOrFail(),
             person: $person,
             age: $person?->birthDate === null ? null : max(0, (int) $person->birthDate->diffInYears(CarbonImmutable::parse(DhakaTime::date($value->observed_at)))),

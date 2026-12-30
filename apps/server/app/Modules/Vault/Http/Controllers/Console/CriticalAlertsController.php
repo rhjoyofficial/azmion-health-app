@@ -53,7 +53,6 @@ final class CriticalAlertsController
     {
         $detail = $this->resource->detail($show->handle(VaultPages::user($request), self::id($request)));
         $url = self::BASE."/{$detail['id']}";
-        $value = $detail['value'];
 
         return VaultPages::console('critical-alerts/show', [
             'state' => $detail['state'],
@@ -63,11 +62,8 @@ final class CriticalAlertsController
             'escalation' => $detail['escalation'],
             'isNobodyTold' => $detail['is_nobody_told'],
             'person' => $detail['person'],
-            'value' => [
-                'name' => app()->getLocale() === 'en' ? $value['name_en'] : $value['name_bn'], 'number' => $value['number'], 'unit' => $value['unit'],
-                'range' => $value['ref_low'] === null && $value['ref_high'] === null ? null : ['low' => $value['ref_low'], 'high' => $value['ref_high']],
-                'observedAt' => $value['observed_at'], 'isFromReport' => $value['source'] === 'report',
-            ],
+            'value' => self::value($detail['value']),
+            'latest' => $detail['latest'] === null ? null : self::value($detail['latest']),
             'limits' => $detail['limits'],
             'taken' => $detail['taken'],
             'holder' => $detail['holder'] === null ? null : ['id' => $detail['holder']['id'], 'name' => $detail['holder']['name'], 'isYou' => $detail['holder']['is_you']],
@@ -108,6 +104,19 @@ final class CriticalAlertsController
         $phone = AlertResource::phone($show->handle(VaultPages::user($request), self::id($request)));
 
         return new JsonResponse(['data' => ['number' => $phone['number'], 'whose' => $phone['whose'], 'isOwn' => $phone['is_own']]], headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * @param  array<string, string|null>  $value  ObservationResource::duty()
+     * @return array<string, mixed>
+     */
+    private static function value(array $value): array
+    {
+        return [
+            'name' => app()->getLocale() === 'en' ? $value['name_en'] : $value['name_bn'], 'number' => $value['number'], 'unit' => $value['unit'],
+            'range' => $value['ref_low'] === null && $value['ref_high'] === null ? null : ['low' => $value['ref_low'], 'high' => $value['ref_high']],
+            'observedAt' => $value['observed_at'], 'isFromReport' => $value['source'] === 'report',
+        ];
     }
 
     private static function id(Request $request): string

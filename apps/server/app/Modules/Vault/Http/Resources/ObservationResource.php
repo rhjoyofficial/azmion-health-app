@@ -67,6 +67,25 @@ final class ObservationResource
         ];
     }
 
+    /**
+     * `DutyAlertValue` of the API, for the doctor on duty: without the ids of the value and of the report (plan-WP-18 decision 32).
+     *
+     * @return array{name_bn: string, name_en: string, number: string, unit: string|null, ref_low: string|null, ref_high: string|null, observed_at: string, source: string}
+     */
+    public static function duty(ShownValue $value): array
+    {
+        return [
+            'name_bn' => $value->name['bn'],
+            'name_en' => $value->name['en'],
+            'number' => $value->number,
+            'unit' => $value->row->unit,
+            'ref_low' => $value->low,
+            'ref_high' => $value->high,
+            'observed_at' => $value->row->observed_at->toIso8601String(),
+            'source' => $value->row->source,
+        ];
+    }
+
     /** The words beside it: not checked, too old for an alert, or nobody was told. In the language of the reader. */
     private static function warning(ShownValue $value): ?string
     {

@@ -7909,56 +7909,56 @@ components:
                 ]
             properties:
                 id:
-                    description: 'The value. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The value. Who: every reader of the values.'
                     type: string
                     format: uuid
                 code:
-                    description: 'The kind of value, code of an ObservationType. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The kind of value, code of an ObservationType. Who: every reader of the values.'
                     type: string
                 name_bn:
-                    description: 'Its name in Bangla. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Its name in Bangla. Who: every reader of the values.'
                     type: string
                 name_en:
-                    description: 'Its name in English. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Its name in English. Who: every reader of the values.'
                     type: string
                 number:
-                    description: 'As it was typed, never rounded. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'As it was typed, never rounded. Who: every reader of the values.'
                     type: string
                 unit:
-                    description: 'The one unit of this kind. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The one unit of this kind. Who: every reader of the values.'
                     type: string
                 ref_low:
-                    description: 'The normal range the report prints. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The normal range the report prints. Who: every reader of the values.'
                     type: [string, 'null']
                 ref_high:
-                    description: 'The same. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The same. Who: every reader of the values.'
                     type: [string, 'null']
                 is_outside_range:
-                    description: 'Outside the range of the report. Say it in words, never by colour alone. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Outside the range of the report. Say it in words, never by colour alone. Who: every reader of the values.'
                     type: boolean
                 is_dangerous:
-                    description: 'Say "dangerous value" beside it wherever it is shown. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Say "dangerous value" beside it wherever it is shown. Who: every reader of the values.'
                     type: boolean
                 warning:
-                    description: 'Words that must stand beside the value: not checked, too old for an alert, or nobody was told. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Words that must stand beside the value: not checked, too old for an alert, or nobody was told. Who: every reader of the values.'
                     type: [string, 'null']
                 observed_at:
-                    description: 'When it was measured. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'When it was measured. Who: every reader of the values.'
                     type: string
                     format: date-time
                 source:
-                    description: 'Copied from a report, or measured at home. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Copied from a report, or measured at home. Who: every reader of the values.'
                     type: string
                     enum:
                         [
                             report,
                             wellness,
                             partner_lab,
-                            consult,
+                            doctor,
                             ocr,
                         ]
                 vault_item_id:
-                    description: 'The paper it stands in. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
                     format: uuid
         ObservationSaved:
@@ -7986,56 +7986,56 @@ components:
                 ]
             properties:
                 id:
-                    description: 'The value. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The value. Who: every reader of the values.'
                     type: string
                     format: uuid
                 code:
-                    description: 'The kind of value, code of an ObservationType. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The kind of value, code of an ObservationType. Who: every reader of the values.'
                     type: string
                 name_bn:
-                    description: 'Its name in Bangla. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Its name in Bangla. Who: every reader of the values.'
                     type: string
                 name_en:
-                    description: 'Its name in English. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Its name in English. Who: every reader of the values.'
                     type: string
                 number:
-                    description: 'As it was typed, never rounded. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'As it was typed, never rounded. Who: every reader of the values.'
                     type: string
                 unit:
-                    description: 'The one unit of this kind. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The one unit of this kind. Who: every reader of the values.'
                     type: string
                 ref_low:
-                    description: 'The normal range the report prints. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The normal range the report prints. Who: every reader of the values.'
                     type: [string, 'null']
                 ref_high:
-                    description: 'The same. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The same. Who: every reader of the values.'
                     type: [string, 'null']
                 is_outside_range:
-                    description: 'Outside the range of the report. Say it in words, never by colour alone. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Outside the range of the report. Say it in words, never by colour alone. Who: every reader of the values.'
                     type: boolean
                 is_dangerous:
-                    description: 'Say "dangerous value" beside it wherever it is shown. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Say "dangerous value" beside it wherever it is shown. Who: every reader of the values.'
                     type: boolean
                 warning:
-                    description: 'Words that must stand beside the value: not checked, too old for an alert, or nobody was told. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Words that must stand beside the value: not checked, too old for an alert, or nobody was told. Who: every reader of the values.'
                     type: [string, 'null']
                 observed_at:
-                    description: 'When it was measured. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'When it was measured. Who: every reader of the values.'
                     type: string
                     format: date-time
                 source:
-                    description: 'Copied from a report, or measured at home. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'Copied from a report, or measured at home. Who: every reader of the values.'
                     type: string
                     enum:
                         [
                             report,
                             wellness,
                             partner_lab,
-                            consult,
+                            doctor,
                             ocr,
                         ]
                 vault_item_id:
-                    description: 'The paper it stands in. Who: every reader of the values, and the doctor of an alert.'
+                    description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
                     format: uuid
                 alert:
@@ -8151,6 +8151,7 @@ components:
                     is_nobody_told,
                     person,
                     value,
+                    latest,
                     limits,
                     taken,
                     holder,
@@ -8216,7 +8217,12 @@ components:
                             type: [string, 'null']
                 value:
                     description: 'The dangerous value. Who: the doctor on duty.'
-                    $ref: '#/components/schemas/Observation'
+                    $ref: '#/components/schemas/DutyAlertValue'
+                latest:
+                    description: 'The last value that joined the alert while it waited: show it beside the first one. Who: the doctor on duty.'
+                    anyOf:
+                        - { $ref: '#/components/schemas/DutyAlertValue' }
+                        - { type: 'null' }
                 limits:
                     description: 'The limits this alert was raised by. Who: the doctor on duty.'
                     type: object
@@ -8318,6 +8324,55 @@ components:
                 may_see_number:
                     description: 'I have it, so I may see whom to call. Who: the doctor on duty.'
                     type: boolean
+        DutyAlertValue:
+            description: 'A value of an alert. It has no id and names no report: the doctor on duty has no way to the record.'
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    name_bn,
+                    name_en,
+                    number,
+                    unit,
+                    ref_low,
+                    ref_high,
+                    observed_at,
+                    source,
+                ]
+            properties:
+                name_bn:
+                    description: 'The kind of value in Bangla. Who: the doctor on duty.'
+                    type: string
+                name_en:
+                    description: 'The kind of value in English. Who: the doctor on duty.'
+                    type: string
+                number:
+                    description: 'As it was typed, never rounded. Who: the doctor on duty.'
+                    type: string
+                unit:
+                    description: 'The one unit of this kind. Who: the doctor on duty.'
+                    type: string
+                ref_low:
+                    description: 'The normal range the report prints. Who: the doctor on duty.'
+                    type: [string, 'null']
+                ref_high:
+                    description: 'The same. Who: the doctor on duty.'
+                    type: [string, 'null']
+                observed_at:
+                    description: 'When it was measured. Who: the doctor on duty.'
+                    type: string
+                    format: date-time
+                source:
+                    description: 'Copied from a report, or measured at home. Who: the doctor on duty.'
+                    type: string
+                    enum:
+                        [
+                            report,
+                            wellness,
+                            partner_lab,
+                            doctor,
+                            ocr,
+                        ]
         DutyAlertState:
             description: 'An alert after an outcome.'
             type: object

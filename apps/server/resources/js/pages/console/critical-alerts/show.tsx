@@ -129,7 +129,22 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
                 )}
                 <div className="grid items-start gap-4 md:grid-cols-2">
                     <Person person={props.person} numberUrl={numberUrl} />
-                    <Value value={props.value} limits={props.limits} />
+                    <Value
+                        title={t(
+                            props.latest === null
+                                ? 'console_vault.alert.value'
+                                : 'console_vault.alert.first_value',
+                        )}
+                        value={props.value}
+                        limits={props.limits}
+                    />
+                    {props.latest === null ? null : (
+                        <Value
+                            title={t('console_vault.alert.latest_value')}
+                            value={props.latest}
+                            limits={props.limits}
+                        />
+                    )}
                 </div>
                 {outcomeUrl === null ? null : (
                     <OutcomeForm
@@ -248,9 +263,10 @@ function ToCall({ url }: { url: string }) {
 }
 
 function Value({
+    title,
     value,
     limits,
-}: Pick<DutyAlertPageProps, 'value' | 'limits'>) {
+}: { title: string } & Pick<DutyAlertPageProps, 'value' | 'limits'>) {
     const { t, digits } = useI18n();
     const format = useFormat();
     const rangeWords = useRangeWords();
@@ -274,7 +290,7 @@ function Value({
     ].filter((words): words is string => words !== null);
 
     return (
-        <Card title={t('console_vault.alert.value')}>
+        <Card title={title}>
             <p className="text-label text-text-secondary">{value.name}</p>
             <p className="text-h1 wrap-anywhere text-text-primary tabular-nums">
                 {shown(value.number)}{' '}
