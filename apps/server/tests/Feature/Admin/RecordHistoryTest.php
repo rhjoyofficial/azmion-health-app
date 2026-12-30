@@ -62,7 +62,8 @@ const RECORD_HISTORY_ACTIONS = [
         'video.film_removed', 'video.film_tried_again', 'video.film_given_up', 'video.cover_changed', 'video.captions_changed',
         'video.website_allowed', 'video.website_refused', 'video.submitted', 'video.taken_back', 'video.approved',
         'video.sent_back', 'video.published', 'video.withdrawn', 'video.unpublished', 'video.deleted',
-        'video.person_shown', 'video.files_removed',
+        'video.person_shown', 'video.files_removed', 'video.website_on', 'video.website_off', 'video.reports_answered',
+        'video.source_removed', 'video.taken_off_left', 'video.captions_removed', 'video.cover_reset',
     ],
     // Topics of videos have no history page either; the same reason as the next line.
     'health_video_topics' => ['video_topic.created', 'video_topic.changed'],
