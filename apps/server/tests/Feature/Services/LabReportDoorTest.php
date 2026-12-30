@@ -9,9 +9,12 @@ use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use App\Modules\Vault\Events\LabReportKept;
 use App\Modules\Vault\Events\LabReportWithdrawn;
+use App\Modules\Vault\Http\Resources\ObservationResource;
+use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Support\ShownValue;
 use App\Modules\Vault\Support\WithdrawnReports;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -287,6 +290,24 @@ it('leaves a line for the patient and for the doctor who had read it, and no pic
 
     OfficeFixtures::signIn($other, Surface::Console);
     expect(PeopleFixtures::page('/console/shared-records')[1]['withdrawn'])->toBe([]);
+});
+
+it('keeps the values that were typed from it, and says beside each that its report was withdrawn', function (): void {
+    $item = rep22_sent();
+    $typed = Observation::factory()->create(['person_id' => $this->person->id, 'source' => 'report', 'vault_item_id' => $item->id]);
+    $home = Observation::factory()->create(['person_id' => $this->person->id, 'code' => 'glucose', 'label' => 'Glucose', 'source' => 'wellness', 'vault_item_id' => null]);
+    rep22_press("report/{$item->id}/withdraw", ['reason' => 'wrong_person'])->assertSessionHasNoErrors();
+    $marks = collect(ShownValue::of([$typed->refresh(), $home->refresh()]));
+
+    PeopleFixtures::web($this->user);
+    // No doctor has read it: the line is there because of the values.
+    expect(PeopleFixtures::page("/app/people/{$this->person->id}/vault")[1]['own']['withdrawn'])->toHaveCount(1);
+    [, $page] = PeopleFixtures::page("/app/people/{$this->person->id}/vault/values");
+    expect($typed->deleted_at)->toBeNull()->and(array_column($page['values'], 'isReportWithdrawn'))->toContain(true)
+        ->and(VaultPagesContract::mismatchesFor('patient/vault/values', $page, true))->toBe([])
+        // For the app, and for the doctor on duty who sees such a value.
+        ->and($marks->map(fn (ShownValue $one): bool => ObservationResource::api($one)['is_report_withdrawn'])->all())->toBe([true, false])
+        ->and($marks->map(fn (ShownValue $one): bool => ObservationResource::duty($one)['is_report_withdrawn'])->all())->toBe([true, false]);
 });
 
 it('says nothing of it to a doctor who may not read records any more', function (): void {

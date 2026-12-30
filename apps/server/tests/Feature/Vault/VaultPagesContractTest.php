@@ -110,7 +110,7 @@ const VPC_FIELDS = [
         'linkMinutes' => 'number', 'secondsLeft' => 'number', 'backUrl' => 'string',
     ],
     'ValueRange' => ['low' => 'string | null', 'high' => 'string | null'],
-    'ValueRow' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'isOutsideRange' => 'boolean', 'isDangerous' => 'boolean', 'warning' => 'string | null', 'observedAt' => 'string', 'source' => 'ValueOrigin', 'historyUrl' => 'string | null', 'paperUrl' => 'string | null', 'deleteUrl' => 'string | null'],
+    'ValueRow' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'isOutsideRange' => 'boolean', 'isDangerous' => 'boolean', 'warning' => 'string | null', 'observedAt' => 'string', 'source' => 'ValueOrigin', 'isReportWithdrawn' => 'boolean', 'historyUrl' => 'string | null', 'paperUrl' => 'string | null', 'deleteUrl' => 'string | null'],
     'SharedValueRow' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'isOutsideRange' => 'boolean', 'isDangerous' => 'boolean', 'warning' => 'string | null', 'observedAt' => 'string'],
     'ValueKind' => ['id' => 'string', 'name' => 'string', 'unit' => 'string', 'otherUnit' => 'string | null'],
     'ValuesPaper' => ['id' => 'string', 'title' => 'string', 'occurredOn' => 'string'],
@@ -123,7 +123,7 @@ const VPC_FIELDS = [
     'DutyAlertRow' => ['name' => 'string', 'raisedAt' => 'string', 'state' => 'AlertState', 'secondsLeft' => 'number | null', 'isNobodyTold' => 'boolean', 'url' => 'string'],
     'DutyAlertsPageProps' => ['tab' => "'open' | 'closed'", 'alerts' => 'DutyAlertRow[]', 'nextUrl' => 'string | null', 'isOnDuty' => 'boolean'],
     'DutyAlertPerson' => ['name' => 'string | null', 'age' => 'number | null', 'sex' => 'string | null'],
-    'DutyAlertValue' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'observedAt' => 'string', 'isFromReport' => 'boolean'],
+    'DutyAlertValue' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'observedAt' => 'string', 'isFromReport' => 'boolean', 'isReportWithdrawn' => 'boolean'],
     'DutyAlertTaken' => ['at' => 'string', 'by' => 'string | null'],
     'DutyAlertHolder' => ['id' => 'string | null', 'name' => 'string | null', 'isYou' => 'boolean'],
     'DutyAlertOutcome' => ['outcome' => 'AlertOutcomeWord', 'note' => 'string | null', 'at' => 'string', 'by' => 'string | null'],
@@ -167,7 +167,7 @@ const VPC_DOCTOR_SCHEMAS = [
 const VPC_API_VALUE = [
     'id' => 'string uuid', 'type_id' => 'string|null uuid', 'code' => 'string', 'name_bn' => 'string', 'name_en' => 'string', 'number' => 'string', 'unit' => 'string', 'ref_low' => 'string|null',
     'ref_high' => 'string|null', 'is_outside_range' => 'boolean', 'is_dangerous' => 'boolean', 'warning' => 'string|null', 'observed_at' => 'string date-time',
-    'source' => 'string report/wellness/partner_lab/doctor/ocr', 'vault_item_id' => 'string|null uuid',
+    'source' => 'string report/wellness/partner_lab/doctor/ocr', 'vault_item_id' => 'string|null uuid', 'is_report_withdrawn' => 'boolean',
 ];
 
 const VPC_ALERT_STATES = 'waiting/escalated/taken/taken_late/not_reached/closed';
@@ -194,7 +194,7 @@ const VPC_VALUE_SCHEMAS = [
     // No id: the doctor on duty has no way to the value and none to the report.
     'DutyAlertValue' => [
         'name_bn' => 'string', 'name_en' => 'string', 'number' => 'string', 'unit' => 'string', 'ref_low' => 'string|null', 'ref_high' => 'string|null', 'observed_at' => 'string date-time',
-        'source' => 'string report/wellness/partner_lab/doctor/ocr',
+        'source' => 'string report/wellness/partner_lab/doctor/ocr', 'is_report_withdrawn' => 'boolean',
     ],
     'DutyAlertState' => ['id' => 'string uuid', 'state' => 'string '.VPC_ALERT_STATES],
     'DutyAlertPhone' => ['number' => 'string|null', 'whose' => 'string|null', 'is_own' => 'boolean'],
