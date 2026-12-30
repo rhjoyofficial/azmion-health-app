@@ -7186,7 +7186,8 @@ components:
                         type: [string, 'null'],
                         description: 'Why finance said no, in its own words.',
                     }
-                reason_code: { type: [string, 'null'], enum: [not_covered, null] }
+                reason_code:
+                    { type: [string, 'null'], enum: [not_covered, null] }
                 paid_at: { type: [string, 'null'], format: date-time }
                 account_last4: { type: [string, 'null'] }
                 reference: { type: [string, 'null'] }
