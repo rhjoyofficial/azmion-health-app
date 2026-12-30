@@ -220,7 +220,7 @@ describe('a batch', () => {
 
         expect(
             await screen.findByText(
-                w('en', 'money_office.payouts.number_failed'),
+                w('en', 'money_office.account.number_failed'),
             ),
         ).toBeInTheDocument();
     });
