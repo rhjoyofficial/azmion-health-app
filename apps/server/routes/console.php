@@ -36,6 +36,7 @@ use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Doctors\Jobs\WarnCredentialsJob;
+use App\Modules\Education\Jobs\CleanVideoFilesJob;
 use App\Modules\Education\Jobs\CountViewsJob;
 use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
@@ -198,6 +199,10 @@ Schedule::job(new StartFilmRunsJob)->everyMinute()->withoutOverlapping();
 // Decisions 2 and 4: uploads whose time is over end, and their pieces go.
 Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 // Decision 22: the views of the last days as one number a day.
+// Decisions 25 to 27: what nobody needs any more, one kind after the other.
+foreach (CleanVideoFilesJob::KINDS as $number => $kind) {
+    Schedule::job(new CleanVideoFilesJob($kind))->dailyAt(sprintf('02:%02d', 10 + 5 * $number))->timezone('Asia/Dhaka')->name("clean-videos-{$kind}")->withoutOverlapping();
+}
 Schedule::job(new CountViewsJob)->dailyAt('00:40')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Prescriptions (plan-WP-17 decisions 23, 25 and 26): a doctor who has not signed is reminded; a change nobody signed goes after a day;

@@ -10,6 +10,7 @@ use App\Modules\Education\Actions\Watch\PlayVideo;
 use App\Modules\Education\Actions\Watch\ReadVideos;
 use App\Modules\Education\Http\Requests\Watch\WatchedVersionRequest;
 use App\Modules\Education\Http\Requests\Watch\WatchListRequest;
+use App\Modules\Education\Support\VideoKeys;
 use App\Modules\Education\Support\WatchPages;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\SignIn\Surface;
@@ -32,7 +33,7 @@ final class VideosController
 
     public function show(Request $request, string $video): Response
     {
-        return AuthPages::render('patient/videos/show', $this->pages->show($video, UiPreferences::for($request)));
+        return AuthPages::render('patient/videos/show', $this->pages->show($video, UiPreferences::for($request), $request->user()?->can(VideoKeys::REPORT) === true));
     }
 
     /** POST: the two addresses, kept by nobody, and one view a day. */

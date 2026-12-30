@@ -206,8 +206,8 @@ return [
         'insurance_claims.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
         'entitlement_usages.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
         'bionic_links.user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'delete', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'health_video_events.user_id' => ['subject' => 'person', 'export' => 'none: viewing events', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => false],
-        'health_video_reports.reporter_user_id' => ['subject' => 'person', 'export' => 'none: a report about a video', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => false],
+        'health_video_events.user_id' => ['subject' => 'person', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
+        'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
         'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
         'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => false],
         // Handled although the page is WP-25's: an erasure keeps it, and foundation.security says so in the outcome (review W8F2, H1).

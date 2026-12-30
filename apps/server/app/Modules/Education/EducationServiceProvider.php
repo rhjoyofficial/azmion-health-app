@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Education;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\WaitingWork;
+use App\Modules\Doctors\Events\DoctorStatusChanged;
+use App\Modules\Education\Listeners\TakeOffVideosOfLeftDoctor;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Policies\HealthVideoPolicy;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
+use App\Modules\Education\Support\VideoDataSection;
 use App\Modules\Education\Support\VideosThatWait;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -25,11 +30,13 @@ final class EducationServiceProvider extends ServiceProvider
     {
         $this->app->tag([LowDataBelowStandard::class, VersionsFitTheFolder::class], SettingsService::CROSS_CHECKS);
         $this->app->tag([VideosThatWait::class], WaitingWork::TAG);
+        $this->app->tag([VideoDataSection::class], PersonDataRegistry::USER_SECTIONS);
     }
 
     public function boot(): void
     {
         Gate::policy(HealthVideo::class, HealthVideoPolicy::class);
+        Event::listen(DoctorStatusChanged::class, TakeOffVideosOfLeftDoctor::class);
 
         if ($this->app->routesAreCached()) {
             return;

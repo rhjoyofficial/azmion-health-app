@@ -252,6 +252,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/videos/review',
                 permissions: ['education.doctor_videos.decide'],
             },
+            // WP-23b: what viewers report, with the number of videos that wait for an answer.
+            {
+                key: 'video-reports',
+                labelKey: 'admin_nav.video_reports',
+                href: '/admin/videos/reports',
+                permissions: ['education.reports.read'],
+            },
             // WP-08: the consent texts and their versions (AD-36).
             {
                 key: 'consent-texts',

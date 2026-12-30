@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Support;
 
+use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Notify\NotificationLink;
+use App\Models\User;
 use App\Modules\Doctors\Support\DoctorNotices;
 use App\Modules\Education\Models\HealthVideo;
 use Illuminate\Support\Facades\DB;
@@ -40,15 +42,34 @@ final class VideoNotices
     /** "A video waits for approval", to every active staff login that may decide. */
     public static function toReviewers(HealthVideo $video): void
     {
+        self::toStaff($video, self::WAITING, VideoKeys::DECIDE);
+    }
+
+    /** "Somebody reported a video", to who may answer it (HealthVideoPolicy::moderate) and is not its doctor. Never why, and never who. */
+    public static function toModerators(HealthVideo $video): void
+    {
+        self::toStaff($video, self::REPORTED, VideoKeys::MODERATE, ...($video->publisher_type === 'company' ? [] : [VideoKeys::DECIDE]));
+    }
+
+    private static function toStaff(HealthVideo $video, string $template, string $key, string ...$more): void
+    {
         $holders = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')
-            ->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')
-                ->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
-                ->join('permissions as p', 'p.id', '=', 'rp.permission_id')
-                ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', VideoKeys::DECIDE))
+            ->where(function ($all) use ($key, $more): void {
+                foreach ([$key, ...$more] as $one) {
+                    $all->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')
+                        ->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
+                        ->join('permissions as p', 'p.id', '=', 'rp.permission_id')
+                        ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', $one));
+                }
+            })
             ->orderBy('u.id')->pluck('u.id');
+        $identity = app(DoctorIdentityCheck::class);
 
         foreach ($holders as $id) {
-            DoctorNotices::sendAfterCommit((string) $id, self::WAITING, [], self::link($video));
+            if ($template === self::REPORTED && $video->doctor_id !== null && $identity->isSelf(User::query()->findOrFail($id), $video->doctor_id)) {
+                continue;
+            }
+            DoctorNotices::sendAfterCommit((string) $id, $template, [], self::link($video));
         }
     }
 

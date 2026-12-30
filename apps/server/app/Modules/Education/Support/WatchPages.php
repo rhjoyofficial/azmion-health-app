@@ -6,6 +6,7 @@ namespace App\Modules\Education\Support;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\UiPreferences;
+use App\Modules\Education\Actions\Reports\ReportVideo;
 use App\Modules\Education\Actions\Watch\ReadVideos;
 use App\Modules\Education\Http\Requests\Watch\WatchListRequest;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -55,7 +56,7 @@ final class WatchPages
      *
      * @throws NotFoundHttpException 404: not shown now
      */
-    public function show(string $videoId, UiPreferences $prefs): array
+    public function show(string $videoId, UiPreferences $prefs, bool $mayReport): array
     {
         $video = $this->videos->find($videoId, $prefs->locale()) ?? throw new NotFoundHttpException;
 
@@ -77,6 +78,7 @@ final class WatchPages
                 $this->videos->more($video['id'], $video['language'], $this->settings->int('site.video_more_count'))),
             'listHref' => self::to(),
             'bookHref' => $video['doctorId'] === null ? null : route('app.book.doctor', ['doctor' => $video['doctorId']], false),
+            'report' => ! $mayReport ? null : ['url' => self::to($video['id'], 'reports'), 'reasons' => ReportVideo::REASONS, 'maxNoteLength' => 500],
             'play' => self::to($video['id'], 'play'),
             'complete' => self::to($video['id'], 'complete'),
         ];

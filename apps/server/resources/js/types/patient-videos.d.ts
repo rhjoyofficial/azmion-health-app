@@ -5,6 +5,7 @@
 // note, the id or the key of a stored file, and any sign that a video exists which is not shown now.
 import type { SiteVideoCard, SiteVideoPublisher } from '@/types/site-videos';
 import type { SitePicture } from '@/types/site-pages';
+import type { VideoReportReason } from '@/types/admin-videos';
 
 export type VideoLanguage = 'bn' | 'en';
 
@@ -53,6 +54,13 @@ export type PatientVideoPageProps = {
     listHref: string;
     /** "Book this doctor"; null for a video of the company. */
     bookHref: string | null;
+    /** Null: this person may not report. A reason stands in words `videos.reason.*`, the hardest first. */
+    report: {
+        /** POST { reason, note } with an Idempotency-Key; 204, or 409 `already_reported`. */
+        url: string;
+        reasons: VideoReportReason[];
+        maxNoteLength: number;
+    } | null;
     /** POST { quality: 'standard' | 'low_data' }, answers PatientVideoPlay. */
     play: string;
     /** POST { quality } when the film was watched to its end; answers 204. */

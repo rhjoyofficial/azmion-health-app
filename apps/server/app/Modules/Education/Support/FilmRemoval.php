@@ -61,4 +61,30 @@ final class FilmRemoval
             return true;
         });
     }
+
+    /**
+     * The original of a published video, kept so that a better version can be cut from it (`videos.source_keep_days`). The row still names
+     * it: its SHA-256 is how the same film is known again.
+     *
+     * @param  string  $reason  one word for the audit row of the file
+     * @param  Closure(HealthVideo): bool  $isDue  asked on the locked row
+     */
+    public function removeSource(string $videoId, string $reason, Closure $isDue): bool
+    {
+        return DB::transaction(function () use ($videoId, $reason, $isDue): bool {
+            $video = HealthVideo::query()->whereKey($videoId)->whereNull('source_removed_at')->lockForUpdate()->first();
+            if ($video === null || ! $isDue($video) || $this->holds->blocks($video->uploaded_by)) {
+                return false;
+            }
+            $file = StoredFile::query()->whereKey($video->source_file_id)->whereNull('deleted_at')->first();
+            if ($file !== null) {
+                $this->store->delete($file, $reason);
+            }
+            $now = $this->clock->now();
+            $video->update(['source_removed_at' => $now]);
+            $this->audit->audit('video.source_removed', $video, ['source_removed_at' => null], ['source_removed_at' => $now->toIso8601ZuluString('microsecond')]);
+
+            return true;
+        });
+    }
 }

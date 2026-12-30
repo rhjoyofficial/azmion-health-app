@@ -124,6 +124,8 @@ final class MyVideoPages
                 'anotherFilm' => $on($mayChange && $this->hasFilmToThrowAway($video), 'another-film'),
                 'cover' => $on($mayChange, 'cover'),
                 'captions' => $on($mayChange, 'captions'),
+                'filmCover' => $on($mayChange && self::hasOwnCover($video), 'cover'),
+                'removeCaptions' => $on($mayChange && $video->caption_file_id !== null, 'captions'),
                 // A film that is gone is never published again: a yes would promise what cannot happen.
                 'website' => $on(! $isGone, 'public-allowed'),
                 'takeBack' => $on($video->status === 'in_review', 'take-back'),
@@ -204,5 +206,11 @@ final class MyVideoPages
     private function isSuspended(User $user): bool
     {
         return $this->own->get($user)->status === DoctorStatus::Suspended->value;
+    }
+
+    /** Is there a picture out of the film to go back to? A film from before the migration 023120 has none that is known. */
+    public static function hasOwnCover(HealthVideo $video): bool
+    {
+        return $video->film_cover_file_id !== null && $video->cover_file_id !== $video->film_cover_file_id;
     }
 }
