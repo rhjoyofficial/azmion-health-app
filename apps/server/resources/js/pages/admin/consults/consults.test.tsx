@@ -13,6 +13,8 @@ import OfficeWaiting from './waiting';
 
 const requestJson = vi.hoisted(() => vi.fn());
 vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
+// oxlint-disable-next-line typescript/unbound-method
+const reload = vi.mocked(router.reload);
 
 const unjudged = {
     ...waitingRow,
@@ -106,7 +108,7 @@ it('answers with a reason and a key, and sends the same key again after a lost a
         data: { isAnswered: true },
     });
     await user.click(send);
-    await waitFor(() => expect(router.reload).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     const [first, second] = requestJson.mock.calls;
 
     expect(first?.[0]).toBe('/admin/consults/c1/enough');
