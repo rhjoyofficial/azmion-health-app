@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\DoctorOutFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PeopleFixtures;
@@ -45,6 +46,22 @@ it('says "you" to the one who paid and the name to the other, whoever booked it'
 
     expect(($this->paidBy)($this->karim))->toBe(['who' => 'viewer', 'name' => null])
         ->and(($this->paidBy)($this->user))->toBe(['who' => 'helper', 'name' => 'Karim Uddin']);
+});
+
+it('says the same on the page of what the doctor changed, where the consult can be cancelled as well', function (): void {
+    Pay::paid($this->karim, $this->booking->id);
+    $doctorId = $this->booking->doctor_id;
+    DoctorOutFixtures::works($doctorId);
+    DoctorOutFixtures::reschedule(DoctorOutFixtures::login($doctorId), $this->booking->refresh(), DoctorOutFixtures::time($doctorId, '2027-01-19 10:00'));
+    $read = function (User $viewer): ?array {
+        app()->forgetScopedInstances();
+        PeopleFixtures::web($viewer);
+
+        return PeopleFixtures::page("/app/people/{$this->person->id}/bookings/{$this->booking->id}/new-doctor")[1]['cancel']['paidBy'];
+    };
+
+    expect($read($this->karim))->toBe(['who' => 'viewer', 'name' => null])
+        ->and($read($this->user))->toBe(['who' => 'helper', 'name' => 'Karim Uddin']);
 });
 
 it('names the patient to a caregiver when the patient paid', function (): void {
