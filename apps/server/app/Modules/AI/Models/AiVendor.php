@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $endpoint_env_key
  * @property string|null $model
  * @property bool $is_active
+ * @property string|null $terms_ref the contract; a company outside is never active without it
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */

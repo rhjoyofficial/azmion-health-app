@@ -26,7 +26,7 @@ final class AiDraftDiffFactory extends Factory
             'draft_id' => AiDraft::factory(),
             'final_type' => 'prescription_version',
             'final_id' => (string) Str::uuid7(),
-            'diff' => ['items' => []],
+            'diff_enc' => ['items' => []],
             'kept_count' => 3,
             'edited_count' => 1,
             'removed_count' => 0,

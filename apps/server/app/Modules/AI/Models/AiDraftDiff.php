@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $draft_id
  * @property string $final_type
  * @property string $final_id
- * @property array<string, mixed> $diff
+ * @property array<string, mixed>|null $diff_enc null once the words were deleted
  * @property int $kept_count
  * @property int $edited_count
  * @property int $removed_count
@@ -40,11 +40,13 @@ final class AiDraftDiff extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['diff_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
-            'diff' => 'array',
+            'diff_enc' => 'encrypted:array',
             'kept_count' => 'integer',
             'edited_count' => 'integer',
             'removed_count' => 'integer',
