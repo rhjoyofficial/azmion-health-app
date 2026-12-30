@@ -121,7 +121,9 @@ it('tells whoever was asked into a call by their number when that was and how it
     $told = array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Invited into a call of somebody else')));
 
     expect($told)->toHaveCount(2)->and(implode(' ', $told))->toContain('cancelled')->toContain('expired')
-        ->and($all)->not->toContain('Rahima')->not->toContain('Farhana')->not->toContain($this->scene->consultId)->not->toContain('777')->not->toContain('321');
+        // Three digits are looked for in these lines alone: an id or a number of their own may hold the same three.
+        ->not->toContain('777')->not->toContain('321')
+        ->and($all)->not->toContain('Rahima')->not->toContain('Farhana')->not->toContain($this->scene->consultId);
 });
 
 it('takes the number of the person who is deleted out of every invitation others sent to it', function (): void {
