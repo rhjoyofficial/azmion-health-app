@@ -9,7 +9,7 @@
 
 | What | Why it is open | Who closes it |
 |---|---|---|
-| How long the waiting row of a consult stays | the plan does not say; it follows `retention.perks.years`, five years | the lead |
+| The book of the tokens stays right when a waiting row is deleted after five years | nothing deletes these rows yet, and no test shows it | 14b, with a test |
 | The accounts 5100, 5105, 5130 and the token book | plan-WP-14, "Law and tax": nobody has asked an accountant | the accountant |
 | When a doctor is shown in red (5 consults, half of the price, 30 days) | a guess, so it is a setting | finance, after the first months |
 | Tokens reach a purse only by hand or by samples | the counting is 14b | 14b |
