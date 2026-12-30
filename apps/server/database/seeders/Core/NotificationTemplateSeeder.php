@@ -411,6 +411,8 @@ final class NotificationTemplateSeeder extends Seeder
         'prescription.shown_to_doctor' => ['একজন রোগী আপনাকে একটি ওষুধের কথা জানিয়েছেন', '{{date}} তারিখের পরামর্শের রোগী আপনাকে আরেকটি ওষুধ দেখিয়েছেন। প্রেসক্রিপশন খুলে মিলিয়ে দেখুন।', 'A patient showed you a medicine', 'The patient of the consult on {{date}} showed you another medicine. Open the prescription and check it.'],
         'prescription.report_sent' => ['একটি রিপোর্ট এসেছে', '{{date}} তারিখের পরামর্শের রোগী রিপোর্ট পাঠিয়েছেন। লিখে উত্তর দিন, অথবা ভিজিটের কথা বলুন।', 'A report was sent to you', 'The patient of the consult on {{date}} sent a report. Answer in writing, or offer a visit.'],
         'prescription.report_answered' => ['ডাক্তার উত্তর দিয়েছেন', '{{person}}: আপনার পাঠানো রিপোর্টের উত্তর এসেছে।', 'The doctor has answered', '{{person}}: there is an answer to the report you sent.'],
+        // To the other medical leads and the admins (decision 26): the number, and nothing about anybody.
+        'staff.prescription_cancelled_own_side' => ['নিজের পক্ষের একটি প্রেসক্রিপশন বাতিল হয়েছে', 'একজন মেডিকেল লিড {{number}} নম্বর প্রেসক্রিপশন বাতিল করেছেন। রোগী বা ডাক্তার তাঁর নিজের পক্ষের কেউ।', 'A prescription of the own side was cancelled', 'A medical lead cancelled prescription {{number}}. The patient or the doctor belongs to their own side.'],
     ];
 
     /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */

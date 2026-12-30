@@ -20,6 +20,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the patient's side hears about a prescription (plan-WP-17 decisions 17, 26, 36 and 37, and "Interfaces"): written with the change that
@@ -29,6 +30,9 @@ final readonly class PrescriptionNotices
 {
     /** What a notice is about: the version, asked again when its SMS leaves (PaperStillSays). The notices write the word out: a test reads it there. */
     public const string ABOUT = 'prescription_version';
+
+    /** To the office: somebody cancelled for their own side. */
+    public const string OWN_SIDE = 'staff.prescription_cancelled_own_side';
 
     public function __construct(private Notifier $notifier, private PersonSide $side, private PrivacyFilter $privacy, private PrivateNotes $notes) {}
 
@@ -72,6 +76,31 @@ final readonly class PrescriptionNotices
             $doctor, 'prescription.shown_to_doctor', ['date' => DateFormat::date(DhakaTime::toDhaka($version->signed_at))], new NotificationLink('consult_prescription', $prescription->consult_id),
             once: implode(':', ['prescription.shown_to_doctor', $itemId, $doctor->id]), about: new MessageAbout('prescription_version', $version->id),
         ));
+    }
+
+    /**
+     * A medical lead has cancelled a prescription of their own side (decision 26): the other medical leads and the admins hear the number, in the
+     * app. Only a medical lead gets the way to the page, where a reason is written before anything can be read.
+     */
+    public function cancelledOnOwnSide(Prescription $prescription, User $by): void
+    {
+        $leads = self::staffWith(['ML']);
+        foreach (User::query()->where('account_kind', 'staff')->where('status', 'active')->whereKeyNot($by->id)->whereIn('id', self::staffWith(['ML', 'ADM']))->orderBy('id')->get() as $one) {
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify(
+                $one, self::OWN_SIDE, ['number' => (string) $prescription->number], in_array($one->id, $leads, true) ? new NotificationLink('prescription', $prescription->id) : null,
+                once: implode(':', [self::OWN_SIDE, $prescription->id, $one->id]),
+            ));
+        }
+    }
+
+    /**
+     * @param  list<string>  $roles
+     * @return list<string> the logins that hold one of them now
+     */
+    private static function staffWith(array $roles): array
+    {
+        return array_values(DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')->whereIn('roles.code', $roles)
+            ->whereNull('user_roles.revoked_at')->distinct()->pluck('user_roles.user_id')->map(strval(...))->all());
     }
 
     /** @return list<User> the person, the managers of the family and the caregivers who may read this one */
