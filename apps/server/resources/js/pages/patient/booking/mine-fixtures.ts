@@ -191,6 +191,7 @@ export const offered: NewDoctorPage = {
         walletTaka: 100,
         leftTaka: 200,
         dueAllowed: true,
+        checkedUntil: null,
         acceptUrl: '/app/people/p1/bookings/b1/new-doctor/accept',
         declineUrl: '/app/people/p1/bookings/b1/new-doctor/decline',
     },
@@ -204,6 +205,16 @@ export const offered: NewDoctorPage = {
     agreeUrl: null,
     cancel: { ...own.cancel!, shareBp: 10000, shareTaka: 1200 },
     bookingUrl: '/app/people/p1/bookings/b1',
+};
+
+/** A payment for the difference is still being looked at. */
+export const offerChecked: NewDoctorPage = {
+    ...offered,
+    offer: {
+        ...offered.offer!,
+        checkedUntil: '2027-01-16T06:00:00Z',
+        acceptUrl: null,
+    },
 };
 
 /** Another doctor has it already, for less. */

@@ -9,6 +9,7 @@ use App\Modules\Payments\Contracts\PassDeals;
 use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\StartedPayment;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -22,6 +23,9 @@ final class PassMoneyStandIn implements PassMoney
     public array $calls = [];
 
     public bool $dueAllowed = true;
+
+    /** The bank called a payment for the difference risky, and it is looked at until then. */
+    public ?CarbonImmutable $checkedUntil = null;
 
     /** The wallet pays all of it at once; otherwise the bank page is open and payArrives() ends it. */
     public bool $walletPaysAll = false;
@@ -40,6 +44,7 @@ final class PassMoneyStandIn implements PassMoney
         return [
             'old_taka' => $deal->oldTaka, 'new_taka' => $deal->newTaka, 'difference_taka' => $deal->differenceTaka(),
             'wallet_taka' => $this->walletPaysAll ? $deal->differenceTaka() : 0, 'due_taka' => $this->walletPaysAll ? 0 : $deal->differenceTaka(), 'due_allowed' => $this->dueAllowed, 'why_not' => null,
+            'checked_until' => $this->checkedUntil,
         ];
     }
 
@@ -51,6 +56,9 @@ final class PassMoneyStandIn implements PassMoney
         $this->calls[] = "pay {$interventionId}";
         if (! app(PassDeals::class)->mayDecide($payer, $interventionId)) {
             throw new LogicException('asked before');
+        }
+        if ($this->checkedUntil !== null) {
+            throw new PaymentProblem('being_checked');
         }
         if ($this->walletPaysAll && ! $this->payArrives($interventionId)) {
             throw new PaymentProblem('nothing_to_pay');

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Foundation\SignIn\Surface;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -60,7 +61,7 @@ it('shows the dearer doctor with number, both prices, the difference and the tim
         ->and([$props['kind'], $props['oldTaka'], $props['newTaka'], $props['agreeUrl']])->toBe(['offer', 500, 800, null])
         ->and($props['offer'])->toBe([
             'id' => $offerId, 'until' => '2027-01-15T06:30:00Z', 'serverNow' => '2027-01-15T06:00:00Z', 'differenceTaka' => 300, 'walletTaka' => 0, 'leftTaka' => 300, 'dueAllowed' => true,
-            'acceptUrl' => "{$this->url}/new-doctor/accept", 'declineUrl' => "{$this->url}/new-doctor/decline",
+            'checkedUntil' => null, 'acceptUrl' => "{$this->url}/new-doctor/accept", 'declineUrl' => "{$this->url}/new-doctor/decline",
         ])
         ->and($props['newDoctor']['bmdcNumber'])->toBeString()->and($props['consent'])->toMatchArray(['version' => $this->version, 'giveUrl' => null])
         ->and((string) json_encode($props))->not->toContain('high fever');
@@ -185,6 +186,33 @@ it('shows no way to say yes to somebody who may not pay', function (): void {
     ($this->as)(BookingFixtures::caregiver($this->person, ['bookings']));
 
     expect(($this->page)()['offer'])->toMatchArray(['acceptUrl' => null, 'walletTaka' => 0, 'leftTaka' => 0, 'dueAllowed' => false]);
+});
+
+it('asks for no money while a payment for it is being looked at, says until when, and still takes a no', function (): void {
+    $offerId = wp19b_offered();
+    $this->money->checkedUntil = CarbonImmutable::parse('2027-01-16T06:00:00Z');
+    ($this->as)($this->user);
+    $props = ($this->page)();
+
+    expect(BookingPagesContract::mismatchesFor('patient/booking/new-doctor', $props))->toBe([])
+        ->and($props['offer'])->toMatchArray(['checkedUntil' => '2027-01-16T06:00:00Z', 'acceptUrl' => null, 'declineUrl' => "{$this->url}/new-doctor/decline"]);
+    // A page of before asks all the same: nothing is paid, and the booking stands.
+    OfficeFixtures::post("{$this->url}/new-doctor/accept", ['offer_id' => $offerId, 'settle' => 'pay_now', 'use_wallet' => false, 'total' => 300, ...$this->yes], "{$this->url}/new-doctor")->assertSessionHasErrors();
+    expect($this->booking->refresh()->fee_taka)->toBe(500)->and($this->money->calls)->toBe(["pay {$offerId}"]);
+});
+
+it('tells the app the same about a payment that is being looked at, and nothing to whoever may not pay', function (): void {
+    $offerId = wp19b_offered();
+    $this->money->checkedUntil = CarbonImmutable::parse('2027-01-16T06:00:00Z');
+    $address = "/api/v1/bookings/{$this->booking->id}/pass-offer";
+    $headers = PeopleFixtures::app($this->user);
+    $shown = PeopleFixtures::api('GET', $address, headers: $headers)->assertOk()->assertJsonPath('data.checked_until', '2027-01-16T06:00:00Z')->assertJsonPath('data.may_accept', false);
+    OpenApiAnswer::assertMatches('/bookings/{booking}/pass-offer', 'get', $shown);
+    PeopleFixtures::api('POST', "{$address}/decision", ['decision' => 'accept', 'offer_id' => $offerId, 'settle' => 'pay_now', 'use_wallet' => false, 'total' => 300, ...$this->yes], [...$headers, 'Idempotency-Key' => (string) Str::uuid7()])
+        ->assertStatus(409)->assertJsonPath('code', 'being_checked');
+
+    $books = PeopleFixtures::app(BookingFixtures::caregiver($this->person, ['bookings']));
+    PeopleFixtures::api('GET', $address, headers: $books)->assertOk()->assertJsonPath('data.checked_until', null)->assertJsonPath('data.may_accept', false);
 });
 
 it('says the same in the app, and takes the answer there', function (): void {

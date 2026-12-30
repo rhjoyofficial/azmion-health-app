@@ -29,6 +29,7 @@ import {
     doctorOut,
     given,
     movedByDoctor,
+    offerChecked,
     offered,
     own,
     show,
@@ -79,6 +80,7 @@ const STATES: Record<string, NewDoctorPage> = {
             acceptUrl: null,
         },
     },
+    'being checked': offerChecked,
     cheaper: given,
     same: { ...given, newTaka: 1200 },
     'new time': movedByDoctor,
@@ -209,6 +211,21 @@ describe('a dearer doctor', () => {
         expect(screen.getByText(mine('may_not_pay'))).toBeVisible();
         expect(button(mine('no'))).toBeEnabled();
         expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+
+    it('asks for no money while a payment is being looked at, says until when, and still takes a no', () => {
+        renderKit(<NewDoctor {...offerChecked} />);
+
+        expect(screen.getByText(mine('checked.title'))).toBeVisible();
+        expect(
+            screen.getByText(/You hear from us by 16 January 2027/),
+        ).toBeVisible();
+        // The sums of the wallet are those of the next payment, and there is none now.
+        expect(screen.queryByText(mine('price.left'))).toBeNull();
+        expect(screen.queryByText(mine('may_not_pay'))).toBeNull();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        expect(screen.queryByRole('radio')).toBeNull();
+        expect(button(mine('no'))).toBeEnabled();
     });
 
     it('has no question any more when the time is over', () => {

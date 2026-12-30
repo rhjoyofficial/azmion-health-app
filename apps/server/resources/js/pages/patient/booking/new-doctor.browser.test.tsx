@@ -7,7 +7,13 @@ import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
 import { everyLook, viewer } from '@/kit/test/every-look';
 import { w } from '@/kit/test/lang-words';
-import { doctorOut, given, movedByDoctor, offered } from './mine-fixtures';
+import {
+    doctorOut,
+    given,
+    movedByDoctor,
+    offerChecked,
+    offered,
+} from './mine-fixtures';
 import NewDoctor from './new-doctor';
 import BookingShow from './show';
 
@@ -33,6 +39,7 @@ everyLook({
             />
         ),
     },
+    'PA-37-checked': { url: PATIENT, node: <NewDoctor {...offerChecked} /> },
     'PA-37-given': { url: PATIENT, node: <NewDoctor {...given} /> },
     'PA-37-time': { url: PATIENT, node: <NewDoctor {...movedByDoctor} /> },
     'PA-22-offer': {

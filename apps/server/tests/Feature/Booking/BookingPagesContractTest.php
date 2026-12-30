@@ -218,6 +218,7 @@ const WP12A_FIELDS = [
         'walletTaka' => 'number',
         'leftTaka' => 'number',
         'dueAllowed' => 'boolean',
+        'checkedUntil' => 'string | null',
         'acceptUrl' => 'string | null',
         'declineUrl' => 'string',
     ],
