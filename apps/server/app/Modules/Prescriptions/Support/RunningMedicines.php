@@ -100,7 +100,7 @@ final class RunningMedicines
                 $last = $this->lastDay($item, $version->items->all(), $begins, $visit) ?? self::plus($signed, $most);
                 if ($last >= $today) {
                     $lines[] = new RunningLine($item->id, $item->name_snapshot, $isKept ? '' : $prescription->number, array_values($item->ingredients
-                        ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()), $isKept ? $shown[$item->id] : null);
+                        ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()), $isKept ? $shown[$item->id] ?? null : null);
                 }
             }
         }
