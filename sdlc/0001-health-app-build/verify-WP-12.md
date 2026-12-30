@@ -484,7 +484,7 @@ The final word of the security review (26 Dec, by somebody who built nothing her
 Notes of the review that need no code in 12a:
 
 - **For the owner:** there is no upper number of PAID bookings per login. All the money comes back until 24 hours before the start, so somebody with money could keep many times for a while.
-- **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" was to be built there, in one place, and for booked times as well. It is built for the line; for booked times it is NOT, see "Open in 12b".
+- **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" was to be built there, in one place, and for booked times as well. It is built for the line; for booked times a narrower rule stands since 30 Dec, plan decision 50.
 - **For WP-13:** a payment that is still at work needs a state of its own, see "The fourth walk and its repairs".
 - **For WP-13:** the database does not freeze the fee, the rules and the refund columns of a booking; only the code leaves them alone. Look at it when real money comes.
 - **For WP-13 and later:** a recording that a patient makes for a booking is a file of that person, and so it counts in the storage of their health records (`vault.max_stored_mb`, 2,048 MB as shipped). Somebody near the limit has less room for papers, and a full vault opens no new upload of a paper. Left as it is at the join (27 Dec 2026); decide again when recordings get longer or many.
@@ -540,7 +540,7 @@ One run on 853b78394 (before join-5) showed five red tests in Payments and was c
 
 The whole PHP set did not run on this PC. On GitHub (run 52673019679, on 3039cb864) it had four red tests with one cause, repaired since:
 
-- **Data rights of the two new tables.** `queue_entries` and `no_show_records` were not on the map of the data of persons, so a deletion kept them without saying so. Now both are named: kept with the health record, as the booking is. The words the office types when it changes a missed consult are emptied at a deletion. The copy a patient asks for names neither table: it carries the booking with its state and what goes back, not the waiting time or the no-show record itself. Whether that is enough is for the owner to say. Run here after the repair: the data rights of Core and Booking, the erasure and the move to an own account, 234 passed (`W12B-erag2`).
+- **Data rights of the two new tables.** `queue_entries` and `no_show_records` were not on the map of the data of persons, so a deletion kept them without saying so. Now both are named: kept with the health record, as the booking is. The words the office types when it changes a missed consult are emptied at a deletion. The copy a patient asks for says since 30 Dec how long they waited in the line, that a consult was missed, by whom, and that the office changed it (`BookingExportTest`). Why the office changed it is not in the copy, as with a cancelled booking. Run here after the repair: the data rights of Core and Booking, the erasure and the move to an own account, 234 passed (`W12B-erag2`).
 
 ### The guards of the line, each taken away once
 
@@ -605,9 +605,28 @@ What the own side cannot see: a doctor who uses another number as a patient and 
 | "Start the call" | `callUrl` is null and `CallPresence` answers "nobody knows" until there are calls. The waiting page shows the doctor and no button that leads nowhere | WP-16 |
 | "Held" as the end of a consult | `LineEnd::held` is built and tested; nothing in the app calls it but the practice button of group G | WP-16 |
 | "A doctor now" is offered while a price of general practice counts and consults can be paid | One place decides (`DoctorNowOffer`), for the website, the menu, the emergency page and the address. There is no switch of its own, and without a shift the button stays: the page says when the next one begins | The owner, if a switch or a rule on shifts is wanted |
-| A doctor can be booked for a normal time by themselves or by their own side | The plan of 12b has the rule for the line only (decision 40, own side). `NotTheirDoctor` could be asked in `BookConsult` and when a time is moved; what the patient then reads is not decided | The owner, before real patients |
+| A husband, a wife, a parent or another adult of the family can book the doctor for a normal time | Decided so on 30 Dec (plan decision 50): only the doctor and whoever they act for are refused | The medical lead: may a doctor treat close family at all? |
+| A person gives the care of themselves to their doctor AFTER they paid | The booking stays. Nothing asks again before the call | WP-16, when the call opens |
 | Nobody is judged absent yet | The job runs every minute, but `CallPresence` answers "nobody knows" until there are calls, and then nobody is judged | WP-16 |
 | The app cannot ask whether "a doctor now" is offered | A try is refused in words (price_changed, payments_not_open), no money moves | The first app that shows the button |
 | Typical minutes of a consult (8), longest wait (20), seconds for a yes (30), share after a yes (half) | Shipped values. All are settings | The owner and the medical lead |
 | The new Bangla (`queue`, the lines of the emergency page and of the notices) | Written here, not read by a native reader | A person |
 | The page keeps the session of a waiting patient for up to one hour after the last touch | Somebody who waits touches nothing, and an idle session would end under them. On a shared phone the page stays open that long | Known. Look at it with the first real waits |
+
+## After 12b: the own doctor, and two lines more in the copy (30 Dec, branch `wp/12b-own-doctor`)
+
+Plan decision 50. Every test was seen red first.
+
+| What | Test | Proof |
+|---|---|---|
+| The doctor books for themselves, for their child, for a person in their care | `OwnDoctorTest` | 409 `own_doctor`, no booking, the time stays free |
+| Whoever is not the doctor reads one neutral sentence | same | the words are compared |
+| Another adult of the family, a shared paper, an ended link, a login without a number | same | the time is held |
+| The page of the times | same, `times.test.tsx` | the sentence, no time, no button; the way to the other doctors stays |
+| Paying, moving, money that arrives | same | no payment begins; the move changes nothing; all is owed back and the time is free |
+| The care is accepted while the time is held | `Wp12RightsRaceTest`, with the real accept, two connections, both levels | red at REPEATABLE READ until `AcceptInvitation` wrote the row of the person instead of only locking it |
+| The copy says how long somebody waited and which consult was missed | `BookingExportTest` | never why the office changed it |
+
+- A booking asks the database 36 times instead of 33: three reads for this rule. One of them asks the login of the doctor, which has no patient side; it is asked all the same, so that nothing hangs on that.
+- **Not covered:** a doctor who uses another number as a patient is not found, as in the line.
+- **What ran on f5044317c and its two follow-ups, 30 Dec:** the races of the booking and of the rights 54 passed (`W12B-rr4`); the own doctor and the statements 13 (`W12B-own4`); the race of the accounts and the invitations 180 (`W12B-rr5`); the three browser files that got the new field 34 (`W12B-vb1`); Larastan whole 0. Before the last commit, on the same code but for the row of the person: 203 of 204 booking and data-rights tests (`W12B-g1`), the red one repaired (`W12B-ct`, 18 passed). The whole set runs on GitHub.

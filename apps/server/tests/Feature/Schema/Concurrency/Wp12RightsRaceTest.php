@@ -2,16 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Crypto\BlindIndex;
+use App\Core\Crypto\InviteCodeMac;
 use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
 use App\Modules\Accounts\Actions\Family\RemoveDependant;
+use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
+use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Booking\Actions\Booking\BookConsult;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
@@ -239,3 +244,38 @@ describe('"remove this child"', function (): void {
             ->and(($this->isRemoved)())->toBeTrue();
     })->with(RacePair::LEVELS);
 });
+
+it('the doctor accepts the care of the patient while a time is held: no booking and no money buys that call', function (string $level, string $what): void {
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return [AccountPermissions::ACTING_FOR, AccountPermissions::FAMILY];
+        }
+    });
+    [$carer, $invitation, $bookingId] = $this->pair->committed(function () use ($what): array {
+        // The doctor as a patient: a second login with the same number.
+        [$carer] = BookingFixtures::patient();
+        $number = '+8801812345679';
+        $carer->forceFill(['phone_enc' => $number, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $number)])->save();
+        DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = (SELECT d.user_id FROM doctors d JOIN slots s ON s.doctor_id = d.id WHERE s.id = ?)',
+            [$carer->id, $this->slot]);
+        $id = (string) Str::uuid7();
+        $invitation = AccountInvitation::factory()->create(['id' => $id, 'kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $this->person->id, 'scopes' => ['bookings'],
+            'invited_by' => $this->user->id, 'phone_hash' => $carer->phone_hash, 'phone_last3' => substr($number, -3), 'invite_code_hash' => InviteCodeMac::of($id, '123456')]);
+
+        return [$carer, $invitation->id, $what === 'pay' ? app(BookConsult::class)->handle($this->user, $this->person->id, $this->order)->id : null];
+    });
+    $accept = function () use ($carer, $invitation): string {
+        app()->forgetScopedInstances();
+
+        return app(AcceptInvitation::class)->handle($carer, $invitation, '123456', [], [])->status;
+    };
+
+    $answer = $this->pair->raceThenAgain($level, $accept, $bookingId === null ? wp12a_e_book($this->user, $this->person->id, $this->order) : wp12a_e_pay($bookingId));
+
+    expect($answer)->toBe(['waited' => true, 'value' => $bookingId === null ? null : 'too_late', 'error' => $bookingId === null ? 'own_doctor' : null])
+        ->and($this->pair->on(fn (): string => CalendarFixtures::state($this->slot)[0]))->toBe('open')
+        ->and($this->pair->on(fn (): array => DB::table('bookings')->where('person_id', $this->person->id)->get(['status', 'refund_bp'])->map(fn (object $row): array => [$row->status, $row->refund_bp])->all()))
+        ->toBe($bookingId === null ? [] : [['expired', 10000]]);
+})->with(RacePair::LEVELS)->with(['before the booking' => ['book'], 'before the money' => ['pay']]);
