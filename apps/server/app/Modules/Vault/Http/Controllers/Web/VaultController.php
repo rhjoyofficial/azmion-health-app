@@ -23,12 +23,13 @@ use App\Modules\Vault\Support\LiveShareCount;
 use App\Modules\Vault\Support\OpenedPaper;
 use App\Modules\Vault\Support\OwnSideOfPaper;
 use App\Modules\Vault\Support\SearchWord;
-use App\Modules\Vault\Support\UploadLimits;
+use App\Modules\Vault\Support\UploadRules;
 use App\Modules\Vault\Support\VaultAddress;
 use App\Modules\Vault\Support\VaultListQuery;
 use App\Modules\Vault\Support\VaultPages;
 use App\Modules\Vault\Support\VaultProblem;
 use App\Modules\Vault\Support\VaultRight;
+use App\Modules\Vault\Support\WithdrawnReports;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -41,9 +42,6 @@ use Inertia\Response;
 final class VaultController
 {
     private const string FILE_ROUTE = 'app.vault.files.show';
-
-    /** What the vault can read (decisions 6 and 8); the setting `uploads.allowed_types` may allow less. */
-    private const array READABLE = ['application/pdf', 'image/jpeg', 'image/png'];
 
     /** The vault of the signed-in person; `person:` binds them. */
     public function home(Request $request, ListVaultItems $list): Response
@@ -74,7 +72,7 @@ final class VaultController
             'timelineUrl' => VaultAddress::of($person->id, 'timeline'),
             // The menu leads this reader to their own records; they came from the Family page.
             'familyUrl' => $basis === PersonBasis::Shared ? '/app/family' : null,
-            ...(VaultRight::isOwnSide($basis) ? ['own' => ['shareLine' => self::shareLine($person->id), 'sharesUrl' => VaultAddress::of($person->id, 'shares')]] : []),
+            ...(VaultRight::isOwnSide($basis) ? ['own' => ['shareLine' => self::shareLine($person->id), 'sharesUrl' => VaultAddress::of($person->id, 'shares'), 'withdrawn' => app(WithdrawnReports::class)->ofPerson($person->id)]] : []),
             ...$errors,
         ]);
     }
@@ -110,14 +108,7 @@ final class VaultController
         return VaultPages::patient('add', [
             'personName' => $person->display_name,
             'barName' => VaultPages::barName($request),
-            'rules' => [
-                'accept' => array_values(array_intersect(self::READABLE, $settings->list('uploads.allowed_types'))),
-                'originalMb' => $settings->int('uploads.max_original_mb'),
-                'targetBytes' => $settings->int('uploads.target_kb') * 1024,
-                'minEdgePx' => UploadLimits::MIN_EDGE_PX,
-                'maxPages' => $settings->int('vault.item_max_pages'),
-                'pdfOriginalMb' => $settings->int('vault.pdf_original_max_mb'),
-            ],
+            'rules' => UploadRules::of($settings),
             'openUrl' => VaultAddress::of($person->id, 'uploads'),
             'saveUrl' => VaultAddress::of($person->id, 'items'),
             'backUrl' => VaultAddress::of($person->id),

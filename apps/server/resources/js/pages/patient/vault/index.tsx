@@ -15,6 +15,7 @@ import { formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { VaultFrame } from '@/kit/vault/vault-frame';
+import { WithdrawnPapers } from '@/kit/vault/withdrawn';
 import type {
     VaultIndexOwnSide,
     VaultIndexPageProps,
@@ -68,7 +69,7 @@ function ShareLine({ shareLine, sharesUrl }: VaultIndexOwnSide) {
 }
 
 export default function VaultIndex(props: VaultIndexPageProps) {
-    const { t } = useI18n();
+    const { t, digits } = useI18n();
     const paperLine = usePaperLine();
     const list = useListVisit('items', ALLOWED, props.items, { search: true });
     const papers = useCursorList<VaultItemRow>('items', props.items, ALLOWED, {
@@ -242,6 +243,17 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                 ) : null}
             </div>
             {props.own ? <ShareLine {...props.own} /> : null}
+            <WithdrawnPapers
+                title={t('vault_pages.withdrawn.title')}
+                why={t('vault_pages.withdrawn.why')}
+                lines={(props.own?.withdrawn ?? []).map((paper) =>
+                    t('vault_pages.withdrawn.line', {
+                        title: paper.title,
+                        lab: paper.lab ?? t('vault_pages.withdrawn.lab'),
+                        date: formatDate(paper.withdrawnAt, { digits }),
+                    }),
+                )}
+            />
             <FilterBar
                 filters={bar}
                 values={{ ...filters, search: list.word }}

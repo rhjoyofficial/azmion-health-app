@@ -12,10 +12,9 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Support\PersonRow;
+use App\Modules\Vault\Support\UploadDoor;
 use App\Modules\Vault\Support\UploadStatus;
-use App\Modules\Vault\Support\VaultAccess;
 use App\Modules\Vault\Support\VaultProblem;
-use App\Modules\Vault\Support\VaultRight;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -42,7 +41,7 @@ final class OpenUpload
 
     public function __construct(
         private readonly PersonRow $people,
-        private readonly VaultAccess $access,
+        private readonly UploadDoor $door,
         private readonly LockUpload $uploads,
         private readonly AbandonUpload $abandon,
         private readonly SettingsService $settings,
@@ -50,18 +49,25 @@ final class OpenUpload
         private readonly Clock $clock,
     ) {}
 
-    /** @param  int  $originalBytes  the word of the client, for show: no limit rests on it */
-    public function handle(User $actor, string $personId, int $pageCount, bool $fromPdf, int $originalBytes): UploadSession
+    /**
+     * @param  int  $originalBytes  the word of the client, for show: no limit rests on it
+     * @param  string|null  $orderId  the order of a lab, or null: the side of the person
+     */
+    public function handle(User $actor, string $personId, int $pageCount, bool $fromPdf, int $originalBytes, ?string $orderId = null): UploadSession
     {
-        [$upload, $endedId] = DB::transaction(function () use ($actor, $personId, $pageCount, $fromPdf, $originalBytes): array {
+        [$upload, $endedId] = DB::transaction(function () use ($actor, $personId, $pageCount, $fromPdf, $originalBytes, $orderId): array {
             $this->people->lock($personId);
-            $this->access->authorize($actor, $personId, VaultRight::Upload);
-            $endedId = $this->makeRoom($actor, $personId);
-            $this->refuseFullVault($personId);
+            $this->door->authorize($actor, $personId, $orderId);
+            $endedId = $this->makeRoom($actor, $personId, $orderId);
+            // A report that was paid for finds its place, however full the record of the person is.
+            if ($orderId === null) {
+                $this->refuseFullVault($personId);
+            }
 
             $upload = UploadSession::query()->create([
                 'user_id' => $actor->id,
                 'person_id' => $personId,
+                'service_order_id' => $orderId,
                 'status' => UploadStatus::Received->value,
                 'page_count' => $pageCount,
                 'from_pdf' => $fromPdf,
@@ -86,10 +92,10 @@ final class OpenUpload
      *
      * @return string|null the upload that was ended; its files go after the commit
      */
-    private function makeRoom(User $actor, string $personId): ?string
+    private function makeRoom(User $actor, string $personId, ?string $orderId): ?string
     {
         $max = $this->settings->int('vault.max_open_uploads');
-        $open = UploadSession::query()->where('person_id', $personId)->where('user_id', $actor->id)
+        $open = UploadSession::query()->where('person_id', $personId)->where('user_id', $actor->id)->where('service_order_id', $orderId)
             ->whereIn('status', [UploadStatus::Received->value, UploadStatus::Reduced->value])
             ->where('expires_at', '>', $this->clock->now())
             ->withMax('pages', 'created_at')->get();
@@ -103,7 +109,7 @@ final class OpenUpload
             throw new VaultProblem('too_many_open_uploads', 409, values: ['max' => $max]);
         }
         // Locked and read again: a picture that is no picture ends its upload without the lock of the person. Then there is room.
-        $upload = $this->uploads->handle($actor, $personId, $quietest->id);
+        $upload = $this->uploads->handle($actor, $personId, $quietest->id, $orderId);
         if (! UploadStatus::from($upload->status)->isOpen()) {
             return null;
         }

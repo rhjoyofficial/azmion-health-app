@@ -48,5 +48,9 @@
     "console_vault.viewer.unsure": "কাগজটি এখনো আপনার সাথে শেয়ার করা আছে কি না, তা জানা যায়নি",
     "console_vault.viewer.unsure_hint": "ইন্টারনেট সংযোগ দেখুন। আমরা বারবার চেষ্টা করছি।",
     "console_vault.ended.title": "এটি আপনি আর খুলতে পারবেন না",
-    "console_vault.ended.hint": "এখন আপনার সাথে কী শেয়ার করা আছে, তা দেখতে তালিকায় ফিরে যান।"
+    "console_vault.ended.hint": "এখন আপনার সাথে কী শেয়ার করা আছে, তা দেখতে তালিকায় ফিরে যান।",
+    "console_vault.withdrawn.title": "ল্যাব যে রিপোর্ট ফেরত নিয়েছে",
+    "console_vault.withdrawn.why": "আপনি এগুলো খুলেছিলেন। ল্যাব ভুল করে পাঠিয়েছিল: এগুলোর ওপর নির্ভর করবেন না, নেওয়া সিদ্ধান্ত আবার দেখুন।",
+    "console_vault.withdrawn.line": "{person}: {title}, {lab} থেকে, {date} তারিখে ফেরত নেওয়া",
+    "console_vault.withdrawn.lab": "একটি পার্টনার ল্যাব"
 }

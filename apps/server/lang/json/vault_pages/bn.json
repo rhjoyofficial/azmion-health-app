@@ -220,5 +220,9 @@
     "vault_pages.add.sending_original": "মূল PDF পাঠানো হচ্ছে",
     "vault_pages.add.original_lost": "মূল PDF এখনো পৌঁছায়নি",
     "vault_pages.add.original_lost_hint": "সব পাতা পৌঁছেছে। মূল PDF ছাড়া সেভ করলে এর একটি কপি নিজের কাছে রাখুন।",
-    "vault_pages.add.without_original": "মূল PDF ছাড়াই সেভ করুন"
+    "vault_pages.add.without_original": "মূল PDF ছাড়াই সেভ করুন",
+    "vault_pages.withdrawn.title": "ফেরত নেওয়া রিপোর্ট",
+    "vault_pages.withdrawn.why": "ল্যাব এগুলো ভুল করে পাঠিয়েছিল। এতে যা লেখা ছিল তা কাজে লাগাবেন না; যে ডাক্তার দেখেছেন তাঁকে জিজ্ঞেস করুন।",
+    "vault_pages.withdrawn.line": "{title}, {lab} থেকে, {date} তারিখে ফেরত নেওয়া",
+    "vault_pages.withdrawn.lab": "একটি পার্টনার ল্যাব"
 }

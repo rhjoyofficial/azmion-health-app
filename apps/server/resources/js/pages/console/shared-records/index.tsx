@@ -7,7 +7,9 @@ import { DataTable } from '@/kit/data/data-table';
 import { Avatar } from '@/kit/display/avatar';
 import { DateText, NumberText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
+import { formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
+import { WithdrawnPapers } from '@/kit/vault/withdrawn';
 import type { SharedRecordsIndexPageProps } from '@/types/vault-pages';
 import { CONSOLE, InPlace, SharedColumn, SharingOver } from './parts/frame';
 import { useListCheck } from './parts/share-check';
@@ -15,8 +17,9 @@ import { useListCheck } from './parts/share-check';
 export default function SharedRecordsIndex({
     people,
     mayRead,
+    withdrawn,
 }: SharedRecordsIndexPageProps) {
-    const { t } = useI18n();
+    const { t, digits } = useI18n();
     const { refusal, lost } = useListCheck('people');
     const title = t('console_vault.people.title');
 
@@ -52,6 +55,18 @@ export default function SharedRecordsIndex({
                         title={t('console_vault.people.lost')}
                     />
                 ) : null}
+                <WithdrawnPapers
+                    title={t('console_vault.withdrawn.title')}
+                    why={t('console_vault.withdrawn.why')}
+                    lines={withdrawn.map((paper) =>
+                        t('console_vault.withdrawn.line', {
+                            person: paper.person,
+                            title: paper.title,
+                            lab: paper.lab ?? t('console_vault.withdrawn.lab'),
+                            date: formatDate(paper.withdrawnAt, { digits }),
+                        }),
+                    )}
+                />
                 <DataTable
                     prop="people"
                     data={people}

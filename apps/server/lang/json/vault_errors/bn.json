@@ -32,5 +32,6 @@
     "vault_errors.share_ended": "এই শেয়ার আগেই শেষ হয়ে গেছে।",
     "vault_errors.share_end_changed": "এই শেয়ারের শেষ সময় বদলেছে: এখন এটি {time} পর্যন্ত চলবে। আমার শেয়ার আবার দেখে তারপর বেছে নিন।",
     "vault_errors.search_length": "{min} থেকে {max}টি অক্ষর লিখুন।",
-    "vault_errors.cooloff_active": "আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। {m} মিনিট পরে এটি করতে পারবেন।"
+    "vault_errors.cooloff_active": "আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। {m} মিনিট পরে এটি করতে পারবেন।",
+    "vault_errors.report_withdraw_late": "এখানে রিপোর্টটি ফেরত নেওয়ার সময় শেষ। অফিসে ফোন করুন, তারা পারবে।"
 }

@@ -32,5 +32,6 @@
     "vault_errors.share_ended": "This share has already ended.",
     "vault_errors.share_end_changed": "The end of this share has changed: it now ends on {time}. Look at My shares again, then choose.",
     "vault_errors.search_length": "Type {min} to {max} characters.",
-    "vault_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes."
+    "vault_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes.",
+    "vault_errors.report_withdraw_late": "It is too late to take this report back here. Call the office, it can do it."
 }

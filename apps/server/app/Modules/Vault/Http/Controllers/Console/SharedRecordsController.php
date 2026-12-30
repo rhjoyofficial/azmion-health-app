@@ -12,6 +12,7 @@ use App\Modules\Vault\Actions\Shares\ListSharedWithDoctor;
 use App\Modules\Vault\Http\Resources\SharedRecordResource;
 use App\Modules\Vault\Support\ItemPages;
 use App\Modules\Vault\Support\VaultPages;
+use App\Modules\Vault\Support\WithdrawnReports;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,7 +24,7 @@ final class SharedRecordsController
 
     public function __construct(private readonly ListSharedWithDoctor $shared) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, WithdrawnReports $withdrawn): Response
     {
         $doctor = VaultPages::user($request);
         $mayRead = $this->shared->mayRead($doctor);
@@ -34,6 +35,8 @@ final class SharedRecordsController
                 : self::noRows(),
             // An open page asks for its rows alone: the reason why there are none must come with them.
             'mayRead' => Inertia::always($mayRead),
+            // Also for a doctor whose share has ended: a decision may rest on such a paper.
+            'withdrawn' => $withdrawn->readBy($doctor),
         ]);
     }
 
