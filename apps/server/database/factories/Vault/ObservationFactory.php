@@ -23,7 +23,7 @@ final class ObservationFactory extends Factory
     {
         return [
             'person_id' => Person::factory(),
-            'code' => 'K',
+            'code' => 'potassium',
             'label' => 'Potassium',
             'value_num' => '4.2000',
             'value_text' => null,
@@ -36,6 +36,9 @@ final class ObservationFactory extends Factory
             'entered_by' => fn (array $attributes) => Person::query()->whereKey($attributes['person_id'])->value('user_id')
                 ?? User::factory(),
             'is_critical' => false,
+            'danger_check' => 'checked',
+            'folded_into_alert_id' => null,
+            'deleted_at' => null,
         ];
     }
 

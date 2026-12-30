@@ -31,7 +31,7 @@ beforeEach(function (): void {
 
 it('leads the patient and the doctor from the booking to its call', function (): void {
     expect(($this->patientSees)())->toBe("/app/people/{$this->scene->person->id}/consults/{$this->scene->consultId}/call")
-        ->and(($this->doctorSees)())->toBe("/console/consults/{$this->scene->consultId}/call");
+        ->and(($this->doctorSees)())->toBe("/console/consults/{$this->scene->consultId}/work");
 });
 
 it('shows no way in when the consult was cancelled', function (): void {

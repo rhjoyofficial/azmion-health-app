@@ -23,7 +23,7 @@ use LogicException;
 
 /**
  * Removes what a doctor needed to work here, once the doctor has left (plan-WP-11 decision 19 class (b), decision 23):
- * documents, photo, bio, contact phone, payout account, weekly plan, fee offers, and what was typed in swap requests. Who
+ * documents, photo, bio, contact phone, payout account, weekly plan, fee offers, templates, and what was typed in swap requests. Who
  * signed the prescriptions stays: name, title, number, degrees, specialities, reviews, consent, and the fees.
  *
  * "Mark as left" calls it as its last step, inside its transaction, after the status moved and the free times went. While a
@@ -110,6 +110,9 @@ final class LeftDoctorData
         // The plan of the future is gone already, with its free times. What is left are days off of the past, with their notes.
         $log->run('schedule_templates', 'DELETE FROM schedule_templates WHERE doctor_id = ? RETURNING id', [$doctor->id]);
         $log->run('schedule_exceptions', 'DELETE FROM schedule_exceptions WHERE doctor_id = ? RETURNING id', [$doctor->id]);
+        // What the doctor kept for writing (WP-19): nobody else ever reads it.
+        $log->run('doctor_templates', 'DELETE FROM doctor_templates WHERE doctor_id = ? RETURNING id', [$doctor->id]);
+        $log->run('doctor_favourites', 'DELETE FROM doctor_favourites WHERE doctor_id = ? RETURNING id', [$doctor->id]);
         $this->emptySwapTexts($doctor->user_id, $log);
         $this->audit->audit('doctor.working_data_removed', $doctor, after: ['rule_key' => $run->ruleKey, 'rule_value' => $run->ruleValue]);
 

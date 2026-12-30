@@ -141,6 +141,7 @@ export const onePatient: ConsoleBookingPage = {
     patientCanWrite: true,
     listUrl: '/console/bookings?day=2027-01-17',
     callUrl: '/console/consults/c1/call',
+    note: null,
 };
 
 const colleague = (name: string, bmdcNumber: string) => ({

@@ -66,6 +66,7 @@ function reachedBy(page: string, kinds: RegExp[]): string[] {
 
 const CALL_PAGES = [
     'pages/console/calls/call.tsx',
+    'pages/console/work/consult.tsx',
     'pages/patient/calls/call.tsx',
 ];
 const pages = sources.filter((path) => path.startsWith('pages/'));

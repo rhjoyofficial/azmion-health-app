@@ -144,6 +144,7 @@ export const paper: SharedItemPageProps = {
     occurredOn: '2026-12-01',
     pages: drawnPages(3),
     linkMinutes: 5,
+    values: [],
     secondsLeft: 24 * 3600,
     backUrl: `${shared}/p2`,
 };

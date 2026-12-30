@@ -145,6 +145,7 @@ describe('fixture props of the vault pages', () => {
     it('has addresses that only the routes of the plan could give', () => {
         const routes = [
             /^\/app\/people\/[\w-]+\/vault(\/timeline|\/shares\/new)?(\?cursor=[\w-]+)?$/,
+            /^\/app\/people\/[\w-]+\/vault\/values(\?item=[\w-]+)?$/,
             /^\/app\/people\/[\w-]+\/vault\/(add|timeline|items|uploads|shares)$/,
             /^\/app\/people\/[\w-]+\/vault\/items\/[\w-]+$/,
             /^\/app\/people\/[\w-]+\/vault\/shares\/(new(\?item=[\w-]+)?|doctors)$/,

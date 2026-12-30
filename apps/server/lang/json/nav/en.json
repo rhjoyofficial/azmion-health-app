@@ -72,10 +72,11 @@
     "nav.console.today": "Today",
     "nav.console.queue": "Queue",
     "nav.console.schedule": "Schedule",
+    "nav.console.templates": "My templates",
     "nav.console.consults": "Consults",
     "nav.console.prescriptions": "Prescriptions",
     "nav.console.reports": "Reports from patients",
-    "nav.console.inbox": "Inbox",
+    "nav.console.inbox": "Chats",
     "nav.console.videos": "My videos",
     "nav.console.settings": "Settings",
     "nav.patient.home": "Home",
@@ -139,5 +140,7 @@
     "nav.support": "Support",
     "nav.complaints": "Complaints",
     "nav.console.questions": "Questions to you",
-    "nav.console.shift_complaints": "Complaints of my shifts"
+    "nav.console.shift_complaints": "Complaints of my shifts",
+    "nav.console.performance": "My numbers",
+    "nav.console.unfinished": "Not finished"
 }

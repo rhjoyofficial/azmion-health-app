@@ -62,12 +62,18 @@ final class RosterFixtures
         foreach (['DOC', ...$roles] as $code) {
             UserRole::factory()->code($code)->create(['user_id' => $userId]);
         }
+        self::consent($doctorId);
+
+        return Doctor::query()->findOrFail($doctorId);
+    }
+
+    /** This doctor has agreed to the newest text of the onboarding: without that nobody comes into a call. */
+    public static function consent(string $doctorId): void
+    {
         if (app(DoctorConsentStatus::class)->currentVersion() === null) {
             ConsentDocument::factory()->published()->create(['key' => DoctorConsentStatus::DOCUMENT_KEY, 'audience' => 'doctor']);
         }
         DoctorConsentRecord::factory()->create(['doctor_id' => $doctorId]);
-
-        return Doctor::query()->findOrFail($doctorId);
     }
 
     public static function login(Doctor $doctor): User

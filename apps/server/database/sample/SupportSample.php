@@ -15,13 +15,16 @@ use App\Modules\Support\Actions\Complaints\FileComplaint;
 use App\Modules\Support\Actions\Complaints\MoveComplaint;
 use App\Modules\Support\Actions\Complaints\ReplyToComplaint;
 use App\Modules\Support\Actions\Contact\WriteContactMessage;
+use App\Modules\Support\Actions\Reviews\GiveReview;
+use App\Modules\Support\Actions\Reviews\PublishReview;
 use App\Modules\Support\Models\SupportThread;
+use App\Modules\Support\Support\ReviewSide;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * The sample conversations, complaints and messages of the contact page (plan-WP-15). They need the logins and the visits that are over,
+ * The sample conversations, complaints, reviews and messages of the contact page (plan-WP-15). They need the logins and the visits that are over,
  * and a reset takes them before both: a complaint names a visit, a conversation a login.
  *
  * All of it is made by the real Actions, so the desk shows what it would show of real people. No danger word: a seed wakes nobody. A
@@ -29,7 +32,7 @@ use Illuminate\Support\Str;
  */
 final class SupportSample extends SamplePart
 {
-    private const array TABLES = ['support_threads', 'support_messages', 'support_tasks', 'complaints', 'complaint_events', 'contact_messages'];
+    private const array TABLES = ['support_threads', 'support_messages', 'support_tasks', 'complaints', 'complaint_events', 'contact_messages', 'reviews'];
 
     protected function write(SampleTally $tally): void
     {
@@ -48,6 +51,7 @@ final class SupportSample extends SamplePart
             app(AskCallBack::class)->handle($cg, DhakaTime::fromDhaka(DhakaTime::date($this->clock->now()->addDay()).' 11:00'), 'নমুনা: ফোনে বুঝিয়ে দিলে ভালো হয়।');
         }
         $this->complaints($pat, $cg, $ops);
+        $this->review($pat, $ops);
         if (DB::table('contact_messages')->where('is_sample', true)->doesntExist()) {
             $write = fn (string $topic, string $phone, string $words) => app(WriteContactMessage::class)->handle((string) Str::uuid7(), $topic, 'নমুনা দর্শনার্থী', $phone, null, $words, null, 'bn');
             $write('question', '+8801700000081', 'নমুনা: শুক্রবারে কি ডাক্তার দেখানো যায়?');
@@ -78,6 +82,20 @@ final class SupportSample extends SamplePart
         }
     }
 
+    /** One of PAT that is published; with one review nothing is shown of the doctor (reviews.min_to_show). */
+    private function review(User $pat, User $ops): void
+    {
+        $consult = DB::table('consults')->where('person_id', DB::table('persons')->where('user_id', $pat->id)->value('id'))->where('status', 'closed')
+            ->whereNotNull('started_at')->whereNotNull('ended_at')->where('close_kind', '<>', 'unable_to_complete')->where('closed_at', '>', $this->clock->now()->subDays(ReviewSide::DAYS - 1))
+            ->orderBy('closed_at')->value('id');
+        if (! is_string($consult) || DB::table('reviews')->where('consult_id', $consult)->exists()) {
+            return;
+        }
+        $this->asNewRequest();
+        app(GiveReview::class)->handle($pat, $consult, 5, 'নমুনা: সময়মতো কল করেছেন, বুঝিয়ে বলেছেন।');
+        app(PublishReview::class)->withWords($ops, (string) DB::table('reviews')->where('consult_id', $consult)->value('id'));
+    }
+
     /**
      * Also what somebody made on the pages since: every case of a sample login or a sample person, and what a sample login opened from the
      * contact page. The lines go with their case; the guards let them go only while SampleRunner holds the door open.
@@ -90,6 +108,8 @@ final class SupportSample extends SamplePart
         $this->delete($tally, 'support_tasks', fn (Builder $q) => $q->whereIn('user_id', $users())->orWhereIn('person_id', $persons())
             ->orWhere(fn (Builder $of) => $of->where('source_type', 'complaint')->whereIn('source_id', $complaints))
             ->orWhere(fn (Builder $of) => $of->where('source_type', 'contact_message')->whereIn('source_id', DB::table('contact_messages')->select('id')->where('is_sample', true))));
+        $this->delete($tally, 'reviews', fn (Builder $q) => $q->whereIn('author_user_id', $users())->orWhereIn('consult_id', DB::table('consults')->select('id')->whereIn('person_id', $persons())));
+        $this->delete($tally, 'doctor_ratings', fn (Builder $q) => $q->whereIn('doctor_id', DB::table('doctors')->select('id')->where('is_sample', true)));
         $this->delete($tally, 'complaints', fn (Builder $q) => $q->whereIn('id', $complaints));
         $this->delete($tally, 'contact_messages', fn (Builder $q) => $q->where('is_sample', true));
         $this->delete($tally, 'support_threads', fn (Builder $q) => $q->whereIn('user_id', $users()));

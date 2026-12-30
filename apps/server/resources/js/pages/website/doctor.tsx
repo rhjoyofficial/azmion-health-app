@@ -1,6 +1,6 @@
 // WB-05: the public profile of one doctor (plan-WP-10 decisions 27, 29, 30; lead decisions G8, G9). It
-// shows what the contract sends and nothing more: no rating, no reviews, no slots, no reply time.
-// Reviews (WP-15) get their place under the qualifications, the slot picker (WP-12) in the card of
+// shows what the contract sends and nothing more: no slots, no reply time. Ratings stand here only while they
+// are switched on and there are enough (plan-WP-15 decision 38). The slot picker (WP-12) belongs in the card of
 // time and fee. On a phone that card stands before the text, and the button stays at hand.
 import { Head, Link } from '@inertiajs/react';
 import { CalendarClock, ChevronLeft, IdCard, Languages } from 'lucide-react';
@@ -10,7 +10,7 @@ import { Button } from '@/kit/actions/button';
 import { Avatar } from '@/kit/display/avatar';
 import { Badge } from '@/kit/display/badge';
 import { DateText, MoneyText } from '@/kit/display/text';
-import { applyDigits, formatMoney } from '@/kit/i18n/format';
+import { applyDigits, formatMoney, formatNumber } from '@/kit/i18n/format';
 import { useLowData } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -18,7 +18,11 @@ import { SampleDataRibbon } from '@/kit/navigation/bars';
 import { languageLabel } from '@/site/language-label';
 import { SiteShell } from '@/site/site-shell';
 import { cn } from '@/lib/utils';
-import type { SiteDoctorFee, SiteDoctorPageProps } from '@/types/site-pages';
+import type {
+    SiteDoctorFee,
+    SiteDoctorPageProps,
+    SiteDoctorReviews,
+} from '@/types/site-pages';
 
 const card =
     'rounded-lg border border-border-default bg-surface-card p-6 max-md:p-4';
@@ -134,10 +138,49 @@ function Fees({ fees }: { fees: readonly SiteDoctorFee[] }) {
     ));
 }
 
+/** Without a date, a name or the stars of one of them: nobody can be recognised by it. */
+function Reviews({ reviews }: { reviews: SiteDoctorReviews }) {
+    const { t, digits, grouping } = useI18n();
+
+    return (
+        <section
+            aria-labelledby="doctor-reviews-heading"
+            className={cn(card, 'flex flex-col gap-3')}
+        >
+            <h2
+                id="doctor-reviews-heading"
+                className="text-h2 text-text-primary"
+            >
+                {t('site.doctor.reviews')}
+            </h2>
+            <p className="text-body-strong text-text-primary">
+                {t('site.doctor.rating', {
+                    average: applyDigits(reviews.average, digits),
+                    most: applyDigits('5', digits),
+                    count: formatNumber(reviews.reviews, { digits, grouping }),
+                })}
+            </p>
+            {reviews.words.length === 0 ? null : (
+                <ul className="flex flex-col divide-y divide-border-default">
+                    {reviews.words.map((words, place) => (
+                        <li
+                            key={`${place} ${words}`}
+                            className="max-w-prose py-2.5 text-body break-words whitespace-pre-line text-text-primary last:pb-0"
+                        >
+                            {words}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
 export default function Doctor({
     site,
     seo,
     doctor,
+    reviews,
     bookHref,
 }: SiteDoctorPageProps) {
     const { t, locale, digits, grouping } = useI18n();
@@ -340,6 +383,9 @@ export default function Doctor({
                                 </ul>
                             </section>
                         ) : null}
+                        {reviews === null ? null : (
+                            <Reviews reviews={reviews} />
+                        )}
                     </div>
                 </div>
             </div>

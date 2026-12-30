@@ -9,9 +9,23 @@ The health record vault (spec/02 section 8): vault items, upload sessions, the t
 - A second alert for one observation (`critical_alerts.observation_id` UNIQUE).
 - A follow-up booking that does not name its alert back (composite FK `critical_alerts (followup_booking_id, id) -> bookings (id, critical_alert_id)`).
 
+## Measured values (plan-WP-18 decisions 25 to 29)
+
+- `database/data/observation-types.php` is the list of what may be typed, each kind with one unit. `ObservationTypeSeeder` keeps the table equal to it at every deploy. The limits that make a value dangerous are rule data of the medical lead; a kind that needs limits and has none cannot be saved.
+- `RecordObservations` is the one way in: all values of a save or none, the danger check behind the lock of the person, the alert in the same transaction. It is shut while the setting `vault.values_open` is off.
+- **Who sees a value is asked for the value, also when the paper is open.** A page of the patient's side reads through `VaultAccess::values()`; a doctor of a share or a consult through `ListValues::ofPaperForDoctor()`. A value or its paper can be hidden from one reader, and no page says that something is missing. The picture of the paper still shows the number.
+- A value that is taken back disappears at once; its row goes with the hourly clean-up. A value that a doctor was shown stays.
+
+## Dangerous values (decisions 30 to 38)
+
+- `RaiseCriticalAlert` puts the value before the doctors on duty (`DutyRoster`, read from the shifts of the doctors module), or tells the patient's side at once when nobody is there. `vault:escalate-alerts` runs every minute in the scheduler and needs no queue: who was not answered in time gets the words of the medical lead with 999, helplines and hospitals, a notice and one SMS without a word about health.
+- `AlertDesk` says who may open an alert: a doctor on duty now, a supervisor, and the doctor whose name stands on it until it is finished. Every opening stands in the access log, every look at the phone number in the audit log.
+- `not_reached` leaves an alert open. `AlertOutcome` is the one rule for "open"; the index, the lists, the count, the health page and the deletion of an account all use it.
+
 ## For later work packages
 
-- The alert escalation job (RT-35) and the follow-up booking Action set `bookings.critical_alert_id` and `critical_alerts.followup_booking_id` in one transaction: the booking first (it names the alert), then the alert.
+- The care call after an escalation is the listener of WP-15 on `CriticalAlertEscalated`; the live board and the push are WP-19 and WP-33.
+- The follow-up booking Action sets `bookings.critical_alert_id` and `critical_alerts.followup_booking_id` in one transaction: the booking first (it names the alert), then the alert.
 - `critical_alerts.rule_id` may point at a rule of a rule set that is no longer active (carried, plan-WP-04 R8): the alert keeps the rule it was raised under.
 - `timeline_entries.ref_type` has no CHECK list; the timeline listeners own the set of source types.
 

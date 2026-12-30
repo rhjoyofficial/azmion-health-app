@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Database\Factories\Calls;
 
+use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Default: the consult made together with a fresh scheduled booking (RT-31), waiting for payment, with the booking's
@@ -50,6 +52,22 @@ final class ConsultFactory extends Factory
             'status' => 'in_progress',
             'started_at' => CarbonImmutable::now(),
             'consent_record_id' => fn (array $attributes) => ConsentRecord::factory()->create(['person_id' => $attributes['person_id']])->id,
+        ]);
+    }
+
+    /** Held to its end and closed by its doctor, who wrote no prescription and said why. */
+    public function closed(): static
+    {
+        return $this->inProgress()->state(fn (array $attributes) => [
+            'status' => 'closed',
+            'started_at' => CarbonImmutable::now()->subMinutes(30),
+            'ended_at' => CarbonImmutable::now()->subMinutes(18),
+            'closed_at' => CarbonImmutable::now()->subMinutes(15),
+            'checklist_done_at' => CarbonImmutable::now()->subMinutes(15),
+            'video_seconds' => 720,
+            'close_kind' => 'no_prescription',
+            'close_reason_enc' => 'Advice was enough.',
+            'closed_by' => fn (array $attributes) => DB::table('doctors')->where('id', $attributes['doctor_id'])->value('user_id') ?? User::factory()->kind('doctor')->create()->id,
         ]);
     }
 }

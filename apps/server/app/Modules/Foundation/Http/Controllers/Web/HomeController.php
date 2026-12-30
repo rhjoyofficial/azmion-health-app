@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Http\Controllers\Web;
 
+use App\Core\Auth\Contracts\DoctorsDay;
 use App\Core\Auth\Contracts\PickedPerson;
 use App\Core\Ui\SharedUiProps;
 use App\Models\User;
@@ -27,9 +28,14 @@ final class HomeController
         ]);
     }
 
-    public function console(): Response
+    public function console(Request $request): Response
     {
-        return Inertia::render('console/home', ['comingIn' => (string) __('auth.home.signed_in')]);
+        $user = $request->user();
+
+        return Inertia::render('console/home', [
+            // Bound by DoctorPortal (plan-WP-19 decision 1), which this module may not name. A closure: the page asks for it every ten seconds.
+            'day' => fn (): ?array => $user instanceof User && app()->bound(DoctorsDay::class) ? app(DoctorsDay::class)->for($user) : null,
+        ]);
     }
 
     public function admin(Request $request, PermissionSet $permissions): Response

@@ -141,11 +141,11 @@ it('leads the patient from the waiting page and the doctor from the desk into th
     $patient = "/app/people/{$scene->person->id}/consults/{$scene->consultId}/call";
     expect(call16_line_page($scene))->state->toBe('assigned')->callUrl->toBe($patient)
         // The practice button would end what the call has to end.
-        ->and(call16_line_desk($scene))->callUrl->toBe("/console/consults/{$scene->consultId}/call")->finishUrl->toBeNull();
+        ->and(call16_line_desk($scene))->callUrl->toBe("/console/consults/{$scene->consultId}/work")->finishUrl->toBeNull();
 
     $scene->talking(30);
     expect(call16_line_page($scene))->state->toBe('assigned')->callUrl->toBe($patient)->leave->toBeNull()
-        ->and(call16_line_desk($scene)['callUrl'])->toBe("/console/consults/{$scene->consultId}/call");
+        ->and(call16_line_desk($scene)['callUrl'])->toBe("/console/consults/{$scene->consultId}/work");
 });
 
 it('keeps the practice button where calls are switched off', function (): void {
