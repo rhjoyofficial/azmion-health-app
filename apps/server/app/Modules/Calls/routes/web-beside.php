@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Calls\Http\Controllers\CallCodeController;
+use App\Modules\Calls\Http\Controllers\InvitationsController;
 use App\Modules\Calls\Http\Controllers\MessagesController;
 use App\Modules\Calls\Http\Controllers\PapersController;
 use App\Modules\Calls\Support\CallPermissions;
@@ -19,9 +21,21 @@ $beside = static function (): void {
 };
 
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'])
-    ->name('app.')->whereUuid(['person', 'consult'])->group(function () use ($beside): void {
-        Route::prefix('people/{person}/consults/{consult}/call')->middleware('person:consults')->name('people.consults.call.')->group($beside);
+    ->name('app.')->whereUuid(['person', 'consult', 'invitation'])->group(function () use ($beside): void {
+        Route::prefix('people/{person}/consults/{consult}/call')->middleware('person:consults')->name('people.consults.call.')->group(function () use ($beside): void {
+            $beside();
+            Route::middleware('can:'.CallPermissions::INVITE)->group(function (): void {
+                Route::get('invitations', [InvitationsController::class, 'index'])->middleware('throttle:api')->name('invitations.index');
+                Route::post('invitations', [InvitationsController::class, 'store'])->middleware('throttle:call_write')->name('invitations.store');
+                Route::delete('invitations/{invitation}', [InvitationsController::class, 'destroy'])->middleware('throttle:call_write')->name('invitations.destroy');
+            });
+        });
         Route::prefix('calls/{consult}/call')->name('calls.')->group($beside);
+        // Whoever was invited types the code here. The page names no consult, and a wrong code learns nothing.
+        Route::middleware('can:'.CallPermissions::JOIN)->group(function (): void {
+            Route::get('calls/code', [CallCodeController::class, 'show'])->middleware('throttle:api')->name('calls.code.show');
+            Route::post('calls/code', [CallCodeController::class, 'store'])->middleware('throttle:call_code')->name('calls.code.store');
+        });
         // A signed address for one login; it holds the paper alone, and the consult is asked from it again.
         Route::get('calls/papers/{file}', [PapersController::class, 'file'])->whereUuid('file')->middleware(['can:'.CallPermissions::CHAT, 'throttle:api'])->name('calls.papers.file');
     });

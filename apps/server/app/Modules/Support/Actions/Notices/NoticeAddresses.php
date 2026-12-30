@@ -28,6 +28,8 @@ final class NoticeAddresses
             'console' => '/console/consults/{id}/call',
             'admin' => '/admin/consults/waiting?consult={id}',
         ],
+        // The code of the SMS is typed there; the page asks whose invitation it is.
+        'call_invite' => ['app' => '/app/calls/code'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [

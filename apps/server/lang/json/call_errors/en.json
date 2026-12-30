@@ -22,6 +22,8 @@
     "call_errors.hold_over": "The held time is over. You cannot call again.",
     "call_errors.code_wrong": "This code does not fit or has run out. Check it and type it again, or ask for a new one.",
     "call_errors.terms_missing": "Accept the terms before you join.",
+    "call_errors.invite_too_often": "You have sent many invitations. Wait an hour and try again.",
+    "call_errors.terms_changed": "The terms have changed. Load the page again, read them and accept them.",
     "call_errors.invite_self": "You cannot invite yourself.",
     "call_errors.invite_phone": "This number is not right. Type a mobile number of 11 digits.",
     "call_errors.invite_too_many": "No more invitations can be open at the same time. Take one back first.",
