@@ -103,12 +103,16 @@ describe('recording_tracks: one row is one piece', function (): void {
         schemaRefuses(fn () => wp16b_setPiece($piece, ['piece_no' => 7]), 'never change');
     });
 
-    it('is complete only with its sealed file, its place and its length, and with nothing left in clear', function (string $missing): void {
+    it('is complete only with its sealed file, its place and its length', function (string $missing): void {
         $piece = wp16b_piece(['status' => 'sealing']);
 
         schemaRefuses(fn () => wp16b_setPiece($piece, [...wp16b_sealed(), $missing => null]), 'recording_tracks_complete_check');
         schemaAccepts(fn () => wp16b_setPiece($piece, wp16b_sealed()));
-    })->with(['file_id', 'sha256', 'sealed_at', 'clear_deleted_at', 'started_at', 'offset_ms', 'duration_ms', 'size_bytes']);
+    })->with(['file_id', 'sha256', 'sealed_at', 'started_at', 'offset_ms', 'duration_ms', 'size_bytes']);
+
+    it('may be complete while another file of it still lies in clear', function (): void {
+        schemaAccepts(fn () => wp16b_setPiece(wp16b_piece(['status' => 'sealing']), [...wp16b_sealed(), 'clear_deleted_at' => null]));
+    });
 
     it('refuses values outside the rules', function (array $values, string $constraint): void {
         schemaRefuses(fn () => wp16b_piece($values), $constraint);
@@ -143,6 +147,14 @@ describe('recording_tracks: one row is one piece', function (): void {
         schemaRefuses(fn () => wp16b_setPiece($piece, ['duration_ms' => 999]), 'stays as it was sealed');
         schemaRefuses(fn () => wp16b_setPiece($piece, ['sha256' => DB::raw("decode('".str_repeat('ee', 32)."', 'hex')")]), 'stays as it was sealed');
     });
+
+    it('takes another sealed file only when it is larger', function (int $bytes, bool $may): void {
+        $piece = wp16b_piece(['status' => 'sealing']);
+        wp16b_setPiece($piece, wp16b_sealed());
+        $step = fn () => wp16b_setPiece($piece, [...wp16b_sealed(), 'sha256' => DB::raw("decode('".str_repeat('ee', 32)."', 'hex')"), 'size_bytes' => $bytes]);
+
+        $may ? schemaAccepts($step) : schemaRefuses($step, 'stays as it was sealed');
+    })->with([[11, true], [10, false], [9, false]]);
 });
 
 describe('copies for watching', function (): void {

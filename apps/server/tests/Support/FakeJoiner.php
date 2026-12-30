@@ -19,6 +19,9 @@ final class FakeJoiner
     /** The word it fails with; null: it works. */
     public ?string $fails = null;
 
+    /** What happens elsewhere while the film is made, once. */
+    public ?\Closure $meanwhile = null;
+
     private function __construct(public readonly string $folder) {}
 
     public static function bind(): self
@@ -60,6 +63,8 @@ final class FakeJoiner
         }
         $order = json_decode((string) file_get_contents("{$this->folder}/in/order"), true, flags: JSON_THROW_ON_ERROR);
         $this->orders[] = $order;
+        [$meanwhile, $this->meanwhile] = [$this->meanwhile, null];
+        $meanwhile !== null && $meanwhile();
         if ($this->fails !== null) {
             file_put_contents("{$this->folder}/signs/failed", "{$order['mark']} {$this->fails}\n");
 

@@ -11,11 +11,13 @@ use App\Modules\Calls\Actions\Recording\SealPiece;
 use App\Modules\Calls\Actions\Recording\SettleRecording;
 use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
 use App\Modules\Calls\Actions\Room\EndCall;
+use App\Modules\Calls\Enums\EndReason;
 use App\Modules\Calls\Events\RecordingFinished;
 use App\Modules\Calls\Events\RecordingPieceSealed;
 use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Jobs\SealTrackJob;
 use App\Modules\Calls\Models\Recording;
+use App\Modules\Calls\Models\RecordingReplay;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\LiveKit\Recorder;
 use App\Modules\Calls\Support\NotATrack;
@@ -434,34 +436,103 @@ it('seals the largest of two readable files, also when the shorter one came firs
         ->and(app(FileStore::class)->read(StoredFile::query()->findOrFail($piece->file_id)))->toBe(seal16_longer());
 });
 
-it('never deletes a file larger than the sealed one: it stays, the health page is red, somebody is called once a day, and it goes with the recording', function (): void {
-    Log::spy();
+/** @return array{CallScene, RecordingTrack} a piece that is complete with ClearTracks::sound() */
+function seal16_complete(): array
+{
     [$scene, $piece] = seal16_failed(0);
     ClearTracks::arrive($piece);
     app(SealPiece::class)->handle($piece->id);
-    $sealed = $piece->refresh()->file_id;
-    $larger = seal16_second($piece, seal16_longer());
-    seal16_second($piece, 'a cut one', '-cut');
-    seal16_second($piece, ClearTracks::sound(), '-same');
-    seal16_minute($scene);
-    seal16_minute($scene);
-    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and(seal16_clear())->toBe([$larger])
-        ->and($piece->refresh()->only(['status', 'file_id']))->toBe(['status' => 'complete', 'file_id' => $sealed]);
-    Log::shouldHaveReceived('critical')->withArgs(fn (string $line): bool => str_contains($line, 'larger'))->once();
-    FakeRecorder::free(500);
-    expect(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'lies in clear');
 
-    app(DropPieces::class)->handle($piece->recording_id, 'the time of the recording is over');
-    expect(seal16_clear())->toBe([]);
+    return [$scene, $piece->refresh()];
+}
+
+it('puts a larger file that comes later in the place of the shorter one, and drops the copies that were made of it', function (): void {
+    [$scene, $piece] = seal16_complete();
+    $old = $piece->file_id;
+    $copy = RecordingReplay::factory()->create(['recording_id' => $piece->recording_id, 'status' => 'queued']);
+    seal16_second($piece, seal16_longer());
+    seal16_second($piece, 'a cut one', '-cut');
+    Event::fake([RecordingPieceSealed::class]);
+    seal16_minute($scene);
+
+    $piece->refresh();
+    expect($piece->status)->toBe('complete')->and($piece->file_id)->not->toBe($old)->and($piece->size_bytes)->toBe(strlen(seal16_longer()))
+        ->and($piece->duration_ms)->toBe(600_000)->and($piece->clear_deleted_at)->not->toBeNull()->and(seal16_clear())->toBe([])
+        ->and(StoredFile::query()->findOrFail($old)->isDeleted())->toBeTrue()->and($copy->refresh()->status)->toBe('expired')
+        ->and(app(FileStore::class)->read(StoredFile::query()->findOrFail($piece->file_id)))->toBe(seal16_longer());
+    Event::assertDispatchedTimes(RecordingPieceSealed::class, 1);
 });
 
-it('keeps a larger file that cannot be read beside the shorter one that was sealed', function (): void {
+it('keeps the sealed one when the larger file is no film, and lets that go like every refused file', function (): void {
+    [$scene, $piece] = seal16_complete();
+    $sealed = $piece->file_id;
+    $key = seal16_second($piece, str_repeat('no sound at all ', 5_000));
+    seal16_minute($scene);
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull()->and($piece->refused_files[$key]['times'])->toBeGreaterThanOrEqual(2);
+    $scene->clock->advance('16 minutes');
+    FakeRecorder::free(500);
+    expect(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'pieces of recordings');
+
+    Log::spy();
+    $scene->clock->advance('7 days');
+    seal16_minute($scene);
+    expect(seal16_clear())->toBe([])->and($piece->refresh()->only(['status', 'file_id', 'failed_reason']))->toBe(['status' => 'complete', 'file_id' => $sealed, 'failed_reason' => null])
+        ->and($piece->clear_deleted_at)->not->toBeNull()->and(StoredFile::query()->findOrFail($sealed)->isDeleted())->toBeFalse();
+    Log::shouldHaveReceived('critical')->once();
+});
+
+it('seals the shorter readable one when the largest is no film, and says that something still lies in clear', function (): void {
     [, $piece] = seal16_failed(0);
     $broken = ClearTracks::arrive($piece, str_repeat('no sound at all ', 5_000));
     seal16_second($piece, ClearTracks::sound());
-    app(SealPiece::class)->handle($piece->id);
-    expect($piece->refresh()->status)->toBe('complete')->and($piece->size_bytes)->toBe(strlen(ClearTracks::sound()))->and(seal16_clear())->toBe([$broken]);
+    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->status)->toBe('complete')->and($piece->size_bytes)->toBe(strlen(ClearTracks::sound()))
+        ->and(seal16_clear())->toBe([$broken])->and($piece->clear_deleted_at)->toBeNull()->and($piece->refused_files[$broken]['times'])->toBe(1);
 });
+
+it('keeps the larger file while sealing is out of order, calls somebody once a day, and seals it afterwards', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_complete();
+    $sealed = $piece->file_id;
+    $key = seal16_second($piece, seal16_longer());
+    Queue::fake([SealTrackJob::class]);
+    $bucket = config('core.files.buckets.recordings');
+    config(['core.files.buckets.recordings' => 'dorodi-no-such-bucket']);
+    app()->forgetInstance(BucketDisks::class);
+    app()->forgetScopedInstances();
+    expect(fn () => app(SealPiece::class)->handle($piece->id))->toThrow(Exception::class);
+    $scene->clock->advance('9 days');
+    seal16_minute($scene);
+    seal16_minute($scene);
+    FakeRecorder::free(500);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->only(['status', 'file_id']))->toBe(['status' => 'complete', 'file_id' => $sealed])
+        ->and($piece->clear_deleted_at)->toBeNull()->and(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class);
+    Log::shouldHaveReceived('critical')->once();
+
+    config(['core.files.buckets.recordings' => $bucket]);
+    app()->forgetInstance(BucketDisks::class);
+    app()->forgetScopedInstances();
+    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->size_bytes)->toBe(strlen(seal16_longer()))->and(seal16_clear())->toBe([]);
+});
+
+it('never seals a larger file of a recording that was deleted or shut meanwhile', function (Closure $end): void {
+    [$scene, $piece] = seal16_complete();
+    $end($scene, $piece);
+    $before = StoredFile::query()->where('bucket', 'recordings')->count();
+    seal16_second($piece, seal16_longer());
+    seal16_minute($scene);
+    expect(seal16_clear())->toBe([])->and(StoredFile::query()->where('bucket', 'recordings')->count())->toBe($before)->and($piece->refresh()->size_bytes)->toBe(strlen(ClearTracks::sound()));
+})->with([
+    'deleted' => [function (CallScene $scene, RecordingTrack $piece): void {
+        app(DropPieces::class)->handle($piece->recording_id, 'the time of the recording is over');
+    }],
+    'deleted, and its pieces are next' => [function (CallScene $scene, RecordingTrack $piece): void {
+        DB::table('recordings')->where('id', $piece->recording_id)->update(['status' => 'deleted', 'deleted_at' => now()]);
+    }],
+    'the consent was taken back' => [function (CallScene $scene, RecordingTrack $piece): void {
+        DB::table('call_sessions')->where('id', $piece->call_session_id)->update(['end_reason' => EndReason::ConsentWithdrawn->value]);
+    }],
+]);
 
 it('says nothing about a second file that is the same', function (): void {
     Log::spy();

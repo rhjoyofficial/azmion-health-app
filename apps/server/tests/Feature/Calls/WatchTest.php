@@ -8,6 +8,7 @@ use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Actions\Room\EndCall;
+use App\Modules\Calls\Actions\Watching\DropCopies;
 use App\Modules\Calls\Enums\CaseKind;
 use App\Modules\Calls\Enums\CopyKind;
 use App\Modules\Calls\Jobs\BringBackupInJob;
@@ -183,6 +184,20 @@ it('tries a film twice, says that it failed, and lets the next person ask again'
     watch16_compose();
     expect(RecordingReplay::query()->where('status', 'ready')->count())->toBe(1);
 });
+
+it('leaves a copy dropped that was dropped while its last film was made', function (?string $fails): void {
+    $scene = watch16_over();
+    watch16_as($scene->patient);
+    $this->postJson(watch16_url($scene))->assertOk();
+    $copy = RecordingReplay::query()->sole();
+    test()->joiner->lives();
+    app()->call([new ComposeReplayJob($copy->id), 'handle']);
+    test()->joiner->fails = $fails;
+    test()->joiner->meanwhile = fn () => app(DropCopies::class)->one($copy->id, 'a larger file of a piece was sealed');
+    test()->joiner->lives();
+    app()->call([new ComposeReplayJob($copy->id), 'handle']);
+    expect($copy->refresh()->status)->toBe('expired');
+})->with(['it works' => [null], 'it fails' => ['unreadable']]);
 
 it('gives staff exactly what their role and the case allow', function (string $role, CaseKind $case, ?CopyKind $kind): void {
     $scene = watch16_over();
