@@ -162,8 +162,11 @@ return new class extends Migration
                 ADD COLUMN amount_paisa bigint NULL,
                 ADD COLUMN fee_paisa bigint NULL,
                 ADD COLUMN refund_id uuid NULL,
-                ADD COLUMN wallet_payout_id uuid NULL;
+                ADD COLUMN wallet_payout_id uuid NULL,
+                ADD COLUMN repeat_no integer NOT NULL DEFAULT 1;
             UPDATE settlement_rows SET amount_paisa = amount_taka * 100, fee_paisa = fee_taka * 100, kind = CASE WHEN amount_taka < 0 THEN 'refund' ELSE 'payment' END;
+            UPDATE settlement_rows s SET repeat_no = n.no FROM (SELECT id, row_number() OVER (PARTITION BY tran_id, kind, amount_paisa, fee_paisa, settled_on ORDER BY id) AS no FROM settlement_rows) n
+                WHERE n.id = s.id AND n.no > 1;
             SET CONSTRAINTS ALL IMMEDIATE;
             ALTER TABLE settlement_rows
                 ALTER COLUMN kind SET NOT NULL,
@@ -174,6 +177,7 @@ return new class extends Migration
                 ADD CONSTRAINT settlement_rows_kind_check CHECK (kind IN ('payment','refund')),
                 ADD CONSTRAINT settlement_rows_paisa_amount_check CHECK (kind = 'payment' OR amount_paisa <= 0),
                 ADD CONSTRAINT settlement_rows_paisa_fee_check CHECK (fee_paisa >= 0),
+                ADD CONSTRAINT settlement_rows_repeat_no_check CHECK (repeat_no >= 1),
                 ADD CONSTRAINT settlement_rows_subject_check CHECK (num_nonnulls(refund_id, wallet_payout_id) <= 1 AND (kind = 'refund' OR num_nonnulls(refund_id, wallet_payout_id) = 0)),
                 DROP CONSTRAINT settlement_rows_matched_payment_check,
                 ADD CONSTRAINT settlement_rows_matched_payment_check CHECK (match_status <> 'matched' OR (kind = 'payment' AND payment_id IS NOT NULL)
@@ -182,6 +186,8 @@ return new class extends Migration
             CREATE UNIQUE INDEX settlement_rows_matched_payment_unique ON settlement_rows (payment_id) WHERE match_status = 'matched' AND kind = 'payment';
             CREATE UNIQUE INDEX settlement_rows_matched_refund_unique ON settlement_rows (refund_id) WHERE match_status = 'matched' AND refund_id IS NOT NULL;
             CREATE UNIQUE INDEX settlement_rows_matched_wallet_payout_unique ON settlement_rows (wallet_payout_id) WHERE match_status = 'matched' AND wallet_payout_id IS NOT NULL;
+            -- The same money is booked once, in whatever file it comes: `repeat_no` counts equal lines inside one file, and a second file starts at 1 again.
+            CREATE UNIQUE INDEX settlement_rows_once_unique ON settlement_rows (tran_id, kind, amount_paisa, fee_paisa, settled_on, repeat_no) NULLS NOT DISTINCT;
             CREATE INDEX settlement_rows_refund_id_index ON settlement_rows (refund_id) WHERE refund_id IS NOT NULL;
             CREATE INDEX settlement_rows_wallet_payout_id_index ON settlement_rows (wallet_payout_id) WHERE wallet_payout_id IS NOT NULL;
 
@@ -189,8 +195,8 @@ return new class extends Migration
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'UPDATE' THEN
-                    IF (NEW.import_id, NEW.tran_id, NEW.kind, NEW.amount_paisa, NEW.fee_paisa, NEW.amount_taka, NEW.fee_taka, NEW.settled_on)
-                       IS DISTINCT FROM (OLD.import_id, OLD.tran_id, OLD.kind, OLD.amount_paisa, OLD.fee_paisa, OLD.amount_taka, OLD.fee_taka, OLD.settled_on) THEN
+                    IF (NEW.import_id, NEW.tran_id, NEW.kind, NEW.amount_paisa, NEW.fee_paisa, NEW.amount_taka, NEW.fee_taka, NEW.settled_on, NEW.repeat_no)
+                       IS DISTINCT FROM (OLD.import_id, OLD.tran_id, OLD.kind, OLD.amount_paisa, OLD.fee_paisa, OLD.amount_taka, OLD.fee_taka, OLD.settled_on, OLD.repeat_no) THEN
                         RAISE EXCEPTION 'settlement row %: what the bank wrote never changes', OLD.id USING ERRCODE = 'check_violation';
                     END IF;
                     RETURN NEW;
@@ -255,9 +261,10 @@ return new class extends Migration
             DROP TRIGGER settlement_rows_guard ON settlement_rows;
             DROP FUNCTION settlement_rows_guard();
             DROP INDEX settlement_rows_matched_payment_unique;
+            DROP INDEX settlement_rows_once_unique;
             ALTER TABLE settlement_rows
                 DROP CONSTRAINT settlement_rows_matched_payment_check,
-                DROP COLUMN kind, DROP COLUMN amount_paisa, DROP COLUMN fee_paisa, DROP COLUMN refund_id, DROP COLUMN wallet_payout_id;
+                DROP COLUMN repeat_no, DROP COLUMN kind, DROP COLUMN amount_paisa, DROP COLUMN fee_paisa, DROP COLUMN refund_id, DROP COLUMN wallet_payout_id;
             ALTER TABLE settlement_rows
                 ADD CONSTRAINT settlement_rows_matched_payment_check CHECK (match_status <> 'matched' OR payment_id IS NOT NULL);
             CREATE UNIQUE INDEX settlement_rows_matched_payment_unique ON settlement_rows (payment_id) WHERE match_status = 'matched';

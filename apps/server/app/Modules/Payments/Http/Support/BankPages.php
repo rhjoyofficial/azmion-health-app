@@ -57,7 +57,7 @@ final readonly class BankPages
         $names = StaffNames::of($files->pluck('imported_by'));
         $open = MoneyDifference::query()->join('settlement_rows as s', 's.id', '=', 'money_differences.settlement_row_id')->where('money_differences.status', 'open')
             ->whereIn('s.import_id', $files->pluck('id'))->groupBy('s.import_id')->selectRaw('s.import_id, count(*) AS open_count')->toBase()->pluck('open_count', 'import_id');
-        $last = SettlementImport::query()->where('gateway', $this->gateway())->whereNotNull('column_map')->orderByDesc('created_at')->orderByDesc('id')->first()?->column_map ?? [];
+        $last = SettlementImport::query()->where('gateway', $this->gateway())->whereNotNull('column_map')->orderByDesc('created_at')->orderByDesc('id')->first()->column_map ?? [];
 
         return [
             'files' => ['data' => array_values($files->map(static fn (SettlementImport $file): array => [
@@ -159,10 +159,10 @@ final readonly class BankPages
             'accounts' => $codes,
             'account' => $code,
             'balanceTaka' => (int) DB::table('ledger_balances')->where('account_id', $accountId)->value('balance'),
-            'lines' => ['data' => array_values(array_map(static fn (JournalLine $line): array => [
+            'lines' => ['data' => array_map(static fn (JournalLine $line): array => [
                 'id' => $line->id, 'at' => $line->occurred_at->toIso8601ZuluString(), 'kind' => $line->entry?->kind->value,
                 'debitTaka' => $line->debit_amount, 'creditTaka' => $line->credit_amount, 'number' => $line->entry?->seq,
-            ], $page->data)), 'meta' => $page->meta],
+            ], $page->data), 'meta' => $page->meta],
         ];
     }
 

@@ -75,7 +75,7 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
         // WP-13c: the files of the bank, what does not agree, and the books. Only an answer to a difference asks for the PIN.
         $compares = 'can:payments.reconciliation.run';
         Route::get('bank-files', [BankFilesController::class, 'index'])->middleware([$compares, 'throttle:api'])->name('bank-files.index');
-        Route::post('bank-files', [BankFilesController::class, 'store'])->middleware([$compares, 'throttle:api'])->defaults('surface', 'admin')->name('bank-files.store');
+        Route::post('bank-files', [BankFilesController::class, 'store'])->middleware([$compares, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('bank-files.store');
         Route::get('differences', [DifferencesController::class, 'index'])->middleware([$compares, 'throttle:api'])->name('differences.index');
         Route::post('differences/{difference}/solve', [DifferencesController::class, 'solve'])->middleware([$compares, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('differences.solve');
         Route::get('ledger', [LedgerController::class, 'index'])->middleware([$read, 'throttle:api'])->name('ledger.index');

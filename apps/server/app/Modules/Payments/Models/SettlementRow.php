@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property 'payment'|'refund' $kind
  * @property int $amount_paisa
  * @property int $fee_paisa
+ * @property int $repeat_no which one of the equal lines of its file
  * @property int $amount_taka
  * @property int $fee_taka
  * @property CarbonImmutable|null $settled_on
@@ -53,6 +54,7 @@ final class SettlementRow extends Model
     {
         return [
             'amount_paisa' => 'integer',
+            'repeat_no' => 'integer',
             'fee_paisa' => 'integer',
             'amount_taka' => 'integer',
             'fee_taka' => 'integer',

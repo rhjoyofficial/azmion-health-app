@@ -46,7 +46,8 @@ final readonly class SolveDifference
             if ($difference->settlement_row_id !== null) {
                 SettlementRow::query()->findOrFail($difference->settlement_row_id)->update(['resolved_by' => $by->id]);
             }
-            $this->audit->audit('money_difference.solved', $difference, after: ['status' => 'solved', 'kind' => $difference->kind], reason: $note);
+            // Words about a payer stand in the row and nowhere else: from there they can go with the account (as in TwoPeople).
+            $this->audit->audit('money_difference.solved', $difference, after: ['status' => 'solved', 'kind' => $difference->kind], reason: $side === null ? $note : null);
         }, 3);
     }
 }

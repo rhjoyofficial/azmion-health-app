@@ -15,7 +15,7 @@ import { FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import { AdminPage } from '@/kit/layouts/admin-page';
+import { AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type {
     BankFileRow,
     BankFilesPage,
@@ -36,6 +36,7 @@ export default function BankFiles({
     uploadUrl,
 }: BankFilesPage) {
     const { t } = useI18n();
+    const { run, dialog } = useAdminRun();
     const list = useCursorList<BankFileRow>(
         'files',
         { ...files, links: {} },
@@ -47,6 +48,7 @@ export default function BankFiles({
             title={t('money_office.bank_files.title')}
             description={t('money_office.bank_files.description')}
             activeKey="money"
+            dialog={dialog}
         >
             <MoneyTabs current="bank_files" />
             <NewFile
@@ -56,6 +58,7 @@ export default function BankFiles({
                 today={today}
                 mostBytes={mostBytes}
                 url={uploadUrl}
+                run={run}
             />
             <section className="flex flex-col gap-3">
                 <h2 className="text-h2 text-text-primary">
@@ -101,15 +104,19 @@ function NewFile({
     today,
     mostBytes,
     url,
+    run,
 }: {
     headings: BankHeadings;
     today: string;
     mostBytes: number;
     url: string;
+    run: ReturnType<typeof useAdminRun>['run'];
 }) {
     const { t } = useI18n();
     const format = useFormat();
     const [isTooBig, setTooBig] = useState(false);
+    const [isBusy, setBusy] = useState(false);
+    const [failure, setFailure] = useState<string>();
     const form = useForm<NewFileForm>({
         file: null,
         from: '',
@@ -122,13 +129,30 @@ function NewFile({
     const send = (event: FormEvent) => {
         event.preventDefault();
 
-        if (!isTooBig && !form.processing) {
-            form.post(url, { forceFormData: true, preserveScroll: true });
+        if (isTooBig || isBusy) {
+            return;
         }
+
+        setBusy(true);
+        setFailure(undefined);
+        form.clearErrors();
+        // It writes to the books: the PIN comes first when the last one is old, and then the same file goes again.
+        run(
+            { method: 'post', url, data: form.data },
+            {
+                onError: (errors) => form.setError(errors),
+                onServerFailed: () =>
+                    setFailure(t('money_office.server_failed')),
+                onLineDead: () => setFailure(t('money_office.line_dead')),
+                onFinish: () => setBusy(false),
+            },
+        );
     };
-    const other = Object.entries(form.errors as Record<string, string>).find(
-        ([name]) => name === 'form' || name === 'general',
-    )?.[1];
+    const other =
+        failure ??
+        Object.entries(form.errors as Record<string, string>).find(
+            ([name]) => name === 'form' || name === 'general',
+        )?.[1];
 
     return (
         <form noValidate onSubmit={send} className={cardClass}>
@@ -231,7 +255,7 @@ function NewFile({
             </fieldset>
             <Button
                 type="submit"
-                loading={form.processing}
+                loading={isBusy}
                 className="self-start max-sm:w-full"
             >
                 {t('money_office.bank_files.send')}
