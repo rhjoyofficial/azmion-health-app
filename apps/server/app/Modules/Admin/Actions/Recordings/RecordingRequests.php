@@ -53,7 +53,8 @@ final class RecordingRequests
         return $this->change($staff, $requestId, function (RecordingRequest $request) use ($staff, $isYes, $reason): void {
             $this->assertIs($request, 'requested');
             $request->forceFill(['status' => $isYes ? 'approved' : 'rejected', 'approved_by' => $isYes ? $staff->id : null, 'decision_reason' => $reason])->save();
-            $this->audit->audit($isYes ? 'recording_request.approved' : 'recording_request.rejected', $request, ['status' => 'requested'], ['status' => $request->status], $reason);
+            // The words stand on the request alone: a deletion of the patient takes them there, and never from the audit trail.
+            $this->audit->audit($isYes ? 'recording_request.approved' : 'recording_request.rejected', $request, ['status' => 'requested'], ['status' => $request->status]);
             if (! $isYes) {
                 $this->notices->answered($request, null);
             }

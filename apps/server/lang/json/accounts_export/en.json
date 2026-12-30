@@ -128,6 +128,8 @@
     "accounts_export.value.call_recording.deleted": "deleted, its time was over",
     "accounts_export.value.call_recording.none": "there is none",
     "accounts_export.value.call_recording.in_work": "not finished yet",
+    "accounts_export.value.call_recording.by_side": "somebody of your side",
+    "accounts_export.value.call_recording.of_other": "a consult you may see",
     "accounts_export.value.call_closed.without_prescription": "closed without a prescription",
     "accounts_export.value.call_outcome.enough": "it was enough",
     "accounts_export.value.call_outcome.not_enough": "it was not enough",

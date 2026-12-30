@@ -35,7 +35,9 @@ return new class extends Migration
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'UPDATE' THEN
-                    IF OLD.status = 'done' AND NEW IS DISTINCT FROM OLD THEN
+                    -- Only the free words may go, at a deletion of the patient (CallSection).
+                    IF OLD.status = 'done' AND NEW IS DISTINCT FROM OLD AND (NEW.comments_enc IS NOT NULL
+                        OR to_jsonb(NEW) - ARRAY['comments_enc', 'updated_at'] <> to_jsonb(OLD) - ARRAY['comments_enc', 'updated_at']) THEN
                         RAISE EXCEPTION 'review %: what was judged stays as it was judged', OLD.id USING ERRCODE = 'restrict_violation';
                     END IF;
                     IF (NEW.consult_id, NEW.criteria) IS DISTINCT FROM (OLD.consult_id, OLD.criteria) THEN

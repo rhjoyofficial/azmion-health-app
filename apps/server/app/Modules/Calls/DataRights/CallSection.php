@@ -10,6 +10,7 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +28,7 @@ final class CallSection implements PersonDataSection
     /**
      * Tables without a person of their own that hang on a consult or on one of its rooms (CallTablesCoveredTest asks the database). They
      * stay with the consult for its years and go with it. None of them holds a name or a number; the only free words are the note of the
-     * doctor about how a call ended, why somebody asked for the recording and the remark of a review, the last two sealed.
+     * doctor about how a call ended.
      */
     public const array STAYS_WITH_THE_CONSULT = [
         'call_sessions' => 'the rooms of the consult: when they were open, how the call ended and what the doctor said about that',
@@ -40,11 +41,12 @@ final class CallSection implements PersonDataSection
         'recording_tracks' => 'the sealed pieces of the recording, which go with it',
         'recording_replays' => 'copies for watching, a day old at most',
         'recording_replay_files' => 'the films of such a copy',
-        'recording_requests' => 'who asked to watch it again: in the copy with the words of the patient',
-        'quality_reviews' => 'what a medical lead said about the work of the doctor',
     ];
 
     private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-12 decision 48';
+
+    /** What stands where words had to be: the column may not be empty. */
+    public const string ERASED = '(erased)';
 
     private const string RECORDING = 'evidence of the consult, retention.recordings.years, plan-WP-16 decision 29';
 
@@ -57,7 +59,7 @@ final class CallSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['consults', 'call_invites', 'call_messages', 'call_participants', 'recording_access_logs'];
+        return ['consults', 'call_invites', 'call_messages', 'call_participants', 'recording_access_logs', 'recording_requests', 'quality_reviews'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -75,6 +77,9 @@ final class CallSection implements PersonDataSection
         $numbers = ErasureLog::anonymise($ctx, 'call_invites', "UPDATE call_invites SET phone_hash = NULL, phone_last3 = NULL
             WHERE phone_hash IS NOT NULL AND invited_user_id IS NOT NULL AND ({$own} OR {$toThem} OR invited_user_id = ?) RETURNING id", [$personId, $ctx->userId, $ctx->userId]);
 
+        $wishes = $this->forgetWishes($personId, $ctx);
+        $remarks = ErasureLog::anonymise($ctx, 'quality_reviews', "UPDATE quality_reviews SET comments_enc = NULL WHERE {$own} AND comments_enc IS NOT NULL RETURNING id", [$personId]);
+
         return (new ErasureReport)
             ->deleted('call_invites', $gone)
             ->anonymised('call_invites', $numbers, ['phone_hash', 'phone_last3'])
@@ -82,7 +87,20 @@ final class CallSection implements PersonDataSection
             ->kept('call_messages', self::ofConsults('call_messages', $personId)->count(), self::RECORD)
             ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD)
             ->kept('recordings', self::ofConsults('recordings', $personId)->whereNull('deleted_at')->count(), self::RECORDING)
-            ->kept('recording_access_logs', DB::table('recording_access_logs')->where('user_id', $ctx->userId)->count(), self::RECORDING);
+            ->kept('recording_access_logs', DB::table('recording_access_logs')->where('user_id', $ctx->userId)->count(), self::RECORDING)
+            ->anonymised('recording_requests', $wishes, ['reason_enc', 'decision_reason'])
+            ->kept('recording_requests', DB::table('recording_requests')->whereIn('recording_id', self::ofConsults('recordings', $personId)->select('id'))->count(), self::RECORDING)
+            ->anonymised('quality_reviews', $remarks, ['comments_enc'])
+            ->kept('quality_reviews', self::ofConsults('quality_reviews', $personId)->count(), self::RECORD);
+    }
+
+    /** The words of the requests about these consults, whoever wrote them, and those this person wrote about the consult of somebody else. */
+    private function forgetWishes(string $personId, ErasureContext $ctx): int
+    {
+        return ErasureLog::anonymise($ctx, 'recording_requests', <<<'SQL'
+            UPDATE recording_requests SET reason_enc = ?, decision_reason = CASE WHEN decision_reason IS NULL THEN NULL ELSE ? END
+            WHERE requested_by = ? OR recording_id = ANY (ARRAY(SELECT r.id FROM recordings r JOIN consults c ON c.id = r.consult_id WHERE c.person_id = ?)) RETURNING id
+            SQL, [Crypt::encryptString(self::ERASED), self::ERASED, $ctx->userId, $personId]);
     }
 
     private static function ofConsults(string $table, string $personId): Builder
