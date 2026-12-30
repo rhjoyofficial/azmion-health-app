@@ -44,6 +44,6 @@ final readonly class WorkAccess
     /** Asked about a consult that consult() has just given. */
     public function opensRecord(ConsultState $consult): bool
     {
-        return $consult->doctorId !== null && $this->bookings->opensRecord($consult->doctorId, $consult->bookingId) && ! $this->people->isOff($consult->personId);
+        return $consult->doctorId !== null && $this->bookings->doctorServesId($consult->doctorId, $consult->bookingId) && ! $this->people->isOff($consult->personId);
     }
 }
