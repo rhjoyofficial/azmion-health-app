@@ -55,6 +55,8 @@ final class AnswerPass
     {
         $offer = $this->offer($payer, $personId, $bookingId, $offerId);
         if ($this->deals->find($offer->id)?->isOffered !== true) {
+            // Before the bank page opens: nobody pays for nothing. What is over ends now and not with the next minute.
+            $this->lapse($offer->id);
             throw new BookingProblem('offer_over');
         }
         $this->sayYes($payer, $personId, $offer, $consent);
@@ -64,6 +66,19 @@ final class AnswerPass
 
     /** @throws BookingProblem offer_over, consult_consent_due (409) */
     public function payLater(User $payer, string $personId, string $bookingId, string $offerId, ?ShownConsent $consent): void
+    {
+        try {
+            $this->owe($payer, $personId, $bookingId, $offerId, $consent);
+        } catch (BookingProblem $no) {
+            if ($no->problem === 'offer_over') {
+                // The refusal took everything back; the end of the offer is a step of its own.
+                $this->lapse($offerId);
+            }
+            throw $no;
+        }
+    }
+
+    private function owe(User $payer, string $personId, string $bookingId, string $offerId, ?ShownConsent $consent): void
     {
         DB::transaction(function () use ($payer, $personId, $bookingId, $offerId, $consent): void {
             $this->deals->lock($this->offer($payer, $personId, $bookingId, $offerId)->id, $payer);
@@ -99,7 +114,7 @@ final class AnswerPass
         }, 3);
     }
 
-    /** Nobody answered in time (PassOfferLapseJob). A yes or a no that came first stands. */
+    /** Nobody answered in time, or the new doctor is on the patient's side by now (PassOfferLapseJob). A yes or a no that came first stands. */
     public function lapse(string $offerId): void
     {
         DB::transaction(function () use ($offerId): void {

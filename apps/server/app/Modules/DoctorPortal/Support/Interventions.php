@@ -82,10 +82,10 @@ final class Interventions
         return BookingIntervention::query()->where('doctor_id', $doctorId)->where('created_at', '>', $since)->count();
     }
 
-    /** @return list<Intervention> the offers whose time is over, oldest first */
-    public function ranOut(int $limit): array
+    /** @return list<Intervention> the offers nobody has answered: first those whose time is over, then the one that ends next */
+    public function waiting(int $limit): array
     {
-        return array_values(BookingIntervention::query()->where('patient_decision', Intervention::PENDING)->where('decision_due_at', '<=', $this->clock->now())
+        return array_values(BookingIntervention::query()->where('patient_decision', Intervention::PENDING)
             ->orderBy('decision_due_at')->limit($limit)->get()->map(fn (BookingIntervention $row): Intervention => self::seen($row))->all());
     }
 

@@ -45,6 +45,7 @@ final class PassDesk implements PassDeals
         private readonly SlotDesk $slots,
         private readonly HoldConsult $consult,
         private readonly MoveByDoctor $move,
+        private readonly NotTheirDoctor $notTheirs,
         private readonly Clock $clock,
     ) {}
 
@@ -122,9 +123,14 @@ final class PassDesk implements PassDeals
         return $found?->action === DoctorOutOrder::PASS ? $found : null;
     }
 
+    /**
+     * May the patient still say yes? No doctor sits on both sides of a call, so the question of the offer (ActForDoctor) is asked again at each
+     * yes, by the same rule: the doctor may have come to the patient's side since. Whoever decides by it holds the person (lock()).
+     */
     private function isOpen(Intervention $pass, Booking $booking): bool
     {
         return $pass->isPending() && $pass->decisionDueAt !== null && $pass->decisionDueAt->greaterThan($this->clock->now())
-            && $booking->status === BookingStatus::Confirmed->value && $booking->doctor_id === $pass->doctorId;
+            && $booking->status === BookingStatus::Confirmed->value && $booking->doctor_id === $pass->doctorId
+            && $this->notTheirs->of($booking, [(string) $pass->newDoctorId]) === [];
     }
 }

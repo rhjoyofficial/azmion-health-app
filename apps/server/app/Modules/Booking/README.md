@@ -73,7 +73,7 @@ The seat stands before the booking, and only the place in the line says which se
 - `Actions/Queue/RunQueue`: one look at the line, every 5 seconds and after each change (`TickInstantQueueJob`). The only one that offers by itself; two at once are harmless. `QueuePulse` keeps the time of the last look, and the health page is red after a minute without one while a shift runs.
 - `Support/PatientLine`: the one door that ends a patient of the line, puts them back into it, and frees the seat. Nobody else calls `DutyAvailabilityPort::markFree()`. `LineEnd` holds each way it can end, with its refund and its notice.
 - `Support/InstantDesk`: can it be bought now, for this person and this priority. `JoinQueue` asks it again under the lock of the person.
-- `Support/NotTheirDoctor`: a doctor of the patient's own side is never offered the patient, also not by the supervisor.
+- `Support/NotTheirDoctor`: a doctor of the patient's own side is never offered the patient, also not by the supervisor. A pass to another doctor asks it twice: when it is offered (`ActForDoctor`) and at each yes (`PassDesk::isOpen()`).
 - `Support/RunningInstant`: the one instant consult of a person, paid or not yet. A unique index holds it to one.
 - `Support/OwnOffer`: whose offer is it. Another doctor's is a 404.
 - Before the yes a doctor learns no name, no age and no sign of the patient. The live events carry ids only and say "ask again".
