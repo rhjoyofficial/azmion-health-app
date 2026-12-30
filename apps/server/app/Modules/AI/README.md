@@ -23,7 +23,9 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - `Support/MayListen`: who has to want it. `Support/MayAnswer`: THE LOCK OF THE PRACTICE AI, whose answers are made up: only local or testing, and only in sample mode.
 - `Support/Breaker` and `Support/UsageDays`: the stop at faults and the money. `Support/BudgetNotice`: the office is told once a day.
 - `Actions/Brief/PrepareVisit`: brings what the AI wrote before a visit up to date. It may be called for any reason and any number of times; `PrepareVisitJob` does it after every change (`Listeners/FollowTheVisit`), `DueBriefsJob` when the time has come.
-- `Actions/Brief/ShowBrief`: what the doctor of the booking sees of it, asked anew at each opening. A line whose source is gone is not shown.
+- `Actions/Brief/ShowBrief`: what the doctor of the booking sees of it, asked anew at each opening. A line whose source may not be read now, or that names none, is not shown; of a draft made from something the patient took back, no line is. What the recording says has a switch and a stop of its own (`VisitReader::maySumUp`): closed, it is neither shown nor given to a brief, and with the brief switched off the summary may stand alone.
+- `Actions/Brief/ThrowAwayOld`: what the patient took back (a recording deleted or made anew, an answer emptied) goes with every draft that was made from it, in the request of the patient, and does not wait for a new brief. A draft remembers what it was made from (`VisitReader::given`). It runs too when the years of the form are over (`VisitWordsPurged`).
+- `Jobs/AiWatchman`: every minute, in the workers: takes up lost tasks, and leaves a mark when the service answered. Only the workers stand in the network of the service; the health check and the page of the office read the mark (`Core/Health/Checks/AiServiceCheck`).
 - `Support/Drafts`: the only class that writes drafts and deletes their words. Call it with the consult held (`Calls/Actions/HoldConsultById`).
 - `Actions/StopForPerson`: the person said no; everything that nobody has taken yet goes at once.
 - Lock order: consult, job, draft, items, usage.

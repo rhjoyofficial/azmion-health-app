@@ -131,6 +131,9 @@ DR-10 says so too: the draft after the call first, the live text after it.
 11. **The voice note first, then the brief.** `SummariseVoiceNote` (hear, then 3 lines at most) when the note is saved. `MakeBrief` runs `ai.brief_minutes_before` (60) before the start, at once for a later booking and for the instant line when a doctor has said yes.
 12. **The brief sees with the eyes of this doctor.** It reads only through what `ShowDoctorBooking`, and later `ReadPatientHistory` (WP-19, 6), show this doctor. After a pass the new doctor sees nothing until the patient has agreed again (plan-19, consent holds): `BookingAccess::doctorMayRead` says no, so there is no brief either. `for_doctor_id` is written. When the booking goes to another doctor, the old brief is thrown away and a new one made.
     - **A line is shown only while its source may still be read:** when the page opens, each source is asked again; a paper that was hidden or taken back in the meantime takes its line along.
+    - A line that names no source is never shown.
+    - **What the patient takes back is deleted, not only hidden** (30 Dec): a recording deleted or made anew, or an answer emptied, takes every draft made from it along, in the request of the patient; until that is done no line of it is shown. Nothing waits for a new brief. An answer that was only changed stays until the new brief is there.
+    - **The recording has its own switch and stop:** closed, its lines are neither shown nor given to a brief, also in a brief that has them already. The brief switched off and the summary on: the summary is shown alone.
     - The form was changed afterwards (`input_hash` differs): a new brief, and until then "The form was changed after this summary".
 13. 5 to 8 lines, each with its source. The patient's own words stay one tap away. No diagnosis, no advice: the form of the answer has no field for it.
 
