@@ -14,7 +14,6 @@ use App\Modules\Vault\Support\AlertOutcome;
 use App\Modules\Vault\Support\OverdueAlertsCheck;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
-use RuntimeException;
 use Tests\Support\AlertFixtures;
 use Tests\Support\PeopleFixtures;
 
