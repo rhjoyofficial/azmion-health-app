@@ -20,6 +20,7 @@ function wp15cBuildWithLists(string $mark, string ...$areas): void
     $manifest = json_decode((string) file_get_contents($path), true);
     $signIn = 'resources/js/pages/patient/auth/sign-in.tsx';
     $manifest[$signIn] = ['file' => 'assets/sign-in.js', 'src' => $signIn, 'isEntry' => true];
+    $manifest['resources/js/work-areas.ts'] = ['file' => 'assets/work-areas.js', 'isDynamicEntry' => true];
     foreach ($areas as $area) {
         $manifest["resources/js/areas/{$area}.ts"] = ['file' => "assets/list-{$area}.js", 'isDynamicEntry' => true];
     }

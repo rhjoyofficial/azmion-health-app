@@ -24,7 +24,7 @@ import CaseList from './admin/complaints/list';
 import CaseOne from './admin/complaints/one';
 import Reviews from './admin/reviews/list';
 import DoctorNotes from './admin/reviews/notes';
-import { pageOf, reviewNumbers, reviewsPage } from './admin/reviews/samples';
+import { reviewNumbers, reviewsPage } from './admin/reviews/samples';
 import AlarmPhones from './admin/support/alarm-phones';
 import ContactList from './admin/support/contact';
 import ContactMessage from './admin/support/contact-message';
