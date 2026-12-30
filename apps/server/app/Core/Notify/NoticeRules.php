@@ -30,6 +30,7 @@ final class NoticeRules
         'reminder_minutes' => ['booking.reminder_day', 'booking.reminder_hour', 'booking.reminder_soon'],
         'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled'],
         'complaint_answer' => ['complaint.answered'],
+        'consult_without_prescription' => ['consult.closed_for_doctor'],
         'payment' => [
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum',
@@ -71,6 +72,9 @@ final class NoticeRules
             'booking.reminder_hour' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 60),
             'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),
             'booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled' => new NoticeRule('doctor_booking'),
+            'consult.closed_for_doctor' => new NoticeRule('consult_without_prescription', circle: Circle::Side, night: NoticeNight::Goes, mustArrive: true),
+            // In the app alone: the doctor sits at the console.
+            'consult.not_signed' => null,
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',

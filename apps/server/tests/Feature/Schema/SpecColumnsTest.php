@@ -157,8 +157,30 @@ const SPEC_COLUMN_DEPARTURES = [
     ],
     'call_invites' => ['wrong_tries' => 'WP-16 7', 'terms_version' => 'WP-16 7', 'phone_hash' => 'WP-16 6', 'phone_last3' => 'WP-16 6'],
     'consent_records' => ['heard_by_doctor_id' => 'WP-16 8'],
-    // The chat says since when another doctor has the patient (decision of 30 Dec 2026).
-    'consults' => ['doctor_changed_at' => 'WP-16 19'],
+    // plan-WP-17, migrations 017000 and 017010: contents (decisions 4, 10, 13, 15 to 17), how a medicine is taken (5), the signed
+    // words with their seal (20, 23), who cancelled (26), who closed a consult and why (24). The chat says since
+    // when another doctor has the patient (WP-16, decision of 30 Dec 2026).
+    'medicines' => ['contents_closed_at' => 'WP-17 15'],
+    'medicine_interactions' => [
+        'entered_by' => 'WP-17 17', 'confirmed_by' => 'WP-17 17', 'ended_by' => 'WP-17 17', 'end_confirmed_by' => 'WP-17 17',
+    ],
+    'prescription_items' => [
+        'schedule_kind' => 'WP-17 5', 'dose_unit' => 'WP-17 5', 'dose_amount' => 'WP-17 5', 'every_hours' => 'WP-17 5', 'step_days' => 'WP-17 5',
+        'week_days' => 'WP-17 5', 'month_day' => 'WP-17 5', 'max_per_day' => 'WP-17 5', 'times_total' => 'WP-17 5', 'until_next_visit' => 'WP-17 6',
+        'continues_item_id' => 'WP-17 5', 'own_words_agree' => 'WP-17 5',
+    ],
+    'prescription_warnings' => ['code' => 'WP-17 9', 'detail_enc' => 'WP-17 20', 'override_reason_enc' => 'WP-17 20'],
+    'prescription_versions' => [
+        'safety_facts_enc' => 'WP-17 7', 'patient_words_enc' => 'WP-17 20', 'record_words_enc' => 'WP-17 20', 'record_hash' => 'WP-17 20',
+        'check_number_enc' => 'WP-17 35', 'seal' => 'WP-17 23', 'seal_key_id' => 'WP-17 23', 'cancelled_at' => 'WP-17 26', 'cancelled_by' => 'WP-17 26',
+    ],
+    'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24', 'doctor_changed_at' => 'WP-16 19'],
+];
+
+/** Spec columns with another name: health data is encrypted, and an encrypted column says so (plan-WP-17 decision 20). */
+const SPEC_COLUMN_RENAMES = [
+    'prescription_warnings.detail' => 'detail_enc',
+    'prescription_warnings.override_reason' => 'override_reason_enc',
 ];
 
 /**
@@ -222,7 +244,7 @@ it('has every spec table and column with the spec type and NULL rule', function 
 
         foreach ($spec['columns'] as $column => $want) {
             $want = SPEC_COLUMN_CHANGES["{$table}.{$column}"] ?? $want;
-            $have = $live[$column] ?? null;
+            $have = $live[SPEC_COLUMN_RENAMES["{$table}.{$column}"] ?? $column] ?? null;
             if ($have === null) {
                 $problems[] = "{$table}.{$column}: missing";
             } elseif ($have['type'] !== $want['type']) {

@@ -18,7 +18,7 @@ beforeEach(function (): void {
 it('writes the new letters on the next paper, and the count goes on', function (): void {
     $issue = app(IssuePaper::class);
     $first = $issue->ofBasket(Papers::bought()->id)[0];
-    Pay::set('documents.number_prefix', ['receipt' => 'DRD', 'invoice' => 'INV', 'credit_note' => 'CRN']);
+    Pay::set('documents.number_prefix', ['receipt' => 'DRD', 'invoice' => 'INV', 'credit_note' => 'CRN', 'prescription' => 'RX']);
     // A worker that runs for days, with the letters of before in its memory.
     $second = $issue->ofBasket(Papers::bought()->id)[0];
 
@@ -26,10 +26,11 @@ it('writes the new letters on the next paper, and the count goes on', function (
 });
 
 it('refuses the same letters for two kinds, and letters that another kind has had', function (array $letters): void {
-    Pay::set('documents.number_prefix', ['receipt' => 'DRD', 'invoice' => 'INV', 'credit_note' => 'CRN']);
+    Pay::set('documents.number_prefix', ['receipt' => 'DRD', 'invoice' => 'INV', 'credit_note' => 'CRN', 'prescription' => 'RX']);
 
     expect(fn () => Pay::set('documents.number_prefix', $letters))->toThrow(InvalidSettingValue::class);
 })->with([
-    'two the same' => [['receipt' => 'DRD', 'invoice' => 'DRD', 'credit_note' => 'CRN']],
-    'the old ones of the receipt' => [['receipt' => 'DRD', 'invoice' => 'RCT', 'credit_note' => 'CRN']],
+    'two the same' => [['receipt' => 'DRD', 'invoice' => 'DRD', 'credit_note' => 'CRN', 'prescription' => 'RX']],
+    'the old ones of the receipt' => [['receipt' => 'DRD', 'invoice' => 'RCT', 'credit_note' => 'CRN', 'prescription' => 'RX']],
+    'the ones of the prescription' => [['receipt' => 'DRD', 'invoice' => 'INV', 'credit_note' => 'RX', 'prescription' => 'PRE']],
 ]);

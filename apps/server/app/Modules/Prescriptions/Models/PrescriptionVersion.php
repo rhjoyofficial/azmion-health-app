@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
@@ -45,20 +47,35 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $amend_reason
  * @property string|null $cancel_reason
  * @property string|null $ai_draft_id
+ * @property string|null $safety_facts_enc
+ * @property string|null $patient_words_enc
+ * @property string|null $record_words_enc
+ * @property string|null $record_hash
+ * @property string|null $check_number_enc
+ * @property string|null $seal
+ * @property string|null $seal_key_id
+ * @property CarbonImmutable|null $cancelled_at
+ * @property string|null $cancelled_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(PrescriptionVersionFactory::class)]
-final class PrescriptionVersion extends Model
+final class PrescriptionVersion extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<PrescriptionVersionFactory> */
     use HasFactory, ModuleRecord;
 
     protected $table = 'prescription_versions';
 
+    /** @return array<string, AuditField> the name and the hash of a list of seals (SealLists), readable: the nightly check compares them */
+    public function auditFields(): array
+    {
+        return ['list_file' => AuditField::Clear, 'list_sha256' => AuditField::Clear];
+    }
+
     protected $guarded = [];
 
-    protected $hidden = ['diagnosis_enc', 'chief_complaint_enc', 'findings_enc'];
+    protected $hidden = ['diagnosis_enc', 'chief_complaint_enc', 'findings_enc', 'safety_facts_enc', 'patient_words_enc', 'record_words_enc', 'check_number_enc'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -67,6 +84,13 @@ final class PrescriptionVersion extends Model
             'diagnosis_enc' => 'encrypted',
             'chief_complaint_enc' => 'encrypted',
             'findings_enc' => 'encrypted',
+            'safety_facts_enc' => 'encrypted',
+            'patient_words_enc' => 'encrypted',
+            'record_words_enc' => 'encrypted',
+            'check_number_enc' => 'encrypted',
+            'record_hash' => Bytea::class,
+            'seal' => Bytea::class,
+            'cancelled_at' => 'immutable_datetime',
             'version_no' => 'integer',
             'follow_up_after_days' => 'integer',
             'video_seconds_at_sign' => 'integer',

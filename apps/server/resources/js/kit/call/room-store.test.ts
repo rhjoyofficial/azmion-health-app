@@ -132,6 +132,7 @@ const urls = {
     checklist: null,
     enough: null,
     callAgain: null,
+    prescription: null,
     back: '/back',
 };
 

@@ -20,11 +20,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $id
  * @property string $version_id
  * @property string $kind
+ * @property string $code
  * @property string|null $item_id
- * @property string $detail
+ * @property string $detail_enc
  * @property string $severity
  * @property bool $acknowledged_by_doctor
- * @property string|null $override_reason
+ * @property string|null $override_reason_enc
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -38,10 +39,14 @@ final class PrescriptionWarning extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['detail_enc', 'override_reason_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'detail_enc' => 'encrypted',
+            'override_reason_enc' => 'encrypted',
             'acknowledged_by_doctor' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

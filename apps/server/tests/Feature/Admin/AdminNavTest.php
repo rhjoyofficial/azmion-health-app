@@ -47,6 +47,8 @@ const ADMIN_NAV_LEAVES = [
     'specialities' => ['operations > specialities', '/admin/specialities', ['doctors.specialities.manage', 'payments.settings.change']],
     // WP-11: the duty roster.
     'duty-roster' => ['operations > duty-roster', '/admin/roster', ['doctors.roster.manage']],
+    // WP-17: what a medicine holds.
+    'medicine-contents' => ['clinical > medicine-contents', '/admin/contents', ['prescriptions.medicine_rules.edit']],
     // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
     // Settings, so helplines and hospitals sit there).
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],

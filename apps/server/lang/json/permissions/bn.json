@@ -83,6 +83,7 @@
     "permissions.prescriptions.medicines.search": "ওষুধের তালিকায় খোঁজা",
     "permissions.prescriptions.medicine_rules.edit": "ওষুধের নিয়মের তথ্য সম্পাদনা ও ওষুধের তালিকা আমদানি",
     "permissions.prescriptions.templates.manage_own": "নিজের টেমপ্লেট ও পছন্দের তালিকা রাখা",
+    "permissions.prescriptions.consults.close_for_doctor": "ডাক্তার সই করতে না পারলে তাঁর হয়ে পরামর্শ শেষ করা (কারণসহ)",
     "permissions.vault.items.upload": "রিপোর্ট বা ছবি আপলোড",
     "permissions.vault.records.read": "স্বাস্থ্য রেকর্ড দেখা",
     "permissions.vault.shares.create": "বাছাই করা তথ্য ডাক্তারের সাথে সময়সীমায় শেয়ার",
