@@ -15,6 +15,7 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - **Who may come in** is one question in one place: `Support/MayEnter`. A controller asks `CallRequest::of()`. Every new token asks again, so whoever lost the right stays out at the next one (20 minutes at most).
 - **The browser is not believed.** `Jobs/LookAtRoomsJob` asks the call server every 15 seconds who is there (`Actions/Room/LookAtRoom`); its notices (`/webhooks/livekit`) and the word of a browser (`/published`, `/leave`) only start such a look earlier.
 - **Nobody hears the other before the gate is open** (`call_sessions.gate_opened_at`): both are there, the consent stands, the doctor pressed "Start". Rights in the room are given by `Support/RightsNow` alone.
+- **"A doctor now"** has no slot: the call begins with the yes of the doctor, and `CallBooking` locks and ends it through `PatientLine`. When the patient goes back into the line, `GiveConsultDoctor` takes the first doctor out of the room and their "Start" away.
 - **Every end** goes through `Support/FinishConsult`, with the outcome the money needs. Nobody answered in time: the office decides (`Jobs/DecideOverdueJob`).
 - **Breaks** (`Support/Breaks`): gone for `calls.reconnect_seconds`, then a `call_drops` row and the held time.
 - **The bell** (`Support/RingPatient`): in the app at once, by SMS after `calls.sms_fallback_seconds` while the doctor still waits in the open room.

@@ -16,12 +16,14 @@ final class Sides
     public function __construct(private readonly MayEnter $mayEnter) {}
 
     /**
+     * The doctor of this consult; not one who had the patient of "a doctor now" before (GiveConsultDoctor).
+     *
      * @param  Collection<int, CallParticipant>  $people
      * @return Collection<int, CallParticipant>
      */
     public function doctor(Collection $people): Collection
     {
-        return $people->filter(static fn (CallParticipant $one): bool => $one->role === CallRole::Doctor->value)->values();
+        return $people->filter(static fn (CallParticipant $one): bool => $one->role === CallRole::Doctor->value && $one->removed_reason !== CallParticipant::OTHER_DOCTOR)->values();
     }
 
     /**

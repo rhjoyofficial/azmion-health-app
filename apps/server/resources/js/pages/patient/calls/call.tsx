@@ -1,6 +1,7 @@
 // The call of a patient (plan-WP-16, group B): the patient, a manager of the family, a caregiver, or somebody who came with a code. One
 // page from ten minutes before the start to the end. It asks for no visit while the call runs: a visit would take the room with it.
-import { Suspense, lazy } from 'react';
+import { router } from '@inertiajs/react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { CallChat } from '@/kit/call/chat';
 import { secondsBetween, useServerNow } from '@/kit/call/clock';
@@ -33,6 +34,15 @@ export default function PatientCall(page: CallPage) {
     const isPaused = state.status === 'interrupted' && state.room === null;
     const { onNews, chatNews, paperNews } = useCallNews(room);
     const title = t('call.title');
+
+    // "A doctor now" may get another doctor before the call begins: the name at the top is then asked for again, and nothing else.
+    const shownDoctor = useRef(page.state.doctorId);
+    useEffect(() => {
+        if (state.doctorId !== null && state.doctorId !== shownDoctor.current) {
+            shownDoctor.current = state.doctorId;
+            router.reload({ only: ['doctor'] });
+        }
+    }, [state.doctorId]);
 
     return (
         <AuthWorkArea

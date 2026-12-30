@@ -40,7 +40,7 @@
     "queue.wait.until": "If no doctor comes by {time}, you get all of the fee back. You do not have to do anything.",
     "queue.wait.bmdc": "BMDC number {number}",
     "queue.wait.assigned_body": "Keep this page open. The doctor is getting ready.",
-    "queue.wait.call": "Start the call",
+    "queue.wait.call": "Go to the call",
     "queue.wait.ended_body": "The page of the consult says how it ended and what comes back.",
     "queue.wait.lost": "We cannot reach our server. Your place is kept. We keep trying.",
     "queue.wait.to_form": "Tell the doctor about the problem",

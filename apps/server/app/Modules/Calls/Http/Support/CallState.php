@@ -66,6 +66,7 @@ final class CallState
                 'hearsSince' => self::iso($open->gate_opened_at),
                 'endsAt' => $open->gate_opened_at === null ? null : self::iso($open->gate_opened_at->addMinutes($this->settings->int('calls.max_minutes'))),
             ],
+            'doctorId' => $consult->doctor_id,
             'waitsFor' => $isOver ? null : $this->waitsFor($consult, $open, $there, $role),
             'people' => $this->people($there, $userId, $consult),
             'me' => $this->me($people, $userId),

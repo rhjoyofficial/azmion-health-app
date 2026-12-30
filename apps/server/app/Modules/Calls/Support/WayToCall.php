@@ -8,7 +8,7 @@ use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\Consult;
 
-/** The address of the call of a booking, while somebody may still come into its room and calls are switched on. */
+/** The address of the call of a booking, while somebody may still come into its room and calls are switched on. "A doctor now" has none before a doctor said yes. */
 final readonly class WayToCall implements CallDoor
 {
     public function __construct(private PracticeLock $lock) {}
@@ -33,6 +33,6 @@ final readonly class WayToCall implements CallDoor
             return null;
         }
 
-        return Consult::query()->where('booking_id', $bookingId)->whereIn('status', ConsultStatus::OPEN)->first(['id'])?->id;
+        return Consult::query()->where('booking_id', $bookingId)->whereNotNull('doctor_id')->whereIn('status', ConsultStatus::OPEN)->first(['id'])?->id;
     }
 }

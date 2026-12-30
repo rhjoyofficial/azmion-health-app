@@ -81,9 +81,10 @@ export function PatientCard({
             <div className="flex flex-wrap items-center gap-3">
                 {patient.callUrl === null ? null : (
                     <Button asChild className={WRAP}>
-                        <Link href={patient.callUrl}>
+                        {/* A page of its own: only its own answer allows the camera. */}
+                        <a href={patient.callUrl}>
                             {t('duty_desk.patient.call')}
-                        </Link>
+                        </a>
                     </Button>
                 )}
                 <Button
