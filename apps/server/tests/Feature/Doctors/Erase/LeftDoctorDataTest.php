@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 use App\Core\Ids\SystemActor;
+use App\Core\Ledger\Book;
+use App\Core\Ledger\EntryKind;
+use App\Core\Ledger\JournalLine;
+use App\Core\Ledger\LedgerAccounts;
+use App\Core\Ledger\LedgerPoster;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Enums\ErasureOutcome;
@@ -13,9 +18,12 @@ use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Models\ScheduleException;
 use App\Modules\Doctors\Models\ScheduleTemplate;
 use App\Modules\Doctors\Support\LeftDoctorData;
+use App\Modules\Payments\Models\WithdrawalRequest;
 use Database\Factories\Payments\FeeScheduleFactory;
+use Database\Seeders\Core\ChartOfAccountsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ApplicationErasureFixtures as Erasing;
 use Tests\Support\ApplyFixtures;
@@ -28,6 +36,7 @@ use Tests\Support\ApplyFixtures;
 beforeEach(function (): void {
     $this->clock = ApplyFixtures::boot();
     ApplyFixtures::templates(Erasing::FILES_LEFT, Erasing::KEPT);
+    (new ChartOfAccountsSeeder)->run();
 });
 
 afterEach(function (): void {
@@ -125,6 +134,28 @@ it('logs each row and each file once, with the day, and audits it without a name
     expect(DB::table('deletion_logs')->where('record_id', $requests['other'])->exists())->toBeFalse();
     $lines = DB::table('audit_logs')->where('action', 'doctor.working_data_removed')->selectRaw('audit_logs::text as line')->pluck('line');
     expect($lines)->toHaveCount(1)->and((string) $lines[0])->not->toContain(Erasing::NAME);
+});
+
+it('waits while we owe the doctor money: without the account nobody can be paid', function (string $account): void {
+    ['doctor' => $doctor] = Erasing::everywhere('left');
+    $accounts = app(LedgerAccounts::class);
+    [$bank, $owed] = [$accounts->shared('1000-bank'), $accounts->forOwner($account, 'doctor', $doctor->id)];
+    $book = static fn (JournalLine ...$lines): string => app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), $lines);
+    $book(JournalLine::debit($bank, 400), JournalLine::credit($owed, 400));
+
+    expect(wp11left_remove($doctor))->toBe(ErasureOutcome::Kept)->and($doctor->refresh()->payout_account_enc)->not->toBeNull()
+        ->and(DB::table('deletion_logs')->where('record_id', $doctor->id)->exists())->toBeFalse()->and(LeftDoctorData::waiting())->toBe([$doctor->id]);
+
+    $book(JournalLine::debit($owed, 400), JournalLine::credit($bank, 400));
+    app()->forgetScopedInstances();
+    expect(wp11left_remove($doctor))->toBe(ErasureOutcome::Erased);
+})->with(['2100-doctor-payable-pending', '2110-doctor-payable-available', '2120-doctor-payable-in-payout']);
+
+it('waits for a withdrawal that is still open', function (): void {
+    ['doctor' => $doctor] = Erasing::everywhere('left');
+    WithdrawalRequest::factory()->create(['doctor_id' => $doctor->id]);
+
+    expect(wp11left_remove($doctor))->toBe(ErasureOutcome::Kept);
 });
 
 it('does it once', function (): void {
