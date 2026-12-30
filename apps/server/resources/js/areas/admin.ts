@@ -23,14 +23,14 @@ export const pages = import.meta.glob<PageModule>([
 
 /**
  * The word files of this area (`{admin.words}`: the build writes the names from kit/i18n/surfaces.ts here, see vite.config.ts), and
- * their built addresses, for the retry only.
+ * their built addresses, for the retry only. `&admin`: else the build puts an address of two areas into a file of its own.
  */
 export const loadWords = createMessageLoader(
     import.meta.glob<{ default: Messages }>(
         '../../../lang/json/{admin.words}/*.json',
     ),
     import.meta.glob<string>('../../../lang/json/{admin.words}/*.json', {
-        query: '?url',
+        query: '?url&admin',
         import: 'default',
         eager: true,
     }),

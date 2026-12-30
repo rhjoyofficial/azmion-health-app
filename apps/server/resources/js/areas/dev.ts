@@ -20,7 +20,7 @@ export const pages: Record<string, () => Promise<PageModule>> = {
         : {}),
 };
 
-/** Every word file but those of the website, which kit/i18n/messages.ts has; the second list is for the retry only. */
+/** Every word file but those of the website, which kit/i18n/messages.ts has; the second list is for the retry only (`&dev`: see patient.ts). */
 export const loadWords = createMessageLoader(
     // Not `accounts_deletion`: words the server sends to staff as text (CR-28); no page looks them up.
     import.meta.glob<{ default: Messages }>([
@@ -35,7 +35,7 @@ export const loadWords = createMessageLoader(
             '!../../../lang/json/accounts_deletion/*.json',
         ],
         {
-            query: '?url',
+            query: '?url&dev',
             import: 'default',
             eager: true,
         },
