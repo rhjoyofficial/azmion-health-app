@@ -55,6 +55,31 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
     });
 });
 
+describe('the way to the call', () => {
+    it.each(['bn', 'en'] as const)('is one button, in %s', (locale) => {
+        renderKit(<BookingShow {...show} />, { locale });
+
+        expect(
+            screen.getByRole('link', {
+                name: w(locale, 'booking_mine.show.call'),
+            }),
+        ).toHaveAttribute('href', '/app/people/p1/consults/c1/call');
+    });
+
+    it.each([
+        ['a cancelled one', cancelled],
+        ['one that was only shared', shared],
+    ])('is not there for %s', (_name, props) => {
+        renderKit(<BookingShow {...props} />);
+
+        expect(
+            screen.queryByRole('link', {
+                name: w('en', 'booking_mine.show.call'),
+            }),
+        ).not.toBeInTheDocument();
+    });
+});
+
 describe('cancelling', () => {
     it('says the money before the button and in the dialog, and sends back the share that was shown', async () => {
         const user = userEvent.setup();
@@ -639,4 +664,18 @@ it('shows the rules of this booking and who did what', () => {
     expect(screen.getByText('Karim booked it.')).toBeVisible();
     expect(screen.getByText('Our office changed the time.')).toBeVisible();
     expect(screen.getByText(/The doctor could not come/)).toBeVisible();
+});
+
+it('leads whoever stands in the line for a doctor to the waiting page', () => {
+    const queue = '/app/people/p1/bookings/b1/queue';
+    const open = () =>
+        screen.queryByRole('link', {
+            name: w('en', 'booking_mine.wait.open'),
+        });
+    const { unmount } = renderKit(<BookingShow {...show} />);
+
+    expect(open()).toBeNull();
+    unmount();
+    renderKit(<BookingShow {...show} own={{ ...own, waitUrl: queue }} />);
+    expect(open()).toHaveAttribute('href', queue);
 });

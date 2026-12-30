@@ -37,9 +37,11 @@ final class NoticeRules
         'support' => [self::SUPPORT_WORDS, 'support.answered'],
     ];
 
-    /** Their link opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
+    /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
     private const array HOLDS_A_KEY = [
         'accounts.phone_move_requested', 'accounts.phone_return_requested', 'accounts.phone_move_old_number', 'security.phone_change_not_me',
+        // The code of an invitation into a call.
+        'call.invited',
     ];
 
     /** They tell what has happened, and that stays true. Everything `security.` and `staff.` too. */
@@ -78,6 +80,10 @@ final class NoticeRules
             'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
+            // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.
+            'call.ringing' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Side),
+            // The code of an invitation into a call, for the login it was sent to: it counts for minutes only.
+            'call.invited' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Login),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
             default => null,
         };

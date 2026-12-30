@@ -68,6 +68,8 @@
     "admin_settings.percent_help.refunds.doctor_no_show_bp": "ডাক্তার না এলে ফেরতের অংশ, শতাংশে।",
     "admin_settings.percent_help.refunds.not_enough_service_bp": "ডাক্তার যখন বলেন রোগী যথেষ্ট সেবা পাননি তখন ফেরতের অংশ, শতাংশে।",
     "admin_settings.percent_help.refunds.instant_queue_timeout_bp": "সময়মতো কোনো ডাক্তার তাৎক্ষণিক রোগী না নিলে ফেরতের অংশ, শতাংশে।",
+    "admin_settings.percent_help.refunds.queue_leave_bp": "ডাক্তার হ্যাঁ বলার আগে তাৎক্ষণিক রোগী সারি ছাড়লে ফেরতের অংশ, শতাংশে।",
+    "admin_settings.percent_help.refunds.queue_leave_after_doctor_bp": "ডাক্তার হ্যাঁ বলার পরে তাৎক্ষণিক রোগী চলে গেলে ফেরতের অংশ, শতাংশে।",
     "admin_settings.percent_help.noshow.patient_fee_kept_bp": "রোগী যোগ না দিলে ফি-র যে অংশ রাখা হয়, শতাংশে।",
     "admin_settings.percent_help.quality.sample_bp": "মান পর্যালোচনার জন্য বাছাই করা পরামর্শের অংশ, শতাংশে।",
     "admin_settings.percent_help.tokens.max_redeem_bp": "একটি বিলের সবচেয়ে বেশি কত অংশ টোকেনে দেওয়া যায়, শতাংশে।",

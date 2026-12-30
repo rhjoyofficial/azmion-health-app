@@ -24,6 +24,7 @@
     "message_texts.channel.email": "Email",
     "message_texts.area.accounts": "Accounts and family",
     "message_texts.area.booking": "Bookings",
+    "message_texts.area.call": "Video calls",
     "message_texts.area.complaint": "Complaints",
     "message_texts.area.doctor": "Doctors",
     "message_texts.area.money": "Money",

@@ -550,6 +550,137 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /instant-queue/entries:
+        post:
+            operationId: joinInstantQueue
+            summary: 'Hold a consult with a duty doctor until it is paid; the payment brings the place in the line.'
+            description: 'Problems: payments_not_open, consent_due, already_in_line (with booking_id, when this login may open it), too_many_unpaid, instant_closed, instant_no_doctor, instant_busy and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422; help brings 999 and the helplines). A price of 0 stands in the line at once.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [mode, fee_shown_taka]
+                            properties:
+                                mode: { type: string, enum: [video, audio] }
+                                fee_shown_taka: { type: integer, minimum: 0 }
+                                danger_check_id:
+                                    { type: [string, 'null'], format: uuid }
+                                urgent:
+                                    type: boolean
+                                    description: The login ticked a danger sign a moment ago and still wants to talk to a doctor. The stored check decides.
+                                person_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: Without it the own person.
+            responses:
+                '201':
+                    description: The consult is held.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /instant-queue/entries/{booking}:
+        get:
+            operationId: readInstantQueue
+            summary: 'Where the patient stands: the place, the minutes, then the doctor.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The place in the line.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/QueuePlace',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        delete:
+            operationId: leaveInstantQueue
+            summary: 'Leave the line, or let an unpaid consult go.'
+            description: 'share_bp is the share that was shown (leave_share_bp), null for an unpaid one. Problems: share_changed and not_open_any_more (409).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [share_bp]
+                            properties:
+                                share_bp:
+                                    {
+                                        type: [integer, 'null'],
+                                        minimum: 0,
+                                        maximum: 10000,
+                                    }
+                                refund_to:
+                                    {
+                                        type: [string, 'null'],
+                                        enum: [original_method, wallet, null],
+                                    }
+            responses:
+                '200':
+                    description: The place is given up.
+                    headers:
+                        ETag: { $ref: '#/components/headers/RowVersion' }
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HeldBooking',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}:
         get:
             operationId: getBooking
@@ -1617,6 +1748,114 @@ paths:
                                         {
                                             $ref: '#/components/schemas/DutySwitch',
                                         }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/queue:
+        get:
+            operationId: showDutyQueue
+            summary: 'The line of "a doctor now", as the reader may see it.'
+            description: 'A duty doctor gets two numbers, the own open offer and the own patient, never another patient. `line` is there only for the supervisor of a shift that runs at this moment; its names are written into the access log. Without a running shift of the own everything is empty.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - name: cursor
+                  in: query
+                  description: The `next_cursor` of the page before; for the supervisor only.
+                  schema: { type: string, maxLength: 300 }
+            responses:
+                '200':
+                    description: The line now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        $ref: '#/components/schemas/DutyQueue'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/offers/current:
+        get:
+            operationId: showMyOffer
+            summary: 'The one open offer for this doctor, or none.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The offer; null when there is none.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        oneOf:
+                                            - $ref: '#/components/schemas/DutyOffer'
+                                            - type: 'null'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/offers/{entry}/accept:
+        post:
+            operationId: acceptMyOffer
+            summary: 'Take the patient of the own offer.'
+            description: 'Problems: idempotency_key_required (400); offer_expired (409) one second too late, or when the offer moved on. A second yes answers with the same patient. 404 for a doctor of another shift.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/QueueEntryId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '200':
+                    description: The patient is yours. Null when the patient left in the same moment.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        oneOf:
+                                            - $ref: '#/components/schemas/DutyPatient'
+                                            - type: 'null'
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /duty/offers/{entry}/decline:
+        post:
+            operationId: declineMyOffer
+            summary: 'Say no to the own offer; the next free doctor is asked at once.'
+            description: 'Problems: idempotency_key_required (400); offer_expired (409). A second no says nothing. The doctor stays on duty.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/QueueEntryId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '204':
+                    description: The offer went on to the next doctor.
                 '400': { $ref: '#/components/responses/Problem' }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
@@ -4796,6 +5035,11 @@ components:
             schema:
                 type: string
                 format: uuid
+        QueueEntryId:
+            name: entry
+            in: path
+            required: true
+            schema: { type: string, format: uuid }
         BookingId:
             name: booking
             in: path
@@ -5937,6 +6181,50 @@ components:
                         type: array,
                         items: { type: string, enum: [video, audio] },
                     }
+        QueuePlace:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    booking_id,
+                    person_id,
+                    state,
+                    status,
+                    ahead,
+                    wait_minutes,
+                    wait_until,
+                    doctor,
+                    fee_taka,
+                    leave_share_bp,
+                    leave_taka,
+                ]
+            properties:
+                booking_id: { type: string, format: uuid }
+                person_id: { type: string, format: uuid }
+                state:
+                    { type: string, enum: [unpaid, waiting, assigned, ended] }
+                status: { type: string }
+                ahead: { type: [integer, 'null'], minimum: 0 }
+                wait_minutes:
+                    type: [integer, 'null']
+                    minimum: 0
+                    description: null while no doctor is there who could take this patient.
+                wait_until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: Without a doctor by then the whole fee goes back by itself.
+                doctor:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [name, degrees, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        degrees: { type: [string, 'null'] }
+                        bmdc_number: { type: string }
+                fee_taka: { type: integer, minimum: 0 }
+                leave_share_bp:
+                    { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+                leave_taka: { type: [integer, 'null'], minimum: 0 }
         HeldBooking:
             type: object
             additionalProperties: false
@@ -6236,6 +6524,111 @@ components:
                                 { type: 'null' },
                             ],
                     }
+        DutyOffer:
+            description: The one open offer of a duty doctor. No name, no age and no sign of the patient comes before the yes.
+            type: object
+            additionalProperties: false
+            required: [entry_id, mode, entered_at, offer_expires_at]
+            properties:
+                entry_id: { type: string, format: uuid }
+                mode: { type: string, enum: [video, audio] }
+                entered_at: { type: string, format: date-time }
+                offer_expires_at: { type: string, format: date-time }
+        DutyPatient:
+            description: The patient this doctor said yes to. `signs` is health data.
+            type: object
+            additionalProperties: false
+            required:
+                [entry_id, booking_id, name, mode, label, assigned_at, signs]
+            properties:
+                entry_id: { type: string, format: uuid }
+                booking_id: { type: string, format: uuid }
+                name: { type: [string, 'null'] }
+                mode: { type: string, enum: [video, audio] }
+                label:
+                    { type: string, enum: [first, follow_up, bmdc_follow_up] }
+                assigned_at: { type: string, format: date-time }
+                signs:
+                    description: The danger signs that were ticked, in the language asked for.
+                    type: array
+                    items: { type: string }
+        DutyLineRow:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    entry_id,
+                    name,
+                    mode,
+                    state,
+                    is_first,
+                    entered_at,
+                    wait_until,
+                    doctor_name,
+                    assigned_at,
+                    needs_person,
+                ]
+            properties:
+                entry_id: { type: string, format: uuid }
+                name: { type: [string, 'null'] }
+                mode: { type: string, enum: [video, audio] }
+                state: { type: string, enum: [waiting, offered, assigned] }
+                is_first:
+                    { type: boolean, description: 'Stands first. Never why.' }
+                entered_at: { type: string, format: date-time }
+                wait_until:
+                    description: When the money goes back by itself; null with a doctor.
+                    type: [string, 'null']
+                    format: date-time
+                doctor_name: { type: [string, 'null'] }
+                assigned_at: { type: [string, 'null'], format: date-time }
+                needs_person: { type: boolean }
+        DutyQueue:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    shift_ends_at,
+                    availability,
+                    waiting,
+                    doctors,
+                    offer,
+                    patient,
+                    line,
+                ]
+            properties:
+                shift_ends_at:
+                    description: The end of the own shift that runs; null without one.
+                    type: [string, 'null']
+                    format: date-time
+                availability:
+                    type: [string, 'null']
+                    enum: ['off', available, away, busy, null]
+                waiting: { type: integer, minimum: 0 }
+                doctors: { type: integer, minimum: 0 }
+                offer:
+                    oneOf:
+                        - $ref: '#/components/schemas/DutyOffer'
+                        - type: 'null'
+                patient:
+                    oneOf:
+                        - $ref: '#/components/schemas/DutyPatient'
+                        - type: 'null'
+                line:
+                    oneOf:
+                        - type: 'null'
+                        - type: object
+                          additionalProperties: false
+                          required: [rows, next_cursor]
+                          properties:
+                              rows:
+                                  type: array
+                                  maxItems: 20
+                                  items:
+                                      {
+                                          $ref: '#/components/schemas/DutyLineRow',
+                                      }
+                              next_cursor: { type: [string, 'null'] }
         DutySwitch:
             type: object
             additionalProperties: false

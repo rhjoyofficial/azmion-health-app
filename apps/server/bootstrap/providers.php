@@ -5,6 +5,7 @@ use App\Modules\Accounts\AccountsServiceProvider;
 use App\Modules\Admin\AdminServiceProvider;
 use App\Modules\AI\AIServiceProvider;
 use App\Modules\Booking\BookingServiceProvider;
+use App\Modules\Calls\CallsServiceProvider;
 use App\Modules\Doctors\DoctorsServiceProvider;
 use App\Modules\Education\EducationServiceProvider;
 use App\Modules\Foundation\FactorsServiceProvider;
@@ -30,6 +31,7 @@ return [
     WebServiceProvider::class,
     DoctorsServiceProvider::class,
     BookingServiceProvider::class,
+    CallsServiceProvider::class,
     PaymentsServiceProvider::class,
     PrescriptionsServiceProvider::class,
     SupportServiceProvider::class,

@@ -18,4 +18,9 @@ final class OwnBookingMoney implements OwnMoney
 
         return collect($this->reader->payersOf($bookingId))->contains(fn (string $payer): bool => $this->people->isOwn($user, $payer, $personId));
     }
+
+    public function payersOf(string $bookingId): array
+    {
+        return $this->reader->payersOf($bookingId);
+    }
 }

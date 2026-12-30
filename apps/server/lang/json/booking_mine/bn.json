@@ -22,6 +22,7 @@
     "booking_mine.show.fee": "ফি",
     "booking_mine.show.number": "বুকিং নম্বর",
     "booking_mine.show.book_again": "আবার সময় নিন",
+    "booking_mine.show.call": "কলে যান",
     "booking_mine.by.booked.viewer": "আপনি বুক করেছেন।",
     "booking_mine.by.booked.name": "{name} বুক করেছেন।",
     "booking_mine.by.booked.patient": "রোগী নিজে বুক করেছেন।",
@@ -105,5 +106,7 @@
     "booking_mine.done.cancelled": "পরামর্শটি বাতিল হয়েছে।",
     "booking_mine.lost.title": "সংযোগ কেটে গেছে। আপনার বদলটি পৌঁছেছে কি না, জানা যায়নি।",
     "booking_mine.lost.failed": "কোনো একটা সমস্যা হয়েছে। আপনার পরিবর্তন পৌঁছেছে কি না আমরা জানি না।",
-    "booking_mine.lost.look": "বুকিং আবার দেখুন"
+    "booking_mine.lost.look": "বুকিং আবার দেখুন",
+    "booking_mine.wait.title": "আপনি ডাক্তারের জন্য সারিতে আছেন।",
+    "booking_mine.wait.open": "অপেক্ষার পাতায় যান"
 }

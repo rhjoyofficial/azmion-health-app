@@ -17,7 +17,7 @@ final class BookingPagesContract
     public const string FILE = 'types/booking-pages.d.ts';
 
     /** @var list<string> the page types first, then what they import */
-    public const array FILES = [self::FILE, 'kit/display/doctor-card.tsx', 'kit/data/list-query.ts'];
+    public const array FILES = [self::FILE, 'types/queue-pages.d.ts', 'kit/display/doctor-card.tsx', 'kit/data/list-query.ts'];
 
     private static ?PagesContract $reader = null;
 

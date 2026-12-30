@@ -86,7 +86,7 @@ final class RateLimits
                 ($phone = self::phoneKey($request)) === null ? null : self::pair(self::part($value, 'per_phone'), 'phone:'.$phone),
                 self::pair(self::perIp($value), 'ip:'.self::ip($request)),
             ],
-            'pin_verify', 'second_step', 'two_factor' => self::accountLimits($value, $request),
+            'pin_verify', 'second_step', 'two_factor', 'call_code' => self::accountLimits($value, $request),
             'ai_helper' => [
                 self::count($value['hour'] ?? null, 60, 'hour:'.self::callerKey($request)),
                 self::count($value['day'] ?? null, 1440, 'day:'.self::callerKey($request)),
@@ -95,7 +95,8 @@ final class RateLimits
             // By IP only (plan-WP-09 decision 28, plan-WP-10 decisions 10 and 24a): the key never asks for the user, which would wake
             // the session guard and its remember-me cookie on a picture or website route that has no session. The doctor sign-up is
             // the same (plan-WP-11 decision 5), and so is the contact page: somebody signed in elsewhere must not get a second count of their own.
-            'media', 'site_video', 'doctor_registration', 'contact' => [self::pair($value, 'ip:'.self::ip($request))],
+            // The call server has no login (plan-WP-16).
+            'media', 'site_video', 'doctor_registration', 'contact', 'webhook_calls' => [self::pair($value, 'ip:'.self::ip($request))],
             'site' => [self::sitePair($value, $request)],
             'site_search' => self::hasSearchText($request) ? [self::sitePair($value, $request)] : [],
             default => [self::pair($value, self::callerKey($request))],

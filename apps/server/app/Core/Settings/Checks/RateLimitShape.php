@@ -33,6 +33,7 @@ final class RateLimitShape implements CrossSettingCheck
         'video_upload', 'video_play', 'video_reports',
         'otp_number_day', // plan-WP-15 decision 6: codes to one number in 24 hours, counted beside otp_send
         'support_write', 'support_number', 'contact', // plan-WP-15 decision 41: messages to support and complaints per user, whole numbers shown to one of our people; the contact page per IP only
+        'call_token', 'call_write', 'call_numbers', 'call_code', 'webhook_calls', // plan-WP-16: per user; the code also per IP; the call server per IP
     ];
 
     private const int MAX_MINUTES = 1440;

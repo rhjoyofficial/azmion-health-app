@@ -9,6 +9,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\Calls\ConsultFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $label
  * @property string|null $assisted_by_user_id
  * @property string|null $duty_shift_id
+ * @property CarbonImmutable|null $doctor_changed_at
  * @property string|null $consent_record_id
  * @property string $status
  * @property int $video_seconds
@@ -65,6 +67,7 @@ final class Consult extends Model
             'video_seconds' => 'integer',
             'ai_listening_allowed' => 'boolean',
             'quality_summary' => 'array',
+            'doctor_changed_at' => 'immutable_datetime',
             'started_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
@@ -73,6 +76,17 @@ final class Consult extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * The call is over and nobody has said yet whether it gave care: the money waits, and the office has to answer. Closing the consult
+     * answers nothing, so the status is not asked (plan-WP-17 decision 24). The one question for the list, its count and its alarm.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWaitsForAnswer(Builder $query): void
+    {
+        $query->whereNotNull('ended_at')->whereNull('service_outcome');
     }
 
     /** @return BelongsTo<User, $this> */

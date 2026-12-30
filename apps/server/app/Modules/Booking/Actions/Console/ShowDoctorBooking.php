@@ -13,6 +13,7 @@ use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Booking\Actions\Intake\OpenForm;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Http\Support\DoctorBookingRows;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
@@ -33,6 +34,7 @@ final class ShowDoctorBooking
         private readonly AccessLogger $access,
         private readonly FileStore $files,
         private readonly OpenForm $form,
+        private readonly CallDoor $call,
     ) {}
 
     /**
@@ -58,6 +60,7 @@ final class ShowDoctorBooking
             'voice' => $this->voice($intake['voice']),
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
+            'callUrl' => $this->call->forDoctor($booking->id),
         ];
     }
 

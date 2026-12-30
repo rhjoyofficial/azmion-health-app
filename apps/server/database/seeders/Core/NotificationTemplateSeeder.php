@@ -347,6 +347,28 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * "A doctor now" (plan-WP-12 decision 49), in the app only: the patient is looking at the page. No health word, no speciality, no
+     * reason. The `staff.` ones go to the supervisor of the shift and to the office, without a name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array QUEUE = [
+        'booking.queue_in_line' => ['আপনি সারিতে আছেন', 'একজন ডাক্তার খোঁজা হচ্ছে। পাতাটি খোলা রাখুন।', 'You are in the line', 'We are looking for a doctor. Keep the page open.'],
+        'booking.queue_paid_too_late' => ['সারিতে দাঁড়ানো যায়নি', 'টাকা আসার আগেই বুকিংটি শেষ হয়ে গেছে। পুরো টাকা ফেরত পাবেন। চাইলে আবার চেষ্টা করুন।', 'You are not in the line', 'The booking had ended before the payment came. You get all of it back. You can try again.'],
+        'booking.queue_doctor_found' => ['ডাক্তার পাওয়া গেছে', '{{doctor}} আপনাকে দেখবেন। এখনই পাতাটি খুলুন।', 'A doctor is ready', '{{doctor}} will see you. Open the page now.'],
+        'booking.queue_nobody' => ['এখন কোনো ডাক্তার পাওয়া যায়নি', 'সময়মতো কোনো ডাক্তার খালি হননি। আপনার টাকা ফেরত যাবে। অন্য সময়ের জন্য বুক করতে পারেন।', 'No doctor was free', 'No doctor became free in time. Your money goes back. You can book a time instead.'],
+        'booking.queue_back_in_line' => ['আবার সারির শুরুতে', 'ডাক্তার আসতে পারেননি। আপনি আবার সারিতে আছেন, আগের অপেক্ষার সময় হিসাবে আছে।', 'Back in the line', 'The doctor could not come. You are in the line again and keep the time you have waited.'],
+        'booking.queue_ended' => ['পরামর্শটি বাতিল হয়েছে', 'ডাক্তারের জন্য অপেক্ষা শেষ করা হয়েছে। বিস্তারিত বুকিংয়ে দেখুন।', 'The consult is cancelled', 'The wait for a doctor was ended. Open the booking to see more.'],
+        'booking.no_show_patient' => ['আপনাকে পাওয়া যায়নি', 'ডাক্তার অপেক্ষা করেছিলেন, আপনি আসেননি। ভুল মনে হলে আমাদের জানান।', 'You were not there', 'The doctor waited and you did not come. Tell us if this is wrong.'],
+        'booking.no_show_doctor' => ['ডাক্তার আসেননি', 'আমরা দুঃখিত। বিস্তারিত বুকিংয়ে দেখুন, আর চাইলে আবার বুক করুন।', 'The doctor did not come', 'We are sorry. Open the booking to see more. You can book again.'],
+        'staff.queue_nobody_there' => ['রোগী অপেক্ষায়, ডাক্তার নেই', '{{count}} জন রোগী সারিতে, কোনো ডিউটি ডাক্তার চালু নেই।', 'Patients wait and no doctor is there', '{{count}} patients are in the line and no duty doctor is switched on.'],
+        'staff.queue_nobody_left' => ['একজন রোগীকে কেউ নিচ্ছেন না', 'চালু থাকা কোনো ডাক্তার এই রোগীকে নিতে পারছেন না। সারি দেখুন।', 'Nobody takes a patient', 'None of the doctors who are there can take this patient. Look at the line.'],
+        'staff.queue_urgent_nobody_left' => ['জরুরি: একজন রোগীকে কেউ নিচ্ছেন না', 'এই রোগী জরুরি বলে সারির শুরুতে আছেন। এখনই সারি দেখুন।', 'Urgent: nobody takes a patient', 'This patient stands first because it is urgent. Look at the line now.'],
+        'staff.queue_silent_doctor' => ['ডাক্তার হ্যাঁ বলেছেন, কিছু শুরু হয়নি', 'একজন ডাক্তার রোগী নিয়েছেন, কিন্তু সময় পেরিয়ে গেছে। সারি দেখে ঠিক করুন।', 'A doctor said yes and nothing happened', 'A doctor took a patient and the minutes for it are over. Look at the line and decide.'],
+        'staff.doctor_no_shows' => ['একজন ডাক্তার বারবার আসেননি', '৩০ দিনে {{count}} বার একজন ডাক্তার পরামর্শে আসেননি।', 'A doctor did not come several times', 'In 30 days one doctor did not come to {{count}} consults.'],
+    ];
+
+    /**
      * The clock before a consult (plan-WP-15 decisions 12 and 14), in the app: a day, an hour and ten minutes. {{hours}} is the
      * time before the start in which a cancelled booking gives no money back.
      *
@@ -368,6 +390,18 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The video call (plan-WP-16, "Notices"). No name and no speciality: the title stands alone in the notice centre.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body]
+     */
+    public const array CALLS = [
+        'call.ringing' => ['আপনার ডাক্তার অপেক্ষা করছেন', 'এখনই ভিডিও কলে আসুন।', 'Your doctor is waiting', 'Join the video call now.'],
+        'call.doctor_gone' => ['ডাক্তারের সংযোগ কেটে গেছে', 'আপনার সময় ধরে রাখা আছে {{time}} পর্যন্ত। কলের পাতা খুলে রাখুন।', 'The connection to the doctor broke', 'We hold your time until {{time}}. Keep the page of the call open.'],
+        'call.invited' => ['একটি ভিডিও কলে আপনাকে ডাকা হয়েছে', 'এসএমএসে পাওয়া কোডটি {{minutes}} মিনিটের মধ্যে লিখুন।', 'You are invited into a video call', 'Type the code from the SMS within {{minutes}} minutes.'],
+        'staff.consult_waits' => ['একটি পরামর্শের সিদ্ধান্ত দরকার', 'পরামর্শটি শেষ হয়েছে, কিন্তু যথেষ্ট ছিল কি না জানা নেই।', 'A consult waits for a decision', 'It has ended, and nobody has said whether it was enough.'],
+    ];
+
+    /**
      * The SMS of the notices (plan-WP-15 decisions 5 and 10), key => [bn, en]. Each fits into one part with the longest values.
      * Only the time and "open the app": no doctor, no patient, nothing about an illness. Some are off until an admin switches them
      * on (`notifications.sms_by_notice`). `payment.news` and `support.news` are shared: NoticeRule::$words names them.
@@ -375,6 +409,8 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array NOTICE_SMS = [
+        'call.ringing' => ['{{brand}}: পরামর্শে আপনার জন্য অপেক্ষা চলছে। অ্যাপ খুলে কলে আসুন।', '{{brand}}: your consult is waiting for you. Open the app and join the call.'],
+        'call.invited' => ['{{brand}}: ভিডিও কলের কোড {{code}}। {{minutes}} মিনিট চলবে।', '{{brand}}: {{code}} is your code for the video call. Open the app and type it within {{minutes}} minutes.'],
         'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
         'booking.moved' => ['{{brand}}: পরামর্শের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],
         'booking.cancelled' => ['{{brand}}: {{date}}, {{time}}-এর পরামর্শ বাতিল। অ্যাপে দেখুন।', '{{brand}}: your consult on {{date}} at {{time}} is cancelled. Open the app to see more.'],
@@ -564,7 +600,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::REMINDERS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

@@ -26,12 +26,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $left_at
  * @property int $drop_count
  * @property int $audio_fallback_seconds
+ * @property bool $connected
+ * @property CarbonImmutable|null $token_at
+ * @property CarbonImmutable|null $tried_at
+ * @property string|null $tried_reason
+ * @property CarbonImmutable|null $seen_at
+ * @property CarbonImmutable|null $removed_at
+ * @property string|null $removed_reason
+ * @property int $video_seconds
+ * @property string|null $device_session_id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(CallParticipantFactory::class)]
 final class CallParticipant extends Model
 {
+    /** `removed_reason` of a doctor whose patient of "a doctor now" went back into the line. */
+    public const string OTHER_DOCTOR = 'other_doctor';
+
     /** @use HasFactory<CallParticipantFactory> */
     use HasFactory, ModuleRecord;
 
@@ -47,6 +59,12 @@ final class CallParticipant extends Model
             'left_at' => 'immutable_datetime',
             'drop_count' => 'integer',
             'audio_fallback_seconds' => 'integer',
+            'connected' => 'boolean',
+            'token_at' => 'immutable_datetime',
+            'tried_at' => 'immutable_datetime',
+            'seen_at' => 'immutable_datetime',
+            'removed_at' => 'immutable_datetime',
+            'video_seconds' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

@@ -18,7 +18,6 @@ final class FilesPointedAt
 {
     /** Table => columns that hold the id of one file. */
     private const array ONE = [
-        'call_messages' => ['file_id'],
         'doctor_chat_messages' => ['file_id'],
         'doctor_credential_files' => ['file_id'],
         'doctor_credentials' => ['file_id'],
@@ -40,6 +39,14 @@ final class FilesPointedAt
         'vault_item_pages' => ['file_id'],
         'vault_items' => ['file_id', 'original_file_id'],
         'voice_notes' => ['file_id'],
+    ];
+
+    /**
+     * Known, but these hold nothing: the line of a call says that a paper was sent (plan-WP-16 decision 19), and the paper itself is
+     * an item of the record. When the record lets the file go, the line stays and says that the paper was removed.
+     */
+    private const array HOLDS_NOTHING = [
+        'call_messages' => ['file_id'],
     ];
 
     /** Table => columns that hold a list of file ids. No foreign key can guard these. */
@@ -112,7 +119,7 @@ final class FilesPointedAt
             return;
         }
         $known = [];
-        foreach (self::ONE as $table => $columns) {
+        foreach ([...self::ONE, ...self::HOLDS_NOTHING] as $table => $columns) {
             foreach ($columns as $column) {
                 $known[] = "{$table}.{$column}";
             }

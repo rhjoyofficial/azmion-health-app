@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Core\Ui\MenuCounts;
 use App\Core\Ui\RecoveryCodeNotice;
 use App\Core\Ui\SharedUiProps;
+use App\Modules\Booking\Http\Support\DoctorNowMenu;
 use App\Modules\Support\Actions\Notices\BellCount;
 use Closure;
 use Illuminate\Http\Request;
@@ -44,6 +45,7 @@ class HandleInertiaRequests extends Middleware
         RecoveryCodeNotice::share();
         MenuCounts::share();
         BellCount::share();
+        DoctorNowMenu::share();
 
         $response = parent::handle($request, $next);
         RecoveryCodeNotice::spendWhenShown($request, $response);
