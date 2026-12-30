@@ -14,6 +14,7 @@
 @source '../js/kit/booking/news-focus.ts';
 @source '../js/kit/content/content-blocks.tsx';
 @source '../js/kit/content/safe-href.ts';
+@source '../js/kit/content/spans.tsx';
 @source '../js/kit/content/src-set.ts';
 @source '../js/kit/display/{avatar,badge,disclosure,doctor-card,draft-mark,text}.tsx';
 @source '../js/kit/feedback/{alert,banner,emergency,overlay-parts,skeleton,spinner,state-block,toast,toast-region}.tsx';
