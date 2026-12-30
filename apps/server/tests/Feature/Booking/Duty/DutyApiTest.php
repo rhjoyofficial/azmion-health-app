@@ -117,7 +117,8 @@ it('is closed to another app, to whoever may not, and to a doctor of another shi
 it('has exactly these doors', function (): void {
     $found = [];
     foreach (Route::getRoutes() as $route) {
-        if (str_starts_with((string) $route->getName(), 'api.duty.')) {
+        // The dangerous values of a shift are doors of the Vault: VaultRoutesTest holds those.
+        if (str_starts_with((string) $route->getName(), 'api.duty.') && ! str_starts_with((string) $route->getName(), 'api.duty.critical-alerts.')) {
             $found[$route->getName()] = array_values(array_diff($route->gatherMiddleware(), ['api', 'auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor', 'consent-current', 'auth-page']));
         }
     }
