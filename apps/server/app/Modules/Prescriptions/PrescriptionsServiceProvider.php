@@ -63,8 +63,9 @@ final class PrescriptionsServiceProvider extends ServiceProvider
     {
         $this->app->tag(PrescriptionsSection::class, PersonDataRegistry::SECTIONS);
         $this->app->afterResolving(AskAgain::class, static function (AskAgain $ask, Application $app): void {
-            // What happened to a consult stays true.
+            // What happened to a consult stays true, and so does a report that was sent or answered.
             $ask->about('consult', static fn (): StillTrue => new NothingToAsk);
+            $ask->about('doctor_chat', static fn (): StillTrue => new NothingToAsk);
             // News about a prescription is asked again when its SMS leaves: is it still so, and may this login still read it?
             $ask->about(PrescriptionNotices::ABOUT, static fn (): StillTrue => $app->make(PaperStillSays::class));
             $ask->about(CourseReminders::REF, static fn (): StillTrue => $app->make(MedicineTimes::class));
