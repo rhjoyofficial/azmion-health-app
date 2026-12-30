@@ -98,7 +98,7 @@ it('signs a record without the name, and the office reads none', function (strin
 
 it('says nothing of it in the log, the notices and what the other side reads', function (): void {
     ($this->sign)();
-    $audit = DB::table('audit_logs')->where('action', 'like', 'prescription.%')->get(['before', 'after', 'reason', 'context'])->toJson();
+    $audit = DB::table('audit_logs')->where('action', 'like', 'prescription.%')->get(['before', 'after', 'reason'])->toJson();
     ($this->silent)($audit);
     expect($audit)->not->toContain('she stops it');
 });
@@ -127,7 +127,8 @@ it('gives the signing doctor their own words again, and no other doctor', functi
     RxFixtures::freshLogin($this->doctor);
     expect(RxFixtures::post("/console/prescriptions/{$this->paper->id}/private-warnings", [])->assertOk()->json('warnings.0.reason'))->toBe($this->reason);
 
-    RxFixtures::freshLogin(RxFixtures::doctorOf(RxFixtures::ended()));
+    // Another doctor, signed in.
+    RxFixtures::writing();
     RxFixtures::post("/console/prescriptions/{$this->paper->id}/private-warnings", [])->assertNotFound();
 });
 

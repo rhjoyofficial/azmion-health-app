@@ -264,7 +264,7 @@ it('R8: keeps one file when two workers make the same paper', function (): void 
     $make = static fn (): bool => app(MakePaper::class)->handle($versionId);
     try {
         $answer = $this->pair->race('READ COMMITTED', $make, $make);
-        [$fileId, $files] = $this->pair->on(static fn (): array => [PrescriptionVersion::query()->whereKey($versionId)->value('pdf_file_id'), StoredFile::query()->orderBy('id')->get()]);
+        [$fileId, $files] = $this->pair->on(static fn (): array => [PrescriptionVersion::query()->whereKey($versionId)->value('pdf_file_id'), StoredFile::query()->where('object_key', 'like', 'prescriptions/%')->orderBy('id')->get()]);
         $kept = $files->whereNull('deleted_at');
 
         // The second one had made a paper of its own, and took it away again.
