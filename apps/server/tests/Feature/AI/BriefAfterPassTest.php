@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\AI\Models\AiDraft;
 use App\Modules\AI\Models\AiJob;
+use App\Modules\Doctors\Models\DoctorConsentRecord;
+use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,12 +33,18 @@ beforeEach(function (): void {
     PassMoneyStandIn::bind();
     $this->ai = VisitAiFixtures::service();
     [$user, $person] = BookingFixtures::signedUp();
+    if (app(DoctorConsentStatus::class)->currentVersion() === null) {
+        ConsentDocument::factory()->published()->create(['key' => DoctorConsentStatus::DOCUMENT_KEY, 'audience' => 'doctor']);
+    }
     $this->first = CalendarFixtures::doctor();
+    // Without the yes of the doctor the AI writes nothing for them (plan-WP-20 decision 9).
+    DoctorConsentRecord::factory()->create(['doctor_id' => $this->first]);
     $this->login = DoctorOutFixtures::login($this->first);
     DoctorOutFixtures::works($this->first);
     $this->booking = MyBookingFixtures::paid($user, $person->id, BookingFixtures::slot($this->first, DoctorOutFixtures::AT));
     $this->pass = function (int $taka): string {
         $second = DoctorOutFixtures::colleague($this->first, $taka);
+        DoctorConsentRecord::factory()->create(['doctor_id' => $second]);
         DoctorOutFixtures::pass($this->login, $this->booking, $second, $taka);
 
         return $second;

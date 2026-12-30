@@ -119,7 +119,7 @@ it('leaves a consult that is closed as it is', function (): void {
     VisitAiFixtures::writes($this->booking);
     DB::statement('SET LOCAL session_replication_role = replica');
     DB::table('consults')->where('id', $this->consultId)->update([
-        'status' => 'closed', 'close_kind' => 'signed', 'closed_at' => $this->clock->now(), 'checklist_done_at' => $this->clock->now(),
+        'status' => 'closed', 'close_kind' => 'signed', 'closed_by' => $this->doctor->user_id, 'closed_at' => $this->clock->now(), 'checklist_done_at' => $this->clock->now(),
         'consent_record_id' => DB::table('consent_records')->where('person_id', $this->person->id)->value('id'),
     ]);
     DB::statement('SET LOCAL session_replication_role = origin');
