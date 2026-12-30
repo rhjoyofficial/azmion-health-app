@@ -674,5 +674,11 @@
     "settings_catalogue.documents.issuer.label": "কাগজে কার নাম থাকে",
     "settings_catalogue.documents.issuer.description": "রসিদ আর ক্রেডিট নোটে লেখা নাম, ঠিকানা, টেলিফোন ও বিআইএন। টেলিফোন ও বিআইএন খালি থাকতে পারে।",
     "settings_catalogue.reconciliation.red_after_days.label": "কত দিনে অমিল লাল হয়",
-    "settings_catalogue.reconciliation.red_after_days.description": "ব্যাংকের সঙ্গে কোনো অমিল এত দিনের বেশি পুরোনো হলে টাকার পাতায় লাল দেখায়।"
+    "settings_catalogue.reconciliation.red_after_days.description": "ব্যাংকের সঙ্গে কোনো অমিল এত দিনের বেশি পুরোনো হলে টাকার পাতায় লাল দেখায়।",
+    "settings_catalogue.queue.instant.typical_minutes.label": "একটি তাৎক্ষণিক পরামর্শের সময়",
+    "settings_catalogue.queue.instant.typical_minutes.description": "একটি তাৎক্ষণিক পরামর্শে কত মিনিট লাগে বলে ধরা হয়, ৫০টি শেষ না হওয়া পর্যন্ত। এ দিয়ে অপেক্ষার সময় হিসাব হয়।",
+    "settings_catalogue.refunds.queue_leave_bp.label": "ডাক্তার পাওয়ার আগে সারি ছাড়লে ফেরত",
+    "settings_catalogue.refunds.queue_leave_bp.description": "কোনো ডাক্তার হ্যাঁ বলার আগে রোগী সারি ছাড়লে ফেরতের অংশ, বেসিস পয়েন্টে।",
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.label": "ডাক্তার পাওয়ার পরে ছাড়লে ফেরত",
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "ডাক্তার হ্যাঁ বলার পরে রোগী চলে গেলে ফেরতের অংশ, বেসিস পয়েন্টে।"
 }

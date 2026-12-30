@@ -22,6 +22,9 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // The line of "a doctor now": to the supervisor of the shift and to the office. {id} is the shift, or the booking of one patient.
+        'duty_queue' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings'],
+        'duty_patient' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings/{id}'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [

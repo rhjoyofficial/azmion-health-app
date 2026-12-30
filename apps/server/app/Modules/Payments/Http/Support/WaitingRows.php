@@ -107,7 +107,7 @@ final class WaitingRows
         $rows = [];
         foreach ($first as $refund) {
             $said = $refund->rule_snapshot;
-            $rows[] = ['id' => $refund->id, 'asks' => $refund->reason_code === 'office_cancel' ? 'office_cancel' : 'refund',
+            $rows[] = ['id' => $refund->id, 'asks' => self::asksRefund($refund->reason_code),
                 'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null,
                 'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
@@ -122,6 +122,15 @@ final class WaitingRows
         }
 
         return $this->finish($viewer, self::oldestFirst($rows));
+    }
+
+    private static function asksRefund(string $reason): string
+    {
+        return match (true) {
+            ! isset(MoneyRights::OF_GIFT[$reason]) => 'refund',
+            $reason === 'office_cancel' => 'office_cancel',
+            default => 'no_show',
+        };
     }
 
     /**

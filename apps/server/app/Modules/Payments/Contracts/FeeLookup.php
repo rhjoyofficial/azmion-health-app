@@ -18,4 +18,21 @@ interface FeeLookup
      * @param  string  $mode  `video` or `audio`
      */
     public function for(string $doctorId, string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote;
+
+    /**
+     * The price of the speciality alone, for a consult that is paid before its doctor is known ("a doctor now", plan-WP-12 decision
+     * 37). A price that belongs to one doctor is never answered here.
+     *
+     * @param  string  $bookingKind  a value of `fee_schedules.booking_kind`
+     * @param  string  $mode  `video` or `audio`
+     */
+    public function forSpeciality(string $specialityId, string $bookingKind, string $mode, CarbonImmutable $at): ?FeeQuote;
+
+    /**
+     * Does the speciality itself have a price for one of these ways to talk at this moment? For a button that only asks whether something
+     * is sold; what it costs is asked with forSpeciality().
+     *
+     * @param  list<string>  $modes
+     */
+    public function hasPrice(string $specialityId, string $bookingKind, array $modes, CarbonImmutable $at): bool;
 }

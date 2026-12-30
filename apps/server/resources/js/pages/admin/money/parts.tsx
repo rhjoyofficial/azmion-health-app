@@ -362,7 +362,9 @@ export function WaitingCards({
                         ? 'money_office.waiting.agree_body'
                         : open.row.asks === 'office_cancel'
                           ? 'money_office.waiting.refuse_cancel_body'
-                          : 'money_office.waiting.refuse_body',
+                          : open.row.asks === 'no_show'
+                            ? 'money_office.waiting.refuse_no_show_body'
+                            : 'money_office.waiting.refuse_body',
                 )}
                 confirmLabel={t(
                     open?.agrees === false

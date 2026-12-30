@@ -11,4 +11,7 @@ interface RefundRequestDoor
 {
     /** Null: no right, nothing was paid or all of it went back, a request is open already, or it is the own side of this colleague. */
     public function of(User $colleague, string $bookingId): ?string;
+
+    /** The page of the payment, where finance gives money back by hand. Null: no right, or nothing was paid. The page asks again. */
+    public function byHand(User $colleague, string $bookingId): ?string;
 }

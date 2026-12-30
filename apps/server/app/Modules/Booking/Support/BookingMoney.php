@@ -7,9 +7,13 @@ namespace App\Modules\Booking\Support;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Support\BookablePerson;
+use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Enums\NoShowParty;
 use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\NoShowRecord;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Payments\Contracts\BookingDebt;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\RefundDoor;
@@ -64,16 +68,17 @@ final class BookingMoney implements BookingDebts, RefundDoor
     public function lock(string $bookingId): ?BookingDebt
     {
         $booking = $this->write($bookingId);
+        $overruled = $booking === null ? null : $this->overruled($booking);
 
         return $booking === null ? null : new BookingDebt(
             bookingId: $booking->id,
             personId: $booking->person_id,
             feeTaka: $booking->fee_taka,
             refundBp: $booking->refund_bp,
-            ruleBp: $this->ruleBp($booking),
+            ruleBp: $this->ruleBp($booking, $overruled),
             reason: $booking->refund_reason,
             refundTo: $booking->refund_to,
-            decidedBy: $booking->cancelled_by,
+            decidedBy: $overruled->overridden_by ?? $booking->cancelled_by,
             isSettled: $booking->refund_settled_at !== null,
             personIsBookable: $this->bookable->is($booking->person_id),
             isOver: in_array(BookingStatus::from($booking->status), self::OVER, true),
@@ -101,14 +106,34 @@ final class BookingMoney implements BookingDebts, RefundDoor
         return Booking::query()->find($bookingId);
     }
 
+    /** The no-show behind this debt, when a person overruled it: then the share is theirs and not the one of the rule. */
+    private function overruled(Booking $booking): ?NoShowRecord
+    {
+        $party = match ($booking->refund_reason) {
+            RefundReason::DoctorNoShow->value => NoShowParty::Doctor,
+            RefundReason::PatientNoShow->value => NoShowParty::Patient,
+            default => null,
+        };
+
+        return $party === null ? null : NoShowRecord::query()->where('booking_id', $booking->id)->where('party', $party->value)->whereNotNull('overridden_at')->first();
+    }
+
     /**
      * What the rules alone would have given at the moment of the cancel. The office may give more; then a second person may have to agree.
      * Whether the doctor could come is read from the mark of that day, not asked again: a leave may have been taken back since.
      */
-    private function ruleBp(Booking $booking): ?int
+    private function ruleBp(Booking $booking, ?NoShowRecord $overruled): ?int
     {
-        if ($booking->refund_reason !== RefundReason::OfficeCancel->value || $booking->cancelled_at === null || $booking->scheduled_start === null) {
+        if ($overruled !== null) {
+            return min($booking->refund_bp ?? 0, NoShowParty::from($overruled->party)->owed(RuleSnapshot::of($booking))->bp);
+        }
+        if ($booking->refund_reason !== RefundReason::OfficeCancel->value || $booking->cancelled_at === null) {
             return $booking->refund_bp;
+        }
+        if ($booking->scheduled_start === null) {
+            $entry = QueueEntry::query()->where('booking_id', $booking->id)->first();
+
+            return min($booking->refund_bp ?? 0, RefundRule::leavesQueue($booking, $entry, $booking->cancelled_at, Presence::Unknown)->bp);
         }
 
         return min($booking->refund_bp ?? 0, RefundRule::patientCancels($booking, $booking->moves()->get(), $booking->cancelled_at, $booking->doctor_out_since !== null)->bp);

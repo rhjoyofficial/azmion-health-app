@@ -111,7 +111,8 @@ declare(strict_types=1);
  *
  * Named departures of plan-WP-12 (decision 47; at the end of this file): NEW rate_limits.danger_check [60, 1] (decision 11),
  * and four rows with spec_row null, class none: booking.max_unpaid, booking.max_lapsed_per_day,
- * booking.danger_check_minutes, intake.voice_note.max_mb. booking.reschedule_min_hours has a new description (CR-36).
+ * booking.danger_check_minutes, intake.voice_note.max_mb. With 12b three more: queue.instant.typical_minutes (none),
+ * refunds.queue_leave_bp and refunds.queue_leave_after_doctor_bp (money). booking.reschedule_min_hours has a new description (CR-36).
  */
 
 return [
@@ -2426,6 +2427,30 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a danger-sign check with no sign ticked stays good for a booking.',
+    ],
+    [
+        'key' => 'queue.instant.typical_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 8,
+        'min' => 2, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes one instant consult is expected to last until 50 of them have ended; the expected wait is worked out with it.',
+    ],
+    [
+        'key' => 'refunds.queue_leave_bp', 'spec_row' => null, 'type' => 'bp',
+        'default' => 10000,
+        'min' => 0, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Refund share when an instant patient leaves the line before a doctor said yes, in basis points.',
+    ],
+    [
+        'key' => 'refunds.queue_leave_after_doctor_bp', 'spec_row' => null, 'type' => 'bp',
+        'default' => 5000,
+        'min' => 0, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Refund share when an instant patient leaves after a doctor said yes, in basis points.',
     ],
     [
         'key' => 'intake.voice_note.max_mb', 'spec_row' => null, 'type' => 'int',

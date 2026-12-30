@@ -336,6 +336,7 @@ export type DuesPage = {
 export type WaitingAsk =
     | 'refund'
     | 'office_cancel'
+    | 'no_show'
     | 'release'
     | 'refuse'
     | 'arrived'
