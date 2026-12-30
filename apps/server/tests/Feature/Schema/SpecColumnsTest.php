@@ -59,8 +59,20 @@ const SPEC_COLUMN_DEPARTURES = [
     ],
     // plan-WP-18, migration 018000: how many pages were announced (H5), the kept original PDF (CR-30), the moment a deleted
     // upload lost its files (decision 19).
-    'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7'],
-    'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19'],
+    // plan-WP-22, migration 022000: an upload of a lab hangs on its order (15), a report that was withdrawn (17).
+    'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7', 'service_order_id' => 'WP-22 15'],
+    'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19', 'withdrawn_at' => 'WP-22 17', 'withdrawn_reason' => 'WP-22 17'],
+    // plan-WP-22, migration 022000: price and border of the partner (2, 3), where and when, the steps, our share (20), what goes back
+    // (21, 23), who comes to the door, and when the partner no longer sees the contact (12).
+    'service_orders' => [
+        'priced_at' => 'WP-22 2', 'sent_at' => 'WP-22 10', 'pay_by' => 'WP-22 2', 'upazila_id' => 'WP-22 2', 'wanted_from' => 'WP-22 2', 'wanted_to' => 'WP-22 2',
+        'step' => 'WP-22 2', 'commission_bp' => 'WP-22 20', 'partner_share_taka' => 'WP-22 19', 'partner_back_taka' => 'WP-22 21', 'refund_bp' => 'WP-22 23',
+        'refund_reason' => 'WP-22 23', 'refund_decided_at' => 'WP-22 23', 'refund_settled_at' => 'WP-22 23', 'visitor_name_enc' => 'WP-22 2',
+        'visitor_phone_enc' => 'WP-22 2', 'contact_hidden_at' => 'WP-22 12',
+    ],
+    'service_order_items' => ['prescription_item_id' => 'WP-22 4'],
+    'service_order_events' => ['step' => 'WP-22 2'],
+    'partners' => ['commission_bp' => 'WP-22 20'],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
         'pending_secret_enc' => 'WP-07 13', 'totp_last_step' => 'WP-07 13', 'confirmed_at' => 'WP-07 13',

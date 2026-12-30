@@ -385,15 +385,27 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         'SELECT * FROM partner_services WHERE partner_id = ?', [INDEX_USE_ID], 'partner_services_partner_code_unique',
     ],
     'partner order queue, own orders only' => [
-        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' ORDER BY created_at DESC LIMIT 20", [INDEX_USE_ID],
+        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' AND sent_at IS NOT NULL ORDER BY sent_at DESC, id DESC LIMIT 20", [INDEX_USE_ID],
         'service_orders_partner_queue_index',
+    ],
+    'partner orders nobody has answered (plan-WP-22 decision 14)' => [
+        "SELECT id FROM service_orders WHERE status = 'requested' AND sent_at IS NOT NULL AND sent_at < now() ORDER BY sent_at LIMIT 100", [], 'service_orders_waiting_index',
+    ],
+    'partner orders whose time to pay is over' => [
+        "SELECT id FROM service_orders WHERE status = 'requested' AND checkout_id IS NULL AND pay_by IS NOT NULL AND pay_by < now() ORDER BY pay_by LIMIT 100", [], 'service_orders_pay_by_index',
+    ],
+    'money of partner orders that is decided and not sent' => [
+        'SELECT id FROM service_orders WHERE refund_bp IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 100', [], 'service_orders_refund_open_index',
+    ],
+    'partner orders, newest first, for the office' => [
+        'SELECT * FROM service_orders ORDER BY created_at DESC, id DESC LIMIT 20', [], 'service_orders_created_index',
     ],
     'my orders' => [
         'SELECT * FROM service_orders WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'service_orders_person_index',
     ],
     // PostgreSQL 18 can also skip-scan the partner queue index on status.
     'admin order tracking' => [
-        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index'],
+        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index', 'service_orders_waiting_index', 'service_orders_pay_by_index'],
     ],
     'my claims' => [
         'SELECT * FROM insurance_claims WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'insurance_claims_person_index',
