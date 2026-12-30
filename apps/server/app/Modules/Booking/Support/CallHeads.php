@@ -14,6 +14,7 @@ use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the office's pages about calls say of the booking behind a consult (plan-WP-16, routes): number, doctor and time, as plain
@@ -29,7 +30,8 @@ final class CallHeads
     public function __construct(private readonly BookedWith $with) {}
 
     /**
-     * The booked consults of one Dhaka day, the soonest first, by cursor.
+     * The consults of one Dhaka day, the soonest first, by cursor. "A doctor now" has no slot: it stands where its doctor came, and until
+     * then where the patient came into the line.
      *
      * @param  string  $today  YYYY-MM-DD, when the request names no day
      * @return Paginated<CallHead>
@@ -38,13 +40,12 @@ final class CallHeads
      */
     public function ofDay(Request $request, string $today): Paginated
     {
-        $bookings = Booking::query()->whereNotNull('scheduled_start')
-            ->whereNotIn('status', array_map(static fn (BookingStatus $one): string => $one->value, self::NEVER_CALLED));
+        $bookings = self::withMoment();
         if (! isset(((array) $request->query('filter'))['day'])) {
             self::onDay($bookings, $today);
         }
         $page = ListQuery::from($request)->filters(['day' => static fn (Builder $query, string $day) => self::onDay($query, self::day($day))])
-            ->defaultSort('scheduled_start')->cursor($bookings);
+            ->defaultSort('moment')->cursor($bookings);
 
         return new Paginated(array_values($this->heads($page->data)), $page->meta, $page->links);
     }
@@ -55,7 +56,8 @@ final class CallHeads
      */
     public function ofMany(array $bookingIds): array
     {
-        return $bookingIds === [] ? [] : $this->heads(array_values(Booking::query()->whereIn('id', $bookingIds)->get()->all()));
+        return $bookingIds === [] ? [] : $this->heads(array_values(Booking::query()->whereIn('id', $bookingIds)->select(['id', 'number', 'doctor_id'])
+            ->selectRaw('coalesce(scheduled_start, (SELECT q.assigned_at FROM queue_entries q WHERE q.booking_id = bookings.id)) AS scheduled_start')->get()->all()));
     }
 
     /**
@@ -77,6 +79,23 @@ final class CallHeads
         return $heads;
     }
 
+    /**
+     * Both kinds as one table: `scheduled_start` is when the consult begins (of "a doctor now" the yes of its doctor, null without one),
+     * `moment` is where it stands in a list and never null. Two halves and not one coalesce over a join, so each half uses its index.
+     *
+     * @return Builder<Booking>
+     */
+    private static function withMoment(): Builder
+    {
+        $never = array_map(static fn (BookingStatus $one): string => $one->value, self::NEVER_CALLED);
+        $booked = DB::table('bookings as b')->whereNotNull('b.scheduled_start')->whereNotIn('b.status', $never)
+            ->select(['b.id', 'b.number', 'b.doctor_id', 'b.scheduled_start', 'b.scheduled_start as moment']);
+        $now = DB::table('queue_entries as q')->join('bookings as b', 'b.id', '=', 'q.booking_id')->whereNull('b.scheduled_start')->whereNotIn('b.status', $never)
+            ->select(['b.id', 'b.number', 'b.doctor_id', 'q.assigned_at as scheduled_start'])->selectRaw('coalesce(q.assigned_at, q.entered_at) AS moment');
+
+        return Booking::query()->fromSub($booked->unionAll($now), 'bookings');
+    }
+
     private static function day(string $day): string
     {
         $parsed = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $day, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1]);
@@ -87,6 +106,6 @@ final class CallHeads
     /** @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $bookings */
     private static function onDay(Builder $bookings, string $day): void
     {
-        $bookings->where('scheduled_start', '>=', DhakaTime::dayStart($day))->where('scheduled_start', '<', DhakaTime::dayEnd($day));
+        $bookings->where('moment', '>=', DhakaTime::dayStart($day))->where('moment', '<', DhakaTime::dayEnd($day));
     }
 }

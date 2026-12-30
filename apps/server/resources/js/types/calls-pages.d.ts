@@ -299,7 +299,7 @@ export type CallMessages = {
     isOpen: boolean;
     /** Why: more stand after the last one: ask again with its id. Who: all. Basis: lists are paged. */
     hasMore: boolean;
-    /** Why: another doctor has the patient since then and sees what was sent before. Who: the patient and whoever acts for them, else null. Basis: D19, decision of 30 Dec. */
+    /** Why: another doctor has the patient since then and sees what was sent before. Who: all but the doctor; a guest only of a change since their own yes. Basis: D19, decision of 30 Dec. */
     takenOver: { name: string; at: string } | null;
 };
 
