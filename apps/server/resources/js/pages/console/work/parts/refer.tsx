@@ -89,21 +89,23 @@ export function ReferPart({
                 onOpenChange={setOpen}
                 title={t('work_page.refer.open')}
             >
-                {isOpen ? (
-                    <Form
-                        offer={offer}
-                        wish={wish}
-                        onWish={(next) =>
-                            setWish((now) => ({ ...now, ...next }))
-                        }
-                        onSent={() => {
-                            setOpen(false);
-                            setWish(EMPTY);
-                            setSent(true);
-                            onSent();
-                        }}
-                    />
-                ) : null}
+                <div className="px-4">
+                    {isOpen ? (
+                        <Form
+                            offer={offer}
+                            wish={wish}
+                            onWish={(next) =>
+                                setWish((now) => ({ ...now, ...next }))
+                            }
+                            onSent={() => {
+                                setOpen(false);
+                                setWish(EMPTY);
+                                setSent(true);
+                                onSent();
+                            }}
+                        />
+                    ) : null}
+                </div>
             </Sheet>
         </AdminCard>
     );

@@ -32,9 +32,11 @@ export function OpenedSheet({
             title={opened?.title ?? ''}
             className="md:w-[min(48rem,90vw)]"
         >
-            {opened === null ? null : (
-                <Paper key={opened.url} opened={opened} />
-            )}
+            <div className="px-4">
+                {opened === null ? null : (
+                    <Paper key={opened.url} opened={opened} />
+                )}
+            </div>
         </Sheet>
     );
 }
