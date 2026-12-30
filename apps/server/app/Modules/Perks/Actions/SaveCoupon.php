@@ -68,9 +68,11 @@ final readonly class SaveCoupon
         OfficeRights::change($by);
 
         return DB::transaction(function () use ($by, $couponId, $reason, $uses): bool {
-            $coupon = Coupon::query()->find($couponId) ?? throw new NotFoundHttpException;
+            // Held before they are read: the terms may change in this moment, and the same person may switch on another code.
+            $coupon = $this->locked($couponId);
             $uses ??= (int) $coupon->max_uses;
             $this->assertPossible($coupon, $uses);
+            $this->people->lockPayers([$by->id]);
             $cost = self::cost($coupon, $uses);
             if ($this->needsSecond($by, $coupon, $cost)) {
                 $this->people->ask(PerkTerms::COUPON, $coupon->id, $cost, $by, $reason, payload: ['max_uses' => $uses]);

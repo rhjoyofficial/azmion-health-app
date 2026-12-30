@@ -223,7 +223,7 @@ return [
         // Our own people and what they did. Whom of us a complaint is about stays with the complaint, for its years.
         'complaints.about_user_id', 'complaints.assigned_to', 'complaints.urgent_seen_by', 'consent_documents.published_by',
         'contact_messages.assigned_to', 'contact_messages.done_by', 'contact_messages.urgent_seen_by',
-        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by',
+        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by', 'coupons.switched_on_by',
         'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
         'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
         // An offer goes with its doctor, whoever made it (plan-WP-11 decision 58).

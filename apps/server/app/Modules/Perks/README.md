@@ -36,7 +36,7 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-14.md`. Payments decides wh
 
 - `Support/PerkDiscounts`: quote, put aside, take, let go, give back. Order: step or shop tier, code, tokens. `Support/Steps` finds the one step, `Support/CouponDesk` the code, `Support/TokenPurse` the tokens (`token_holds`; the only class here that writes the token book).
 - Tokens are put aside while the patient is at the bank, and spent when the basket is paid. What comes back is one row in `perk_returns` for each cause, with the taka of each discount.
-- `Support/CodeTries`: ten wrong codes in ten minutes stop the codes of that login, never the payment. A wrong, an ended and a switched-off code get the same answer.
+- `Support/CodeTries`: ten wrong codes in ten minutes stop the codes of that login, never the payment. A try is counted before anybody looks and given back when the code is there, so many guesses at the same moment are all counted. A wrong, an ended and a switched-off code get the same answer.
 - `Support/OwnDoctor`: no code and no tokens at one's own consult.
 - `Actions/SaveCoupon`, `Actions/SaveStep`: the only ways to change what we give away. A step goes on, or gives more, only with a second person. A code needs one above `money.two_person_threshold_taka` in 30 days (`Support/AgreedTerms`; the database asks again).
 - `Support/ConsultCredits`: a finished consult writes one waiting row in `perk_credits`, however often its end is told. An error is reported and never stops the end of a call. WP-14b counts the rows after `payouts.earnings_hold_days`.

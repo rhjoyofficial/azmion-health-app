@@ -24,7 +24,9 @@ final readonly class CouponDesk
     /** Case and spaces do not count: people type a code from a paper. */
     public static function clean(?string $code): ?string
     {
-        $clean = strtoupper((string) preg_replace('/\s+/u', '', $code ?? ''));
+        $code ??= '';
+        // A text that is not UTF-8 stays as it is: it is a wrong code, not no code.
+        $clean = strtoupper(preg_replace('/\s+/u', '', $code) ?? $code);
 
         return $clean === '' ? null : $clean;
     }
@@ -46,12 +48,11 @@ final readonly class CouponDesk
         if (! $this->settings->bool('coupons.enabled')) {
             throw new PaymentProblem('coupons_paused', field: 'coupon');
         }
-        $this->tries->assertMayTry($basket->payerId);
-        $coupon = $this->find($code);
-        if ($coupon === null || ! $this->isOn($coupon)) {
-            $this->tries->wrong($basket->payerId);
-            throw new PaymentProblem('coupon_wrong', 422, 'coupon');
-        }
+        $coupon = $this->tries->look($basket->payerId, function () use ($code): ?Coupon {
+            $coupon = $this->find($code);
+
+            return $coupon !== null && $this->isOn($coupon) ? $coupon : null;
+        }) ?? throw new PaymentProblem('coupon_wrong', 422, 'coupon');
         $why = $this->whyNot($coupon, $basket);
         if ($why !== null) {
             throw new PaymentProblem($why, 422, 'coupon', $why === 'coupon_min_spend' ? ['min_taka' => $coupon->min_spend_taka] : []);

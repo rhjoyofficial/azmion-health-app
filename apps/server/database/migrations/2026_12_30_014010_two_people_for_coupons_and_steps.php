@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  *
  * - `coupon_cost`: a coupon that is on has a number of uses, a percent coupon also a largest sum. What the coupons that one person switched
  *   on within 30 days can cost together, above `money.two_person_threshold_taka`, needs a second person first. Coupons that somebody
- *   agreed to do not count again.
+ *   agreed to, at what they cost now, do not count again.
  * - `step_terms`: a loyalty step or a shop tier goes on, or gives more while it is on, only in the transaction in which a second person agreed
  *   to exactly these terms.
  * - Four settings that make tokens out of nothing go on the list of settings that need a second person.
@@ -69,12 +69,14 @@ return new class extends Migration
             SELECT p_uses::numeric * CASE WHEN p_kind = 'fixed' THEN least(p_taka, coalesce(p_most, p_taka)) ELSE p_most END
         $$;
 
-        -- What the coupons that this person switched on alone in 30 days can cost, one of them left out.
+        -- What the coupons that this person switched on alone in 30 days can cost, one of them left out. A yes counts for the cost of today only:
+        -- a coupon that was raised after a yes to a smaller sum stands in it with all of its cost.
         CREATE FUNCTION perks_coupons_alone(p_user uuid, p_but uuid) RETURNS numeric
         LANGUAGE sql STABLE AS $$
             SELECT coalesce(sum(perks_coupon_cost(c.kind, c.value_taka, c.max_discount_taka, c.max_uses)), 0) FROM coupons c
              WHERE c.switched_on_by = p_user AND c.switched_on_at > now() - interval '30 days' AND c.id <> p_but
-               AND NOT EXISTS (SELECT 1 FROM money_approvals a WHERE a.kind = 'coupon_cost' AND a.subject_id = c.id AND a.status = 'approved')
+               AND NOT EXISTS (SELECT 1 FROM money_approvals a WHERE a.kind = 'coupon_cost' AND a.subject_id = c.id AND a.status = 'approved'
+                   AND a.amount_taka >= perks_coupon_cost(c.kind, c.value_taka, c.max_discount_taka, c.max_uses))
         $$;
 
         CREATE FUNCTION coupons_cost_guard() RETURNS trigger
