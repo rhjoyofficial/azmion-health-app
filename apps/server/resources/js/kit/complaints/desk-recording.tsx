@@ -53,8 +53,8 @@ export function CaseRecording({
                     onSubmit={(event) => {
                         event.preventDefault();
                         const words = reason.trim();
-                        setIsShort([...words].length < FEWEST);
-                        setGiven([...words].length < FEWEST ? null : words);
+                        setIsShort(words.length < FEWEST);
+                        setGiven(words.length < FEWEST ? null : words);
                     }}
                 >
                     <FormField
