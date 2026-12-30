@@ -21,7 +21,7 @@ final readonly class CheckAddress
     public function forNewPapers(): string
     {
         // Asked past every cache: this paper is never made again.
-        $set = $this->settings->fresh(self::KEY);
+        $set = $this->settings->fresh('rx.check_address');
 
         return is_string($set) && $set !== '' ? $set : self::website();
     }
