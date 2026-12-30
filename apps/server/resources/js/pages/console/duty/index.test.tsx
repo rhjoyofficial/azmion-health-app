@@ -221,6 +221,26 @@ describe('the patient after the yes', () => {
         expect(post.mock.lastCall?.[0]).toBe(patient.finishUrl);
     });
 
+    it('leads into the call as a page of its own: only its own answer allows the camera', () => {
+        show({
+            patient: {
+                ...patient,
+                callUrl: '/console/consults/c1/call',
+                finishUrl: null,
+            },
+        });
+        const link = screen.getByRole('link', {
+            name: w('en', 'duty_desk.patient.call'),
+        });
+
+        expect(link).toHaveAttribute('href', '/console/consults/c1/call');
+        // The browser goes there itself; a visit of ours would have stopped it.
+        expect(fireEvent.click(link)).toBe(true);
+        expect(
+            screen.queryByText(w('en', 'duty_desk.patient.no_call')),
+        ).toBeNull();
+    });
+
     it('has no practice button elsewhere, and says so when no sign was ticked', () => {
         show({
             patient: { ...patient, finishUrl: null, signs: [], name: null },

@@ -2,7 +2,7 @@
 // before the button what comes back.
 import { router } from '@inertiajs/react';
 import type { VisitOptions } from '@inertiajs/core';
-import { act, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -133,6 +133,15 @@ describe('waiting for a doctor', () => {
         expect(
             screen.getByRole('link', { name: t('wait.call') }),
         ).toHaveAttribute('href', '/app/calls/c1');
+    });
+
+    it('opens the call as a page of its own: only its own answer allows the camera', () => {
+        show({ state: 'assigned', callUrl: '/app/calls/c1' });
+
+        // The browser goes there itself; a visit of ours would have stopped it.
+        expect(
+            fireEvent.click(screen.getByRole('link', { name: t('wait.call') })),
+        ).toBe(true);
     });
 
     it('stops asking when it is over, and leads to the consult', async () => {

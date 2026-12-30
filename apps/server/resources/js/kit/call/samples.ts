@@ -8,6 +8,7 @@ export const waitingState: CallState = {
     status: 'waiting',
     isOver: false,
     room: null,
+    doctorId: 'd1',
     waitsFor: 'doctor',
     people: [],
     me: null,

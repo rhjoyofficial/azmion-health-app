@@ -1,5 +1,6 @@
 // The page of a call for the patient's side (plan-WP-16, group B): what it says before, in between and after, and that a press on
 // "Join" is the only way in. The room itself is tested in kit/call/room-store.test.ts, and with two browsers in tests/site.
+import { router } from '@inertiajs/react';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -222,5 +223,33 @@ describe('asking somebody into the call', () => {
 
         show({ status: 'ended', isOver: true, waitsFor: null }, mayInvite);
         expect(screen.queryByRole('region', { name: title })).toBeNull();
+    });
+});
+
+describe('another doctor takes the patient of "a doctor now"', () => {
+    // oxlint-disable-next-line typescript/unbound-method
+    const reload = vi.mocked(router.reload);
+
+    it('asks for the name of the new doctor and for nothing else', async () => {
+        show();
+        // The live line stands as soon as the parts beside the call have asked.
+        await waitFor(() =>
+            expect(asked(patientPage.urls.messages)).toHaveLength(1),
+        );
+        expect(reload).not.toHaveBeenCalled();
+
+        requestJson.mockImplementation(async (url: string) =>
+            url.endsWith('/state')
+                ? {
+                      ok: true,
+                      status: 200,
+                      data: { ...waitingState, doctorId: 'd2' },
+                  }
+                : (besideAnswer(url) ?? { ok: true, status: 204, data: null }),
+        );
+        act(() => live.say('state'));
+
+        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+        expect(reload.mock.lastCall?.[0]).toMatchObject({ only: ['doctor'] });
     });
 });

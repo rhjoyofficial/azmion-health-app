@@ -6,12 +6,11 @@ use App\Core\Auth\Contracts\PermissionLookup;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
+use App\Modules\Booking\Actions\NoShow\CheckNoShows;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Enums\BookingStatus;
-use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\CancelBy;
-use App\Modules\Calls\Actions\MoveConsult;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
 use App\Modules\Calls\Actions\Room\AskToken;
 use App\Modules\Calls\Actions\Room\CallAgain;
@@ -28,9 +27,10 @@ use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\MayEnter;
-use App\Modules\Doctors\Support\SlotDesk;
 use App\Modules\Payments\Contracts\RefundDoor;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
@@ -44,6 +44,7 @@ use Tests\Support\RacePair;
 
 beforeEach(function (): void {
     $this->pair = new RacePair;
+    $this->pair->committed(fn () => (new NotificationTemplateSeeder)->run());
     $this->scene = CallScene::inARace($this->pair);
     $this->state = fn (): array => $this->pair->on(fn (): array => $this->scene->state());
 });
@@ -363,23 +364,14 @@ function call16_race_doctor_missing(CallScene $scene): void
     expect(app(CallPresence::class)->of($scene->bookingId))->toBe(Presence::DoctorMissing);
 }
 
-/**
- * The end of a booked time nobody came to (plan-WP-12, CheckNoShows::end): slot, booking, who was there, then the end. It is written here
- * by hand until both stand in one tree.
- */
+/** The no-show rule of WP-12 looks, as its job does it every minute, and whatever fails in it fails here. */
 function call16_race_no_show(CallScene $scene): bool
 {
-    return DB::transaction(function () use ($scene): bool {
-        app(SlotDesk::class)->lock((string) $scene->bookingRow()->slot_id);
-        $booking = Booking::query()->whereKey($scene->bookingId)->lockForUpdate()->firstOrFail();
-        if ($booking->status !== BookingStatus::Confirmed->value || app(CallPresence::class)->of($booking->id) !== Presence::DoctorMissing) {
-            return false;
-        }
-        $booking->transitionTo(BookingStatus::NoShowDoctor, 'doctor_no_show');
-        app(MoveConsult::class)->handle($booking->id, 'cancelled');
+    Exceptions::fake()->throwOnReport();
+    app()->forgetScopedInstances();
+    app(CheckNoShows::class)->handle();
 
-        return true;
-    });
+    return $scene->bookingRow()->status === BookingStatus::NoShowDoctor->value;
 }
 
 it('C13: the doctor is seen in the second in which the no-show is decided, and only one of the two stands', function (string $level, bool $seenFirst): void {

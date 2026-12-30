@@ -32,6 +32,11 @@ for (const lang of ['bn', 'en']) {
         ...JSON.parse(
             await readFile(`lang/json/booking_office/${lang}.json`, 'utf8'),
         ),
+        ...JSON.parse(await readFile(`lang/json/queue/${lang}.json`, 'utf8')),
+        ...JSON.parse(
+            await readFile(`lang/json/duty_desk/${lang}.json`, 'utf8'),
+        ),
+        ...JSON.parse(await readFile(`lang/json/roster/${lang}.json`, 'utf8')),
     };
 }
 
@@ -329,13 +334,46 @@ const doctor = await person('doctor', { width: 1280, height: 900 });
 const both = [patient, doctor];
 let code = 1;
 try {
+    // 0. "A doctor now": the patient waits, the duty doctor switches on and says yes.
+    if (scene.isLine) {
+        for (const one of both) {
+            await one.page.goto(scene[one.who].page);
+            await one.readLang();
+        }
+        await patient.page
+            .getByText(patient.word('queue.wait.waiting_title'))
+            .first()
+            .waitFor();
+        await patient.shot('0-waiting');
+        await doctor.page
+            .getByRole('radio', { name: doctor.word('roster.duty.available') })
+            .click();
+        await doctor
+            .button('duty_desk.offer.accept')
+            .click({ timeout: 90_000 });
+        await doctor.page
+            .getByRole('link', { name: doctor.word('duty_desk.patient.call') })
+            .waitFor();
+        await patient.page
+            .getByRole('link', { name: patient.word('queue.wait.call') })
+            .waitFor();
+        say(
+            '0. The patient waited in the line, the duty doctor switched on and said yes, and both pages led to the call.',
+        );
+    }
+
     // 1. From the booking to the call, with a press on the button.
     for (const [one, key] of [
-        [patient, 'booking_mine.show.call'],
-        [doctor, 'booking_office.own.call'],
+        [patient, scene.isLine ? 'queue.wait.call' : 'booking_mine.show.call'],
+        [
+            doctor,
+            scene.isLine ? 'duty_desk.patient.call' : 'booking_office.own.call',
+        ],
     ]) {
-        await one.page.goto(scene[one.who].page);
-        await one.readLang();
+        if (!scene.isLine) {
+            await one.page.goto(scene[one.who].page);
+            await one.readLang();
+        }
         const [answer] = await Promise.all([
             one.page.waitForResponse(
                 (response) =>
@@ -443,198 +481,209 @@ try {
         await one.shot('4-talking');
     }
 
-    // 5. The patient's page is loaded again in the middle: back in the same call.
-    await patient.page.reload();
-    await patient.button('call.devices.check').click();
-    const joined = Date.now();
-    await patient.button('call.join').click();
-    await patient.button('call.control.leave').waitFor();
-    const back = await until(
-        'the patient hears again',
-        async () => (await patient.heard()).sound > 0,
-    );
-    await until('the doctor hears the patient again', async () => {
-        const first = (await doctor.heard()).sound;
-        await new Promise((done) => setTimeout(done, 1_000));
-
-        return (await doctor.heard()).sound - first > 30;
-    });
-    say(
-        `5. After loading the page again the patient is back in the call and hears after ${back} ms.`,
-    );
-    console.log(`   patient, from "Join": ${await patient.since(joined)}`);
-
-    // 5b. Beside the call: a line each way, and a photo of a paper that the doctor opens while the two go on talking.
-    // The live line is off in this journey, so all of it comes by the question every ten seconds.
-    const beside = (one, what) =>
-        one.page.getByRole('region', { name: one.word(`call.${what}.title`) });
-    for (const [from, to, text] of [
-        [patient, doctor, 'The pain is on the left side.'],
-        [doctor, patient, 'Please show me the paper of the last visit.'],
-    ]) {
-        await beside(from, 'chat').getByRole('textbox').fill(text);
-        await beside(from, 'chat')
-            .getByRole('button', { name: from.word('call.chat.send') })
-            .click();
-        const ms = await until(`${to.who} reads the line`, () =>
-            beside(to, 'chat').getByText(text).isVisible(),
-        );
-        assert.ok(ms < 12_000, `${to.who} read the line after ${ms} ms`);
-    }
-    await beside(patient, 'papers')
-        .locator('input[type=file]')
-        .setInputFiles({
-            name: 'paper.png',
-            mimeType: 'image/png',
-            buffer: await doctor.page.screenshot(),
-        });
-    await beside(doctor, 'papers')
-        .getByRole('button', { name: doctor.word('call.papers.open') })
-        .first()
-        .click();
-    await until('the doctor sees the paper', () =>
-        doctor.page
-            .getByRole('dialog')
-            .locator('img')
-            .evaluate((img) => img.complete && img.naturalWidth > 0),
-    );
-    await doctor.shot('5b-paper');
-    await doctor.page
-        .getByRole('dialog')
-        .getByRole('button', { name: doctor.word('call.papers.close') })
-        .first()
-        .click();
-    assert.ok(await hearsNow(doctor), 'the doctor hears on beside the paper');
-    await patient.shot('5b-beside');
-    say(
-        '5b. Beside the call, without the live line, a message went each way, and the doctor opened the paper of the patient while the sound went on.',
-    );
-
-    // 6. The patient's line carries only 200 kbps down: the sound stays whole from the fifth second on, for a minute.
-    const line = await narrowLine(200_000);
-    await patient.page.evaluate((port) => {
-        window.narrowPort = port;
-    }, line.port);
-    await patient.button('call.control.leave').click();
-    await patient.button('call.devices.check').click();
-    await patient.button('call.join').click();
-    await until(
-        'the patient hears through the narrow line',
-        async () => (await patient.heard()).sound > 0,
-    );
-    await new Promise((done) => setTimeout(done, 5_000));
-    const [heardBefore, sentBefore] = await Promise.all([
-        patient.heard(),
-        doctor.heard(),
-    ]);
-    await new Promise((done) => setTimeout(done, 60_000));
-    const [heardAfter, sentAfter] = await Promise.all([
-        patient.heard(),
-        doctor.heard(),
-    ]);
-    await patient.shot('6-weak');
-    const arrived =
-        (heardAfter.sound - heardBefore.sound) /
-        (sentAfter.soundSent - sentBefore.soundSent);
-    const kbps = Math.round(
-        ((heardAfter.bytes - heardBefore.bytes) * 8) / 60_000,
-    );
-    say(
-        `6. With 200 kbps down for a minute ${(arrived * 100).toFixed(1)} of 100 pieces of sound arrived, ${heardAfter.picture - heardBefore.picture} pictures, ${kbps} kbps in all.`,
-    );
-    assert.ok(kbps < 230, `the line was never narrow: ${kbps} kbps`);
-    assert.ok(arrived >= 0.95, 'the sound did not win');
-    await patient.page.evaluate(() => {
-        window.narrowPort = null;
-    });
-    await line.close();
-
-    // 7. From the press on "Join" to the first sound, ten times; the slowest counts.
-    const times = [];
-    for (let time = 0; time < 10; time += 1) {
-        await patient.button('call.control.leave').click();
+    // 5 to 8 are the same for both ways into a call; one of them walks them.
+    if (!scene.isLine) {
+        // 5. The patient's page is loaded again in the middle: back in the same call.
+        await patient.page.reload();
         await patient.button('call.devices.check').click();
-        await patient.page
-            .getByText(patient.word('call.devices.both_work'))
-            .waitFor();
-        assert.equal(
-            (await patient.heard()).sound,
-            0,
-            'the old line is still open',
-        );
-        const pressed = Date.now();
+        const joined = Date.now();
         await patient.button('call.join').click();
-        await until(
-            'the first sound',
+        await patient.button('call.control.leave').waitFor();
+        const back = await until(
+            'the patient hears again',
             async () => (await patient.heard()).sound > 0,
         );
-        times.push(Date.now() - pressed);
+        await until('the doctor hears the patient again', async () => {
+            const first = (await doctor.heard()).sound;
+            await new Promise((done) => setTimeout(done, 1_000));
 
-        if (times.at(-1) > JOIN_LIMIT_MS) {
-            say(`   slow, ${times.at(-1)} ms: ${await patient.since(pressed)}`);
+            return (await doctor.heard()).sound - first > 30;
+        });
+        say(
+            `5. After loading the page again the patient is back in the call and hears after ${back} ms.`,
+        );
+        console.log(`   patient, from "Join": ${await patient.since(joined)}`);
+
+        // 5b. Beside the call: a line each way, and a photo of a paper that the doctor opens while the two go on talking.
+        // The live line is off in this journey, so all of it comes by the question every ten seconds.
+        const beside = (one, what) =>
+            one.page.getByRole('region', {
+                name: one.word(`call.${what}.title`),
+            });
+        for (const [from, to, text] of [
+            [patient, doctor, 'The pain is on the left side.'],
+            [doctor, patient, 'Please show me the paper of the last visit.'],
+        ]) {
+            await beside(from, 'chat').getByRole('textbox').fill(text);
+            await beside(from, 'chat')
+                .getByRole('button', { name: from.word('call.chat.send') })
+                .click();
+            const ms = await until(`${to.who} reads the line`, () =>
+                beside(to, 'chat').getByText(text).isVisible(),
+            );
+            assert.ok(ms < 12_000, `${to.who} read the line after ${ms} ms`);
         }
-    }
-    await until('the doctor hears the one who came back', () =>
-        hearsNow(doctor),
-    );
-    say(
-        `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms. The doctor hears the patient too.`,
-    );
-    assert.ok(
-        Math.max(...times) < JOIN_LIMIT_MS,
-        `the slowest heard after ${Math.max(...times)} ms`,
-    );
-
-    // Ten times in a minute is nearly all that the limiter call_token gives one person (12), and it is right so: a new minute.
-    await patient.page.waitForTimeout(61_000);
-
-    // 8. The same person on a second device: it says so and stays out, and may take the call over.
-    const second = await person(
-        'patient',
-        { width: 768, height: 1024 },
-        'second',
-    );
-    await second.page.goto(scene.patient.call);
-    await second.readLang();
-    await second.button('call.devices.check').click();
-    // The server counts the first device as "in" from its own look on, a moment after the first sound: only then has it something to say.
-    await until('the server has seen the first device', async () => {
-        const answer = await patient.page.request.get(
-            `${scene.patient.call}/state`,
-            { headers: { Accept: 'application/json' } },
+        await beside(patient, 'papers')
+            .locator('input[type=file]')
+            .setInputFiles({
+                name: 'paper.png',
+                mimeType: 'image/png',
+                buffer: await doctor.page.screenshot(),
+            });
+        await beside(doctor, 'papers')
+            .getByRole('button', { name: doctor.word('call.papers.open') })
+            .first()
+            .click();
+        await until('the doctor sees the paper', () =>
+            doctor.page
+                .getByRole('dialog')
+                .locator('img')
+                .evaluate((img) => img.complete && img.naturalWidth > 0),
+        );
+        await doctor.shot('5b-paper');
+        await doctor.page
+            .getByRole('dialog')
+            .getByRole('button', { name: doctor.word('call.papers.close') })
+            .first()
+            .click();
+        assert.ok(
+            await hearsNow(doctor),
+            'the doctor hears on beside the paper',
+        );
+        await patient.shot('5b-beside');
+        say(
+            '5b. Beside the call, without the live line, a message went each way, and the doctor opened the paper of the patient while the sound went on.',
         );
 
-        return answer.ok() && (await answer.json()).me?.isIn === true;
-    });
-    await second.button('call.join').click();
-    await second.page
-        .getByText(second.word('call.problem.other_device'))
-        .waitFor();
-    assert.equal((await second.heard()).sound, 0);
-    await second.shot('8-stays-out');
-    await second.button('call.problem.here').click();
-    await until(
-        'the second device hears',
-        async () => (await second.heard()).sound > 0,
-    );
-    await until(
-        'the first device is out',
-        async () => !(await patient.button('call.control.leave').isVisible()),
-    );
-    await patient.shot('8-taken-over');
-    await second.context.close();
-    // It still stands on "you are in this call on another device", with one button to bring the call back.
-    await patient.button('call.problem.here').click();
-    await until(
-        'the first device is back',
-        async () => (await patient.heard()).sound > 0,
-    );
-    await until('the doctor hears the first device again', () =>
-        hearsNow(doctor),
-    );
-    say(
-        '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
-    );
+        // 6. The patient's line carries only 200 kbps down: the sound stays whole from the fifth second on, for a minute.
+        const line = await narrowLine(200_000);
+        await patient.page.evaluate((port) => {
+            window.narrowPort = port;
+        }, line.port);
+        await patient.button('call.control.leave').click();
+        await patient.button('call.devices.check').click();
+        await patient.button('call.join').click();
+        await until(
+            'the patient hears through the narrow line',
+            async () => (await patient.heard()).sound > 0,
+        );
+        await new Promise((done) => setTimeout(done, 5_000));
+        const [heardBefore, sentBefore] = await Promise.all([
+            patient.heard(),
+            doctor.heard(),
+        ]);
+        await new Promise((done) => setTimeout(done, 60_000));
+        const [heardAfter, sentAfter] = await Promise.all([
+            patient.heard(),
+            doctor.heard(),
+        ]);
+        await patient.shot('6-weak');
+        const arrived =
+            (heardAfter.sound - heardBefore.sound) /
+            (sentAfter.soundSent - sentBefore.soundSent);
+        const kbps = Math.round(
+            ((heardAfter.bytes - heardBefore.bytes) * 8) / 60_000,
+        );
+        say(
+            `6. With 200 kbps down for a minute ${(arrived * 100).toFixed(1)} of 100 pieces of sound arrived, ${heardAfter.picture - heardBefore.picture} pictures, ${kbps} kbps in all.`,
+        );
+        assert.ok(kbps < 230, `the line was never narrow: ${kbps} kbps`);
+        assert.ok(arrived >= 0.95, 'the sound did not win');
+        await patient.page.evaluate(() => {
+            window.narrowPort = null;
+        });
+        await line.close();
+
+        // 7. From the press on "Join" to the first sound, ten times; the slowest counts.
+        const times = [];
+        for (let time = 0; time < 10; time += 1) {
+            await patient.button('call.control.leave').click();
+            await patient.button('call.devices.check').click();
+            await patient.page
+                .getByText(patient.word('call.devices.both_work'))
+                .waitFor();
+            assert.equal(
+                (await patient.heard()).sound,
+                0,
+                'the old line is still open',
+            );
+            const pressed = Date.now();
+            await patient.button('call.join').click();
+            await until(
+                'the first sound',
+                async () => (await patient.heard()).sound > 0,
+            );
+            times.push(Date.now() - pressed);
+
+            if (times.at(-1) > JOIN_LIMIT_MS) {
+                say(
+                    `   slow, ${times.at(-1)} ms: ${await patient.since(pressed)}`,
+                );
+            }
+        }
+        await until('the doctor hears the one who came back', () =>
+            hearsNow(doctor),
+        );
+        say(
+            `7. From "Join" to the first sound, ten times: ${times.join(', ')} ms. The doctor hears the patient too.`,
+        );
+        assert.ok(
+            Math.max(...times) < JOIN_LIMIT_MS,
+            `the slowest heard after ${Math.max(...times)} ms`,
+        );
+
+        // Ten times in a minute is nearly all that the limiter call_token gives one person (12), and it is right so: a new minute.
+        await patient.page.waitForTimeout(61_000);
+
+        // 8. The same person on a second device: it says so and stays out, and may take the call over.
+        const second = await person(
+            'patient',
+            { width: 768, height: 1024 },
+            'second',
+        );
+        await second.page.goto(scene.patient.call);
+        await second.readLang();
+        await second.button('call.devices.check').click();
+        // The server counts the first device as "in" from its own look on, a moment after the first sound: only then has it something to say.
+        await until('the server has seen the first device', async () => {
+            const answer = await patient.page.request.get(
+                `${scene.patient.call}/state`,
+                { headers: { Accept: 'application/json' } },
+            );
+
+            return answer.ok() && (await answer.json()).me?.isIn === true;
+        });
+        await second.button('call.join').click();
+        await second.page
+            .getByText(second.word('call.problem.other_device'))
+            .waitFor();
+        assert.equal((await second.heard()).sound, 0);
+        await second.shot('8-stays-out');
+        await second.button('call.problem.here').click();
+        await until(
+            'the second device hears',
+            async () => (await second.heard()).sound > 0,
+        );
+        await until(
+            'the first device is out',
+            async () =>
+                !(await patient.button('call.control.leave').isVisible()),
+        );
+        await patient.shot('8-taken-over');
+        await second.context.close();
+        // It still stands on "you are in this call on another device", with one button to bring the call back.
+        await patient.button('call.problem.here').click();
+        await until(
+            'the first device is back',
+            async () => (await patient.heard()).sound > 0,
+        );
+        await until('the doctor hears the first device again', () =>
+            hearsNow(doctor),
+        );
+        say(
+            '8. A second device said that the call runs elsewhere and stayed out, took it over when asked, and gave it back.',
+        );
+    }
 
     // Up to here not one fault. When a room is closed under it, the library itself writes that its two channels were cut.
     assert.deepEqual(
@@ -690,6 +739,29 @@ try {
     say(
         '9. The doctor ended the call: camera and microphone went off on both sides, the doctor answered, and it was over on both pages.',
     );
+
+    // 9b. From the line: the seat of the doctor is free for the next patient, and the waiting page says that it is over.
+    if (scene.isLine) {
+        await doctor.page
+            .getByRole('link', { name: doctor.word('call.back') })
+            .click();
+        await until('the doctor is there for the next patient', () =>
+            doctor.page
+                .getByRole('radio', {
+                    name: doctor.word('roster.duty.available'),
+                })
+                .isChecked(),
+        );
+        await patient.page.goto(scene.patient.page);
+        await patient.page
+            .getByText(patient.word('queue.wait.ended_title'))
+            .first()
+            .waitFor();
+        await Promise.all(both.map((one) => one.shot('9b-after')));
+        say(
+            '9b. The doctor was back at the desk and free for the next patient, and the waiting page said that it is over.',
+        );
+    }
 
     const slowest = Math.max(took.patient, took.doctor);
     assert.ok(
