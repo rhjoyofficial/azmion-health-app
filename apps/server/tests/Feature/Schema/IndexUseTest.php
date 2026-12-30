@@ -521,6 +521,17 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'video reports queue' => [
         "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',
     ],
+    'open reports of the videos on one page (AD-70)' => [
+        "SELECT id, video_id, reason, created_at FROM health_video_reports WHERE video_id = ANY(?::uuid[]) AND status = 'open'", ['{'.INDEX_USE_ID.'}'],
+        ['health_video_reports_video_id_index', 'health_video_reports_status_created_index', 'health_video_reports_one_open_unique'],
+    ],
+    'the films kept long enough after the publication (the night job)' => [
+        "SELECT id FROM health_videos WHERE status = 'published' AND source_removed_at IS NULL AND published_at < now() - interval '90 days' ORDER BY published_at LIMIT 200",
+        [], 'health_videos_source_due_index',
+    ],
+    'the views of one video, a day at a time' => [
+        "SELECT sum(value) FROM daily_metrics WHERE metric = 'video_plays' AND dimension = ?", [INDEX_USE_ID], 'daily_metrics_video_plays_index',
+    ],
 
     // plan-WP-11: doctors.
     'application queue, oldest first (AD-10)' => [

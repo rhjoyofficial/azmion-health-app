@@ -41,6 +41,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 page(
                     reportedVideo(),
                     reportedVideo({
+                        title: 'Sample video of the staff member',
                         href: '/admin/videos/own',
                         isOwn: true,
                         people: null,
@@ -99,7 +100,7 @@ it('keeps the video with one answer for all its reports, with the version of the
 it('takes the video off with a reason, and closes the reports of one that is off already', async () => {
     const { rerender } = renderKit(page(reportedVideo()));
     await press('video_reports.take_off');
-    const box = within(screen.getByRole('dialog'));
+    const box = within(screen.getByRole('alertdialog'));
     await userEvent.type(box.getByRole('textbox'), 'The advice is out of date');
     await userEvent.click(
         box.getByRole('button', { name: word('video_reports.take_off') }),

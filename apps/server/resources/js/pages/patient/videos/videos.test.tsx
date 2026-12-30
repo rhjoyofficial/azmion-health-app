@@ -34,6 +34,8 @@ beforeEach(() => {
     answers.mockImplementation(() =>
         json(200, { standard: '/s?1', lowData: '/l?1' }),
     );
+    vi.spyOn(window.screen, 'width', 'get').mockReturnValue(390);
+    vi.spyOn(window.screen, 'height', 'get').mockReturnValue(844);
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockReturnValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
 });
@@ -141,7 +143,9 @@ it('gives the subtitles to the player and leads to the doctor, and a company vid
         />,
     );
     expect(film().querySelector('track')).toBeNull();
-    expect(screen.queryByRole('link', { name: word('videos.book') })).toBeNull();
+    expect(
+        screen.queryByRole('link', { name: word('videos.book') }),
+    ).toBeNull();
     expect(
         screen.queryByRole('button', { name: word('videos.report') }),
     ).toBeNull();
@@ -190,7 +194,9 @@ describe('reporting a video', () => {
             name: word('videos.report_send'),
         });
         await userEvent.click(send);
-        expect(await box.findByText(word('videos.report_failed'))).toBeVisible();
+        expect(
+            await box.findByText(word('videos.report_failed')),
+        ).toBeVisible();
         await userEvent.click(send);
         await waitFor(() => expect(answers).toHaveBeenCalledTimes(2));
         const [first, second] = answers.mock.calls.map(
