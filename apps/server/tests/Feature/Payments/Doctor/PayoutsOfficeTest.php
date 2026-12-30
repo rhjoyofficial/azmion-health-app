@@ -210,6 +210,37 @@ describe('a doctor who has left', function (): void {
         expect(($this->left)()['rows'])->toBe([])->and(($this->requests)()['approved']['rows'])->toHaveCount(1);
     });
 
+    it('gets another account from one person with a reason, and the second person sees which one', function (): void {
+        $row = ($this->left)()['rows'][0];
+        expect($row)->toMatchArray(['isAccountAsked' => false, 'changeAccountUrl' => "/admin/money/left-doctors/{$this->doctor}/account"])->and(($this->left)($this->admin)['rows'][0]['changeAccountUrl'])->toBeNull();
+
+        $typed = ['method' => 'bank', 'holder' => 'Dr Test', 'provider' => 'Other Bank', 'branch' => 'Mirpur', 'number' => '9999 9888 88777', 'note' => 'The doctor came in and showed the NID card.'];
+        ($this->said)(($this->press)("left-doctors/{$this->doctor}/account", $typed), 'waits');
+        expect((string) json_encode(session()->all()))->not->toContain('88777')->not->toContain('Other Bank')
+            ->and(($this->left)()['rows'][0])->toMatchArray(['isAccountAsked' => true, 'changeAccountUrl' => null]);
+
+        Back::signIn($this->ben);
+        $waits = Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0];
+        expect($waits)->toMatchArray(['asks' => 'left_account', 'amountTaka' => null, 'whose' => $row['doctorName'], 'note' => $typed['note'],
+            'account' => ['method' => 'bank', 'holder' => 'Dr Test', 'provider' => 'Other Bank', 'branch' => 'Mirpur', 'last4' => '8777']]);
+        $id = MoneyApproval::query()->sole()->id;
+        ($this->press)("approvals/{$id}/approve", [], $this->ben)->assertSessionHasNoErrors();
+        expect(($this->left)()['rows'][0])->toMatchArray(['problem' => 'payout_account_new', 'isAccountAsked' => false])->and(($this->left)()['rows'][0]['account']['last4'])->toBe('8777');
+    });
+
+    it('refuses an account that is not whole, and a change without a reason', function (array $change, string $field): void {
+        $typed = [...['method' => 'bank', 'holder' => 'Dr Test', 'provider' => 'Other Bank', 'branch' => 'Mirpur', 'number' => '9999988888777', 'note' => PAY13C_NOTE], ...$change];
+        $answer = ($this->press)("left-doctors/{$this->doctor}/account", $typed);
+
+        expect(PeopleFixtures::errors($answer->assertRedirect()))->toHaveKey($field)->and(MoneyApproval::query()->exists())->toBeFalse()
+            ->and((string) json_encode(session()->all()))->not->toContain('9999988888777');
+    })->with([
+        'a number with letters' => [['number' => '12AB'], 'number'],
+        'no branch' => [['branch' => ''], 'branch'],
+        'a wallet nobody knows' => [['method' => 'mfs', 'provider' => 'rocket', 'branch' => null, 'number' => '01711000000'], 'provider'],
+        'no reason' => [['note' => 'short'], 'note'],
+    ]);
+
     it('says why it cannot be sent now', function (string $problem, Closure $happens): void {
         $happens($this->doctor);
 

@@ -174,6 +174,68 @@ it('asks for the last payout of a doctor who has left', async () => {
     expect(sent()).toEqual([gone.askUrl, { note: NOTE }]);
 });
 
+describe('another account for a doctor who has left', () => {
+    const type = (label: string, words: string) =>
+        userEvent.type(
+            dialog().getByRole('textbox', { name: new RegExp(`^${label}`) }),
+            words,
+        );
+    const word = (key: string) => w('en', `money_office.left_account.${key}`);
+
+    it('sends the bank account and how it was made sure', async () => {
+        renderKit(<Withdrawals {...withdrawals} />);
+        expect(
+            screen.queryByRole('button', {
+                name: say('left_account.change_of', goneToo.doctorName),
+            }),
+        ).toBeNull();
+        await press(say('left_account.change_of', gone.doctorName));
+        await type(word('holder'), 'Dr Anwara Begum');
+        await type(word('bank_name'), 'Other Bank');
+        await type(word('branch'), 'Mirpur');
+        await type(word('number'), '9999988888777');
+        await type(word('note'), NOTE);
+        await press(word('ask'), dialog());
+
+        expect(sent()).toEqual([
+            gone.changeAccountUrl,
+            {
+                method: 'bank',
+                holder: 'Dr Anwara Begum',
+                provider: 'Other Bank',
+                branch: 'Mirpur',
+                number: '9999988888777',
+                note: NOTE,
+            },
+        ]);
+    });
+
+    it('sends a bKash number without a branch', async () => {
+        renderKit(<Withdrawals {...withdrawals} />);
+        await press(say('left_account.change_of', gone.doctorName));
+        await userEvent.click(
+            dialog().getByRole('radio', { name: word('mfs') }),
+        );
+        await userEvent.click(
+            dialog().getByRole('radio', {
+                name: w('en', 'money_office.account.bkash'),
+            }),
+        );
+        await type(word('holder'), 'Dr Anwara Begum');
+        await type(word('mobile'), '01711000000');
+        await type(word('note'), NOTE);
+        await press(word('ask'), dialog());
+
+        expect(sent()?.[1]).toEqual({
+            method: 'mfs',
+            holder: 'Dr Anwara Begum',
+            provider: 'bkash',
+            number: '01711000000',
+            note: NOTE,
+        });
+    });
+});
+
 describe('a batch', () => {
     it('shows the whole number only when somebody asks for it, one at a time', async () => {
         vi.mocked(requestJson).mockResolvedValueOnce({

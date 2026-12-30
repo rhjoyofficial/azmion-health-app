@@ -16,6 +16,7 @@ use App\Modules\Payments\Models\SettlementRow;
 use App\Modules\Payments\Models\WithdrawalRequest;
 use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PatientDueFactory;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -283,4 +284,15 @@ describe('the indexes and the way back', function (): void {
         'a file with its sum' => [fn () => SettlementImport::factory()->create(['net_paisa' => 5]), '1 bank files with their sum'],
         'paisa' => [fn () => SettlementRow::factory()->create(['amount_taka' => null, 'amount_paisa' => 12_345]), '1 rows of a bank file with a refund or with paisa'],
     ]);
+});
+
+it('keeps the new account of a doctor who has left only while the question waits', function (): void {
+    $row = MoneyApproval::factory()->create(['kind' => 'left_account', 'amount_taka' => 0, 'account_enc' => 'one']);
+    expect(fn () => DB::transaction(fn () => MoneyApproval::factory()->create(['kind' => 'left_account', 'amount_taka' => 0])))->toThrow(QueryException::class, 'money_approvals_account_check')
+        ->and(fn () => DB::transaction(fn () => MoneyApproval::factory()->create(['kind' => 'last_payout', 'account_enc' => 'one'])))->toThrow(QueryException::class, 'money_approvals_account_check')
+        ->and(fn () => DB::transaction(fn () => $row->update(['account_enc' => 'another'])))->toThrow(QueryException::class, 'is set once')
+        ->and(fn () => DB::transaction(fn () => MoneyApproval::query()->whereKey($row->id)->update(['status' => 'expired'])))->toThrow(QueryException::class, 'money_approvals_account_check');
+
+    MoneyApproval::query()->whereKey($row->id)->update(['status' => 'expired', 'account_enc' => null]);
+    expect($row->refresh()->status)->toBe('expired');
 });

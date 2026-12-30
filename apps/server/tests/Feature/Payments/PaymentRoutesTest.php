@@ -67,6 +67,7 @@ const PAY_ADMIN_ROUTES = [
     'POST admin/money/left-shares/{earning}' => ['can:payments.refunds.issue', 'step_up', 'throttle:api'],
     'GET admin/money/withdrawals' => ['can_any:payments.withdrawals.decide,payments.payout_holds.lift', 'throttle:api'],
     'POST admin/money/withdrawals/{withdrawal}/decide' => ['can:payments.withdrawals.decide', 'step_up', 'throttle:api'],
+    'POST admin/money/left-doctors/{doctor}/account' => ['can:payments.withdrawals.decide', 'step_up', 'throttle:api'],
     'POST admin/money/last-payouts/{doctor}' => ['can:payments.withdrawals.decide', 'step_up', 'throttle:api'],
     'POST admin/money/payout-holds/{doctor}' => ['can:payments.payout_holds.lift', 'step_up', 'throttle:api'],
     'POST admin/money/payout-holds/{doctor}/lift' => ['can:payments.payout_holds.lift', 'step_up', 'throttle:api'],

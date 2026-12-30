@@ -80,8 +80,10 @@ export const gone: LeftDoctorRow = {
     account: agreed.account,
     problem: null,
     isAsked: false,
+    isAccountAsked: false,
     isOwnSide: false,
     askUrl: `${HOME}/last-payouts/d-7`,
+    changeAccountUrl: `${HOME}/left-doctors/d-7/account`,
 };
 
 export const goneToo: LeftDoctorRow = {
@@ -92,6 +94,8 @@ export const goneToo: LeftDoctorRow = {
     waitingTaka: 0,
     problem: 'last_payout_too_small',
     askUrl: null,
+    isAccountAsked: true,
+    changeAccountUrl: null,
 };
 
 export const withdrawals: WithdrawalsPage = {
