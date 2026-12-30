@@ -189,6 +189,11 @@ final class NotificationTemplateSeeder extends Seeder
         'vault.share.received' => ['আপনার সাথে রেকর্ড শেয়ার করা হয়েছে', 'একজন রোগী আপনার সাথে রেকর্ড শেয়ার করেছেন। দেখতে "আমার সাথে শেয়ার করা" খুলুন।', 'Records shared with you', 'A patient shared records with you. Open Shared with me to see them.'],
         // To everybody who answers for the person: no PIN was asked, so they must hear of it (CR-29).
         'vault.share.started' => ['কাগজ শেয়ার করা হয়েছে', 'স্বাস্থ্য রেকর্ড থেকে কাগজ শেয়ার করা হয়েছে। দেখতে বা বন্ধ করতে "আমার শেয়ার" খুলুন।', 'Papers were shared', 'Papers were shared from the health records. Open My shares to see or stop it.'],
+        // The alerts of 18b (decisions 31, 35 and 36). To a doctor on duty: nothing clinical, in any language.
+        'vault.critical_alert.raised' => ['একটি জরুরি সতর্কতা অপেক্ষায় আছে', 'একটি জরুরি সতর্কতা একজন ডাক্তারের অপেক্ষায় আছে। সতর্কতার তালিকা খুলুন।', 'A critical value alert is waiting', 'A critical value alert is waiting. Open the alert list.'],
+        // To the patient's side: no doctor has answered.
+        'vault.critical_alert.escalated' => ['এখনই এই বার্তাটি খুলুন', 'কোনো ডাক্তার এখনো উত্তর দেননি। এই বার্তাটি এখনই খুলুন। খারাপ লাগলে ৯৯৯ নম্বরে কল করুন অথবা এখনই হাসপাতালে যান।', 'Open this message now', 'No doctor has answered yet. Open this message now. If you feel unwell, call 999 or go to a hospital now.'],
+        'vault.critical_alert.doctor_acted' => ['একজন ডাক্তার আপনার বার্তা দেখেছেন', 'আপনি যা লিখেছিলেন, একজন ডাক্তার তা দেখেছেন। বিস্তারিত জানতে খুলুন।', 'A doctor has looked at it', 'A doctor has looked at what you entered. Open it to read more.'],
     ];
 
     /**
@@ -477,6 +482,8 @@ final class NotificationTemplateSeeder extends Seeder
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
+        // plan-WP-18 decision 36 (d): one part in either language, and no word about health.
+        'vault.critical_alert.escalated' => ['{{brand}}: আপনার অ্যাকাউন্টে জরুরি বার্তা আছে। সাইন ইন করুন।', '{{brand}}: an important message is waiting in your account. Please sign in.'],
     ];
 
     /**

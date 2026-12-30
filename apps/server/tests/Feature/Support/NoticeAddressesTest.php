@@ -50,6 +50,10 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['app', 'caregiver_link', '/app/caregivers'],
     ['app', 'vault_shares', '/app/people/'.NOTICE_THING.'/vault/shares'],
     ['console', 'vault_shares', '/console/shared-records/'.NOTICE_THING],
+    // plan-WP-18: no doctor has answered; and to the doctors on duty the alert.
+    ['app', 'critical_alert', '/app/people/'.NOTICE_PERSON.'/vault/alerts/'.NOTICE_THING],
+    ['console', 'critical_alert', '/console/critical-alerts/'.NOTICE_THING],
+    ['admin', 'critical_alert', null],
     ['admin', 'phone_move', '/admin/phone-moves/'.NOTICE_THING],
     ['console', 'doctor_document_type', '/console/credentials'],
     ['console', 'doctor_fee_offer', '/console/fee-offers'],

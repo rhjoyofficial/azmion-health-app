@@ -50,6 +50,7 @@ beforeEach(function (): void {
         $this->actingAs($this->author);
         $draft = $this->ruleSets->createDraft($kind, 'Sample list', 'First list for tests');
         RuleSetFixtures::entry($kind, $draft->id, ruleSetServiceEntry($kind));
+        RuleDataFixtures::restOfTheList($kind, $draft->id);
         $this->ruleSets->submit($draft);
         $this->actingAs($publisher ?? $this->author);
 

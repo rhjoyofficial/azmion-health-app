@@ -299,3 +299,90 @@ On the same afternoon, on a fuller PC, 120 of 820 page tests in 15 files went re
 No fault for any user. The rule of `ConsentGateRoutesTest` is that every signed-in route names the gate `consent-current` or stands on its open list with a reason. The three routes under `api/v1/doctor/shared-with-me` did neither, so the test was red in the whole run. They name the gate now (377ef540), and `VaultRoutesTest` says the same (0dbd3ef2).
 
 The message of 377ef540 says more than is true: it speaks of a doctor who is held back. `EnsureConsentCurrent` holds patient accounts only, so a doctor passes as before.
+
+## 18b: measured values and alerts (30 Dec 2026)
+
+Branch `wp/18b-values`, cut from `wp/17b-paper`. Built after decisions 25 to 38 and 48 of the plan. The table of runs stands at the end of this block.
+
+### Who sees a dangerous value
+
+| Who | What | What holds it |
+|---|---|---|
+| The person, and the managers of their family | the value everywhere, marked in words; the message once no doctor has answered in time, or one has | `VaultAccess::values()`, `ShowPatientAlert` |
+| A caregiver with the health record | the same, but nothing of a value or a report hidden from them; no hospitals near by, because they tell where the person lives | the same; `HiddenValueTest`, `EscalationTest` |
+| An adult with a family share | the value; no message and no banner | `ValuesPagesTest` |
+| A doctor with a share of the report | its numbers, without one hidden from them, and nothing that says so | `ListValues::ofPaperForDoctor()`, `HiddenValueTest` |
+| Every doctor on duty | the list: kind of value, time, state. No name, no number | `DutyAlertPagesTest` |
+| A doctor on duty who opens it | name, age, sex, the value, the latest one that joined it, the limits. Also when the person has hidden it (decision 32). No way to the report or the record. Each look is in the access log | `ShowDutyAlert` |
+| The one doctor who has the alert | one phone number after a press: the person's own, or a family manager's. Never a caregiver's. Each look is in both logs | `ShowAlertPhone`, `AlertOutcomeTest` |
+| The office, a doctor off duty, any other login | nothing | `DutyAlertPagesTest` |
+
+### What happens when nobody answers
+
+1. No doctor on duty: the alert is escalated in the same moment, and the page of the save shows 999, the helplines and the hospitals at once.
+2. Nobody takes it in `alerts.critical_ack_minutes`, or a doctor takes it and writes no outcome in `alerts.critical_outcome_minutes`: a command of the scheduler escalates it, every minute, without a queue or a worker in between.
+3. Escalated means: a message in the app and an SMS to the person's side and to the caregiver who typed the value (also one that only joined the alert). The words name no illness and no number.
+4. It stays before every doctor on duty, in this shift and in every later one, until one writes how it ended. "Not reached" does not end it.
+5. When the app could tell nobody, the doctors read "The app reached nobody: please call".
+6. When the escalation itself stands still, or an alert is open for a day, the health page of the system turns red (`AlertWatchTest`). Nobody's record can be erased while an alert is open.
+
+Not covered: nobody is called by a machine, and no person of the office is asked. If no doctor of a later shift opens the desk either, the red health page is the last guard.
+
+### The privacy readings
+
+A reader who had not written the code read it twice (`d0621a792`, `24f3d7f7f`). First: 2 medium and 5 low points. Second: clear. The repairs: 767c600c5 and 85549bde1, 8f98a87ea and ae7c283f3.
+
+### Where the build leaves the plan
+
+- The messages of an alert go by the queue `critical`, which has a worker of its own.
+- WP-11 has the roster, so the module asks it through a class (`DutyRoster`), not through a contract.
+- The form names a kind of value by its id, and so does the address of its history; the plan had the code there.
+- `GET /observation-types` tells the app which kinds there are; the route table did not have it.
+- The history of one kind is a list, not a table.
+
+### Decided while building, to be confirmed
+
+- A supervisor without a seat sees escalated alerts and those whose shift is over.
+- A doctor on duty who belongs to the person's own side may take the alert; the audit line says so (`is_own_side`).
+- The clock of a phone may run 5 minutes ahead; that is taken as now.
+- For the medical lead: every limit of the danger list and the 11 kinds of values are samples; whether a doctor from whom the value is hidden should leave the alert to another.
+
+### A fault of the work itself
+
+4d377b1a8 emptied the file of the Bangla refusals (`vault_errors/bn.json`): a script opened it for writing before it had read it. Found by the lead and by the tests of the word files, back in e623b97c1. The keys of all Bangla and English word files were compared afterwards: equal.
+
+### A hidden value on its own paper
+
+`ListValues::ofPaper()` asks who is looking since 745c09df0; before that a number hidden from a caregiver still stood on the page of its report. A doctor with a share goes by `ofPaperForDoctor()`, which leaves out what is hidden from exactly this doctor. The tests, all in `HiddenValueTest`:
+
+- "sends a hidden value to no caregiver it is hidden from, at any door, and still to the own side"
+- "sends it to an adult of the family from whom nothing is hidden, and not to the one it is hidden from"
+- "sends it to no doctor it is hidden from, and to another doctor with the same share"
+- "says to nobody that something is missing: the page is the one of a paper without that number"
+- "keeps a hidden dangerous value before the doctor on duty, who has to answer it, and takes the alert from a caregiver it is hidden from"
+
+### The runs
+
+| What | Result | Where and on which commit |
+|---|---|---|
+| Outcome of an alert, escalation, the words of every refusal | 48 passed | this PC, ebcd29f19 |
+| The races of an alert, two real connections, both orders, both levels | 18 passed | this PC, ebcd29f19 |
+| Values, alerts and roster without their code | 126 red, 8 green | this PC, 07557b995 |
+| The points of the first privacy reading without their code | 19 red (some by faults of the tests, repaired in 2d394f547), 60 green | this PC, 767c600c5 |
+| The low points without their code | 8 red, 119 green | this PC, 8f98a87ea |
+| The five cases of a hidden value on its paper, with the question taken out of `ofPaper()` and `ofPaperForDoctor()` | 5 red, each because the hidden potassium stays on the page of the paper; green with the question. A first red run (52802474041) had proved one of five only: the others failed on English names on a Bangla page | GitHub, run 52820808089, 50a5bce37 (a commit for this run only); green in run 52820696542, d04b6716b |
+| Page tests of the values and alerts, Pint, Larastan, lint, format, types | green | GitHub, run 52798609927, 762ad26d5 |
+| The neighbours: architecture, core, accounts, doctors, notices, health, foundation | 8126 passed, 10 red, all ten repaired | GitHub, run 52798587304, 762ad26d5 |
+| Rule sets, settings, admin, samples, schema | 6448 passed, 3 red (faults of the tests), repaired | GitHub, run 52803857294, e56d58c58 |
+| All PHP tests of the module, with prescriptions, support, schema, settings | 8218 passed, 4 skipped, 26 red: two real faults, see below; the rest faults of the tests. All repaired | GitHub, run 52798609927, 762ad26d5 |
+| The two real faults without their repair | red for the right reason: error 500 in the app; no escalation and no worker in maintenance mode | GitHub, run 52821350671, 8d5a74417 (a commit for this run only) |
+| After the repairs: vault, prescriptions, support, the page tests, Pint, Larastan, lint, format, types | 2324 passed, 4 skipped, 1 red: the test of the two logs expected one line too few, repaired in 303d0abcf; the checks without an error | GitHub, run 52821962957, eeae8f41e |
+| STILL GOING: architecture, core, notices, health, foundation, schema, samples, and the repaired test | page tests of the kit green, no PHP result yet | GitHub, run 52822384744, 303d0abcf |
+
+Not checked: a browser journey, a real phone, a real SMS, a native reader of the Bangla words, and the limits of the danger list, which are samples until the medical lead has signed them.
+
+### What the first whole run found
+
+- **The doctor app got an error 500 for every alert it opened.** A look into a record is written down with the role of the reader. On the console a middleware names the role, in the app nobody did. `AlertDesk::find()` names it now for both, by the seat of the doctor: `DUT` on duty, `SUP` for the supervisor. The test "writes into both logs as whom each doctor acted" covers show, take, take over, phone and outcome in the app.
+- **In maintenance mode nothing was escalated.** The command runs then too now, and the workers of the queue `critical` go on (`force` in `config/horizon.php`); without the second the SMS would have waited for the end of the maintenance. The whole queue goes on, so sign-in codes, rings and the ticks of the waiting line too.
+- Two alarms were false. "No worker for `critical` on a local machine": Horizon puts `defaults` under every environment, and the test had not. "Nobody on duty, and the alert was not escalated": the test typed potassium as measured at home; that is a value of a laboratory, so it was refused. With a blood pressure the alert is escalated in the same moment.

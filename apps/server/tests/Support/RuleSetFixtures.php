@@ -134,7 +134,7 @@ final class RuleSetFixtures
                 'ai_trigger_phrases_bn' => '{"শ্বাস নিতে কষ্ট"}', 'ai_trigger_phrases_en' => '{"hard to breathe"}',
             ],
             RuleSetKind::CriticalValues => [
-                'code' => 'K', 'unit' => 'mmol/L', 'low_critical' => '2.5000', 'high_critical' => '6.5000',
+                'code' => 'potassium', 'unit' => 'mmol/L', 'low_critical' => '2.5000', 'high_critical' => '6.5000',
                 'message_bn' => 'পটাশিয়াম বিপজ্জনক মাত্রায়। এখনই ডাক্তারের সাথে কথা বলুন।',
                 'message_en' => 'Potassium is at a dangerous level. Talk to a doctor now.',
             ],

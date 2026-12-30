@@ -93,7 +93,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
     'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
-    'ai.prompt_min_gap_seconds', 'alerts.critical_ack_minutes',
+    'ai.prompt_min_gap_seconds',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
@@ -130,7 +130,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-18 decision 48: new definitions, by CR.
-    'rate_limits.upload_pages', 'rate_limits.vault_files',
+    'rate_limits.upload_pages', 'rate_limits.vault_files', 'rate_limits.vault_values',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',

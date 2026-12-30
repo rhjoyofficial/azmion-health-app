@@ -17,15 +17,17 @@ use Tests\Support\FlowsFixtures;
  * plan-WP-09 decision 7: who sees and edits which setting. Every definition of the catalogue is walked for each of the
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
- * matrix: ML edits exactly its 33 clinical keys (20 settings.edit_clinical + 13 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 31; CE edits exactly coverage.outside_text; FIN reads the 62 money keys,
+ * matrix: ML edits exactly its 40 clinical keys (27 settings.edit_clinical + 13 settings.edit_medical_lead), two of
+ * them sensitive, so ML opens the history of 38; CE edits exactly coverage.outside_text; FIN reads the 62 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
  */
 
 const VISIBILITY_ML_KEYS = [
-    // settings.edit_clinical (20; plan-WP-17 decision 41 adds rx.signing_enabled; plan-WP-10 decision 36 adds site.health_note_text)
+    // settings.edit_clinical (27; plan-WP-18 decision 48 adds six alerts.* and vault.values_open; plan-WP-17 decision 41 adds rx.signing_enabled; plan-WP-10 decision 36 adds site.health_note_text)
+    'alerts.critical_outcome_minutes', 'alerts.critical_fold_minutes', 'alerts.false_alarm_cooling_minutes', 'alerts.adult_limits_min_age_years',
+    'alerts.value_max_age_days', 'alerts.wellness_values_alert', 'vault.values_open',
     'alerts.critical_ack_minutes', 'recordings.default_mode', 'rx.sign_session_max_hours', 'access.emergency_review_days',
     'doctors.approval_checklist', 'helper.general_info', 'helper.doctor_finder', 'helper.own_condition_to_duty_doctor',
     'doctor.brief', 'doctor.live_transcript', 'doctor.drafts', 'doctor.voice_note_summary', 'rx.amend_reason_min_chars',
@@ -121,8 +123,8 @@ function visibilityExpected(string $login, string $key): array
 it('holds the hand-written lists to the counts of decision 7 and to the catalogue file', function (): void {
     $catalogue = array_column(require database_path('data/settings-catalogue.php'), 'key');
 
-    expect(VISIBILITY_ML_KEYS)->toHaveCount(33)
-        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(33)
+    expect(VISIBILITY_ML_KEYS)->toHaveCount(40)
+        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(40)
         ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(63)
         ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(63)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
@@ -136,7 +138,7 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
             'accounts.own_account_wait_days')
         // plan-WP-18 decision 48: the six settings of the vault.
         ->and($catalogue)->toContain('vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items',
-            'vault.share_custom_max_hours', 'rate_limits.upload_pages', 'rate_limits.vault_files')
+            'vault.share_custom_max_hours', 'rate_limits.upload_pages', 'rate_limits.vault_files', 'rate_limits.vault_values')
         // Review of the uploads, finding 2: the two ceilings of a vault.
         ->and($catalogue)->toContain('vault.max_open_uploads', 'vault.max_stored_mb');
 });
@@ -170,7 +172,7 @@ it('answers every definition for every sample login exactly as the hand-written 
     $all = SettingDefinition::query()->count();
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 33, 'edit' => 33, 'history' => 31, 'listed' => 33],
+        'ML' => ['value' => 40, 'edit' => 40, 'history' => 38, 'listed' => 40],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
         'FIN' => ['value' => 63, 'edit' => 0, 'history' => 0, 'listed' => 63],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],

@@ -150,7 +150,7 @@ const SCHEMA_NUMERIC_NOT_MONEY = [
     'prescription_items.dose_morning', 'prescription_items.dose_noon', 'prescription_items.dose_night',
     'prescription_items.dose_amount', 'prescription_items.max_per_day',
     'observations.value_num', 'observations.ref_low', 'observations.ref_high',
-    'critical_value_rules.low_critical', 'critical_value_rules.high_critical',
+    'critical_value_rules.low_critical', 'critical_value_rules.high_critical', 'observation_types.plausible_min', 'observation_types.plausible_max',
     'hospitals.lat', 'hospitals.lng',
 ];
 

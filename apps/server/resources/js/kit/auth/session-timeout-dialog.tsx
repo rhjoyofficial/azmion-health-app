@@ -527,6 +527,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             permission: 'doctors.schedule.edit_own',
         },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
+        // WP-18b: the doctors on duty; the number of the waiting ones stands beside it.
+        {
+            key: 'critical-alerts',
+            labelKey: 'console_vault.alerts.title',
+            icon: BellRing,
+            href: '/console/critical-alerts',
+            permission: 'vault.critical_alerts.acknowledge',
+        },
         {
             key: 'shared-records',
             labelKey: 'console_vault.people.title',
@@ -665,6 +673,7 @@ export function AuthWorkArea({
         | 'schedule'
         | 'prescriptions'
         | 'reports'
+        | 'critical-alerts'
         | 'shared-records'
         | 'credentials'
         | 'profile'

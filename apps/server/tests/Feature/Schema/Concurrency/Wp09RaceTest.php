@@ -538,8 +538,8 @@ function wp09RulesSeed(PDO $pdo): array
         VALUES (?, 'Race Patient', '1990-01-01', 'male', 'bn', 50, ?, true) RETURNING id", [$user, $user]);
     $observations = [];
     foreach ([1, 2] as $n) {
-        $observations[] = (string) wp09RulesValue($pdo, "INSERT INTO observations (person_id, code, label, value_num, unit, source, observed_at, entered_by)
-            VALUES (?, 'potassium', 'Potassium', 7.1, 'mmol/L', 'doctor', now(), ?) RETURNING id", [$person, $user]);
+        $observations[] = (string) wp09RulesValue($pdo, "INSERT INTO observations (person_id, code, label, value_num, unit, source, observed_at, entered_by, danger_check)
+            VALUES (?, 'potassium', 'Potassium', 7.1, 'mmol/L', 'doctor', now(), ?, 'checked') RETURNING id", [$person, $user]);
     }
 
     $version = (int) wp09RulesValue($pdo, "SELECT coalesce(max(version_no), 0) FROM rule_sets WHERE kind = 'critical_values'");

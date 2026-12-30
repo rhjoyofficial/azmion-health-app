@@ -61,6 +61,12 @@ const SPEC_COLUMN_DEPARTURES = [
     // upload lost its files (decision 19).
     'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7'],
     'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19'],
+    // plan-WP-18, 18b: what the danger check answered and which alert a value joined; who took an alert first, who answered, whom it reached.
+    'observations' => ['deleted_at' => 'WP-18 26', 'danger_check' => 'WP-18 25', 'folded_into_alert_id' => 'WP-18 28'],
+    'critical_alerts' => [
+        'acknowledged_by' => 'WP-18 33', 'outcome_at' => 'WP-18 34', 'outcome_by' => 'WP-18 34', 'earlier_outcomes_enc' => 'WP-18 34',
+        'patient_sms_at' => 'WP-18 36', 'nobody_told_at' => 'WP-18 35',
+    ],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
         'pending_secret_enc' => 'WP-07 13', 'totp_last_step' => 'WP-07 13', 'confirmed_at' => 'WP-07 13',
