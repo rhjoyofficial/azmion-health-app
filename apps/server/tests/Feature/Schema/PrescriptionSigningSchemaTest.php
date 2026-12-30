@@ -325,7 +325,7 @@ describe('closing a consult', function (): void {
         'no prescription' => [['close_kind' => 'no_prescription', 'close_reason_enc' => 'x'], null],
         'unable, outcome enough' => [['close_kind' => 'unable_to_complete', 'close_reason_enc' => 'x', 'service_outcome' => 'enough'], 'consults_unable_check'],
         'unable, no outcome' => [['close_kind' => 'unable_to_complete', 'close_reason_enc' => 'x'], 'consults_unable_check'],
-        'unable, not enough' => [['close_kind' => 'unable_to_complete', 'close_reason_enc' => 'x', 'service_outcome' => 'not_enough'], null],
+        'unable, not enough' => [['close_kind' => 'unable_to_complete', 'close_reason_enc' => 'x', 'service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound'], null],
         'for a doctor' => [['close_kind' => 'unable_to_complete', 'close_reason_enc' => 'x', 'closed_for_doctor' => true], null],
         'for a doctor, as signed' => [['close_kind' => 'signed', 'close_reason_enc' => 'x', 'closed_for_doctor' => true], 'consults_for_doctor_check'],
         'by nobody' => [['close_kind' => 'signed', 'close_reason_enc' => 'x', 'closed_by' => null], 'consults_closed_by_check'],
@@ -340,7 +340,7 @@ describe('closing a consult', function (): void {
         $may ? schemaAccepts(fn () => trySign($version)) : schemaRefuses(fn () => trySign($version), 'this consult was closed and the money goes back');
     })->with([
         [['close_kind' => 'no_prescription'], true],
-        [['close_kind' => 'no_prescription', 'service_outcome' => 'not_enough'], false],
+        [['close_kind' => 'no_prescription', 'service_outcome' => 'not_enough', 'service_outcome_note' => 'No sound'], false],
         [['close_kind' => 'unable_to_complete', 'closed_for_doctor' => true], false],
     ]);
 });
