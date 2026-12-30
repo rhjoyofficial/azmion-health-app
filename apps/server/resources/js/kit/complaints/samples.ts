@@ -1,5 +1,5 @@
 // The pages of complaints as the server gives them, for the tests of this folder.
-import { pageOf } from '@/kit/test/admin';
+import { pageOf } from '@/kit/test/admin-fixtures';
 import type {
     ComplaintPage,
     ComplaintRow,
@@ -102,9 +102,7 @@ export function caseRow(values: Partial<ComplaintRow> = {}): ComplaintRow {
     };
 }
 
-export function caseList(
-    values: Partial<ComplaintsPage> = {},
-): ComplaintsPage {
+export function caseList(values: Partial<ComplaintsPage> = {}): ComplaintsPage {
     return {
         list: pageOf([
             caseRow({ isLate: true }),

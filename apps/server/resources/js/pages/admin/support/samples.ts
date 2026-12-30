@@ -1,5 +1,5 @@
 // The pages of the support desk as the server gives them, for the tests of this folder.
-import { pageOf } from '@/kit/test/admin';
+import { pageOf } from '@/kit/test/admin-fixtures';
 import type {
     AlarmPhonesPage,
     ContactCase,
