@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Core\Auth\Surface;
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShares;
+use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use App\Modules\Vault\Events\LabReportKept;
@@ -127,7 +127,7 @@ it('puts the report into the record of exactly the person of the order, drawn ag
     $files = DB::table('files')->whereIn('id', $item->pages()->pluck('file_id'))->get();
     expect($files->pluck('owner_person_id')->unique()->all())->toBe([$this->person->id])
         ->and($files->pluck('sha256'))->not->toContain(hash('sha256', $sent))
-        ->and($files->every(fn (object $file): bool => str_contains($file->path, $this->person->id)))->toBeTrue();
+        ->and($files->every(fn (object $file): bool => str_contains($file->object_key, $this->person->id)))->toBeTrue();
     Event::assertDispatched(fn (LabReportKept $event): bool => $event->itemId === $item->id && $event->personId === $this->person->id);
 
     PeopleFixtures::web($this->user);

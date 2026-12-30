@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\ServiceFixtures as Svc;
 
 /*
  * What the database itself holds about an order at a partner (plan-WP-22 "Database first", migration 022000). Each rule refuses one
@@ -138,9 +139,22 @@ describe('the partner', function (): void {
     });
 
     it('has a share of its own between nothing and all', function (): void {
-        schemaRefuses(fn () => Partner::factory()->create(['commission_bp' => 10001]), 'partners_commission_bp_check');
-        schemaRefuses(fn () => Partner::factory()->create(['commission_bp' => -1]), 'partners_commission_bp_check');
-        schemaAccepts(fn () => Partner::factory()->create(['commission_bp' => 0]));
+        $lab = Partner::factory()->create();
+        schemaRefuses(fn () => Svc::share($lab, 10001), 'partners_commission_bp_check');
+        schemaRefuses(fn () => Svc::share($lab->refresh(), -1), 'partners_commission_bp_check');
+        schemaAccepts(fn () => Svc::share($lab->refresh(), 0));
+        schemaAccepts(fn () => Svc::share($lab->refresh(), null));
+    });
+
+    it('takes another share only with the yes of a second person to exactly this one', function (): void {
+        schemaRefuses(fn () => Partner::factory()->create(['commission_bp' => 500]), 'starts with the share that holds for all');
+        [$lab, $other] = [Partner::factory()->create(), Partner::factory()->create()];
+        schemaRefuses(fn () => $lab->fresh()->update(['commission_bp' => 500]), 'needs the agreement of a second person');
+        Svc::share($lab, 500);
+        schemaRefuses(fn () => $lab->fresh()->update(['commission_bp' => 501]), 'needs the agreement of a second person');
+        schemaRefuses(fn () => $lab->fresh()->update(['commission_bp' => null]), 'needs the agreement of a second person');
+        schemaRefuses(fn () => $other->fresh()->update(['commission_bp' => 500]), 'needs the agreement of a second person');
+        schemaAccepts(fn () => $lab->fresh()->update(['name' => 'Another name', 'commission_bp' => 500]));
     });
 });
 
@@ -302,5 +316,11 @@ describe('the migration', function (): void {
         ServiceOrder::factory()->priced()->create();
 
         expect(fn () => (require database_path(WP22A_MIGRATION))->down())->toThrow(RuntimeException::class, 'services.enabled_kinds');
+    });
+
+    it('does not go down over a question about the share of a partner', function (): void {
+        Svc::share(Partner::factory()->create(), 500);
+
+        expect(fn () => (require database_path(WP22A_MIGRATION))->down())->toThrow(RuntimeException::class, 'share of a partner');
     });
 });

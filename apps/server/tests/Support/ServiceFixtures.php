@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Database\Casts\Bytea;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -13,6 +14,7 @@ use App\Modules\Payments\Actions\Checkout\StartPayment;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SettleSaleDebtsJob;
+use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\StartedPayment;
 use App\Modules\Services\Models\Partner;
@@ -41,7 +43,23 @@ final class ServiceFixtures
     /** @param array<string, mixed> $values */
     public static function lab(array $values = []): Partner
     {
-        return Partner::factory()->create($values);
+        $lab = Partner::factory()->create(array_diff_key($values, ['commission_bp' => true]));
+
+        return array_key_exists('commission_bp', $values) ? self::share($lab, $values['commission_bp']) : $lab;
+    }
+
+    /** Another share for this partner, as the database wants it: asked by one person of ours and agreed by a second one. */
+    public static function share(Partner $partner, ?int $shareBp): Partner
+    {
+        DB::transaction(function () use ($partner, $shareBp): void {
+            $asked = MoneyApproval::query()->create(['kind' => 'partner_share', 'subject_id' => $partner->id, 'amount_taka' => 0, 'reason' => 'Agreed with the partner.',
+                'payload' => ['bp' => $shareBp, 'from' => $partner->commission_bp], 'payload_hash' => Bytea::literal(hash('sha256', 'share', true)),
+                'requested_by' => User::factory()->kind('staff')->create()->id, 'status' => 'pending', 'expires_at' => self::now()->addDay()]);
+            $asked->forceFill(['status' => 'approved', 'decided_by' => User::factory()->kind('staff')->create()->id, 'decided_at' => self::now()])->save();
+            $partner->forceFill(['commission_bp' => $shareBp])->save();
+        });
+
+        return $partner->refresh();
     }
 
     /** A setting as the system changes it, between two requests. */

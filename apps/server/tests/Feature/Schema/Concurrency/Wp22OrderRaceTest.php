@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Time\TestClock;
 use App\Modules\Services\Actions\CancelOrder;
+use App\Modules\Services\Actions\Office\SetPartnerStatus;
 use App\Modules\Services\Actions\Partner\AnswerOrder;
 use App\Modules\Services\Actions\PlaceLabOrder;
 use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
@@ -14,6 +15,8 @@ use App\Modules\Services\Support\ServiceProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
+use Tests\Support\FactorsFixtures;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\RacePair;
 use Tests\Support\ServiceFixtures as Svc;
@@ -106,3 +109,26 @@ it('one page is sent twice at the same moment: one order', function (string $lev
 
     expect($answer['error'])->toBeNull()->and($this->pair->on(fn (): array => ServiceOrder::query()->pluck('id')->all()))->toBe([$answer['value']]);
 })->with(RacePair::LEVELS);
+
+it('an order is placed while the office ends the lab: one of them hears of the other', function (string $level, bool $orderFirst): void {
+    [$test, $admin] = $this->pair->committed(fn (): array => [PartnerService::factory()->create(['partner_id' => $this->lab->id, 'price_taka' => 400]), OfficeFixtures::office(['OPS'], 'Omar Office')]);
+    $said = static function (Closure $do): string {
+        app()->forgetScopedInstances();
+        try {
+            return $do();
+        } catch (ServiceProblem $problem) {
+            return $problem->problem;
+        }
+    };
+    $places = fn (): string => $said(fn (): string => app(PlaceLabOrder::class)->handle($this->user, $this->person->id, new LabOrder(LabOrder::WALK_IN, $this->lab->id, [$test->id], 400))->status);
+    $ends = fn (): string => $said(function () use ($admin): string {
+        FactorsFixtures::actWithStepUp($admin);
+        app(SetPartnerStatus::class)->end($admin, $this->lab->id, 'They close their doors.');
+
+        return 'ended';
+    });
+    $answer = $orderFirst ? $this->pair->raceThenAgain($level, $places, $ends) : $this->pair->raceThenAgain($level, $ends, $places);
+
+    expect($answer)->toBe(['waited' => true, 'value' => $orderFirst ? 'orders_open' : 'lab_gone', 'error' => null])
+        ->and($this->pair->on(fn (): array => [DB::table('partners')->where('id', $this->lab->id)->value('status'), ServiceOrder::query()->count()]))->toBe($orderFirst ? ['active', 1] : ['ended', 0]);
+})->with(RacePair::LEVELS)->with(['order first' => true, 'end first' => false]);

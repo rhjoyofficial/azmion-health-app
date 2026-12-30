@@ -92,7 +92,7 @@ describe('a paid order', function (): void {
         $lab = Svc::lab(['commission_bp' => 2000]);
         $order = Svc::unpaid($this->user, $this->person->id, 1000, $lab);
         Svc::paid($this->user, $order->id, 1000);
-        $lab->update(['commission_bp' => 500]);
+        Svc::share($lab, 500);
         sale22_settle(sale22_end($order->refresh(), 5000));
 
         expect($order->refresh()->commission_bp)->toBe(2000)->and(Pay::balances())->toBe([1100 => 1000, 2210 => 500, 2300 => 400, 4140 => 100]);
