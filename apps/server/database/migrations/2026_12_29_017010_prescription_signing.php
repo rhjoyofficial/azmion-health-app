@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\RowVersion;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -33,11 +34,14 @@ return new class extends Migration
         DB::unprepared(self::SIGNING);
         DB::unprepared(self::LABEL);
         DB::unprepared(self::PRIVATE_AND_CLOSING);
+        // A draft carries its version to the page as an ETag, and signing compares it: two changes never have the same one.
+        RowVersion::guard('prescription_versions');
     }
 
     public function down(): void
     {
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        RowVersion::unguard('prescription_versions');
         DB::unprepared(self::DOWN);
         DB::unprepared(self::VERSIONS_GUARD_BEFORE);
     }

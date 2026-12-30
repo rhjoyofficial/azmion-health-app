@@ -24,12 +24,11 @@ Route::prefix('console')->middleware(['auth', 'device-session', 'surface:console
         // The own signed paper, also after the days of reading: to stop it (decision 26).
         Route::get('prescriptions/{prescription}', OwnPrescriptionController::class)->middleware(['can:'.RxPermissions::CANCEL, 'throttle:api'])->name('prescriptions.own');
         Route::get('medicines', MedicineSearchController::class)->middleware(['can:'.RxPermissions::SEARCH, 'throttle:rx_search'])->name('medicines.search');
-        Route::middleware(['throttle:rx_write', Idempotency::class])->group(function (): void {
-            Route::post('consults/{consult}/close', [SignPrescriptionController::class, 'close'])->middleware('can:'.RxPermissions::CLOSE)->name('consults.close');
-            Route::post('prescriptions/{prescription}/sign', [SignPrescriptionController::class, 'sign'])->middleware('can:'.RxPermissions::SIGN)->name('prescriptions.sign');
-            Route::post('prescriptions/{prescription}/change', [SignPrescriptionController::class, 'change'])->middleware('can:'.RxPermissions::CHANGE)->name('prescriptions.change');
-            Route::post('prescriptions/{prescription}/cancel', [SignPrescriptionController::class, 'cancel'])->middleware('can:'.RxPermissions::CANCEL)->name('prescriptions.cancel');
-        });
+        // The key first in each line: whoever has none hears "not allowed" before anything is asked of the request.
+        Route::post('consults/{consult}/close', [SignPrescriptionController::class, 'close'])->middleware(['can:'.RxPermissions::CLOSE, 'throttle:rx_write', Idempotency::class])->name('consults.close');
+        Route::post('prescriptions/{prescription}/sign', [SignPrescriptionController::class, 'sign'])->middleware(['can:'.RxPermissions::SIGN, 'throttle:rx_write', Idempotency::class])->name('prescriptions.sign');
+        Route::post('prescriptions/{prescription}/change', [SignPrescriptionController::class, 'change'])->middleware(['can:'.RxPermissions::CHANGE, 'throttle:rx_write', Idempotency::class])->name('prescriptions.change');
+        Route::post('prescriptions/{prescription}/cancel', [SignPrescriptionController::class, 'cancel'])->middleware(['can:'.RxPermissions::CANCEL, 'throttle:rx_write', Idempotency::class])->name('prescriptions.cancel');
     });
 
 // A supervisor is a doctor and has no way into the admin area: the two things they do for the office stand here (plan-WP-17 decisions 20
