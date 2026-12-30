@@ -131,7 +131,8 @@ final class AcceptInvitation
      */
     private function openLink(User $caregiver, AccountInvitation $invitation): void
     {
-        $person = $this->guard->lock((string) $invitation->person_id);
+        // Held, not only locked: a booking or a payment that waits here asks who acts for the person, also at REPEATABLE READ.
+        $person = $this->guard->hold((string) $invitation->person_id);
         $own = $this->families->ownPerson($caregiver);
         $inviter = $this->liveInviter($caregiver, $invitation);
         if ($this->guard->basisOf($inviter, $person->id, Scope::Manage) === null) {

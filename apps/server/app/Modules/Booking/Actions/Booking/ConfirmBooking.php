@@ -15,6 +15,7 @@ use App\Modules\Booking\Enums\RefundReason;
 use App\Modules\Booking\Events\BookingConfirmed;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingNotices;
+use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Booking\Support\JoinLine;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Booking\Support\RefundShare;
@@ -43,6 +44,7 @@ final class ConfirmBooking
         private readonly BookablePerson $bookable,
         private readonly UpcomingBookings $upcoming,
         private readonly SlotDesk $slots,
+        private readonly DoctorOfOwnSide $ownSide,
         private readonly JoinLine $line,
         private readonly MoveConsult $moveConsult,
         private readonly BookingNotices $notices,
@@ -107,11 +109,12 @@ final class ConfirmBooking
         return $answer;
     }
 
-    /** The time has not begun, the person may be booked for, and they have no other consult at that time. */
+    /** The time has not begun, the person may be booked for and is not on the side of the doctor, and they have no other consult at that time. */
     private function canStillTakePlace(Booking $booking): bool
     {
         return $booking->scheduled_start !== null && $booking->scheduled_start->greaterThan($this->clock->now())
             && $this->bookable->is($booking->person_id)
+            && ! $this->ownSide->is((string) $booking->doctor_id, $booking->person_id)
             && ! $this->upcoming->clashes($booking->person_id, (string) $booking->slot_id, $booking->id);
     }
 
