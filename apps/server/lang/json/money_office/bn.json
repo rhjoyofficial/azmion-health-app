@@ -264,7 +264,7 @@
     "money_office.left.note_hint": "১০ থেকে ৫০০ অক্ষর। যেমন: ডাক্তার কবে চলে গেছেন।",
     "money_office.payout_problem.last_payout_open": "একটি টাকা তোলার অনুরোধ এখনো চলছে।",
     "money_office.payout_problem.last_payout_too_small": "সবচেয়ে ছোট পেআউটের চেয়ে কম বাকি আছে। হিসাবরক্ষকের সঙ্গে কথা বলুন।",
-    "money_office.batch.show_number_of": "{name}: পুরো নম্বর দেখুন",
+    "money_office.batch.show_number_of": "{name}: পুরো হিসাব নম্বর দেখুন",
     "money_office.withdrawals.title": "ডাক্তারের টাকা",
     "money_office.withdrawals.description": "ডাক্তাররা যে টাকা তুলতে চান, আর যাদের টাকা পাঠানো বন্ধ আছে।",
     "money_office.withdrawals.asked": "নতুন অনুরোধ",

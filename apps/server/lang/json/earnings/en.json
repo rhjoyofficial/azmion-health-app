@@ -58,7 +58,7 @@
     "earnings.state.cancelled": "Taken back by you",
     "earnings.reason.not_covered": "There was a refund after you asked, so there is not enough left. Ask again for a smaller amount.",
     "earnings.cancel.button": "Take the request back",
-    "earnings.cancel.button_of": "Take back the request for {taka}",
+    "earnings.cancel.button_of": "Take the request back: {taka}",
     "earnings.cancel.title": "Take the request back?",
     "earnings.cancel.body": "{taka} stays in your balance. You can ask again later.",
     "earnings.shifts.title": "Pay for duty hours",
