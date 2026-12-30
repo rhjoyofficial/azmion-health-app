@@ -9259,6 +9259,7 @@ components:
                     observed_at,
                     source,
                     vault_item_id,
+                    is_report_withdrawn,
                 ]
             properties:
                 id:
@@ -9311,6 +9312,9 @@ components:
                     description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
                     format: uuid
+                is_report_withdrawn:
+                    description: 'The lab took back the report this value was copied from. Say it beside the value; the value itself stays. Who: every reader of the values.'
+                    type: boolean
         ObservationSaved:
             description: 'A value that was just saved, with what became of its danger check.'
             type: object
@@ -9332,6 +9336,7 @@ components:
                     observed_at,
                     source,
                     vault_item_id,
+                    is_report_withdrawn,
                     alert,
                 ]
             properties:
@@ -9385,6 +9390,9 @@ components:
                     description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
                     format: uuid
+                is_report_withdrawn:
+                    description: 'The lab took back the report this value was copied from. Say it beside the value; the value itself stays. Who: every reader of the values.'
+                    type: boolean
                 alert:
                     description: 'asked = a doctor on duty was asked; escalated = no doctor is there now: show the emergency block at once. Who: whoever saved it.'
                     type: string
@@ -9643,6 +9651,7 @@ components:
                     ref_high,
                     observed_at,
                     source,
+                    is_report_withdrawn,
                 ]
             properties:
                 name_bn:
@@ -9671,6 +9680,9 @@ components:
                     description: 'Copied from a report, or measured at home. Who: the doctor on duty.'
                     type: string
                     enum: [report, wellness, partner_lab, doctor, ocr]
+                is_report_withdrawn:
+                    description: 'The lab took back the report this value was copied from. Say it beside the value; the value itself stays. Who: the doctor on duty.'
+                    type: boolean
         DutyAlertState:
             description: 'An alert after an outcome.'
             type: object

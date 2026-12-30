@@ -223,6 +223,8 @@
     "vault_pages.add.without_original": "Save without the original",
     "vault_pages.withdrawn.title": "Reports that were taken back",
     "vault_pages.withdrawn.why": "The lab sent these by mistake. Do not use what was written in them, and ask the doctor who read them.",
+    "vault_pages.withdrawn.values": "If you wrote values from this report into your record, check them or delete them.",
+    "vault_pages.withdrawn.open_values": "Open the measured values",
     "vault_pages.withdrawn.line": "{title}, from {lab}, taken back on {date}",
     "vault_pages.withdrawn.lab": "a partner lab",
     "vault_pages.values.title": "Measured values",

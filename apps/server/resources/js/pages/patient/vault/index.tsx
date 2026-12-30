@@ -268,7 +268,14 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                         date: formatDate(paper.withdrawnAt, { digits }),
                     }),
                 )}
-            />
+            >
+                <p className="text-body">
+                    {t('vault_pages.withdrawn.values')}{' '}
+                    <Link href={props.valuesUrl} className="underline">
+                        {t('vault_pages.withdrawn.open_values')}
+                    </Link>
+                </p>
+            </WithdrawnPapers>
             <FilterBar
                 filters={bar}
                 values={{ ...filters, search: list.word }}

@@ -709,6 +709,8 @@ export type ValueRow = {
     observedAt: string;
     /** Why: "copied from a report" or "measured at home". Who: readers. Basis: D26, D29. */
     source: ValueOrigin;
+    /** Why: the mark "the report for this value was withdrawn"; the value stays until its person checks it. Who: readers. Basis: plan-WP-22 D17. */
+    isReportWithdrawn: boolean;
     /** Why: opens this kind through time; null on that page itself. Who: readers. Basis: route GET .../vault/values/{type}. */
     historyUrl: string | null;
     /** Why: opens the report it stands in; null without one the reader may open. Who: readers. Basis: D20, D29. */
@@ -901,6 +903,8 @@ export type DutyAlertValue = {
     observedAt: string;
     /** Why: copied from a report, or measured at home. There is no link to the report. Who: the doctor on duty. Basis: D32. */
     isFromReport: boolean;
+    /** Why: the mark "the report for this value was withdrawn". Who: the doctor on duty. Basis: plan-WP-22 D17. */
+    isReportWithdrawn: boolean;
 };
 
 /** Who took the alert first. */

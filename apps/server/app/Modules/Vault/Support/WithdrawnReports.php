@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Reports that a lab took back after a doctor had read them (plan-WP-22 decision 17): a decision may rest on such a paper, so it does not
- * vanish. The person and that doctor see that it is gone and what it was called, never its pictures. That a doctor has read it says the
+ * vanish. The person and that doctor see that it is gone and what it was called, never its pictures. The person sees it too when values were
+ * typed from it: these stay, and only the person can say whether they are right. That a doctor has read it says the
  * access log, asked anew each time, so a doctor who opened it in the same second counts too.
  */
 final class WithdrawnReports
@@ -27,6 +28,8 @@ final class WithdrawnReports
     private const string READ_BY_DOCTOR = "EXISTS (SELECT 1 FROM access_logs seen WHERE seen.person_id = vault_items.person_id AND seen.subject_type = 'vault_items'
         AND seen.subject_id = vault_items.id AND seen.basis IN ('share','consult','emergency')";
 
+    private const string HAS_VALUES = 'EXISTS (SELECT 1 FROM observations typed WHERE typed.person_id = vault_items.person_id AND typed.vault_item_id = vault_items.id AND typed.deleted_at IS NULL)';
+
     public function __construct(private readonly PartnerOrderRight $orders, private readonly Clock $clock) {}
 
     /**
@@ -37,7 +40,8 @@ final class WithdrawnReports
     public function ofPerson(string $personId): array
     {
         return array_map(static fn (array $row): array => ['title' => $row['title'], 'lab' => $row['lab'], 'withdrawnAt' => $row['withdrawnAt']], $this->rows(
-            VaultItem::query()->where('vault_items.person_id', $personId)->whereNotNull('vault_items.withdrawn_at')->whereRaw(self::READ_BY_DOCTOR.')')
+            VaultItem::query()->where('vault_items.person_id', $personId)->whereNotNull('vault_items.withdrawn_at')
+                ->whereRaw('('.self::READ_BY_DOCTOR.') OR '.self::HAS_VALUES.')')
                 ->orderByDesc('vault_items.withdrawn_at')->limit(self::MOST)->get(),
         ));
     }
