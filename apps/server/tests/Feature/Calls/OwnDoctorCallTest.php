@@ -8,6 +8,7 @@ use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Calls\Actions\GiveConsultDoctor;
 use App\Modules\Calls\Actions\Room\AskToken;
 use App\Modules\Calls\Actions\Room\StartCall;
+use App\Modules\Calls\Events\ConsultCallStarted;
 use App\Modules\Calls\Events\ConsultMoved;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
@@ -16,6 +17,7 @@ use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
@@ -128,6 +130,44 @@ describe('a booked consult', function (): void {
             ->and(CallParticipant::query()->pluck('removed_reason')->unique()->all())->toBe(['call_over']);
         own16_calledOff($this->scene);
         Event::assertDispatched(ConsultMoved::class, fn (ConsultMoved $told): bool => $told->consultId === $this->scene->consultId && $told->status === 'cancelled');
+    });
+
+    it('does not open the gate when the care was given after "Start", before the patient was connected: the look calls it off by itself', function (): void {
+        $this->scene->clock->set(CalendarFixtures::at(CallScene::AT));
+        $this->scene->enter($this->scene->doctorLogin);
+        $this->scene->run(15);
+        $this->scene->start();
+        // On the way in: the place is given, and no look has seen the patient yet.
+        $this->scene->enter($this->scene->patient);
+        own16_care($this->scene);
+        $session = $this->scene->session();
+        expect($session->started_at)->not->toBeNull()->and($session->gate_opened_at)->toBeNull();
+        Exceptions::fake()->throwOnReport();
+        Event::fake([ConsultMoved::class, ConsultCallStarted::class]);
+        $this->scene->run(15);
+
+        expect($this->scene->session())->id->toBe($session->id)->gate_opened_at->toBeNull()->end_reason->toBe('before_gate')->closed_at->not->toBeNull()
+            ->and($this->scene->server->look($session->livekit_room))->toBeNull()
+            ->and($this->scene->server->askedFor('allow'))->toBe([])
+            ->and($this->scene->consultRow()->started_at)->toBeNull()
+            ->and(DB::table('audit_logs')->where('action', 'call.called_off')->pluck('reason')->all())->toBe(['own_doctor']);
+        own16_calledOff($this->scene);
+        Event::assertDispatched(ConsultMoved::class, fn (ConsultMoved $told): bool => $told->status === 'cancelled');
+        Event::assertNotDispatched(ConsultCallStarted::class);
+        // The next look finds nothing more to do.
+        $this->scene->run(30);
+        own16_calledOff($this->scene);
+    });
+
+    it('waits for nobody when the care was given after "Start" and the patient has not come: nobody is judged absent', function (): void {
+        $this->scene->clock->set(CalendarFixtures::at(CallScene::AT));
+        $this->scene->enter($this->scene->doctorLogin);
+        $this->scene->run(15);
+        $this->scene->start();
+        own16_care($this->scene);
+        $this->scene->run(15);
+
+        own16_calledOff($this->scene);
     });
 
     it('says the same to both sides, and never why; the office finds the reason in the log', function (): void {

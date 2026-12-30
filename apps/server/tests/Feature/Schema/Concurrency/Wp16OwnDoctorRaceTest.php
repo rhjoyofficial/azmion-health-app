@@ -12,8 +12,10 @@ use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Booking\Actions\Queue\AcceptOffer;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Calls\Actions\Room\AskToken;
+use App\Modules\Calls\Actions\Room\OpenGate;
 use App\Modules\Calls\Actions\Room\StartCall;
 use App\Modules\Calls\Models\CallParticipant;
+use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\CallProblem;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
@@ -112,6 +114,30 @@ it('"Start" comes first and the care right after it: whoever asks for the next p
     expect($this->pair->committed(own16_race_open($scene, 'place')))->toBe('cannot_take_place')
         ->and($this->pair->on(fn (): int => CallParticipant::query()->where('user_id', $scene->patient->id)->count()))->toBe(0);
 })->with(RacePair::LEVELS);
+
+it('the care is accepted in the second in which the gate opens: whoever comes first stands, and a call that has begun goes on', function (string $level, bool $careFirst): void {
+    $scene = CallScene::inARace($this->pair);
+    $this->pair->committed(function () use ($scene): void {
+        $scene->clock->set(CalendarFixtures::at(CallScene::AT));
+        $scene->enter($scene->doctorLogin);
+        $scene->enter($scene->patient);
+        // "Start" was pressed and both were seen a moment ago; the next look opens the gate.
+        CallSession::query()->update(['started_at' => $scene->clock->now()]);
+        CallParticipant::query()->where('call_session_id', $scene->session()->id)->update(['connected' => true, 'seen_at' => $scene->clock->now(), 'joined_at' => $scene->clock->now()]);
+    });
+    $care = own16_race_accept($this->pair, $scene);
+    $gate = function () use ($scene): bool {
+        app()->forgetScopedInstances();
+
+        return app(OpenGate::class)->handle($scene->consultId);
+    };
+    $answer = $this->pair->raceThenAgain($level, $careFirst ? $care : $gate, $careFirst ? $gate : $care);
+
+    expect($answer)->toBe(['waited' => true, 'value' => $careFirst ? false : 'accepted', 'error' => null])
+        ->and($this->pair->on(fn (): array => array_slice($scene->state(), 0, 3)))->toBe($careFirst ? ['cancelled', null, 'cancelled'] : ['in_progress', null, 'in_call'])
+        ->and($this->pair->on(fn (): array => array_slice(MyBookingFixtures::debt($scene->bookingId), 0, 2)))->toBe($careFirst ? [10000, 'call_not_started'] : [null, null])
+        ->and($this->pair->on(fn (): array => [$scene->session()->gate_opened_at === null, $scene->session()->ended_at === null]))->toBe($careFirst ? [true, false] : [false, true]);
+})->with(RacePair::LEVELS)->with(['the care first' => true, 'the gate first' => false]);
 
 it('the care is accepted in the second in which the doctor takes the patient out of the line: they do not get them', function (string $level): void {
     $scene = CallScene::lineInARace($this->pair, taken: false);
