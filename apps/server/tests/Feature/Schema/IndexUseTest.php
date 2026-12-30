@@ -587,5 +587,7 @@ it('finds the paid payments the night has not compared yet without reading the c
     $plan = IndexPlan::of("SELECT id FROM payments WHERE compared_at IS NULL AND session_key IS NOT NULL
         AND status IN ('paid','partially_refunded','refunded') AND id > ? ORDER BY id LIMIT 200", [INDEX_USE_ID]);
 
-    expect($plan)->toContain('payments_not_compared_index')->not->toContain('Filter');
+    // Red once on GitHub (30 Dec 2026): the primary key was taken although the statistics were right (20 rows). In a trial with up to 20,000
+    // rows left behind the partial index won every time, so the next red one says how the indexes stood.
+    expect(str_contains($plan, 'payments_not_compared_index') && ! str_contains($plan, 'Filter'))->toBeTrue("{$plan}\n".IndexPlan::indexesOf('payments'));
 });
