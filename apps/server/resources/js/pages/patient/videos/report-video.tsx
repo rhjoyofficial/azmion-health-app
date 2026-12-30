@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react';
 import { requestJson } from '@/kit/admin/request-json';
 import { Button } from '@/kit/actions/button';
 import { Alert } from '@/kit/feedback/alert';
-import { Dialog } from '@/kit/feedback/dialog';
+import { Sheet } from '@/kit/feedback/sheet';
 import { toast } from '@/kit/feedback/toast';
 import { FormField } from '@/kit/forms/form-field';
 import { RadioGroup } from '@/kit/forms/radio-group';
@@ -69,7 +69,7 @@ export function ReportVideo({
     };
 
     return (
-        <Dialog
+        <Sheet
             open
             onOpenChange={(isOpen) => {
                 if (!isOpen && !isBusy) {
@@ -78,8 +78,20 @@ export function ReportVideo({
             }}
             title={t('videos.report')}
             description={t('videos.report_text')}
+            // The button stays in view while the form scrolls on a phone.
+            footer={
+                <div className="flex flex-wrap gap-3">
+                    <Button type="submit" form={`form-${id}`} loading={isBusy}>
+                        {t('videos.report_send')}
+                    </Button>
+                    <Button variant="ghost" disabled={isBusy} onClick={onClose}>
+                        {t('common.actions.cancel')}
+                    </Button>
+                </div>
+            }
         >
             <form
+                id={`form-${id}`}
                 noValidate
                 className="flex flex-col gap-5"
                 onSubmit={(event) => {
@@ -119,19 +131,7 @@ export function ReportVideo({
                         />
                     )}
                 </FormField>
-                <div className="flex flex-wrap justify-end gap-3">
-                    <Button
-                        variant="secondary"
-                        disabled={isBusy}
-                        onClick={onClose}
-                    >
-                        {t('common.actions.cancel')}
-                    </Button>
-                    <Button type="submit" loading={isBusy}>
-                        {t('videos.report_send')}
-                    </Button>
-                </div>
             </form>
-        </Dialog>
+        </Sheet>
     );
 }

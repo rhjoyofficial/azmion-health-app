@@ -92,6 +92,7 @@ export default function PatientVideos({
                         value={filters.language}
                         // A topic or a word of one language finds little in the other.
                         onChange={(language) => show({}, language)}
+                        className="[&_[role=radio]]:min-h-touch"
                     />
                     {empty ? null : (
                         <VideoSearch
