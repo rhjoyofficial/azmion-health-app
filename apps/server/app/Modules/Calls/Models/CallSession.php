@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One LiveKit room of a consult (spec/02 call_sessions): a reconnect keeps the session, a call-back after a drop
- * opens the next attempt.
+ * opens the next attempt. `created_at` is the opening of the room, `started_at` the moment the doctor pressed "Start",
+ * `gate_opened_at` the moment the two could hear each other (plan-WP-16 decision 8).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id
@@ -25,6 +26,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $ended_at
  * @property string|null $end_reason
+ * @property string $node
+ * @property string|null $opened_by_role
+ * @property CarbonImmutable|null $gate_opened_at
+ * @property string|null $gate_reason
+ * @property CarbonImmutable|null $last_seen_at
+ * @property CarbonImmutable|null $closed_at
+ * @property int $together_seconds
+ * @property CarbonImmutable|null $decide_until
+ * @property CarbonImmutable|null $decided_at
+ * @property string|null $decision
+ * @property string|null $decided_by
+ * @property bool $decided_by_system
+ * @property string|null $doctor_statement
+ * @property string|null $doctor_statement_note
+ * @property CarbonImmutable|null $doctor_statement_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -45,6 +61,14 @@ final class CallSession extends Model
             'attempt_no' => 'integer',
             'started_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
+            'gate_opened_at' => 'immutable_datetime',
+            'last_seen_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
+            'together_seconds' => 'integer',
+            'decide_until' => 'immutable_datetime',
+            'decided_at' => 'immutable_datetime',
+            'decided_by_system' => 'boolean',
+            'doctor_statement_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -60,6 +84,12 @@ final class CallSession extends Model
     public function participants(): HasMany
     {
         return $this->hasMany(CallParticipant::class, 'call_session_id');
+    }
+
+    /** @return HasMany<CallRing, $this> */
+    public function rings(): HasMany
+    {
+        return $this->hasMany(CallRing::class, 'call_session_id');
     }
 
     /** @return HasMany<CallDrop, $this> */

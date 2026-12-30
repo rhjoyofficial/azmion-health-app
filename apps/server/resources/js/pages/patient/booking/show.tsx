@@ -265,6 +265,16 @@ export default function BookingShow(props: BookingShowPage) {
                                 {booking.number}
                             </Fact>
                         </dl>
+                        {own?.callUrl ? (
+                            <Button
+                                asChild
+                                className={`${wrapButton} self-start`}
+                            >
+                                <a href={own.callUrl}>
+                                    {t('booking_mine.show.call')}
+                                </a>
+                            </Button>
+                        ) : null}
                         {own === undefined ? null : <WhoDid own={own} />}
                     </AccountCard>
                     {own?.refund ? (
