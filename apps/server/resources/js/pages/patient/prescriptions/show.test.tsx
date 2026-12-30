@@ -88,6 +88,7 @@ const caregiver: RxPatientPaper = {
         },
     ],
     reportUrl: null,
+    bookUrl: null,
     officePhone: '+880 9600 000000',
     startUrl: null,
     firstDayFrom: '2027-01-15',
@@ -248,4 +249,35 @@ it('switches a bell off with the times it has, and says when it waits', async ()
             }),
         ),
     );
+});
+
+it('leads to the next visit and to the report only when it was given the way', () => {
+    const next = { ...caregiver.words, followUpOn: '2027-02-15' };
+    const { unmount } = renderKit(
+        <PrescriptionOfPatient {...caregiver} words={next} />,
+        { locale: 'en' },
+    );
+    expect(
+        screen.queryByRole('link', { name: w('en', 'rx_report.book') }),
+    ).toBeNull();
+    expect(
+        screen.queryByRole('link', { name: w('en', 'rx_report.title') }),
+    ).toBeNull();
+    unmount();
+
+    renderKit(
+        <PrescriptionOfPatient
+            {...caregiver}
+            words={next}
+            bookUrl="/app/people/p1/book?doctor=d1"
+            reportUrl="/app/consults/c1/report"
+        />,
+        { locale: 'en' },
+    );
+    expect(
+        screen.getByRole('link', { name: w('en', 'rx_report.book') }),
+    ).toHaveAttribute('href', '/app/people/p1/book?doctor=d1');
+    expect(
+        screen.getByRole('link', { name: w('en', 'rx_report.title') }),
+    ).toHaveAttribute('href', '/app/consults/c1/report');
 });
