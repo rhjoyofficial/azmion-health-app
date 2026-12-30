@@ -1,0 +1,190 @@
+# A few named test files on one commit, started by hand, so that work in progress need not wait for a whole round:
+#   gh workflow run try.yml -f ref=<branch or commit> -f php="tests/Feature/A tests/Feature/B/CTest.php"
+#   gh workflow run try.yml -f ref=<branch or commit> -f js="resources/js/pages/x.test.tsx" -f checks=true
+# It never takes the place of ci.yml: only a whole green round lets a branch into main.
+# The services, the environment and the first steps are those of ci.yml; change both together.
+name: try
+run-name: try ${{ inputs.name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit
+        required: true
+        type: string
+      name:
+        description: A word to find the run by
+        required: false
+        type: string
+      php:
+        description: PHP test files or folders under tests/, with spaces between
+        required: false
+        type: string
+      js:
+        description: Unit test files or folders under resources/, with spaces between
+        required: false
+        type: string
+      checks:
+        description: Pint, Larastan, lint, format and types of the whole tree
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  DB_HOST: 127.0.0.1
+  DB_PORT: 5432
+  DB_USERNAME: dorodi
+  DB_PASSWORD: ci-only-password
+  REDIS_HOST: 127.0.0.1
+  # Throwaway values for this run only, not secrets (as in ci.yml).
+  AWS_ACCESS_KEY_ID: GKc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+  AWS_SECRET_ACCESS_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+  AWS_DEFAULT_REGION: garage
+  AWS_ENDPOINT: http://127.0.0.1:3900
+  AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+  PIN_PEPPER_KEY: ci-only-pin-pepper-key-not-a-secret-0000
+
+jobs:
+  php:
+    if: inputs.php != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/server
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: dorodi
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: dorodi_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dorodi"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      valkey:
+        image: valkey/valkey:9.2.1
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      # The words of the form reach the shell through the environment only, and nothing but paths passes.
+      - &paths
+        name: Only paths are taken
+        working-directory: .
+        env:
+          PHP_FILES: ${{ inputs.php }}
+          JS_FILES: ${{ inputs.js }}
+        run: |
+          for one in $PHP_FILES; do [[ "$one" =~ ^tests/[A-Za-z0-9_./-]*$ && "$one" != *..* ]] || { echo "not a test path: $one"; exit 1; }; done
+          for one in $JS_FILES; do [[ "$one" =~ ^resources/[A-Za-z0-9_./-]*$ && "$one" != *..* ]] || { echo "not a test path: $one"; exit 1; }; done
+
+      - &checkout
+        name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - &php
+        name: Setup PHP 8.5
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_pgsql, pgsql, redis, intl, gd, exif, zip, bcmath, pcntl, posix
+          ini-values: memory_limit=1G
+          tools: composer:v2
+          coverage: none
+
+      - &node
+        name: Setup Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - &pnpm
+        name: Install pnpm
+        run: npm install --global pnpm@12.18.0
+
+      - &composer
+        name: Install PHP packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - &prepare
+        name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - &packages
+        name: Install JS packages
+        run: pnpm install --frozen-lockfile
+
+      - &build
+        name: Production build (page tests need the Vite manifest)
+        run: pnpm build
+
+      - name: The log of the database names no value of a row
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: dorodi
+          PGPASSWORD: ci-only-password
+          PGDATABASE: dorodi_test
+        run: psql -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET log_error_verbosity = 'terse'" -c "ALTER SYSTEM SET log_parameter_max_length = 0" -c "ALTER SYSTEM SET log_parameter_max_length_on_error = 0" -c "SELECT pg_reload_conf()"
+
+      - name: Start Garage S3 for the file store tests
+        working-directory: .
+        run: bash scripts/ci-garage.sh
+
+      - name: The named PHP tests
+        env:
+          PHP_FILES: ${{ inputs.php }}
+        # Unquoted on purpose: one word for each path, checked in the first step.
+        run: php artisan test --compact $PHP_FILES
+
+  js:
+    if: inputs.js != '' || inputs.checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - *paths
+      - *checkout
+      - *php
+      - *node
+      - *pnpm
+      - *composer
+      - *prepare
+      - *packages
+      # The build writes the route helpers that the types and many page tests import.
+      - *build
+
+      - name: The named unit tests
+        if: inputs.js != ''
+        env:
+          JS_FILES: ${{ inputs.js }}
+        run: pnpm exec vp test run --project unit $JS_FILES
+
+      - name: PHP style (Pint)
+        if: inputs.checks && !cancelled()
+        run: vendor/bin/pint --test
+
+      - name: PHP static analysis (Larastan)
+        if: inputs.checks && !cancelled()
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: JS lint + format (Vite+)
+        if: inputs.checks && !cancelled()
+        run: pnpm check
+
+      - name: TypeScript types
+        if: inputs.checks && !cancelled()
+        run: pnpm types:check
