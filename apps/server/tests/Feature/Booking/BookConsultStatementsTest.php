@@ -24,7 +24,7 @@ uses(RefreshDatabase::class);
  * text published in that time makes the consent due, and the AI may not listen. Handing the first answer on saved these two
  * statements once and turned that no into a yes (Wp12BookingWaitTest). Do not save them.
  */
-const BOOKING_STATEMENTS = 36;
+const BOOKING_STATEMENTS = 37;
 
 it('asks exactly as many statements as it needs, and only the consent twice, before and after the wait for the slot', function (): void {
     FlowsFixtures::boot();

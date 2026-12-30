@@ -56,7 +56,7 @@ it('seeds again without a second row, and leaves the two sign-up documents as th
 
     expect(DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all())->toEqual($before)
         ->and(DB::table('consent_documents')->whereNotNull('signup_tick')->distinct()->pluck('key')->sort()->values()->all())->toBe(['signup_optional', 'signup_required'])
-        ->and(DB::table('consent_documents')->count())->toBe(18); // eight texts in two languages, and the second version of the one of a caregiver
+        ->and(DB::table('consent_documents')->count())->toBe(20); // nine texts in two languages, and the second version of the one of a caregiver
 });
 
 /** @return TestResponse<Response> a form of the admin pages as Inertia sends it, from $from */
