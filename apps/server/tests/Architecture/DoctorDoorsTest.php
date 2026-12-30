@@ -33,6 +33,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_24_013016_add_doors_to_money_guards.php',
     // wallet_payouts_guard and wallet_adjustments_guard: money out of the wallet of a sample LOGIN, practice bank only (Wp13WalletSchemaTest).
     'database/migrations/2026_12_24_013020_create_wallet_payouts_and_holds.php',
+    // doctors_is_sample_reset: the payouts and the duty pay of a sample DOCTOR go with sample:reset only (Wp13PayoutSchemaTest).
+    'database/migrations/2026_12_24_013025_guard_payouts_and_extend_bank_files.php',
     // health_video_papers_guard: the promises and reviews of a sample video go with sample:reset only (plan-WP-23, 023020).
     'database/migrations/2026_12_25_023020_create_video_review_tables.php',
 ];
