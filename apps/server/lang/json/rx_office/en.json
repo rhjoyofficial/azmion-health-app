@@ -23,5 +23,9 @@
     "rx_office.cancel.title": "Cancel prescription {number}?",
     "rx_office.cancel.hint": "The patient is told at once not to follow it any more. This cannot be undone.",
     "rx_office.cancel.confirm": "Cancel it",
-    "rx_office.cancel.done": "This prescription is cancelled."
+    "rx_office.cancel.done": "This prescription is cancelled.",
+    "rx_office.private.title": "A medicine shown to the doctor alone",
+    "rx_office.private.hint": "The patient keeps a medicine private and has shown it to the doctor who signed. Read it only when you must.",
+    "rx_office.private.show": "Show this part",
+    "rx_office.private.line": "Version {n}: {medicine}"
 }

@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
 use App\Modules\Prescriptions\Support\NoticedConsults;
+use App\Modules\Prescriptions\Support\NoticedPrescriptions;
+use App\Modules\Prescriptions\Support\NoticedReports;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
 use Illuminate\Support\Facades\Gate;
@@ -46,6 +48,8 @@ final class ReadableNotices
         private readonly LoginThatPaid $payer,
         private readonly NoticedShares $shares,
         private readonly NoticedConsults $consults,
+        private readonly NoticedPrescriptions $prescriptions,
+        private readonly NoticedReports $reports,
     ) {}
 
     /**
@@ -72,6 +76,8 @@ final class ReadableNotices
         }
         $booked = $this->bookings->of($reader, $booked);
         $written = $this->consults->of($reader, self::consults($notices));
+        $papers = $this->prescriptions->of($reader, self::idsOf($notices, 'prescription'));
+        $reports = $this->reports->of($reader, self::idsOf($notices, 'report'));
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
@@ -83,6 +89,9 @@ final class ReadableNotices
                 'booking' => $booked[$notice->data['id'] ?? ''] ?? null,
                 'consult' => self::isAboutBooking($notice) ? $booked[$notice->data['id'] ?? ''] ?? null
                     : (in_array($notice->data['id'] ?? null, $written, true) ? true : null),
+                'prescription' => in_array($notice->data['id'] ?? null, match ($notice->data['type'] ?? null) {
+                    'report' => $reports, 'consult_prescription' => $written, default => $papers,
+                }, true) ? true : null,
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])
                     : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,
@@ -130,9 +139,21 @@ final class ReadableNotices
      */
     private static function consults(array $notices): array
     {
-        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'consult' && ($notice->data['type'] ?? null) === 'consult_prescription');
+        $about = array_filter($notices, fn (Notification $notice): bool => in_array(self::area($notice), ['consult', 'prescription'], true) && ($notice->data['type'] ?? null) === 'consult_prescription');
 
         return array_values(array_unique(array_filter(array_map(fn (Notification $notice): string => $notice->data['id'] ?? '', $about))));
+    }
+
+    /**
+     * @param  list<Notification>  $notices
+     * @param  'prescription'|'report'  $type
+     * @return list<string>
+     */
+    private static function idsOf(array $notices, string $type): array
+    {
+        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'prescription' && ($notice->data['type'] ?? null) === $type);
+
+        return array_values(array_unique(array_map(fn (Notification $notice): string => (string) ($notice->data['id'] ?? ''), $about)));
     }
 
     /**

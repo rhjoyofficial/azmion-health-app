@@ -26,9 +26,11 @@ final class FhirShape
 
     private const array ANSWER_STATUSES = ['in-progress', 'completed', 'amended', 'entered-in-error', 'stopped'];
 
+    private const array ORDER_STATUSES = ['active', 'on-hold', 'cancelled', 'completed', 'entered-in-error', 'stopped', 'draft', 'unknown'];
+
     /** The field of each type that must point at the Patient of the file. */
     private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient',
-        'DocumentReference' => 'subject', 'Observation' => 'subject'];
+        'DocumentReference' => 'subject', 'Observation' => 'subject', 'MedicationRequest' => 'subject'];
 
     /**
      * @param  array<array-key, mixed>  $bundle
@@ -165,6 +167,17 @@ final class FhirShape
                 // The one who is seen stands first; a doctor whose name is gone is left out.
                 if ($patient === null || data_get($resource, 'participant.0.actor.reference') !== $patient) {
                     $wrong[] = 'participant';
+                }
+                break;
+            case 'MedicationRequest':
+                if (! in_array($resource['status'] ?? null, self::ORDER_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (($resource['intent'] ?? null) !== 'order') {
+                    $wrong[] = 'intent';
+                }
+                if (! self::concept($resource['medicationCodeableConcept'] ?? null)) {
+                    $wrong[] = 'medicationCodeableConcept';
                 }
                 break;
             case 'QuestionnaireResponse':

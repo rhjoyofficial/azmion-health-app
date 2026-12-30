@@ -16,6 +16,7 @@ final readonly class Finding
      * @param  'interaction'|'allergy'|'rule'|'dose'|'duplicate'|'not_checked'|'words'  $kind
      * @param  string|null  $itemId  the line it is about; null: the whole prescription
      * @param  'in_person'|'not_prescribed'|null  $asks  what the tick answers, beside "I have read this"
+     * @param  string|null  $shownNoteId  it is about a private medicine that the patient has shown to this doctor alone
      * @param  bool  $sayDoNotStop  the ready sentence for the advice belongs to it (decision 10)
      */
     public function __construct(
@@ -27,7 +28,14 @@ final readonly class Finding
         public string $textEn,
         public ?string $asks = null,
         public bool $sayDoNotStop = false,
+        public ?string $shownNoteId = null,
     ) {}
+
+    /** What is stored and signed. More people read that than this doctor, so a medicine shown to one doctor has no name there. */
+    public function recordText(): string
+    {
+        return $this->shownNoteId === null ? $this->textEn : RxText::in('en', 'rx_check.shown_record');
+    }
 
     /**
      * With its sentence in both languages from lang/json/rx_check.

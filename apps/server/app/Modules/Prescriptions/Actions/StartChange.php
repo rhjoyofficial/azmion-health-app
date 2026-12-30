@@ -58,7 +58,8 @@ final class StartChange
                 return $open;
             }
             $draft = $this->copy($signed, trim($reason));
-            $this->audit->audit('prescription.change_started', $draft, after: ['number' => $prescription->number, 'version_no' => $draft->version_no], reason: trim($reason));
+            // Not which reason: it may name an illness, and it stands in the version.
+            $this->audit->audit('prescription.change_started', $draft, after: ['number' => $prescription->number, 'version_no' => $draft->version_no, 'reason_given' => true]);
 
             return $draft;
         }, 3);

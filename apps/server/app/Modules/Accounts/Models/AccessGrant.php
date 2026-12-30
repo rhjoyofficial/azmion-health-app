@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\AccessGrantFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * or a doctors.id depending on grantee_type, so it has no relation here; the Policy checks it.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
+ * @property CarbonImmutable|null $valid_until
  * @property string|null $caregiver_link_id the link a caregiver_link grant belongs to (003030)
  */
 #[UseFactory(AccessGrantFactory::class)]

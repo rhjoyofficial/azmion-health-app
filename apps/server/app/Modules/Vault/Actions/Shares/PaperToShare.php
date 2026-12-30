@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
-/** Which papers of a person can go to a doctor (plan-WP-18 decisions 39 and 43): active, and not hidden from everyone. */
+/**
+ * Which papers of a person can go to a doctor (plan-WP-18 decisions 39 and 43): active, and not hidden from everyone. A prescription signed
+ * here is not one of them: a doctor reads it as a prescription, and this row has no picture to show.
+ */
 final class PaperToShare
 {
     /**
@@ -39,7 +42,7 @@ final class PaperToShare
     /** @return Builder<VaultItem> every paper of this person that can be shared */
     public static function of(string $personId): Builder
     {
-        return VaultItem::query()->where('vault_items.person_id', $personId)->where('vault_items.status', 'active')
+        return VaultItem::query()->where('vault_items.person_id', $personId)->where('vault_items.status', 'active')->whereNull('vault_items.prescription_version_id')
             ->whereNotExists(fn (QueryBuilder $rule) => self::hiding($rule)->whereNull('hiding.hidden_from_user_id'));
     }
 

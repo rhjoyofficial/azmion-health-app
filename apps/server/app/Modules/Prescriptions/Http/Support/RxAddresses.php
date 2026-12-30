@@ -7,6 +7,7 @@ namespace App\Modules\Prescriptions\Http\Support;
 use App\Core\Auth\Contracts\AdminSurfacePrompts;
 use App\Models\User;
 use App\Modules\Calls\Support\ConsultState;
+use App\Modules\Prescriptions\Actions\Office\ReadPrivateWarnings;
 use Illuminate\Contracts\Container\Container;
 
 /** Every address the writing page opens or posts to (types/prescriptions-pages.d.ts, RxActions). The page builds none itself. */
@@ -33,8 +34,11 @@ final readonly class RxAddresses
         ];
     }
 
-    /** @return array{sign: string, change: string, cancel: string} */
-    public static function of(string $prescriptionId): array
+    /**
+     * @param  bool  $mayRead  the days of reading are not over
+     * @return array{sign: string, change: string, cancel: string, privateWarnings: string|null}
+     */
+    public static function of(string $prescriptionId, bool $mayRead = true): array
     {
         $it = "/console/prescriptions/{$prescriptionId}";
 
@@ -42,6 +46,7 @@ final readonly class RxAddresses
             'sign' => "{$it}/sign",
             'change' => "{$it}/change",
             'cancel' => "{$it}/cancel",
+            'privateWarnings' => $mayRead && ReadPrivateWarnings::exist($prescriptionId) ? "{$it}/private-warnings" : null,
         ];
     }
 }

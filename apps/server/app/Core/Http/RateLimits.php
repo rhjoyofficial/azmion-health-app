@@ -114,12 +114,28 @@ final class RateLimits
      */
     public static function hitPhone(string $limiter, string $part, string $phoneHash, ?string $own = null): ?int
     {
+        return self::hitPart($limiter, $part, bin2hex($phoneHash).($own === null ? '' : ":{$own}"));
+    }
+
+    /** One part of a limiter for a key of the caller, who knows more than the address: null, and it was counted, else the seconds to wait. */
+    public static function hitPart(string $limiter, string $part, string $of): ?int
+    {
         $value = self::setting($limiter);
         [$count, $minutes] = self::countAndMinutes($value[$part] ?? null);
-        $key = "{$limiter}:{$part}:".bin2hex($phoneHash).($own === null ? '' : ":{$own}");
+        $key = "{$limiter}:{$part}:{$of}";
 
         // Count first, then compare: of two requests of the same moment only one can be the last that is allowed.
         return RateLimiter::hit($key, $minutes * 60) > $count ? max(1, RateLimiter::availableIn($key)) : null;
+    }
+
+    /** Takes the last hitPart() back, for a limit that counts wrong tries only. */
+    public static function giveBack(string $limiter, string $part, string $of): void
+    {
+        $key = "{$limiter}:{$part}:{$of}";
+        if (RateLimiter::attempts($key) > 0) {
+            $value = self::setting($limiter);
+            RateLimiter::decrement($key, self::countAndMinutes($value[$part] ?? null)[1] * 60);
+        }
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Modules\Accounts\Support\AccessLock;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\HiddenItemType;
+use App\Modules\Accounts\Support\PaperOfPrescription;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Accounts\Support\SharingLists;
@@ -22,7 +23,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Hides one item of a person the actor manages (plan-WP-08 decision 18): from everyone but the person and the family
  * managers, or from one adult of the family or one caregiver. No step-up: hiding only takes access away. The rule keeps
- * the item's id alone; whether that item exists is the owning module's question.
+ * the item's id alone; whether that item exists is the owning module's question. For the paper of a prescription in the health records
+ * the rule is written for the prescription.
  */
 final class HideItem
 {
@@ -42,7 +44,7 @@ final class HideItem
     public function handle(User $actor, string $personId, string $itemType, string $itemId, ?string $fromUserId = null): PrivacyRule
     {
         $this->guard->authorize($actor, $personId, Scope::Manage);
-        $type = HiddenItemType::from($itemType);
+        [$type, $itemId] = PaperOfPrescription::ruleFor($personId, HiddenItemType::from($itemType), $itemId);
 
         return DB::transaction(function () use ($actor, $personId, $type, $itemId, $fromUserId): PrivacyRule {
             $this->lock->person($personId);

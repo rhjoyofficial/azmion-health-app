@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Calls\Support\ConsultState;
+use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\MedicineInteraction;
@@ -49,7 +50,7 @@ final class CaseReader
                 $contents[$content->id] = $content->name;
             }
         }
-        $doctor = (string) DB::table('doctors')->where('id', $prescription->doctor_id)->value('user_id');
+        $doctor = (string) DoctorRows::loginOf($prescription->doctor_id);
         $ask = [];
         foreach ($this->settings->json('rx.ask_above_units') as $unit => $most) {
             if (is_int($most)) {

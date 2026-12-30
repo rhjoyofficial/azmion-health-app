@@ -64,6 +64,7 @@ const props: RxOfficePageProps = {
     reasonMinChars: 5,
     actions: {
         read: '/admin/prescriptions/p1/read',
+        privateWarnings: null,
         cancel: '/admin/prescriptions/p1/cancel',
     },
 };
