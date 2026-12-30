@@ -69,7 +69,8 @@ export function OwnComplaintList({ page }: { page: OwnComplaintsPage }) {
             <p className="text-body text-text-secondary">
                 {t('complaints.description')}
             </p>
-            <section aria-label={t('complaints.list')} className={CARD}>
+            {/* The table has the name; a second one around it would be read out twice. */}
+            <div className={CARD}>
                 <DataTable
                     prop="list"
                     data={page.list}
@@ -81,7 +82,7 @@ export function OwnComplaintList({ page }: { page: OwnComplaintsPage }) {
                         message: t('complaints.empty.message'),
                     }}
                 />
-            </section>
+            </div>
             <NewComplaint page={page} />
         </div>
     );

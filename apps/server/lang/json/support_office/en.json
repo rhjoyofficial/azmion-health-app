@@ -69,7 +69,7 @@
     "support_office.column.contact": "Whom",
     "support_office.column.actions": "What to do",
     "support_office.late": "Late",
-    "support_office.tries": "Tried {count} times",
+    "support_office.tries": "Tries: {count}",
     "support_office.open_case": "Open the message",
     "support_office.open_booking": "Open the booking",
     "support_office.no_contact": "No name and number here",
