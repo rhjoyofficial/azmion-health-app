@@ -146,6 +146,7 @@
     "call.chat.not_loaded": "এখন মেসেজ আনা যাচ্ছে না।",
     "call.chat.closed": "এখন এখানে শুধু পড়া যাবে।",
     "call.chat.somebody": "এই কলের একজন",
+    "call.chat.taken_over": "{name} এখন দায়িত্ব নিয়েছেন। আপনি এখানে যা পাঠিয়েছেন, তা তিনি দেখতে পারেন।",
     "call.chat.field": "আপনার মেসেজ",
     "call.chat.send": "পাঠান",
     "call.chat.not_sent": "মেসেজটি যায়নি। আবার চেষ্টা করুন।",

@@ -146,6 +146,7 @@
     "call.chat.not_loaded": "The messages cannot be loaded just now.",
     "call.chat.closed": "You can only read here now.",
     "call.chat.somebody": "Somebody in this call",
+    "call.chat.taken_over": "{name} has taken over. They can see what you have sent here.",
     "call.chat.field": "Your message",
     "call.chat.send": "Send",
     "call.chat.not_sent": "Your message was not sent. Try again.",

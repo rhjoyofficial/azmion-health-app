@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Actions\Numbers;
 
 use App\Modules\Calls\Models\CallDrop;
+use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallQualityStat;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\ConsultRows;
@@ -30,8 +31,10 @@ final class SumUpNumbers
                 return;
             }
             $sessions = CallSession::query()->select('id')->where('consult_id', $consult->id);
+            // A doctor the patient of "a doctor now" went on from was in no call with them.
+            $left = DB::table('call_participants')->select('id')->whereIn('call_session_id', $sessions)->where('removed_reason', CallParticipant::OTHER_DOCTOR);
             $consult->forceFill(['quality_summary' => $this->summary(
-                CallQualityStat::query()->where('consult_id', $consult->id)->orderBy('minute')->orderBy('id')->get()->toBase(),
+                CallQualityStat::query()->where('consult_id', $consult->id)->whereNotIn('call_participant_id', $left)->orderBy('minute')->orderBy('id')->get()->toBase(),
                 CallDrop::query()->whereIn('call_session_id', $sessions)->count(),
                 DB::table('call_participants')->whereIn('call_session_id', $sessions)->whereIn('role', ['doctor', 'patient', 'guardian'])->pluck('id')->all(),
             )])->save();

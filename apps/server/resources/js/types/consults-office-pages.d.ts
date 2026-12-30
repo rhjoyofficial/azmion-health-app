@@ -68,6 +68,8 @@ export type OfficeRoom = {
         role: CallRole;
         joinedAt: string | null;
         leftAt: string | null;
+        /** A doctor whose patient of "a doctor now" went on to another one. */
+        isReplaced: boolean;
         /** "I could not come in", with the word of the browser. Basis: D11. */
         triedAt: string | null;
         triedReason:

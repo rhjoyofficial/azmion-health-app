@@ -63,6 +63,7 @@
     "call_office.room.reason": "কেন শেষ হলো",
     "call_office.room.people": "কারা ছিলেন",
     "call_office.room.never_in": "কক্ষে আসেননি",
+    "call_office.room.replaced": "রোগী অন্য ডাক্তারের কাছে গেছেন",
     "call_office.room.tried": "{at} সময়ে ঢুকতে পারেননি: {reason}",
     "call_office.tried_reason.no_microphone": "মাইক্রোফোন নেই",
     "call_office.tried_reason.no_camera": "ক্যামেরা নেই",

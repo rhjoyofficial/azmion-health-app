@@ -68,7 +68,10 @@ final class ShowConsult
             'endReason' => $session->end_reason,
             'togetherSeconds' => $session->together_seconds,
             'people' => $people->map(static fn (CallParticipant $one): array => [
-                'role' => $one->role, 'joinedAt' => $one->joined_at?->toIso8601ZuluString(), 'leftAt' => $one->left_at?->toIso8601ZuluString(),
+                'role' => $one->role, 'joinedAt' => $one->joined_at?->toIso8601ZuluString(),
+                // A doctor of "a doctor now" whose patient went on: their place ended there, seen or not.
+                'leftAt' => ($one->left_at ?? ($one->removed_reason === CallParticipant::OTHER_DOCTOR ? $one->removed_at : null))?->toIso8601ZuluString(),
+                'isReplaced' => $one->removed_reason === CallParticipant::OTHER_DOCTOR,
                 'triedAt' => $one->tried_at?->toIso8601ZuluString(), 'triedReason' => $one->tried_reason,
             ])->values()->all(),
             'breaks' => $drops->map(static fn (CallDrop $one): array => [

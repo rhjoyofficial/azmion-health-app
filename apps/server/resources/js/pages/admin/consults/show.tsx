@@ -195,6 +195,9 @@ function Room({ room }: { room: OfficeRoom }) {
                                       until: at(one.leftAt),
                                   })}
                         </span>
+                        {one.isReplaced ? (
+                            <span>{t('call_office.room.replaced')}</span>
+                        ) : null}
                         {one.triedReason === null ? null : (
                             <span>
                                 {t('call_office.room.tried', {

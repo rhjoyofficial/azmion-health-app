@@ -63,6 +63,7 @@
     "call_office.room.reason": "Why it ended",
     "call_office.room.people": "Who was there",
     "call_office.room.never_in": "Was never in the room",
+    "call_office.room.replaced": "The patient went on to another doctor",
     "call_office.room.tried": "Could not come in at {at}: {reason}",
     "call_office.tried_reason.no_microphone": "no microphone",
     "call_office.tried_reason.no_camera": "no camera",
