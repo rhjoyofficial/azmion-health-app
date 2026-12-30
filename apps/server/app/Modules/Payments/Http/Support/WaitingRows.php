@@ -19,6 +19,7 @@ use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Contracts\PayoutAccount;
+use App\Modules\Payments\Contracts\AskedTerms;
 use App\Modules\Payments\Contracts\PerkTerms;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
@@ -125,7 +126,7 @@ final class WaitingRows
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
         }
         [$doctors, $recovered] = $this->doctors($viewer, $approvals);
-        $given = $this->perks->lines($approvals->whereIn('kind', [PerkTerms::COUPON, PerkTerms::STEP]));
+        $given = $this->perks->lines($approvals->whereIn('kind', [PerkTerms::COUPON, PerkTerms::STEP])->toBase()->map(static fn (MoneyApproval $row): AskedTerms => $row->asTerms()));
         foreach ($approvals as $row) {
             $about = $payments->get($row->subject_id) ?? $onTheirWay->get($row->subject_id);
             $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND, LeftAccount::KIND, PerkTerms::STEP], true) ? null : $row->amount_taka, 'setting' => $given[$row->id] ?? self::setting($row), 'whose' => $doctors[$row->id] ?? null, 'approval' => $row->kind === LeftAccount::KIND ? $row : null, 'isRecovered' => isset($recovered[$row->id]),

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 final class PerkTierFactory extends Factory
 {
+    /** @use AgreedByTwo<PerkTier> */
     use AgreedByTwo;
 
     protected $model = PerkTier::class;

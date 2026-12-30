@@ -7,8 +7,8 @@ namespace App\Modules\Perks\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Payments\Contracts\AskedTerms;
 use App\Modules\Payments\Contracts\PerkTerms;
-use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\TwoPeople;
 use App\Modules\Perks\Models\Coupon;
@@ -121,7 +121,7 @@ final readonly class SaveCoupon
      * @throws PaymentProblem nothing_waits, second_person_same, asker_may_not, coupon_over, coupon_fewer_uses, coupon_is_on (409)
      * @throws AuthorizationException
      */
-    public function decide(User $by, MoneyApproval $asked, bool $agrees): void
+    public function decide(User $by, AskedTerms $asked, bool $agrees): void
     {
         OfficeRights::change($by);
         DB::transaction(function () use ($by, $asked, $agrees): void {
@@ -144,7 +144,7 @@ final readonly class SaveCoupon
 
     private function needsSecond(User $by, Coupon $coupon, int $cost): bool
     {
-        if (MoneyApproval::query()->where('kind', PerkTerms::COUPON)->where('subject_id', $coupon->id)->where('status', 'approved')->where('amount_taka', '>=', $cost)->exists()) {
+        if ($this->people->hasAgreed(PerkTerms::COUPON, $coupon->id, $cost)) {
             return false;
         }
 

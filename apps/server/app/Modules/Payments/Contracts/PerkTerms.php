@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Contracts;
 
 use App\Models\User;
-use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Support\PaymentProblem;
 use Illuminate\Auth\Access\AuthorizationException;
 
@@ -24,12 +23,12 @@ interface PerkTerms
      * @throws PaymentProblem nothing_waits, second_person_same, asker_may_not, step_twice (409)
      * @throws AuthorizationException
      */
-    public function decide(User $by, MoneyApproval $asked, bool $agrees): void;
+    public function decide(User $by, AskedTerms $asked, bool $agrees): void;
 
     /**
      * What exactly each request asks for, in one sentence.
      *
-     * @param  iterable<MoneyApproval>  $asked
+     * @param  iterable<AskedTerms>  $asked
      * @return array<string, string> by the id of the request
      */
     public function lines(iterable $asked): array;

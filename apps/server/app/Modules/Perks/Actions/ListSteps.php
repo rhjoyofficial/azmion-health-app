@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Perks\Actions;
 
 use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Payments\Contracts\PerkTerms;
+use App\Modules\Payments\Support\TwoPeople;
 use App\Modules\Perks\Http\Support\PerkOffice;
 use App\Modules\Perks\Models\LoyaltyTier;
 use App\Modules\Perks\Models\PerkTier;
@@ -19,14 +19,14 @@ final readonly class ListSteps
 {
     private const int AT_MOST = 100;
 
-    public function __construct(private SettingsService $settings, private Clock $clock) {}
+    public function __construct(private SettingsService $settings, private TwoPeople $people) {}
 
     /** @return array<string, mixed> StepsPage */
     public function handle(User $viewer): array
     {
         $loyalty = LoyaltyTier::query()->orderByDesc('is_active')->orderBy('measure')->orderBy('threshold')->orderBy('id')->limit(self::AT_MOST)->get();
         $shop = PerkTier::query()->orderByDesc('is_active')->orderBy('discount_bp')->orderBy('id')->limit(self::AT_MOST)->get();
-        $waits = PerkOffice::waiting(PerkTerms::STEP, $loyalty->toBase()->concat($shop)->map(static fn (LoyaltyTier|PerkTier $step): string => $step->id), $this->clock->now());
+        $waits = $this->people->waiting(PerkTerms::STEP, [...$loyalty->modelKeys(), ...$shop->modelKeys()]);
         $mayChange = OfficeRights::may($viewer);
 
         return [
@@ -38,14 +38,14 @@ final readonly class ListSteps
     /**
      * @param  'loyalty'|'shop'  $kind
      * @param  Collection<int, covariant LoyaltyTier|PerkTier>  $steps
-     * @param  Collection<string, bool>  $waits
+     * @param  array<string, true>  $waits
      * @return array<string, mixed> StepList
      */
-    private static function list(string $kind, Collection $steps, Collection $waits, bool $mayChange, bool $isPaused): array
+    private static function list(string $kind, Collection $steps, array $waits, bool $mayChange, bool $isPaused): array
     {
         return ['isPaused' => $isPaused, 'makeUrl' => $mayChange ? PerkOffice::STEPS."/{$kind}" : null,
             'rows' => array_values($steps->map(static function (LoyaltyTier|PerkTier $step) use ($kind, $waits, $mayChange): array {
-                $isWaiting = $waits->has($step->id);
+                $isWaiting = isset($waits[$step->id]);
                 $url = static fn (bool $may, string $way): ?string => $mayChange && $may ? PerkOffice::STEPS."/{$kind}/{$step->id}/{$way}" : null;
 
                 return ['id' => $step->id, 'nameEn' => $step->name_en, 'nameBn' => $step->name_bn, 'isOn' => $step->is_active, 'isWaiting' => $isWaiting,

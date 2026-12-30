@@ -6,12 +6,12 @@ namespace App\Modules\Perks\Support;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
+use App\Modules\Payments\Contracts\BasketSums;
 use App\Modules\Payments\Contracts\Discount;
 use App\Modules\Payments\Contracts\DiscountedBasket;
 use App\Modules\Payments\Contracts\DiscountParts;
 use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\DiscountWish;
-use App\Modules\Payments\Models\Checkout;
 use App\Modules\Perks\Models\Coupon;
 use App\Modules\Perks\Models\CouponRedemption;
 use App\Modules\Perks\Models\PerkReturn;
@@ -42,7 +42,7 @@ final readonly class PerkDiscounts implements Discounts
             DB::update('UPDATE coupons SET updated_at = updated_at WHERE id = ?', [$id]);
         }
 
-        $payers = Checkout::query()->whereKey($basketIds)->where('tokens_spent', '>', 0)->pluck('payer_user_id')->push(($wish->tokenTaka ?? 0) > 0 ? $payerId : null)->filter()->unique()->values()->all();
+        $payers = array_unique(array_filter([...BasketSums::payersWithTokens($basketIds), ($wish->tokenTaka ?? 0) > 0 ? $payerId : null]));
         $lots = DB::table('token_lots')->whereIn('user_id', $payers)->where('remaining', '>', 0)->orderBy('id')->pluck('id');
         foreach ($lots as $id) {
             DB::update('UPDATE token_lots SET updated_at = updated_at WHERE id = ?', [$id]);
@@ -72,7 +72,7 @@ final readonly class PerkDiscounts implements Discounts
         $use = $this->coupons->live($basketId);
         $code = $use === null ? null : (string) Coupon::query()->findOrFail($use->coupon_id)->code;
 
-        return new DiscountWish($code, $this->purse->heldFor($basketId) === 0 ? 0 : Checkout::query()->findOrFail($basketId)->token_discount_taka);
+        return new DiscountWish($code, $this->purse->heldFor($basketId) === 0 ? 0 : BasketSums::of($basketId)->tokenTaka);
     }
 
     public function putAside(string $basketId, Discount $discount): void
@@ -80,7 +80,7 @@ final readonly class PerkDiscounts implements Discounts
         if ($discount->couponTaka === 0 && $discount->tokenTaka === 0) {
             return;
         }
-        $payerId = Checkout::query()->findOrFail($basketId)->payer_user_id;
+        $payerId = BasketSums::of($basketId)->payerId;
         if ($discount->couponTaka > 0) {
             $this->coupons->putAside($discount->couponId ?? throw new LogicException('a coupon has an id'), $basketId, $payerId, $discount->couponTaka);
         }
@@ -97,23 +97,23 @@ final readonly class PerkDiscounts implements Discounts
 
     public function areThere(DiscountedBasket $basket): bool
     {
-        $row = Checkout::query()->findOrFail($basket->id ?? throw new LogicException('money came for a basket that is not written'));
+        $row = BasketSums::of($basket->id ?? throw new LogicException('money came for a basket that is not written'));
 
         return $this->couponIsThere($basket, $row) && $this->tokensAreThere($basket, $row);
     }
 
     public function spend(string $basketId): void
     {
-        $row = Checkout::query()->findOrFail($basketId);
-        if ($row->coupon_discount_taka > 0 && $this->coupons->live($basketId) === null) {
+        $row = BasketSums::of($basketId);
+        if ($row->couponTaka > 0 && $this->coupons->live($basketId) === null) {
             $last = CouponRedemption::query()->where('checkout_id', $basketId)->orderByDesc('id')->firstOrFail();
-            $this->coupons->putAside($last->coupon_id, $basketId, $row->payer_user_id, $row->coupon_discount_taka);
+            $this->coupons->putAside($last->coupon_id, $basketId, $row->payerId, $row->couponTaka);
         }
-        if ($row->tokens_spent > 0) {
+        if ($row->tokensSpent > 0) {
             if ($this->purse->heldFor($basketId) === 0) {
-                $this->purse->putAside($basketId, $row->payer_user_id, $row->tokens_spent);
+                $this->purse->putAside($basketId, $row->payerId, $row->tokensSpent);
             }
-            $this->purse->spend($basketId, $row->payer_user_id);
+            $this->purse->spend($basketId, $row->payerId);
         }
     }
 
@@ -137,38 +137,38 @@ final readonly class PerkDiscounts implements Discounts
         if ($parts->total() === 0) {
             return;
         }
-        $basket = Checkout::query()->findOrFail($basketId);
+        $basket = BasketSums::of($basketId);
         $return = PerkReturn::query()->create(['checkout_id' => $basketId, 'kind' => $kind, 'cause_ref' => $causeRef, 'refund_id' => $refundId,
-            'tier_taka' => $parts->tierTaka, 'coupon_taka' => $parts->couponTaka, 'token_taka' => $parts->tokenTaka, 'tokens' => $parts->tokenTaka * (int) $basket->tokens_per_taka_snapshot]);
+            'tier_taka' => $parts->tierTaka, 'coupon_taka' => $parts->couponTaka, 'token_taka' => $parts->tokenTaka, 'tokens' => $parts->tokenTaka * $basket->tokensPerTaka]);
         if ($return->tokens > 0) {
-            $this->purse->giveBack($return, $basket->payer_user_id, $this->purse->lastDay($basketId, $byPatient ? null : $this->settings->int('tokens.returned_min_days')));
+            $this->purse->giveBack($return, $basket->payerId, $this->purse->lastDay($basketId, $byPatient ? null : $this->settings->int('tokens.returned_min_days')));
         }
         // The use is free again only when everything the coupon gave came back.
-        if ($parts->couponTaka > 0 && (int) PerkReturn::query()->where('checkout_id', $basketId)->sum('coupon_taka') === $basket->coupon_discount_taka) {
+        if ($parts->couponTaka > 0 && (int) PerkReturn::query()->where('checkout_id', $basketId)->sum('coupon_taka') === $basket->couponTaka) {
             $this->coupons->free($basketId, 'returned');
         }
         $this->audit->audit('perk_return.made', $return, after: $return->only(['checkout_id', 'kind', 'tier_taka', 'coupon_taka', 'token_taka', 'tokens']));
     }
 
-    private function couponIsThere(DiscountedBasket $basket, Checkout $row): bool
+    private function couponIsThere(DiscountedBasket $basket, BasketSums $row): bool
     {
-        if ($row->coupon_discount_taka === 0 || $this->coupons->live($row->id) !== null) {
+        if ($row->couponTaka === 0 || $this->coupons->live($row->id) !== null) {
             return true;
         }
         $coupon = $this->coupons->again($basket);
 
-        return $coupon !== null && CouponDesk::worth($coupon, $basket->listTaka) >= $row->coupon_discount_taka;
+        return $coupon !== null && CouponDesk::worth($coupon, $basket->listTaka) >= $row->couponTaka;
     }
 
-    private function tokensAreThere(DiscountedBasket $basket, Checkout $row): bool
+    private function tokensAreThere(DiscountedBasket $basket, BasketSums $row): bool
     {
-        if ($row->tokens_spent === 0 || $this->purse->heldFor($row->id) === $row->tokens_spent) {
+        if ($row->tokensSpent === 0 || $this->purse->heldFor($row->id) === $row->tokensSpent) {
             return true;
         }
-        $left = $row->subtotal_taka - $row->perk_discount_taka - $row->loyalty_discount_taka - $row->coupon_discount_taka;
+        $left = $row->listTaka - $row->tierTaka - $row->couponTaka;
 
-        return $row->token_discount_taka <= self::mostIn($left, $this->settings->int('tokens.max_redeem_bp'))
-            && $this->purse->free($row->payer_user_id, $row->id) >= $row->tokens_spent && ! $this->own->is($basket);
+        return $row->tokenTaka <= self::mostIn($left, $this->settings->int('tokens.max_redeem_bp'))
+            && $this->purse->free($row->payerId, $row->id) >= $row->tokensSpent && ! $this->own->is($basket);
     }
 
     /** Rounded down: tokens never pay more than the setting says. */

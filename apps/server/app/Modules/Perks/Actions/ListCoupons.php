@@ -53,11 +53,11 @@ final readonly class ListCoupons
         $ids = $coupons->map(static fn (Coupon $coupon): string => $coupon->id);
         $used = DB::table('coupon_redemptions')->whereIn('coupon_id', $ids)->whereNull('reversed_at')->groupBy('coupon_id')
             ->selectRaw('coupon_id, count(*) AS uses, sum(discount_taka) AS taka')->get()->keyBy('coupon_id');
-        $waits = PerkOffice::waiting(PerkTerms::COUPON, $ids, $now);
+        $waits = $this->people->waiting(PerkTerms::COUPON, array_values($ids->all()));
 
         return array_values($coupons->map(static function (Coupon $coupon) use ($used, $waits, $mayChange, $now): array {
             $isOver = $coupon->valid_to->lessThanOrEqualTo($now);
-            $isWaiting = $waits->has($coupon->id);
+            $isWaiting = isset($waits[$coupon->id]);
             $url = static fn (bool $may, string $way): ?string => $mayChange && $may ? PerkOffice::COUPONS."/{$coupon->id}/{$way}" : null;
 
             return ['id' => $coupon->id, 'code' => $coupon->code, 'state' => match (true) {

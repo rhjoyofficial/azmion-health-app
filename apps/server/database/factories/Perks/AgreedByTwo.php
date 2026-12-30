@@ -13,10 +13,12 @@ use Illuminate\Support\Str;
 /**
  * A step or a shop tier that is on needs a second person who agreed to its terms in the same transaction (plan-WP-14, 014010). The factories
  * write that agreement too, so that a test asks for a step and gets one.
+ *
+ * @template TModel of Model
  */
 trait AgreedByTwo
 {
-    /** @param Collection<int, Model> $results */
+    /** @param  Collection<int, TModel>  $results */
     protected function store(Collection $results): void
     {
         DB::transaction(function () use ($results): void {

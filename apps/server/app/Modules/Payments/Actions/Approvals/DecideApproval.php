@@ -70,7 +70,7 @@ final readonly class DecideApproval
             LeftShare::KIND => $this->share->decide($by, $row, $agrees),
             LastPayout::KIND => $this->last->decide($by, $row, $agrees),
             LeftAccount::KIND => $this->account->decide($by, $row, $agrees),
-            PerkTerms::COUPON, PerkTerms::STEP => $this->perks->decide($by, $row, $agrees),
+            PerkTerms::COUPON, PerkTerms::STEP => $this->perks->decide($by, $row->asTerms(), $agrees),
             default => throw new NotFoundHttpException,
         };
     }

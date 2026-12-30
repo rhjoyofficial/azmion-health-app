@@ -7,8 +7,8 @@ namespace App\Modules\Perks\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Payments\Contracts\AskedTerms;
 use App\Modules\Payments\Contracts\PerkTerms;
-use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\TwoPeople;
 use App\Modules\Perks\Models\LoyaltyTier;
@@ -112,7 +112,7 @@ final readonly class SaveStep
      * @throws PaymentProblem nothing_waits, second_person_same, asker_may_not, step_twice (409)
      * @throws AuthorizationException
      */
-    public function decide(User $by, MoneyApproval $asked, bool $agrees): void
+    public function decide(User $by, AskedTerms $asked, bool $agrees): void
     {
         OfficeRights::change($by);
         DB::transaction(function () use ($by, $asked, $agrees): void {

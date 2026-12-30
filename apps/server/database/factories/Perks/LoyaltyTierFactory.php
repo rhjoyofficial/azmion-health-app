@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 final class LoyaltyTierFactory extends Factory
 {
+    /** @use AgreedByTwo<LoyaltyTier> */
     use AgreedByTwo;
 
     protected $model = LoyaltyTier::class;

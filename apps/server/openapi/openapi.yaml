@@ -1197,7 +1197,7 @@ paths:
         post:
             operationId: payBooking
             summary: 'Pay a held booking: open the page of the bank.'
-            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, own_doctor (the doctor acts for the patient since the time was held), nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. coupon and use_tokens are what the price was asked with; whoever may not use them gets 403. Problems: coupon_wrong, coupon_used, coupon_used_up, coupon_min_spend and coupon_not_for_this (422), coupons_paused (409), too_many_codes (429; paying without a code still works), below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, own_doctor (the doctor acts for the patient since the time was held), nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -1221,6 +1221,9 @@ paths:
                                         maximum: 10000000,
                                     }
                                 instead: { type: boolean }
+                                coupon:
+                                    { type: [string, 'null'], maxLength: 64 }
+                                use_tokens: { type: boolean }
             responses:
                 '201':
                     description: The payment has started, or nothing was left to pay.
@@ -1277,6 +1280,47 @@ paths:
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
                 '503': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/pay/quote:
+        post:
+            operationId: pricePayment
+            summary: 'What it costs with a discount code and with the own tokens.'
+            description: 'The answer of GET /bookings/{booking}/pay with these two in it. It writes nothing and puts nothing aside: send the same coupon and use_tokens with the payment. How many tokens are used only the server says. A wrong, an ended and a switched-off code give the same answer; after ten wrong ones in ten minutes no code is read for a while, and paying without a code still works. Problems: nothing_to_pay and coupons_paused (409), coupon_wrong, coupon_used, coupon_used_up, coupon_min_spend and coupon_not_for_this (422), too_many_codes (429, with retry_after_seconds). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                                coupon:
+                                    { type: [string, 'null'], maxLength: 64 }
+                                use_tokens: { type: boolean }
+            responses:
+                '200':
+                    description: The sums of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PaymentOffer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /payments/{payment}:
         get:
             operationId: showPaymentState
@@ -7784,12 +7828,23 @@ components:
                 kind:
                     {
                         type: string,
-                        enum: [doctor_service, platform_fee, due, wallet],
+                        enum:
+                            [
+                                doctor_service,
+                                platform_fee,
+                                due,
+                                wallet,
+                                perk_discount,
+                                loyalty_discount,
+                                coupon_discount,
+                                token_discount,
+                                fee_difference,
+                            ],
                     }
                 taka:
                     {
                         type: integer,
-                        description: 'Whole taka; below zero for the wallet part.',
+                        description: 'Whole taka; below zero for the wallet part and for what we pay of it.',
                     }
         PaymentQuote:
             type: object
@@ -7815,6 +7870,10 @@ components:
                     uses_wallet,
                     with_wallet,
                     without_wallet,
+                    coupon,
+                    coupon_taka,
+                    uses_tokens,
+                    most_token_taka,
                     is_paid_by_another,
                     running,
                     running_checkout_id,
@@ -7850,6 +7909,19 @@ components:
                             ],
                     }
                 without_wallet: { $ref: '#/components/schemas/PaymentQuote' }
+                coupon:
+                    {
+                        type: [string, 'null'],
+                        description: 'The discount code in these sums; null: none.',
+                    }
+                coupon_taka: { type: integer, minimum: 0 }
+                uses_tokens: { type: boolean }
+                most_token_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'What the own tokens could pay of this. 0: offer no tokens.',
+                    }
                 is_paid_by_another: { type: boolean }
                 running: { type: [string, 'null'], enum: [this, due, null] }
                 running_checkout_id: { type: [string, 'null'], format: uuid }
