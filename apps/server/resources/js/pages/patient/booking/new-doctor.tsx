@@ -13,6 +13,7 @@ import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { useCameBack } from '@/kit/booking/came-back';
+import { CancelDialog } from '@/kit/booking/cancel-dialog';
 import { useHeldSeconds } from '@/kit/booking/held-seconds';
 import { HoldClock } from '@/kit/booking/hold-clock';
 import { LeaveGuard } from '@/kit/booking/leave-guard';
@@ -38,7 +39,6 @@ import type {
     NewDoctorPage,
     PassOffer,
 } from '@/types/booking-pages';
-import { CancelDialog } from './cancel-dialog';
 import { When } from './parts';
 
 /** What "Look" asks for. When the offer is answered or over, another page comes. */

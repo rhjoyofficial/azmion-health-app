@@ -46,7 +46,6 @@ import type {
     EarlierTime,
     MoveOffer,
 } from '@/types/booking-pages';
-import { CancelDialog, CancelWords } from './cancel-dialog';
 import { BookingBadge, DoctorLine, ModeText, When } from './parts';
 
 const MOVE_ID = 'another-time';
