@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Everything but the PHP tests: spec, style, static analysis, page tests and browser tests.
+  # Everything but the PHP tests and the browser tests: spec, style, static analysis, unit tests of the pages, site journeys.
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -150,23 +150,25 @@ jobs:
         run: pnpm test
 
       # R16: the Chromium build of the locked Playwright version, cached across runs.
-      - name: Cache Playwright Chromium
+      - &chromium_cache
+        name: Cache Playwright Chromium
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('apps/server/pnpm-lock.yaml') }}
 
-      - name: Install Playwright Chromium
+      - &chromium
+        name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
-      - name: Playwright system libraries (cache hit)
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
-
-      - name: JS browser tests (Vite+, Chromium)
-        run: pnpm test:browser
+      # The package servers answered so slowly once (30 Dec 2026: 816 s) that the whole job was cut off: give up on a silent server early, ask again.
+      - &chromium_libraries
+        name: System libraries of Chromium
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-patience
+          pnpm exec playwright install-deps chromium
 
       # The public website, served by PHP on this runner and walked in Chromium (plan-WP-10 decision 42): the same
       # journeys as the last step of scripts/check.ps1.
@@ -186,6 +188,34 @@ jobs:
       - *checkout
       - name: AI service, tests, image, health and walls
         run: pwsh -NoProfile -File scripts/check-ai-service.ps1 -Name ai-ci
+
+  # The browser tests, split over two machines by test file (Vitest --shard); every file runs on exactly one of them.
+  browser:
+    name: browser ${{ matrix.shard }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: apps/server
+    env: *env
+    steps:
+      - *checkout
+      - *php
+      - *node
+      - *pnpm
+      - *composer
+      - *prepare
+      - *packages
+      - *build
+      - *chromium_cache
+      - *chromium
+      - *chromium_libraries
+      - name: JS browser tests (Vite+, Chromium)
+        run: pnpm test:browser --shard=${{ matrix.shard }}/2
 
   # The PHP tests, split over four machines by test class (Pest --shard); every test runs in exactly one of them.
   php:
