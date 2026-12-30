@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Core\Auth\Surface;
 use App\Models\User;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
 use App\Modules\Calls\Support\CallsCheck;
+use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CallScene;
