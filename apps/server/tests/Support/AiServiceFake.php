@@ -73,6 +73,7 @@ final class AiServiceFake
     public static function answers(): self
     {
         $service = new self;
+        config(['core.ai.url' => 'http://ai:8000']);
         Http::preventStrayRequests();
         Http::fake($service->answer(...));
 

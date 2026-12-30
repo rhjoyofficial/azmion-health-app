@@ -32,7 +32,8 @@ uses(RefreshDatabase::class);
  */
 
 beforeEach(function (): void {
-    $url = config()->string('core.ai.url');
+    $url = 'http://ai:8000';
+    config(['core.ai.url' => $url]);
     Http::allowStrayRequests(["{$url}/*"]);
     try {
         $isUp = Http::connectTimeout(1)->timeout(5)->get("{$url}/v1/jobs/0")->status() > 0;
