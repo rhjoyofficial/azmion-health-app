@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Does somebody of the office stand on a side of this consult (plan-WP-17 decisions 20 and 24)? Asked before the record is read, which
- * may hold what the family must not learn, and before a consult is closed for a doctor, which gives money back and is nobody's own word.
+ * may hold what the family must not learn, before a prescription is cancelled, and before a consult is closed for a doctor, which gives money
+ * back and is nobody's own word.
  * The sides are the doctor of the consult, the patient, whoever paid, and whoever manages or cares for one of them: the rule of the money
  * (plan-WP-13 decision 44), by every login with the same phone number. That rule does not know a husband and a wife without a child, so
  * everybody the family module knows near the reader counts too (PersonsNear, as in plan-WP-15 decision 21). It names too many rather than
