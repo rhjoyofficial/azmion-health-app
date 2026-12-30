@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Models\User;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Support\AccessProblem;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\TwoStepForcer;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\DB;
  * The database still refuses a role of another account kind (user_roles_kind_guard) and, at COMMIT, a login with
  * two-step off holding a role outside PAT, FAD, DOC, DUT.
  *
+ * No staff role for a login without a phone number (staff_without_number): where two people are needed, one human with two logins is
+ * known by the number alone (users_same_person). What got here by another way is named once a day (StaffWithoutNumberJob).
+ *
  * Who may call it: no WP-07 route does. WP-09's role assignment route (AD-08) carries the role permission and
  * `step_up`; seeders and the sample data call it from the console.
  */
@@ -31,12 +35,18 @@ final class GrantRole
         private readonly AuditLogger $audit,
     ) {}
 
+    /** @throws AccessProblem staff_without_number (422) */
     public function handle(User $user, string $roleCode, ?User $grantedBy = null, ?string $scopeType = null, ?string $scopeId = null): UserRole
     {
         return DB::transaction(function () use ($user, $roleCode, $grantedBy, $scopeType, $scopeId): UserRole {
             $this->lock->lockUser($user->id);
 
-            $roleId = (string) Role::query()->where('code', $roleCode)->valueOrFail('id');
+            $role = Role::query()->where('code', $roleCode)->firstOrFail(['id', 'account_kind']);
+            $roleId = $role->id;
+            // Read under the lock, not from the copy in hand.
+            if ($role->account_kind === 'staff' && DB::table('users')->where('id', $user->id)->whereNull('phone_hash')->exists()) {
+                throw new AccessProblem('staff_without_number', 422, 'roles');
+            }
             $grant = UserRole::query()->create([
                 'user_id' => $user->id,
                 'role_id' => $roleId,
