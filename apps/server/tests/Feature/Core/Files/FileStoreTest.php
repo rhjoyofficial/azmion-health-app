@@ -387,7 +387,7 @@ it('plays a recording inline, never as a download', function (): void {
     $response = $this->get($this->files->link($track, 'kit.files.show'));
 
     $response->assertOk()->assertHeader('Content-Disposition', 'inline');
-    expect($track->encryption)->toBe(Encryption::Bucket)
+    expect($track->encryption)->toBe(Encryption::Pieces)
         ->and($response->streamedContent())->toBe($ogg);
 });
 
