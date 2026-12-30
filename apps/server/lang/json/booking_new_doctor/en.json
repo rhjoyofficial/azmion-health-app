@@ -36,7 +36,7 @@
     "booking_new_doctor.consent.tick": "I have read this and agree that the new doctor sees me",
     "booking_new_doctor.consent.first": "Tick the consent first.",
     "booking_new_doctor.consent.give": "I agree",
-    "booking_new_doctor.consent.why": "Until you agree, the new doctor sees only the time, the first name and the age. Not your form, recording or papers.",
+    "booking_new_doctor.consent.why": "Until you agree, the new doctor sees only the time, the first name and the age. Not your form, recording or papers. If you agree, they can see what you have sent here.",
     "booking_new_doctor.yes.pay": "Yes, pay {taka}",
     "booking_new_doctor.yes.wallet": "Yes, pay from my wallet",
     "booking_new_doctor.yes.due": "Yes, I pay later",
