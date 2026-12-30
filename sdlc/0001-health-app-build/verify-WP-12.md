@@ -512,7 +512,7 @@ The head that counts is a1b1989ac: the line, the patient's side, the duty desk, 
 | Payments: checkout, gateway, held money, pages | 425 passed | `W12B-k4` |
 | Races of booking a time and of the money, the picked person, the menu of the vault | 124 passed | `W12B-p6` |
 | The other races of booking | 61 passed | `W12B-q1` |
-| The other races of payments | NOT run yet | `W12B-q2` |
+| The other races of payments | 80 passed | `W12B-q2` |
 | Larastan, whole tree | 2 errors, both a missing type on `NoShowRecord`; the types are written in the commit after it and Larastan has NOT run again | `W12B-stanF` |
 | Types (both), format, lint, whole tree | 0 | `W12B-ty3` |
 | Unit tests: office bookings, money, payments of the patient, stylesheet | 295 passed | `W12B-ty3` |
@@ -522,7 +522,7 @@ The head that counts is a1b1989ac: the line, the patient's side, the duty desk, 
 
 On earlier commits, not repeated on this head: the website with Architecture (408, `W12B-h1`), the unit tests of the kit and the duty desk (978, `W12B-va`) and the browser test of a time that ran out (inside 147, `W12B-br5`), all on bb943eb9b, before the no-show and join-5.
 
-One run on 853b78394 (before join-5) showed five red tests in Payments and was cut off by its time limit before it named them (`W12B-h3`). Their place in the run fits the random refund stories, which join-5 repaired. The same folders are green above. That it was those stories is likely, not proven.
+One run on 853b78394 (before join-5) showed five red tests in Payments and was cut off by its time limit before it named them (`W12B-h3`). They are the random refund stories 20261248, 20261252, 20261260, 20261273 and 20261277: the branch of the no-show, which is without join-5 too, has the same five red by name (`W12BH-n3`), with the same distances between them. join-5 repaired that test, and it is green above (`W12B-p1`).
 
 The whole suite did not run on this branch. It belongs to whoever joins it.
 
