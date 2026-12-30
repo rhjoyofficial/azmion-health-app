@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Calls\Actions\Room\EndCall;
+use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Jobs\DeleteOldRecordingsJob;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
@@ -27,7 +28,9 @@ function old16_over(): CallScene
     app()->forgetScopedInstances();
     app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
     RecordingTrack::query()->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
-    $scene->look();
+    $scene->clock->advance('1 minute');
+    app()->forgetScopedInstances();
+    BringBackupInJob::dispatchSync();
 
     return $scene;
 }
@@ -35,7 +38,7 @@ function old16_over(): CallScene
 /** @return array{string, string, int, int} the recording, its mode, and the files that are left: pictures, sounds */
 function old16_after(CallScene $scene, int $years): array
 {
-    $scene->clock->advance((int) round($years * 365.25 * 86400) + 86400);
+    $scene->clock->advance(((int) round($years * 365.25) + 1).' days');
     app()->forgetScopedInstances();
     dispatch_sync(new DeleteOldRecordingsJob);
     $left = fn (string $kind): int => StoredFile::query()->whereNull('deleted_at')->whereIn('id', RecordingTrack::query()->where('kind', $kind)->select('file_id'))->count();

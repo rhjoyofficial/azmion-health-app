@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Notify\SmsByNotice;
 use App\Models\User;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Support\Actions\Complaints\OwnComplaints;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\ComplaintNews;

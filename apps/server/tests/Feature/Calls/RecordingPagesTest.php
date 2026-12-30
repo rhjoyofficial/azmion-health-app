@@ -40,8 +40,11 @@ const RECPAGE16_DOORS = [
     'POST console/consults/{consult}/recording/close' => 'doctor',
     'GET console/media/recordings/{file}' => 'signed',
     'GET console/quality' => 'doctor',
-    'POST admin/recordings/{recording}/open' => ['SUP', 'OPS', 'ML', 'ADM'],
-    'POST admin/recordings/{recording}/close' => ['SUP', 'OPS', 'ML', 'ADM'],
+    'POST admin/recordings/{recording}/open' => ['OPS', 'ML', 'ADM'],
+    'POST admin/recordings/{recording}/close' => ['OPS', 'ML', 'ADM'],
+    // A supervisor is a doctor, and their case lies on the console.
+    'POST console/recordings/{recording}/open' => ['SUP'],
+    'POST console/recordings/{recording}/close' => ['SUP'],
     'GET admin/media/recordings/{file}' => 'signed',
     'GET admin/recording-requests' => ['OPS', 'ML', 'ADM'],
     'POST admin/recording-requests/{recordingRequest}/decide' => ['ML', 'ADM'],
@@ -155,14 +158,49 @@ it('lets in exactly the roles of the office that the matrix names', function ():
     ];
     $doors = array_filter(RECPAGE16_DOORS, is_array(...));
     foreach (['SUP', 'OPS', 'FIN', 'CE', 'ML', 'ADM'] as $role) {
-        $staff = AccessFixtures::staff([$role]);
+        $isDoctor = $role === 'SUP';
+        $staff = AccessFixtures::staff([$role], kind: $isDoctor ? 'doctor' : 'staff');
         foreach ($doors as $door => $roles) {
-            $status = recpage16_try($staff, Surface::Admin, $door, '/'.strtr(explode(' ', $door)[1], $ids))->getStatusCode();
+            $status = recpage16_try($staff, $isDoctor ? Surface::Console : Surface::Admin, $door, '/'.strtr(explode(' ', $door)[1], $ids))->getStatusCode();
             expect([$role, $door, $status === 403])->toBe([$role, $door, ! in_array($role, $roles, true)]);
         }
     }
     expect($scene->consultRow()->recording_mode)->not->toBeNull()->and(DB::table('recording_access_logs')->count())->toBe(0);
 });
+
+it('writes down who of the office read the words of a patient, and shows nobody a request of their own side', function (): void {
+    $scene = recpage16_scene();
+    $lead = AccessFixtures::staff(['ML']);
+    $request = RecordingRequest::factory()->create(['recording_id' => Recording::query()->sole()->id, 'requested_by' => $scene->patient->id]);
+    $row = function () use ($lead): array {
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn($lead, Surface::Admin);
+
+        return RecordingPagesContract::page('/admin/recording-requests')[2]['requests']['data'][0];
+    };
+    $reads = fn (): int => DB::table('access_logs')->where('user_id', $lead->id)->where('person_id', $scene->person->id)->where('subject_id', $request->id)->count();
+    expect($row())->toMatchArray(['isOwn' => false, 'decideUrl' => "/admin/recording-requests/{$request->id}/decide"])->and($reads())->toBe(1);
+
+    // Whoever answered yes does not see the button of the second person.
+    $request->update(['status' => 'approved', 'approved_by' => $lead->id]);
+    DB::table('user_roles')->insert(['id' => (string) Str::uuid7(), 'user_id' => $lead->id, 'role_id' => DB::table('roles')->where('code', 'OPS')->value('id'), 'granted_by' => $lead->id, 'granted_at' => now()]);
+    expect($row()['deliverUrl'])->toBeNull();
+    $request->update(['approved_by' => AccessFixtures::staff(['ADM'])->id]);
+    expect($row()['deliverUrl'])->not->toBeNull()->and($reads())->toBe(3);
+
+    // The lead is the caregiver of this patient at home, with another login of the same number.
+    $atHome = BookingFixtures::caregiver($scene->person, ['consults']);
+    DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = ?', [$atHome->id, $lead->id]);
+    expect($row())->toMatchArray(['isOwn' => true, 'patient' => '', 'consultAt' => null, 'reason' => '', 'answer' => null, 'decideUrl' => null, 'deliverUrl' => null])->and($reads())->toBe(3);
+});
+
+it('asks for the PIN again before a decision and before a delivery', function (string $what): void {
+    $staff = AccessFixtures::staff([$what === 'decide' ? 'ML' : 'OPS']);
+    $request = RecordingRequest::factory()->create();
+    OfficeFixtures::signIn($staff, Surface::Admin);
+    DB::table('device_sessions')->where('user_id', $staff->id)->update(['step_up_at' => null]);
+    $this->postJson("/admin/recording-requests/{$request->id}/{$what}", ['yes' => true, 'reason' => 'Own consult, no reason against it'])->assertForbidden()->assertJsonPath('code', 'step_up_required');
+})->with(['decide', 'deliver']);
 
 it('keeps the review of one medical lead from another', function (): void {
     $review = QualityReview::factory()->create(['reviewer_id' => AccessFixtures::staff(['ML'])->id]);

@@ -7,6 +7,7 @@ use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Calls\Actions\Consent\TakeConsentBack;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Enums\OpenFor;
+use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\OpenPiece;
@@ -33,7 +34,9 @@ function open16_sealed(bool $ai = true): CallScene
     ClearTracks::arrive(RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail());
     app()->forgetScopedInstances();
     app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
-    $scene->look();
+    $scene->clock->advance('1 minute');
+    app()->forgetScopedInstances();
+    BringBackupInJob::dispatchSync();
 
     return $scene;
 }
@@ -88,7 +91,9 @@ it('stays shut for everybody once the consent was taken back in the call, and wh
     ClearTracks::arrive(RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail());
     app()->forgetScopedInstances();
     app(TakeConsentBack::class)->handle($scene->patient, $scene->consultId);
-    $scene->look();
+    $scene->clock->advance('1 minute');
+    app()->forgetScopedInstances();
+    BringBackupInJob::dispatchSync();
     expect(array_map(open16_read(...), OpenFor::cases()))->toBe(array_fill(0, 3, 'shut: consent_withdrawn'));
 
     Recording::query()->update(['status' => 'deleted', 'deleted_at' => now()]);

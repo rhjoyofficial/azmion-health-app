@@ -186,7 +186,7 @@ const SPEC_COLUMN_DEPARTURES = [
         'failed_reason' => 'WP-16 23', 'refused_files' => 'WP-16 27',
     ],
     'recording_replays' => ['kind' => 'WP-16 31', 'tries' => 'WP-16 31', 'ready_at' => 'WP-16 31'],
-    'recording_requests' => ['reason_enc' => 'WP-16 36'],
+    'recording_requests' => ['reason_enc' => 'WP-16 36', 'delivered_by' => 'WP-16 36'],
     'quality_reviews' => ['criteria' => 'WP-16 38', 'assigned_at' => 'WP-16 38'],
     'call_participants' => [
         'connected' => 'WP-16 9', 'token_at' => 'WP-16 11', 'tried_at' => 'WP-16 11', 'tried_reason' => 'WP-16 11', 'seen_at' => 'WP-16 9',
@@ -239,6 +239,8 @@ const SPEC_COLUMN_CHANGES = [
     // A piece is written down before the recorder is asked; a review is handed out before it has points (plan-WP-16 decisions 22 and 38).
     'recording_tracks.egress_id' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-16 22'],
     'quality_reviews.scores' => ['type' => 'jsonb', 'nullable' => true, 'why' => 'WP-16 38'],
+    // Nobody of the medical leads may judge it: it waits (decision 38).
+    'quality_reviews.reviewer_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-16 38'],
     'quality_reviews.total_score' => ['type' => 'int2', 'nullable' => true, 'why' => 'WP-16 38'],
     // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
     'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],

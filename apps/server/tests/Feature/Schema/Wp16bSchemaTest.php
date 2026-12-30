@@ -170,6 +170,15 @@ describe('copies for watching', function (): void {
         expect(DB::table('recording_replay_files')->count())->toBe(0);
     });
 
+    it('is opened by a second person, who is written down', function (): void {
+        schemaAccepts(fn () => RecordingRequest::factory()->delivered()->create());
+        foreach (['approved_by', 'requested_by'] as $same) {
+            $request = RecordingRequest::factory()->approved()->create();
+            schemaRefuses(fn () => $request->update(['status' => 'delivered', 'delivery_method' => 'stream_link', 'delivered_at' => now(), 'delivered_by' => $request->{$same}]), 'recording_requests_deliverer_check');
+        }
+        schemaRefuses(fn () => RecordingRequest::factory()->delivered()->create(['delivered_by' => null]), 'recording_requests_deliverer_check');
+    });
+
     it('takes one open request for a recording, and keeps the words of the patient sealed', function (): void {
         $request = RecordingRequest::factory()->create(['reason_enc' => 'I forgot how to take the heart medicine']);
 
@@ -213,6 +222,8 @@ describe('quality_reviews', function (): void {
         schemaRefuses(fn () => QualityReview::factory()->create(['total_score' => 80]), 'quality_reviews_done_check');
         schemaRefuses(fn () => QualityReview::factory()->create(['criteria' => []]), 'quality_reviews_criteria_check');
         schemaAccepts(fn () => QualityReview::factory()->done()->create());
+        schemaAccepts(fn () => QualityReview::factory()->create(['reviewer_id' => null]));
+        schemaRefuses(fn () => QualityReview::factory()->done()->create(['reviewer_id' => null]), 'quality_reviews_reviewer_check');
     });
 
     it('is never changed after it is done, and its questions never change', function (): void {

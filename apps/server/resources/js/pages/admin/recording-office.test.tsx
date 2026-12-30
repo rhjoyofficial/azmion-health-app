@@ -56,6 +56,7 @@ const requests: RecordingRequestsPage = {
     requests: pageOf([
         {
             requestId: 'q1',
+            isOwn: false,
             patient: 'Rahima Begum',
             consultAt: NOW,
             reason: 'I want to hear the advice again',
@@ -67,6 +68,7 @@ const requests: RecordingRequestsPage = {
         },
         {
             requestId: 'q2',
+            isOwn: false,
             patient: 'Karim Mia',
             consultAt: NOW,
             reason: 'For my new doctor abroad',
@@ -91,6 +93,7 @@ const reviews: QualityReviewsPage = {
         },
     ]) as QualityReviewsPage['reviews'],
     hasLeads: true,
+    withoutLead: 0,
 };
 
 const review: QualityReviewPage = {
@@ -192,6 +195,41 @@ describe('a request', () => {
         const [, first, second] = screen.getAllByRole('row');
         expect(within(first).getAllByRole('button').length).toBe(2);
         expect(within(second).getAllByRole('button').length).toBe(1);
+    });
+
+    it('shows a request of the own side without a word of it', () => {
+        const own = {
+            ...requests.requests.data[0],
+            isOwn: true,
+            patient: '',
+            consultAt: null,
+            reason: '',
+            decideUrl: null,
+        };
+        renderKit(
+            <RecordingRequests
+                requests={{ ...requests.requests, data: [own] }}
+            />,
+            { locale: 'en' },
+        );
+        const [, row] = screen.getAllByRole('row');
+        expect(
+            within(row).getByText(w('en', 'recording_office.requests.own')),
+        ).toBeVisible();
+        expect(within(row).queryByRole('button')).toBeNull();
+    });
+});
+
+describe('the reviews', () => {
+    it('say how many calls no medical lead may judge', () => {
+        renderKit(<QualityReviews {...reviews} withoutLead={2} />, {
+            locale: 'en',
+        });
+        expect(
+            screen.getByText(
+                w('en', 'recording_office.reviews.without_lead', { count: 2 }),
+            ),
+        ).toBeVisible();
     });
 });
 

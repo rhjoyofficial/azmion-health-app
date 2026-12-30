@@ -10,6 +10,7 @@ use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Enums\CaseKind;
 use App\Modules\Calls\Enums\CopyKind;
+use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Jobs\ClearReplaysJob;
 use App\Modules\Calls\Jobs\ComposeReplayJob;
 use App\Modules\Calls\Models\Recording;
@@ -46,7 +47,9 @@ function watch16_over(): CallScene
     app()->forgetScopedInstances();
     app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
     RecordingTrack::query()->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
-    $scene->look();
+    $scene->clock->advance('1 minute');
+    app()->forgetScopedInstances();
+    BringBackupInJob::dispatchSync();
     test()->joiner = FakeJoiner::bind();
 
     return $scene;
@@ -183,7 +186,7 @@ it('tries a film twice, says that it failed, and lets the next person ask again'
 
 it('gives staff exactly what their role and the case allow', function (string $role, CaseKind $case, ?CopyKind $kind): void {
     $scene = watch16_over();
-    $staff = AccessFixtures::staff([$role]);
+    $staff = AccessFixtures::staff([$role], kind: $role === 'SUP' ? 'doctor' : 'staff');
     $recording = Recording::query()->sole();
     $id = match ($case) {
         CaseKind::QualitySample => QualityReview::factory()->create(['consult_id' => $scene->consultId, 'reviewer_id' => $staff->id])->id,
@@ -209,6 +212,20 @@ it('gives staff exactly what their role and the case allow', function (string $r
     'operations have no incidents' => ['OPS', CaseKind::Incident, null],
     'finance never' => ['FIN', CaseKind::Complaint, null],
 ]);
+
+it('lets the supervisor of the shift listen on the surface they work on', function (): void {
+    $scene = watch16_over();
+    $lead = AccessFixtures::staff(['SUP'], kind: 'doctor');
+    $case = Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct', 'assigned_to' => $lead->id])->id;
+    $ask = fn () => $this->postJson('/console/recordings/'.Recording::query()->value('id').'/open', ['case' => 'complaint', 'case_id' => $case, 'reason' => 'the patient complained']);
+    watch16_as($lead);
+    $ask()->assertOk()->assertJson(['copy' => 'making']);
+    watch16_compose();
+    $url = (string) $ask()->assertJson(['copy' => 'ready'])->json('films.0.url');
+
+    expect($url)->toContain('/console/media/recordings/')->and(RecordingReplay::query()->sole()->kind)->toBe('sound')
+        ->and($this->get($url, ['Range' => 'bytes=0-'])->getStatusCode())->toBe(206);
+});
 
 it('gives a copy for operations no picture at all', function (): void {
     $scene = watch16_over();
