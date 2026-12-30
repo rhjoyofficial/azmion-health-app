@@ -16,6 +16,7 @@ use App\Modules\Calls\Jobs\SealTrackJob;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Calls\Support\LiveKit\Recorder;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -158,13 +159,13 @@ it('gives the time back in which our call server stood still', function (): void
 it('confirms nothing that is not on the recording', function (): void {
     $scene = voice16_talk();
     expect(fn () => voice16_step($scene, ConfirmSpokenConsent::class))->toThrow(CallProblem::class, 'no_consent_talk');
-    app(App\Modules\Calls\Support\LiveKit\Recorder::class)->away();
+    app(Recorder::class)->away();
     voice16_step($scene, AgreeByVoice::class);
     $scene->run(45);
     expect(fn () => voice16_step($scene, ConfirmSpokenConsent::class))->toThrow(CallProblem::class, 'consent_not_heard')
         ->and($scene->session()->recorder_waived_at)->toBeNull();
 
-    app(App\Modules\Calls\Support\LiveKit\Recorder::class)->away(false);
+    app(Recorder::class)->away(false);
     $scene->run(30);
     voice16_step($scene, ConfirmSpokenConsent::class);
     expect($scene->state()[0])->toBe('in_progress');
@@ -215,7 +216,7 @@ it('ends the call when the consent is taken back, and nobody calls again', funct
         ->and([$taken->method, $taken->heard_by_doctor_id !== null, $taken->given_by_user_id])->toBe([...$evidence, $scene->patient->id])
         ->and(fn () => app(CallAgain::class)->handle($scene->doctorLogin, $scene->consultId))->toThrow(CallProblem::class, 'consent_withdrawn');
     $scene->look();
-    expect(app(App\Modules\Calls\Support\LiveKit\Recorder::class)->running())->toBe([]);
+    expect(app(Recorder::class)->running())->toBe([]);
 
     // Not enough for "held", although they talked long enough: the office looks.
     $scene->run(960);
