@@ -60,7 +60,8 @@ final class CallSection implements PersonDataSection
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
         // Without a number a row must name who came (call_invites_whom_check): an invitation nobody took is only a number, so it goes.
-        $own = 'consult_id IN (SELECT id FROM consults WHERE person_id = ?)';
+        // Both as values and not as a join, so each finds its rows by its own index.
+        $own = 'consult_id = ANY (ARRAY(SELECT id FROM consults WHERE person_id = ?))';
         $toThem = 'phone_hash = (SELECT u.phone_hash FROM users u WHERE u.id = ?)';
         $gone = ErasureLog::delete($ctx, 'call_invites', "DELETE FROM call_invites WHERE ({$own} OR {$toThem}) AND invited_user_id IS NULL RETURNING id", [$personId, $ctx->userId]);
         $numbers = ErasureLog::anonymise($ctx, 'call_invites', "UPDATE call_invites SET phone_hash = NULL, phone_last3 = NULL

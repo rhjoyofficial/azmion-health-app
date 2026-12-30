@@ -17,6 +17,7 @@ use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallPermissions;
+use Carbon\CarbonImmutable;
 
 /**
  * What waits for a word of the office (plan-WP-16 decision 11), the oldest first, in two parts:
@@ -31,10 +32,8 @@ final class WaitsForOffice
 {
     public const int AT_ONCE = 100;
 
-    /** Of so many bookings at most the question "who was there" is asked for one page; each costs a few reads. */
+    /** Of so many bookings at most the question "who was there" is asked for one page, the oldest first; each costs a few reads. */
     private const int JUDGED_AT_ONCE = 50;
-
-    private const int LOOK_BACK_DAYS = 30;
 
     public function __construct(
         private readonly CallBooking $bookings,
@@ -56,7 +55,7 @@ final class WaitsForOffice
         $now = $this->clock->now();
         $ended = Consult::query()->waitsForAnswer()
             ->orderBy('ended_at')->orderBy('id')->limit(self::AT_ONCE + 1)->get();
-        $unjudged = $this->unjudged();
+        [$unjudged, $hasMoreUnjudged] = $this->unjudged();
         $heads = $this->heads->ofMany(array_values([...$ended->pluck('booking_id')->all(), ...array_keys($unjudged)]));
         $sessions = CallSession::query()->whereIn('consult_id', [...$ended->pluck('id')->all(), ...array_values($unjudged)])->orderBy('attempt_no')->get()->groupBy('consult_id');
         $late = $now->subHours($this->settings->int('calls.office_answer_hours'));
@@ -91,17 +90,24 @@ final class WaitsForOffice
         }
         usort($rows, static fn (array $a, array $b): int => [$a['since'], $a['id']] <=> [$b['since'], $b['id']]);
 
-        return ['waiting' => $rows, 'hasMore' => $ended->count() > self::AT_ONCE];
+        return ['waiting' => $rows, 'hasMore' => $hasMoreUnjudged || $ended->count() > self::AT_ONCE];
     }
 
-    /** @return array<string, string> consult id by booking id: the time is over and nobody can say who was there */
+    /**
+     * However old: its money waits until somebody has answered.
+     *
+     * @return array{array<string, string>, bool} consult id by booking id: the time is over and nobody can say who was there; and are there more
+     */
     private function unjudged(): array
     {
         $now = $this->clock->now();
         $nobodyWaits = $now->subMinutes(DecideOverdue::GRACE_IS_OVER + $this->settings->int('noshow.doctor_busy_extra_minutes'));
-        $over = $this->bookings->stillBeforeTheCall($now->subDays(self::LOOK_BACK_DAYS), $nobodyWaits, self::JUDGED_AT_ONCE);
-        $consults = Consult::query()->whereIn('booking_id', $over)->where('status', ConsultStatus::Waiting->value)->pluck('id', 'booking_id')->all();
+        $over = $this->bookings->stillBeforeTheCall(CarbonImmutable::createFromTimestampUTC(0), $nobodyWaits, self::JUDGED_AT_ONCE + 1);
+        $consults = Consult::query()->whereIn('booking_id', array_slice($over, 0, self::JUDGED_AT_ONCE))->where('status', ConsultStatus::Waiting->value)->pluck('id', 'booking_id')->all();
 
-        return array_filter($consults, fn (string $bookingId): bool => $this->presence->of($bookingId) === Presence::Unknown, ARRAY_FILTER_USE_KEY);
+        return [
+            array_filter($consults, fn (string $bookingId): bool => $this->presence->of($bookingId) === Presence::Unknown, ARRAY_FILTER_USE_KEY),
+            count($over) > self::JUDGED_AT_ONCE,
+        ];
     }
 }

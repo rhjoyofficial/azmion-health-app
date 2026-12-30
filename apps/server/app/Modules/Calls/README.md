@@ -21,6 +21,7 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - **The bell** (`Support/RingPatient`): in the app at once, by SMS after `calls.sms_fallback_seconds` while the doctor still waits in the open room.
 - **Beside the call** (chat, papers): `Support/BesideTheCall` is the one place that says who reads and writes when. The lines are stored sealed; the live line carries an id alone. A paper is an item of the record of the patient: `Actions/Papers/KeepPaper` asks the rights under the locks and the Vault writes it (`KeepConsultPaper`), and `Actions/Papers/ReadPapers` says who sees it.
 - **A guest** comes with a code of six digits (`Actions/Invite`): it stands as a keyed hash, dies with the fifth wrong try, after its minutes and with its first use.
+- **The number somebody was invited with** goes `calls.invite_number_days` after the consult was closed (`Jobs/ForgetInvitedNumbersJob`, every night).
 - **The numbers of the line** come once a minute from each browser (`Actions/Numbers/KeepMinute`) and are summed up when the consult ends (`SumUpNumbers`).
 - **The office** reads the consults of a day and answers what waits (`Actions/Office`); no page of it names a patient.
 - **Data rights:** `DataRights/CallSection` (copy and deletion) and `OpenCallBlocker` (nobody is deleted out of a call that runs or waits for the office).
