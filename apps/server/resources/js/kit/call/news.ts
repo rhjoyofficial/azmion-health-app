@@ -1,7 +1,9 @@
 // What the live line says goes where it belongs: the room asks how the call stands, the chat and the papers ask for what is new.
 import { useCallback, useState } from 'react';
-import type { CallNews } from './live';
 import type { CallRoomStore } from './room-store';
+
+/** What the events of the channel are about. */
+export type CallNews = 'state' | 'messages' | 'papers';
 
 export function useCallNews(room: CallRoomStore): {
     onNews: (what: CallNews) => void;
