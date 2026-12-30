@@ -75,6 +75,26 @@ final class RxFixtures
         return [$consult->refresh(), ApplyFixtures::signIn($doctor)];
     }
 
+    /**
+     * The same with the booking as it stands in life after a call: only then may the doctor open the record.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array{0: Consult, 1: User}
+     */
+    public static function treating(array $values = []): array
+    {
+        [$consult, $login] = self::writing($values);
+        self::callOver($consult);
+
+        return [$consult, $login];
+    }
+
+    public static function callOver(Consult $consult): void
+    {
+        DB::table('slots')->whereIn('id', DB::table('bookings')->select('slot_id')->where('id', $consult->booking_id))->update(['status' => 'booked', 'booking_id' => $consult->booking_id]);
+        DB::table('bookings')->where('id', $consult->booking_id)->update(['status' => 'completed']);
+    }
+
     /** Signed in anew: the days a test lets pass end the old login. */
     public static function freshLogin(User $doctor): void
     {

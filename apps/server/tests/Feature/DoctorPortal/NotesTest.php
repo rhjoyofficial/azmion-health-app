@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\AI\Models\AiDraft;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\DoctorPortal\Models\ConsultNote;
-use App\Modules\Prescriptions\Actions\CloseForDoctor;
+use App\Modules\Doctors\Models\Slot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\ApplyFixtures;
@@ -56,11 +57,15 @@ it('keeps the notes with their version, encrypted, and gives them back', functio
     expect(DB::table('access_logs')->where('person_id', $this->consult->person_id)->count())->toBeGreaterThan(0);
 });
 
-it('writes while the call runs, and before it begins there is nothing to write', function (string $status, int $answer): void {
-    $this->consult->forceFill(['status' => $status, 'ended_at' => null, 'service_outcome' => null])->saveQuietly();
+it('writes while the call runs and while the line is broken, and before it begins there is nothing to write', function (string $status, int $answer): void {
+    $booking = Booking::factory()->create(['slot_id' => Slot::factory()->create(['doctor_id' => $this->consult->doctor_id])->id]);
+    $consult = $status === 'waiting' ? Consult::factory()->create(['booking_id' => $booking->id, 'status' => 'waiting']) : Consult::factory()->inProgress()->create(['booking_id' => $booking->id]);
+    if ($status === 'interrupted') {
+        $consult->update(['status' => 'interrupted']);
+    }
 
-    notesSave($this->consult)->assertStatus($answer);
-})->with(['it runs' => ['in_progress', 200], 'the line broke' => ['interrupted', 200]]);
+    notesSave($consult)->assertStatus($answer);
+})->with(['it runs' => ['in_progress', 200], 'the line broke' => ['interrupted', 200], 'nobody called yet' => ['waiting', 404]]);
 
 it('makes no row for notes without a word', function (): void {
     notesSave($this->consult, null, ['subjective' => "  \n "])->assertOk()->assertJson(['version' => null]);
@@ -115,8 +120,8 @@ it('leaves no empty note behind when the doctor closes', function (): void {
 
 it('never signs in the name of a doctor when the office closes', function (): void {
     notesSave($this->consult)->assertOk();
-    $office = RxFixtures::supervisor();
-    app(CloseForDoctor::class)->handle($office, $this->consult->id, 'The doctor is in hospital');
+    RxFixtures::supervisor();
+    RxFixtures::post("/console/office/consults/{$this->consult->id}/close-for-doctor", ['reason' => 'The doctor is in hospital'])->assertOk();
 
     $note = ConsultNote::query()->sole();
     expect($note->signed_at)->toBeNull()->and($note->getAttribute('closed_unsigned_at'))->not->toBeNull();
@@ -141,7 +146,7 @@ it('corrects a signed note with a reason, as a version of its own that is signed
         ->and($answer->json('older.0.subjective'))->toBe('Fever for three days')
         ->and(ConsultNote::query()->whereNull('signed_at')->count())->toBe(0)
         ->and(DB::table('consult_notes')->where('version_no', 2)->value('amend_reason'))->not->toContain('four days')
-        ->and(json_encode(DB::table('audit_logs')->where('action', 'like', 'consult.notes%')->get()))->not->toContain('days');
+        ->and(DB::scalar("SELECT string_agg(line::text, ' ') FROM audit_logs line WHERE action LIKE 'consult.notes%'"))->not->toContain('days');
 });
 
 it('takes a first note after the closing with a reason too', function (): void {
