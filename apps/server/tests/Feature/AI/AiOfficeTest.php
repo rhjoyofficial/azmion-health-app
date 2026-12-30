@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use App\Modules\AI\Actions\AskAi;
 use App\Modules\AI\Enums\AiKind;
+use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Models\AiVendor;
 use App\Modules\AI\Support\BudgetNotice;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -44,6 +47,7 @@ it('shows the admin everything', function (): void {
     ($this->count)('2027-01-02', 'doctor.brief', 10, 1, 1_000_000);
     ($this->count)('2027-01-15', 'doctor.brief', 5, 0, 1);
     ($this->count)('2026-12-31', 'doctor.brief', 99, 0, 9_000_000);
+    app()->call([new AiWatchman, 'handle']);
 
     $page = ($this->page)('ADM');
     // 122.50 taka for a dollar, rounded up.
@@ -102,16 +106,31 @@ it('sends a sentence of ours, about nobody, writes it down, and shows how it wen
     OfficeFixtures::post('/admin/ai/test', [], '/admin/ai')->assertStatus(429);
 });
 
-it('says that the service is away, and does not ask at every look', function (): void {
+it('says that the service is there while it answers the workers, and never asks it itself: the web server has no way to it', function (): void {
+    $isThere = fn (): bool => ($this->page)('ADM')['state']['isThere'];
+    expect($isThere())->toBeFalse()->and($this->ai->calls)->toBe([]);
+
+    app()->call([new AiWatchman, 'handle']);
+    expect($isThere())->toBeTrue()->and($this->ai->said())->toBe(['GET /v1/jobs']);
+
     $this->ai->silent = ['GET'];
-    expect(($this->page)('ADM')['state']['isThere'])->toBeFalse()->and(($this->page)('ADM')['state']['isThere'])->toBeFalse()->and($this->ai->calls)->toHaveCount(1);
+    $this->clock->advance('3 minutes');
+    app()->call([new AiWatchman, 'handle']);
+    expect($isThere())->toBeTrue();
+    $this->clock->advance('1 second');
+    expect($isThere())->toBeFalse();
 });
 
-it('does not believe a stranger who answers in its place', function (): void {
-    $this->ai->instead = [fn () => Http::response(['error' => 'unknown_job'], 404)];
+it('does not believe a stranger who answers in its place', function (Closure $answer): void {
+    $this->ai->instead = [$answer];
+    app()->call([new AiWatchman, 'handle']);
 
     expect(($this->page)('ADM')['state']['isThere'])->toBeFalse();
-});
+})->with([
+    'not signed' => [fn (): PromiseInterface => Http::response(['error' => 'unknown_job'], 404)],
+    'another secret' => [fn (Request $request): PromiseInterface => AiServiceFake::signed($request, basename($request->url()), 404, ['error' => 'unknown_job'], 'another secret of 32 characters!')],
+    'everything is fine' => [fn (): PromiseInterface => Http::response('OK')],
+]);
 
 it('tells the office once a day when the money is spent, and calls nobody', function (): void {
     $lead = OfficeFixtures::office(['ML']);

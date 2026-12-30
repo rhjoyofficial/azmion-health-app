@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Health\Checks\AiServiceCheck;
-use App\Core\Time\Clock;
 use App\Modules\AI\Actions\AskAi;
 use App\Modules\AI\Actions\RunTask;
 use App\Modules\AI\Client\AiService;
@@ -60,8 +58,6 @@ beforeEach(function (): void {
 afterEach(fn () => ApplyFixtures::forgetObjects());
 
 it('is there, and both hold the same secrets', function (): void {
-    (new AiServiceCheck(app(Clock::class)))->run();
-
     expect(app(AiService::class)->isThere())->toBeTrue();
     config(['core.ai.answer_secret' => str_repeat('x', 40)]);
     expect(app(AiService::class)->isThere())->toBeFalse();
