@@ -38,6 +38,14 @@ final class DoctorRows
         return $user !== null && $user->account_kind === 'staff' && Gate::forUser($user)->any($keys);
     }
 
+    /** The login behind a doctor, for a module that tells the doctor something or asks who is on whose side. Null: there is no such doctor. */
+    public static function loginOf(?string $doctorId): ?string
+    {
+        $login = $doctorId === null ? null : DB::table('doctors')->where('id', $doctorId)->value('user_id');
+
+        return is_string($login) ? $login : null;
+    }
+
     /** The doctor row of this login, as a sub-query of ids: none for a guest, for staff and for an erased application. */
     public static function ownIds(?User $user): Builder
     {

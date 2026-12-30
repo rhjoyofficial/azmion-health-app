@@ -7,7 +7,7 @@ namespace App\Modules\Prescriptions\Http\Controllers\Web;
 use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\PersonReads;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\DoctorPortal\Support\ReportChats;
 use App\Modules\Foundation\Http\AuthPages;
@@ -26,7 +26,7 @@ use Inertia\Response;
 /** A report after a consult for the patient's side (plan-WP-17 decision 39): choose papers, send, read the answer. */
 final readonly class ReportController
 {
-    public function __construct(private ReportAccess $access, private ReportChats $chats, private PatientPage $pages, private ReportPapers $papers, private ConsultStates $consults) {}
+    public function __construct(private ReportAccess $access, private ReportChats $chats, private PatientPage $pages, private PersonReads $reads, private ReportPapers $papers, private ConsultStates $consults) {}
 
     public function create(Request $request, string $consult, SettingsService $settings, Clock $clock): Response|RedirectResponse
     {
@@ -36,26 +36,26 @@ final readonly class ReportController
         if ($chat?->answeredAt !== null) {
             return redirect()->to(self::url($chat->id));
         }
-        $person = Person::query()->findOrFail($state->personId);
-        $this->pages->logRead($basis, $person->id, $person);
+        $name = $this->pages->nameOf($state->personId);
+        $this->reads->wasRead($state->personId, $basis);
 
         $hours = $settings->int('followup.report_answer_hours');
         $papersUntil = ReportAccess::papersUntil($state, $chat === null ? $clock->now()->addHours($hours) : $chat->dueAt);
 
         return AuthPages::render('patient/prescriptions/report-new', [
-            'barName' => PatientPage::barName($basis, $person),
-            'person' => ['name' => $person->display_name],
+            'barName' => PatientPage::barName($basis, $name),
+            'person' => ['name' => $name],
             'until' => $this->access->isOpen($state) ? $state->followupUntil?->toIso8601ZuluString() : null,
             // Null: the hours begin with the sending, so nobody knows the minute yet.
             'sharedUntil' => $chat === null && $state->followupUntil?->equalTo($papersUntil) !== true ? null : $papersUntil->toIso8601ZuluString(),
-            'papers' => $this->papers->toChoose($viewer, $person->id, ListQuery::from($request)->defaultLimit(20)),
+            'papers' => $this->papers->toChoose($viewer, $state->personId, ListQuery::from($request)->defaultLimit(20)),
             'maxPapers' => $settings->int('vault.share_max_items'),
             'noteMax' => ReportRequest::NOTE_MAX,
             'answerHours' => $hours,
             'sentUrl' => $chat === null ? null : self::url($chat->id),
             'sendUrl' => self::newUrl($state->id),
-            'uploadUrl' => "/app/people/{$person->id}/vault",
-            'bookUrl' => PatientPage::bookUrl($person->id, $state->doctorId),
+            'uploadUrl' => "/app/people/{$state->personId}/vault",
+            'bookUrl' => PatientPage::bookUrl($state->personId, $state->doctorId),
         ]);
     }
 
@@ -68,16 +68,16 @@ final readonly class ReportController
     {
         $viewer = SignedInUser::of($request);
         [$report, $basis] = $this->access->forSide($viewer, $chat);
-        $person = Person::query()->findOrFail($report->personId);
-        $this->pages->logRead($basis, $person->id, $person);
+        $name = $this->pages->nameOf($report->personId);
+        $this->reads->wasRead($report->personId, $basis);
 
         return AuthPages::render('patient/prescriptions/report', [
-            'barName' => PatientPage::barName($basis, $person),
-            'person' => ['name' => $person->display_name],
-            'report' => $page->of($report, fn (array $files): array => $this->papers->forSide($viewer, $person->id, $files)),
+            'barName' => PatientPage::barName($basis, $name),
+            'person' => ['name' => $name],
+            'report' => $page->of($report, fn (array $files): array => $this->papers->forSide($viewer, $report->personId, $files)),
             'moreUrl' => $report->answeredAt === null && $this->access->isOpen($this->consults->get($report->consultId)) ? self::newUrl($report->consultId) : null,
-            'bookUrl' => PatientPage::bookUrl($person->id, $report->doctorId),
-            'listUrl' => PatientPage::listUrl($person->id),
+            'bookUrl' => PatientPage::bookUrl($report->personId, $report->doctorId),
+            'listUrl' => PatientPage::listUrl($report->personId),
         ]);
     }
 

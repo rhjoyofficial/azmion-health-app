@@ -9,9 +9,9 @@ use App\Core\Documents\PdfNotMade;
 use App\Core\Http\ListQuery;
 use App\Core\Ui\UiPreferences;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
+use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Prescriptions\Actions\Paper\PaperToHand;
@@ -36,14 +36,14 @@ final readonly class PrescriptionController
     public function __construct(private PatientPage $page) {}
 
     /** The menu names no person: it sends on to the one picked on the home page, when this reader may read there, else to the own list. */
-    public function menu(Request $request, PickedPerson $picked, PersonGuard $guard): RedirectResponse
+    public function menu(Request $request, PickedPerson $picked, PersonGuard $guard, PersonNames $names): RedirectResponse
     {
         $viewer = SignedInUser::of($request);
         $personId = $picked->for($request)['personId'] ?? null;
         if ($personId === null || $guard->basisOf($viewer, $personId, Scope::Prescriptions) === null) {
-            $personId = Person::query()->where('user_id', $viewer->id)->value('id');
+            $personId = $names->personOf($viewer->id);
         }
-        abort_if(! is_string($personId), 404);
+        abort_if($personId === null, 404);
 
         return redirect()->to(PatientPage::listUrl($personId));
     }
@@ -56,7 +56,7 @@ final readonly class PrescriptionController
 
         return AuthPages::render('patient/prescriptions/index', [
             'person' => ['name' => $person->display_name],
-            'barName' => PatientPage::barName($basis, $person),
+            'barName' => PatientPage::barName($basis, $person->display_name),
             'prescriptions' => $rows->through(static fn (array $row): array => [...$row, 'url' => PatientPage::url($row['id'])]),
         ]);
     }
@@ -68,7 +68,7 @@ final readonly class PrescriptionController
         $opened->handle(SignedInUser::of($request), $shown);
 
         return AuthPages::render('patient/prescriptions/show', $this->page->of(
-            $shown, SignedInUser::of($request), Person::query()->findOrFail($shown->prescription->person_id), UiPreferences::for($request)->locale()));
+            $shown, SignedInUser::of($request), UiPreferences::for($request)->locale()));
     }
 
     /** The whole file before the first byte leaves, so nobody ever gets half a paper. Which file it is says PaperToHand. */

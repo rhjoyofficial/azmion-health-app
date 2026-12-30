@@ -10,9 +10,9 @@ use App\Core\Files\Models\StoredFile;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Prescriptions\Documents\RxDrawings;
 use App\Modules\Prescriptions\Models\MedicationReminder;
@@ -30,6 +30,7 @@ use App\Modules\Prescriptions\Support\ShownPrescription;
 use App\Modules\Prescriptions\Support\WaitingLines;
 use App\Modules\Prescriptions\Support\Words\WordsLine;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
  * What the pages of the patient show of a prescription (RxPatientPaper in types/prescriptions-patient.d.ts). Only the patient's part of the
@@ -38,7 +39,7 @@ use Illuminate\Database\Eloquent\Model;
 final readonly class PatientPage
 {
     public function __construct(private DosePictures $pictures, private SettingsService $settings, private AccessLogger $log, private FileStore $files,
-        private PrivateNotes $notes, private CourseReminders $reminders, private ReportAccess $reports, private ConsultStates $consults) {}
+        private PrivateNotes $notes, private CourseReminders $reminders, private ReportAccess $reports, private ConsultStates $consults, private PersonNames $names) {}
 
     /** The list of one person. */
     public static function listUrl(string $personId): string
@@ -59,9 +60,15 @@ final readonly class PatientPage
     }
 
     /** The bar "acting for" names the person of the page. Null: the own records, or a reader who acts for nobody. */
-    public static function barName(PersonBasis $basis, Person $person): ?string
+    public static function barName(PersonBasis $basis, string $name): ?string
     {
-        return in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $person->display_name : null;
+        return in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $name : null;
+    }
+
+    /** @throws ModelNotFoundException a 404: the person is gone */
+    public function nameOf(string $personId): string
+    {
+        return $this->names->ofPerson($personId) ?? throw new ModelNotFoundException;
     }
 
     /** One line in the access log for a reading by somebody else than the person (plan-WP-17 decision 40). */
@@ -73,8 +80,10 @@ final readonly class PatientPage
     }
 
     /** @return array<string, mixed> */
-    public function of(ShownPrescription $shown, User $viewer, Person $person, string $locale): array
+    public function of(ShownPrescription $shown, User $viewer, string $locale): array
     {
+        $personId = $shown->prescription->person_id;
+        $name = $this->nameOf($personId);
         [$id, $version, $basis] = [$shown->prescription->id, $shown->version, $shown->basis];
         $endedAt = $version->endedAt();
         $words = WordsJson::of($shown->words);
@@ -83,9 +92,9 @@ final readonly class PatientPage
             'cells' => array_map(self::cell(...), $this->pictures->cells($line->dose, $locale))], $shown->words->lines, $words['lines']);
 
         return [
-            'barName' => self::barName($basis, $person),
-            'listUrl' => self::listUrl($person->id),
-            'person' => ['name' => $person->display_name, 'hasLogin' => $person->user_id !== null],
+            'barName' => self::barName($basis, $name),
+            'listUrl' => self::listUrl($personId),
+            'person' => ['name' => $name, 'hasLogin' => $this->names->loginsOf([$personId]) !== []],
             'words' => $words,
             'state' => match ($version->status) {
                 'signed' => 'valid', 'cancelled' => 'cancelled', default => 'replaced'
@@ -104,7 +113,7 @@ final readonly class PatientPage
             'reportUrl' => $this->reportUrl($shown, $viewer),
             // The next visit is with the doctor who wrote this (decision 38).
             'bookUrl' => $shown->words->followUpOn !== null && $version->status === 'signed' && PatientPapers::isOwnSide($basis)
-                ? self::bookUrl($person->id, $shown->prescription->doctor_id) : null,
+                ? self::bookUrl($personId, $shown->prescription->doctor_id) : null,
             ...$this->ownSide($shown, $viewer),
         ];
     }
