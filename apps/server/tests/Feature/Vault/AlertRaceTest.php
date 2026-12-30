@@ -33,12 +33,14 @@ beforeEach(function (): void {
 
         return [$clock, $user, $person, $shift, $one, AlertFixtures::also($shift)];
     });
-    $this->danger = function (string $number = '30'): string {
+    $this->typed = function (string $number): string {
         app()->forgetScopedInstances();
         auth()->setUser($this->user);
 
         return AlertFixtures::danger($this->user, $this->person, $number)->id;
     };
+    // A transaction hands its connection to the work, so this one takes nothing.
+    $this->danger = fn (): string => ($this->typed)('30');
     $this->take = fn (User $doctor): Closure => function () use ($doctor): string {
         app()->forgetScopedInstances();
         auth()->setUser($doctor);
@@ -100,7 +102,7 @@ it('lets one of two doctors take it over', function (string $level): void {
 })->with(RacePair::LEVELS);
 
 it('makes one alert of two values of one kind that are typed at once', function (string $level): void {
-    $answer = $this->pair->raceThenAgain($level, fn () => ($this->danger)('30'), fn () => ($this->danger)('31'));
+    $answer = $this->pair->raceThenAgain($level, fn () => ($this->typed)('30'), fn () => ($this->typed)('31'));
 
     expect($answer)->toMatchArray(['waited' => true, 'error' => null])
         ->and($this->pair->on(fn (): array => [CriticalAlert::query()->count(), Observation::query()->whereNotNull('folded_into_alert_id')->count()]))->toBe([1, 1]);
@@ -109,7 +111,7 @@ it('makes one alert of two values of one kind that are typed at once', function 
 it('never lets a new danger join an alert that a doctor takes at the same moment', function (string $level, bool $isDoctorFirst): void {
     $this->alert = $this->pair->committed($this->danger);
     $take = ($this->take)($this->one);
-    $type = fn () => ($this->danger)('33');
+    $type = fn () => ($this->typed)('33');
     $answer = $isDoctorFirst ? $this->pair->raceThenAgain($level, $take, $type) : $this->pair->raceThenAgain($level, $type, $take);
     [$alerts, $folded] = $this->pair->on(fn (): array => [CriticalAlert::query()->count(), Observation::query()->whereNotNull('folded_into_alert_id')->count()]);
 
