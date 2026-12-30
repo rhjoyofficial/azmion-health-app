@@ -21,6 +21,8 @@ final class NoticeRules
         'accounts.phone_move_requested', 'accounts.phone_return_requested',
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
         'staff.phone_changed_old', 'staff.phone_changed_new',
+        // A doctor who has left opens no page of earnings any more.
+        'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
 
     /** The names of `notifications.sms_by_notice` and their keys; SmsByNoticeTest holds this list to of(). */
@@ -50,6 +52,7 @@ final class NoticeRules
         'accounts.account_deleted', 'accounts.deletion_in_progress', 'accounts.removed_deletion_in_progress', 'accounts.dependant_deletion_requested',
         'accounts.deletion_kept', 'accounts.deletion_accept_undone', 'accounts.invitation_stopped',
         'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_return_old_number', 'accounts.phone_move_refused',
+        'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
 
     public const string PAYMENT_WORDS = 'payment.news';
@@ -77,6 +80,7 @@ final class NoticeRules
             'consult.not_signed' => null,
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             'support.answered' => new NoticeRule('support', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed' => new NoticeRule(null, night: NoticeNight::Held),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),

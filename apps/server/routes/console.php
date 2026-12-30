@@ -43,7 +43,9 @@ use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
 use App\Modules\Payments\Jobs\NightlySumsJob;
+use App\Modules\Payments\Jobs\PayShiftJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Jobs\ReleaseEarningsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
@@ -149,6 +151,9 @@ Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
 // Decision 42: every night our payments are held against what the bank says.
 Schedule::job(new NightlyCompareJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
 Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
+// Decisions 37 and 51: the shares whose days are over are ready to withdraw, and the hours of a shift whose own job was lost.
+Schedule::job(new PayShiftJob)->dailyAt('02:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new ReleaseEarningsJob)->dailyAt('05:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();

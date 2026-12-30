@@ -123,6 +123,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'data',
         'doctors',
         'duty_desk',
+        'earnings',
         'feedback',
         'fees',
         'forms',

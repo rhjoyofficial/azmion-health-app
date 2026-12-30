@@ -62,8 +62,7 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['app', 'payment', null],
     ['admin', 'refund_request', '/admin/money/refunds?request='.NOTICE_THING],
     ['app', 'refund_request', null],
-    // What the night found: the list of the differences comes with WP-13b, the first page of finance counts them.
-    ['admin', 'money_difference', '/admin/money'],
+    ['admin', 'money_difference', '/admin/money/differences'],
     ['app', 'money_difference', null],
     ['app', 'patient_due', '/app/wallet'],
     ['app', 'wallet_adjustment', '/app/wallet'],

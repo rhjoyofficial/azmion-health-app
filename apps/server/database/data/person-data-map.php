@@ -132,6 +132,8 @@ return [
         'patient_dues.waive_reason' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:waive_reason', 'owner_wp' => 'WP-13', 'implemented' => true],
         // Where a payer is named. Why a limit of the office was changed names none and stays.
         'money_approvals.reason' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
+        // Nobody writes it: how a line of the bank was solved stands in money_differences.note. If somebody ever does, it goes too.
+        'settlement_rows.resolution_note' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:resolution_note', 'owner_wp' => 'WP-13', 'implemented' => true],
         'money_differences.note' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:note', 'owner_wp' => 'WP-13', 'implemented' => true],
         // Free words of the payer, and of the office to the payer: a name may stand in them. They go with the account of the payer
         // (for_user_id). asked_by may be a colleague who wrote for them: that is office work and stays with the request.
@@ -231,7 +233,7 @@ return [
         'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'medicine_interactions.confirmed_by',
         'medicine_interactions.end_confirmed_by', 'medicine_interactions.ended_by', 'medicine_interactions.entered_by',
         'money_approvals.decided_by', 'money_approvals.requested_by', 'money_differences.solved_by', 'no_show_records.overridden_by',
-        'notification_templates.edited_by', 'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_runs.approved_by',
+        'notification_templates.edited_by', 'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_items.marked_by', 'payout_runs.approved_by',
         'payout_runs.created_by', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_versions.cancelled_by',
@@ -256,7 +258,7 @@ return [
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason', 'no_show_records.override_reason',
         'refund_requests.reason', 'refund_requests.answer',
         'alarm_phones.phone_hash', 'alarm_phones.phone_enc',
-        'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note',
+        'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note', 'settlement_rows.resolution_note',
         'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',
         'wallet_payouts.account_name', 'wallet_payouts.account_enc', 'wallet_adjustments.reason',
     ],

@@ -78,7 +78,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-17 decision 41: its thirteen definitions join; writing, checking, signing and the list of what waits read eight of them
 // and five of before, five of its own wait: the same number, counted from the list.
 // 15b and 17a joined, counted from the list.
-const SETTINGS_NOT_READ_YET_MAX = 138;
+// WP-13c: how long a share is held, and the smallest withdrawal: two less.
+const SETTINGS_NOT_READ_YET_MAX = 136;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -100,8 +101,7 @@ const SETTINGS_NOT_READ_YET = [
     'notifications.lock_screen_detail',
     'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
-    'payouts.earnings_hold_days',
-    'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
+    'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',

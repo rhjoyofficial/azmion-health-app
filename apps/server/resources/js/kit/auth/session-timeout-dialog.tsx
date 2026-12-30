@@ -546,6 +546,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Banknote,
             href: '/console/fee-offers',
         },
+        // WP-13: the own money of a doctor.
+        {
+            key: 'earnings',
+            labelKey: 'nav.console.earnings',
+            icon: Wallet,
+            href: '/console/earnings',
+            permission: 'payments.withdrawals.request',
+        },
         {
             key: 'support',
             labelKey: 'nav.support',
@@ -642,6 +650,7 @@ export function AuthWorkArea({
         | 'credentials'
         | 'profile'
         | 'fee-offers'
+        | 'earnings'
         | 'videos'
         | 'notices'
         | 'support'

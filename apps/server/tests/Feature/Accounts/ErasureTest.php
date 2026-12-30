@@ -598,7 +598,7 @@ const ERASE_TYPED = [
     // WP-12: why the office changed a missed consult (BookingErasureTest).
     'no_show_records' => ['override_reason'],
     // What the office wrote about a payer (MoneyDataTest); the note of a refund lies inside its snapshot.
-    'money_approvals' => ['reason'], 'money_differences' => ['note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
+    'money_approvals' => ['reason'], 'money_differences' => ['note'], 'settlement_rows' => ['resolution_note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
     // WP-15 decisions 40 and 43: a complaint and a conversation must be provable, so the words stay for their years, under a login without a
     // name. Of the contact page nobody knows whose the words are; they go after a year (SupportDataTest).
     'complaints' => ['description_enc', 'resolution_enc'], 'support_messages' => ['body_enc'], 'support_tasks' => ['outcome_note_enc'],
@@ -619,6 +619,8 @@ const ERASE_SECRETS = [
 // WP-13: words of the program in the records of the money, which stay. The page of the bank is empty when an attempt ends (a CHECK), and an open one blocks the deletion.
 const ERASE_NOBODY_WROTE = [
     'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
+    // The new account of a doctor who has left: empty once the question is answered (a CHECK), and an open question about this login blocks its deletion.
+    'money_approvals' => ['account_enc'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {

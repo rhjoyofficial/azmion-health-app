@@ -236,7 +236,8 @@ it('knows the texts that may name no thing, one by one', function (): void {
         'accounts.account_deleted', 'accounts.deletion_accept_undone', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.dependant_deletion_requested',
         'accounts.invitation_stopped', 'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_move_refused', 'accounts.phone_return_old_number',
         'accounts.removed_deletion_in_progress',
-        'security.new_sign_in', 'security.own_second_step_reset', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
+        'doctor.last_payout_agreed', 'doctor.last_payout_failed', 'doctor.last_payout_paid',
+        'security.new_sign_in', 'security.own_second_step_reset', 'security.payout_account_changed', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
         'security.wallet_payout_asked',
         'staff.danger_words', 'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
     ]);

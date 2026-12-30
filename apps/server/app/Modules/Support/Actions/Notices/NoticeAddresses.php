@@ -59,7 +59,7 @@ final class NoticeAddresses
         'payment' => ['admin' => '/admin/money/payments/{id}'],
         'refund_request' => ['admin' => '/admin/money/refunds?request={id}'],
         // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
-        'money_difference' => ['admin' => '/admin/money'],
+        'money_difference' => ['admin' => '/admin/money/differences'],
         'support_thread' => [
             'app' => '/app/support',
             'console' => '/console/support',
@@ -75,6 +75,9 @@ final class NoticeAddresses
         'patient_due' => ['app' => '/app/wallet'],
         'wallet_adjustment' => ['app' => '/app/wallet'],
         'wallet_payout' => ['app' => '/app/wallet', 'admin' => '/admin/money/wallet-payouts'],
+        // To the doctor whose money it is; the page shows the own earnings only.
+        'doctor_earnings' => ['console' => '/console/earnings'],
+        'withdrawal_request' => ['admin' => '/admin/money/withdrawals'],
     ];
 
     public static function knows(string $type): bool

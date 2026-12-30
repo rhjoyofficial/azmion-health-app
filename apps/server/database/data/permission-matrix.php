@@ -1265,4 +1265,11 @@ return [
         'scope' => 'R: a written reason and a fresh PIN, never the own payouts',
         'reason' => 'plan-WP-13 decision 46: no row of spec/03 stops the payouts of one doctor',
     ],
+    [
+        'key' => 'payments.payout_items.agree_not_paid', 'module' => 'M08', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Agree that a payout did not arrive or came back',
+        'letters' => 'N N - N N N N N N N R N N R N',
+        'scope' => 'R: as the second person only, with a fresh PIN, never the own payout and never what one asked for oneself',
+        'reason' => 'plan-WP-13 decision 44: an admin may be the second person of finance, but marks nothing as paid',
+    ],
 ];

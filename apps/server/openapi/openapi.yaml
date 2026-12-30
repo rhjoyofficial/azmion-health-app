@@ -1630,6 +1630,110 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /doctor/me/earnings:
+        get:
+            operationId: showMyEarnings
+            summary: 'My own money: ready, waiting, on its way and paid. Sums only.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The sums.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/DoctorEarnings',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /doctor/me/withdrawals:
+        get:
+            operationId: listMyWithdrawals
+            summary: 'What I have withdrawn, the newest first, with date and reference of the transfer.'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/DoctorWithdrawal',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: askForWithdrawal
+            summary: 'Ask for ready money. Finance answers.'
+            description: 'Needs a fresh second step (step_up_required, 403). Problems: payout_no_account_own, withdrawal_open (409); withdrawal_too_early, withdrawal_too_much (422).'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [amount_taka]
+                            properties:
+                                amount_taka: { type: integer, minimum: 1 }
+            responses:
+                '201':
+                    description: It waits for finance.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/DoctorWithdrawal',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /doctor/me/schedule:
         get:
             operationId: getMySchedule
@@ -7579,6 +7683,79 @@ components:
                         type: boolean,
                         description: 'A payment for it is running right now.',
                     }
+        DoctorEarnings:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    available_taka,
+                    pending_taka,
+                    in_payout_taka,
+                    paid_taka,
+                    minimum_taka,
+                    needed_taka,
+                    hold_days,
+                ]
+            properties:
+                available_taka:
+                    {
+                        type: integer,
+                        description: 'Below zero: a refund came after the money was withdrawn. The next earnings fill it.',
+                    }
+                pending_taka: { type: integer }
+                in_payout_taka: { type: integer }
+                paid_taka: { type: integer, minimum: 0 }
+                minimum_taka: { type: integer, minimum: 0 }
+                needed_taka:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'How much more has to be ready before anything can be withdrawn.',
+                    }
+                hold_days: { type: integer, minimum: 0 }
+        DoctorWithdrawal:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    amount_taka,
+                    status,
+                    asked_at,
+                    reason,
+                    reason_code,
+                    paid_at,
+                    account_last4,
+                    reference,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                amount_taka: { type: integer, minimum: 1 }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                approved,
+                                in_payout,
+                                paid,
+                                failed,
+                                rejected,
+                                cancelled,
+                            ],
+                    }
+                asked_at: { type: string, format: date-time }
+                reason:
+                    {
+                        type: [string, 'null'],
+                        description: 'Why finance said no, in its own words.',
+                    }
+                reason_code:
+                    { type: [string, 'null'], enum: [not_covered, null] }
+                paid_at: { type: [string, 'null'], format: date-time }
+                account_last4: { type: [string, 'null'] }
+                reference: { type: [string, 'null'] }
         MyPayment:
             type: object
             additionalProperties: false

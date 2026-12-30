@@ -15,7 +15,11 @@ use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Events\BookingCancelled;
 use App\Modules\Booking\Events\UnpaidBookingEnded;
+use App\Modules\Doctors\Events\DoctorPhoneChanged;
+use App\Modules\Doctors\Events\ShiftClosed;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
+use App\Modules\Payments\Contracts\DoctorPayouts;
+use App\Modules\Payments\Contracts\EarningHolds;
 use App\Modules\Payments\Contracts\FeeLookup;
 use App\Modules\Payments\Contracts\PassDeals;
 use App\Modules\Payments\Contracts\PassMoney;
@@ -28,11 +32,15 @@ use App\Modules\Payments\Events\CheckoutPaid;
 use App\Modules\Payments\Events\MoneyNeedsYou;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
+use App\Modules\Payments\Events\WithdrawalMoved;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Listeners\LetGoOfEndedBooking;
 use App\Modules\Payments\Listeners\MakePapers;
+use App\Modules\Payments\Listeners\PayClosedShift;
 use App\Modules\Payments\Listeners\SettleDebtOfCancelledBooking;
+use App\Modules\Payments\Listeners\StopPayoutsAfterRecovery;
 use App\Modules\Payments\Listeners\TellAboutMoney;
+use App\Modules\Payments\Listeners\TellAboutWithdrawal;
 use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
@@ -44,9 +52,11 @@ use App\Modules\Payments\Support\FeeDifferencePurpose;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyBeingChecked;
+use App\Modules\Payments\Support\NoEarningHolds;
 use App\Modules\Payments\Support\NoPasses;
 use App\Modules\Payments\Support\OwnBookingMoney;
 use App\Modules\Payments\Support\PassMoneyDesk;
+use App\Modules\Payments\Support\PayoutsUnderWay;
 use App\Modules\Payments\Support\SettingSecondPerson;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -77,6 +87,9 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->bind(PassMoney::class, PassMoneyDesk::class);
         // WP-19 binds the real one.
         $this->app->bindIf(PassDeals::class, NoPasses::class);
+        // WP-15 binds its own answer: an open complaint holds the share (plan-WP-13 decision 37).
+        $this->app->bindIf(EarningHolds::class, NoEarningHolds::class);
+        $this->app->bind(DoctorPayouts::class, PayoutsUnderWay::class);
         // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).
         $this->app->afterResolving(AskAgain::class, fn (AskAgain $ask) => $ask->about('checkout', fn (): StillTrue => new BasketStillSays));
         $this->app->tag([WalletMoneyBlocker::class, OpenDueBlocker::class, MoneyUnderWayBlocker::class], PersonDataRegistry::BLOCKERS);
@@ -94,6 +107,9 @@ final class PaymentsServiceProvider extends ServiceProvider
         Event::listen(CheckoutPaid::class, [MakePapers::class, 'paid']);
         Event::listen(RefundDecided::class, [MakePapers::class, 'decided']);
         Event::listen(RefundDecided::class, [WatchRepeatedRefunds::class, 'handle']);
+        Event::listen(ShiftClosed::class, PayClosedShift::class);
+        Event::listen(DoctorPhoneChanged::class, StopPayoutsAfterRecovery::class);
+        Event::listen(WithdrawalMoved::class, TellAboutWithdrawal::class);
 
         if ($this->app->routesAreCached()) {
             return;
@@ -101,6 +117,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         Route::middleware('web')->group(__DIR__.'/routes/web-pay.php');
         Route::middleware('web')->group(__DIR__.'/routes/web-wallet.php');
         Route::middleware('web')->group(__DIR__.'/routes/admin-money.php');
+        Route::group([], __DIR__.'/routes/console-earnings.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         // Outside of `web`: no session and no form token.
         Route::group([], __DIR__.'/routes/webhooks.php');

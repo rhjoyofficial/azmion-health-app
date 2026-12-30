@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class MoneyRights
 {
-    /** `money_approvals.kind` => the key of its asker and of its second person. A kind that is missing here opens to nobody. */
+    /** `money_approvals.kind` => the key of its asker, and of its second person when AGREES does not name another. A kind that is missing here opens to nobody. */
     public const array OF_KIND = [
         'due_waiver' => 'payments.dues.waive',
         'wallet_adjustment' => 'payments.balances.adjust',
@@ -22,9 +22,21 @@ final class MoneyRights
         'held_payment' => 'payments.held_payments.decide',
         'bank_panel' => 'payments.refunds.issue',
         'item_failed' => 'payments.payout_items.mark_paid',
+        // What a refund rule left to a doctor who did not come goes to the patient or to the doctor: money given by hand, either way.
+        'left_share' => self::HAND_REFUND,
+        // Finance starts it; who agrees holds the key that also lets stopped payouts go on, so one finance person and an admin are enough.
+        'last_payout' => 'payments.withdrawals.decide',
+        // The account of a doctor who has left was wrong: the same two as for the money that goes to it.
+        'left_account' => 'payments.withdrawals.decide',
         'payout_hold_lift' => 'payments.payout_holds.lift',
         'setting_value' => 'settings.edit',
     ];
+
+    /**
+     * Where the second person needs another key than the asker. Finance says that a payout did not arrive; an admin may agree, so that one finance
+     * person is enough, but may not say it first or mark anything as paid.
+     */
+    public const array AGREES = ['item_failed' => 'payments.payout_items.agree_not_paid', 'last_payout' => 'payments.payout_holds.lift', 'left_account' => 'payments.payout_holds.lift'];
 
     /** A refund by hand waits as a row in `refunds`. */
     public const string HAND_REFUND = 'payments.refunds.issue';
@@ -40,6 +52,18 @@ final class MoneyRights
      * waits for its second person in SettleBookingDebts; what waits with another reason was asked for by hand.
      */
     public const array OF_GIFT = ['office_cancel' => self::OFFICE_CANCEL, 'doctor_no_show' => self::NO_SHOW, 'patient_no_show' => self::NO_SHOW];
+
+    /** The key of the second person; null: nobody may answer this kind. */
+    public static function toAgree(string $kind): ?string
+    {
+        return self::AGREES[$kind] ?? self::OF_KIND[$kind] ?? null;
+    }
+
+    /** @return list<string> every key that lets somebody answer something */
+    public static function agreeing(): array
+    {
+        return array_values(array_unique([...self::OF_KIND, ...self::AGREES]));
+    }
 
     /** An account that works, and every one of these keys. */
     public static function holds(string $userId, string ...$keys): bool
