@@ -50,6 +50,7 @@
     "accounts_export.section.accounts_family": "Family",
     "accounts_export.section.accounts_profile": "Profile",
     "accounts_export.section.accounts_requests": "Data requests",
+    "accounts_export.section.ai_drafts": "What the AI wrote for your doctor",
     "accounts_export.section.booking_bookings": "Bookings",
     "accounts_export.section.foundation_security": "Sign-in and devices",
     "accounts_export.section.vault_items": "Health records",
