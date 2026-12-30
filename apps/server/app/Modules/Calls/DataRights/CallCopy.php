@@ -17,10 +17,12 @@ use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Models\Recording;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -55,6 +57,9 @@ final class CallCopy
         $places = CallParticipant::query()->whereIn('call_session_id', array_keys($sessions))->whereNotNull('joined_at')->whereNotNull('user_id')
             ->orderBy('joined_at')->orderBy('id')->get()->groupBy(static fn (CallParticipant $one): string => $sessions[$one->call_session_id]);
         $messages = CallMessage::query()->whereIn('consult_id', $ids)->orderBy('sent_at')->orderBy('id')->get()->groupBy('consult_id');
+        $recordings = Recording::query()->whereIn('consult_id', $ids)->get()->keyBy('consult_id');
+        // The table belongs to the Admin module: read as rows, and only the words of the patient's side.
+        $asked = DB::table('recording_requests')->whereIn('recording_id', $recordings->pluck('id'))->orderBy('created_at')->get(['recording_id', 'reason_enc', 'created_at'])->groupBy('recording_id');
         $heads = $this->heads->ofMany(array_values($consults->pluck('booking_id')->filter()->all()));
         $who = $this->who($personId, [...$places->flatten(1)->pluck('user_id')->all(), ...$messages->flatten(1)->pluck('sender_user_id')->all()]);
 
@@ -63,6 +68,13 @@ final class CallCopy
             $part->resource($this->encounter($consult, $head['doctorName'] ?? null));
             $part->line('call', $head['number'] ?? null, self::time($consult->started_at), self::time($consult->ended_at), $head['doctorName'] ?? null, SectionPart::word("call_status.{$consult->status}"));
             $part->line('call_end', $this->outcome($consult), $this->closed($consult));
+            $recording = $recordings->get($consult->id);
+            if ($recording !== null) {
+                $part->line('call_recording', ...self::recorded($recording));
+                foreach ($asked->get($recording->id) ?? [] as $one) {
+                    $part->line('call_recording_asked', self::time(CarbonImmutable::parse((string) $one->created_at)), Crypt::decryptString((string) $one->reason_enc));
+                }
+            }
             foreach (($places->get($consult->id) ?? new Collection)->unique('user_id') as $place) {
                 $part->line('call_person', $who[$place->user_id], SectionPart::word("call_role.{$place->role}"));
             }
@@ -132,6 +144,20 @@ final class CallCopy
         }
 
         return $who;
+    }
+
+    /** @return list<array{word: string}|string|null> what there is, and until when we keep it; the film itself is never in the copy (decision 36) */
+    private static function recorded(Recording $recording): array
+    {
+        $word = match (true) {
+            $recording->deleted_at !== null => 'deleted',
+            in_array($recording->status, ['ready', 'partial'], true) => $recording->mode,
+            in_array($recording->status, ['not_recorded', 'failed'], true) => 'none',
+            default => 'in_work',
+        };
+
+        return in_array($word, ['audio_video', 'audio_only'], true)
+            ? [SectionPart::word("call_recording.{$word}"), SectionPart::word('call_recording.until'), DhakaTime::toDhaka($recording->retention_until)->format('Y-m-d')] : [SectionPart::word("call_recording.{$word}")];
     }
 
     /** @return array{word: string}|null */

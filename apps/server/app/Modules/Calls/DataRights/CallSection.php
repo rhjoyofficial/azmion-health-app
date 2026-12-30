@@ -27,7 +27,7 @@ final class CallSection implements PersonDataSection
     /**
      * Tables without a person of their own that hang on a consult or on one of its rooms (CallTablesCoveredTest asks the database). They
      * stay with the consult for its years and go with it. None of them holds a name or a number; the only free words are the note of the
-     * doctor about how a call ended.
+     * doctor about how a call ended, why somebody asked for the recording and the remark of a review, the last two sealed.
      */
     public const array STAYS_WITH_THE_CONSULT = [
         'call_sessions' => 'the rooms of the consult: when they were open, how the call ended and what the doctor said about that',
@@ -36,9 +36,17 @@ final class CallSection implements PersonDataSection
         'call_quality_stats' => 'the numbers of the line, a minute each',
         'call_look_gaps' => 'when nobody could see who was there',
         'consult_checklist_items' => 'which points the doctor ticked',
+        'recordings' => 'the recording of the consult: named in the copy, kept for its own years (DeleteOldRecordingsJob)',
+        'recording_tracks' => 'the sealed pieces of the recording, which go with it',
+        'recording_replays' => 'copies for watching, a day old at most',
+        'recording_replay_files' => 'the films of such a copy',
+        'recording_requests' => 'who asked to watch it again: in the copy with the words of the patient',
+        'quality_reviews' => 'what a medical lead said about the work of the doctor',
     ];
 
     private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-12 decision 48';
+
+    private const string RECORDING = 'evidence of the consult, retention.recordings.years, plan-WP-16 decision 29';
 
     public function __construct(private readonly CallCopy $copy) {}
 
@@ -49,7 +57,7 @@ final class CallSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['consults', 'call_invites', 'call_messages', 'call_participants'];
+        return ['consults', 'call_invites', 'call_messages', 'call_participants', 'recording_access_logs'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -72,7 +80,9 @@ final class CallSection implements PersonDataSection
             ->anonymised('call_invites', $numbers, ['phone_hash', 'phone_last3'])
             ->kept('consults', DB::table('consults')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('call_messages', self::ofConsults('call_messages', $personId)->count(), self::RECORD)
-            ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD);
+            ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD)
+            ->kept('recordings', self::ofConsults('recordings', $personId)->whereNull('deleted_at')->count(), self::RECORDING)
+            ->kept('recording_access_logs', DB::table('recording_access_logs')->where('user_id', $ctx->userId)->count(), self::RECORDING);
     }
 
     private static function ofConsults(string $table, string $personId): Builder
