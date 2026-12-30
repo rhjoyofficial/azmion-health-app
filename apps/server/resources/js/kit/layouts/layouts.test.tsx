@@ -6,13 +6,13 @@ import userEvent from '@testing-library/user-event';
 import { CalendarDays, House, Wallet } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { ActingForBar } from '@/kit/navigation/bars';
+import { ActingForBar } from '@/kit/navigation/acting-for-bar';
 import type { NavNode } from '@/kit/navigation/nav-tree';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { LiteLayout } from './lite-layout';
-import { PageStateBlock, pageStates } from './slots';
-import type { PageState } from './slots';
+import { PageStateBlock, pageStates } from './page-state';
+import type { PageState } from './page-state';
 import { WebsiteLayout } from './website-layout';
 import {
     AdminLayout,
