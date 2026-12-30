@@ -101,7 +101,7 @@ it('says to the second doctor who was first, and lets nobody but the holder see 
     expect($seen['holder']['id'])->toBeNull();
     ($this->post)($this->doctor, "{$this->one}/outcome", ['outcome' => 'not_reached']);
     expect(($this->page)($second, 'console/critical-alerts/show', $this->one)['holder']['id'])->toBe(AlertFixtures::doctorId($this->doctor));
-    expect([$seen['holder']['isYou'], $seen['numberUrl'], $seen['outcomeUrl'], $seen['taken']['by']])->toBe([false, null, null, 'Duty Doctor']);
+    expect([$seen['holder']['isYou'], $seen['numberUrl'], $seen['outcomeUrl'], $seen['taken']['by']])->toBe([false, null, null, 'Dr. Duty Doctor']);
 });
 
 it('is closed to a doctor off duty, to the patient and to the office; the list says why it is empty', function (): void {

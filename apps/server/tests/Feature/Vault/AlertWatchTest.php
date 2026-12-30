@@ -47,9 +47,9 @@ it('has a worker for the queue its messages go by, on every machine, and it goes
     $queue = (new TellCriticalAlertJob('a', 'b'))->queue;
     // Horizon's own plan: `defaults` stands under every environment.
     $plan = new ProvisioningPlan('test', config('horizon.environments'), config('horizon.defaults'));
-    $workers = array_filter($plan->parsed[$environment], fn (SupervisorOptions $one): bool => $one->maxProcesses > 0 && in_array($queue, explode(',', (string) $one->queue), true));
+    $workers = collect($plan->parsed[$environment])->filter(fn (SupervisorOptions $one): bool => $one->maxProcesses > 0 && in_array($queue, explode(',', (string) $one->queue), true));
 
-    expect($workers)->toHaveCount(1)->and(array_values($workers)[0]->force)->toBeTrue();
+    expect($workers)->toHaveCount(1)->and($workers->firstOrFail()->force)->toBeTrue();
 })->with(['production', 'local']);
 
 it('runs as a command', function (): void {
