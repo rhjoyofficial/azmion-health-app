@@ -74,7 +74,8 @@ it('has no place for whoever never came in, and is not there for a stranger', fu
     $scene = $this->scene->another();
     numbers16($scene, $scene->patient, "/app/people/{$scene->person->id}/consults/{$scene->consultId}/call/numbers")->assertNotFound();
     numbers16($this->scene, PeopleFixtures::patient('Stranger')[0], $this->side)->assertNotFound();
-    numbers16($this->scene, $this->scene->patient, $this->desk)->assertNotFound();
+    // The console has no door for a patient, whatever the address: it says so before it looks for a consult (CallIdorTest).
+    numbers16($this->scene, $this->scene->patient, $this->desk)->assertForbidden();
 
     expect(CallQualityStat::query()->count())->toBe(0);
 });
