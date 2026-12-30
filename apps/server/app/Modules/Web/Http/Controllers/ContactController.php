@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Web\Http\Controllers;
 
+use App\Core\Http\ProblemDetails;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\Words;
 use App\Modules\Education\Actions\ReadPublicVideos;
+use App\Modules\Support\Actions\Contact\FormSentAlready;
 use App\Modules\Support\Actions\Contact\WriteContactMessage;
-use App\Modules\Support\Support\SupportProblem;
 use App\Modules\Web\Http\Requests\ContactRequest;
 use App\Modules\Web\Support\ContactForm;
 use App\Modules\Web\Support\Seo;
@@ -58,19 +59,30 @@ final class ContactController
     /** The same answer for everybody: a number. Nothing is sent to the phone or the address that was typed. */
     public function store(ContactRequest $request, string $locale, WriteContactMessage $write): JsonResponse
     {
+        $id = $this->form->id($request->text('token'), $request->text('website'));
+        if ($id === null) {
+            return $this->again($request, 'contact_form_old');
+        }
+        $video = $request->video();
         try {
-            $video = $request->video();
             $message = $write->handle(
-                $this->form->id($request->text('token'), $request->text('website')), $request->text('topic'), $request->text('name'), $request->phone(), $request->email(),
+                $id, $request->text('topic'), $request->text('name'), $request->phone(), $request->email(),
                 $request->text('body'), $video === null || $this->videos->find($video, $locale) === null ? null : $video, $locale,
             );
-        } catch (SupportProblem $problem) {
-            $answer = $problem->render($request);
-
-            // With a fresh token the same words can go again.
-            return $answer instanceof JsonResponse ? $answer->setData([...(array) $answer->getData(true), 'token' => $this->form->token()]) : throw $problem;
+        } catch (FormSentAlready $sent) {
+            return $this->again($request, 'contact_sent', ['number' => $sent->number]);
         }
 
         return new JsonResponse(['number' => $message->number, 'isDanger' => $message->urgent_at !== null, 'token' => $this->form->token()], 201);
+    }
+
+    /**
+     * A refusal with a fresh token, so the same words can go again.
+     *
+     * @param  array<string, string>  $values  for the words
+     */
+    private function again(Request $request, string $code, array $values = []): JsonResponse
+    {
+        return ProblemDetails::response($request, 409, $code, Words::get("support_errors.{$code}", $values), extensions: ['token' => $this->form->token()]);
     }
 }

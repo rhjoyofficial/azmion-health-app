@@ -13,6 +13,7 @@ use App\Modules\Support\Support\ComplaintHistory;
 use App\Modules\Support\Support\ComplaintNews;
 use App\Modules\Support\Support\ComplaintParties;
 use App\Modules\Support\Support\ContactReaders;
+use App\Modules\Support\Support\LoginNames;
 use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Support\Facades\DB;
 
@@ -49,7 +50,7 @@ final class MakeComplaintOf
         }
         $doctorLogin = null;
         if ($doctorId !== null) {
-            $doctorLogin = DB::table('doctors')->where('id', $doctorId)->whereNull('erased_at')->value('user_id') ?? throw new SupportProblem('doctor_unknown', 422, 'doctor');
+            $doctorLogin = LoginNames::ofDoctor($doctorId) ?? throw new SupportProblem('doctor_unknown', 422, 'doctor');
         }
         if ($colleagueId !== null && ! User::query()->whereKey($colleagueId)->where('account_kind', 'staff')->exists()) {
             throw new SupportProblem('colleague_unknown', 422, 'about');

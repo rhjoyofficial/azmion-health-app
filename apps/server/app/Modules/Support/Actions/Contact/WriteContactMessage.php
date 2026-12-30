@@ -46,6 +46,7 @@ final class WriteContactMessage
      * @param  string|null  $phone  E.164; one of phone and mail is there
      * @param  string|null  $videoId  a public video, only with its topic
      *
+     * @throws FormSentAlready
      * @throws SupportProblem
      */
     public function handle(string $id, string $topic, string $name, ?string $phone, ?string $email, string $words, ?string $videoId, string $locale): ContactMessage
@@ -59,7 +60,7 @@ final class WriteContactMessage
             $this->keys->turn("contact.form:{$id}", $now);
             $there = ContactMessage::query()->find($id);
             if ($there !== null) {
-                return $there->body_enc === $words && $there->topic === $topic ? $there : throw new SupportProblem('contact_sent', values: ['number' => $there->number]);
+                return $there->body_enc === $words && $there->topic === $topic ? $there : throw new FormSentAlready($there->number);
             }
             if ($hash !== null) {
                 $this->keys->turn('contact.phone:'.bin2hex($hash), $now);

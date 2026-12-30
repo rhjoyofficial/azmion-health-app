@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Web\Support;
 
 use App\Core\Time\Clock;
-use App\Modules\Support\Support\SupportProblem;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
@@ -30,11 +29,9 @@ final class ContactForm
 
     /**
      * @param  string  $trap  a field that people do not see and machines fill in
-     * @return string the id of the message
-     *
-     * @throws SupportProblem
+     * @return string|null the id of the message; null: this form is refused
      */
-    public function id(string $token, string $trap): string
+    public function id(string $token, string $trap): ?string
     {
         try {
             [$what, $id, $made] = [...explode('|', Crypt::decryptString($token)), '', ''];
@@ -42,10 +39,8 @@ final class ContactForm
             [$what, $id, $made] = ['', '', ''];
         }
         $age = $this->clock->now()->getTimestamp() - (int) $made;
-        if ($trap !== '' || $what !== 'contact' || ! Str::isUuid($id) || $age < self::FASTEST_SECONDS || $age > self::OLDEST_HOURS * 3600) {
-            throw new SupportProblem('contact_form_old');
-        }
+        $isGood = $trap === '' && $what === 'contact' && Str::isUuid($id) && $age >= self::FASTEST_SECONDS && $age <= self::OLDEST_HOURS * 3600;
 
-        return $id;
+        return $isGood ? $id : null;
     }
 }

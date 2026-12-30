@@ -83,11 +83,7 @@ final class ShowContactMessage
      */
     public function doctors(string $asked): array
     {
-        $like = '%'.addcslashes(trim($asked), '%_\\').'%';
-        $found = DB::table('doctors')->whereNull('erased_at')->whereRaw("(full_name ILIKE ? ESCAPE '\\' OR bmdc_number ILIKE ? ESCAPE '\\')", [$like, $like])
-            ->orderBy('full_name')->orderBy('id')->limit(self::MOST_DOCTORS)->get(['id', 'full_name', 'bmdc_number']);
-
-        return array_values($found->map(fn (object $one): array => ['id' => $one->id, 'name' => $one->full_name, 'register' => $one->bmdc_number])->all());
+        return LoginNames::doctorsLike($asked, self::MOST_DOCTORS);
     }
 
     /** @return list<array{id: string, name: string}> whom of our people it can be about */
