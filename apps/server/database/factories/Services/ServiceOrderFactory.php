@@ -7,15 +7,18 @@ namespace Database\Factories\Services;
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Payments\Models\Checkout;
 use App\Modules\Services\Models\Partner;
 use App\Modules\Services\Models\ServiceOrder;
+use App\Modules\Services\Models\ServiceOrderItem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
  * Default: a requested 300 taka walk-in lab order of a fresh patient at a fresh lab, ordered by the patient's own
- * login. medicine() makes a pharmacy order with the person's consent record (BR-05). walkedTo() reaches a later
- * status the legal way (the database creates orders only as `requested`, plan-WP-05 R2).
+ * login, without lines and without a fixed price. medicine() makes a pharmacy order with the person's consent record
+ * (BR-05). priced(), sent() and walkedTo() go the legal way (plan-WP-22, 022000): the lines, then the price, then the
+ * basket (left open: no money is booked here), then the partner sees it, then the status moves.
  *
  * @extends Factory<ServiceOrder>
  */
@@ -53,6 +56,22 @@ final class ServiceOrderFactory extends Factory
         ]);
     }
 
+    /** One line, and the price is fixed. */
+    public function priced(int $taka = 300): static
+    {
+        return $this->state(['total_taka' => $taka])->afterCreating(static function (ServiceOrder $order): void {
+            self::price($order);
+        });
+    }
+
+    /** Paid with our share of 10 %, and the partner sees it. */
+    public function sent(): static
+    {
+        return $this->afterCreating(static function (ServiceOrder $order): void {
+            self::send($order);
+        });
+    }
+
     /** An order in a later status, reached the legal way: insert as requested, then walk the status machine. */
     public function walkedTo(string $status): static
     {
@@ -60,10 +79,17 @@ final class ServiceOrderFactory extends Factory
 
         return $this->state(['status' => 'requested'])
             ->afterCreating(function (ServiceOrder $order) use ($steps): void {
+                if ($steps !== [] && $steps !== ['cancelled']) {
+                    self::send($order);
+                }
                 foreach ($steps as $step) {
                     $values = ['status' => $step];
                     if ($step === 'scheduled') {
                         $values['scheduled_for'] = CarbonImmutable::now()->addDay();
+                    }
+                    if (in_array($step, ['cancelled', 'rejected'], true) && $order->getAttribute('checkout_id') !== null) {
+                        $values += ['refund_bp' => 10000, 'refund_reason' => $step === 'rejected' ? 'partner_declined' : 'order_cancelled',
+                            'refund_decided_at' => CarbonImmutable::now()];
                     }
                     ServiceOrder::query()->whereKey($order->getKey())->update($values);
                 }
@@ -81,4 +107,31 @@ final class ServiceOrderFactory extends Factory
         'cancelled' => ['cancelled'],
         'rejected' => ['rejected'],
     ];
+
+    private static function price(ServiceOrder $order): void
+    {
+        $order->refresh();
+        if ($order->getAttribute('priced_at') !== null) {
+            return;
+        }
+        if (ServiceOrderItem::query()->where('order_id', $order->getKey())->doesntExist()) {
+            ServiceOrderItem::factory()->create(['order_id' => $order->getKey(), 'unit_price_taka' => $order->getAttribute('total_taka')]);
+        }
+        $order->update(['priced_at' => CarbonImmutable::now()]);
+    }
+
+    private static function send(ServiceOrder $order): void
+    {
+        self::price($order);
+        if ($order->getAttribute('sent_at') !== null) {
+            return;
+        }
+        $total = (int) $order->getAttribute('total_taka');
+        if ($total > 0) {
+            $basket = Checkout::factory()->create(['person_id' => $order->getAttribute('person_id'), 'purpose_type' => 'service_order',
+                'purpose_id' => $order->getKey(), 'subtotal_taka' => $total, 'total_taka' => $total]);
+            $order->update(['checkout_id' => $basket->id, 'commission_bp' => 1000, 'partner_share_taka' => $total - intdiv($total, 10)]);
+        }
+        $order->update(['sent_at' => CarbonImmutable::now()]);
+    }
 }

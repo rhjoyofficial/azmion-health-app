@@ -14,6 +14,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One priced service of a partner (spec/02 partner_services). Partner and code never change (plan-WP-05 R13).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $partner_id
+ * @property string $kind
+ * @property string $code
+ * @property string $name_en
+ * @property string $name_bn
+ * @property int $price_taka
+ * @property bool $is_active
  */
 #[UseFactory(PartnerServiceFactory::class)]
 final class PartnerService extends Model
