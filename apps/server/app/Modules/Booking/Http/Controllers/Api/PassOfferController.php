@@ -35,6 +35,7 @@ final class PassOfferController
             'wallet_taka' => $offer['walletTaka'],
             'left_taka' => $offer['leftTaka'],
             'due_allowed' => $offer['dueAllowed'],
+            'checked_until' => $offer['checkedUntil'],
             'may_accept' => $offer['acceptUrl'] !== null,
             'decision_due_at' => $offer['until'],
             'consent' => $page['consent'] === null ? null : ['version' => $page['consent']['version'], 'locale' => $page['consent']['locale'], 'title' => $page['consent']['title'], 'body' => $page['consent']['body']],

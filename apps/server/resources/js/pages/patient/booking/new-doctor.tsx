@@ -12,6 +12,7 @@ import { ActingForPersonBar } from '@/kit/accounts/acting-for-bar';
 import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { BeingChecked } from '@/kit/booking/being-checked';
 import { useCameBack } from '@/kit/booking/came-back';
 import { CancelDialog } from '@/kit/booking/cancel-dialog';
 import { useHeldSeconds } from '@/kit/booking/held-seconds';
@@ -147,7 +148,8 @@ function TheDoctor({
                   ['old', oldTaka ?? 0],
                   ['new', newTaka ?? 0],
                   ['more', offer.differenceTaka],
-                  ...(offer.walletTaka > 0
+                  // While a payment is looked at there is no next one to work out.
+                  ...(offer.walletTaka > 0 && offer.checkedUntil === null
                       ? ([
                             ['wallet', offer.walletTaka],
                             ['left', offer.leftTaka],
@@ -282,22 +284,34 @@ function Answer({
         }
     };
 
+    const checked =
+        offer.checkedUntil === null ? null : (
+            <BeingChecked
+                until={offer.checkedUntil}
+                title={t('booking_new_doctor.checked.title')}
+                body={(time) => t('booking_new_doctor.checked.body', { time })}
+            />
+        );
+
     if (isOver && !isBusy && desk.doubt === null) {
         return (
-            <Alert
-                tone="warning"
-                announce
-                title={t('booking_new_doctor.clock.over')}
-            >
-                <div className="flex flex-col items-start gap-3">
-                    <p>{t('booking_new_doctor.over.body')}</p>
-                    <Button asChild className={wrapButton}>
-                        <Link href={bookingUrl}>
-                            {t('booking_new_doctor.back')}
-                        </Link>
-                    </Button>
-                </div>
-            </Alert>
+            <>
+                {checked}
+                <Alert
+                    tone="warning"
+                    announce
+                    title={t('booking_new_doctor.clock.over')}
+                >
+                    <div className="flex flex-col items-start gap-3">
+                        <p>{t('booking_new_doctor.over.body')}</p>
+                        <Button asChild className={wrapButton}>
+                            <Link href={bookingUrl}>
+                                {t('booking_new_doctor.back')}
+                            </Link>
+                        </Button>
+                    </div>
+                </Alert>
+            </>
         );
     }
 
@@ -317,7 +331,9 @@ function Answer({
                         t('booking_new_doctor.clock.spoken', { minutes }),
                 }}
             />
-            {offer.acceptUrl === null ? (
+            {checked !== null ? (
+                checked
+            ) : offer.acceptUrl === null ? (
                 <Alert
                     tone="info"
                     title={t('booking_new_doctor.may_not_pay')}

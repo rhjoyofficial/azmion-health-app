@@ -11,7 +11,7 @@ use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
-use App\Modules\Calls\Actions\RelabelConsult;
+use App\Modules\Calls\Actions\GiveConsultDoctor;
 use App\Modules\DoctorPortal\Support\Intervention;
 use App\Modules\Doctors\Support\SlotDesk;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +30,7 @@ final class MoveByDoctor
     public function __construct(
         private readonly SlotDesk $slots,
         private readonly PassPrice $prices,
-        private readonly RelabelConsult $relabel,
+        private readonly GiveConsultDoctor $giveDoctor,
         private readonly BookingNotices $notices,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -52,7 +52,8 @@ final class MoveByDoctor
         ])->transitionTo(BookingStatus::Confirmed, $cause, $actor);
         $this->slots->take($slotId, $booking->id);
         if ($cause === DoctorsMove::PASSED) {
-            $this->relabel->handle($booking->id, $booking->label === 'first' ? 'first' : 'follow_up');
+            // The first doctor loses the consult with everything that hangs on it, not only the name on the booking.
+            $this->giveDoctor->handle($booking->id, (string) $booking->doctor_id, null, $booking->label);
         }
 
         // The one who acted for the doctor stands here, also when it was the patient's yes that let it happen: the patient chose no time.

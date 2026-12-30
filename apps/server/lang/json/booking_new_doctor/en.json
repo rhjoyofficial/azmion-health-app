@@ -31,6 +31,8 @@
     "booking_new_doctor.how.due_no": "Paying later is not possible now.",
     "booking_new_doctor.wallet_all": "Your wallet pays all of it.",
     "booking_new_doctor.may_not_pay": "You may not pay for this person. The patient or a family manager says yes from their own login. You can say no.",
+    "booking_new_doctor.checked.title": "We are looking at your payment for the new doctor.",
+    "booking_new_doctor.checked.body": "Do not pay again. Your booking stays as it is meanwhile. You hear from us by {time}, or all of this money goes back.",
     "booking_new_doctor.consent.tick": "I have read this and agree that the new doctor sees me",
     "booking_new_doctor.consent.first": "Tick the consent first.",
     "booking_new_doctor.consent.give": "I agree",

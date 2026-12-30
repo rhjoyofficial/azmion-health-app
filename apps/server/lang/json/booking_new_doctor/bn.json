@@ -31,6 +31,8 @@
     "booking_new_doctor.how.due_no": "এখন পরে দেওয়ার সুযোগ নেই।",
     "booking_new_doctor.wallet_all": "পুরোটাই আপনার ওয়ালেট থেকে যাবে।",
     "booking_new_doctor.may_not_pay": "এই ব্যক্তির হয়ে আপনি টাকা দিতে পারেন না। রোগী নিজে বা পরিবারের দেখাশোনা যিনি করেন, তিনি নিজের লগইন থেকে হ্যাঁ বলবেন। আপনি না বলতে পারেন।",
+    "booking_new_doctor.checked.title": "নতুন ডাক্তারের জন্য আপনার পেমেন্ট আমরা দেখে নিচ্ছি।",
+    "booking_new_doctor.checked.body": "আবার টাকা দেবেন না। এর মধ্যে আপনার বুকিং আগের মতোই থাকছে। {time} এর মধ্যে আমরা জানাব, নইলে এই টাকা পুরোটাই ফেরত যাবে।",
     "booking_new_doctor.consent.tick": "আমি এটি পড়েছি। নতুন ডাক্তার আমাকে দেখবেন, এতে আমি রাজি",
     "booking_new_doctor.consent.first": "আগে সম্মতিতে টিক দিন।",
     "booking_new_doctor.consent.give": "আমি রাজি",

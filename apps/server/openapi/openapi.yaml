@@ -1007,7 +1007,7 @@ paths:
         get:
             operationId: showPassOffer
             summary: 'The open offer of a dearer doctor, when the own doctor cannot come.'
-            description: 'Whoever may book for the person. 404 when nothing is offered, or the time to answer is over: the booking says how it stands. may_accept is false without the scope payments; then the sums are 0. wallet_taka is what the wallet pays, left_taka what stays after it. The reason of the doctor is never told.'
+            description: 'Whoever may book for the person. 404 when nothing is offered, or the time to answer is over: the booking says how it stands. may_accept is false without the scope payments; then the sums are 0. It is false as well while a payment for the difference is being checked (checked_until). wallet_taka is what the wallet pays, left_taka what stays after it. The reason of the doctor is never told.'
             tags: [Bookings]
             security:
                 - bearer: []
@@ -5937,6 +5937,7 @@ components:
                     wallet_taka,
                     left_taka,
                     due_allowed,
+                    checked_until,
                     may_accept,
                     decision_due_at,
                     consent,
@@ -5958,6 +5959,12 @@ components:
                 wallet_taka: { type: integer, minimum: 0 }
                 left_taka: { type: integer, minimum: 0 }
                 due_allowed: { type: boolean }
+                checked_until:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'A payment for the difference is being checked, until then at the latest. Ask for no other payment meanwhile: may_accept is false and pay_now is refused with being_checked. The booking stays as it is, and a no is still taken.',
+                    }
                 may_accept: { type: boolean }
                 decision_due_at: { type: string, format: date-time }
                 consent:

@@ -806,7 +806,9 @@ export type PassOffer = {
     leftTaka: number;
     /** Why: "pay later" is offered only where a due is allowed. Who: side. Basis: FR-PAY-11. */
     dueAllowed: boolean;
-    /** Why: says yes; null for whoever may not pay for this person. Who: side with `payments`. Basis: route table. */
+    /** Why: a payment for it is being looked at, until then at the latest: nobody is asked for money twice. null for whoever may not pay. Who: side with `payments`. Basis: WP-13 D15, D32. */
+    checkedUntil: string | null;
+    /** Why: says yes; null for whoever may not pay for this person, and while a payment is looked at. Who: side with `payments`. Basis: route table. */
     acceptUrl: string | null;
     /** Why: says no; it costs nothing. Who: side. Basis: WP-19 D17. */
     declineUrl: string;

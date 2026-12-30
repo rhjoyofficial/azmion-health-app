@@ -110,6 +110,7 @@ final class DoctorOutPart
     {
         $mayPay = $this->deals->mayDecide($viewer, $offer->id);
         $sums = $mayPay ? $this->money->offer($offer->id, $viewer) : null;
+        $checkedUntil = $sums['checked_until'] ?? null;
 
         return [
             'id' => $offer->id,
@@ -119,8 +120,9 @@ final class DoctorOutPart
             'walletTaka' => $sums['wallet_taka'] ?? 0,
             'leftTaka' => $sums['due_taka'] ?? 0,
             'dueAllowed' => $sums['due_allowed'] ?? false,
-            // Payments says no to this consult whatever the patient answers: then only "no" is left.
-            'acceptUrl' => $sums !== null && $sums['why_not'] === null ? self::address($booking, 'new-doctor/accept') : null,
+            'checkedUntil' => $checkedUntil?->toIso8601ZuluString(),
+            // Payments says no to this consult whatever the patient answers, or a payment for it is looked at: then only "no" is left.
+            'acceptUrl' => $sums !== null && $sums['why_not'] === null && $checkedUntil === null ? self::address($booking, 'new-doctor/accept') : null,
             'declineUrl' => self::address($booking, 'new-doctor/decline'),
         ];
     }

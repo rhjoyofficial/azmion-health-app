@@ -7,6 +7,7 @@ namespace App\Modules\Payments\Contracts;
 use App\Models\User;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\StartedPayment;
+use Carbon\CarbonImmutable;
 
 /**
  * The money side of giving a patient to another doctor (plan-WP-13 decision 32). WP-19 calls it, Payments builds it. Only before the
@@ -33,8 +34,10 @@ interface PassMoney
      *
      * `wallet_taka`: what the wallet of this login would pay of it. `due_taka`: what would stay as a due. `why_not`: this consult cannot go to
      * another doctor at all, whatever the patient says; the same word as the PaymentProblem of settle() and credit().
+     * `checked_until`: a payment for this difference is being looked at (the bank called it risky), and it is decided by then at the latest, in UTC.
+     * Until it is null again the page asks for no money: pay() answers `being_checked`.
      *
-     * @return array{old_taka: int, new_taka: int, difference_taka: int, wallet_taka: int, due_taka: int, due_allowed: bool, why_not: 'by_the_hour'|'share_released'|null}
+     * @return array{old_taka: int, new_taka: int, difference_taka: int, wallet_taka: int, due_taka: int, due_allowed: bool, why_not: 'by_the_hour'|'share_released'|null, checked_until: CarbonImmutable|null}
      *
      * @throws \LogicException no such pass
      */
@@ -54,7 +57,7 @@ interface PassMoney
      * @param  int  $shownTaka  what the page said is left to pay by card or bKash
      * @param  bool  $insteadOfAnother  they were told that somebody else is paying this now, and pressed "pay instead"
      *
-     * @throws PaymentProblem as StartPayment::handle(): `nothing_to_pay` (the offer is over), `price_changed`, `too_little_time` and the others. Nothing has changed then
+     * @throws PaymentProblem as StartPayment::handle(): `nothing_to_pay` (the offer is over), `price_changed`, `too_little_time`, `being_checked` (see offer()) and the others. Nothing has changed then
      */
     public function pay(string $interventionId, User $payer, bool $useWallet, int $shownTaka, bool $insteadOfAnother = false): StartedPayment;
 
