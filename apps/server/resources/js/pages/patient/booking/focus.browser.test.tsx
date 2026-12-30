@@ -52,6 +52,7 @@ const times: BookingTimesPage = {
         prices: { video: null, audio: 700 },
     })),
     holdMinutes: 10,
+    ownDoctor: null,
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
     bookingsUrl: '/app/people/p2/bookings',

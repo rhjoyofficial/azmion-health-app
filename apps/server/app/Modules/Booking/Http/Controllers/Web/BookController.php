@@ -24,6 +24,7 @@ use App\Modules\Booking\Http\Support\DangerQuestions;
 use App\Modules\Booking\Http\Support\TimesOnOffer;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\DangerGate;
+use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Booking\Support\UpcomingBookings;
 use App\Modules\Doctors\Support\FreeSlots;
 use App\Modules\Foundation\Http\AuthPages;
@@ -114,7 +115,7 @@ final class BookController
 
     public function times(
         Request $request, BookingAccess $access, BookingParts $parts, PaymentDoor $payments, DangerGate $gate, BookingWay $way, PublicDoctorDirectory $directory, TimesOnOffer $offer, FreeSlots $slots, ConsentStatus $consents,
-        UpcomingBookings $upcoming, SettingsService $settings, Clock $clock, string $person, string $doctor,
+        UpcomingBookings $upcoming, SettingsService $settings, DoctorOfOwnSide $ownSide, Clock $clock, string $person, string $doctor,
     ): Response {
         $user = AccountPages::user($request);
         $personId = BindPerson::person($request)->id;
@@ -122,12 +123,13 @@ final class BookController
         $card = ($directory->find(strtolower($doctor), App::getLocale()) ?? throw new NotFoundHttpException)->card;
 
         $now = $clock->now();
-        $byDay = self::byDay($offer->of($card->id, $now, $slots->lastDayEnds($now)));
+        $ownDoctor = $ownSide->words($card->id, $personId, $user);
+        $byDay = $ownDoctor === null ? self::byDay($offer->of($card->id, $now, $slots->lastDayEnds($now))) : [];
         $days = self::days($now, $settings->int('booking.max_days_ahead'));
         $asked = $request->query('day');
         $day = is_string($asked) && in_array($asked, $days, true) ? $asked : (array_key_first($byDay) ?? $days[0]);
         $check = $gate->clearCheck($personId, $user->id);
-        $mayBook = $payments->isOpen() && $way->area($personId) === 'covered' && $consents->isCurrentFor($personId)
+        $mayBook = $ownDoctor === null && $payments->isOpen() && $way->area($personId) === 'covered' && $consents->isCurrentFor($personId)
             && ! $gate->isDue($personId, $user->id);
         // Too many unpaid bookings are counted for the login, so the one to pay may be of another person of the family.
         $unpaid = $upcoming->personOfUnpaid($user->id);
@@ -139,6 +141,7 @@ final class BookController
             'days' => array_map(fn (string $one): array => ['day' => $one, 'free' => count($byDay[$one] ?? [])], $days),
             'times' => $byDay[$day] ?? [],
             'holdMinutes' => $settings->int('booking.hold_minutes'),
+            'ownDoctor' => $ownDoctor,
             'bookUrl' => $mayBook ? "/app/people/{$personId}/bookings" : null,
             'dangerCheckId' => $check?->id,
             'bookingsUrl' => '/app/people/'.($unpaid !== null && $access->isSide($user, $unpaid) ? $unpaid : $personId).'/bookings',
