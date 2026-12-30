@@ -63,7 +63,8 @@ final class CancelPrescription
             $version = PrescriptionVersion::query()->findOrFail((string) $prescription->current_version_id);
             $version->update(['status' => 'cancelled', 'cancel_reason' => trim($reason), 'cancelled_at' => $this->clock->now(), 'cancelled_by' => $by->id]);
             $prescription->update(['status' => 'cancelled']);
-            $this->audit->audit('prescription.cancelled', $version, ['status' => 'signed'], ['status' => 'cancelled', 'number' => $prescription->number], trim($reason));
+            // That a reason was given, not which: it may name an illness, and it stands in the version for whoever may read that.
+            $this->audit->audit('prescription.cancelled', $version, ['status' => 'signed'], ['status' => 'cancelled', 'number' => $prescription->number, 'reason_given' => true]);
             $this->patient->cancelled($prescription, $version);
             $versionId = $version->id;
             DB::afterCommit(static fn () => PrescriptionCancelled::dispatch($prescription->id, $versionId));
