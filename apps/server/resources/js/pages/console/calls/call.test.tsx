@@ -156,3 +156,47 @@ describe('beside the call', () => {
         expect(sent(doctorPage.urls.papers)).toHaveLength(1);
     });
 });
+
+it('takes everything of the patient off the page when the consult is no longer theirs', async () => {
+    show();
+    requestJson.mockImplementation(async (url: string) =>
+        url === doctorPage.urls.messages
+            ? {
+                  ok: true,
+                  status: 200,
+                  data: {
+                      messages: [
+                          {
+                              id: 'm1',
+                              body: 'My chest hurts since Monday',
+                              name: 'Rahima Begum',
+                              isMe: false,
+                              isDoctor: false,
+                              sentAt: '2027-01-15T07:05:00Z',
+                          },
+                      ],
+                      isOpen: true,
+                      hasMore: false,
+                  },
+              }
+            : besideAnswer(url),
+    );
+    act(() => live.say('messages'));
+    expect(
+        await screen.findByText('My chest hurts since Monday'),
+    ).toBeInTheDocument();
+
+    requestJson.mockResolvedValue({ ok: false, status: 404, errors: {} });
+    act(() => live.say('state'));
+
+    expect(
+        await screen.findByText(w('en', 'call.shut.title')),
+    ).toBeInTheDocument();
+    expect(
+        screen.queryByText('My chest hurts since Monday'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rahima Begum/)).not.toBeInTheDocument();
+    expect(
+        screen.getByRole('link', { name: w('en', 'call.back') }),
+    ).toHaveAttribute('href', doctorPage.urls.back);
+});

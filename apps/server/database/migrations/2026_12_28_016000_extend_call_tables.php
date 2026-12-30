@@ -193,6 +193,8 @@ return new class extends Migration
             CREATE INDEX call_invites_phone_open_index ON call_invites (phone_hash) WHERE accepted_at IS NULL AND revoked_at IS NULL;
 
             ALTER TABLE consults
+                -- Since when another doctor has the patient than the first one; NULL: nobody took over.
+                ADD COLUMN doctor_changed_at timestamptz(6) NULL,
                 ADD CONSTRAINT consults_service_outcome_note_check CHECK (service_outcome IS DISTINCT FROM 'not_enough' OR service_outcome_note IS NOT NULL);
             -- Q: consults that wait for the office, a closed one too (Consult::scopeWaitsForAnswer).
             CREATE INDEX consults_no_outcome_index ON consults (ended_at) WHERE ended_at IS NOT NULL AND service_outcome IS NULL;
@@ -212,7 +214,7 @@ return new class extends Migration
             DROP INDEX consent_records_heard_by_doctor_id_index;
             ALTER TABLE consent_records DROP CONSTRAINT consent_records_heard_by_check, DROP COLUMN heard_by_doctor_id;
             DROP INDEX consults_no_outcome_index;
-            ALTER TABLE consults DROP CONSTRAINT consults_service_outcome_note_check;
+            ALTER TABLE consults DROP CONSTRAINT consults_service_outcome_note_check, DROP COLUMN doctor_changed_at;
             DROP INDEX call_invites_one_number_unique, call_invites_phone_open_index;
             -- The old table knows no invitation without an account; nobody came in with one of these.
             DELETE FROM call_invites WHERE invited_user_id IS NULL;

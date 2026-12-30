@@ -1,9 +1,7 @@
 // The live line of a call. A file of its own, loaded after the page stands: Echo and Pusher weigh as much as a page. An event says only
 // "ask again", and the page asks every 10 seconds anyway, so a call works without this line.
 import { useEcho } from '@/lib/echo';
-
-/** What the events of the channel are about. */
-export type CallNews = 'state' | 'messages' | 'papers';
+import type { CallNews } from './news';
 
 const EVENTS = {
     state: [

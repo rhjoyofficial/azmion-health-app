@@ -20,6 +20,9 @@ use LogicException;
  * The one door through which a waiting consult gets its doctor, gets another one, or loses it again while the patient waits (plan-WP-12
  * decision 39). The booking is written before: the database lets a consult name only the doctor of its booking, and none once the call
  * has started.
+ *
+ * From this moment the one before sees nothing of what was written and sent beside the consult, and the next doctor sees it as soon as the
+ * yes of the patient holds for them (BesideTheCall). `doctor_changed_at` lets the chat tell the patient so.
  */
 final class GiveConsultDoctor
 {
@@ -28,13 +31,19 @@ final class GiveConsultDoctor
     /** @param  string|null  $doctorId  null: the patient is back in the line */
     public function handle(string $bookingId, ?string $doctorId, ?string $shiftId, string $label): void
     {
+        // The booking was written first and the consult follows it: a doctor stands here already when one takes over from another directly.
+        $before = Consult::query()->where('booking_id', $bookingId)->first(['id', 'doctor_id', 'doctor_changed_at']);
+        $isLater = $before?->doctor_id !== null || $before?->doctor_changed_at !== null;
         $changed = Consult::query()->where('booking_id', $bookingId)->where('status', 'waiting')
             ->update(['doctor_id' => $doctorId, 'duty_shift_id' => $shiftId, 'label' => $label, 'updated_at' => $this->clock->now()]);
         if ($changed !== 1) {
             throw new LogicException("the consult of booking {$bookingId} does not wait for a doctor");
         }
         $consult = Consult::query()->where('booking_id', $bookingId)->firstOrFail();
-        $this->takeOut($consult, $doctorId);
+        $isSame = $this->takeOut($consult, $doctorId);
+        if ($doctorId === null || ($isLater && ! $isSame)) {
+            $consult->forceFill(['doctor_changed_at' => $this->clock->now()])->save();
+        }
         // The page of the patient asks who their doctor is.
         ConsultMoved::after($consult);
     }
@@ -43,8 +52,10 @@ final class GiveConsultDoctor
      * Whoever had the patient before counts for nothing any more: neither as "the doctor was there" nor with their "Start". Their login is
      * compared and not the old `doctor_id`: that follows the booking and names the new doctor already. The look that starts now puts them
      * out of the room and makes their tokens worthless; until the gate opens nobody hears anybody.
+     *
+     * @return bool whether the doctor of now was the only one in this consult so far
      */
-    private function takeOut(Consult $consult, ?string $doctorId): void
+    private function takeOut(Consult $consult, ?string $doctorId): bool
     {
         $now = $this->clock->now();
         $sessions = CallSession::query()->where('consult_id', $consult->id)->orderBy('id')->lockForUpdate()->get();
@@ -59,5 +70,7 @@ final class GiveConsultDoctor
         if ($room !== null && $goes->isNotEmpty()) {
             DB::afterCommit(static fn () => LookAtRoomJob::dispatch($room));
         }
+
+        return $stays->isNotEmpty() && $goes->isEmpty();
     }
 }

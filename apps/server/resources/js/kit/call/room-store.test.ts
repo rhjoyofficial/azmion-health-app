@@ -970,3 +970,44 @@ describe('a write of the doctor', () => {
         expect(asked('/start')).toHaveLength(1);
     });
 });
+
+describe('the right to be here is gone', () => {
+    it('shuts line and devices at the first "not found", says so, and asks no more', async () => {
+        const store = open();
+        await store.join();
+        const answer = requestJson.getMockImplementation()!;
+        requestJson.mockImplementation((url: string) =>
+            url === '/state'
+                ? Promise.resolve(refusal(404, null, null))
+                : answer(url),
+        );
+        await store.ask();
+
+        expect(store.snapshot()).toMatchObject({
+            isShut: true,
+            phase: 'outside',
+        });
+        expect(lines.all[0]?.isClosed).toBe(true);
+        expect(lines.opened.every(({ isStopped }) => isStopped)).toBe(true);
+
+        const before = asked('/state').length;
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(asked('/state')).toHaveLength(before);
+    });
+
+    it.each([0, 401, 419, 500, 503])(
+        'stays open when the answer is %i: that says nothing about the right',
+        async (status) => {
+            const store = open();
+            const answer = requestJson.getMockImplementation()!;
+            requestJson.mockImplementation((url: string) =>
+                url === '/state'
+                    ? Promise.resolve(refusal(status, null, null))
+                    : answer(url),
+            );
+            await store.ask();
+
+            expect(store.snapshot().isShut).toBe(false);
+        },
+    );
+});

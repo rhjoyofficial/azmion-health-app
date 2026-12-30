@@ -6,7 +6,7 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { CallChat } from '@/kit/call/chat';
 import { secondsBetween, useServerNow } from '@/kit/call/clock';
 import { DeviceCheck } from '@/kit/call/devices';
-import { Ended, Held } from '@/kit/call/ended';
+import { Ended, Held, Shut } from '@/kit/call/ended';
 import { CallHead } from '@/kit/call/head';
 import { CallInvite } from '@/kit/call/invite';
 import { NetworkBar } from '@/kit/call/network-bar';
@@ -43,6 +43,19 @@ export default function PatientCall(page: CallPage) {
             router.reload({ only: ['doctor'] });
         }
     }, [state.doctorId]);
+
+    if (view.isShut) {
+        return (
+            <AuthWorkArea
+                surface="patient_web"
+                title={title}
+                activeKey="bookings"
+                actingFor={null}
+            >
+                <Shut back={page.urls.back} />
+            </AuthWorkArea>
+        );
+    }
 
     return (
         <AuthWorkArea
