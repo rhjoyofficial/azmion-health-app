@@ -629,3 +629,4 @@ Plan decision 50. Every test was seen red first.
 
 - A booking asks the database 36 times instead of 33: three reads for this rule. One of them asks the login of the doctor, which has no patient side; it is asked all the same, so that nothing hangs on that.
 - **Not covered:** a doctor who uses another number as a patient is not found, as in the line.
+- **What ran on f5044317c and its two follow-ups, 30 Dec:** the races of the booking and of the rights 54 passed (`W12B-rr4`); the own doctor and the statements 13 (`W12B-own4`); the race of the accounts and the invitations 180 (`W12B-rr5`); the three browser files that got the new field 34 (`W12B-vb1`); Larastan whole 0. Before the last commit, on the same code but for the row of the person: 203 of 204 booking and data-rights tests (`W12B-g1`), the red one repaired (`W12B-ct`, 18 passed). The whole set runs on GitHub.
