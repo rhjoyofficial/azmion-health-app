@@ -9,6 +9,7 @@ use App\Modules\Calls\Models\Consult;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CallScene;
 use Tests\Support\MessageFixtures;
@@ -35,7 +36,7 @@ function forget16_close(CallScene $scene): void
     $scene->talking(15);
     $now = $scene->clock->now();
     DB::table('consults')->where('id', $scene->consultId)->update(['status' => 'ended', 'ended_at' => $now, 'service_outcome' => 'enough']);
-    DB::table('consults')->where('id', $scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription']);
+    DB::table('consults')->where('id', $scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription', 'close_reason_enc' => Crypt::encryptString('Advice was enough')]);
 }
 
 /** @return list<string|null> the last digits that are left, of the one who came and of the one who never did (absent: the row is gone) */
@@ -88,7 +89,7 @@ it('leaves the numbers of a consult that is over and not closed, and of a patien
     DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'ended', 'ended_at' => $this->scene->clock->now(), 'service_outcome' => 'enough']);
     expect(forget16_night($this->scene, '20 days'))->toBe(['123', '123']);
     $now = $this->scene->clock->now();
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription']);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription', 'close_reason_enc' => Crypt::encryptString('Advice was enough')]);
     $hold = LegalHold::factory()->create(['person_id' => $this->scene->person->id]);
     expect(forget16_night($this->scene, '8 days'))->toBe(['123', '123']);
     $hold->forceFill(['released_at' => now(), 'released_by' => $hold->placed_by, 'release_reason' => 'The case is closed'])->save();

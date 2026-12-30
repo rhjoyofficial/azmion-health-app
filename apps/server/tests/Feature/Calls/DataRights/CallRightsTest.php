@@ -10,6 +10,7 @@ use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CallScene;
 use Tests\Support\DeletionFixtures;
@@ -146,6 +147,27 @@ it('takes the number of the person who is deleted out of every invitation others
         ->and($other->refresh())->phone_hash->not->toBeNull()->phone_last3->toBe('777');
 });
 
+it('says at a deletion that the consult and what was written beside it stay, and why', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    rights16_over($this->scene);
+    foreach ([$this->scene->patient, $this->scene->doctorLogin] as $sender) {
+        CallMessage::factory()->create(['consult_id' => $this->scene->consultId, 'sender_user_id' => $sender->id, 'body_enc' => 'Metformin', 'sent_at' => $this->scene->clock->now()]);
+    }
+    $in = CallParticipant::query()->where('call_session_id', $this->scene->session()->id)->count();
+    $why = 'kept (part of the health record, retention.health_records.years_after_last_activity, plan-WP-12 decision 48)';
+
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person));
+    $outcome = ErasureFixtures::outcome($request);
+
+    expect($in)->toBeGreaterThan(0)
+        ->and($outcome['consults'])->toBe(["1 {$why}"])
+        ->and($outcome['call_messages'])->toBe(["2 {$why}"])
+        ->and($outcome['call_participants'])->toBe(["{$in} {$why}"])
+        // The words themselves stay sealed with the record, and are not in the outcome.
+        ->and(CallMessage::query()->pluck('body_enc')->all())->toBe(['Metformin', 'Metformin'])
+        ->and((string) $request->outcome_enc)->not->toContain('Metformin');
+});
+
 it('stops a deletion while a call runs and while the office has not answered', function (): void {
     $words = fn (): array => array_values(array_intersect(app(PersonDataRegistry::class)->blockersFor($this->scene->person->id), ['open_call']));
     expect($words())->toBe([]);
@@ -155,7 +177,7 @@ it('stops a deletion while a call runs and while the office has not answered', f
     DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'ended', 'ended_at' => $now]);
     expect($words())->toBe(['open_call']);
     // Closing the consult answers nothing about the call.
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription']);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription', 'close_reason_enc' => Crypt::encryptString('Advice was enough')]);
     expect($words())->toBe(['open_call']);
     DB::table('consults')->where('id', $this->scene->consultId)->update(['service_outcome' => 'enough']);
 

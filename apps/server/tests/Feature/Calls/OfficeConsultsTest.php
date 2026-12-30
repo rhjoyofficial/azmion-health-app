@@ -15,6 +15,7 @@ use App\Modules\Doctors\Models\Slot;
 use App\Modules\Foundation\SignIn\Surface;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -127,7 +128,7 @@ it('lists what waits, the oldest first, with what the doctor said too late', fun
 it('keeps a consult that was closed before the office answered, and takes the answer for it', function (): void {
     office16_ended($this->scene);
     $now = $this->scene->clock->now();
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription']);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'no_prescription', 'close_reason_enc' => Crypt::encryptString('Advice was enough')]);
     expect(array_column(office16_props($this->office, '/admin/consults/waiting')['waiting'], 'id'))->toBe([$this->scene->consultId])
         ->and(office16_props($this->office, '/admin/consults')['consults']['data'][0]['waitsForOffice'])->toBeTrue();
     office16_answer($this->office, $this->scene->consultId)->assertOk();

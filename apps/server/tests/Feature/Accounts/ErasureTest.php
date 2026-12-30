@@ -603,6 +603,10 @@ const ERASE_TYPED = [
     'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
+    // WP-16: what was written beside a call, and what the doctor said about how it ended: they stay sealed with the health record, and the
+    // outcome says so (CallRightsTest).
+    // WP-17: so does the reason a doctor gave for closing without a prescription.
+    'call_messages' => ['body_enc'], 'consults' => ['close_reason_enc', 'service_outcome_note'],
 ];
 
 /** Of the same shape, but a secret or a word of the program; all of them go with the login. */
@@ -615,6 +619,8 @@ const ERASE_SECRETS = [
 // WP-13: words of the program in the records of the money, which stay. The page of the bank is empty when an attempt ends (a CHECK), and an open one blocks the deletion.
 const ERASE_NOBODY_WROTE = [
     'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
+    // WP-16: why somebody could not come in or was taken out, each a word of a list in the database.
+    'call_participants' => ['removed_reason', 'tried_reason'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
