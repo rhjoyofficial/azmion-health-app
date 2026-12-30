@@ -70,6 +70,8 @@ final class RacePair
         foreach ($tables as $table) {
             $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$this->marker]);
         }
+        // The grants have no id of their own, and with the foreign keys asleep nothing takes them along.
+        $pdo->prepare('DELETE FROM role_permissions WHERE role_id >= ?::uuid OR permission_id >= ?::uuid')->execute([$this->marker, $this->marker]);
         if ($this->seeded) {
             $pdo->exec('DELETE FROM setting_definitions');
         }
