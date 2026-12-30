@@ -70,6 +70,7 @@ const ADMIN_NAV_LEAVES = [
     // WP-23: the health videos (AD-67) and the approval (AD-69); the topics are reached from the first one.
     'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
     'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
+    'video-reports' => ['content > video-reports', '/admin/videos/reports', ['education.reports.read']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     // WP-15: the texts of our messages, and which message went (below, with the reports).
     'message-texts' => ['content > message-texts', '/admin/message-texts', ['support.templates.edit']],

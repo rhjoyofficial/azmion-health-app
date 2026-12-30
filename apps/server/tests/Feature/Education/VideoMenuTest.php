@@ -47,7 +47,7 @@ it('shows staff an entry exactly when its page opens', function (string $role): 
     VideoFixtures::onAdmin($role);
     $visible = AdminNavTree::visibleItems(VideoVisits::visit('/admin')->assertOk()->json('props.auth.permissions'));
 
-    foreach (['videos' => '/admin/videos', 'video-reviews' => '/admin/videos/review'] as $key => $href) {
+    foreach (['videos' => '/admin/videos', 'video-reviews' => '/admin/videos/review', 'video-reports' => '/admin/videos/reports'] as $key => $href) {
         $item = array_values(array_filter(AdminNavTree::walk(AdminNavTree::tree()), fn (array $entry): bool => $entry['node']['key'] === $key))[0]['node'] ?? null;
         expect($item['href'] ?? null)->toBe($href, "{$key} leads somewhere else, or is missing")
             ->and(VideoVisits::visit($href)->getStatusCode() === 200)->toBe(in_array($key, $visible, true), "{$role}: {$key}");

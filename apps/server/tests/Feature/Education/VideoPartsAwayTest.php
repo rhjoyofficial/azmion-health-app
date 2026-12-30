@@ -20,7 +20,7 @@ it('takes the subtitles of a doctor away, once, with the version of the page', f
     $video = VideoFixtures::video($this->doctor, 'ready', ['caption_file_id' => VideoFixtures::file('text/vtt')]);
     $old = $video->caption_file_id;
     VideoFixtures::onConsole($this->doctor);
-    $page = fn (): array => VideoVisits::open("/console/videos/{$video->id}", 'console/videos/show');
+    $page = fn (): array => VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit');
     expect($page()['actions']['removeCaptions'])->toBe("/console/videos/{$video->id}/captions");
 
     VideoFixtures::send('DELETE', "/console/videos/{$video->id}/captions", ['version' => 'W/"old"'])->assertStatus(409);
@@ -46,7 +46,7 @@ it('puts the picture out of the film back, and the own cover goes', function ():
     $own = VideoFixtures::file('image/webp');
     $video = VideoFixtures::video($this->doctor, 'ready', ['cover_file_id' => $own, 'film_cover_file_id' => $film]);
     VideoFixtures::onConsole($this->doctor);
-    $actions = fn (): array => VideoVisits::open("/console/videos/{$video->id}", 'console/videos/show')['actions'];
+    $actions = fn (): array => VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit')['actions'];
     expect($actions()['filmCover'])->toBe("/console/videos/{$video->id}/cover");
     VideoFixtures::send('DELETE', "/console/videos/{$video->id}/cover", ['version' => VideoFixtures::version($video)])->assertStatus(303);
 
