@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Crypto\BlindIndex;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\AccessGrant;
+use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Booking\Actions\Booking\BookConsult;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
@@ -19,6 +23,7 @@ use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Support\SlotDesk;
 use App\Modules\Payments\Support\FeeKey;
 use App\Modules\Payments\Support\FeeRows;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -270,6 +275,48 @@ describe('the races of the Actions', function (): void {
         expect($this->pair->on(fn (): array => RacePair::outcome(fn (): string => book12_book($late))))->toBe(['value' => null, 'error' => 'price_changed'])
             ->and($this->pair->on(fn (): string => CalendarFixtures::state($late[2]->slotId)[0]))->toBe('open');
     })->with(RacePair::LEVELS)->with(['the price first' => [true], 'the booking first' => [false]]);
+
+    it('the doctor is given the care of the patient while the time is held: no money buys that call', function (string $level, string $what): void {
+        [$user, $personId, $order, $share] = $this->pair->committed(function () use ($what): array {
+            (new NotificationTemplateSeeder)->run();
+            [$user, $person] = BookingFixtures::patient();
+            [$carer] = BookingFixtures::patient();
+            $number = '+88017'.random_int(10000000, 99999999);
+            $carer->forceFill(['phone_enc' => $number, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $number)])->save();
+            DB::statement('UPDATE users SET phone_hash = p.phone_hash, phone_enc = p.phone_enc FROM users p WHERE p.id = ? AND users.id = (SELECT user_id FROM doctors WHERE id = ?)', [$carer->id, $this->doctor]);
+            $order = BookingFixtures::order($user, $person->id, $this->slot);
+            $held = $what === 'pay' ? app(BookConsult::class)->handle($user, $person->id, $order)->id : null;
+            // The share as AcceptInvitation writes it: the row of the person first, then the link and what it opens.
+            $share = function () use ($person, $user, $carer): string {
+                app()->forgetScopedInstances();
+
+                return DB::transaction(function () use ($person, $user, $carer): string {
+                    app(PersonGuard::class)->lock($person->id);
+                    $link = CaregiverLink::factory()->active()->create(['person_id' => $person->id, 'caregiver_user_id' => $carer->id, 'invited_by' => $user->id]);
+                    AccessGrant::factory()->create(['person_id' => $person->id, 'grantee_type' => 'user', 'grantee_id' => $carer->id, 'scope' => 'bookings',
+                        'source' => 'caregiver_link', 'caregiver_link_id' => $link->id, 'valid_from' => now()->subMinute(), 'granted_by' => $user->id]);
+
+                    return 'shared';
+                });
+            };
+
+            return [$user, $person->id, $held ?? $order, $share];
+        });
+        $second = function () use ($what, $user, $personId, $order): string {
+            app()->forgetScopedInstances();
+
+            return $what === 'pay' ? book12_pay($order) : book12_book([$user, $personId, $order]);
+        };
+
+        $answer = $this->pair->raceThenAgain($level, $share, $second);
+
+        expect($answer)->toBe(['waited' => true, 'value' => $what === 'pay' ? 'too_late' : null, 'error' => $what === 'pay' ? null : 'own_doctor'])
+            ->and(($this->slotState)())->toBe('open')
+            ->and($this->pair->on(fn (): int => DB::table('bookings')->where('person_id', $personId)->where('status', 'confirmed')->count()))->toBe(0);
+        if ($what === 'pay') {
+            expect($this->pair->on(fn (): ?int => DB::table('bookings')->where('id', $order)->value('refund_bp')))->toBe(10000);
+        }
+    })->with(RacePair::LEVELS)->with(['before the booking' => ['book'], 'before the money' => ['pay']]);
 
     it('R4: paid at the moment the hold runs out, the payment first: the booking stands', function (string $level): void {
         $ready = book12_ready($this->pair, $this->slot);
