@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Jobs;
 
+use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use App\Modules\Payments\Actions\Earnings\PayShift;
 use App\Modules\Payments\Contracts\DutyHours;
@@ -29,7 +30,11 @@ final class PayShiftJob implements ShouldQueue
     public int $timeout = 300;
 
     /** @param string|null $shiftId null: every closed shift of the last weeks */
-    public function __construct(public readonly ?string $shiftId = null) {}
+    public function __construct(public readonly ?string $shiftId = null)
+    {
+        // With the other long runs: the default queue hands a job out again after 90 seconds.
+        $this->onQueue(QueueName::Reports->value);
+    }
 
     public function handle(PayShift $pay, DutyHours $hours, Clock $clock): void
     {

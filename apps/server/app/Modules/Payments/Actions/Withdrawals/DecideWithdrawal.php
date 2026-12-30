@@ -93,7 +93,8 @@ final readonly class DecideWithdrawal
     {
         $was = $request->status;
         $request->forceFill(['status' => 'rejected', 'decided_by' => $by->id, 'decided_at' => $this->clock->now(), 'reject_reason' => $reason])->save();
-        $this->audit->audit('withdrawal.rejected', $request, ['status' => $was], $this->facts($request), $reason);
+        // The words stand in the row, where the doctor reads them, and not a second time in the audit log.
+        $this->audit->audit('withdrawal.rejected', $request, ['status' => $was], $this->facts($request));
         WithdrawalMoved::afterCommit($request->id);
     }
 

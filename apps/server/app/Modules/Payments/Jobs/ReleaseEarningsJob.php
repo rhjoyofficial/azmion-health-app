@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Jobs;
 
+use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Payments\Actions\Earnings\PlanReleases;
@@ -19,7 +20,13 @@ final class ReleaseEarningsJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $timeout = 600;
+    public int $timeout = 300;
+
+    public function __construct()
+    {
+        // With the other long runs: the default queue hands a job out again after 90 seconds.
+        $this->onQueue(QueueName::Reports->value);
+    }
 
     public function handle(PlanReleases $plan, ReleaseEarning $release, MoneyNotices $notices, Clock $clock): void
     {
