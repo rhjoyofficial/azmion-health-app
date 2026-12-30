@@ -153,7 +153,11 @@ final readonly class PatientPage
         return $mayAsk && $this->reports->isOpen($this->consults->get($consultId)) ? "/app/consults/{$consultId}/report" : null;
     }
 
-    /** The same drawing as on the paper, as plain values. @return array<string, mixed> RxCell */
+    /**
+     * The same drawing as on the paper, as plain values.
+     *
+     * @return array<string, mixed> RxCell
+     */
     private static function cell(PictureCell $cell): array
     {
         return ['picture' => $cell->picture, 'drawing' => $cell->drawing === null ? null : RxDrawings::shapes($cell->drawing), 'label' => $cell->label, 'value' => $cell->value, 'boxes' => $cell->boxes];

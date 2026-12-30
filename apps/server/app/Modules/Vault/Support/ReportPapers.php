@@ -11,16 +11,25 @@ use App\Modules\Vault\Actions\Shares\PaperToShare;
 use App\Modules\Vault\Http\Resources\ShareResource;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Policies\VaultItemPolicy;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /** The papers of the record that go to a doctor as a report after a consult (plan-WP-17 decision 39), as plain values. */
 final readonly class ReportPapers
 {
     public function __construct(private VaultItemPolicy $policy) {}
 
-    /** The papers this reader can choose from, the newest first. The caller has asked whether they may send any. */
+    /**
+     * The papers this reader can choose from, the newest first. The caller has asked whether they may send any.
+     *
+     * @return Paginated<array{id: string, kind: string, title: string, occurredOn: string}>
+     */
     public function toChoose(User $reader, string $personId, ListQuery $query): Paginated
     {
-        return $query->defaultSort('-occurred_on')->cursor(PaperToShare::of($personId)->withoutHiddenFor($reader, $personId))->through(ShareResource::paper(...));
+        /** @var Builder<VaultItem> $papers */
+        $papers = PaperToShare::of($personId)->withoutHiddenFor($reader, $personId);
+
+        return $query->defaultSort('-occurred_on')->cursor($papers)->through(ShareResource::paper(...));
     }
 
     /**
@@ -42,6 +51,7 @@ final readonly class ReportPapers
      */
     public function forSide(User $reader, string $personId, array $fileIds): array
     {
+        /** @var Collection<int, VaultItem> $papers */
         $papers = VaultItem::query()->where('vault_items.person_id', $personId)->where('vault_items.status', 'active')->whereIn('vault_items.file_id', $fileIds)
             ->withoutHiddenFor($reader, $personId)->get();
 

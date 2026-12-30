@@ -25,7 +25,8 @@ final readonly class ListPrescriptions
         $page = $list->defaultSort('-created_at')->cursor($this->papers->of($viewer, $personId)->with('currentVersion.start'));
         $today = DhakaTime::date($this->clock->now());
 
-        return $page->through(function (Prescription $one) use ($today): array {
+        /** @return array{id: string, number: string, date: string, status: 'valid'|'cancelled', doctorNameBn: string, doctorNameEn: string, medicines: int, isRunning: bool} */
+        $row = function (Prescription $one) use ($today): array {
             $words = $this->words->readPatient((string) $one->currentVersion?->patient_words_enc);
             $end = $this->days->end($words, $one->currentVersion?->start?->starts_on->toDateString());
 
@@ -34,6 +35,8 @@ final readonly class ListPrescriptions
                 'doctorNameBn' => $words->doctorNameBn, 'doctorNameEn' => $words->doctorNameEn, 'medicines' => count($words->lines),
                 'isRunning' => $one->status !== 'cancelled' && $words->lines !== [] && ($end === null || $end >= $today),
             ];
-        });
+        };
+
+        return $page->through($row);
     }
 }

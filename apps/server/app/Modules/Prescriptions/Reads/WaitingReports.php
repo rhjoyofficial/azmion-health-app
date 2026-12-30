@@ -7,6 +7,7 @@ namespace App\Modules\Prescriptions\Reads;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Core\Time\Clock;
+use App\Modules\DoctorPortal\Support\ReportChat;
 use App\Modules\DoctorPortal\Support\ReportChats;
 use Illuminate\Support\Facades\DB;
 
@@ -34,14 +35,18 @@ final readonly class WaitingReports
         return $this->rows($this->chats->late($this->clock->now(), $query));
     }
 
+    /**
+     * @param  Paginated<ReportChat>  $chats
+     * @return Paginated<array{id: string, name: string, sentAt: string, dueAt: string, isLate: bool, url: string}>
+     */
     private function rows(Paginated $chats): Paginated
     {
-        $names = DB::table('persons')->whereIn('id', array_column($chats->data, 'person_id'))->pluck('display_name', 'id')->all();
+        $names = DB::table('persons')->whereIn('id', array_column($chats->data, 'personId'))->pluck('display_name', 'id')->all();
         $now = $this->clock->now();
 
-        return $chats->through(static fn ($chat): array => [
-            'id' => $chat->id, 'name' => (string) ($names[$chat->person_id] ?? ''), 'sentAt' => $chat->created_at->toIso8601ZuluString(), 'dueAt' => $chat->sla_due_at->toIso8601ZuluString(),
-            'isLate' => $chat->sla_due_at->lessThanOrEqualTo($now), 'url' => "/console/reports/{$chat->id}",
+        return $chats->through(static fn (ReportChat $chat): array => [
+            'id' => $chat->id, 'name' => (string) ($names[$chat->personId] ?? ''), 'sentAt' => $chat->sentAt->toIso8601ZuluString(), 'dueAt' => $chat->dueAt->toIso8601ZuluString(),
+            'isLate' => $chat->dueAt->lessThanOrEqualTo($now), 'url' => "/console/reports/{$chat->id}",
         ]);
     }
 }

@@ -101,7 +101,7 @@ final readonly class CourseReminders
     /** @return array{0: string, 1: string, 2: string} morning, noon, night */
     private function dayTimes(): array
     {
-        $times = array_values(array_unique($this->settings->list('reminders.medicine_default_times')));
+        $times = array_values(array_unique(array_map(strval(...), $this->settings->list('reminders.medicine_default_times'))));
         sort($times);
         if (count($times) < 3) {
             // Saved before three were asked for: two bells at one time would be a dose twice.

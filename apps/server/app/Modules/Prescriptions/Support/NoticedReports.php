@@ -26,9 +26,9 @@ final readonly class NoticedReports
         if ($reader->account_kind === 'doctor') {
             $doctorId = $rows === [] ? null : ApprovedDoctor::idOf($reader);
 
-            return $doctorId === null ? [] : array_values(array_column(array_filter($rows, static fn (object $row): bool => $row->assigned_doctor_id === $doctorId), 'id'));
+            return $doctorId === null ? [] : array_column(array_filter($rows, static fn (object $row): bool => $row->assigned_doctor_id === $doctorId), 'id');
         }
 
-        return array_values(array_column(array_filter($rows, fn (object $row): bool => $this->access->basis($reader, $row->person_id, $row->consult_id) !== null), 'id'));
+        return array_column(array_filter($rows, fn (object $row): bool => $this->access->basis($reader, $row->person_id, $row->consult_id) !== null), 'id');
     }
 }

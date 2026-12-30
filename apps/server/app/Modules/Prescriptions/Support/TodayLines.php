@@ -37,7 +37,7 @@ final readonly class TodayLines
             };
             $lines[] = [
                 'index' => $index, 'state' => $state, 'begins' => $begins, 'last' => $last,
-                'next' => $state === 'not_today' && $begins !== null ? $this->plan->nextAfter($dose, $begins, $today, $visit) : null,
+                'next' => $state === 'not_today' ? $this->plan->nextAfter($dose, $begins, $today, $visit) : null,
             ];
         }
 

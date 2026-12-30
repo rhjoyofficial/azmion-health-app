@@ -11,6 +11,7 @@ use App\Modules\Prescriptions\Support\RxLocks;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 use Throwable;
 
 /**
@@ -36,12 +37,12 @@ final class FillPatientRowsJob implements ShouldQueue
         foreach (self::waiting() as $row) {
             try {
                 DB::transaction(function () use ($row, $patient, $locks): void {
-                    $locks->person((string) $row->person_id);
-                    $prescription = $locks->prescription((string) $row->prescription_id);
-                    if (self::hasRecord((string) $row->version_id)) {
+                    $locks->person($row->person_id);
+                    $prescription = $locks->prescription($row->prescription_id);
+                    if (self::hasRecord($row->version_id)) {
                         return;
                     }
-                    $patient->fill($prescription, PrescriptionVersion::query()->findOrFail((string) $row->version_id), (string) $row->user_id);
+                    $patient->fill($prescription, PrescriptionVersion::query()->findOrFail($row->version_id), $row->user_id);
                 }, 3);
             } catch (Throwable $fault) {
                 // One paper that fails keeps no other person without theirs.
@@ -50,12 +51,15 @@ final class FillPatientRowsJob implements ShouldQueue
         }
     }
 
-    /** @return list<object> */
+    /** @return list<object{version_id: string, prescription_id: string, person_id: string, user_id: string}&stdClass> */
     private static function waiting(): array
     {
-        return array_values(DB::table('prescription_versions as v')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->join('doctors as d', 'd.id', '=', 'v.signed_by_doctor_id')
+        /** @var list<object{version_id: string, prescription_id: string, person_id: string, user_id: string}&stdClass> $rows */
+        $rows = DB::table('prescription_versions as v')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->join('doctors as d', 'd.id', '=', 'v.signed_by_doctor_id')
             ->whereNotNull('v.signed_at')->whereNotExists(fn ($record) => $record->selectRaw('1')->from('vault_items')->whereColumn('vault_items.prescription_version_id', 'v.id'))
-            ->orderBy('v.signed_at')->limit(self::AT_ONCE)->get(['v.id as version_id', 'v.prescription_id', 'p.person_id', 'd.user_id'])->all());
+            ->orderBy('v.signed_at')->limit(self::AT_ONCE)->get(['v.id as version_id', 'v.prescription_id', 'p.person_id', 'd.user_id'])->values()->all();
+
+        return $rows;
     }
 
     private static function hasRecord(string $versionId): bool

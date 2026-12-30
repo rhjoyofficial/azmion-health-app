@@ -14,6 +14,7 @@ use App\Modules\Accounts\Support\WhoToCall;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use stdClass;
 
 /**
  * Whom our people call because something important on a prescription was not opened (plan-WP-17 decisions 17 and 26): a change, a cancel, or
@@ -42,15 +43,16 @@ final readonly class NotOpenedYet
     public function page(int $page = 1, int $perPage = 20): LengthAwarePaginator
     {
         $before = $this->clock->now()->subMinutes($this->isSmsLive() ? $this->settings->int('rx.changed_unread_minutes') : 0)->format('Y-m-d H:i:s.uP');
+        /** @var LengthAwarePaginator<int, object{person_id: string, since: string}&stdClass> $rows */
         $rows = DB::query()->fromRaw('('.self::OPEN.') AS waiting')->whereRaw('since <= ?::timestamptz', [$before])->groupBy('person_id')
             ->selectRaw('person_id, to_char(min(since) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS"Z"\') AS since')
             ->orderByRaw('min(since), person_id')->paginate($perPage, page: $page);
-        $ids = array_map(static fn (object $row): string => (string) $row->person_id, $rows->items());
+        $ids = array_map(static fn (stdClass $row): string => (string) $row->person_id, $rows->items());
         // Nobody has booked here: whoever has no number of their own or of the family has no number at all.
         $nobody = strtolower((string) Str::uuid7());
         $calls = $ids === [] ? [] : $this->who->of(array_combine($ids, array_map(static fn (string $id): array => ['person' => $id, 'booker' => $nobody, 'consult' => null], $ids)));
 
-        return $rows->through(static function (object $row) use ($calls): array {
+        return $rows->through(static function (stdClass $row) use ($calls): array {
             $call = $calls[(string) $row->person_id] ?? null;
 
             return ['personId' => (string) $row->person_id, 'since' => (string) $row->since, 'call' => $call === null ? null : ['phone' => $call['phone'], 'of' => $call['of']->value, 'name' => $call['name']]];

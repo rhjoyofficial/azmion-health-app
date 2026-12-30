@@ -69,7 +69,8 @@ final readonly class MedicineTimes implements ReminderSource, StillTrue
         // "Before food" can ring on the evening before, so tomorrow is looked at as well.
         $days = [DhakaTime::date($now->subDay()), DhakaTime::date($now), DhakaTime::date($now->addDay())];
 
-        return DB::select('SELECT DISTINCT ON (i.version_id, bell.at) r.id, r.person_id, bell.at::text AS at
+        /** @var list<object{id: string, person_id: string, at: string}> $rows */
+        $rows = DB::select('SELECT DISTINCT ON (i.version_id, bell.at) r.id, r.person_id, bell.at::text AS at
             FROM medication_reminders r
             CROSS JOIN (VALUES (?::date), (?::date), (?::date)) AS day (d)
             CROSS JOIN LATERAL unnest(r.times_local) AS t (time)
@@ -80,6 +81,8 @@ final readonly class MedicineTimes implements ReminderSource, StillTrue
                 AND NOT EXISTS ('.WaitingLines::SQL.')
             ORDER BY i.version_id, bell.at, i.sort', [...$days, $days[0], $days[2],
             $now->subMinutes(self::BACK_MINUTES)->format(self::MOMENT), $now->addMinutes(self::AHEAD_MINUTES)->format(self::MOMENT)]);
+
+        return $rows;
     }
 
     public function stillWanted(string $refId, string $userId): bool

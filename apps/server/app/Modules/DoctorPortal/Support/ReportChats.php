@@ -93,16 +93,16 @@ final readonly class ReportChats
         return array_values(DoctorChatMessage::query()->where('chat_id', $chatId)->whereNotNull('file_id')->pluck('file_id')->map(strval(...))->all());
     }
 
-    /** What waits for the answer of this doctor, the soonest end first. */
+    /** @return Paginated<ReportChat> what waits for the answer of this doctor, the soonest end first */
     public function waitingFor(string $doctorId, ListQuery $query): Paginated
     {
-        return $query->defaultSort('sla_due_at')->cursor($this->all()->where('assigned_doctor_id', $doctorId)->where('status', 'assigned'));
+        return $query->defaultSort('sla_due_at')->cursor($this->all()->where('assigned_doctor_id', $doctorId)->where('status', 'assigned'))->through(ReportChat::of(...));
     }
 
-    /** Without an answer when the hours are over: the list of the office. */
+    /** @return Paginated<ReportChat> without an answer when the hours are over: the list of the office */
     public function late(CarbonImmutable $now, ListQuery $query): Paginated
     {
-        return $query->defaultSort('sla_due_at')->cursor($this->all()->where('status', 'assigned')->where('sla_due_at', '<=', $now->format('Y-m-d H:i:s.uP')));
+        return $query->defaultSort('sla_due_at')->cursor($this->all()->where('status', 'assigned')->where('sla_due_at', '<=', $now->format('Y-m-d H:i:s.uP')))->through(ReportChat::of(...));
     }
 
     /** @return Builder<DoctorChat> */

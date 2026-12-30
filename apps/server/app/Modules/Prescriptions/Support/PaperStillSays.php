@@ -41,7 +41,7 @@ final readonly class PaperStillSays implements MayStillHear, StillTrue
             : Prescription::query()->where('person_id', $personId)->whereIn('id', PrescriptionVersion::query()->select('prescription_id')->whereKey($about->id))->first();
         $user = $prescription === null ? null : array_find($this->notices->readers($prescription), static fn (User $one): bool => $one->id === $userId);
 
-        return $user !== null && (! $this->ofNote || $this->notes->of($user, (string) $personId, (string) $about?->id)
+        return $user !== null && (! $this->ofNote || $this->notes->of($user, (string) $personId, $about->id)
             ->contains(static fn (PrivateNote $note): bool => $note->isSerious && ! $note->isRead));
     }
 
