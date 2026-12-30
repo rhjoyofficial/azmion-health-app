@@ -21,6 +21,7 @@
     "admin_access.problem.cannot_change_own_bmdc": "You cannot change your own BMDC number. Ask another admin.",
     "admin_access.problem.cannot_change_own_phone": "You cannot change your own phone number here. Ask another admin.",
     "admin_access.problem.second_step_not_enrolled": "This person has not set the second step yet, so this role cannot be given now.",
+    "admin_access.problem.staff_without_number": "This login has no phone number, so it cannot hold a staff role. Add the number first.",
     "admin_access.problem.not_an_open_invite": "This account has no open invite: the second step is set, or it is an admin account (then reset the second step).",
     "admin_access.problem.approver_required": "An admin account needs a second admin to approve.",
     "admin_access.problem.bmdc_invalid": "The BMDC number is 3 to 20 characters: letters, digits or a hyphen.",

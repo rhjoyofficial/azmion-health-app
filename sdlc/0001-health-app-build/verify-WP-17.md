@@ -2,7 +2,7 @@
 
 - Change folder: `sdlc/0001-health-app-build/`. Reads plan-WP-17.md.
 - This file holds part 17a (writing, checks, signing, closing). Part 17b adds its own block.
-- Date: 30 Dec 2026. Branch `wp/17-prescriptions`, code as of a024d5840 (main b1c1f939d merged in); after it only tests and this page changed. The whole test set runs on GitHub; its result is written in the pull request and not here.
+- Date: 30 Dec 2026. Branch `wp/17-prescriptions`, code as of a024d5840 (main b1c1f939d merged in); after it only tests and this page changed, and main c80c6f136 was merged in (5b6f06bbd). The whole test set runs on GitHub; its result is written in the pull request and not here.
 - Everything below ran on the developer PC, PostgreSQL 18.7, in databases of its own. Each number stands with the commit it was seen on.
 
 ## After the first run on GitHub (e9ca9b8c5: nine tests in PHP and one of the pages red)
@@ -18,6 +18,7 @@ All ten were read one by one. No rule of the product was wrong; the tests named 
 | What waits for the office after a call | 5 passed | 292cf9f09 |
 | Rules of the database for signing and closing, saving a draft | 121 passed | 58ac609fb |
 | The menu of each of the 14 sample logins | 1 passed; the rest of that file runs on GitHub | 58ac609fb |
+| The files that the newer main and the branch both touched, with closing; types, Larastan | 143 passed; no error | 5b6f06bbd |
 | The way from the call to the writing page | red without the code (2 in PHP, 1 on the page), green with it | 451cd9017, 1e9dd4a24 |
 
 ## On e9ca9b8c5

@@ -18,6 +18,8 @@ use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
+use App\Modules\Booking\Models\NoShowRecord;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Doctors\Support\BookedWith;
@@ -70,6 +72,8 @@ final class BookingCopy
         $forms = IntakeForm::query()->whereIn('booking_id', $ids)->get()->keyBy('booking_id');
         $templates = IntakeFormTemplate::query()->whereIn('id', self::each($forms, 'template_id'))->get()->keyBy('id');
         $recordings = $this->recordings($ids);
+        $waits = QueueEntry::query()->whereIn('booking_id', $ids)->get()->keyBy('booking_id');
+        $missed = NoShowRecord::query()->whereIn('booking_id', $ids)->orderBy('detected_at')->orderBy('id')->get()->groupBy('booking_id');
         $refunds = $this->refunds->of(array_values($bookings->all()));
         $who = $this->who($personId, [...self::each($bookings, 'booked_by_user_id'), ...self::each($bookings, 'cancelled_by'), ...self::each($moves->flatten(1), 'moved_by')]);
 
@@ -77,13 +81,24 @@ final class BookingCopy
             $doctor = $doctors[$booking->doctor_id] ?? ['name' => null, 'title' => null];
             $doctorName = $doctor['name'] === null ? null : trim("{$doctor['title']} {$doctor['name']}");
             $recording = $recordings[$booking->id] ?? null;
-            $part->resource($this->appointment($booking, $doctorName, $specialities[$booking->speciality_id] ?? null, $ends[$booking->slot_id] ?? null, $recording));
+            $part->resource($this->appointment($booking, $doctorName, $specialities[$booking->speciality_id] ?? null, $ends[$booking->slot_id] ?? null, $recording, self::waited($waits->get($booking->id))));
             $part->line('booking', $booking->number, self::time($booking->scheduled_start), SectionPart::word("booking_mode.{$booking->mode}"), $doctorName, $specialities[$booking->speciality_id] ?? null,
                 SectionPart::word("booking_label.{$booking->label}"), SectionPart::word("booking_status.{$booking->status}"), '৳'.$booking->fee_taka);
             $part->line('booking_made', self::time($booking->created_at), $who[$booking->booked_by_user_id]);
             foreach ($moves->get($booking->id) ?? [] as $move) {
                 $part->line('booking_moved', self::time($move->from_start), SectionPart::word('booking_to'), self::time($move->to_start), $who[$move->moved_by],
                     $move->cause === 'doctor_out' ? SectionPart::word('booking_refund.doctor_unavailable') : null);
+            }
+            $wait = $waits->get($booking->id);
+            if ($wait !== null) {
+                $waited = self::waited($wait);
+                $part->line('booking_waited', self::time($wait->entered_at), ...($waited === null ? [SectionPart::word('booking_waiting')]
+                    : [(string) intdiv($waited, 60), SectionPart::word('booking_minutes')]));
+            }
+            foreach ($missed->get($booking->id) ?? [] as $record) {
+                // The words of the office about it are for the office; that it was changed is the person's to know.
+                $part->line('booking_missed', self::time($record->detected_at), SectionPart::word("booking_status.no_show_{$record->party}"),
+                    ...($record->overridden_at === null ? [] : [SectionPart::word('booking_missed_changed'), self::time($record->overridden_at)]));
             }
             if ($booking->status === BookingStatus::Cancelled->value) {
                 $part->line('booking_cancelled', self::time($booking->cancelled_at), $booking->cancelled_by === null ? SectionPart::word('booking_by.system') : $who[$booking->cancelled_by]);
@@ -133,9 +148,12 @@ final class BookingCopy
      * @param  Recording|null  $recording
      * @return array<string, mixed>
      */
-    private function appointment(Booking $booking, ?string $doctor, ?string $speciality, ?CarbonImmutable $end, ?array $recording): array
+    private function appointment(Booking $booking, ?string $doctor, ?string $speciality, ?CarbonImmutable $end, ?array $recording, ?int $waited): array
     {
         $extensions = [['url' => 'urn:dorodi:booking-status', 'valueString' => $booking->status], ['url' => 'urn:dorodi:mode', 'valueString' => $booking->mode]];
+        if ($waited !== null) {
+            $extensions[] = ['url' => 'urn:dorodi:waited-seconds', 'valueInteger' => $waited];
+        }
         if ($recording !== null) {
             $extensions[] = ['url' => 'urn:dorodi:recording', 'valueAttachment' => ['contentType' => $recording['mime'], 'creation' => SectionPart::moment($recording['recordedAt'])]];
             $extensions[] = ['url' => 'urn:dorodi:recording-seconds', 'valueInteger' => $recording['seconds']];
@@ -249,6 +267,14 @@ final class BookingCopy
     }
 
     /** @return string|null day and time by the clock of Bangladesh, as the pages show it */
+    /** Seconds in the line, until a doctor took them or they left it; null while they still wait. */
+    private static function waited(?QueueEntry $wait): ?int
+    {
+        $until = $wait === null ? null : $wait->assigned_at ?? $wait->ended_at;
+
+        return $wait === null || $until === null ? null : max(0, $until->getTimestamp() - $wait->entered_at->getTimestamp());
+    }
+
     private static function time(?CarbonImmutable $at): ?string
     {
         return $at === null ? null : DhakaTime::toDhaka($at)->format('Y-m-d H:i');

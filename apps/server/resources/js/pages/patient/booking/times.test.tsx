@@ -65,6 +65,7 @@ const page: BookingTimesPage = {
     holdMinutes: 10,
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
+    ownDoctor: null,
     bookingsUrl: '/app/people/p2/bookings',
     startUrl: '/app/people/p1/book',
     doctorsUrl: '/app/people/p1/book/doctors',
@@ -196,6 +197,29 @@ describe('what the server refuses', () => {
             ).toHaveAttribute('href', page.startUrl);
         },
     );
+
+    it('says that this doctor is on the own side, offers no time and leads to the other doctors', async () => {
+        const words = 'You cannot book a time with yourself.';
+        const { container } = renderKit(
+            view({
+                ownDoctor: words,
+                bookUrl: null,
+                times: [],
+                days: [{ day: '2027-01-16', free: 0 }],
+            }),
+        );
+
+        expect(screen.getByText(words)).toBeVisible();
+        expect(screen.queryByText(t('times.not_yet_title'))).toBeNull();
+        expect(
+            screen.queryByRole('button', { name: t('times.book') }),
+        ).toBeNull();
+        expect(screen.queryByRole('radio')).toBeNull();
+        expect(
+            screen.getByRole('link', { name: t('times.to_doctors') }),
+        ).toHaveAttribute('href', page.doctorsUrl);
+        await expectNoAxeViolations(container);
+    });
 
     it('leads to the consults when too many of them are unpaid, not to the first page', () => {
         signedIn({ errors: { unpaid: 'Too many unpaid bookings.' } }, HERE);
