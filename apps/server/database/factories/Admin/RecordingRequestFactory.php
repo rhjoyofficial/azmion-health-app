@@ -27,7 +27,7 @@ final class RecordingRequestFactory extends Factory
             'recording_id' => Recording::factory(),
             'requested_by' => User::factory(),
             'requester_kind' => 'patient',
-            'reason' => 'I want to listen to the doctor advice again',
+            'reason_enc' => 'I want to listen to the doctor advice again',
             'status' => 'requested',
         ];
     }
