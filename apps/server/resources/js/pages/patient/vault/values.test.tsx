@@ -1,7 +1,7 @@
 // The measured values (plan-WP-18 decisions 25, 26, 29 and 36): the marks in words, the form that sends what was typed, and the answer
 // to a save that says at once whether a doctor was asked or none is there.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
@@ -23,6 +23,8 @@ import Values from './values';
 
 // oxlint-disable-next-line typescript/unbound-method
 const visit = vi.mocked(router.visit);
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
 const vault = '/app/people/p1/vault';
 
 useLooks();
@@ -125,12 +127,10 @@ describe('the form', () => {
         );
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect(visit).toHaveBeenCalledTimes(1);
-        const [url, options] = visit.mock.calls[0]!;
-        expect(url).toBe(`${vault}/values`);
-        expect(options).toMatchObject({
-            method: 'post',
-            data: {
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0]!.slice(0, 2)).toEqual([
+            `${vault}/values`,
+            {
                 source: 'wellness',
                 vault_item_id: null,
                 values: [
@@ -143,7 +143,22 @@ describe('the form', () => {
                     },
                 ],
             },
+        ]);
+    });
+
+    it('is empty after a save, so that the same number is not saved twice', async () => {
+        renderKit(<Values {...values} />);
+        const box = screen.getByLabelText('Glucose (mmol/L)');
+        await userEvent.type(box, '12.5');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        act(() => {
+            post.mock.calls[0]![2]!.onSuccess!({
+                component: 'patient/vault/values',
+                props: {},
+            } as never);
         });
+
+        expect(box).toHaveValue('');
     });
 
     it('says which unit a box is not for', () => {
@@ -158,7 +173,7 @@ describe('the form', () => {
         renderKit(<Values {...values} />);
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect(visit).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
         expect(screen.getByRole('alert')).toHaveTextContent(
             'Write at least one number.',
         );
@@ -169,7 +184,7 @@ describe('the form', () => {
         await userEvent.type(screen.getByLabelText('Glucose (mmol/L)'), '12.5');
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect(visit).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
         expect(
             screen.getAllByText(
                 'Write the day and the time of the measurement.',
@@ -186,18 +201,16 @@ describe('the form', () => {
         );
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect(visit.mock.calls[0]![1]).toMatchObject({
-            data: {
-                source: 'report',
-                vault_item_id: 'i1',
-                values: [
-                    {
-                        observed_at: '2026-12-28T09:15',
-                        ref_low: null,
-                        ref_high: '7.8',
-                    },
-                ],
-            },
+        expect(post.mock.calls[0]![1]).toMatchObject({
+            source: 'report',
+            vault_item_id: 'i1',
+            values: [
+                {
+                    observed_at: '2026-12-28T09:15',
+                    ref_low: null,
+                    ref_high: '7.8',
+                },
+            ],
         });
     });
 

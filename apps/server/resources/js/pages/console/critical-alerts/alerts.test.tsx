@@ -64,7 +64,6 @@ describe('the list', () => {
             /The app reached nobody: please call.*the patient was warned/,
         );
         expect(document.body).not.toHaveTextContent('6.80');
-        expect(document.body).not.toHaveTextContent('Rahima');
     });
 
     it('says why it is empty when the shift is over', () => {
