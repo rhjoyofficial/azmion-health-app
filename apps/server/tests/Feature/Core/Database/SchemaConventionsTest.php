@@ -95,6 +95,7 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'health_video_upload_pieces', // PK (upload_id, number): the same piece sent twice is one piece (plan-WP-23, 023010)
         'notice_keys', // PK key: a notice that may go out once has one key (plan-WP-15, 015005)
         'sms_day_pots', // PK (day, pot): the SMS parts of a day (plan-WP-15, 015005)
+        'alarm_phones', // PK phone_hash: a phone of the alarm stands there once (plan-WP-15, 015020)
         'call_look_state', // PK node: one row per call server (plan-WP-16, 016000)
     ];
     $problems = [];
