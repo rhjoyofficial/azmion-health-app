@@ -88,9 +88,9 @@ it('shows the first doctor nothing any more from the moment the patient leaves t
         foreach (['', '/state', '/messages', '/papers'] as $page) {
             taken16($first, $this->desk.$page)->assertNotFound();
         }
-        foreach ($links as $link) {
-            taken16($first, $link)->assertNotFound();
-        }
+        taken16($first, $links[0])->assertNotFound();
+        // The link of the patient's page: a login of a doctor does not even come to that door.
+        taken16($first, $links[1])->assertForbidden();
         taken16($first, "{$this->desk}/messages", ['body' => 'Still here'])->assertNotFound();
         taken16($first, "{$this->desk}/papers", ['file' => UploadPictures::upload(UploadPictures::plainJpeg(900, 1200), 'x.jpg')])->assertNotFound();
         // Nothing was shown, so nothing new was read.
