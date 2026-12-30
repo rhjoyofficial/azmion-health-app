@@ -192,6 +192,14 @@ it('records the SHA-256 of the plain content and finds duplicates by it', functi
     expect($this->files->duplicates($sha, Bucket::Vault)->pluck('id')->all())->toBe([$first->id]);
 });
 
+it('reads a SHA-256 back whole when its bytes begin like the hex text form of the database', function (): void {
+    $sha = '5c78'.str_repeat('fe', 30);
+    $file = $this->files->store(ObjectPath::vault($this->personId), pdfReport());
+    DB::statement("UPDATE files SET sha256 = decode(?, 'hex') WHERE id = ?", [$sha, $file->id]);
+
+    expect(StoredFile::query()->findOrFail($file->id)->sha256)->toBe($sha);
+});
+
 it('takes the type from the bytes, not from the name or the client', function (): void {
     $png = "\x89PNG\r\n\x1A\n".random_bytes(32);
     $file = $this->files->store(ObjectPath::vault($this->personId), UploadedFile::fake()->createWithContent('scan.pdf', $png));
@@ -387,7 +395,7 @@ it('plays a recording inline, never as a download', function (): void {
     $response = $this->get($this->files->link($track, 'kit.files.show'));
 
     $response->assertOk()->assertHeader('Content-Disposition', 'inline');
-    expect($track->encryption)->toBe(Encryption::Bucket)
+    expect($track->encryption)->toBe(Encryption::Pieces)
         ->and($response->streamedContent())->toBe($ogg);
 });
 

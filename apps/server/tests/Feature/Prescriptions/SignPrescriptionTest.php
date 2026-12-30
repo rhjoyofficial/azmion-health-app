@@ -169,7 +169,7 @@ it('is locked on a real website until everything is there', function (): void {
     MessageFixtures::setting('rx.signing_enabled', true);
 
     $refused = ($this->sign)(['wordsHash' => $hash])->assertStatus(409)->assertJsonPath('code', 'signing_locked');
-    expect($refused->json('missing'))->toContain('sample_medicines', 'rules_not_real', 'patient_side_missing')->not->toContain('switched_off');
+    expect($refused->json('missing'))->toContain('sample_medicines', 'rules_not_real')->not->toContain('switched_off')->not->toContain('patient_side_missing');
 });
 
 it('does not sign while the call runs', function (): void {

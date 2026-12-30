@@ -31,7 +31,7 @@ final class OwnPrescriptionController
         $log->log($own->person_id, $own, AccessBasis::Consult);
 
         return Inertia::render('console/consults/own-paper', [
-            'signed' => [...$signed, 'actions' => RxAddresses::of($own->id)],
+            'signed' => [...$signed, 'actions' => RxAddresses::of($own->id, mayRead: false)],
             'words' => WordsJson::of($words->readPatient((string) $own->currentVersion?->patient_words_enc)),
             'reasonMinChars' => $settings->int('rx.amend_reason_min_chars'),
         ]);

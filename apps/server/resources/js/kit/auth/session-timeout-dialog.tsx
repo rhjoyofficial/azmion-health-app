@@ -23,6 +23,7 @@ import {
     FolderHeart,
     House,
     MessagesSquare,
+    Pill,
     ShieldCheck,
     Stethoscope,
     TimerReset,
@@ -435,6 +436,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/app/vault',
             permission: 'vault.records.read',
         },
+        // WP-17: sends on to the person who is picked, like the consults.
+        {
+            key: 'prescriptions',
+            labelKey: 'nav.patient.prescriptions',
+            icon: Pill,
+            href: '/app/prescriptions',
+            permission: 'prescriptions.prescriptions.read',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',
@@ -510,6 +519,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: ChartColumn,
             href: '/console/performance',
             permission: 'doctor_portal.performance.read',
+        },
+        // WP-17: reports that patients sent after a consult.
+        {
+            key: 'reports',
+            labelKey: 'nav.console.reports',
+            icon: FileText,
+            href: '/console/reports',
+            permission: 'doctor_portal.chats.answer',
         },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
@@ -629,6 +646,8 @@ export function AuthWorkArea({
         | 'duty'
         | 'application'
         | 'schedule'
+        | 'prescriptions'
+        | 'reports'
         | 'shared-records'
         | 'credentials'
         | 'profile'

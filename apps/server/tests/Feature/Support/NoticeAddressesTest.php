@@ -38,6 +38,8 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['admin', 'booking', '/admin/bookings/'.NOTICE_THING],
     ['console', 'consult_prescription', '/console/consults/'.NOTICE_THING.'/prescription'],
     ['app', 'consult_prescription', null],
+    // The medical lead, who writes a reason there before anything can be read.
+    ['admin', 'prescription', '/admin/prescriptions/'.NOTICE_THING],
     // plan-WP-16: the code of an invitation is typed on one page for everybody; the notice names no call.
     ['app', 'call_invite', '/app/calls/code'],
     ['console', 'call_invite', null],

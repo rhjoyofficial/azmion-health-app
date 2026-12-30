@@ -201,7 +201,7 @@ final class PayFixtures
     /** Two logins of one human: the same phone number. */
     public static function samePhone(User $one, User $other): void
     {
-        DB::update('UPDATE users SET phone_hash = (SELECT phone_hash FROM users WHERE id = ?) WHERE id = ?', [$other->id, $one->id]);
+        DB::update('UPDATE users SET (phone_hash, phone_enc) = (SELECT phone_hash, phone_enc FROM users WHERE id = ?) WHERE id = ?', [$other->id, $one->id]);
     }
 
     public static function set(string $key, mixed $value): void

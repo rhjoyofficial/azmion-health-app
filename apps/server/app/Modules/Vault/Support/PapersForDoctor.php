@@ -27,7 +27,7 @@ final readonly class PapersForDoctor
     {
         /** @var Collection<int, VaultItem> $papers */
         $papers = VaultItem::query()->where('vault_items.person_id', $personId)->where('vault_items.status', 'active')
-            ->where('vault_items.kind', VaultItemKind::Prescription->value)
+            ->where('vault_items.kind', VaultItemKind::Prescription->value)->whereNull('vault_items.prescription_version_id')
             ->whereRaw(DoctorShares::liveSql('vault_items.person_id', 'vault_items.id'), $this->shares->liveValues($doctor))
             ->withoutHiddenFor($doctor, $personId)
             ->orderByDesc('occurred_on')->orderByDesc('id')->limit(self::MOST)->get();

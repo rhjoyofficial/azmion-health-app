@@ -152,7 +152,23 @@ export type RxActions = {
 };
 
 /** Of one prescription: they are there from the first saved word on. */
-export type RxOwnActions = { sign: string; change: string; cancel: string };
+export type RxOwnActions = {
+    sign: string;
+    change: string;
+    cancel: string;
+    /** POST -> RxPrivateWarnings; null: there is none, or the days of reading are over. */
+    privateWarnings: string | null;
+};
+
+/** About a medicine that the patient keeps private and has shown to the signing doctor alone. The signed record names none. */
+export type RxPrivateWarnings = {
+    warnings: {
+        version: number;
+        medicine: string;
+        text: string;
+        reason: string | null;
+    }[];
+};
 
 /** An earlier prescription in the records of the patient that this doctor may open now. */
 export type RxPaper = { id: string; title: string; on: string; url: string };
@@ -325,6 +341,8 @@ export type RxOfficePageProps = {
     actions: {
         /** POST { reason } -> RxOfficeAnswer. */
         read: string;
+        /** POST { reason } -> RxPrivateWarnings; null: there is none, or this is a supervisor. */
+        privateWarnings: string | null;
         /** POST { reason } with an Idempotency-Key and a fresh second step; null without the right. */
         cancel: string | null;
     };

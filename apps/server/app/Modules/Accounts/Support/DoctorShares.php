@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AccessBasis;
 use App\Core\Audit\AccessLogger;
+use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Access\RevokeAccess;
@@ -37,6 +38,7 @@ final class DoctorShares
     public function __construct(
         private readonly RevokeAccess $revoke,
         private readonly AccessLogger $log,
+        private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
 
@@ -141,6 +143,34 @@ final class DoctorShares
     public function endOne(string $personId, string $grantId, ?string $reason = null): bool
     {
         return Str::isUuid($grantId) && $this->end($personId, ['id' => $grantId], $reason) === 1;
+    }
+
+    /**
+     * Gives one live share an earlier end; an end that is not ahead any more stops it now. Never a later one: that is GrantAccess, which
+     * asks for the right.
+     *
+     * @return bool false when this person has no such live share, or it ends before that anyway
+     */
+    public function endEarlier(string $personId, string $grantId, CarbonImmutable $end, string $reason): bool
+    {
+        $now = $this->clock->now();
+        if ($end->lessThanOrEqualTo($now)) {
+            return $this->endOne($personId, $grantId, $reason);
+        }
+
+        return DB::transaction(function () use ($personId, $grantId, $end, $reason, $now): bool {
+            $grant = self::asked($personId, $grantId);
+            $at = $end->utc()->format(self::TIME);
+            $changed = $grant === null ? 0 : AccessGrant::query()->whereKey($grant->id)->whereNull('revoked_at')->where('valid_until', '>', $at)
+                ->update(['valid_until' => $at, 'updated_at' => $now->utc()->format(self::TIME)]);
+            if ($grant === null || $changed === 0) {
+                return false;
+            }
+            $this->audit->audit('access_grant.shortened', $grant, ['valid_until' => $grant->valid_until?->toIso8601ZuluString('microsecond')],
+                ['valid_until' => $end->toIso8601ZuluString('microsecond')], $reason);
+
+            return true;
+        });
     }
 
     /** The access-log row of a page that lists what a person shared: its subject is the person, whose model only we may hold. */

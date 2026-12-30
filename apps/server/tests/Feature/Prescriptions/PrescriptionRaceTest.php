@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Core\Audit\AuditContext;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ETag;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Slot;
@@ -20,21 +22,26 @@ use App\Modules\Prescriptions\Actions\CloseForDoctor;
 use App\Modules\Prescriptions\Actions\Drafts\PreviewPrescription;
 use App\Modules\Prescriptions\Actions\Drafts\SaveDraft;
 use App\Modules\Prescriptions\Actions\Medicines\ForbidContent;
+use App\Modules\Prescriptions\Actions\Paper\MakePaper;
 use App\Modules\Prescriptions\Actions\SignPrescription;
 use App\Modules\Prescriptions\Actions\StartChange;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\RxLocks;
 use App\Modules\Prescriptions\Support\SavedDraft;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\PaperFixtures as Papers;
+use Tests\Support\PayFixtures;
 use Tests\Support\RacePair;
 use Tests\Support\RxFixtures;
 
 /*
- * The races of a prescription (plan-WP-17, "Races", R1 to R7 and R11 to R14): two connections that commit, both orders, at READ COMMITTED
+ * The races of a prescription (plan-WP-17, "Races", R1 to R8 and R11 to R15): two connections that commit, both orders, at READ COMMITTED
  * and at REPEATABLE READ, ordered by what the database says and never by a pause.
  */
 
@@ -249,6 +256,30 @@ it('R14: owes the part of a call that was not enough once, when the end of the c
         ->and($consult->only(['status', 'closed_for_doctor', 'service_outcome']))->toBe(['status' => 'closed', 'closed_for_doctor' => true, 'service_outcome' => 'not_enough']);
 })->with(RacePair::LEVELS)->with(['the call first' => true, 'the closing first' => false]);
 
+// No transaction is open while a paper is made, so there is no older picture of the database to look at: one level is all there is.
+it('R8: keeps one file when two workers make the same paper', function (): void {
+    ($this->ready)();
+    $versionId = $this->pair->committed(function (): string {
+        ($this->sign)();
+
+        return (string) Prescription::query()->whereKey($this->prescription)->value('current_version_id');
+    });
+    Papers::maker();
+    $make = static fn (): bool => app(MakePaper::class)->handle($versionId);
+    try {
+        $answer = $this->pair->race('READ COMMITTED', $make, $make);
+        [$fileId, $files] = $this->pair->on(static fn (): array => [PrescriptionVersion::query()->whereKey($versionId)->value('pdf_file_id'), StoredFile::query()->where('object_key', 'like', 'prescriptions/%')->orderBy('id')->get()]);
+        $kept = $files->whereNull('deleted_at');
+
+        // The second one had made a paper of its own, and took it away again.
+        expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])->and($files)->toHaveCount(2)
+            ->and($kept->pluck('id')->all())->toBe([$fileId])
+            ->and($files->map(static fn (StoredFile $file): bool => Papers::bucket()->exists($file->object_key))->all())->toBe($files->map(static fn (StoredFile $file): bool => $file->id === $fileId)->all());
+    } finally {
+        $this->pair->on(static fn () => Papers::cleanBucket());
+    }
+});
+
 it('R11: signs nothing with a login that is signed out everywhere in the same instant', function (string $level, bool $outFirst): void {
     ($this->ready)();
     $out = fn (): int => count(app(SignOutOtherDevices::class)->handle($this->doctor, null));
@@ -287,3 +318,22 @@ it('R12: signs nothing for a doctor whose approval ends in the same instant', fu
         expect($answer)->toMatchArray(['value' => 1, 'error' => null]);
     }
 })->with(RacePair::LEVELS)->with(['the end first' => true, 'the signature first' => false]);
+
+it('R15: says that it was the own side when a medical lead comes to care for the patient in the same instant', function (string $level): void {
+    ($this->ready)();
+    $this->pair->committed($this->sign);
+    $care = function (): void {
+        app(RxLocks::class)->person($this->consult->person_id);
+        PayFixtures::samePhone($this->office, BookingFixtures::caregiver(Person::query()->findOrFail($this->consult->person_id), ['bookings'], text: null));
+    };
+    $answer = $this->pair->raceThenAgain($level, $care, function (): string {
+        ($this->as)($this->office);
+
+        return app(CancelPrescription::class)->byOffice($this->office, $this->prescription, 'The doctor has left us')->status;
+    });
+
+    $line = $this->pair->on(fn (): mixed => DB::table('audit_logs')->where('action', 'prescription.cancelled')
+        ->whereIn('subject_id', PrescriptionVersion::query()->where('prescription_id', $this->prescription)->select('id'))->sole()->after);
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'cancelled', 'error' => null])->and(json_decode((string) $line, true)['own_side'] ?? null)->toBeTrue();
+})->with(RacePair::LEVELS);

@@ -241,7 +241,9 @@ export function FactsCard({
                     <ul className="flex flex-col gap-1 text-body text-text-primary">
                         {patient.running.map((one) => (
                             <li key={`${one.number}-${one.name}`}>
-                                {one.name} ({one.number})
+                                {one.number === ''
+                                    ? one.name
+                                    : `${one.name} (${one.number})`}
                             </li>
                         ))}
                     </ul>

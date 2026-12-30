@@ -28,6 +28,11 @@ final class PairCheck
                 }
             }
             foreach ($case->running as $other) {
+                if ($other->shownNoteId !== null) {
+                    $findings = [...$findings, ...$this->shown($case, $line, $other, $other->shownNoteId)];
+
+                    continue;
+                }
                 $values = ['other' => $other->name, 'number' => $other->number];
                 foreach (self::shared($line->contents, $other->contents) as $content) {
                     $findings[] = Finding::say("double:{$content->id}:{$other->itemId}", 'duplicate', Level::Serious, $line->id, 'double_running', [...$values, 'content' => $content->name]);
@@ -39,6 +44,29 @@ final class PairCheck
         }
 
         return $findings;
+    }
+
+    /**
+     * Against a private medicine that the patient has shown to this doctor: one finding for the line, however many reasons there are. Its code
+     * and its kind say neither which medicine it is nor whether it is the same one, because both stand open in the database.
+     *
+     * @return list<Finding>
+     */
+    private function shown(CheckedCase $case, CheckedLine $line, RunningLine $other, string $noteId): array
+    {
+        $shared = self::shared($line->contents, $other->contents);
+        $pairs = $this->pairs($case, $line->contents, $other->contents);
+        if ($shared === [] && $pairs === []) {
+            return [];
+        }
+        $say = static fn (string $locale): string => implode(' ', [
+            ...array_map(static fn (Content $one): string => RxText::in($locale, 'rx_check.double_shown', ['content' => $one->name, 'other' => $other->name]), $shared),
+            ...array_map(static fn (PairRow $pair): string => RxText::in($locale, 'rx_check.pair_shown', ['a' => $pair->a, 'b' => $pair->b, 'other' => $other->name,
+                'text' => $locale === 'bn' ? $pair->textBn ?? $pair->textEn : $pair->textEn]), $pairs),
+        ]);
+        $isSerious = $shared !== [] || array_any($pairs, static fn (PairRow $pair): bool => $pair->isSerious());
+
+        return [new Finding("shown:{$noteId}", 'interaction', $isSerious ? Level::Serious : Level::Quiet, $line->id, $say('bn'), $say('en'), shownNoteId: $noteId)];
     }
 
     /**

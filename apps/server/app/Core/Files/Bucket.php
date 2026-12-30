@@ -24,23 +24,25 @@ enum Bucket: string
 
     /**
      * How a new object in this bucket is encrypted, per spec/01 section 9.1: uploaded health files, prescriptions, invoices
-     * (plan-WP-13 decision 36: made once and kept, never drawn again) and exports get a data key of their own. Bucket
-     * leaves it to the storage, and ours does nothing: Garage answers 501 to every question about encryption (plan-WP-16 decision 27).
-     * So the first recording (WP-16b) must be sealed by us before it is kept; only public-media may lie open.
+     * (plan-WP-13 decision 36: made once and kept, never drawn again) and exports get a data key of their own. Recordings and the
+     * copies made for watching them too, in pieces, so that they can be played from the middle (plan-WP-16 decision 28). Bucket
+     * leaves it to the storage, and ours does nothing: Garage answers 501 to every question about encryption (decision 27). Only
+     * public-media may lie open; staging, backups and health videos still wait for their turn (CR-16-02).
      */
     public function encryption(): Encryption
     {
         return match ($this) {
             self::Vault, self::ClinicalDocs, self::Exports => Encryption::Envelope,
             self::PublicMedia => Encryption::None,
-            self::Recordings, self::ReplayCache, self::Staging, self::Backups, self::HealthVideos => Encryption::Bucket,
+            self::Recordings, self::ReplayCache => Encryption::Pieces,
+            self::Staging, self::Backups, self::HealthVideos => Encryption::Bucket,
         };
     }
 
-    /** Recordings and health videos are played, never downloaded (spec/01 section 9.1, FR-CALL-09, CR-11). */
+    /** Recordings, the copies made of them and health videos are played, never downloaded (spec/01 section 9.1, FR-CALL-09, CR-11). */
     public function isStreamOnly(): bool
     {
-        return $this === self::Recordings || $this === self::HealthVideos;
+        return $this === self::Recordings || $this === self::ReplayCache || $this === self::HealthVideos;
     }
 
     public function s3Name(): string

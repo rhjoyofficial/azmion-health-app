@@ -374,7 +374,10 @@ describe('prescription_versions: a signed version is frozen (R3)', function (): 
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_versions CASCADE'), 'TRUNCATE refused');
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_items CASCADE'), 'TRUNCATE refused');
         schemaRefuses(fn () => DB::statement('TRUNCATE prescription_tests'), 'prescription_tests: TRUNCATE refused');
-        schemaRefuses(fn () => DB::statement('TRUNCATE prescription_warnings'), 'prescription_warnings: TRUNCATE refused');
+        // The part of a warning that only one doctor sees hangs on it (017020).
+        schemaRefuses(fn () => DB::statement('TRUNCATE prescription_warnings'), 'cannot truncate a table referenced in a foreign key constraint');
+        schemaRefuses(fn () => DB::statement('TRUNCATE prescription_warnings, prescription_private_warnings'), 'prescription_warnings: TRUNCATE refused');
+        schemaRefuses(fn () => DB::statement('TRUNCATE prescription_private_warnings'), 'prescription_private_warnings: TRUNCATE refused');
         expect(PrescriptionItem::query()->count())->toBe(1);
     });
 

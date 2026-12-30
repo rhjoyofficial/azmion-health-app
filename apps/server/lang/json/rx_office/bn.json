@@ -23,5 +23,9 @@
     "rx_office.cancel.title": "প্রেসক্রিপশন {number} বাতিল করবেন?",
     "rx_office.cancel.hint": "রোগীকে সাথে সাথে জানানো হয় যেন এটি আর না মানেন। এটি ফেরানো যায় না।",
     "rx_office.cancel.confirm": "বাতিল করুন",
-    "rx_office.cancel.done": "প্রেসক্রিপশনটি বাতিল হয়েছে।"
+    "rx_office.cancel.done": "প্রেসক্রিপশনটি বাতিল হয়েছে।",
+    "rx_office.private.title": "শুধু ডাক্তারকে দেখানো ওষুধ",
+    "rx_office.private.hint": "রোগী একটি ওষুধ গোপন রেখেছেন এবং শুধু যিনি সই করেছেন সেই ডাক্তারকে দেখিয়েছেন। দরকার হলে তবেই পড়ুন।",
+    "rx_office.private.show": "এই অংশ দেখান",
+    "rx_office.private.line": "সংস্করণ {n}: {medicine}"
 }

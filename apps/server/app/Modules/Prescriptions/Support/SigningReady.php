@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class SigningReady
 {
-    /** 17b, the paper with its QR page and the patient's side: without it a signature reaches nobody. Set by that package. */
-    public const bool PATIENT_SIDE_BUILT = false;
+    /** 17b, the paper with its QR page and the patient's side: without it a signature reaches nobody. */
+    public const bool PATIENT_SIDE_BUILT = true;
 
     public function __construct(private readonly SettingsService $settings, private readonly RuleSetService $rules, private readonly SealKeys $keys) {}
 
