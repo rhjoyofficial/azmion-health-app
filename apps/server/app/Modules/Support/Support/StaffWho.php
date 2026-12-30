@@ -16,7 +16,11 @@ final class StaffWho
         return array_values(User::query()->where('account_kind', 'staff')->where('status', 'active')->orderBy('id')->get()->all());
     }
 
-    /** Everybody other than this one who works today and holds the permission now. @return list<User> */
+    /**
+     * Everybody other than this one who works today and holds the permission now.
+     *
+     * @return list<User>
+     */
     public static function othersWith(string $permission, User $staff): array
     {
         $ids = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')->where('u.id', '<>', $staff->id)

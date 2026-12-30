@@ -74,6 +74,7 @@ Races, each on two connections, at READ COMMITTED and at REPEATABLE READ:
 - A page of the admin panel carried the menu of the console, and the page of a patient loaded words of the desk.
 - The contact page took a class of support that is not an action, and two actions asked themselves which doctors are erased; both are rules of the house.
 - The texts about complaints had no area in the list of texts.
+- Found by the whole set on GitHub: no young person could take over their own record any more. The messages of the contact page stood in the map of personal data as words of a person, and the move asks whether anything of the login is used elsewhere. Nobody has proved whose such a message is, so the map now names these five columns and the move passes over them, and over nothing else. The other red tests were lists that did not know the new routes, tables and pages.
 - Three lists of WP-08 did not know the new tables and the new part of the copy.
 - In the browser: tables in place of cards on a phone in the samples, two parts of a page with one name for a screen reader, and in Bangla a button "I take it" one letter away from "I have seen it".
 
