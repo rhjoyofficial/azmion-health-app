@@ -350,3 +350,29 @@ A reader who had not written the code read it twice (`d0621a792`, `24f3d7f7f`). 
 ### A fault of the work itself
 
 4d377b1a8 emptied the file of the Bangla refusals (`vault_errors/bn.json`): a script opened it for writing before it had read it. Found by the lead and by the tests of the word files, back in e623b97c1. The keys of all Bangla and English word files were compared afterwards: equal.
+
+### A hidden value on its own paper
+
+`ListValues::ofPaper()` asks who is looking since 745c09df0; before that a number hidden from a caregiver still stood on the page of its report. A doctor with a share goes by `ofPaperForDoctor()`, which leaves out what is hidden from exactly this doctor. The tests, all in `HiddenValueTest`:
+
+- "sends a hidden value to no caregiver it is hidden from, at any door, and still to the own side"
+- "sends it to an adult of the family from whom nothing is hidden, and not to the one it is hidden from"
+- "sends it to no doctor it is hidden from, and to another doctor with the same share"
+- "says to nobody that something is missing: the page is the one of a paper without that number"
+- "keeps a hidden dangerous value before the doctor on duty, who has to answer it, and takes the alert from a caregiver it is hidden from"
+
+### The runs
+
+| What | Result | Where and on which commit |
+|---|---|---|
+| Outcome of an alert, escalation, the words of every refusal | 48 passed | this PC, ebcd29f19 |
+| The races of an alert, two real connections, both orders, both levels | 18 passed | this PC, ebcd29f19 |
+| Values, alerts and roster without their code | 126 red, 8 green | this PC, 07557b995 |
+| The points of the first privacy reading without their code | 19 red (some by faults of the tests, repaired in 2d394f547), 60 green | this PC, 767c600c5 |
+| The low points without their code | 8 red, 119 green | this PC, 8f98a87ea |
+| The five tests of a hidden value on its paper, with the question taken out of `ofPaper()` and `ofPaperForDoctor()` | 5 red; the sixth, about the doctor on duty, green as it should be | GitHub, run 52802474041, 568ce446d (a commit for this run only) |
+| Page tests of the values and alerts, Pint, Larastan, lint, format, types | green | GitHub, run 52798609927, 762ad26d5 |
+| The neighbours: architecture, core, accounts, doctors, notices, health, foundation | 8126 passed, 10 red; nine repaired after it and not yet run again, the tenth (`PayerWordsTest`) is not touched by this branch | GitHub, run 52798587304, 762ad26d5 |
+| STILL OPEN: all PHP tests of the module in one place | no result yet | GitHub, run 52798609927 |
+
+Not checked: a browser journey, a real phone, a real SMS, a native reader of the Bangla words, and the limits of the danger list, which are samples until the medical lead has signed them.
