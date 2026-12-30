@@ -34,6 +34,7 @@
     "message_texts.area.support": "Support",
     "message_texts.area.system": "Trial",
     "message_texts.area.vault": "Health files",
+    "message_texts.area.referral": "Sent to another doctor",
     "message_texts.name.accounts.deletion_accepted": "Account switched off before deletion",
     "message_texts.name.accounts.deletion_last_notice": "Last notice before deletion",
     "message_texts.name.accounts.account_deleted": "Account deleted",
