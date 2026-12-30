@@ -15,6 +15,7 @@ use App\Modules\Payments\Models\MoneyApproval;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\BookingFixtures;
 use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
@@ -122,7 +123,9 @@ it('is neither asked nor agreed by whoever moved the number or reset the second 
     expect(($this->problem)(fn () => ($this->answer)($this->one, $id)))->toBe('hold_own_recovery');
 
     // Another login with the same phone is the same person.
-    Pay::samePhone($this->admin, $this->one);
+    [$private] = BookingFixtures::signedUp();
+    Pay::samePhone($this->admin, $private);
+    $recovered($private);
     expect(($this->problem)(fn () => ($this->answer)($this->admin, $id)))->toBe('hold_own_recovery');
 
     // Whoever asked may have done it since.
