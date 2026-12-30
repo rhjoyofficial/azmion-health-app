@@ -22,10 +22,12 @@ final class QueueCloseCommand extends Command
 {
     use ConfirmableTrait;
 
+    private const string STILL_OPEN = 'New patients can still join until the shift ends.';
+
     public function handle(RunQueue $queue): int
     {
         $waiting = fn (): int => QueueEntry::query()->whereIn('status', QueueStatus::IN_LINE)->count();
-        if (! $this->confirmToProceed("{$waiting()} people wait for a doctor and get their fee back", true)) {
+        if (! $this->confirmToProceed("{$waiting()} people wait for a doctor and get their fee back. ".self::STILL_OPEN, true)) {
             return self::FAILURE;
         }
         $ended = 0;
@@ -34,6 +36,7 @@ final class QueueCloseCommand extends Command
             $ended += $now;
         }
         $this->info("Ended: {$ended}.");
+        $this->warn(self::STILL_OPEN);
         $left = $waiting();
         if ($left > 0) {
             $this->error("Still in the line: {$left}. The log says why.");
