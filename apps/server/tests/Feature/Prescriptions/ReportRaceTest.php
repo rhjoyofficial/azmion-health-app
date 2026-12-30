@@ -23,6 +23,7 @@ use App\Modules\Prescriptions\Models\MedicationReminder;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Support\MedicineTimes;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\CalendarFixtures;
@@ -41,6 +42,7 @@ beforeEach(function (): void {
     $this->pair = new RacePair;
     $this->clock = TestClock::install(RxFixtures::databaseNow());
     [$this->patient, $this->person, $this->doctor, $this->consult, $this->papers] = $this->pair->committed(function (): array {
+        (new NotificationTemplateSeeder)->run();
         RxFixtures::rules(['paracetamol']);
         IngredientFactory::named('paracetamol');
         [$patient, $person] = PeopleFixtures::patient();
