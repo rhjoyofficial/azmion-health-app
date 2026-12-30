@@ -259,6 +259,17 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     ],
 };
 
+/** The word files in the list of an area (areas/): what one of its pages loads and the website does not have. */
+export function wordFilesOfArea(area: string): string[] {
+    const files = Object.entries(WORDS_OF)
+        .filter(([surface]) => surface.split('_')[0] === area)
+        .flatMap(([, names]) => names);
+
+    return [...new Set(files)]
+        .filter((name) => !siteWords.includes(name))
+        .sort();
+}
+
 export function surfaceLoads(surface: WordSurface, wordFile: string): boolean {
     return surface === 'all' || WORDS_OF[surface].includes(wordFile);
 }

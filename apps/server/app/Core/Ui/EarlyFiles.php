@@ -17,7 +17,7 @@ use Throwable;
  */
 final class EarlyFiles
 {
-    /** The list of the pages and words of every other area, a file of its own (resources/js/lib/other-areas.ts). */
+    /** Where the pages and words of the other areas are found, a file of its own (resources/js/lib/other-areas.ts). */
     private const string OTHER_AREAS = 'resources/js/work-areas.ts';
 
     /** The one list of the word files; kit/i18n/surfaces.ts reads it too. */
@@ -77,6 +77,22 @@ final class EarlyFiles
     {
         // The error page of every area needs the words of the website only (kit/i18n/surfaces.ts).
         return $component === 'error' || Vite::isRunningHot() ? '' : self::address(self::OTHER_AREAS);
+    }
+
+    /** The address of the pages and words of the area of this page (resources/js/areas); '' when the build does not name it. */
+    public static function listOfArea(string $component): string
+    {
+        if ($component === 'error' || Vite::isRunningHot()) {
+            return '';
+        }
+        // "patient/home", "shared/complaints/patient-one"; the two pages of an account in the frame of the website are a patient's.
+        $area = match (true) {
+            preg_match('#^(?:shared/[^/]+/)?(patient|console|admin)\b#', $component, $found) === 1 => $found[1],
+            str_starts_with($component, 'website/') => 'patient',
+            default => 'dev',
+        };
+
+        return self::address("resources/js/areas/{$area}.ts");
     }
 
     /** @return list<string> */

@@ -5,6 +5,7 @@
 @import './app.css' source(none);
 
 @source '../js/app.tsx';
+@source '../js/areas/{admin,console,dev,patient}.ts';
 @source '../js/components/ui/{sheet,sonner}.tsx';
 @source '../js/hooks/{use-appearance,use-mobile}.tsx';
 @source '../js/hooks/{server-words,use-failed-answer-toast,use-flash-toast,use-limit-toast,use-toast-top}.ts';

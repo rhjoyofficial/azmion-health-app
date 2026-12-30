@@ -427,11 +427,13 @@ async function notLoaded(page, site) {
 }
 
 /**
- * From the website into another area comes one more file, the list of the pages and words of those areas. When it does not arrive
- * (no line, an error, an old name after a release), the page stays, says so, and the next press opens the area.
+ * From the website into another area come two more files: where the areas are found, and the list of the pages and words of this
+ * one. When either does not arrive (no line, an error, an old name after a release), the page stays, says so, and the next press
+ * opens the area.
  */
 async function otherArea(page, site) {
-    const LIST = '**/build/assets/work-areas-*.js';
+    const AREAS = '**/build/assets/work-areas-*.js';
+    const PATIENT = '**/build/assets/patient-*.js';
     const ways = {
         '/bn': [
             'এটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।',
@@ -445,9 +447,14 @@ async function otherArea(page, site) {
             'এটি খোলা যায়নি। একটু পরে আবার চেষ্টা করুন।',
             (route) => route.fulfill({ status: 404, body: 'gone' }),
         ],
+        '/en/faq': [
+            'This could not be opened. Please try again in a moment.',
+            (route) => route.abort('internetdisconnected'),
+            PATIENT,
+        ],
     };
 
-    for (const [path, [message, fail]] of Object.entries(ways)) {
+    for (const [path, [message, fail, file = AREAS]] of Object.entries(ways)) {
         const visitor = await page
             .context()
             .browser()
@@ -456,7 +463,7 @@ async function otherArea(page, site) {
             });
         const own = await visitor.newPage();
         let asked = 0;
-        await own.route(LIST, (route) => {
+        await own.route(file, (route) => {
             asked++;
             return fail(route);
         });
@@ -474,7 +481,7 @@ async function otherArea(page, site) {
         assert.equal(own.url(), site.origin + path, 'and so does its address');
 
         // The line is back: one press.
-        await own.unroute(LIST);
+        await own.unroute(file);
         await signIn.click();
         await own.waitForURL('**/app/sign-in');
         await heading(own).waitFor();
