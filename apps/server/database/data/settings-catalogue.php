@@ -2974,7 +2974,7 @@ return [
         'default' => 1000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Platform share of an order at a partner lab or pharmacy, in basis points (1000 = 10%), when nothing else was agreed with the partner.',
     ],
     [
@@ -2998,7 +2998,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Partner labs may add a report to the record of the patient of their order. Outside sample mode only when dangerous values reach a doctor (WP-18b).',
     ],
     [
@@ -3038,7 +3038,7 @@ return [
         'default' => 'partner_started',
         'min' => null, 'max' => null, 'allowed' => ['partner_yes', 'partner_started'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Until when a patient can cancel a paid order alone and get all of the money back.',
     ],
     [

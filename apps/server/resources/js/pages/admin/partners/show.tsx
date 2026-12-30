@@ -76,7 +76,7 @@ export default function Partner(props: OfficePartnerPage) {
             </AdminCard>
             <PartnerFacts
                 partner={partner}
-                areas={props.areas}
+                areas={props.places}
                 url={actions.save}
             />
             {props.prices === null ? null : (

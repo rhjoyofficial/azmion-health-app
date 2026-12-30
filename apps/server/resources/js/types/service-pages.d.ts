@@ -47,7 +47,7 @@ export type LabOrderPage = {
     kinds: LabKind[];
     kind: LabKind | null;
     upazilaId: string | null;
-    areas: AreaChoices;
+    places: AreaChoices;
     /** Null: no place is chosen yet, or nothing can be ordered. */
     labs: LabRow[] | null;
     lab: { id: string; name: string; tests: LabTest[] } | null;
@@ -312,7 +312,7 @@ export type PartnerShareFacts = {
 /** AD-48. */
 export type OfficePartnerPage = {
     partner: OfficePartner;
-    areas: AreaChoices;
+    places: AreaChoices;
     /** Null: only a lab has a price list. */
     prices: MoreList<PriceLine> | null;
     logins: PartnerLogin[];

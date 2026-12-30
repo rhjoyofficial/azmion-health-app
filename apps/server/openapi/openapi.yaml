@@ -1277,6 +1277,118 @@ paths:
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
                 '503': { $ref: '#/components/responses/Problem' }
+    /service-orders/{order}/pay:
+        get:
+            operationId: quoteOrderPayment
+            summary: 'What an order at a partner costs now, with and without the wallet.'
+            description: 'Asked anew at every look; nothing is held by it. Send the sum of the chosen way back as total. running says that a payment is under way: this = of this order and this login, due = another one that holds an open amount of before; its ids are null when this login may not see it. is_paid_by_another = somebody of the family is paying right now (send instead: true to pay in their place). is_open is false while paying is paused. Problem: nothing_to_pay (409). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+            responses:
+                '200':
+                    description: The sums of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PaymentOffer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: payServiceOrder
+            summary: 'Pay an order at a partner: open the page of the bank.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the order is paid. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [use_wallet, total]
+                            properties:
+                                use_wallet: { type: boolean }
+                                total:
+                                    {
+                                        type: integer,
+                                        minimum: 0,
+                                        maximum: 10000000,
+                                    }
+                                instead: { type: boolean }
+            responses:
+                '201':
+                    description: The payment has started, or nothing was left to pay.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required:
+                                                [
+                                                    checkout_id,
+                                                    payment_id,
+                                                    is_paid,
+                                                    address,
+                                                ],
+                                            properties:
+                                                {
+                                                    checkout_id:
+                                                        {
+                                                            type: string,
+                                                            format: uuid,
+                                                        },
+                                                    payment_id:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                            format: uuid,
+                                                        },
+                                                    is_paid: { type: boolean },
+                                                    address:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                        },
+                                                },
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
     /payments/{payment}:
         get:
             operationId: showPaymentState
@@ -1377,7 +1489,7 @@ paths:
         get:
             operationId: showMyPayment
             summary: 'One payment of mine: its lines, and what comes back.'
-            description: 'booking_id is null when this login may not see the booking any more. A refund that waits for a second person is requested: its sums may still change.'
+            description: 'One of booking_id and order_id (an order at a partner) names what was paid; both are null when this login may not see it any more. A refund that waits for a second person is requested: its sums may still change.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -5558,6 +5670,13 @@ components:
             schema:
                 type: string
                 format: uuid
+        ServiceOrderId:
+            name: order
+            in: path
+            required: true
+            schema:
+                type: string
+                format: uuid
         IfMatch:
             name: If-Match
             in: header
@@ -8084,6 +8203,7 @@ components:
                     back_taka,
                     at,
                     booking_id,
+                    order_id,
                     lines,
                     refunds,
                     may_ask_refund,
@@ -8116,6 +8236,7 @@ components:
                     }
                 at: { type: string, format: date-time }
                 booking_id: { type: [string, 'null'], format: uuid }
+                order_id: { type: [string, 'null'], format: uuid }
                 lines:
                     {
                         type: array,

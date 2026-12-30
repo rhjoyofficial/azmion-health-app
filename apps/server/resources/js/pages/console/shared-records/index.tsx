@@ -62,7 +62,7 @@ export default function SharedRecordsIndex({
                         t('console_vault.withdrawn.line', {
                             person: paper.person,
                             title: paper.title,
-                            lab: paper.lab ?? t('console_vault.withdrawn.lab'),
+                            lab: paper.lab || t('console_vault.withdrawn.lab'),
                             date: formatDate(paper.withdrawnAt, { digits }),
                         }),
                     )}

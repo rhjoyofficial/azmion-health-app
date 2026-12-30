@@ -70,7 +70,7 @@ final class OfficePartnerPages
                 ...$this->row($partner), 'upazilaId' => $partner->upazila_id, 'areasServed' => $partner->areas_served,
                 'phone' => $partner->phone, 'address' => $partner->address, 'version' => ETag::forModel($partner),
             ],
-            'areas' => ConsentPages::areas(App::getLocale()),
+            'places' => ConsentPages::areas(App::getLocale()),
             'prices' => $isLab ? $this->prices($request, $partner, $url, $lives) : null,
             'logins' => $this->logins($partner, $url, $lives),
             'share' => [

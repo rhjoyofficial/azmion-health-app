@@ -62,7 +62,7 @@ final class SavePartner
     {
         foreach (array_filter([$form->upazilaId, ...$form->areas]) as $id) {
             if ($this->areas->findUpazila($id) === null) {
-                throw new ServiceProblem('area_unknown', 422, 'areas');
+                throw new ServiceProblem('area_unknown', 422, 'areas_served');
             }
         }
     }

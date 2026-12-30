@@ -22,8 +22,8 @@ final class PartnerRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'upazila_id' => ['nullable', 'uuid'],
-            'areas' => ['present', 'array', 'list', 'max:'.self::MOST_AREAS],
-            'areas.*' => ['uuid', 'distinct:ignore_case'],
+            'areas_served' => ['present', 'array', 'list', 'max:'.self::MOST_AREAS],
+            'areas_served.*' => ['uuid', 'distinct:ignore_case'],
             // A lab may have a number with a wire: this is for the office and never dialled by a machine.
             'phone' => ['nullable', 'string', 'regex:/^[0-9+ ()-]{5,25}$/'],
             'address' => ['nullable', 'string', 'max:300'],
@@ -36,7 +36,7 @@ final class PartnerRequest extends FormRequest
         return new PartnerForm(
             $this->string('name')->trim()->toString(),
             $this->filled('upazila_id') ? $this->string('upazila_id')->lower()->toString() : null,
-            array_values(array_map(strtolower(...), (array) $this->validated('areas'))),
+            array_values(array_map(strtolower(...), (array) $this->validated('areas_served'))),
             $this->filled('phone') ? $this->string('phone')->trim()->toString() : null,
             $this->filled('address') ? $this->string('address')->trim()->toString() : null,
         );

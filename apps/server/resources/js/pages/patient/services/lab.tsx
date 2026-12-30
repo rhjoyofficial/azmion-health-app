@@ -28,7 +28,7 @@ export default function LabOrder(props: LabOrderPage) {
     const title = t('services.lab.title');
     const [districtId, setDistrictId] = useState(
         () =>
-            props.areas.upazilas.find((one) => one.id === props.upazilaId)
+            props.places.upazilas.find((one) => one.id === props.upazilaId)
                 ?.districtId ?? '',
     );
     const [chosen, setChosen] = useState<string[]>([]);
@@ -124,7 +124,7 @@ export default function LabOrder(props: LabOrderPage) {
                                         {...control}
                                         value={districtId}
                                         placeholder={t('services.lab.choose')}
-                                        options={props.areas.districts.map(
+                                        options={props.places.districts.map(
                                             (one) => ({
                                                 value: one.id,
                                                 label: one.name,
@@ -141,7 +141,7 @@ export default function LabOrder(props: LabOrderPage) {
                                     <Select
                                         {...control}
                                         value={
-                                            props.areas.upazilas.some(
+                                            props.places.upazilas.some(
                                                 (one) =>
                                                     one.id ===
                                                         props.upazilaId &&
@@ -152,7 +152,7 @@ export default function LabOrder(props: LabOrderPage) {
                                                 : ''
                                         }
                                         placeholder={t('services.lab.choose')}
-                                        options={props.areas.upazilas
+                                        options={props.places.upazilas
                                             .filter(
                                                 (one) =>
                                                     one.districtId ===

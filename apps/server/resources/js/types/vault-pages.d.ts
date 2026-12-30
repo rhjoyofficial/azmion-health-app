@@ -177,8 +177,8 @@ export type WithdrawnPaper = {
 export type WithdrawnFromDoctor = {
     /** Why: which paper it was. Who: the doctor who read it. Basis: plan-WP-22 D17. */
     title: string;
-    /** Why: who sent it. Who: the doctor who read it. Basis: plan-WP-22 D17. */
-    lab: string | null;
+    /** Why: who sent it; empty = the partner has no name any more. Who: the doctor who read it. Basis: plan-WP-22 D17. */
+    lab: string;
     /** Why: since when it does not count. Who: the doctor who read it. Basis: plan-WP-22 D17. */
     withdrawnAt: string;
     /** Why: whose treatment to look at again. Who: the doctor who read it. Basis: plan-WP-22 D17. */

@@ -45,7 +45,7 @@ final class WithdrawnReports
     /**
      * What this doctor has read and must not lean on any more. Nothing for a doctor who may read no records now, whoever asks.
      *
-     * @return list<array{title: string, lab: string|null, withdrawnAt: string, person: string}>
+     * @return list<array{title: string, lab: string, withdrawnAt: string, person: string}>
      */
     public function readBy(User $doctor): array
     {
@@ -53,10 +53,12 @@ final class WithdrawnReports
             return [];
         }
 
-        return $this->rows(VaultItem::query()->join('persons as p', 'p.id', '=', 'vault_items.person_id')->whereRaw(SwitchedOff::openSql('p'))
+        $rows = $this->rows(VaultItem::query()->join('persons as p', 'p.id', '=', 'vault_items.person_id')->whereRaw(SwitchedOff::openSql('p'))
             ->where('vault_items.withdrawn_at', '>', $this->clock->now()->subDays(self::DOCTOR_DAYS))
             ->whereRaw(self::READ_BY_DOCTOR.' AND seen.user_id = ?)', [$doctor->id])
             ->orderByDesc('vault_items.withdrawn_at')->limit(self::MOST)->select('vault_items.*')->addSelect('p.display_name AS person_name')->get());
+
+        return array_map(static fn (array $row): array => [...$row, 'lab' => (string) $row['lab']], $rows);
     }
 
     /** @return list<string> the logins of the doctors who have opened this paper */

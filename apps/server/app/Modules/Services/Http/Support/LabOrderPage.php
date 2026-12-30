@@ -47,7 +47,7 @@ final class LabOrderPage
             'kinds' => $kinds,
             'kind' => $kind,
             'upazilaId' => $place,
-            'areas' => ConsentPages::areas(App::getLocale()),
+            'places' => ConsentPages::areas(App::getLocale()),
             'labs' => $labs === null ? null : array_values($labs->map(static fn (Partner $one): array => ['id' => $one->id, 'name' => $one->name, 'address' => $one->address])->all()),
             'lab' => $lab === null ? null : [
                 'id' => $lab->id, 'name' => $lab->name,

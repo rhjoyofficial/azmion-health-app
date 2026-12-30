@@ -71,7 +71,7 @@ export function PartnerFacts({
                 phone: typed.phone.trim(),
                 address: typed.address.trim(),
                 upazila_id: typed.upazila,
-                areas: typed.areas,
+                areas_served: typed.areas,
                 version: form.version,
             },
             preserveScroll: true,
@@ -148,7 +148,7 @@ export function PartnerFacts({
                 <AreasServed
                     areas={areas}
                     value={typed.areas}
-                    error={errors.areas}
+                    error={errors.areas_served}
                     disabled={url === null}
                     onChange={(next) => change({ areas: next })}
                 />
