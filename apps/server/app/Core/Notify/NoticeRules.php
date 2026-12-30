@@ -56,6 +56,10 @@ final class NoticeRules
 
     public const string SUPPORT_WORDS = 'support.news';
 
+    public const string PRESCRIPTION_WORDS = 'prescription.news';
+
+    private const array ONE_FOR_OUR_PEOPLE = ['prescription.changed', 'prescription.cancelled', 'prescription.note'];
+
     /** A doctor reads a mail about next week; an SMS is for a consult that begins within so many hours. */
     public const int DOCTOR_SMS_HOURS = 24;
 
@@ -75,6 +79,13 @@ final class NoticeRules
             'consult.closed_for_doctor' => new NoticeRule('consult_without_prescription', circle: Circle::Side, night: NoticeNight::Goes, mustArrive: true),
             // In the app alone: the doctor sits at the console.
             'consult.not_signed' => null,
+            // Safety: both go at any hour, nobody can switch them off, and nobody who reads the phone can tell the one from the other.
+            'prescription.changed', 'prescription.cancelled' => new NoticeRule(null, Pot::Urgent, Circle::SidePrescriptions, mustArrive: true, words: self::PRESCRIPTION_WORDS),
+            'prescription.note' => new NoticeRule(null, Pot::Urgent, Circle::SideHiddenItem, mustArrive: true, words: self::PRESCRIPTION_WORDS),
+            // In the app alone: nothing is in danger while it waits to be read.
+            'prescription.signed', 'prescription.quiet_note', 'prescription.visit_due', 'prescription.medicine_time', 'prescription.shown_to_doctor',
+            'prescription.report_sent', 'prescription.report_answered' => null,
+            self::PRESCRIPTION_WORDS => new NoticeRule(null, Pot::Urgent, Circle::SidePrescriptions, mustArrive: true),
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
@@ -103,6 +114,25 @@ final class NoticeRules
     public static function keysOf(string $switch): array
     {
         return self::SWITCHED[$switch] ?? [];
+    }
+
+    /**
+     * Under which key our people see this message in the log. Whoever works there must not be able to tell a private note from a change
+     * (plan-WP-17 decision 17), so these share one line there, as they share their words.
+     */
+    public static function shownAs(string $templateKey): string
+    {
+        return in_array($templateKey, self::ONE_FOR_OUR_PEOPLE, true) ? self::PRESCRIPTION_WORDS : $templateKey;
+    }
+
+    /** @return list<string> the keys behind a line of the log */
+    public static function keysShownAs(string $templateKey): array
+    {
+        return match (true) {
+            $templateKey === self::PRESCRIPTION_WORDS => [$templateKey, ...self::ONE_FOR_OUR_PEOPLE],
+            in_array($templateKey, self::ONE_FOR_OUR_PEOPLE, true) => [],
+            default => [$templateKey],
+        };
     }
 
     /** What the quiet hours do to a text that leaves now. An ordinary text that nobody has thought of waits: that harms nobody. */

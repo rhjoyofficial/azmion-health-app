@@ -22,6 +22,7 @@ Route::prefix('admin/prescriptions')->middleware(['auth', 'device-session', 'sur
     ->whereUuid('prescription')->group(function (): void {
         Route::get('{prescription}', [OfficePrescriptionController::class, 'show'])->defaults('surface', 'admin')->name('show');
         Route::post('{prescription}/read', [OfficePrescriptionController::class, 'read'])->defaults('surface', 'admin')->name('read');
+        Route::post('{prescription}/private-warnings', [OfficePrescriptionController::class, 'privateWarnings'])->defaults('surface', 'admin')->name('private-warnings');
     });
 
 // The contents of medicines (plan-WP-17 decision 10). Both writers repeat themselves without harm: a second "forbid" finds it forbidden, a

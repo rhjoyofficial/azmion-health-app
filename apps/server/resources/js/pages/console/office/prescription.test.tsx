@@ -14,6 +14,7 @@ const props: RxOfficePageProps = {
     reasonMinChars: 5,
     actions: {
         read: '/console/office/prescriptions/p1/read',
+        privateWarnings: null,
         cancel: null,
     },
 };

@@ -141,7 +141,7 @@ it('names each live share with a doctor, and none that ended', function (bool $s
 
     [, $lines] = xwdExport($user, $person);
 
-    expect(array_values(array_filter($lines, fn (string $line): bool => str_contains($line, 'octor'))))
+    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Shared with doctors'))))
         ->toBe($shared ? array_fill(0, 2, 'Shared with doctors: until · 2027-01-21 · join consults') : []);
 })->with(['with a share' => [true], 'without one' => [false]]);
 

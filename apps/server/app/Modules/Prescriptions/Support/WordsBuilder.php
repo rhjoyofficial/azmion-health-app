@@ -75,8 +75,8 @@ final class WordsBuilder
             if ($finding->asks !== null && $finding->level->needsAnswer()) {
                 $said[$finding->code.'|'.($line ?? '')] = $finding->asks === 'in_person' ? "seen in person: {$answer}" : 'I do not prescribe it here';
             }
-            $warnings[] = ['code' => $finding->code, 'kind' => $finding->kind, 'severity' => $severity, 'line' => $line, 'text' => $finding->textEn,
-                'reason' => $finding->level === Level::Serious ? $answer : null];
+            $warnings[] = ['code' => $finding->code, 'kind' => $finding->kind, 'severity' => $severity, 'line' => $line, 'text' => $finding->recordText(),
+                'reason' => $finding->level === Level::Serious ? WarningRows::recordReason($finding, $answer) : null];
         }
 
         return new RecordWords(

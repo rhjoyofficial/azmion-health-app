@@ -24,7 +24,7 @@ final readonly class ShareEnd
 
     private const int CLOCK_BEHIND_SECONDS = 60;
 
-    private function __construct(private ?int $hours, private ?CarbonImmutable $at) {}
+    private function __construct(private ?int $hours, private ?CarbonImmutable $at, private bool $isFixed = false) {}
 
     public static function inHours(int $hours): self
     {
@@ -34,6 +34,12 @@ final readonly class ShareEnd
     public static function at(CarbonImmutable $at): self
     {
         return new self(null, $at->utc());
+    }
+
+    /** An end that the house sets and nobody has chosen: a report after a consult is open until its window ends or its answer is due (plan-WP-17 decision 39). */
+    public static function fixed(CarbonImmutable $at): self
+    {
+        return new self(null, $at->utc(), true);
     }
 
     /**
@@ -53,6 +59,9 @@ final readonly class ShareEnd
      */
     public function from(CarbonImmutable $now, SettingsService $settings): CarbonImmutable
     {
+        if ($this->isFixed && $this->at !== null && $this->at->greaterThan($now)) {
+            return $this->at;
+        }
         ['presetHours' => $presets, 'maxHours' => $longest] = self::offered($settings);
         $refused = fn (string $field): VaultProblem => new VaultProblem('share_end_refused', field: $field, values: ['hours' => $longest]);
         if ($this->at === null) {

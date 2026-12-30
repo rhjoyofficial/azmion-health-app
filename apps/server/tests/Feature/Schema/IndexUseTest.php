@@ -581,6 +581,7 @@ it('still shows the slot index when the table holds pages and no rows', function
 });
 
 it('finds what a doctor is still owed without reading what was released long ago (plan-WP-13 decision 41)', function (): void {
+    IndexPlan::clean('doctor_earnings');
     // 1,600 earnings of 40 doctors; one in twenty is not released yet.
     Doctor::factory()->count(40)->create();
     DutyShift::factory()->count(40)->create(['created_by' => User::factory()->kind('staff')->create()->id]);
@@ -596,6 +597,7 @@ it('finds what a doctor is still owed without reading what was released long ago
 });
 
 it('finds the paid payments the night has not compared yet without reading the compared ones (plan-WP-13 decision 41)', function (): void {
+    IndexPlan::clean('payments');
     // 2,000 paid payments; one in a hundred is not compared yet.
     DB::statement("INSERT INTO payments (checkout_id, amount_taka, currency, gateway, tran_id, status, paid_at, late_after_hold, unused_reason, session_key, compared_at)
         SELECT ?, 500, 'BDT', 'sslcommerz', 'TRN-NIGHT-' || g, 'paid', now() - make_interval(mins => g), true, 'too_late', 'S' || g, CASE WHEN g % 100 = 0 THEN NULL ELSE now() END
@@ -608,4 +610,19 @@ it('finds the paid payments the night has not compared yet without reading the c
     // Red once on GitHub (30 Dec 2026): the primary key was taken although the statistics were right (20 rows). In a trial with up to 20,000
     // rows left behind the partial index won every time, so the next red one says how the indexes stood.
     expect(str_contains($plan, 'payments_not_compared_index') && ! str_contains($plan, 'Filter'))->toBeTrue("{$plan}\n".IndexPlan::indexesOf('payments'));
+});
+
+it('cleans an index of what rolled back tests left behind', function (): void {
+    // The rows have to be gone for everybody: a savepoint that is rolled back, as the end of a test is.
+    DB::beginTransaction();
+    $checkoutId = Checkout::factory()->create(['status' => 'expired'])->id;
+    DB::statement("INSERT INTO payments (checkout_id, amount_taka, currency, gateway, tran_id, status, paid_at, late_after_hold, unused_reason, session_key)
+        SELECT ?, 500, 'BDT', 'sslcommerz', 'TRN-GONE-' || g, 'paid', now(), true, 'too_late', 'G' || g FROM generate_series(1, 5000) g", [$checkoutId]);
+    DB::rollBack();
+    $pages = static fn (): int => (int) DB::scalar("SELECT pg_relation_size('payments_not_compared_index') / 8192");
+    expect($pages())->toBeGreaterThan(20);
+
+    IndexPlan::clean('payments');
+
+    expect($pages())->toBeLessThan(5);
 });

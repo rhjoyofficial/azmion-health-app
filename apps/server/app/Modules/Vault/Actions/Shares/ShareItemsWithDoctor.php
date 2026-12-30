@@ -24,8 +24,11 @@ final class ShareItemsWithDoctor
         private readonly VaultNotices $notices,
     ) {}
 
-    /** @param  list<string>  $itemIds */
-    public function handle(User $actor, string $personId, array $itemIds, string $doctorId, ShareEnd $end): SharedPapers
+    /**
+     * @param  list<string>  $itemIds
+     * @param  bool  $tellDoctor  false: the caller tells the doctor more than "papers were shared"
+     */
+    public function handle(User $actor, string $personId, array $itemIds, string $doctorId, ShareEnd $end, bool $tellDoctor = true): SharedPapers
     {
         $this->guard->authorize($actor, $personId);
         $this->guard->notInCooloff($actor);
@@ -36,7 +39,7 @@ final class ShareItemsWithDoctor
         }
         sort($ids); // the lock order
 
-        return DB::transaction(function () use ($actor, $personId, $ids, $doctorId, $end): SharedPapers {
+        return DB::transaction(function () use ($actor, $personId, $ids, $doctorId, $end, $tellDoctor): SharedPapers {
             $this->guard->hold($actor, $personId);
             $doctor = $this->guard->doctor($actor, $doctorId, 'doctor_id');
             foreach ($ids as $itemId) {
@@ -54,7 +57,9 @@ final class ShareItemsWithDoctor
                 }
             }
             if ($given) {
-                $this->notices->shareReceived($doctor->id, $personId);
+                if ($tellDoctor) {
+                    $this->notices->shareReceived($doctor->id, $personId);
+                }
                 $this->notices->shareStarted($personId);
             }
 
