@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\CallPagesContract;
 use Tests\Support\CallScene;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
@@ -164,6 +165,18 @@ it('lets a guest write and read in their one call, and tells them no id of the p
     expect(array_column($seen->json('messages'), 'name'))->toBe(['Rahima Begum', 'Uncle Kamal'])
         ->and((string) $seen->getContent())->not->toContain($this->scene->person->id)->not->toContain($this->scene->bookingId)->not->toContain($this->scene->patient->id);
 });
+
+it('shows the lines to no doctor and no guest once the account of the patient is switched off or gone', function (string $how): void {
+    $guest = chat16_guest($this->scene);
+    $theirs = "/app/calls/{$this->scene->consultId}/call/messages";
+    chat16($this->scene->patient, $this->side, CHAT16_LINE)->assertCreated();
+    expect(chat16($this->scene->doctorLogin, $this->desk)->json('messages'))->toHaveCount(1)->and(chat16($guest, $theirs)->json('messages'))->toHaveCount(1);
+    $how === 'off' ? DeletionFixtures::off($this->scene->person) : DB::table('persons')->where('id', $this->scene->person->id)->update(['deleted_at' => now()]);
+
+    expect(chat16($this->scene->doctorLogin, $this->desk)->assertOk()->json())->toBe(['messages' => [], 'isOpen' => false, 'hasMore' => false, 'takenOver' => null])
+        ->and(chat16($guest, $theirs)->assertOk()->json('messages'))->toBe([])
+        ->and(chat16($this->scene->doctorLogin, $this->desk, 'Hello?')->assertStatus(409)->json('code'))->toBe('chat_closed');
+})->with(['switched off' => 'off', 'removed' => 'removed']);
 
 it('shows a guest only what was written since their own yes, also when they ask for what came after an older line', function (): void {
     $old = chat16($this->scene->patient, $this->side, CHAT16_LINE)->assertCreated()->json('id');

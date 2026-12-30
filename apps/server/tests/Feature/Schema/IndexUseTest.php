@@ -59,6 +59,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'WP-16: the numbers of the line of a consult' => [
         'SELECT * FROM call_quality_stats WHERE consult_id = ? ORDER BY minute, id', [INDEX_USE_ID], 'consult_id_minute_idx',
     ],
+    'WP-16: the calls of "a doctor now" of a day, for the office' => [
+        "SELECT b.* FROM queue_entries q JOIN bookings b ON b.id = q.booking_id WHERE coalesce(q.assigned_at, q.entered_at) >= '2027-01-14 18:00+00' AND coalesce(q.assigned_at, q.entered_at) < '2027-01-15 18:00+00' LIMIT 21",
+        [], 'queue_entries_moment_index',
+    ],
     'WP-16: the calls of a day, for the office' => [
         "SELECT * FROM bookings WHERE scheduled_start IS NOT NULL AND status NOT IN ('pending_payment', 'expired') AND scheduled_start >= '2027-01-14 18:00+00' AND scheduled_start < '2027-01-15 18:00+00' ORDER BY scheduled_start, id LIMIT 21",
         [], ['bookings_office_index', 'bookings_doctor_queue_index'],

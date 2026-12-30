@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\BookingFixtures;
 use Tests\Support\CallPagesContract;
 use Tests\Support\CallScene;
 use Tests\Support\DutyFixtures;
@@ -84,15 +85,17 @@ it('opens the lines with the yes of the doctor, and closes them for a doctor who
     expect(array_column(beside16_line($next, "{$this->desk}/messages")->assertOk()->json('messages'), 'body'))->toBe(['I have a fever', 'Since when?']);
 });
 
-it('tells the side of the patient that another doctor has taken over, since when, and that alone', function (): void {
+it('tells everybody in the call but the doctor that another one has taken over, and since when', function (): void {
     $over = fn (User $user, string $url): mixed => beside16_line($user, $url)->assertOk()->json('takenOver');
     $guest = PeopleFixtures::patient('Uncle Kamal')[0];
     CallInvite::factory()->create(['consult_id' => $this->scene->consultId, 'invited_user_id' => $guest->id, 'accepted_at' => $this->scene->clock->now(), 'terms_version' => 1, 'invited_by' => $this->scene->patient->id]);
-    expect($over($this->scene->patient, "{$this->side}/messages"))->toBeNull();
+    $listener = BookingFixtures::caregiver($this->scene->person, ['consults']);
+    $theirs = "/app/calls/{$this->scene->consultId}/call/messages";
+    expect($over($this->scene->patient, "{$this->side}/messages"))->toBeNull()->and($over($guest, $theirs))->toBeNull();
 
     // Back in the line there is nobody who could see it.
     beside16_back($this->scene);
-    expect($over($this->scene->patient, "{$this->side}/messages"))->toBeNull();
+    expect($over($this->scene->patient, "{$this->side}/messages"))->toBeNull()->and($over($guest, $theirs))->toBeNull();
 
     $next = beside16_next($this->scene, isBack: true);
     $at = $this->scene->consultRow()->doctor_changed_at?->toIso8601ZuluString();
@@ -100,7 +103,17 @@ it('tells the side of the patient that another doctor has taken over, since when
     expect($at)->not->toBeNull()->and($seen->json('takenOver'))->toBe(['name' => 'Dr. Karim Uddin', 'at' => $at])
         ->and(CallPagesContract::mismatches('CallMessages', $seen->json()))->toBe([])
         ->and($over($next, "{$this->desk}/messages"))->toBeNull()
-        ->and($over($guest, "/app/calls/{$this->scene->consultId}/messages"))->toBeNull();
+        ->and($over($guest, $theirs))->toBe($seen->json('takenOver'))
+        ->and($over($listener, "{$this->side}/messages"))->toBe($seen->json('takenOver'));
+});
+
+it('tells a guest nothing of a change of doctors from before their own yes', function (): void {
+    beside16_next($this->scene);
+    $this->scene->clock->advance('1 minute');
+    $guest = PeopleFixtures::patient('Uncle Kamal')[0];
+    CallInvite::factory()->create(['consult_id' => $this->scene->consultId, 'invited_user_id' => $guest->id, 'accepted_at' => $this->scene->clock->now(), 'terms_version' => 1, 'invited_by' => $this->scene->patient->id]);
+
+    expect(beside16_line($guest, "/app/calls/{$this->scene->consultId}/call/messages")->assertOk()->json('takenOver'))->toBeNull();
 });
 
 it('says nothing of the next doctor of a passed booking before the patient has said yes to them', function (): void {
@@ -131,11 +144,30 @@ it('shows the office the call on its day, and which doctor the patient left', fu
     OfficeFixtures::signIn($office);
     $props = fn (string $url): array => json_decode((string) json_encode(OfficeFixtures::visit($url)->assertOk()->viewData('page')), true)['props'];
     $row = $props('/admin/consults')['consults']['data'][0];
-    $people = $props("/admin/consults/{$this->scene->consultId}/call")['rooms'][0]['people'];
+    $page = $props("/admin/consults/{$this->scene->consultId}/call");
+    $people = $page['rooms'][0]['people'];
+    $came = QueueFixtures::entry($this->scene->bookingRow())->assigned_at?->toIso8601ZuluString();
 
     expect([$row['number'], $row['doctorName']])->toBe([$this->scene->bookingRow()->number, 'Dr. Karim Uddin'])
+        ->and($came)->not->toBeNull()->and([$row['startsAt'], $page['startsAt']])->toBe([$came, $came])
+        ->and($props('/admin/consults?filter[day]=2027-01-20')['consults']['data'])->toBe([])
         ->and($people)->toHaveCount(1)
         ->and([$people[0]['role'], $people[0]['isReplaced'], $people[0]['leftAt'] !== null])->toBe(['doctor', true, true]);
+});
+
+it('keeps the call on its day while the patient is back in the line, without a beginning, and pages over both kinds', function (): void {
+    $booked = CallScene::booked();
+    beside16_back($this->scene);
+    OfficeFixtures::signIn(OfficeFixtures::office());
+    $list = fn (string $url): array => json_decode((string) json_encode(OfficeFixtures::visit($url)->assertOk()->viewData('page')), true)['props']['consults'];
+    $all = $list('/admin/consults')['data'];
+    $first = $list('/admin/consults?limit=1');
+    $second = $list('/admin/consults?limit=1&cursor='.$first['meta']['next_cursor']);
+
+    expect(array_column($all, 'number'))->toEqualCanonicalizing([$this->scene->bookingRow()->number, $booked->bookingRow()->number])
+        ->and(array_column($all, 'startsAt', 'number')[$this->scene->bookingRow()->number])->toBeNull()
+        ->and(array_column([...$first['data'], ...$second['data']], 'number'))->toBe(array_column($all, 'number'))
+        ->and($second['meta']['has_more'])->toBeFalse();
 });
 
 it('leaves the minutes of a doctor the patient left out of the sum of the call', function (): void {

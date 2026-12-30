@@ -24,6 +24,8 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CallPagesContract;
 use Tests\Support\CallScene;
 use Tests\Support\ContentFixtures;
+use Tests\Support\DeletionFixtures;
+use Tests\Support\ErasureFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
@@ -335,6 +337,34 @@ it('holds no file of the record by itself: when the record lets it go, the bytes
 
     expect(StoredFile::query()->findOrFail($item->file_id)->isDeleted())->toBeTrue()
         ->and(array_map(fn (array $one): array => [$one['title'], $one['url']], paper16_list($this->scene->patient, $this->side)->json('papers')))->toBe([[paper16_gone(), null]]);
+});
+
+it('keeps the file of a paper with its consult at a deletion of the person, and opens it to nobody any more', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    paper16_send($this->scene->patient, $this->side)->assertCreated();
+    $item = VaultItem::query()->sole();
+    $this->scene->talking(15);
+    $now = $this->scene->clock->now();
+    DB::table('call_sessions')->where('consult_id', $this->scene->consultId)->update(['ended_at' => $now, 'closed_at' => $now, 'end_reason' => 'normal']);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'ended', 'ended_at' => $now, 'service_outcome' => 'enough']);
+    DB::table('bookings')->where('id', $this->scene->bookingId)->update(['status' => 'in_call']);
+    DB::table('bookings')->where('id', $this->scene->bookingId)->update(['status' => 'completed']);
+    ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person));
+    app()->call([new PurgeDeletedVaultFilesJob, 'handle']);
+
+    // plan-WP-18 decision 52: what is tied to a consult is part of the health record and waits for its years. The test above lets it go.
+    expect(StoredFile::query()->findOrFail($item->file_id)->isDeleted())->toBeFalse()
+        ->and(paper16_list($this->scene->doctorLogin, $this->desk)->assertOk()->json('papers'))->toBe([]);
+});
+
+it('stops a picture that is open at the doctor once the account of the patient is switched off', function (): void {
+    paper16_send($this->scene->patient, $this->side)->assertCreated();
+    $link = paper16_list($this->scene->doctorLogin, $this->desk)->json('papers.0.url');
+    $this->get($link)->assertOk();
+    DeletionFixtures::off($this->scene->person);
+
+    $this->get($link)->assertNotFound();
+    expect(paper16_list($this->scene->doctorLogin, $this->desk)->assertOk()->json('papers'))->toBe([]);
 });
 
 it('writes no more papers than the limit of uploads', function (): void {
