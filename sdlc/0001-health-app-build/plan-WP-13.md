@@ -897,6 +897,21 @@ Before real money (not before the build):
 
 **Also folded in, 26 Dec 2026, from the reading for "scaleable and changeable":** the queue `payments` (12), the night in batches (42, `night_runs`), the letters of a number (34, 013010), the company in the key of the bank's number (013005), smallest sum and account asked from the company (2, 7), the switch `payments.enabled` (2, 47), the time on each ledger line (013000). No answer of Joy changed. **These parts came after the trial on the database and were not tried:** `night_runs`, `journal_lines.occurred_at` with its trigger and its way back, the new CHECK on the number, the key with the company in it.
 
+### Departures of WP-13b (29 Dec 2026; the two of the database are accepted by the lead)
+
+- **A table for wallets by hand.** `wallet_adjustments` keeps each goodwill or correction of decision 30 with its reason, who wrote it and who agreed. A line of the ledger can hold no sentence that must be erasable one day (decision 48).
+- **One sum for the second person.** Refunds by hand, goodwill into a wallet and waived dues of one payer count together over 24 hours (decisions 26, 30 and 33), read under the lock of the payer's row. Apart, three gifts just below the limit would pass three times.
+- **`payout_holds` has the same door for samples as `wallet_payouts`:** a hold may go only while the samples are reset, and only with a sample doctor. Without it a hold on a sample doctor stops the reset.
+- **A due that is paid alone is a basket for the due, not for the pass.** `checkouts.purpose_id` of a `fee_difference` basket is the id of the due then; for a pass that is paid now it is the id of the intervention. A due that is waived, netted or paid elsewhere is so found by its own id.
+- **`PassMoney` has two ways for "yes" and one for the rest.** `pay()` asks the bank and therefore runs outside of the transaction of WP-19; the booking moves in `PassDeals::accept()` when the money is there. `settle()` (wallet first, then a due) and `credit()` run inside of it. `credit()` is called for a cheaper doctor and also for one of the same price, because the share must go to the new doctor either way.
+- **The credit of a pass may be several refund rows,** one for each basket that paid. The intervention names the first, all of them carry its id as their cause. When it only makes an open due smaller, there is no row and no settlement.
+- **A consult that cost nothing can be handed on.** It has no row in `doctor_earnings`, so the pass gives the new doctor the first one. A consult with a price of which no doctor has a share (the queue "a doctor now", paid by the hour) cannot be handed on: `settle()` and `credit()` answer 409 `by_the_hour`, no money is taken for it, and `offer()` says so in `why_not`, so that WP-19 can hide the choice.
+- **While a payment for the difference is being looked at (decision 15), `offer()` says until when in `checked_until`.** `pay()` answers 409 `being_checked` until it is null again, so the page of WP-19 asks for no money meanwhile.
+- **An open due is paid at `GET` and `POST /app/dues/{due}/pay`, without the person in the address.** Whoever owes a due may always pay it, also when they no longer have access to the person. The server asks whether this login owes the due or may pay for the person; for everybody else the answer is the same 404 as for a number that does not exist.
+- **Asking wallet money out uses the right `payments.refunds.request`.** There is no right of its own for the wallet; the page of the wallet is read with `payments.payments.read_own`.
+- **`POST /app/wallet/payouts/{payout}/stop`** lets the owner stop a request while nobody has paid it. One round of wallet money out runs at a time for each login; a second request answers 409.
+- **The clock asks the bank about wallet money on its way in `DueRefundsJob`,** next to the refunds: the same bank call, the same retries.
+
 ## When we grow
 
 The numbers are estimates, not measurements, until the builders have measured (Q1 to Q16, `SettleLoadTest`). "A day" means paid bookings a day; we start at about 100.

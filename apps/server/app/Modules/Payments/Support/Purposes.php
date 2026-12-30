@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Support;
 
 use App\Modules\Payments\Contracts\CheckoutPurpose;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\PatientDue;
 use Illuminate\Contracts\Foundation\Application;
 use InvalidArgumentException;
 
@@ -22,5 +24,23 @@ final class Purposes
         }
 
         throw new InvalidArgumentException("nothing is sold under the purpose {$type}");
+    }
+
+    /** The booking that a basket has to do with; null: none. */
+    public function bookingOf(Checkout $basket): ?string
+    {
+        $purpose = $this->of($basket->purpose_type);
+
+        return $purpose instanceof FeeDifferencePurpose ? $purpose->bookingId($basket->purpose_id) : ($basket->purpose_type === 'booking' ? $basket->purpose_id : null);
+    }
+
+    /** Where this can be paid (again). Null: the difference of a pass is paid where the pass is offered. */
+    public function payAddress(Checkout $basket): ?string
+    {
+        return match (true) {
+            $basket->purpose_type === 'booking' => PayAddress::pay($basket->person_id, $basket->purpose_id),
+            PatientDue::query()->whereKey($basket->purpose_id)->exists() => PayAddress::due($basket->purpose_id),
+            default => null,
+        };
     }
 }

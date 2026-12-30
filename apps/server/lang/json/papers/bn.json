@@ -31,5 +31,7 @@
     "papers.page.open_label": "{number} এর ফাইল খুলুন",
     "papers.page.making": "ফাইল তৈরি হচ্ছে, কয়েক মিনিট লাগতে পারে",
     "papers.page.empty": "এখনো কোনো রসিদ নেই",
-    "papers.page.empty_text": "কেউ টাকা দিলে তার রসিদ এখানে আসবে।"
+    "papers.page.empty_text": "কেউ টাকা দিলে তার রসিদ এখানে আসবে।",
+    "papers.line.fee_difference": "ফি-এর পার্থক্য",
+    "papers.purpose.fee_difference": "স্বাস্থ্য পরামর্শের ফি-এর পার্থক্য"
 }

@@ -7,8 +7,10 @@ use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingMoney;
 use App\Modules\Foundation\Support\PermissionSet;
+use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Refunds\DecideRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Models\Refund;
@@ -86,6 +88,31 @@ it('pays a small gift at once, and counts it for the day', function (): void {
     expect(($this->settle)($first))->toBeTrue()->and(($this->settle)($second))->toBeFalse()
         ->and(array_column(Pay::refunds(), 1))->toBe(['approved', 'requested'])
         ->and(app(TwoPeople::class)->needsSecond($this->user->id, 101))->toBeTrue();
+});
+
+it('counts together with what finance gives the same payer by hand on that day, whichever comes first', function (): void {
+    $goodwill = function (int $taka): bool {
+        app()->forgetScopedInstances();
+
+        return app(AdjustWallet::class)->handle($this->ben, $this->user->id, 'up', $taka, 'The call broke down twice.');
+    };
+    [$first, $second] = [($this->missed)(1000), ($this->missed)(700, '2027-01-17 09:30')];
+    N::overrule($this->ann, $first, 'patient', 10000);
+    N::overrule($this->ann, $second, 'patient', 10000);
+
+    // 1,000 for the no-show and 500 into the wallet: 1,500 of the 2,000 of one person.
+    expect(($this->settle)($first))->toBeTrue()->and($goodwill(500))->toBeTrue()->and($goodwill(501))->toBeFalse();
+    app()->forgetScopedInstances();
+    // The next no-show would make it 2,200.
+    expect(($this->settle)($second))->toBeFalse()->and(Pay::refunds())->toBe([['patient_no_show', 'approved', 1000, 0, 1000], ['patient_no_show', 'requested', 700, 0, 0]]);
+});
+
+it('counts an open amount that was let go too', function (): void {
+    $booking = ($this->missed)(1500);
+    $due = Pay::due(Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-19 09:00')), 501);
+    expect(app(WaiveDue::class)->handle($this->ben, $due->id, 'The call broke down twice.'))->toBeTrue();
+    N::overrule($this->ann, $booking, 'patient', 10000);
+    expect(($this->settle)($booking))->toBeFalse()->and(array_column(Pay::refunds(), 1))->toBe(['requested']);
 });
 
 describe('a gift above the sum of one person', function (): void {

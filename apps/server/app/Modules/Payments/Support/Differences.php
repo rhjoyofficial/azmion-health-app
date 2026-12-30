@@ -33,7 +33,7 @@ final class Differences
         DB::insert(<<<SQL
             INSERT INTO money_differences (kind, {$columns}, expected_paisa, found_paisa, found_at, last_seen_at, created_at, updated_at)
             VALUES (?, {$marks}, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (kind, payment_id, refund_id, settlement_row_id, ledger_account_id, invoice_id) WHERE status = 'open'
+            ON CONFLICT (kind, payment_id, refund_id, settlement_row_id, ledger_account_id, invoice_id, wallet_payout_id) WHERE status = 'open'
             DO UPDATE SET expected_paisa = excluded.expected_paisa, found_paisa = excluded.found_paisa,
                 last_seen_at = greatest(money_differences.last_seen_at, excluded.last_seen_at), updated_at = excluded.updated_at
             SQL, [$kind->value, ...array_values($about), $expectedPaisa, $foundPaisa, $now, $now, $now, $now]);

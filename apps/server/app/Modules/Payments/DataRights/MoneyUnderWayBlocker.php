@@ -10,13 +10,14 @@ use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\FeeDifferencePurpose;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Nobody is deleted while money of theirs is on its way (plan-WP-13 decision 48): the bank still has a question open, a payment is held, money
  * came for nothing and has no refund that lives, the last try of a refund has not arrived, a cancelled booking owes money that has no refund
- * yet, or a second person has to answer about their money. Each of them ends: by itself, or by a decision of the office.
+ * yet, wallet money of theirs is on its way out, or a second person has to answer about their money. Each of them ends: by itself, or by a decision of the office.
  *
  * It counts more than the list of the night (SumLists::owedBack) on purpose. A refund that failed and has no next try must not happen; there
  * the night has to find a difference with the books, and it would not if it counted the row too.
@@ -36,6 +37,7 @@ final class MoneyUnderWayBlocker implements ErasureBlocker
                 ->whereNotExists(static fn (Builder $refund) => $refund->from('refunds')->whereColumn('refunds.payment_id', 'payments.id')->whereIn('refunds.status', RefundStatus::LIVE))->exists()
             || Refund::lastTries()->whereIn('checkout_id', $baskets())->where('status', '!=', RefundStatus::Succeeded->value)->exists()
             || DB::table('money_approvals')->whereIn('beneficiary_user_id', $login())->where('status', 'pending')->exists()
+            || DB::table('wallet_payouts')->whereIn('user_id', $login())->whereNull('ended_at')->exists()
             || $this->bookings->isAnyWaiting($this->paidBookings($baskets()));
 
         return $isUnderWay ? self::WORD : null;
@@ -45,6 +47,8 @@ final class MoneyUnderWayBlocker implements ErasureBlocker
     private function paidBookings(Builder $baskets): array
     {
         $ids = DB::table('checkouts')->whereIn('id', $baskets)->where('purpose_type', 'booking')->whereIn('status', CheckoutStatus::BOUGHT)->pluck('purpose_id')
+            ->merge(DB::table('checkouts')->join('booking_interventions', 'booking_interventions.id', '=', 'checkouts.purpose_id')->whereIn('checkouts.id', $baskets)
+                ->where('checkouts.purpose_type', FeeDifferencePurpose::TYPE)->whereIn('checkouts.status', CheckoutStatus::BOUGHT)->pluck('booking_interventions.booking_id'))
             ->merge(DB::table('patient_dues')->whereIn('paid_checkout_id', $baskets)->where('status', 'paid')->pluck('booking_id'));
 
         return array_values($ids->filter()->map(strval(...))->unique()->all());

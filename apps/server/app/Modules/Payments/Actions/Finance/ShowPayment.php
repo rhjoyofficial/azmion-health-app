@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\HoldReason;
 use App\Modules\Payments\Enums\PaymentStatus;
@@ -24,6 +25,7 @@ use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaperLinks;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\TwoPeople;
+use App\Modules\Payments\Support\WalletBalance;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -39,6 +41,7 @@ final readonly class ShowPayment
         private SettingsService $settings,
         private PatientDisplayNames $names,
         private PaperLinks $papers,
+        private WalletBalance $wallet,
     ) {}
 
     /**
@@ -66,6 +69,8 @@ final readonly class ShowPayment
             'request' => $this->rows->openRequest($viewer, $request),
             'held' => $payment->status === PaymentStatus::OnHold->value ? $this->held($viewer, $payment, $isOwn) : null,
             'handRefund' => $mayGive && ! $isOwn ? $this->handRefund($basket) : null,
+            'wallet' => ['freeTaka' => $this->wallet->free($basket->payer_user_id), 'aloneUpToTaka' => $this->people->threshold(),
+                'adjustUrl' => ! $isOwn && Gate::forUser($viewer)->allows(MoneyRights::OF_KIND[AdjustWallet::KIND]) ? MoneyAddress::adjustWallet($basket->payer_user_id) : null],
             'listUrl' => MoneyAddress::PAYMENTS,
         ];
     }
@@ -98,6 +103,7 @@ final readonly class ShowPayment
      */
     private function handRefund(Checkout $basket): ?array
     {
+        // A difference that was paid belongs to the price of the booking, and goes back from the page of its first payment.
         if ($basket->purpose_type !== 'booking' || ! in_array($basket->status, CheckoutStatus::BOUGHT, true)) {
             return null;
         }
