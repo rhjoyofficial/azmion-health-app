@@ -140,7 +140,7 @@ Your two answers stand near the end under "Questions for Joy". Under them stands
 
 **`012040_extend_no_show_records.php` (12b):** `overridden_at`, `overridden_by` FK users, `override_reason` (10 to 500 characters), set together or not at all. Index (`party`, `detected_at`).
 
-**With 12c, dated when it is built:** `extend_referrals`: `expires_at NOT NULL`, `decided_at NULL`; index (`expires_at`) `WHERE status IN ('proposed','patient_consented')`; partial UNIQUE (`from_consult_id`, `kind`) `WHERE status IN ('proposed','patient_consented')`, so a double click makes one referral.
+**With 12c, dated when it is built:** `extend_referrals`: `expires_at NOT NULL`, `decided_at NULL`; index (`expires_at`) `WHERE status IN ('proposed','patient_consented')`; partial UNIQUE (`from_consult_id`, `kind`) `WHERE status IN ('proposed','patient_consented')`, so a double click makes one referral. Built as `2026_12_30_012050`, with a CHECK that no agreed or booked referral stands without its consent, and with a small partial index on `users` for the daily look at staff logins without a phone number (main, 30 Dec).
 
 **Rows that exist already.** No code writes these tables today, and no file of `database/sample` or `database/seeders` names `bookings`, `queue_entries` or `referrals`. A developer's own database may still hold rows.
 
@@ -377,6 +377,15 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - No answer in 30 days (NEW `referral.valid_days`): `expired` (`ExpireReferralsJob`).
     - 12c brings with it, so nothing is lost: the notice "a referral waits for your answer", that job, the setting, the rows of `referrals` in the person-data map and in "my data" (the map has none today, so no test would ask), and the papers the patient shares with the second doctor (FL-42 step 2, FR-VLT-04, through WP-18's `ShareItemsWithDoctor`).
 
+    - **Built 30 Dec, and changed while building:**
+        - Seen and answered by the person and a manager of the family only. A caregiver, also with every scope of a consult, does not see that there is one: it says why another doctor should look. They can book that doctor as a normal consult.
+        - Asked by whoever serves the consult now (`Calls\Contracts\ServesConsult`, answered by the class behind `ConsultAccessResolver`: after a pass only the new doctor), once the call is over. Refused: to themselves, to a doctor nobody can book, to a doctor on the patient's own side (one neutral sentence), and by a doctor who stands on that side themselves. A speciality is checked again at the booking: `BookConsult` refuses the own side, and `BookReferral` refuses the doctor who asked.
+        - The server knows the referral, the browser never names a kind: the page of the times posts to `/referrals/{referral}/bookings` when an agreed one leads to this doctor. The price is that of a normal consult.
+        - The second doctor reads the reason on the page of the booking, only when it is confirmed, only when the yes was for them, and only while they serve it.
+        - A no may follow a yes as long as nothing is booked; then the consent is withdrawn. A booking that ended without a consult counts as none, so the patient may book again within the days.
+        - **Not built, on purpose:** sharing single papers with the second doctor through `ShareItemsWithDoctor`. A confirmed booking already opens the record to its doctor (`access.consult_window_days`), so a share would add nothing and would outlive the consult.
+        - **Left to others:** the form DC-28 and DA-31 (WP-19); the tab "referrals" of the queue (DA-11); reading a referral and booking it in the app, for which spec/05 has no address.
+
 ### Shared pieces
 
 44. **Live news.** The first two private channels: `private-bookings.{id}` (state, place in line, doctor found) and `private-doctors.{id}` (offer, offer withdrawn). Who may listen is asked of `BookingAccess` and of the doctor row. An event says only "something changed" with the id of the booking; for the doctor "an offer" or "offer gone" with the id of the entry. The page then asks the server, which asks for the access again. A channel asks for the access only once, when the page subscribes; so a caregiver whose access ended hears at most that something changed, and the question after it is answered with 404. Every page also asks the server every 10 seconds, so a lost connection costs seconds and not the consult. `tests/Feature/Foundation/BroadcastChannelsTest.php` has three tests that forbid any channel, any broadcast and any listener (l.13 to 45); the lead changes all three in step 1 of 12b to "these two and no other".
@@ -482,7 +491,7 @@ No write of this package ever takes a slot and a seat together: a scheduled book
 | R17 | a late payment against the accept of "delete my account", and against "remove this child" | the consult stops the deletion, or `too_late` with everything owed back |
 | R18 | two bookings of one person moved to overlapping times | one move, one 409 `time_clash` |
 
-(12c brings its own: two clicks on "yes" of a referral; yes against expiry. One consent row, one end.)
+(12c brings its own, `Wp12ReferralRaceTest`: two clicks on "yes" of a referral, one consent row; yes against the end of its days, one end; two clicks of the doctor, one referral.)
 
 ## Routes: who may call each one (deny by default)
 
@@ -766,7 +775,7 @@ Two. Each has an answer we use if you say "default". Everything else was already
 Before real patients (not before the build):
 
 - [ ] Medical lead: the eleven points
-- [ ] A lawyer has read `consult_consent` (and `referral_share` before 12c)
+- [ ] A lawyer has read `consult_consent` and `referral_share`. For `referral_share` this box stood before 12c; moved to "before real patients" on 30 Dec 2026, decided by main: the text says in itself that it is a draft, and nobody real sees it before that
 - [ ] WP-13, WP-15 (reminders, SMS) and WP-16 are live
 - [ ] Two real duty doctors have worked one practice shift with the queue
 

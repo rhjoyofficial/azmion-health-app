@@ -291,6 +291,7 @@ All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` 
 | FinalizeRecordingJob | `egress_ended` webhook | marks track ready, stores file ref, size, duration; sets `patient_replay_until`, `retention_until` | 5 / [30,60,300,900,1800] |
 | ComposeReplayJob | first patient replay or approved recording request | builds a viewable HLS composite from the tracks into the `replay-cache` bucket (expires with the replay window) | 3 / [60,300,900] (media queue) |
 | NoShowCheckJob | slot start + grace (setting) | marks patient or doctor no-show, applies fee/refund rule (FR-BKG-12) | 3 / [30,60,300], unique per booking |
+| ExpireReferralsJob | every hour | ends referrals nobody answered or booked in `referral.valid_days` (FR-BKG-09) | 1 (the next hour looks again; maintenance queue) |
 | RenderPrescriptionPdfJob | prescription version signed | renders A4 PDF (Bangla fonts embedded, only filled sections, FR-RX-14), stores file, adds vault item | 5 / [10,30,60,300,600] |
 | ValidatePaymentJob | SSLCommerz IPN received / return URL | calls the validation API, posts the balanced entry, confirms the purpose. If the slot hold expired first: re-take the slot when still open (column `payments.late_after_hold` = true; a column, not a setting), else queue a full refund with reason `hold_expired_paid` and notify with a one-tap rebook (RT-09) | 6 / [5,15,60,300,900,3600] |
 | PaymentTimeoutJob | 30 min after initiation | queries transaction status; expires stale | 3 / [60,300,900] |
