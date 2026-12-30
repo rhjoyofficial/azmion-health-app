@@ -19,7 +19,7 @@
     "reviews_desk.column.given": "Given",
     "reviews_desk.column.decided": "Decision",
     "reviews_desk.column.actions": "Actions",
-    "reviews_desk.stars": "{n} stars",
+    "reviews_desk.stars": "{n} out of 5",
     "reviews_desk.no_words": "No words",
     "reviews_desk.no_doctor": "The doctor has left",
     "reviews_desk.late": "Over seven days",
