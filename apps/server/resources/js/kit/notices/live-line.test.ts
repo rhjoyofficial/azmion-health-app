@@ -1,4 +1,5 @@
-// Echo and Pusher weigh as much as a page. The notice centre loads them after it stands, and no other page of the app holds them.
+// Echo and Pusher weigh as much as a page. The notice centre and the page of support load them after they stand, and no other
+// page of the app holds them.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vite-plus/test';
@@ -12,12 +13,18 @@ const holding = (pattern: RegExp) =>
         pattern.test(readFileSync(join(root, name), 'utf8')),
     );
 
-it('is loaded by the notice centre alone, and only when that stands', () => {
+it('is loaded by the notice centre and the page of support alone, and only when those stand', () => {
     expect(holding(/from '@\/lib\/echo'/)).toEqual(['kit/notices/live.tsx']);
     expect(holding(/['"](?:@\/kit\/notices|\.)\/live['"]/)).toEqual([
         'kit/notices/notice-centre.tsx',
+        'kit/support/support-page.tsx',
     ]);
-    expect(
-        readFileSync(join(root, 'kit/notices/notice-centre.tsx'), 'utf8'),
-    ).toMatch(/lazy\(\(\) => import\('\.\/live'\)\)/);
+    for (const page of [
+        'kit/notices/notice-centre.tsx',
+        'kit/support/support-page.tsx',
+    ]) {
+        expect(readFileSync(join(root, page), 'utf8')).toMatch(
+            /lazy\(\(\) => import\('(?:@\/kit\/notices|\.)\/live'\)\)/,
+        );
+    }
 });
