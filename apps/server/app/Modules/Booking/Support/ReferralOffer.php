@@ -56,7 +56,7 @@ final readonly class ReferralOffer
     /** @return list<string> the kinds that still wait for the patient or for the consult; one of a kind at a time */
     private function open(string $consultId): array
     {
-        $open = Referral::query()->where('from_consult_id', $consultId)->whereRaw(ReferralStatus::OPEN_SQL)->get()->all();
+        $open = array_values(Referral::query()->where('from_consult_id', $consultId)->whereRaw(ReferralStatus::OPEN_SQL)->get()->all());
         $states = $this->states->ofMany($open);
 
         return array_values(array_map(fn (Referral $one): string => $one->kind,
