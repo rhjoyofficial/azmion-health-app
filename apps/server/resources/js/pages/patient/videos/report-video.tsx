@@ -93,7 +93,7 @@ export function ReportVideo({
             <form
                 id={`form-${id}`}
                 noValidate
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-5 px-4 pb-2"
                 onSubmit={(event) => {
                     event.preventDefault();
                     void send();
