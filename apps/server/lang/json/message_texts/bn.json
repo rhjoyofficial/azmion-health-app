@@ -43,6 +43,7 @@
     "message_texts.name.accounts.phone_return_old_number": "অ্যাকাউন্ট আগের নম্বরে ফিরেছে",
     "message_texts.name.accounts.phone_move_refused": "নম্বর বদল হয়নি",
     "message_texts.name.accounts.phone_move_old_number": "পুরোনো নম্বরে জানানো: নম্বর বদলেছে",
+    "message_texts.name.booking.news": "পরামর্শের খবর",
     "message_texts.name.payment.news": "পেমেন্টের খবর",
     "message_texts.name.support.news": "সাপোর্টের বার্তা",
     "message_texts.name.staff.phone_changed_old": "কর্মীর নম্বর বদল: পুরোনো নম্বরে",

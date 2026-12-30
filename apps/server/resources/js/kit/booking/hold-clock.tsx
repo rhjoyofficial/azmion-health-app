@@ -11,13 +11,23 @@ import { useHeldSeconds } from './held-seconds';
 
 const SPOKEN_MINUTES = [1, 2, 5];
 
+export type ClockWords = {
+    left: string;
+    short: string;
+    over: string;
+    spoken: (minutes: number) => string;
+};
+
 export function HoldClock({
     payBy,
     serverNow,
+    words,
     onOver,
 }: {
     payBy: string;
     serverNow: string;
+    /** What the clock says when it is not the time to pay that runs out. */
+    words?: ClockWords;
     /** Once, when the time is over. */
     onOver?: () => void;
 }) {
@@ -34,6 +44,12 @@ export function HoldClock({
 
     const spoken = SPOKEN_MINUTES.find((minutes) => left <= minutes * 60);
     const isShort = left <= 120;
+    const say: ClockWords = words ?? {
+        left: t('booking_steps.clock.left'),
+        short: t('booking_steps.clock.short'),
+        over: t('booking_steps.clock.over'),
+        spoken: (minutes) => t('booking_steps.clock.spoken', { minutes }),
+    };
 
     return (
         <div
@@ -49,9 +65,7 @@ export function HoldClock({
                 className={isShort ? 'text-text-warning' : 'text-text-info'}
             />
             {isOver ? (
-                <p className="text-body-strong text-text-warning">
-                    {t('booking_steps.clock.over')}
-                </p>
+                <p className="text-body-strong text-text-warning">{say.over}</p>
             ) : (
                 <p
                     className={cn(
@@ -59,11 +73,7 @@ export function HoldClock({
                         isShort ? 'text-text-warning' : 'text-text-info',
                     )}
                 >
-                    {t(
-                        isShort
-                            ? 'booking_steps.clock.short'
-                            : 'booking_steps.clock.left',
-                    )}{' '}
+                    {isShort ? say.short : say.left}{' '}
                     <strong
                         role="timer"
                         className="text-body-strong whitespace-nowrap tabular-nums"
@@ -74,10 +84,10 @@ export function HoldClock({
             )}
             <span role="status" className="sr-only">
                 {isOver
-                    ? t('booking_steps.clock.over')
+                    ? say.over
                     : spoken === undefined
                       ? null
-                      : t('booking_steps.clock.spoken', { minutes: spoken })}
+                      : say.spoken(spoken)}
             </span>
         </div>
     );

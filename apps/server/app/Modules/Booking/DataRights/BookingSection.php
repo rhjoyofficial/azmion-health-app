@@ -10,6 +10,7 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use App\Modules\DoctorPortal\Support\Interventions;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,7 +29,7 @@ final class BookingSection implements PersonDataSection
 
     private const string RECORD = 'part of the health record, '.HealthRecordYears::RULE.', plan-WP-12 decision 48';
 
-    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years) {}
+    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years, private readonly Interventions $interventions) {}
 
     public function key(): string
     {
@@ -37,7 +38,7 @@ final class BookingSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records'];
+        return ['bookings', 'booking_status_history', 'booking_moves', 'booking_interventions', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -48,6 +49,8 @@ final class BookingSection implements PersonDataSection
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
         $words = ErasureLog::anonymise($ctx, 'bookings', 'UPDATE bookings SET cancel_reason = NULL WHERE person_id = ? AND cancel_reason IS NOT NULL RETURNING id', [$personId]);
+        $reasons = $this->interventions->forgetReasons($personId);
+        ErasureLog::write($ctx, 'booking_interventions', $reasons, 'anonymised');
         $missed = ErasureLog::anonymise($ctx, 'no_show_records', <<<'SQL'
             UPDATE no_show_records SET override_reason = ? WHERE override_reason <> ? AND booking_id IN (SELECT id FROM bookings WHERE person_id = ?) RETURNING id
             SQL, [self::ERASED, self::ERASED, $personId]);
@@ -60,6 +63,8 @@ final class BookingSection implements PersonDataSection
             ->kept('bookings', DB::table('bookings')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('booking_status_history', $ofBookings('booking_status_history'), self::RECORD)
             ->kept('booking_moves', $ofBookings('booking_moves'), self::RECORD)
+            ->anonymised('booking_interventions', count($reasons), ['reason'])
+            ->kept('booking_interventions', $ofBookings('booking_interventions'), self::RECORD)
             ->kept('danger_sign_checks', DB::table('danger_sign_checks')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('queue_entries', $ofBookings('queue_entries'), self::RECORD)
             ->anonymised('no_show_records', $missed, ['override_reason'])

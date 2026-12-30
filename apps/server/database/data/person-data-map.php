@@ -112,6 +112,9 @@ return [
         'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
         'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // Why the doctor could not come is not in the copy: it is the doctor's own, and may be an illness (plan-WP-19 decision 19).
+        'booking_interventions.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
+        'booking_interventions.reason' => ['subject' => 'person', 'export' => 'none: words of the doctor or the office for the office; no page of the patient shows them', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-19', 'implemented' => true],
         'intake_forms.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'voice_notes.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'checkouts.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
@@ -208,7 +211,7 @@ return [
 
     'actor_reference' => [
         'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
-        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
+        'booking_interventions.acted_by_user_id', 'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaint_statements.asked_by',
         // Our own people and what they did. Whom of us a complaint is about stays with the complaint, for its years.
@@ -256,7 +259,7 @@ return [
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked', 'message_logs.to_enc',
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason', 'no_show_records.override_reason',
-        'refund_requests.reason', 'refund_requests.answer',
+        'refund_requests.reason', 'refund_requests.answer', 'booking_interventions.reason',
         'alarm_phones.phone_hash', 'alarm_phones.phone_enc',
         'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note', 'settlement_rows.resolution_note',
         'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',

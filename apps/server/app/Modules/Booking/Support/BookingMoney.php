@@ -125,7 +125,7 @@ final class BookingMoney implements BookingDebts, RefundDoor
     private function ruleBp(Booking $booking, ?NoShowRecord $overruled): ?int
     {
         if ($overruled !== null) {
-            return min($booking->refund_bp ?? 0, NoShowParty::from($overruled->party)->owed(RuleSnapshot::of($booking))->bp);
+            return min($booking->refund_bp ?? 0, NoShowParty::from($overruled->party)->owed(RuleSnapshot::of($booking), isset($overruled->rule_snapshot[NoShowParty::FREE_AFTER_MOVE]))->bp);
         }
         if ($booking->refund_reason !== RefundReason::OfficeCancel->value || $booking->cancelled_at === null) {
             return $booking->refund_bp;

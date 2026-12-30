@@ -9,6 +9,7 @@ import type {
     BookingListViewPage,
     BookingOwnPart,
     BookingShowPage,
+    NewDoctorPage,
 } from '@/types/booking-pages';
 
 export const consult: BookingFacts = {
@@ -69,6 +70,7 @@ export const own: BookingOwnPart = {
         asksRefundTo: true,
         paidBy: { who: 'viewer', name: null },
     },
+    doctorActed: null,
     rules: {
         fullRefundHours: 24,
         lateRefundBp: 5000,
@@ -165,4 +167,80 @@ export const list: BookingListViewPage = {
     } as unknown as BookingListViewPage['bookings'],
     bookUrl: '/app/people/p1/book',
     barName: null,
+};
+
+/** A dearer doctor is offered at the same time: 1200 before, 1500 now, 100 of it in the wallet. */
+export const offered: NewDoctorPage = {
+    barName: null,
+    kind: 'offer',
+    version: 'v7',
+    booking: consult,
+    firstDoctor: consult.doctor,
+    oldStart: consult.startsAt!,
+    newDoctor: {
+        name: 'ফারহানা ইয়াসমিন হক',
+        title: 'ডা.',
+        photoSmallUrl: null,
+        bmdcNumber: 'A-654321',
+    },
+    oldTaka: 1200,
+    newTaka: 1500,
+    offer: {
+        id: 'o1',
+        until: '2027-01-15T06:30:00Z',
+        serverNow: '2027-01-15T06:00:00Z',
+        differenceTaka: 300,
+        walletTaka: 100,
+        leftTaka: 200,
+        dueAllowed: true,
+        checkedUntil: null,
+        acceptUrl: '/app/people/p1/bookings/b1/new-doctor/accept',
+        declineUrl: '/app/people/p1/bookings/b1/new-doctor/decline',
+    },
+    consent: {
+        version: 3,
+        locale: 'bn',
+        title: 'পরামর্শের সম্মতি',
+        body: 'আমি এই ডাক্তারের সাথে পরামর্শে রাজি।\n\nডাক্তার আমার স্বাস্থ্যের তথ্য দেখবেন।',
+        giveUrl: null,
+    },
+    agreeUrl: null,
+    cancel: { ...own.cancel!, shareBp: 10000, shareTaka: 1200 },
+    bookingUrl: '/app/people/p1/bookings/b1',
+};
+
+/** A payment for the difference is still being looked at. */
+export const offerChecked: NewDoctorPage = {
+    ...offered,
+    offer: {
+        ...offered.offer!,
+        checkedUntil: '2027-01-16T06:00:00Z',
+        acceptUrl: null,
+    },
+};
+
+/** Another doctor has it already, for less. */
+export const given: NewDoctorPage = {
+    ...offered,
+    kind: 'new_doctor',
+    newTaka: 1000,
+    booking: { ...consult, feeTaka: 1000 },
+    offer: null,
+    consent: {
+        ...offered.consent!,
+        giveUrl: '/app/people/p1/bookings/b1/consent',
+    },
+};
+
+/** The same doctor, another time. */
+export const movedByDoctor: NewDoctorPage = {
+    ...offered,
+    kind: 'new_time',
+    oldStart: '2027-01-16T03:00:00Z',
+    newDoctor: null,
+    oldTaka: null,
+    newTaka: null,
+    offer: null,
+    consent: null,
+    agreeUrl: '/app/people/p1/bookings/b1/new-time/ok',
 };

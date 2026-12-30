@@ -1,5 +1,6 @@
 // Invented rows for the tests and pictures of the doctor's pages. No real person stands here.
 import type {
+    CannotComePage,
     ConsoleBookingPage,
     ConsoleBookingRow,
     ConsoleBookingsPage,
@@ -16,7 +17,9 @@ export const visit: ConsoleBookingRow = {
     status: 'confirmed',
     hasForm: true,
     hasVoice: true,
+    waitsForYes: false,
     url: '/console/bookings/b-1',
+    cannotComeUrl: '/console/bookings/b-1/pass-doctors',
 };
 
 export const baby: ConsoleBookingRow = {
@@ -31,6 +34,19 @@ export const baby: ConsoleBookingRow = {
     hasForm: false,
     hasVoice: false,
     url: '/console/bookings/b-2',
+    cannotComeUrl: null,
+};
+
+/** From a colleague, and the patient has not agreed to this doctor yet. */
+export const passed: ConsoleBookingRow = {
+    ...visit,
+    patientName: 'মোছাম্মৎ',
+    patientSex: null,
+    hasForm: false,
+    hasVoice: false,
+    waitsForYes: true,
+    url: null,
+    cannotComeUrl: '/console/bookings/b-3/pass-doctors',
 };
 
 export function doctorDay(
@@ -125,3 +141,94 @@ export const onePatient: ConsoleBookingPage = {
     listUrl: '/console/bookings?day=2027-01-17',
     callUrl: '/console/consults/c1/call',
 };
+
+const colleague = (name: string, bmdcNumber: string) => ({
+    name,
+    title: 'ডা.',
+    photoSmallUrl: null,
+    bmdcNumber,
+});
+
+/** "The doctor cannot come" for the doctor of the booking: one costs the same, one less, one more. */
+export const cannotCome: CannotComePage = {
+    booking: {
+        startsAt: visit.startsAt,
+        endsAt: visit.endsAt,
+        mode: 'video',
+        number: null,
+        patientName: visit.patientName,
+    },
+    doctor: null,
+    version: 'W/"v7"',
+    onceKey: '01945f3e-0000-7000-8000-000000000001',
+    actUrl: '/console/bookings/b-1/cannot-come',
+    backUrl: '/console/bookings',
+    closed: null,
+    offer: null,
+    pass: {
+        isOpen: true,
+        doctors: [
+            {
+                slotId: 's-same',
+                doctor: colleague('ফারহানা হক', 'A-11111'),
+                feeTaka: 500,
+                differenceTaka: 0,
+            },
+            {
+                slotId: 's-less',
+                doctor: colleague('কামরুল হাসান', 'A-22222'),
+                feeTaka: 400,
+                differenceTaka: -100,
+            },
+            {
+                slotId: 's-more',
+                doctor: colleague('মোহাম্মদ আনিসুর রহমান খান চৌধুরী', 'A-33333'),
+                feeTaka: 800,
+                differenceTaka: 300,
+            },
+        ],
+        nextUrl: '/console/bookings/b-1/pass-doctors?after=d-3',
+    },
+    times: {
+        day: '2027-01-18',
+        days: [
+            { day: '2027-01-17', free: 0 },
+            { day: '2027-01-18', free: 1 },
+        ],
+        times: [
+            {
+                id: 't-1',
+                startsAt: '2027-01-18T04:00:00Z',
+                endsAt: '2027-01-18T04:15:00Z',
+                modes: ['video'],
+            },
+        ],
+    },
+};
+
+/** A dearer doctor was offered: the page waits for the patient. */
+export const waiting: CannotComePage = {
+    ...cannotCome,
+    offer: {
+        doctor: cannotCome.pass!.doctors[2].doctor,
+        differenceTaka: 300,
+        until: '2027-01-16T08:10:00Z',
+    },
+};
+
+/** Nobody is free then, and the doctor has no other time. */
+export const nobodyFree: CannotComePage = {
+    ...cannotCome,
+    pass: { isOpen: true, doctors: [], nextUrl: null },
+    times: { day: '2027-01-18', days: [], times: [] },
+};
+
+export const closedFor = (
+    closed: NonNullable<CannotComePage['closed']>,
+): CannotComePage => ({
+    ...cannotCome,
+    closed,
+    actUrl: null,
+    pass: null,
+    times: null,
+});

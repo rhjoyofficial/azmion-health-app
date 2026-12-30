@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\DoctorPortal;
 
+use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\Doctors\Models\Doctor;
@@ -46,6 +47,11 @@ final class BookingInterventionFactory extends Factory
             'refund_id' => null,
             'patient_due_id' => null,
             'notification_id' => null,
+            // The doctor's own login, in a tap of its own.
+            'acted_by_user_id' => fn (array $attributes) => Doctor::query()->whereKey($attributes['doctor_id'])->value('user_id') ?? User::factory(),
+            'once_key' => fn (): string => (string) Str::uuid7(),
+            'old_start' => fn (array $attributes) => Booking::query()->whereKey($attributes['booking_id'])->first()->scheduled_start ?? CarbonImmutable::now(),
+            'new_start' => null,
             'support_task_id' => fn (array $attributes) => SupportTask::factory()->create([
                 'booking_id' => $attributes['booking_id'],
                 'person_id' => Booking::query()->whereKey($attributes['booking_id'])->value('person_id'),
@@ -63,6 +69,7 @@ final class BookingInterventionFactory extends Factory
 
         return $this->state(fn (array $attributes) => [
             'action' => 'pass',
+            'new_start' => fn (array $attributes) => $attributes['old_start'],
             'new_doctor_id' => Doctor::factory(),
             'old_fee_taka' => $oldFee,
             'new_fee_taka' => $newFee,
@@ -87,6 +94,7 @@ final class BookingInterventionFactory extends Factory
 
                 return Slot::factory()->at($start)->create(['doctor_id' => $attributes['doctor_id']])->id;
             },
+            'new_start' => fn (array $attributes) => Slot::query()->whereKey($attributes['new_slot_id'])->first()->starts_at ?? CarbonImmutable::now()->addDay(),
         ]);
     }
 }

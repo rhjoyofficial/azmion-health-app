@@ -1003,6 +1003,115 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/pass-offer:
+        get:
+            operationId: showPassOffer
+            summary: 'The open offer of a dearer doctor, when the own doctor cannot come.'
+            description: 'Whoever may book for the person. 404 when nothing is offered, or the time to answer is over: the booking says how it stands. may_accept is false without the scope payments; then the sums are 0. It is false as well while a payment for the difference is being checked (checked_until). wallet_taka is what the wallet pays, left_taka what stays after it. The reason of the doctor is never told.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+            responses:
+                '200':
+                    description: The offer.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PassOffer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /bookings/{booking}/pass-offer/decision:
+        post:
+            operationId: decidePassOffer
+            summary: 'Take the dearer doctor, or not.'
+            description: 'accept with settle: due moves the booking at once and leaves the rest open; accept with settle: pay_now answers with the address of the bank, and the booking moves when the money is there. The wallet is used first. The yes to the consult with the new doctor goes along (consent, version, shown_locale); without it 409 consult_consent_due. decline costs nothing: the person then chooses another time, or cancels with everything back. Problems (409): offer_over, due_not_allowed, consent_text_changed, price_changed and the others of payBooking.'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/BookingId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [decision, offer_id]
+                            properties:
+                                decision:
+                                    { type: string, enum: [accept, decline] }
+                                offer_id: { type: string, format: uuid }
+                                settle: { type: string, enum: [pay_now, due] }
+                                use_wallet: { type: boolean }
+                                total:
+                                    {
+                                        type: integer,
+                                        minimum: 0,
+                                        maximum: 10000000,
+                                    }
+                                instead: { type: boolean }
+                                consent: { type: boolean, const: true }
+                                version: { type: integer, minimum: 1 }
+                                shown_locale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '200':
+                    description: How it stands now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [state, payment]
+                                        properties:
+                                            state:
+                                                type: string
+                                                enum:
+                                                    [
+                                                        accepted,
+                                                        waits_for_payment,
+                                                        declined,
+                                                    ]
+                                            payment:
+                                                type: [object, 'null']
+                                                additionalProperties: false
+                                                required:
+                                                    [
+                                                        checkout_id,
+                                                        payment_id,
+                                                        address,
+                                                    ]
+                                                properties:
+                                                    checkout_id:
+                                                        { type: string }
+                                                    payment_id:
+                                                        type: [string, 'null']
+                                                    address:
+                                                        type: [string, 'null']
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /bookings/{booking}/consent:
         post:
             operationId: giveConsultConsent
@@ -6521,6 +6630,59 @@ components:
                 leave_share_bp:
                     { type: [integer, 'null'], minimum: 0, maximum: 10000 }
                 leave_taka: { type: [integer, 'null'], minimum: 0 }
+        PassOffer:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    doctor,
+                    speciality,
+                    old_fee_taka,
+                    new_fee_taka,
+                    difference_taka,
+                    wallet_taka,
+                    left_taka,
+                    due_allowed,
+                    checked_until,
+                    may_accept,
+                    decision_due_at,
+                    consent,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                doctor:
+                    type: object
+                    additionalProperties: false
+                    required: [name, title, bmdc_number]
+                    properties:
+                        name: { type: [string, 'null'] }
+                        title: { type: [string, 'null'] }
+                        bmdc_number: { type: [string, 'null'] }
+                speciality: { type: [string, 'null'] }
+                old_fee_taka: { type: integer }
+                new_fee_taka: { type: integer }
+                difference_taka: { type: integer, minimum: 1 }
+                wallet_taka: { type: integer, minimum: 0 }
+                left_taka: { type: integer, minimum: 0 }
+                due_allowed: { type: boolean }
+                checked_until:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'A payment for the difference is being checked, until then at the latest. Ask for no other payment meanwhile: may_accept is false and pay_now is refused with being_checked. The booking stays as it is, and a no is still taken.',
+                    }
+                may_accept: { type: boolean }
+                decision_due_at: { type: string, format: date-time }
+                consent:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [version, locale, title, body]
+                    properties:
+                        version: { type: integer }
+                        locale: { $ref: '#/components/schemas/ShownLocale' }
+                        title: { type: string }
+                        body: { type: string }
         HeldBooking:
             type: object
             additionalProperties: false

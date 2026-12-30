@@ -83,7 +83,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // the AI (`doctor.*`, `helper.*`, `vault.ocr`) are read by the name that stands in the task (AskAi), so this scan does not see them:
 // three less.
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
-const SETTINGS_NOT_READ_YET_MAX = 131;
+// plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
+const SETTINGS_NOT_READ_YET_MAX = 130;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -103,7 +104,6 @@ const SETTINGS_NOT_READ_YET = [
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days',
     'notifications.lock_screen_detail',
-    'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
     'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp',

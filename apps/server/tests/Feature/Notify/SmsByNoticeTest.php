@@ -26,8 +26,9 @@ use Tests\Support\MessageFixtures;
 const SMS_TODAY = [
     'booking.confirmed' => true,
     'booking.moved' => true, 'booking.cancelled' => true, 'booking.doctor_cannot_come' => true,
+    'booking.news' => true, 'booking.out_cancelled' => true, 'booking.out_moved' => true, 'booking.out_passed' => true, 'booking.out_offer' => true,
     'booking.reminder_day' => false, 'booking.reminder_hour' => true, 'booking.reminder_soon' => false,
-    'booking.doctor_new' => true, 'booking.doctor_moved' => true, 'booking.doctor_cancelled' => true,
+    'booking.doctor_new' => true, 'booking.doctor_moved' => true, 'booking.doctor_cancelled' => true, 'booking.doctor_moved_by_us' => true,
     'complaint.answered' => true,
     // plan-WP-17 decision 24.
     'consult.closed_for_doctor' => true,
@@ -86,10 +87,13 @@ it('switches each notice for itself', function (string $name, mixed $off, mixed 
     }
 })->with([
     ['booking_confirmed', false, true, ['booking.confirmed']],
-    ['booking_changed', false, true, ['booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come']],
+    ['booking_changed', false, true, [
+        'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come',
+        'booking.news', 'booking.out_cancelled', 'booking.out_moved', 'booking.out_passed', 'booking.out_offer',
+    ]],
     ['reminder_minutes', [], [1440], ['booking.reminder_day']],
     ['reminder_minutes', [], [60, 10], ['booking.reminder_hour', 'booking.reminder_soon']],
-    ['doctor_booking', false, true, ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled']],
+    ['doctor_booking', false, true, ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled', 'booking.doctor_moved_by_us']],
     ['complaint_answer', false, true, ['complaint.answered']],
     ['consult_without_prescription', false, true, ['consult.closed_for_doctor']],
     ['payment', false, true, [

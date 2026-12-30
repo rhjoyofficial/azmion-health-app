@@ -32,6 +32,7 @@ final class PersonDataMap
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
         // A line of the bank: through its payment or its refund to the basket, or through wallet money that went out.
         'settlement_rows.resolution_note' => ['checkouts.payer_user_id', 'wallet_payouts.user_id'],
+        'booking_interventions.reason' => ['bookings.person_id'],
         'no_show_records.override_reason' => ['bookings.person_id'],
     ];
 

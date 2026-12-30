@@ -747,9 +747,9 @@ describe('booking_interventions: the doctor rule under real concurrency', functi
 
             return ['from' => (string) $from->id, 'to' => (string) $to->id, 'booking' => (string) $booking->id, 'task' => (string) $task->id];
         });
-        $insert = "INSERT INTO booking_interventions (booking_id, doctor_id, action, reason, patient_decision, support_task_id)
-            VALUES (?, ?, 'cancel', 'Doctor is unwell today', 'not_needed', ?)";
-        $by = fn (string $doctor): array => [$ids['booking'], $doctor, $ids['task']];
+        $insert = "INSERT INTO booking_interventions (booking_id, doctor_id, action, reason, patient_decision, support_task_id, acted_by_user_id, once_key, old_start)
+            SELECT ?, d.id, 'cancel', 'Doctor is unwell today', 'not_needed', ?, d.user_id, uuidv7()::text, now() + interval '1 day' FROM doctors d WHERE d.id = ?";
+        $by = fn (string $doctor): array => [$ids['booking'], $ids['task'], $doctor];
 
         // A passes the booking to another doctor and holds its transaction open.
         $this->a->beginTransaction();

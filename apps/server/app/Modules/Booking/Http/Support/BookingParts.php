@@ -24,12 +24,15 @@ use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingRefunds;
+use App\Modules\Booking\Support\ConsentHolds;
+use App\Modules\Booking\Support\DoctorsMove;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Booking\Support\RefundShare;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Booking\Support\YesBeforePaying;
 use App\Modules\Calls\Actions\NameConsent;
 use App\Modules\Calls\Support\ConsultFacts;
+use App\Modules\DoctorPortal\Support\Interventions;
 use App\Modules\Doctors\Support\BookedWith;
 use App\Modules\Doctors\Support\CannotCome;
 use Carbon\CarbonImmutable;
@@ -50,6 +53,8 @@ final class BookingParts
         private readonly NameConsent $nameConsent,
         private readonly GiveConsultConsent $consent,
         private readonly YesBeforePaying $yes,
+        private readonly ConsentHolds $consentHolds,
+        private readonly Interventions $interventions,
         private readonly PersonAccess $people,
         private readonly PersonSide $side,
         private readonly PersonNames $names,
@@ -127,14 +132,14 @@ final class BookingParts
         return $this->refunds->of($bookings);
     }
 
-    /** @return list<array{from: string, to: string, movedAt: string, doctorCouldNotCome: bool}> EarlierTime, oldest first */
+    /** @return list<array{from: string, to: string, movedAt: string, doctorCouldNotCome: bool}> EarlierTime, oldest first; another doctor at the same time is none */
     public function earlier(Booking $booking): array
     {
-        return array_values($booking->moves()->orderBy('moved_at')->orderBy('id')->get()->map(fn (BookingMove $move): array => [
+        return array_values($booking->moves()->where('cause', '<>', DoctorsMove::PASSED)->orderBy('moved_at')->orderBy('id')->get()->map(fn (BookingMove $move): array => [
             'from' => $move->from_start->toIso8601ZuluString(),
             'to' => $move->to_start->toIso8601ZuluString(),
             'movedAt' => $move->moved_at->toIso8601ZuluString(),
-            'doctorCouldNotCome' => $move->cause === 'doctor_out',
+            'doctorCouldNotCome' => in_array($move->cause, ['doctor_out', DoctorsMove::MOVED], true),
         ])->all());
     }
 
@@ -243,8 +248,9 @@ final class BookingParts
         $consult = $this->consults->of($booking->id) ?? throw new LogicException("booking {$booking->id} has no consult");
         $mayTick = $this->consent->methodFor($viewer, $booking->person_id) !== null;
         $text = $mayTick ? $this->consent->text(App::getLocale()) : null;
-        $state = $this->yes->state($viewer, $booking->person_id, $consult['consentRecordId']);
-        $canGive = $state === 'due' && $text !== null && $this->nameConsent->canStill($consult['id'], $booking->person_id);
+        // A yes to the doctor before is no yes to this one. While another doctor is offered, the yes goes with that answer.
+        $state = $this->yes->state($viewer, $booking->person_id, $this->consentHolds->for($booking) ? $consult['consentRecordId'] : null);
+        $canGive = $state === 'due' && $text !== null && $this->interventions->pendingOf($booking->id) === null && $this->nameConsent->canStill($consult['id'], $booking->person_id);
 
         return [
             'state' => $state,
@@ -338,16 +344,16 @@ final class BookingParts
             return [];
         }
         $logins = array_values(array_unique(array_filter(array_column($acts, 1), is_string(...))));
-        $staff = User::query()->whereIn('id', $logins)->where('account_kind', 'staff')->pluck('id')->all();
-        $names = $this->names->ofLogins(array_diff($logins, $staff));
+        $kinds = User::query()->whereIn('id', $logins)->whereIn('account_kind', ['staff', 'doctor'])->pluck('account_kind', 'id')->all();
+        $names = $this->names->ofLogins(array_diff($logins, array_keys($kinds)));
         $owners = $this->names->loginsOf(array_column($acts, 0));
 
-        return array_map(function (array $act) use ($viewer, $staff, $names, $owners): array {
+        return array_map(function (array $act) use ($viewer, $kinds, $names, $owners): array {
             [$personId, $userId] = $act;
             $who = match (true) {
                 $userId === null => 'system',
                 $userId === $viewer->id => 'viewer',
-                in_array($userId, $staff, true) => 'office',
+                isset($kinds[$userId]) => $kinds[$userId] === 'staff' ? 'office' : 'doctor',
                 ($owners[$personId] ?? null) === $userId => 'patient',
                 default => 'helper',
             };
