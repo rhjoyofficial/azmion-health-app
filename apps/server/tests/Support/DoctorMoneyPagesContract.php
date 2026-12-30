@@ -23,7 +23,7 @@ final class DoctorMoneyPagesContract
      */
     public static function mismatches(string $component, array $props): array
     {
-        self::$reader ??= new PagesContract([...array_values(self::FILES), 'types/auth-pages.d.ts'], strict: true);
+        self::$reader ??= new PagesContract([...array_values(self::FILES), 'types/auth-pages.d.ts', 'types/accounts-pages.d.ts', 'kit/data/list-query.ts'], strict: true);
 
         $pages = array_merge(...array_map(self::$reader->membersOf(...), array_keys(self::FILES)));
 
