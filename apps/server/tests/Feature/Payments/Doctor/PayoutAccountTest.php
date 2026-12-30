@@ -49,8 +49,8 @@ it('keeps the account encrypted, writes who did it, and shows four digits', func
     $raw = DB::table('doctors')->where('id', $this->doctor)->first(['payout_account_enc', 'payout_account_changed_at']);
     expect((string) $raw->payout_account_enc)->not->toContain('1234567890123')->and($raw->payout_account_changed_at)->not->toBeNull()
         ->and(($this->kept)()?->toText())->toBe((new PayoutAccount('bank', 'Dr Test', 'City Bank', 'Dhanmondi', '1234567890123'))->toText());
-    $row = DB::table('audit_logs')->where('action', 'doctor.payout_account_changed')->sole();
-    expect(json_encode($row))->not->toContain('1234567890123')->not->toContain('City Bank');
+    $row = DB::table('audit_logs')->where('action', 'doctor.payout_account_changed')->sole(['before', 'after', 'reason']);
+    expect(json_encode($row, JSON_THROW_ON_ERROR))->not->toContain('1234567890123')->not->toContain('City Bank');
 
     app()->forgetScopedInstances();
     $answer = $this->withHeaders(SettingsFixtures::inertia())->get('/console/earnings/account')->assertOk();
@@ -79,7 +79,7 @@ it('is no change when it is the same account again', function (): void {
 });
 
 it('takes a bKash or Nagad number, also in Bangla digits', function (): void {
-    ($this->save)(['method' => 'mfs', 'provider' => 'bkash', 'branch' => null, 'number' => '০১৭১২ ৩৪৫৬৭৮'])->assertUnprocessable();
+    ($this->save)(['method' => 'mfs', 'provider' => 'bkash', 'number' => '০১৭১২ ৩৪৫৬৭৮'])->assertUnprocessable()->assertJsonValidationErrors('branch');
     app()->forgetScopedInstances();
     $this->putJson('/console/earnings/account', ['method' => 'mfs', 'holder' => 'Dr Test', 'provider' => 'bkash', 'number' => '০১৭১২ ৩৪৫৬৭৮'])->assertRedirect();
 

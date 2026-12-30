@@ -140,7 +140,7 @@ it('waits while we owe the doctor money: without the account nobody can be paid'
     ['doctor' => $doctor] = Erasing::everywhere('left');
     $accounts = app(LedgerAccounts::class);
     [$bank, $owed] = [$accounts->shared('1000-bank'), $accounts->forOwner($account, 'doctor', $doctor->id)];
-    $book = static fn (JournalLine ...$lines): string => app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), $lines);
+    $book = static fn (JournalLine ...$lines) => app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), $lines);
     $book(JournalLine::debit($bank, 400), JournalLine::credit($owed, 400));
 
     expect(wp11left_remove($doctor))->toBe(ErasureOutcome::Kept)->and($doctor->refresh()->payout_account_enc)->not->toBeNull()

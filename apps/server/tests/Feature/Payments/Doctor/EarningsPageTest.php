@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
@@ -168,7 +169,7 @@ describe('the paper of a payment', function (): void {
 });
 
 it('lists the last duty hours with their pay', function (): void {
-    DoctorEarning::factory()->create(['doctor_id' => $this->doctor, 'kind' => 'shift', 'booking_id' => null]);
+    DoctorEarning::factory()->create(['doctor_id' => $this->doctor, 'kind' => 'shift', 'booking_id' => null, 'duty_shift_id' => DutyShift::factory()]);
 
     expect(($this->props)()['shifts'])->toHaveCount(1);
 });

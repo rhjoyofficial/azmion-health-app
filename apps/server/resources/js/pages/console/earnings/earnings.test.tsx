@@ -15,8 +15,9 @@ import { account, asked, belowZero, earnings } from './samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router).post;
+// A PUT leaves through `visit` (kit/auth/step-up-dialog.tsx).
 // oxlint-disable-next-line typescript/unbound-method
-const put = vi.mocked(router).put;
+const visit = vi.mocked(router).visit;
 const press = (
     name: string,
     inside: Pick<typeof screen, 'getByRole'> = screen,
@@ -117,16 +118,19 @@ describe('the account', () => {
         await userEvent.type(number, '9999999999');
         await press(w('en', 'earnings.account.save'));
 
-        expect(put.mock.calls[0].slice(0, 2)).toEqual([
+        expect(visit).toHaveBeenCalledExactlyOnceWith(
             account.saveUrl,
-            {
-                method: 'bank',
-                holder: 'Shirin Akter',
-                provider: 'City Bank',
-                branch: 'Dhanmondi',
-                number: '9999999999',
-            },
-        ]);
+            expect.objectContaining({
+                method: 'put',
+                data: {
+                    method: 'bank',
+                    holder: 'Shirin Akter',
+                    provider: 'City Bank',
+                    branch: 'Dhanmondi',
+                    number: '9999999999',
+                },
+            }),
+        );
     });
 
     it('has no form while the office has to speak to the doctor first', () => {
