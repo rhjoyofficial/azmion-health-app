@@ -79,7 +79,8 @@ it('sends the frame of a page: fixed links, and a CMS page only while it is live
 
     $site = SiteFixtures::page(siteFramePage(siteFrameSeo()))['props']['site'];
 
-    expect(array_keys($site))->toEqualCanonicalizing(['homeHref', 'menu', 'footer', 'languageHrefs', 'signInHref', 'bookHref'])
+    expect(array_keys($site))->toEqualCanonicalizing(['homeHref', 'menu', 'footer', 'languageHrefs', 'signInHref', 'bookHref', 'supportPhone'])
+        ->and($site['supportPhone'])->toBeNull()
         ->and($site['homeHref'])->toBe('/bn')
         ->and($site['signInHref'])->toBe('/app/sign-in')
         ->and($site['bookHref'])->toBe('/bn/doctors')
@@ -94,9 +95,15 @@ it('sends the frame of a page: fixed links, and a CMS page only while it is live
         ->and(array_map(fn (array $column): array => siteFrameHrefs($column['links']), $site['footer']))->toBe([
             ['nav.website.find_doctor' => '/bn/doctors', 'nav.website.services' => '/bn/services', 'nav.website.how_it_works' => '/bn/how-it-works'],
             ['nav.footer.about' => '/bn/about'],
-            ['nav.website.faq' => '/bn/faq', 'nav.website.blog' => '/bn/blog'],
+            ['nav.website.faq' => '/bn/faq', 'nav.website.blog' => '/bn/blog', 'nav.footer.contact' => '/bn/contact', 'nav.footer.hospitals' => '/bn/emergency'],
             ['nav.footer.legal' => '/bn/legal', 'nav.footer.consent' => '/bn/legal/consent', 'nav.footer.privacy' => '/bn/legal/privacy'],
         ]);
+});
+
+it('has the telephone of our support in the footer once an admin has typed it', function (): void {
+    SiteFixtures::setting('brand.support_phone', '09612-345678');
+
+    expect(SiteFixtures::page(siteFramePage(siteFrameSeo()))['props']['site']['supportPhone'])->toBe('09612-345678');
 });
 
 it('keeps the order of lead decision K1 when every page is live', function (): void {

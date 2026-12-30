@@ -89,12 +89,15 @@ export function ConsentSection({
     );
 }
 
-function GiveConsent({
+/** The published text, a tick and a button. `words`: what the tick and the button say, when it is not the yes to a consult. */
+export function GiveConsent({
     text,
     giveUrl,
+    words,
 }: {
     text: ConsentText;
     giveUrl: string | null;
+    words?: { tick: string; tickFirst: string; give: string };
 }) {
     const { t } = useI18n();
     const [ticked, setTicked] = useState<string | null>(null);
@@ -142,7 +145,7 @@ function GiveConsent({
                 <>
                     <OtherErrors errors={errors} fields={[]} />
                     <Checkbox
-                        label={t('booking_steps.consent.tick')}
+                        label={words?.tick ?? t('booking_steps.consent.tick')}
                         required
                         checked={isTicked}
                         onCheckedChange={(state) => {
@@ -151,7 +154,8 @@ function GiveConsent({
                         }}
                         error={
                             missing
-                                ? t('booking_steps.consent.tick_first')
+                                ? (words?.tickFirst ??
+                                  t('booking_steps.consent.tick_first'))
                                 : undefined
                         }
                     />
@@ -163,7 +167,7 @@ function GiveConsent({
                         loading={busy}
                         className="self-start"
                     >
-                        {t('booking_steps.consent.give')}
+                        {words?.give ?? t('booking_steps.consent.give')}
                     </Button>
                 </>
             )}

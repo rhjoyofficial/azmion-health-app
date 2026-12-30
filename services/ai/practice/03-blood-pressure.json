@@ -1,0 +1,316 @@
+{
+ "id": "03-blood-pressure",
+ "warning": "practice, not medical advice",
+ "title": "Blood pressure, a longer talk of more than five minutes",
+ "voice": {
+  "lines": [
+   {
+    "speaker": "patient",
+    "start_ms": 800,
+    "end_ms": 4380,
+    "text": "আমার প্রেশারের ওষুধ শেষ হয়ে গেছে।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 4780,
+    "end_ms": 8780,
+    "text": "গতকাল মেপেছি, একশো পঞ্চাশ বাই পঁচানব্বই।",
+    "confidence_bp": 8000
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 9180,
+    "end_ms": 12620,
+    "text": "মাঝে মাঝে মাথার পেছনে ব্যথা করে।",
+    "confidence_bp": 9100
+   }
+  ],
+  "summary": [
+   {
+    "text": {
+     "bn": "প্রেশারের ওষুধ শেষ",
+     "en": "Blood pressure medicine has run out"
+    },
+    "line": 1
+   },
+   {
+    "text": {
+     "bn": "গতকাল ১৫০/৯৫",
+     "en": "150/95 yesterday"
+    },
+    "line": 2
+   },
+   {
+    "text": {
+     "bn": "মাথার পেছনে ব্যথা",
+     "en": "Pain at the back of the head"
+    },
+    "line": 3
+   }
+  ]
+ },
+ "talk": [
+  {
+   "speaker": "doctor",
+   "start_ms": 800,
+   "end_ms": 3610,
+   "text": "প্রেশার কত দিন ধরে আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 24800,
+   "end_ms": 26910,
+   "text": "পাঁচ বছর হলো।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 48800,
+   "end_ms": 51120,
+   "text": "এখন কী ওষুধ খান?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 72800,
+   "end_ms": 79180,
+   "text": "Sample Amltara পাঁচ মিলিগ্রাম, রাতে একটা। দশ দিন ধরে খাইনি, শেষ হয়ে গেছে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 96800,
+   "end_ms": 99120,
+   "text": "শেষ কবে মেপেছেন?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 120800,
+   "end_ms": 124590,
+   "text": "গতকাল, একশো পঞ্চাশ বাই পঁচানব্বই ছিল।",
+   "confidence_bp": 8100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 144800,
+   "end_ms": 149080,
+   "text": "বুকে ব্যথা, শ্বাসকষ্ট, হাত পা অবশ হওয়া আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 168800,
+   "end_ms": 172590,
+   "text": "না, শুধু মাঝে মাঝে মাথার পেছনে ব্যথা।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 192800,
+   "end_ms": 195050,
+   "text": "ডায়াবেটিস আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 216800,
+   "end_ms": 219960,
+   "text": "জানি না, পরীক্ষা করিনি কখনো।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 240800,
+   "end_ms": 243470,
+   "text": "সিগারেট বা জর্দা খান?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 264800,
+   "end_ms": 267470,
+   "text": "জর্দা খাই পানের সাথে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 288800,
+   "end_ms": 292310,
+   "text": "জর্দা ছাড়তে হবে, লবণও কমাতে হবে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 312800,
+   "end_ms": 318760,
+   "text": "Sample Amltara আবার শুরু করেন, পাঁচ মিলিগ্রাম, রাতে একটা, ত্রিশ দিন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 336800,
+   "end_ms": 341290,
+   "text": "খালি পেটে সুগার আর ক্রিয়েটিনিন পরীক্ষা করাবেন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 360800,
+   "end_ms": 363400,
+   "text": "পরীক্ষা কোথায় করাব?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 384800,
+   "end_ms": 389640,
+   "text": "কাছের যে কোনো ল্যাবে। এক মাস পর রিপোর্ট নিয়ে আসবেন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 408800,
+   "end_ms": 411050,
+   "text": "আচ্ছা, ধন্যবাদ।",
+   "confidence_bp": 9100
+  }
+ ],
+ "drafts": [
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "পাঁচ বছর ধরে উচ্চ রক্তচাপ। দশ দিন ওষুধ খাননি। মাঝে মাঝে মাথার পেছনে ব্যথা।",
+    "en": "High blood pressure for five years. No medicine for ten days. Now and then pain at the back of the head."
+   },
+   "medicine": null,
+   "lines": [
+    2,
+    4,
+    8
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "পানের সাথে জর্দা খান।",
+    "en": "Uses chewing tobacco."
+   },
+   "medicine": null,
+   "lines": [
+    12
+   ],
+   "confidence_bp": 9000
+  },
+  {
+   "section": "objective",
+   "text": {
+    "bn": "বাসায় মাপা রক্তচাপ ১৫০/৯৫।",
+    "en": "Blood pressure at home 150/95."
+   },
+   "medicine": null,
+   "lines": [
+    6
+   ],
+   "confidence_bp": 8100
+  },
+  {
+   "section": "assessment",
+   "text": {
+    "bn": "ওষুধ বন্ধ থাকায় রক্তচাপ নিয়ন্ত্রণে নেই।",
+    "en": "Blood pressure not under control while without medicine."
+   },
+   "medicine": null,
+   "lines": [
+    4,
+    6
+   ],
+   "confidence_bp": 7000
+  },
+  {
+   "section": "plan",
+   "text": {
+    "bn": "আগের ওষুধ আবার শুরু। সুগার ও ক্রিয়েটিনিন।",
+    "en": "Start the same medicine again. Sugar and creatinine."
+   },
+   "medicine": null,
+   "lines": [
+    14,
+    15
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "Sample Amltara ৫ মি.গ্রা., রাতে ১টা, ৩০ দিন",
+    "en": "Sample Amltara 5 mg, one at night, 30 days"
+   },
+   "medicine": {
+    "heard_name": "Sample Amltara",
+    "strength": "5 mg",
+    "dose": "1",
+    "times": "night",
+    "days": 30
+   },
+   "lines": [
+    14
+   ],
+   "confidence_bp": 9400
+  },
+  {
+   "section": "test",
+   "text": {
+    "bn": "খালি পেটে সুগার",
+    "en": "Fasting blood sugar"
+   },
+   "medicine": null,
+   "lines": [
+    15
+   ],
+   "confidence_bp": 9000
+  },
+  {
+   "section": "test",
+   "text": {
+    "bn": "ক্রিয়েটিনিন",
+    "en": "Creatinine"
+   },
+   "medicine": null,
+   "lines": [
+    15
+   ],
+   "confidence_bp": 8600
+  },
+  {
+   "section": "advice",
+   "text": {
+    "bn": "জর্দা ছাড়ুন, লবণ কম খান।",
+    "en": "Stop chewing tobacco, eat less salt."
+   },
+   "medicine": null,
+   "lines": [
+    13
+   ],
+   "confidence_bp": 9200
+  },
+  {
+   "section": "follow_up",
+   "text": {
+    "bn": "এক মাস পর রিপোর্ট নিয়ে আসবেন।",
+    "en": "Come back with the reports in a month."
+   },
+   "medicine": null,
+   "lines": [
+    17
+   ],
+   "confidence_bp": 9100
+  }
+ ],
+ "not_heard": [
+  "allergies"
+ ]
+}

@@ -235,6 +235,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             // plan-WP-11 decision 5: a number that has a doctor account already, in any status, gets nothing; whoever asked
             // is told nothing, and the wrong-code answer of this surface names no tries left.
             CodePurpose::DoctorSignUp => [$accounts->isEmpty() ? CodePurpose::DoctorSignUp : null, null, false],
+            // plan-WP-15 decision 34: a phone of our people, asked for by an admin with a fresh second step; it needs no account.
+            CodePurpose::AlarmPhone => [CodePurpose::AlarmPhone, null, false],
             default => [null, null, false],
         };
     }

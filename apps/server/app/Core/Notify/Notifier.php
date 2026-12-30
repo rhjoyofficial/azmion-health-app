@@ -75,7 +75,9 @@ final class Notifier
         $smsKey = $rule->words ?? $templateKey;
         $texts = $this->words->of($templateKey);
         $smsTexts = $smsKey === $templateKey ? $texts : $this->words->of($smsKey);
-        $wantsSms = $withSms && $rule !== null && $this->byNotice->isOn($rule)
+        $isOn = $rule !== null && $this->byNotice->isOn($rule);
+        // Off, but it must arrive: the row says so, and somebody calls instead (FollowUps).
+        $wantsSms = $withSms && $rule !== null && ($isOn || $rule->mustArrive)
             && ($channels === null ? $smsTexts->contains('channel', NotifyChannel::Sms) : in_array(NotifyChannel::Sms, $channels, true));
         $others = array_filter($channels ?? $texts->pluck('channel')->all(), fn (NotifyChannel $one): bool => $one !== NotifyChannel::Sms);
         $channels = NotifyChannel::sorted([NotifyChannel::InApp, ...$others, ...($wantsSms ? [NotifyChannel::Sms] : [])]);
@@ -83,6 +85,8 @@ final class Notifier
         if ($circle === null) {
             $channels = [NotifyChannel::InApp];
         }
+
+        $sent = $isOn ? $channels : array_values(array_filter($channels, fn (NotifyChannel $one): bool => $one !== NotifyChannel::Sms));
 
         /** @var array<string, RenderedMessage> $messages */
         $messages = [];
@@ -92,17 +96,18 @@ final class Notifier
                 : $this->render($texts, $templateKey, $channel, $locale, $values, $this->digitsFor($user));
         }
 
-        return DB::transaction(function () use ($user, $templateKey, $link, $personId, $channels, $messages, $rule, $circle, $once, $validUntil, $notBefore, $about): ?Notification {
+        return DB::transaction(function () use ($user, $templateKey, $link, $personId, $sent, $messages, $rule, $isOn, $circle, $once, $validUntil, $notBefore, $about): ?Notification {
             $isNew = $once === null || $this->keys->claim(self::step($once, NotifyChannel::InApp)) !== null;
-            $notice = $isNew ? $this->write($user, $templateKey, $messages[NotifyChannel::InApp->value], $channels, $link, $personId) : null;
+            $notice = $isNew ? $this->write($user, $templateKey, $messages[NotifyChannel::InApp->value], $sent, $link, $personId) : null;
 
             $sms = $messages[NotifyChannel::Sms->value] ?? null;
             if ($sms !== null && $rule !== null && $circle !== null) {
-                $this->outbox->sms(OutgoingSms::toLogin(
+                $text = OutgoingSms::toLogin(
                     $user->id, $templateKey, $sms->body, $rule->pot, $circle, $personId, $about,
                     $once === null ? null : self::step($once, NotifyChannel::Sms), $validUntil, $notBefore, $rule->mustArrive,
                     $sms->templateVersion, $notice?->id, $notice?->created_at,
-                ));
+                );
+                $isOn ? $this->outbox->sms($text) : $this->outbox->smsSwitchedOff($text);
             }
             $mail = $messages[NotifyChannel::Email->value] ?? null;
             if ($mail !== null && $circle !== null) {

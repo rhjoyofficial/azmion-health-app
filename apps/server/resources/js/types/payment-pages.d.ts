@@ -12,6 +12,7 @@
 // - A PaymentProblem comes back in Inertia's shared `errors` under its field (`total` or `form`), with its code and its facts in
 //   `flash.payment_problem` (PaymentProblemFlash): a page that offers another button asks the code, never the words.
 // - A list goes by cursor, 20 rows, newest first, and says no total.
+import type { LeftShareList, OfficePayoutAccount } from './payout-pages';
 import type { CursorMeta } from '@/kit/data/list-query';
 import type { AccountStepUp } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
@@ -341,6 +342,13 @@ export type WaitingAsk =
     | 'refuse'
     | 'arrived'
     | 'not_arrived'
+    | 'item_failed'
+    | 'item_returned'
+    | 'payout_hold_lift'
+    | 'share_to_doctor'
+    | 'last_payout'
+    | 'left_account'
+    | 'share_to_patient'
     | 'payout'
     | 'payout_failed'
     | 'payout_returned'
@@ -350,7 +358,7 @@ export type WaitingAsk =
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */
-export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right';
+export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right' | 'recovered';
 
 /**
  * One thing that waits for a second person: a refund (all rows of one request together) or a row of `money_approvals`. The note is that
@@ -364,6 +372,12 @@ export type WaitingRow = {
     amountTaka: number | null;
     /** The setting and its new value, in words; null for everything else. */
     setting: string | null;
+    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. */
+    whose: string | null;
+    /** The account that a doctor who has left is to get, for whoever may answer; null for everybody and everything else. */
+    account: OfficePayoutAccount | null;
+    /** Gives the whole number, one at a time, after the PIN. */
+    accountUrl: string | null;
     /** A refund by hand: true: we alone bear it; false: the doctor gives back their part. Null for everything else. */
     weAlone: boolean | null;
     /** The name of the colleague; null: nobody knows any more. */
@@ -428,6 +442,7 @@ export type MoneyHomePage = {
         held: string;
         refunds: string | null;
         papers: string;
+        differences: string | null;
     };
 };
 
@@ -561,6 +576,7 @@ export type FinanceRefundsPage = {
     /** Oldest first; `hasMore` as in WaitingList. */
     stuck: { rows: FinanceRefundRow[]; hasMore: boolean };
     requests: { rows: RefundRequestRow[]; hasMore: boolean };
+    leftShares: LeftShareList;
     /** The one in the address (`?request=`). Null: none, or it is answered. */
     request: RefundRequestOpen | null;
     refunds: { data: FinanceRefundRow[]; meta: CursorMeta };

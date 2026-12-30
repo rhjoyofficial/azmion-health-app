@@ -42,6 +42,7 @@ import type {
     BookingOwnPart,
     BookingShowPage,
     CancelRules,
+    DoctorActed,
     EarlierTime,
     MoveOffer,
 } from '@/types/booking-pages';
@@ -228,7 +229,12 @@ export default function BookingShow(props: BookingShowPage) {
                     {own?.checkedUntil ? (
                         <BeingChecked until={own.checkedUntil} />
                     ) : null}
-                    {props.doctorCannotCome ? (
+                    {own?.doctorActed ? (
+                        <Acted acted={own.doctorActed} />
+                    ) : null}
+                    {/* An offer is one question; the other ways on follow when it is answered. */}
+                    {props.doctorCannotCome &&
+                    own?.doctorActed?.kind !== 'offer' ? (
                         <DoctorOut
                             own={own}
                             feeTaka={booking.feeTaka}
@@ -372,6 +378,30 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
                 {children}
             </dd>
         </div>
+    );
+}
+
+/** What the doctor's side did, in one fixed sentence (plan-WP-19 decision 19): never why. */
+function Acted({ acted }: { acted: DoctorActed }) {
+    const { t } = useI18n();
+    const { kind, url } = acted;
+
+    return (
+        <Alert
+            tone={kind === 'cancelled' ? 'info' : 'warning'}
+            title={t(`booking_mine.acted.${kind}`)}
+        >
+            <div className="flex flex-col items-start gap-3">
+                <p>{t(`booking_mine.acted.${kind}_body`)}</p>
+                {url === null ? null : (
+                    <Button asChild className={wrapButton}>
+                        <Link href={url}>
+                            {t(`booking_mine.acted.${kind}_open`)}
+                        </Link>
+                    </Button>
+                )}
+            </div>
+        </Alert>
     );
 }
 

@@ -6,6 +6,7 @@ namespace App\Modules\Booking\Actions\Booking;
 
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
+use App\Modules\Booking\Support\DoctorsMove;
 use App\Modules\Booking\Support\RuleSnapshot;
 use Carbon\CarbonImmutable;
 use LogicException;
@@ -13,6 +14,8 @@ use LogicException;
 /**
  * May a confirmed booking be moved now (plan-WP-12 decision 28), from the rules it was sold with? The page asks it for its button, the
  * Action asks it again under the locks, so both say the same.
+ *
+ * The same holds while the time stands where the doctor put it and the patient has not said that it fits (plan-WP-19 decision 18).
  *
  * While the doctor cannot come (Doctors\Support\CannotCome, asked by the caller) a move does not count and has no hour limit but the
  * start. Otherwise: `maxMoves` moves by the patient, until `lastHours` before the start.
@@ -34,7 +37,9 @@ final readonly class MoveRule
     {
         $start = $booking->scheduled_start ?? throw new LogicException('an instant booking has no time to move');
         $tooLate = $now->greaterThanOrEqualTo($start) ? 'too_late_to_move' : null;
-        if ($doctorCannotCome) {
+        $moves = [...$moves];
+        $byDoctor = DoctorsMove::last($moves);
+        if ($doctorCannotCome || ($byDoctor !== null && $byDoctor->agreed_at === null)) {
             return new self('doctor_out', $tooLate, null, null);
         }
         $rules = RuleSnapshot::of($booking);

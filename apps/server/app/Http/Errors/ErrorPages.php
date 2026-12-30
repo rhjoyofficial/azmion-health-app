@@ -218,7 +218,9 @@ final class ErrorPages
     {
         $request = $error->request;
         $status = $error->statusCode();
-        $refused = $status >= 400 && $status < 500 && ! in_array($status, [404, 429], true);
+        // The one form of the website (contact) sends JSON: what is wrong in it goes back to whoever typed it.
+        $isOwnForm = $error->exception instanceof ValidationException && $request->isMethod('POST') && $request->expectsJson();
+        $refused = $status >= 400 && $status < 500 && ! in_array($status, [404, 429], true) && ! $isOwnForm;
 
         if ($sitePage) {
             // Also a refusal the framework would answer with a redirect to the Referer (decision 9).

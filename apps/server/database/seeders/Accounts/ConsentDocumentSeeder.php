@@ -62,6 +62,10 @@ final class ConsentDocumentSeeder extends Seeder
                 'bn' => ['এই পরামর্শের সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি এই ডাক্তারের সাথে ভিডিও বা অডিও কলে পরামর্শ নিতে রাজি। আমি জানি, কলে শরীর পরীক্ষা করা যায় না, তাই ডাক্তার আমাকে সরাসরি হাসপাতালে যেতে বলতে পারেন।\n\nডাক্তার আমার দেওয়া ফর্ম ও আমার স্বাস্থ্যের তথ্য দেখবেন, শুধু এই পরামর্শের জন্য।\n\nজরুরি অবস্থায় আমি অপেক্ষা করব না। ৯৯৯ নম্বরে ফোন করব বা কাছের হাসপাতালে যাব।"],
                 'en' => ['Consent to this consult', "{$mark} Legal draft, not final.\n\nI agree to a consult with this doctor by video or audio call. I know that a call cannot replace an examination in person, so the doctor may send me to a hospital.\n\nThe doctor sees the form I filled in and my health information, for this consult only.\n\nIn an emergency I do not wait. I call 999 or go to the nearest hospital."],
             ]],
+            ['referral_share', 'patient', 1, true, null, '{sharing}', [
+                'bn' => ['আরেকজন ডাক্তারের কাছে যাওয়ার সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমার ডাক্তার আমাকে আরেকজন ডাক্তার দেখাতে বলেছেন। আমি এতে রাজি।\n\nআমি বুকিং করলে সেই ডাক্তার জানবেন কে আমাকে পাঠিয়েছেন আর কেন। অন্য রোগীর ডাক্তারের মতোই তিনি আমার ফর্ম ও আমার স্বাস্থ্যের তথ্য দেখবেন, শুধু সেই পরামর্শের জন্য।\n\nআমি না-ও বলতে পারি। বুকিং না করা পর্যন্ত আমি মত বদলাতে পারি।"],
+                'en' => ['Consent to go to another doctor', "{$mark} Legal draft, not final.\n\nMy doctor asks me to see another doctor. I agree to it.\n\nWhen I book, that doctor learns who sent me and why. Like the doctor of any consult, they see the form I filled in and my health information, for that consult only.\n\nI can say no. Until I book I can change my mind."],
+            ]],
         ];
 
         $rows = [];

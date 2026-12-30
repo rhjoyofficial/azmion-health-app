@@ -69,24 +69,32 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
-// WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
-// WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
+// plan-WP-15 15b: the three limiters of support and the contact page are read at run time by name: three more.
+// The complaints and the clean-up of the contact messages read their three: 144 to 146.
 // plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters join.
 // plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
+// WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
+// WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
 // plan-WP-17 decision 41: its thirteen definitions join; writing, checking, signing and the list of what waits read eight of them
 // and five of before, five of its own wait: the same number, counted from the list.
+// 15b and 17a joined, counted from the list.
+// WP-13c: how long a share is held, and the smallest withdrawal: two less.
+// plan-WP-20a: the ceiling of the AI vendors, its budget and the count of its faults are read now; `ai.adapter.*` and the switches of
+// the AI (`doctor.*`, `helper.*`, `vault.ocr`) are read by the name that stands in the task (AskAi), so this scan does not see them:
+// three less.
+// plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
+// plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 131;
+const SETTINGS_NOT_READ_YET_MAX = 125;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
-    'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
-    'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
-    'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
+    'ai.adapter.stt_batch', 'ai.adapter.stt_live',
+    'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
+    'ai.prompt_min_gap_seconds', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
-    'complaints.resolve_days',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
@@ -97,10 +105,8 @@ const SETTINGS_NOT_READ_YET = [
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days',
     'notifications.lock_screen_detail',
-    'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
-    'payouts.earnings_hold_days',
-    'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
+    'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
@@ -138,6 +144,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     // plan-WP-17 decision 41: read by its groups (A to E).
     'rate_limits.qr_check_number',
+    // plan-WP-15 15b.
+    'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
 ];
 
 /**

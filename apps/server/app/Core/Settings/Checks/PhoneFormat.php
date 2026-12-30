@@ -18,6 +18,14 @@ final class PhoneFormat implements CrossSettingCheck
 {
     private const string SAMPLE_MARK = 'Sample ';
 
+    /** The number of `brand.support_phone` to show to people outside: null while nobody has typed one, for a sample is no number to call. */
+    public static function real(string $value): ?string
+    {
+        $phone = trim($value);
+
+        return $phone === '' || str_starts_with($phone, self::SAMPLE_MARK) ? null : $phone;
+    }
+
     public function keys(): array
     {
         return ['brand.support_phone'];

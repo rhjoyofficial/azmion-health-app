@@ -124,7 +124,7 @@ function DayOfPatients({ day, bookings }: ConsoleBookingsPage) {
                 ) : (
                     <ul className="flex flex-col gap-3">
                         {list.rows.map((row) => (
-                            <li key={row.url}>
+                            <li key={`${row.startsAt}-${row.patientName}`}>
                                 <VisitCard row={row} />
                             </li>
                         ))}
@@ -153,16 +153,20 @@ function VisitCard({ row }: { row: ConsoleBookingRow }) {
             <div className="flex flex-col gap-1">
                 <p className="text-body-strong text-text-primary">{time}</p>
                 <h3 className="text-h3 wrap-anywhere text-text-primary">
-                    <Link
-                        href={row.url}
-                        aria-label={t('booking_office.own.open', {
-                            name,
-                            time,
-                        })}
-                        className="text-h3 inline-flex min-h-touch items-center text-text-link underline-offset-4 hover:underline"
-                    >
-                        {name}
-                    </Link>
+                    {row.url === null ? (
+                        name
+                    ) : (
+                        <Link
+                            href={row.url}
+                            aria-label={t('booking_office.own.open', {
+                                name,
+                                time,
+                            })}
+                            className="text-h3 inline-flex min-h-touch items-center text-text-link underline-offset-4 hover:underline"
+                        >
+                            {name}
+                        </Link>
+                    )}
                 </h3>
                 <p className="text-body text-text-primary">
                     {words.person(row)}
@@ -185,12 +189,38 @@ function VisitCard({ row }: { row: ConsoleBookingRow }) {
                         {t('booking_office.own.has_voice')}
                     </Badge>
                 ) : null}
-                {row.hasForm || row.hasVoice ? null : (
+                {row.waitsForYes ? (
+                    <Badge tone="warning" icon={Lock}>
+                        {t('booking_office.own.waits')}
+                    </Badge>
+                ) : row.hasForm || row.hasVoice ? null : (
                     <Badge tone="neutral">
                         {t('booking_office.own.nothing_sent')}
                     </Badge>
                 )}
             </div>
+            {row.waitsForYes ? (
+                <p className="text-body text-text-secondary">
+                    {t('booking_office.own.waits_body')}
+                </p>
+            ) : null}
+            {row.cannotComeUrl === null ? null : (
+                <Button
+                    asChild
+                    variant="secondary"
+                    className="self-start max-sm:self-stretch"
+                >
+                    <Link
+                        href={row.cannotComeUrl}
+                        aria-label={t('booking_office.own.cannot_come_for', {
+                            name,
+                            time,
+                        })}
+                    >
+                        {t('booking_office.own.cannot_come')}
+                    </Link>
+                </Button>
+            )}
         </article>
     );
 }

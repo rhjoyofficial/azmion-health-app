@@ -10,6 +10,7 @@ use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Models\ScheduleTemplate;
+use App\Modules\Payments\Contracts\PayoutAccount;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ApplicationErasureFixtures as Erasing;
 use Tests\Support\ApplyFixtures;
@@ -64,6 +65,14 @@ it('gives a doctor everything of the own record, and nobody else in it', functio
     }
     expect(json_encode($data, JSON_THROW_ON_ERROR))->not->toContain($reviewer->id)
         ->not->toContain((string) DB::table('staff_profiles')->where('user_id', $reviewer->id)->value('display_name') ?: 'nobody');
+});
+
+it('writes the account of payouts so that a person can read it', function (): void {
+    $doctor = Erasing::application('approved');
+    $doctor->forceFill(['payout_account_enc' => (new PayoutAccount('bank', 'Shirin Akter', 'City Bank', 'Dhanmondi', '1234567890123'))->toText()])->save();
+
+    expect($this->section->exportForUser($doctor->user_id)['profile']['payout_account'])
+        ->toBe(['method' => 'bank', 'holder' => 'Shirin Akter', 'provider' => 'City Bank', 'branch' => 'Dhanmondi', 'number' => '1234567890123']);
 });
 
 it('keeps a first yes of two to itself until the decision stands', function (): void {

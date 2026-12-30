@@ -44,6 +44,7 @@
     "booking_office.by.helper": "একজন সাহায্যকারী",
     "booking_office.by.helper_named": "{name}, রোগীর হয়ে",
     "booking_office.by.office": "আমাদের অফিস",
+    "booking_office.by.doctor": "ডাক্তার",
     "booking_office.by.system": "নিজে থেকে",
     "booking_office.phone.call": "{phone} নম্বরে ফোন করুন",
     "booking_office.phone.of.patient": "এটি রোগীর নিজের নম্বর।",
@@ -133,6 +134,10 @@
     "booking_office.own.has_form": "আপনাকে লিখেছেন",
     "booking_office.own.has_voice": "আপনার জন্য রেকর্ড আছে",
     "booking_office.own.nothing_sent": "এখনো কিছু পাঠাননি",
+    "booking_office.own.waits": "এখনো আপনাকে সম্মতি দেননি",
+    "booking_office.own.waits_body": "এই রোগী একজন সহকর্মীর কাছ থেকে এসেছেন। রোগী সম্মতি দিলে ফর্ম, রেকর্ডিং ও কাগজপত্র খুলবে।",
+    "booking_office.own.cannot_come": "আমি আসতে পারছি না",
+    "booking_office.own.cannot_come_for": "আমি আসতে পারছি না: {name}, {time}",
     "booking_office.own.open": "খুলুন: {name}, {time}",
     "booking_office.own.form": "রোগী যা লিখেছেন",
     "booking_office.own.form_empty": "রোগী এখনো কিছু লেখেননি। ডাক্তার দেখানো শুরু হওয়া পর্যন্ত লিখতে পারেন।",
@@ -141,5 +146,9 @@
     "booking_office.own.voice": "রোগী যা বলেছেন",
     "booking_office.own.voice_length": "{length}, রেকর্ড করা হয়েছে {at}",
     "booking_office.own.voice_empty": "কোনো রেকর্ড নেই।",
-    "booking_office.own.voice_play": "রোগীর রেকর্ড"
+    "booking_office.own.voice_play": "রোগীর রেকর্ড",
+    "booking_office.own.referral.referral": "আরেকজন ডাক্তার পাঠিয়েছেন",
+    "booking_office.own.referral.second_opinion": "দ্বিতীয় মতামতের জন্য এসেছেন",
+    "booking_office.own.referral_from": "{doctor}, {date}",
+    "booking_office.own.referral_nameless": "আমাদের একজন আগের ডাক্তার"
 }

@@ -13,7 +13,7 @@ final readonly class PassDeal
      * @param  int  $oldTaka  the fee of the booking before the pass
      * @param  int  $newTaka  the fee of the new doctor
      * @param  int  $platformFeeBp  our part of the new fee, as frozen for this pass
-     * @param  bool  $isOffered  the patient may still say yes: they have not answered, the time is not over and the booking still stands
+     * @param  bool  $isOffered  the patient may still say yes: they have not answered, the time is not over, the booking still stands and the new doctor is nobody of their side
      * @param  CarbonImmutable|null  $decideBy  until when; null: nobody is asked, the new doctor costs no more
      */
     public function __construct(

@@ -41,6 +41,8 @@ final class SiteFixtures
         'site.legal.page' => ['/bn/legal/privacy', 'website/legal-page'],
         'site.doctors' => ['/bn/doctors', 'website/doctors'],
         'site.doctors.show' => ['/bn/doctors/'.self::DOCTOR, 'website/doctor'],
+        'site.contact' => ['/bn/contact', 'website/contact'],
+        'site.emergency' => ['/bn/emergency', 'website/emergency'],
         'site.page' => ['/bn/about', 'website/cms-page'],
     ];
 
@@ -49,7 +51,7 @@ final class SiteFixtures
 
     /** The page files of the website; written out, so these tests do not wait for the pages themselves. */
     private const array PAGE_FILES = [
-        'home', 'services', 'faq', 'blog', 'post', 'legal-index', 'legal-page', 'legal-consent', 'cms-page', 'doctors', 'doctor', 'error',
+        'home', 'services', 'faq', 'blog', 'post', 'legal-index', 'legal-page', 'legal-consent', 'cms-page', 'doctors', 'doctor', 'error', 'contact', 'emergency',
     ];
 
     /** The clock, the settings, the public address and a front-end build. */
@@ -220,6 +222,12 @@ final class SiteFixtures
     /** The answer without the one thing that may differ between two 404 pages: Inertia's own `url` field. */
     public static function withoutUrl(TestResponse $response): string
     {
-        return (string) preg_replace('/"url":"[^"]*"/', '"url":""', (string) $response->getContent());
+        return self::withoutToken((string) preg_replace('/"url":"[^"]*"/', '"url":""', (string) $response->getContent()));
+    }
+
+    /** Nor the token of the contact form, which is new in every page (plan-WP-15 decision 32). */
+    public static function withoutToken(string $content): string
+    {
+        return (string) preg_replace('/"token":"[^"]*"/', '"token":""', $content);
     }
 }

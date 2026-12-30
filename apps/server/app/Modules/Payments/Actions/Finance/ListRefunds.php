@@ -9,6 +9,7 @@ use App\Core\Http\ListQuery;
 use App\Models\User;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Http\Support\FinanceRows;
+use App\Modules\Payments\Http\Support\LeftShareRows;
 use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\RefundRequest;
@@ -22,7 +23,7 @@ final readonly class ListRefunds
 {
     private const int AT_ONCE = WaitingRows::AT_ONCE;
 
-    public function __construct(private FinanceRows $rows, private WaitingRows $waiting, private RefundQueue $queue) {}
+    public function __construct(private FinanceRows $rows, private WaitingRows $waiting, private RefundQueue $queue, private LeftShareRows $left) {}
 
     /**
      * @return array<string, mixed> FinanceRefundsPage
@@ -41,6 +42,7 @@ final readonly class ListRefunds
             'waiting' => $this->waiting->list($viewer),
             'stuck' => ['rows' => $this->rows->refunds($viewer, $stuck->take(self::AT_ONCE)), 'hasMore' => $stuck->count() > self::AT_ONCE],
             'requests' => ['rows' => FinanceRows::requests($requests->take(self::AT_ONCE)), 'hasMore' => $requests->count() > self::AT_ONCE],
+            'leftShares' => $this->left->of($viewer),
             'request' => $this->rows->openRequest($viewer, self::opened($request)),
             'refunds' => ['data' => $this->rows->refunds($viewer, $page->data), 'meta' => $page->meta],
         ];

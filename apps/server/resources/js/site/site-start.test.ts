@@ -93,6 +93,10 @@ const NEVER: readonly [RegExp, string][] = [
         'frame of a work area',
     ],
     [/^kit\/layouts\/(admin|work-area)/, 'frame of a work area'],
+    [
+        /^kit\/(layouts\/page-state|navigation\/acting-for-bar)\.tsx$/,
+        'no page of the website shows it',
+    ],
     [/^kit\/(?!media\/)(\w+\/)?index\.ts$/, 'a whole folder of the kit'],
     [/^pages\/(admin|console|patient|dev)\//, 'page of a work area'],
     [/^routes\/app\/|^actions\//, 'addresses of the patient web'],

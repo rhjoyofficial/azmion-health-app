@@ -42,7 +42,7 @@ const wayfinderCommand =
 // kit/test/site-weight.browser.test.tsx holds the size and the number of files.
 const ours = (names: string) =>
     new RegExp(
-        `[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx$`,
+        `[\\\\/]resources[\\\\/]js[\\\\/](?:${names.replaceAll('/', '[\\\\/]')})\\.tsx?$`,
     );
 /** The icons a page of the website shows; site/site-start.test.ts holds the list. */
 const siteIcons = JSON.parse(
@@ -70,23 +70,43 @@ const chunkGroups = [
     {
         name: 'frame',
         test: ours(
-            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/badge|kit/layouts/(?:slots|website-layout)|kit/navigation/(?:bars|website-top-bar)',
+            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/badge|kit/feedback/state-block|kit/layouts/(?:slots|website-layout)|kit/navigation/(?:bars|website-top-bar)',
         ),
         priority: 30,
     },
-    // The fields of a form.
+    // What places a window beside its button and moves through a group with the arrow keys: the menu of an account, a tooltip, the
+    // calendar, a choice of one. Every signed-in page has a menu, and without this group it brought the calendar along.
+    {
+        name: 'floating',
+        test: /[\\/]@radix-ui[\\/]react-(?:popper|roving-focus)[\\/]/,
+        priority: 28,
+    },
+    // What every form has, and what reads a phone number or a date: 5 kB. The small forms of the website need no more than this.
+    {
+        name: 'inputs',
+        test: ours(
+            'kit/forms/(?:form-field|text-input|select|parse|parsed-field)',
+        ),
+        priority: 25,
+    },
+    // One choice of a few: the first page of the staff has one, and no other field.
+    {
+        name: 'choice',
+        test: ours('kit/forms/radio-group'),
+        priority: 22,
+    },
+    // The larger fields, with the calendar: 9 kB, for the filter of the doctors and the forms of a login.
     {
         name: 'fields',
-        test: ours(
-            'kit/forms/(?:form-field|text-input|select|radio-group|money-input|date-input)',
-        ),
+        test: ours('kit/forms/(?:money-input|date-input)'),
         priority: 20,
     },
-    // The website: its frame and the parts its pages are made of.
+    // The website: its frame and the parts its pages are made of. Not what our people write in blocks (content-blocks.tsx): five pages
+    // show that, and it comes with them.
     {
         name: 'site',
         test: ours(
-            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip)|kit/content/content-blocks',
+            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip|list-focus|language-label)',
         ),
         priority: 10,
     },
@@ -266,6 +286,8 @@ export default defineConfig({
             'resources/views/mail/*',
             // Spec yardsticks: written by scripts/spec-*.py and compared byte for byte by their --check step.
             'tests/Schema/*.json',
+            // The copy of services/ai/openapi.yaml, compared byte for byte by scripts/ai-contract.py --check.
+            'tests/Fixtures/AI/openapi.yaml',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

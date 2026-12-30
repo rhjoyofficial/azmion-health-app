@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 /*
- * The routes of the messages as data (plan-WP-15 "Routes", 15a): who may call each one, its limiter and its middleware, in the order
+ * The routes of the module as data (plan-WP-15 "Routes", 15a and 15b): who may call each one, its limiter and its middleware, in the order
  * they run. A route that is missing here, or has another guard, is red.
  */
 
@@ -43,7 +43,62 @@ const MESSAGE_ROUTES = [
     'POST api/v1/me/notifications/read' => MESSAGE_API,
 ];
 
-it('guards each route of the messages, and has no other', function (): void {
+/**
+ * The routes of the conversations, the complaints and the contact page (plan-WP-15 "Routes", 15b), as one line each: what they may
+ * do, and what stands at the door after the login and its surface.
+ *
+ * @return array<string, list<string>>
+ */
+function wp15bWantedRoutes(): array
+{
+    $own = 'can:support.chat.use';
+    $file = 'can:support.complaints.file';
+    $write = ['throttle:support_write', Idempotency::class];
+    $routes = [];
+    // The own side: conversations and complaints, on the website, in the console and in the phone app.
+    foreach (['app' => MESSAGE_APP, 'console' => MESSAGE_CONSOLE, 'api/v1' => MESSAGE_API] as $area => $door) {
+        $door = array_slice($door, 0, -2);
+        $talk = $area === 'api/v1' ? ['GET support/threads', 'POST support/threads', 'POST support/threads/{thread}/messages', 'POST support/callback-requests']
+            : ['GET support', 'POST support/messages', 'POST support/call-backs'];
+        $cases = ['GET complaints', 'GET complaints/{complaint}', 'POST complaints', 'POST complaints/{complaint}/messages', 'POST complaints/{complaint}/accept', 'POST complaints/{complaint}/reopen'];
+        foreach ([$own => $talk, $file => $cases] as $right => $lines) {
+            foreach ($lines as $line) {
+                [$method, $path] = explode(' ', $line);
+                $routes["{$method} {$area}/{$path}"] = [...$door, $right, ...($method === 'GET' ? ['throttle:api'] : $write)];
+            }
+        }
+    }
+    // What is written down is written once (Idempotency); a number is shown a few times an hour (support_number).
+    $once = [Idempotency::class];
+    $number = ['throttle:support_number'];
+    $desk = function (string $address, array $door, array $steps) use (&$routes): void {
+        foreach ($steps as $line => $more) {
+            [$method, $path] = explode(' ', $line);
+            $routes[rtrim("{$method} {$address}/{$path}", '/')] = [...$door, ...$more];
+        }
+    };
+    $complaint = ['GET ' => [], 'GET {complaint}' => [], 'POST {complaint}/take' => [], 'POST {complaint}/seen' => [], 'POST {complaint}/topic' => [], 'POST {complaint}/visit' => [],
+        'POST {complaint}/clinical' => [], 'POST {complaint}/number' => $number, 'POST {complaint}/notes' => $once, 'POST {complaint}/reply' => $once,
+        'POST {complaint}/ask-doctor' => $once, 'POST {complaint}/resolve' => $once, 'POST {complaint}/escalate' => $once];
+    $handle = ['can:support.complaints.handle', 'throttle:api'];
+    $desk('admin/complaints', [...MESSAGE_ADMIN, ...$handle], [...$complaint, 'GET list' => []]);
+    $desk('console/shift-complaints', [...array_slice(MESSAGE_CONSOLE, 0, -2), ...$handle], $complaint);
+    // The doctor who is asked: nothing but the question.
+    $desk('console/questions', [...array_slice(MESSAGE_CONSOLE, 0, -2), 'can:support.complaints.answer_own'], ['GET ' => ['throttle:api'], 'GET {statement}' => ['throttle:api'], 'POST {statement}/answer' => $write]);
+    $admin = [...MESSAGE_ADMIN, 'throttle:api'];
+    $desk('admin/support', [...$admin, 'can:support.chat.answer'], ['GET ' => [], 'GET threads/{thread}' => [], 'POST threads/{thread}/take' => [], 'POST threads/{thread}/messages' => $once,
+        'POST threads/{thread}/close' => [], 'POST threads/{thread}/seen' => [], 'POST threads/{thread}/number' => $number]);
+    $desk('admin/support/tasks', [...$admin, 'can:support.call_tasks.work'], ['GET ' => [], 'POST {task}/take' => [], 'POST {task}/number' => $number, 'POST {task}/outcome' => []]);
+    $desk('admin/support/contact', [...$admin, 'can_any:support.chat.answer,support.complaints.handle'], ['GET ' => [], 'GET {message}' => [], 'POST {message}/take' => [], 'POST {message}/seen' => [],
+        'POST {message}/hand-over' => [], 'POST {message}/number' => $number, 'POST {message}/complaint' => $once, 'POST {message}/done' => $once, 'POST {message}/spam' => $once]);
+    $desk('admin/support/alarm-phones', [...$admin, 'can:settings.edit'], ['GET ' => [], 'POST ' => ['step_up'], 'POST confirm' => ['step_up'], 'DELETE {place}' => ['step_up']]);
+    // The emergency numbers, for everybody (WP-05).
+    $routes['GET api/v1/emergency-info'] = ['api', 'cache.headers:public;max_age=3600;stale_if_error=604800;etag', 'throttle:public'];
+
+    return $routes;
+}
+
+it('guards each route of the messages, of the conversations and of the complaints, and has no other', function (): void {
     $namespace = substr(SupportServiceProvider::class, 0, (int) strrpos(SupportServiceProvider::class, '\\'));
     $found = [];
     foreach (Route::getRoutes()->getRoutes() as $route) {
@@ -52,7 +107,7 @@ it('guards each route of the messages, and has no other', function (): void {
         }
     }
     ksort($found);
-    $wanted = MESSAGE_ROUTES;
+    $wanted = [...MESSAGE_ROUTES, ...wp15bWantedRoutes()];
     ksort($wanted);
 
     expect($found)->toBe($wanted);

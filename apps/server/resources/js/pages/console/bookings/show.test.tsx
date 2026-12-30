@@ -132,3 +132,23 @@ describe('one patient', () => {
         expect(screen.getByText('There is no recording.')).toBeInTheDocument();
     });
 });
+
+it('says who sent the patient and why, and nothing of it without a referral', () => {
+    const { rerender } = renderKit(
+        <ConsoleBooking
+            {...onePatient}
+            referral={{
+                kind: 'second_opinion',
+                from: 'Dr. Farhana Haque',
+                reason: 'Pain in the chest on the stairs.',
+                askedAt: '2027-01-15T06:00:00Z',
+            }}
+        />,
+    );
+    expect(screen.getByText('Comes for a second opinion')).toBeVisible();
+    expect(screen.getByText('Pain in the chest on the stairs.')).toBeVisible();
+    expect(screen.getByText(/Dr\. Farhana Haque/)).toBeVisible();
+
+    rerender(<ConsoleBooking {...onePatient} />);
+    expect(screen.queryByText('Comes for a second opinion')).toBeNull();
+});

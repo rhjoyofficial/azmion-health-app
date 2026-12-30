@@ -56,6 +56,7 @@ describe.each(['bn', 'en'] as const)('SiteShell, %s', (locale) => {
                     languageHrefs: { bn: '/bn/faq', en: '/en/faq' },
                     signInHref: '/app/sign-in',
                     bookHref: '/app',
+                    supportPhone: null,
                 }}
                 banner={<p>Sample banner</p>}
             >

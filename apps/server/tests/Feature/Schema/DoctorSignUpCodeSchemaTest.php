@@ -27,8 +27,8 @@ function wp11PurposeRow(string $purpose): bool
         VALUES (decode(?, 'hex'), ?, 'x', TIMESTAMPTZ '2027-01-15 06:00:00+00', 'doctor')", [bin2hex(random_bytes(32)), $purpose]);
 }
 
-it('takes the twelve purposes and no other', function (): void {
-    expect(wp11PurposeValues())->toBe([...WP11_PURPOSES_BEFORE, 'doctor_sign_up'])
+it('takes the thirteen purposes and no other', function (): void {
+    expect(wp11PurposeValues())->toBe([...WP11_PURPOSES_BEFORE, 'doctor_sign_up', 'alarm_phone']) // the last: plan-WP-15, 015020
         ->and(wp11PurposeRow('doctor_sign_up'))->toBeTrue()
         ->and(fn () => DB::transaction(fn () => wp11PurposeRow('doctor_signup')))->toThrow(QueryException::class, 'otp_codes_purpose_check');
 });

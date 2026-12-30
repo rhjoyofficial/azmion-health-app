@@ -16,12 +16,17 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\AI\Jobs\AiWatchman;
+use App\Modules\AI\Jobs\DueBriefsJob;
+use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
+use App\Modules\Booking\Jobs\PassOfferLapseJob;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
 use App\Modules\Calls\Jobs\DecideOverdueJob;
+use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
@@ -43,7 +48,9 @@ use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
 use App\Modules\Payments\Jobs\NightlySumsJob;
+use App\Modules\Payments\Jobs\PayShiftJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
+use App\Modules\Payments\Jobs\ReleaseEarningsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
@@ -55,6 +62,10 @@ use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
 use App\Modules\Prescriptions\Jobs\MakePapersJob;
 use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
+use App\Modules\Support\Jobs\AlarmClockJob;
+use App\Modules\Support\Jobs\CloseQuietThreadsJob;
+use App\Modules\Support\Jobs\ComplaintClockJob;
+use App\Modules\Support\Jobs\EndContactMessagesJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -133,8 +144,12 @@ Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping()
 Schedule::job(new TickInstantQueueJob)->everyFiveSeconds();
 // Decision 31: a doctor who cannot come, or who can after all, and the bookings nobody answered for.
 Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
+// Plan-WP-19 decision 17: the offer of a dearer doctor that nobody answered in time.
+Schedule::job(new PassOfferLapseJob)->everyMinute()->withoutOverlapping();
 // Decision 41: who did not come. While nobody can say who was in a call, nobody is judged.
 Schedule::job(new NoShowCheckJob)->everyMinute()->withoutOverlapping();
+// Decision 43: a referral nobody answered or booked in its days.
+Schedule::job(new ExpireReferralsJob)->hourlyAt(35)->withoutOverlapping();
 // Decision 48: the forms and recordings of people whose years of the health record are over.
 Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 
@@ -149,6 +164,9 @@ Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
 // Decision 42: every night our payments are held against what the bank says.
 Schedule::job(new NightlyCompareJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
 Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dhaka');
+// Decisions 37 and 51: the shares whose days are over are ready to withdraw, and the hours of a shift whose own job was lost.
+Schedule::job(new PayShiftJob)->dailyAt('02:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new ReleaseEarningsJob)->dailyAt('05:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
@@ -160,6 +178,8 @@ Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')-
 Schedule::job(new LookAtRoomsJob)->everyFifteenSeconds()->withoutOverlapping(2);
 Schedule::job(new RingJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
+// Numbers of invited guests, some days after the consult was closed (plan-WP-16, beside the call 18).
+Schedule::job(new ForgetInvitedNumbersJob)->dailyAt('03:55')->timezone('Asia/Dhaka')->withoutOverlapping(120);
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
@@ -189,6 +209,19 @@ Schedule::job(new TellVisitDueJob)->dailyAt('10:05')->timezone('Asia/Dhaka')->wi
 // Decision 8: papers signed before the patient's side stood.
 Schedule::job(new FillPatientRowsJob)->dailyAt('02:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('prescriptions:verify')->dailyAt('00:50')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Support (plan-WP-15 decisions 21 and 34): danger words nobody has looked at, and conversations nobody went on with.
+Schedule::job(new AlarmClockJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
+// Decision 27: the dates of the complaints.
+Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
+// Decision 40: what came through the contact page and is no complaint.
+Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The AI (plan-WP-20 decision 15): tasks whose worker was killed are taken up again.
+Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
+// Decision 11: the brief for the doctor, some time before the consult.
+Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

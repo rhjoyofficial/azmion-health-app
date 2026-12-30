@@ -307,7 +307,7 @@ it('makes a copy with 100 pages in less than 64 MB of memory and far below the t
         ->and(StoredFile::query()->findOrFail($job->file_id)->size_bytes)->toBeGreaterThan(70_000_000);
 });
 
-it('knows the shape of a document and of a value', function (array $resource, array $errors): void {
+it('knows the shape of a document, of a value and of a referral', function (array $resource, array $errors): void {
     $patient = ['resourceType' => 'Patient', 'id' => 'p1', 'name' => [['text' => 'Rahima']]];
     $bundle = fn (array $resource): array => ['resourceType' => 'Bundle', 'type' => 'collection', 'entry' => [['resource' => $patient], ['resource' => ['id' => 'x', ...$resource]]]];
 
@@ -320,6 +320,7 @@ it('knows the shape of a document and of a value', function (array $resource, ar
         'content' => [['attachment' => ['contentType' => 'image/jpeg', 'url' => 'files/1-1.jpg']]]];
     $value = ['resourceType' => 'Observation', 'status' => 'final', 'subject' => ['reference' => 'Patient/p1'], 'code' => ['text' => 'Glucose'], 'effectiveDateTime' => '2027-01-15',
         'valueQuantity' => ['value' => 5.4, 'unit' => 'mmol/L']];
+    $asked = ['resourceType' => 'ServiceRequest', 'status' => 'draft', 'intent' => 'proposal', 'subject' => ['reference' => 'Patient/p1']];
 
     return [
         'a document' => [$document, []],
@@ -336,6 +337,10 @@ it('knows the shape of a document and of a value', function (array $resource, ar
         'a value without a code' => [['code' => []] + $value, ['code']],
         'a value that is no number' => [['valueQuantity' => ['value' => '5.4', 'unit' => 'mmol/L']] + $value, ['valueQuantity']],
         'a value without a unit' => [['valueQuantity' => ['value' => 5.4]] + $value, ['valueQuantity']],
+        'a referral' => [$asked, []],
+        'a referral of somebody else' => [['subject' => ['reference' => 'Patient/p2']] + $asked, ['subject.reference']],
+        'a referral with an unknown status' => [['status' => 'proposed'] + $asked, ['status']],
+        'a referral without an intent' => [array_diff_key($asked, ['intent' => 1]), ['intent']],
         'a value with a broken day' => [['effectiveDateTime' => 'yesterday'] + $value, ['effectiveDateTime']],
     ];
 });

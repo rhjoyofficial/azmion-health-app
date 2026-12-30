@@ -10,6 +10,7 @@ use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\Booking\DataRights\HealthRecordYears;
+use App\Modules\Booking\Events\VisitWordsPurged;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
@@ -97,6 +98,7 @@ final class PurgeIntakeAfterYearsJob implements ShouldQueue
         }
         $file = $row instanceof VoiceNote ? StoredFile::query()->whereKey($row->file_id)->whereNull('deleted_at')->lockForUpdate()->first() : null;
         $row->delete();
+        DB::afterCommit(static fn () => VisitWordsPurged::dispatch($row->booking_id));
         DB::table('deletion_logs')->insert([
             'data_type' => $row->getTable(), 'record_id' => $row->id, 'person_id' => $personId, 'method' => 'deleted', 'trigger' => 'retention',
             'rule_key' => HealthRecordYears::RULE, 'rule_value' => (string) $years->years(), 'files_deleted' => $file === null ? 0 : 1, 'job_run_id' => $runId,

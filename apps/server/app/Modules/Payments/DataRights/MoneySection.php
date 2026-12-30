@@ -43,7 +43,7 @@ final class MoneySection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['checkouts', 'payments', 'refunds', 'patient_dues', 'invoices', OwnerBalances::TABLE, 'money_approvals', 'money_differences', 'refund_requests',
+        return ['checkouts', 'payments', 'refunds', 'patient_dues', 'invoices', OwnerBalances::TABLE, 'money_approvals', 'money_differences', 'settlement_rows', 'refund_requests',
             'wallet_payouts', 'wallet_adjustments'];
     }
 
@@ -114,6 +114,12 @@ final class MoneySection implements PersonDataSection
         self::empty($report, $ctx, 'wallet_payouts', ['account_name', 'account_enc'], <<<'SQL'
             UPDATE wallet_payouts SET account_name = NULL, account_enc = NULL WHERE user_id = ? AND ended_at IS NOT NULL AND account_enc IS NOT NULL RETURNING id
             SQL, [$payer]);
+        self::empty($report, $ctx, 'settlement_rows', ['resolution_note'], <<<'SQL'
+            UPDATE settlement_rows SET resolution_note = ?
+            WHERE resolution_note <> ? AND (payment_id IN (SELECT p.id FROM payments p JOIN checkouts c ON c.id = p.checkout_id WHERE c.payer_user_id = ?)
+                OR refund_id IN (SELECT r.id FROM refunds r JOIN checkouts c ON c.id = r.checkout_id WHERE c.payer_user_id = ?)
+                OR wallet_payout_id IN (SELECT w.id FROM wallet_payouts w WHERE w.user_id = ?)) RETURNING id
+            SQL, [self::ERASED_REASON, self::ERASED_REASON, $payer, $payer, $payer]);
         // A difference names a payment, a refund, a paper, a line of the bank or an account, mostly one of them alone (CompareSums).
         self::empty($report, $ctx, 'money_differences', ['note'], <<<'SQL'
             WITH paid AS (SELECT p.id FROM payments p JOIN checkouts c ON c.id = p.checkout_id WHERE c.payer_user_id = ?)

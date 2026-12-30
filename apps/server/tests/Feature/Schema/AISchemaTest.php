@@ -96,8 +96,8 @@ describe('ai_jobs', function (): void {
         'negative input tokens' => [['input_tokens' => -1], 'ai_jobs_input_tokens_check'],
         'negative output tokens' => [['output_tokens' => -1], 'ai_jobs_output_tokens_check'],
         'negative audio seconds' => [['audio_seconds' => -1], 'ai_jobs_audio_seconds_check'],
-        'subject type without id' => [['subject_type' => 'voice_note'], 'ai_jobs_subject_check'],
-        'subject id without type' => [['subject_id' => aiMissingId()], 'ai_jobs_subject_check'],
+        'subject type without id' => [['subject_type' => 'voice_note', 'subject_id' => null], 'ai_jobs_subject_check'],
+        'subject id without type' => [['subject_type' => null, 'subject_id' => aiMissingId()], 'ai_jobs_subject_check'],
         'missing vendor' => [['vendor_id' => aiMissingId()], 'ai_jobs_vendor_id_foreign'],
         'missing consult' => [['consult_id' => aiMissingId()], 'ai_jobs_consult_id_foreign'],
     ]);
@@ -134,11 +134,11 @@ describe('transcript_segments', function (): void {
         schemaAccepts(fn () => TranscriptSegment::factory()->create(['confidence_bp' => null]));
     });
 
-    it('stores a retried line once per participant (UNIQUE participant, seq)', function (): void {
+    it('stores a retried line once per participant (UNIQUE participant, origin, seq)', function (): void {
         $segment = TranscriptSegment::factory()->create();
         $sameParticipant = ['call_participant_id' => $segment->call_participant_id, 'call_session_id' => $segment->call_session_id, 'consult_id' => $segment->consult_id];
 
-        schemaRefuses(fn () => TranscriptSegment::factory()->create($sameParticipant + ['seq' => $segment->seq]), 'transcript_segments_participant_seq_unique');
+        schemaRefuses(fn () => TranscriptSegment::factory()->create($sameParticipant + ['seq' => $segment->seq]), 'transcript_segments_participant_origin_seq_unique');
         schemaAccepts(fn () => TranscriptSegment::factory()->create($sameParticipant + ['seq' => $segment->seq + 1]));
     });
 
@@ -204,8 +204,9 @@ describe('ai_drafts', function (): void {
         $draft = AiDraft::factory()->forConsult()->create();
         $stranger = Person::factory()->create();
 
-        schemaRefuses(fn () => AiDraft::factory()->create(['consult_id' => $draft->consult_id, 'person_id' => $stranger->id, 'kind' => 'soap']), 'ai_drafts_consult_person_foreign');
-        schemaRefuses(fn () => DB::table('ai_drafts')->where('id', $draft->id)->update(['person_id' => $stranger->id]), 'ai_drafts_consult_person_foreign');
+        schemaRefuses(fn () => AiDraft::factory()->create(['consult_id' => $draft->consult_id, 'person_id' => $stranger->id, 'kind' => 'soap', 'for_doctor_id' => $draft->for_doctor_id, 'status' => 'discarded']), 'ai_drafts_consult_person_foreign');
+        // Since 020000 its guard speaks before the foreign key.
+        schemaRefuses(fn () => DB::table('ai_drafts')->where('id', $draft->id)->update(['person_id' => $stranger->id]), 'the words of a draft never change');
     });
 
     it('offers (id, consult_id) for the consult_notes composite FK the lead adds in 001900', function (): void {
@@ -239,7 +240,7 @@ describe('ai_draft_items and ai_draft_diffs', function (): void {
     })->with([
         'confidence above 10000' => [['confidence_bp' => 10001], 'ai_draft_items_confidence_bp_check'],
         'negative confidence' => [['confidence_bp' => -1], 'ai_draft_items_confidence_bp_check'],
-        'decision' => [['decision' => 'accepted'], 'ai_draft_items_decision_check'],
+        'decision' => [['decision' => 'accepted', 'decided_at' => CarbonImmutable::now()], 'ai_draft_items_decision_check'],
         'missing draft' => [['draft_id' => aiMissingId()], 'ai_draft_items_draft_id_foreign'],
     ]);
 

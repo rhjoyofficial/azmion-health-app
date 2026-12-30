@@ -54,6 +54,12 @@ final class SeenPeople
             ->distinct()->pluck('item_id')->map(strval(...))->all());
     }
 
+    /** The person, or a manager of the family: whoever decides for them. */
+    public function manages(User $viewer, string $personId): bool
+    {
+        return in_array($this->access->basis($viewer, $personId, Scope::Manage), [PersonBasis::Own, PersonBasis::FamilyManager], true);
+    }
+
     public function has(User $viewer, string $personId): bool
     {
         return $this->access->anyBasis($viewer, $personId) !== null

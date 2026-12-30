@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { AccountSwitcher, UserMenu } from './account';
-import { ActingForBar, SampleDataRibbon, SkipLink } from './bars';
+import { ActingForBar } from './acting-for-bar';
+import { SampleDataRibbon, SkipLink } from './bars';
 import { LanguageToggle, LowDataToggle } from './preferences';
 import {
     NotificationsButton,

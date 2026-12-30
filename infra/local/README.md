@@ -10,6 +10,7 @@ Everything the server needs runs here in Docker. Run all commands from the repo 
 - livekit (1.14.1), port 57880: call server. No room opens without our server, and it rings `http://app:8000/webhooks/livekit` when somebody comes or goes; recording comes with WP-16b
 - film-cutter (ffmpeg 7.1.6 from Debian, `film-cutter/Dockerfile`): makes the two versions of a health video; no port, no network, no secret. It ends after each film and is started again, so `Restarting` in the status is normal
 - pdf (Gotenberg 9.12.0 with Chromium, MIT licence, held by its digest): makes our own pages into PDFs, receipts today; no port, a network of its own that only horizon shares, no way out. Try it: `PdfContainerTest` says how
+- ai (our own, `services/ai`, Python 3.14): the AI service with the practice AI; no port, a network of its own that only horizon shares, no way out, no password to anything. Try its walls: `pwsh scripts/check-ai-service.ps1`
 - app (PHP 8.5 image from `php/Dockerfile`), port 58000; horizon; reverb, port 58080; scheduler
 
 All ports listen on 127.0.0.1 only. They differ from the usual ones because Laragon on this PC uses 5432, 6379, 8025 and 1025.

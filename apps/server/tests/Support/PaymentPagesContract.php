@@ -11,7 +11,7 @@ namespace Tests\Support;
 final class PaymentPagesContract
 {
     /** @var list<string> the page types first, then what they import */
-    public const array FILES = ['types/payment-pages.d.ts', 'types/accounts-pages.d.ts', 'types/auth-pages.d.ts', 'kit/data/list-query.ts'];
+    public const array FILES = ['types/payment-pages.d.ts', 'types/payout-pages.d.ts', 'types/accounts-pages.d.ts', 'types/auth-pages.d.ts', 'kit/data/list-query.ts'];
 
     private static ?PagesContract $reader = null;
 

@@ -12,6 +12,7 @@ use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Enums\ShiftKind;
 use App\Modules\Doctors\Enums\ShiftStatus;
 use App\Modules\Doctors\Events\DutyStatusChanged;
+use App\Modules\Doctors\Events\ShiftClosed;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\SwapRequests;
@@ -81,6 +82,7 @@ final class TickShifts
         $this->closeSeats($shift);
         $shift->forceFill(['status' => ShiftStatus::Closed->value, 'hourly_rate_taka' => $this->rate($shift)])->save();
         $this->audit->audit('duty_shift.closed', $shift, ['status' => $was], ['status' => $shift->status, 'hourly_rate_taka' => $shift->hourly_rate_taka]);
+        event(new ShiftClosed($shift->id));
 
         return 1;
     }

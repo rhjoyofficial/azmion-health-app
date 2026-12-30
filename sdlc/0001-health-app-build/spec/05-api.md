@@ -220,7 +220,7 @@ Not HTTP: the app lock (FR-ACC-12) is local; switching between family accounts o
 | GET | /instant-queue/entries/{id} | owner side | FR-BKG-03, FR-BKG-04 | position, live wait; doctor name + BMDC no. once assigned; live by `private-bookings.{booking_id}` |
 | DELETE | /instant-queue/entries/{id} | owner side | FR-BKG-03 | leave the queue, refund by rules |
 | POST | /referrals | DOC (S), DUT (S) | FR-BKG-09 | to doctor or speciality; pending patient consent |
-| POST | /referrals/{id}/consent | PAT, FAD | FR-BKG-09 | creates the booking request |
+| POST | /referrals/{id}/consent | PAT, FAD | FR-BKG-09 | consent true with version and shown_locale, or false; the patient then books (plan-WP-12 decision 43) |
 | GET | /partner-clinics/{id}/slots | PAT, FAD, CG | FR-BKG-10 | C priority |
 | POST | /clinic-visits | PAT, FAD, CG (S) | FR-BKG-10 | to partner clinic queue; IDEM |
 | POST | /admin/bookings/{id}/no-show-override | OPS (R), FIN (R) | FR-BKG-12 | the no-show job applies rules; humans only override |
@@ -478,7 +478,7 @@ Phone browser use of queue, chat and sign (FR-DPT-08) uses the same endpoints th
 | GET | /admin/ai/usage | ADM, ML, FIN (cost) | FR-AID-08 | jobs, seconds, tokens, cost; PAG |
 | POST | /admin/ai/evaluations | ML, ADM | FR-AID-08 | run the evaluation set against the active adapters |
 | GET | /admin/ai/evaluations/{id} | ML, ADM | FR-AID-08 | pass/fail per criterion |
-| POST | /internal/ai/jobs/{id}/result | AI service | FR-AID-01, FR-AID-04, FR-AID-05, FR-VLT-06 | HMAC; private network |
+| (none) | results of AI tasks | | FR-AID-01, FR-AID-04, FR-AID-05, FR-VLT-06 | Changed by WP-20a (plan-WP-20 decision 3): the service never calls us. Laravel asks it: `services/ai/openapi.yaml`, both directions signed (1.2), an own secret for each |
 | POST | /internal/ai/consults/{id}/transcript-lines | AI service | FR-AID-02 | HMAC; batch of lines; rebroadcast to the doctor channel |
 | POST | /internal/ai/consults/{id}/prompts | AI service | FR-AID-03 | HMAC; dropped if the switch is off |
 The AI service's own API is in `07-ai.md` section 3.

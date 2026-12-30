@@ -14,9 +14,9 @@ use App\Core\Notify\TemplateStatus;
 use App\Core\Settings\Models\SettingChange;
 use App\Core\Ui\BrandTheme;
 use App\Core\Ui\Words;
+use App\Modules\Support\Support\WebAddresses;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Normalizer;
 
 /**
  * What a message text may say (plan-WP-15 decisions 5, 10 and 19): asked when a draft is saved and again when it is published or an
@@ -163,19 +163,12 @@ final class TextRules
         return match (true) {
             $foreign !== [] => self::words('value_not_allowed', ['list' => self::listed($foreign)]),
             preg_match('/[{}]/', $rest) === 1 => self::words('bracket'),
-            self::hasAddress($rest) => self::words('address', ['place' => '{{link}}']),
+            // Only `{{link}}` leads somewhere, and we fill it.
+            WebAddresses::any($rest) => self::words('address', ['place' => '{{link}}']),
             self::holdsOneOf($names, $rest) => self::words('our_name', ['place' => '{{brand}}']),
             $word !== null => self::words('fixed_word', ['word' => $word]),
             default => null,
         };
-    }
-
-    /** Only `{{link}}` leads somewhere, and we fill it. Letters on both sides of a dot, without a blank, are an address. */
-    private static function hasAddress(string $text): bool
-    {
-        $text = (string) preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\x{00AD}]/u', '', $text);
-
-        return preg_match('~://|\bwww\.|[\p{L}\p{M}\p{N}]\.[\p{L}\p{M}]{2,}~iu', Normalizer::normalize($text, Normalizer::FORM_KC) ?: $text) === 1;
     }
 
     /**

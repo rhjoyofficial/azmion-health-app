@@ -47,6 +47,47 @@ export const adminNav: NavNode[] = [
                 href: '/admin/bookings',
                 permissions: ['booking.bookings.read_office'],
             },
+            // WP-16: the calls of a day, and the consults that wait for a word of the office.
+            {
+                key: 'consults',
+                labelKey: 'admin_nav.consults',
+                href: '/admin/consults',
+                permissions: ['calls.quality.read'],
+            },
+            {
+                key: 'consults-waiting',
+                labelKey: 'admin_nav.consults_waiting',
+                href: '/admin/consults/waiting',
+                permissions: ['booking.no_shows.override'],
+            },
+            // WP-15b: what people wrote to us (AD-17) and whom to call (AD-18).
+            {
+                key: 'support',
+                labelKey: 'admin_nav.support',
+                href: '/admin/support',
+                permissions: ['support.chat.answer'],
+            },
+            {
+                key: 'complaints',
+                labelKey: 'admin_nav.complaints',
+                href: '/admin/complaints',
+                permissions: ['support.complaints.handle'],
+            },
+            {
+                key: 'contact',
+                labelKey: 'admin_nav.contact',
+                href: '/admin/support/contact',
+                permissions: [
+                    'support.chat.answer',
+                    'support.complaints.handle',
+                ],
+            },
+            {
+                key: 'support-tasks',
+                labelKey: 'admin_nav.support_tasks',
+                href: '/admin/support/tasks',
+                permissions: ['support.call_tasks.work'],
+            },
             // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
             {
                 key: 'patient-lookup',
@@ -248,6 +289,13 @@ export const adminNav: NavNode[] = [
                     'admin.settings.read_history',
                 ],
             },
+            // WP-20a: the AI (AD-31): is it there, its switches, what it did and cost.
+            {
+                key: 'ai',
+                labelKey: 'admin_nav.ai',
+                href: '/admin/ai',
+                permissions: ['ai.switches.change', 'ai.usage.read'],
+            },
             {
                 key: 'roles',
                 labelKey: 'admin_nav.roles',
@@ -271,6 +319,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.areas',
                 href: '/admin/areas',
                 permissions: ['admin.areas.manage'],
+            },
+            // WP-15b: who is woken by a danger word (plan-WP-15 decision 34).
+            {
+                key: 'alarm-phones',
+                labelKey: 'admin_nav.alarm_phones',
+                href: '/admin/support/alarm-phones',
+                permissions: ['settings.edit'],
             },
             {
                 key: 'helplines',

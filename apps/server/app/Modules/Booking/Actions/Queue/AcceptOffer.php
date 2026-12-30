@@ -7,6 +7,7 @@ namespace App\Modules\Booking\Actions\Queue;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Events\OfferChanged;
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * The duty doctor says yes (plan-WP-12 decision 39): seat, booking, entry, consult, in this order. The doctor is asked again under the
+ * The duty doctor says yes (plan-WP-12 decision 39): person, seat, booking, entry, consult, in this order. The doctor is asked again under the
  * lock of the seat: on a running shift, switched on, approved, in date, with the role and the login. Then the patient is theirs, the
  * seat is busy, and the patient's side sees name, degree and BMDC number at once.
  *
@@ -40,6 +41,7 @@ final class AcceptOffer
 {
     public function __construct(
         private readonly OwnOffer $offers,
+        private readonly PersonGuard $people,
         private readonly DutySeats $seats,
         private readonly DutyAvailabilityPort $duty,
         private readonly NotTheirDoctor $notTheirs,
@@ -60,6 +62,8 @@ final class AcceptOffer
         [$doctorId, $seen] = $this->offers->open($user, $entryId);
 
         $bookingId = DB::transaction(function () use ($user, $doctorId, $seen): string {
+            // Held first: a doctor who is given the care of this patient in this moment is not given the patient.
+            $this->people->hold(Booking::query()->findOrFail($seen->booking_id, ['id', 'person_id'])->person_id);
             $seat = $this->seats->lock((string) $seen->duty_shift_id, $doctorId) ?? throw new BookingProblem('offer_expired');
             DB::update('UPDATE bookings SET updated_at = updated_at WHERE id = ?', [$seen->booking_id]);
             $booking = Booking::query()->findOrFail($seen->booking_id);
