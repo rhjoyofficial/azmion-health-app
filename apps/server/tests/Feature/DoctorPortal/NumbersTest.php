@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingsService;
 use App\Modules\DoctorPortal\Actions\Numbers\ReadNumbers;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Support\Jobs\CountReviewsJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
+use Tests\Support\RatingFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\RxFixtures;
 
@@ -44,17 +45,6 @@ function numbersClosed(string $consultId, string $endedAt): void
     DB::statement('ALTER TABLE bookings ENABLE TRIGGER USER');
 }
 
-function numbersStar(string $doctorId, int $stars, string $at): void
-{
-    [$consult] = RxFixtures::treating();
-    foreach (['bookings' => ['id' => $consult->booking_id], 'consults' => ['id' => $consult->id]] as $table => $row) {
-        DB::statement("ALTER TABLE {$table} DISABLE TRIGGER USER");
-        DB::table($table)->where($row)->update(['doctor_id' => $doctorId]);
-        DB::statement("ALTER TABLE {$table} ENABLE TRIGGER USER");
-    }
-    DB::table('reviews')->insert(['consult_id' => $consult->id, 'author_user_id' => DB::table('users')->value('id'), 'author_side' => 'patient', 'rating' => $stars, 'status' => 'approved', 'moderated_at' => $at]);
-}
-
 it('counts a finished consult today, with its length and the wait of the patient', function (): void {
     expect(($this->numbers)()['spans']['today'])->toBe(['consults' => 0, 'waitSeconds' => null, 'lengthSeconds' => null, 'noShows' => 0]);
     numbersClosed($this->consult->id, '2027-01-15 05:00:00');
@@ -86,17 +76,32 @@ it('counts a patient who did not come, unless the office said that it was none',
     expect(($this->numbers)()['spans']['today']['noShows'])->toBe(0);
 });
 
-it('shows stars only while patients may give them, and never from too few', function (): void {
+it('shows the stars the public sees and no live ones, so that a single review moves nothing on the page', function (): void {
+    $published = fn (array $stars) => RatingFixtures::published(OfficeFixtures::office(['OPS']), $this->doctorId, $stars);
+    $count = fn () => app()->call([new CountReviewsJob, 'handle']);
     expect(($this->numbers)()['stars'])->toBeNull();
     MessageFixtures::setting('reviews.ratings_enabled', true);
-    foreach ([5, 4, 5, 4] as $stars) {
-        numbersStar($this->doctorId, $stars, '2027-01-15 05:00:00');
-    }
-    expect(app(SettingsService::class)->int('reports.min_cell_size'))->toBe(5)
-        ->and(($this->numbers)()['stars'])->toBe(['average' => null, 'fewest' => 5]);
-    numbersStar($this->doctorId, 3, '2027-01-15 05:00:00');
-
+    $published([5, 4, 5, 4, 3]);
+    // Five are approved, and the public has no number before the count of the month (plan-WP-15 decisions 37 and 38).
+    expect(($this->numbers)()['stars'])->toBe(['average' => null, 'fewest' => 5]);
+    $count();
     expect(($this->numbers)()['stars'])->toBe(['average' => 4.2, 'fewest' => 5]);
+
+    // One more, by the day, by the night and by the first of the next month: nothing says that somebody gave one star.
+    $before = json_encode(array_diff_key(($this->numbers)(), ['countedAt' => 0]));
+    $published([1]);
+    expect(json_encode(array_diff_key(($this->numbers)(), ['countedAt' => 0])))->toBe($before);
+    $this->clock->set('2027-01-16 06:00:00');
+    ($this->night)();
+    expect(json_encode(array_diff_key(($this->numbers)(), ['countedAt' => 0])))->toBe($before);
+    $this->clock->set('2027-01-31 19:00:00');
+    $count();
+    expect(($this->numbers)()['stars'])->toBe(['average' => 4.2, 'fewest' => 5]);
+
+    // With two others it is a group of three, and the number moves.
+    $published([4, 4]);
+    $count();
+    expect(($this->numbers)()['stars'])->toBe(['average' => 3.8, 'fewest' => 5]);
 });
 
 it('gives a doctor the own numbers without money, and the office those of anybody by role', function (): void {

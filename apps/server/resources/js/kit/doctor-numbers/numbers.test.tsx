@@ -41,12 +41,14 @@ describe('the numbers of a doctor', () => {
         await expectNoAxeViolations(container);
     });
 
-    it('shows an average only from enough ratings on', () => {
+    it('shows the average the public sees, and says when there is none yet', () => {
         const { rerender } = renderKit(
             <DoctorNumbers numbers={numbers({ average: null, fewest: 5 })} />,
         );
         expect(
-            screen.getByText('The average stands here from 5 ratings on.'),
+            screen.getByText(
+                'The average stands here once 5 ratings are counted.',
+            ),
         ).toBeInTheDocument();
         rerender(
             <DoctorNumbers numbers={numbers({ average: 4.2, fewest: 5 })} />,
