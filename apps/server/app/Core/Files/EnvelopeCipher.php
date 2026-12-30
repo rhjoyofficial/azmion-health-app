@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 use Generator;
-use RuntimeException;
 
 /**
  * App-level encryption of one object (spec/01 section 9.1 "envelope"): libsodium secretstream XChaCha20-Poly1305,
@@ -34,16 +33,16 @@ final class EnvelopeCipher
     public static function encrypt($plain, $out, string $key, string $fileId): void
     {
         [$state, $header] = sodium_crypto_secretstream_xchacha20poly1305_init_push($key);
-        self::write($out, self::MAGIC.$header);
+        StreamBytes::write($out, self::MAGIC.$header);
 
         // Read one chunk ahead: the chunk with nothing after it gets the FINAL tag.
-        $chunk = self::readUpTo($plain, self::CHUNK);
+        $chunk = StreamBytes::upTo($plain, self::CHUNK);
         while (true) {
-            $next = self::readUpTo($plain, self::CHUNK);
+            $next = StreamBytes::upTo($plain, self::CHUNK);
             $tag = $next === ''
                 ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL
                 : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE;
-            self::write($out, sodium_crypto_secretstream_xchacha20poly1305_push($state, $chunk, self::context($fileId), $tag));
+            StreamBytes::write($out, sodium_crypto_secretstream_xchacha20poly1305_push($state, $chunk, self::context($fileId), $tag));
             if ($next === '') {
                 break;
             }
@@ -60,14 +59,14 @@ final class EnvelopeCipher
      */
     public static function decrypt($cipher, string $key, string $fileId): Generator
     {
-        $head = self::readUpTo($cipher, strlen(self::MAGIC) + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES);
+        $head = StreamBytes::upTo($cipher, strlen(self::MAGIC) + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES);
         if (! str_starts_with($head, self::MAGIC) || strlen($head) !== 28) {
             throw FileUnavailable::damaged($fileId, 'not an envelope object');
         }
         $state = sodium_crypto_secretstream_xchacha20poly1305_init_pull(substr($head, strlen(self::MAGIC)), $key);
 
         while (true) {
-            $sealed = self::readUpTo($cipher, self::CHUNK + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES);
+            $sealed = StreamBytes::upTo($cipher, self::CHUNK + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES);
             if ($sealed === '') {
                 throw FileUnavailable::damaged($fileId, 'cut off before its last chunk');
             }
@@ -79,7 +78,7 @@ final class EnvelopeCipher
             yield $plain;
 
             if ($tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL) {
-                if (self::readUpTo($cipher, 1) !== '') {
+                if (StreamBytes::upTo($cipher, 1) !== '') {
                     throw FileUnavailable::damaged($fileId, 'bytes after the last chunk');
                 }
 
@@ -91,35 +90,5 @@ final class EnvelopeCipher
     private static function context(string $fileId): string
     {
         return 'dorodi-file:'.$fileId;
-    }
-
-    /**
-     * Network streams may return fewer bytes than asked: keep reading until $length bytes or the end.
-     *
-     * @param  resource  $stream
-     */
-    private static function readUpTo($stream, int $length): string
-    {
-        $buffer = '';
-        while (strlen($buffer) < $length && ! feof($stream)) {
-            $read = fread($stream, max(1, $length - strlen($buffer)));
-            if ($read === false) {
-                throw new RuntimeException('reading a file stream failed');
-            }
-            if ($read === '') {
-                break;
-            }
-            $buffer .= $read;
-        }
-
-        return $buffer;
-    }
-
-    /** @param resource $stream */
-    private static function write($stream, string $bytes): void
-    {
-        if (fwrite($stream, $bytes) !== strlen($bytes)) {
-            throw new RuntimeException('writing a file stream failed');
-        }
     }
 }
