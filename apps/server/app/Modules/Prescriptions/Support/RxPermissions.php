@@ -23,5 +23,7 @@ final class RxPermissions
 
     public const string CLOSE = 'doctor_portal.consults.close';
 
+    public const string ANSWER_REPORT = 'doctor_portal.chats.answer';
+
     public const string CLOSE_FOR_DOCTOR = 'prescriptions.consults.close_for_doctor';
 }

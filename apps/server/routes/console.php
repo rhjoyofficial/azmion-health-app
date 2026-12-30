@@ -56,6 +56,10 @@ use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
+use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
+use App\Modules\Prescriptions\Jobs\MakePapersJob;
+use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
+use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
 use App\Modules\Support\Jobs\ComplaintClockJob;
@@ -191,6 +195,13 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 // every night the seals and the cancels are looked at.
 Schedule::job(new ChaseUnsignedJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new DropOldChangesJob)->hourlyAt(50)->withoutOverlapping();
+// Decision 30: papers whose file was never made, because the PDF maker or a worker was away.
+Schedule::job(new MakePapersJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 37: the bells of the next quarter of an hour, and a week before a medicine "until the next visit" ends.
+Schedule::job(new PlanMedicineTimesJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new TellVisitDueJob)->dailyAt('10:05')->timezone('Asia/Dhaka')->withoutOverlapping();
+// Decision 8: papers signed before the patient's side stood.
+Schedule::job(new FillPatientRowsJob)->dailyAt('02:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('prescriptions:verify')->dailyAt('00:50')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Support (plan-WP-15 decisions 21 and 34): danger words nobody has looked at, and conversations nobody went on with.

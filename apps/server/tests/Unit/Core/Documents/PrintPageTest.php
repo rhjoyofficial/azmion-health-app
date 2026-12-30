@@ -57,4 +57,42 @@ it('refuses every way out of the page', function (string $html): void {
     'nothing' => [''],
 ]);
 
+it('takes shapes that are drawn on the page itself', function (): void {
+    $drawing = '<svg class="pic" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">'
+        .'<circle cx="24" cy="24" r="9.5"/><path d="M24 3v7M8 8l5 5a1.5 1.5 0 0 1-2 -3z"/><rect x="1" y="2" width="3" height="4" fill="#000"/></svg>';
+
+    expect(new PrintPage(pdf13_html("<p>{$drawing}</p><table><tbody><tr><td>{$drawing}</td></tr></tbody></table>")))->toBeInstanceOf(PrintPage::class);
+});
+
+it('refuses a drawing that could load, say or run something', function (string $inside, string $attributes = ''): void {
+    expect(fn () => new PrintPage(pdf13_html("<svg viewBox=\"0 0 9 9\"{$attributes}>{$inside}</svg>")))->toThrow(InvalidArgumentException::class);
+})->with([
+    'a picture' => ['<image href="http://evil.test/x.png"/>'],
+    'a picture the old way' => ['<image xlink:href="http://evil.test/x.png"/>'],
+    'a style' => ['<style>@import "http://evil.test";</style>'],
+    'a script' => ['<script>1</script>'],
+    'a link' => ['<a href="http://evil.test"><path d="M0 0"/></a>'],
+    'markup of ours inside' => ['<foreignObject><p>x</p></foreignObject>'],
+    'a colour from an address' => ['<path d="M0 0" fill="url(http://evil.test#a)"/>'],
+    'a filter' => ['<path d="M0 0" filter="url(http://evil.test#a)"/>'],
+    'a style on a shape' => ['<path d="M0 0" style="fill:url(http://evil.test#a)"/>'],
+    'an event' => ['<path d="M0 0" onclick="x()"/>'],
+    'an event on the drawing' => ['<path d="M0 0"/>', ' onload="x()"'],
+    'a movement' => ['<animate attributeName="href" to="http://evil.test"/>'],
+    'a text' => ['hello'],
+    'a text element' => ['<text>hello</text>'],
+    'a drawing in a drawing' => ['<svg viewBox="0 0 1 1"></svg>'],
+    'a path that is no path' => ['<path d="M0 0 url(x)"/>'],
+]);
+
+it('refuses a drawing in the head and shapes without a drawing', function (): void {
+    expect(fn () => new PrintPage('<!doctype html><html><head><title>x</title></head><path d="M0 0"></path></html>'))->toThrow(InvalidArgumentException::class);
+});
+
+it('says how many sheets it may have', function (): void {
+    expect((new PrintPage(pdf13_html(), 2))->mayHave(2))->toBeTrue()->and((new PrintPage(pdf13_html(), 2))->mayHave(3))->toBeFalse()
+        ->and((new PrintPage(pdf13_html(), 1, 3))->mayHave(3))->toBeTrue()->and((new PrintPage(pdf13_html(), 1, 3))->mayHave(4))->toBeFalse()
+        ->and(fn () => new PrintPage(pdf13_html(), 3, 2))->toThrow(InvalidArgumentException::class);
+});
+
 it('has at least one page', fn () => new PrintPage(pdf13_html(), 0))->throws(InvalidArgumentException::class);

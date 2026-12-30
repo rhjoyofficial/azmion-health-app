@@ -41,10 +41,10 @@ final class GotenbergPdfMaker implements PdfMaker
             throw PdfNotMade::wrong("the maker answered {$answer->status()}");
         }
 
-        return self::checked($answer->body(), $page->pages);
+        return self::checked($answer->body(), $page);
     }
 
-    private static function checked(string $pdf, int $pages): string
+    private static function checked(string $pdf, PrintPage $page): string
     {
         if (strlen($pdf) > self::MAX_BYTES || ! str_starts_with($pdf, '%PDF-')) {
             throw PdfNotMade::wrong('the answer is no PDF');
@@ -60,7 +60,8 @@ final class GotenbergPdfMaker implements PdfMaker
             fclose($stream);
         }
 
-        return $found === $pages ? $pdf : throw PdfNotMade::wrong("{$found} pages instead of {$pages}");
+        return $page->mayHave($found) ? $pdf
+            : throw PdfNotMade::wrong("{$found} pages instead of {$page->pages}".($page->atMost === null ? '' : " to {$page->atMost}"));
     }
 
     private static function font(string $name): string

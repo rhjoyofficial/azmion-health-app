@@ -404,6 +404,26 @@ final class NotificationTemplateSeeder extends Seeder
         'consult.not_signed' => ['একটি পরামর্শ এখনো খোলা', '{{date}} তারিখে {{time}}-এ কল শেষ হয়েছে। রোগী অপেক্ষা করছেন। সই করুন, অথবা প্রেসক্রিপশন ছাড়া শেষ করুন।', 'A consult is still open', 'The call on {{date}} ended at {{time}}. The patient is waiting. Sign, or end it without a prescription.'],
     ];
 
+    /**
+     * plan-WP-17 decisions 17, 26, 36, 37 and 39, in the app. No medicine, no illness and no reason; the title names nobody.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array PRESCRIPTIONS = [
+        'prescription.signed' => ['নতুন প্রেসক্রিপশন এসেছে', '{{person}}: {{date}} তারিখের প্রেসক্রিপশন এসেছে। প্রথম ডোজের আগে খুলে দেখুন।', 'A new prescription is here', '{{person}}: the prescription of {{date}} is here. Open it before the first dose.'],
+        'prescription.changed' => ['একটি প্রেসক্রিপশন বদলানো হয়েছে', '{{person}}: {{date}} তারিখের প্রেসক্রিপশন বদলানো হয়েছে। পরের ডোজের আগে দেখে নিন।', 'A prescription was changed', '{{person}}: the prescription of {{date}} was changed. Look at it before the next dose.'],
+        'prescription.cancelled' => ['একটি প্রেসক্রিপশন বাতিল হয়েছে', '{{person}}: {{date}} তারিখের প্রেসক্রিপশন বাতিল করা হয়েছে। এটি আর ব্যবহার করবেন না।', 'A prescription was cancelled', '{{person}}: the prescription of {{date}} was cancelled. Do not use it any more.'],
+        'prescription.note' => ['প্রথম ডোজের আগে এটি পড়ুন', '{{person}}: আপনি গোপন রেখেছেন এমন একটি ওষুধের সঙ্গে এই প্রেসক্রিপশন না-ও চলতে পারে। খাওয়ার আগে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন।', 'Read this before the first dose', '{{person}}: this prescription may not go together with a medicine you keep private. Ask your doctor or pharmacist before you take it.'],
+        'prescription.quiet_note' => ['প্রেসক্রিপশনে একটি নোট আছে', '{{person}}: আপনি গোপন রেখেছেন এমন একটি ওষুধের সঙ্গে এই প্রেসক্রিপশন না-ও চলতে পারে। খাওয়ার আগে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞেস করুন।', 'There is a note on a prescription', '{{person}}: this prescription may not go together with a medicine you keep private. Ask your doctor or pharmacist before you take it.'],
+        'prescription.visit_due' => ['ডাক্তার দেখানোর সময় হয়েছে', '{{person}}: পরের ভিজিট বুক করুন। ডাক্তারকে না জিজ্ঞেস করে এই ওষুধ বন্ধ করবেন না।', 'It is time for the next visit', '{{person}}: book your visit. Do not stop this medicine without asking your doctor.'],
+        'prescription.medicine_time' => ['ওষুধের সময় হয়েছে', '{{person}}: এখন কী খেতে হবে, খুলে দেখুন।', 'Time for your medicine', '{{person}}: open it to see what to take now.'],
+        'prescription.shown_to_doctor' => ['একজন রোগী আপনাকে একটি ওষুধের কথা জানিয়েছেন', '{{date}} তারিখের পরামর্শের রোগী আপনাকে আরেকটি ওষুধ দেখিয়েছেন। প্রেসক্রিপশন খুলে মিলিয়ে দেখুন।', 'A patient showed you a medicine', 'The patient of the consult on {{date}} showed you another medicine. Open the prescription and check it.'],
+        'prescription.report_sent' => ['একটি রিপোর্ট এসেছে', '{{date}} তারিখের পরামর্শের রোগী রিপোর্ট পাঠিয়েছেন। লিখে উত্তর দিন, অথবা ভিজিটের কথা বলুন।', 'A report was sent to you', 'The patient of the consult on {{date}} sent a report. Answer in writing, or offer a visit.'],
+        'prescription.report_answered' => ['ডাক্তার উত্তর দিয়েছেন', '{{person}}: আপনার পাঠানো রিপোর্টের উত্তর এসেছে।', 'The doctor has answered', '{{person}}: there is an answer to the report you sent.'],
+        // To the other medical leads and the admins (decision 26): the number, and nothing about anybody.
+        'staff.prescription_cancelled_own_side' => ['নিজের পক্ষের একটি প্রেসক্রিপশন বাতিল হয়েছে', 'একজন মেডিকেল লিড {{number}} নম্বর প্রেসক্রিপশন বাতিল করেছেন। রোগী বা ডাক্তার তাঁর নিজের পক্ষের কেউ।', 'A prescription of the own side was cancelled', 'A medical lead cancelled prescription {{number}}. The patient or the doctor belongs to their own side.'],
+    ];
+
     /** The mail to the doctor (plan-WP-15 decision 10): a date and a time, never a patient. key => as SECURITY. */
     public const array DOCTOR_BOOKING_MAIL = [
         'booking.doctor_new' => ['{{brand}}: নতুন বুকিং', '{{date}} তারিখে {{time}}-এ একজন রোগী আপনার সময় নিয়েছেন। বিস্তারিত অ্যাপে।', '{{brand}}: new booking', 'A patient booked your time on {{date}} at {{time}}. The details are in the app.'],
@@ -448,6 +468,7 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.last_payout_agreed' => ['{{brand}}: আপনার বাকি আয় শিগগির আপনার অ্যাকাউন্টে যাবে।', '{{brand}}: the rest of your earnings will soon be sent to your account.'],
         'doctor.last_payout_paid' => ['{{brand}}: আপনার বাকি আয় অ্যাকাউন্টে পাঠানো হয়েছে।', '{{brand}}: the rest of your earnings was sent to your account.'],
         'doctor.last_payout_failed' => ['{{brand}}: আপনার বাকি আয় পাঠানো যায়নি। অফিসে ফোন করুন।', '{{brand}}: the rest of your earnings could not be sent. Please call our office.'],
+        'prescription.news' => ['{{brand}}: জরুরি খবর আছে। এখনই অ্যাপ খুলুন।', 'Important news from {{brand}}. Please open the app now.'],
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
@@ -662,7 +683,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

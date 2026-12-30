@@ -7,6 +7,7 @@ namespace App\Modules\Prescriptions\Support;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonsNear;
 use App\Modules\Calls\Support\ConsultState;
+use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Payments\Support\ConsultMoneyReader;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Database\Query\Builder;
@@ -26,7 +27,7 @@ final readonly class OwnSide
 
     public function isOwn(User $by, ConsultState $consult): bool
     {
-        $doctorUserId = (string) DB::table('doctors')->where('id', $consult->doctorId)->value('user_id');
+        $doctorUserId = (string) DoctorRows::loginOf($consult->doctorId);
 
         $payers = $this->money->payersOf($consult->bookingId);
 
