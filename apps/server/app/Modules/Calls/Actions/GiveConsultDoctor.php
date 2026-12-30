@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Actions;
 
 use App\Core\Time\Clock;
+use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Booking\Support\BookingProblem;
+use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Events\ConsultMoved;
 use App\Modules\Calls\Jobs\LookAtRoomJob;
@@ -26,13 +29,22 @@ use LogicException;
  */
 final class GiveConsultDoctor
 {
-    public function __construct(private readonly Clock $clock) {}
+    public function __construct(private readonly DoctorOfOwnSide $ownSide, private readonly Clock $clock) {}
 
-    /** @param  string|null  $doctorId  null: the patient is back in the line */
+    /**
+     * The caller holds the patient (PersonGuard::hold()), or a care that is accepted in this moment is not seen.
+     *
+     * @param  string|null  $doctorId  null: the patient is back in the line
+     *
+     * @throws BookingProblem own_doctor (409): this doctor acts for the patient. The words name no reason, whoever reads them
+     */
     public function handle(string $bookingId, ?string $doctorId, ?string $shiftId, string $label): void
     {
         // The booking was written first and the consult follows it: a doctor stands here already when one takes over from another directly.
-        $before = Consult::query()->where('booking_id', $bookingId)->first(['id', 'doctor_id', 'doctor_changed_at']);
+        $before = Consult::query()->where('booking_id', $bookingId)->first(['id', 'person_id', 'doctor_id', 'doctor_changed_at']);
+        if ($before !== null && $doctorId !== null && $this->ownSide->is($doctorId, $before->person_id)) {
+            throw new BookingProblem('own_doctor', sentence: Words::get('booking_errors.own_doctor_other'));
+        }
         $isLater = $before?->doctor_id !== null || $before?->doctor_changed_at !== null;
         $changed = Consult::query()->where('booking_id', $bookingId)->where('status', 'waiting')
             ->update(['doctor_id' => $doctorId, 'duty_shift_id' => $shiftId, 'label' => $label, 'updated_at' => $this->clock->now()]);

@@ -6,6 +6,20 @@
 
 ## What was checked
 
+### The doctor who was given the care of their patient after the payment (30 Dec, branch `wp/16-own-doctor`)
+
+plan-WP-12 decision 50, "Every end" row 4b. Every test was seen red first (`own1`, `ownr1`; the gate `own4`, `ownr4`).
+
+| What | Test | Proof |
+|---|---|---|
+| No place, whoever asks: the patient, the doctor, the doctor with the login of a caregiver; also for a child, and when the doctor is the patient | `OwnDoctorCallTest` | called off, 100 % owed back as `call_not_started`, the refund asked for once, the time free |
+| No "Start" while both wait in the room | same | the room is closed, both are out, the pages are told |
+| The care is given after "Start": the look in the background does not open the gate | same, `Wp16OwnDoctorRaceTest` | without the question in `OpenGate` the gate opened |
+| A call that has begun goes on, also after a break | same | nothing is owed back |
+| One sentence for both sides, without a reason | same | the office reads `own_doctor` in the audit log (`call.called_off`) |
+| "A doctor now" | same | the place in the line ends, the seat is free, all back; `GiveConsultDoctor` refuses such a doctor by whatever way |
+| The care is accepted in the same second, by the real accept: a place, "Start", the gate, the offer of the line | `Wp16OwnDoctorRaceTest`, both levels | whoever waits reads what the first one wrote. `AcceptOffer` holds the person first since then |
+
 ### After WP-12b came in, and the repair of the locked row
 
 | What | Result | Commit | Log |
@@ -132,6 +146,7 @@ Need no second question: "Leave" touches only one's own place; "I send now" only
 
 ## Not checked
 
+- Two browsers in a call that is called off because of the own doctor: only the server was tried.
 - One stand-in in the races is left: closing for the doctor (C12), until WP-17 stands in the same tree.
 - For the doctor of the consult there is no page yet with a LIST of the papers of the patient, and an emergency access is still refused by `PrivacyFilter` (both WP-19).
 

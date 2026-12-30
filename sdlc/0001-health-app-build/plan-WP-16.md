@@ -365,6 +365,7 @@ Counted from "Measured", where three calls with twelve recordings took about 1.2
 | 2 | The patient's side was in and went first, while the doctor was there; or the patient's side was in and the gate could not open because of it (no adult, no consent), and the doctor ends | none until the office has said "did not come" or "all back"; then `waiting` > `cancelled` | stays; then as the office says | free at once | waits for the office | nothing |
 | 3 | The patient's side was in, and the doctor went first or pressed "End" before the gate opened (`before_gate`), and is not back after `noshow.doctor_grace_minutes` (5) | booked: `waiting` > `cancelled`. A doctor now: no step, the consult loses its doctor | `no_show_doctor`, with the mark; a doctor now: `in_queue`, first place (`backInLine`) | `away` | all back, `doctor_no_show`; in the line nothing moves | nothing |
 | 4 | Both went, no look can say who was first, and neither is back after 15 minutes; or the gate never opened in 120 minutes | `waiting` > `cancelled` | `cancelled` | free | all back, `call_not_started` | nothing |
+| 4b | The doctor was given the care of the patient after the payment, and the call has not begun (30 Dec 2026, plan-WP-12 decision 50). Asked at every place, at "Start" and at the gate; a call that has begun once is never asked again | `waiting` > `cancelled` | `cancelled` | free | all back, `call_not_started` | nothing |
 | 5 | Consent by voice: "no", or one of its two clocks, or an end or a break that lasts until the clock runs out (`consent_refused`) | `waiting` > `cancelled` | `cancelled` | free | all back, `consent_refused` | nothing |
 | 6 | Our call server stands still or starts anew | none; the same room goes on | stays | kept | the hole makes 1 to 4 `unknown` | nothing |
 | | **The consult is `in_progress`** | | | | | |
@@ -784,6 +785,7 @@ Before real patients (not before the build):
 
 - [ ] The lawyer: the seven points; `invitee_call` and the words about the recording read
 - [ ] The medical lead: the five points
+- [ ] The database of the real server is not process 1 of its container (`init: true`), or runs without a container. No compose file for that server exists yet (WP-25). Its `recovery_init_sync_method` stays as Postgres has it
 - [ ] Encrypted disk; TURN on 443 tried with "TURN only"; a password on the app's Valkey; the recorder on a machine without the database (WP-25)
 - [ ] The network test in Barguna
 
