@@ -121,6 +121,7 @@ final class MyBookingPages
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
             'bookAgainUrl' => $isOver ? self::again($booking) : null,
             'callUrl' => $this->call->forPatient($booking->id, $booking->person_id),
+            'recordingUrl' => $this->call->recordingForPatient($viewer, $booking->id, $booking->person_id),
         ];
     }
 

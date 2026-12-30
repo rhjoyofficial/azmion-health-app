@@ -788,6 +788,8 @@ export type BookingOwnPart = {
     bookAgainUrl: string | null;
     /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A page of its own with its own headers: a plain link. Who: side. Basis: WP-16 D8. */
     callUrl: string | null;
+    /** Why: the page of the recording, also when its time is over, for there they may ask for it; null: there is none. Who: side. Basis: WP-16 29. */
+    recordingUrl: string | null;
 };
 
 /** One line on the page of the booking. It says that the doctor could not come, never why. */
@@ -987,6 +989,8 @@ export type ConsoleBookingPage = {
     listUrl: string;
     /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A plain link, as for the patient. Who: doctor. Basis: WP-16 D8. */
     callUrl: string | null;
+    /** Why: the page of the recording; null: there is none. Who: doctor. Basis: WP-16 29. */
+    recordingUrl: string | null;
 };
 
 // ---------------------------------------------------------------- The doctor cannot come (WP-19b)

@@ -25,6 +25,7 @@ import {
     MessageSquareWarning,
     Pill,
     ShieldCheck,
+    Star,
     Stethoscope,
     TimerReset,
     UserRound,
@@ -526,6 +527,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/schedule',
             permission: 'doctors.schedule.edit_own',
         },
+        // WP-16b: what was said about the own calls, without a name.
+        {
+            key: 'quality',
+            labelKey: 'recording.quality.title',
+            icon: Star,
+            href: '/console/quality',
+            permission: 'calls.recordings.watch',
+        },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
         {
             key: 'shared-records',
@@ -663,6 +672,7 @@ export function AuthWorkArea({
         | 'duty'
         | 'application'
         | 'schedule'
+        | 'quality'
         | 'prescriptions'
         | 'reports'
         | 'shared-records'

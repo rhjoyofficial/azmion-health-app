@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Support;
 
+use App\Models\User;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Models\Recording;
 
-/** The address of the call of a booking, while somebody may still come into its room and calls are switched on. "A doctor now" has none before a doctor said yes. */
+/** The address of the call of a booking, while somebody may still come into its room and calls are switched on. "A doctor now" has none before a doctor said yes. And the address of its recording. */
 final readonly class WayToCall implements CallDoor
 {
-    public function __construct(private PracticeLock $lock) {}
+    public function __construct(private PracticeLock $lock, private MayWatch $may) {}
 
     public function forPatient(string $bookingId, string $personId): ?string
     {
@@ -25,6 +27,27 @@ final readonly class WayToCall implements CallDoor
         $consult = $this->openConsult($bookingId);
 
         return $consult === null ? null : "/console/consults/{$consult}/call";
+    }
+
+    public function recordingForPatient(User $viewer, string $bookingId, string $personId): ?string
+    {
+        $recording = $this->recordingOf($viewer, $bookingId);
+
+        return $recording === null || ! $this->may->isPatientSide($viewer, $recording) ? null : "/app/people/{$personId}/consults/{$recording->consult_id}/recording";
+    }
+
+    public function recordingForDoctor(User $doctor, string $bookingId): ?string
+    {
+        $recording = $this->recordingOf($doctor, $bookingId);
+
+        return $recording === null || $this->may->asDoctor($doctor, $recording) === null ? null : "/console/consults/{$recording->consult_id}/recording";
+    }
+
+    /** One that is made: the pages of a recording still being put together say 404. */
+    private function recordingOf(User $viewer, string $bookingId): ?Recording
+    {
+        return $viewer->can(CallPermissions::WATCH)
+            ? Recording::query()->whereIn('status', ['ready', 'partial'])->whereIn('consult_id', Consult::query()->select('id')->where('booking_id', $bookingId))->first() : null;
     }
 
     private function openConsult(string $bookingId): ?string

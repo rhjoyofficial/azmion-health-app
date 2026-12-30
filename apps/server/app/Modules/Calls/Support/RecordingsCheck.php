@@ -10,6 +10,7 @@ use App\Core\Time\Clock;
 use App\Modules\Calls\Enums\PieceStatus;
 use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Models\RecordingReplay;
 use App\Modules\Calls\Models\RecordingTrack;
 use Illuminate\Database\Eloquent\Builder;
 use RuntimeException;
@@ -23,7 +24,10 @@ final class RecordingsCheck implements HealthCheck
     /** A recorder begins in seconds; after this it does not work. */
     private const int BEGIN_MINUTES = 2;
 
-    public function __construct(private readonly StorageRoom $room, private readonly PracticeLock $door, private readonly Intake $intake, private readonly Clock $clock) {}
+    /** A copy waits so long for its turn; between two films the joiner is away for seconds only. */
+    private const int COPY_MINUTES = 10;
+
+    public function __construct(private readonly StorageRoom $room, private readonly JoinRoom $joiner, private readonly PracticeLock $door, private readonly Intake $intake, private readonly Clock $clock) {}
 
     public function name(): string
     {
@@ -42,6 +46,11 @@ final class RecordingsCheck implements HealthCheck
         if (RecordingTrack::query()->where('status', PieceStatus::Asked->value)->where('created_at', '<', $now->subMinutes(self::BEGIN_MINUTES))
             ->whereIn('call_session_id', CallSession::query()->whereNull('ended_at')->select('id'))->exists()) {
             throw new RuntimeException('the recorder does not begin to record an open call');
+        }
+        $turn = $now->subMinutes(self::COPY_MINUTES);
+        if (RecordingReplay::query()->where('status', 'queued')->where('updated_at', '<', $turn)->exists()
+            && ! RecordingReplay::query()->where('status', 'composing')->where('updated_at', '>=', $turn)->exists() && ! $this->joiner->isIdle()) {
+            throw new RuntimeException('a copy of a recording waits and the film joiner gives no sign');
         }
         $since = $now->subMinutes(BringBackupInJob::MINUTES);
         // Counted from the end of its room too: when the queue stands still, nobody has written down that the piece ended.
