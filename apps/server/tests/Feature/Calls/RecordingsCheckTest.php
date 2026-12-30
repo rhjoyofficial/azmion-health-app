@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Files\Intake;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Jobs\BringBackupInJob;
+use App\Modules\Calls\Models\RecordingReplay;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\PieceName;
 use App\Modules\Calls\Support\RecordingsCheck;
@@ -14,6 +15,7 @@ use Illuminate\Support\Str;
 use Tests\Support\CallScene;
 use Tests\Support\ClearTracks;
 use Tests\Support\ContentFixtures;
+use Tests\Support\FakeJoiner;
 use Tests\Support\FakeRecorder;
 
 uses(RefreshDatabase::class);
@@ -83,4 +85,21 @@ it('is red as long as a piece has not come, and green when it is sealed', functi
     app()->forgetScopedInstances();
     BringBackupInJob::dispatchSync();
     expect(($this->problem)())->toBeNull();
+});
+
+it('is red when a copy waits and the film joiner gives no sign', function (): void {
+    $joiner = FakeJoiner::bind();
+    $copy = RecordingReplay::factory()->create(['status' => 'queued', 'updated_at' => $this->scene->clock->now()]);
+    FakeRecorder::free(500);
+    $this->scene->clock->advance('9 minutes');
+    expect(($this->problem)())->toBeNull();
+    $this->scene->clock->advance('2 minutes');
+    expect(($this->problem)())->toContain('film joiner');
+    // It works on another film, or stands ready: the copy has its turn next.
+    $other = RecordingReplay::factory()->create(['status' => 'composing', 'updated_at' => $this->scene->clock->now()]);
+    expect(($this->problem)())->toBeNull();
+    $other->update(['status' => 'expired']);
+    $joiner->lives();
+    expect(($this->problem)())->toBeNull();
+    $joiner->remove();
 });
