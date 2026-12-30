@@ -615,9 +615,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
         // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
         // plan-WP-13 decision 47: eleven, all of class money (44 to 55), and the days a refund may be on its way (56).
-        // plan-WP-16 decisions 11 and 42: seventeen new rows, calls.enough_minutes and noshow.doctor_busy_extra_minutes of class money, the others none.
+        // plan-WP-16 decisions 11 and 42: seventeen new rows, calls.enough_minutes and noshow.doctor_busy_extra_minutes of class money, the others none; calls.invite_number_days, none.
         // All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 62, 'none' => 213, 'role' => 42, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 62, 'none' => 214, 'role' => 42, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
