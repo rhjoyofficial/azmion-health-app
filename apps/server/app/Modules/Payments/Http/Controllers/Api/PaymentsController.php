@@ -10,6 +10,7 @@ use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
 use App\Modules\Payments\Actions\Checkout\WatchPayment;
 use App\Modules\Payments\Http\Support\PaymentPages;
+use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\OwnPayment;
 use App\Modules\Payments\Support\OwnPayments;
 use App\Modules\Payments\Support\PaymentProblem;
@@ -26,7 +27,12 @@ final class PaymentsController
     /** @throws PaymentProblem nothing_to_pay (409): paid, given up or run out */
     public function quote(Request $request, string $booking, QuoteCheckout $quote, Purposes $purposes): JsonResponse
     {
-        $offer = $quote->handle(AccountPages::user($request), 'booking', $booking);
+        return self::offer($quote->handle(AccountPages::user($request), 'booking', $booking), $purposes);
+    }
+
+    /** @throws PaymentProblem nothing_to_pay (409) */
+    public static function offer(CheckoutOffer $offer, Purposes $purposes): JsonResponse
+    {
         if (! $offer->facts->wanted) {
             throw new PaymentProblem('nothing_to_pay');
         }
@@ -74,7 +80,8 @@ final class PaymentsController
 
         return self::data([
             ...self::row($payment),
-            'booking_id' => $page['bookingUrl'] === null ? null : Str::afterLast($page['bookingUrl'], '/'),
+            'booking_id' => $page['bookingUrl'] === null || $page['isOrder'] ? null : Str::afterLast($page['bookingUrl'], '/'),
+            'order_id' => $page['bookingUrl'] === null || ! $page['isOrder'] ? null : Str::afterLast($page['bookingUrl'], '/'),
             'lines' => $page['lines'],
             'refunds' => array_map(static fn (array $one): array => self::snake([...array_diff_key($one, ['toWalletUrl' => true]), 'mayTakeWallet' => $one['toWalletUrl'] !== null]), $page['refunds']),
             'may_ask_refund' => $page['askRefundUrl'] !== null,

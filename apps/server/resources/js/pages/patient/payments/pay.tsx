@@ -123,7 +123,11 @@ function PayDeskPage(props: PayPage) {
                 taka,
             });
     const back = t(
-        props.isDueAlone ? 'payments.pay.to_wallet' : 'payments.pay.to_booking',
+        props.isDueAlone
+            ? 'payments.pay.to_wallet'
+            : props.isOrder
+              ? 'payments.pay.to_order'
+              : 'payments.pay.to_booking',
     );
     const toBooking = (
         <Button asChild variant="secondary" className={wrapButton}>
@@ -145,7 +149,13 @@ function PayDeskPage(props: PayPage) {
         <AuthWorkArea
             surface="patient_web"
             title={t('payments.pay.title')}
-            activeKey={props.isDueAlone ? 'payments' : 'bookings'}
+            activeKey={
+                props.isDueAlone
+                    ? 'payments'
+                    : props.isOrder
+                      ? 'orders'
+                      : 'bookings'
+            }
             actingFor={
                 props.barName === null ? null : (
                     <ActingForPersonBar name={props.barName} />
@@ -250,7 +260,9 @@ function PayDeskPage(props: PayPage) {
                                             {t(
                                                 props.isDueAlone
                                                     ? 'payments.pay.over_due_body'
-                                                    : 'payments.pay.over_body',
+                                                    : props.isOrder
+                                                      ? 'payments.pay.over_order_body'
+                                                      : 'payments.pay.over_body',
                                             )}
                                         </p>
                                         {toBooking}

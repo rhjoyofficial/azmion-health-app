@@ -7,6 +7,7 @@ namespace App\Modules\Payments\Support;
 use App\Core\Time\Clock;
 use App\Modules\Payments\Contracts\PassDeals;
 use App\Modules\Payments\Contracts\PurposeFacts;
+use App\Modules\Payments\Contracts\SaleFacts;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Events\CheckoutPaid;
 use App\Modules\Payments\Models\Checkout;
@@ -42,10 +43,11 @@ final class BuyBasket
                 DB::afterCommit(fn () => $this->notices->wallet($ownerId, MoneyNotices::DUE_PAID, $id, 'patient_due'));
             }
         }
-        $entryId = match ($basket->purpose_type) {
-            'booking' => $this->consult($basket, $facts, $purse),
+        $entryId = match (true) {
+            $facts->sale !== null => $this->sale($basket, $facts->sale, $purse),
+            $basket->purpose_type === 'booking' => $this->consult($basket, $facts, $purse),
             // A due that is paid alone is all there is to it.
-            FeeDifferencePurpose::TYPE => $basket->subtotal_taka === 0 ? $ofDue : $this->difference($basket, $purse),
+            $basket->purpose_type === FeeDifferencePurpose::TYPE => $basket->subtotal_taka === 0 ? $ofDue : $this->difference($basket, $purse),
             default => throw new LogicException("no entry is known for the purpose {$basket->purpose_type}"),
         };
         if (! $purse->isEmpty()) {
@@ -77,6 +79,14 @@ final class BuyBasket
         }, checkoutId: $basket->id);
 
         return $entryId;
+    }
+
+    /** An order at a partner: its part and ours in one entry. The order keeps the same share (CheckoutPurpose::confirm). */
+    private function sale(Checkout $basket, SaleFacts $sale, Purse $purse): ?string
+    {
+        $price = $basket->subtotal_taka;
+
+        return $price === 0 ? null : $this->postings->sale($basket->id, $price, $purse, $sale->partnerId, $sale->partnerTaka($price));
     }
 
     private function consult(Checkout $basket, PurposeFacts $facts, Purse $purse): ?string

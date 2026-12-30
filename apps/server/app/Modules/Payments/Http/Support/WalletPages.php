@@ -106,7 +106,7 @@ final class WalletPages
         return match ($move->kind) {
             EntryKind::WalletHeld => 'set_aside',
             EntryKind::WalletReleased => 'came_back',
-            EntryKind::CheckoutSettled => 'paid',
+            EntryKind::CheckoutSettled, EntryKind::ServiceOrder => 'paid',
             EntryKind::DueSettled => 'due_paid',
             EntryKind::FeeDifference => $move->taka < 0 ? 'difference_paid' : 'difference_back',
             EntryKind::Refund => 'refund',

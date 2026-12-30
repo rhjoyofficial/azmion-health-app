@@ -1,0 +1,15 @@
+{
+    "service_errors.kind_closed": "This cannot be ordered at the moment.",
+    "service_errors.consent_due": "First agree to the terms of today. Then you can order.",
+    "service_errors.lab_gone": "This lab does not take this order any more. Please choose another one.",
+    "service_errors.tests_gone": "One of these tests is not offered any more. Please choose again.",
+    "service_errors.price_changed": "The price has changed. It is {total_taka} taka now. Look at it and order again.",
+    "service_errors.window_gone": "This time is not free any more. Please choose another one.",
+    "service_errors.too_late_to_cancel": "The partner has already begun, so you cannot cancel here. Write to us or call us.",
+    "service_errors.over": "This order is already over.",
+    "service_errors.changed_meanwhile": "This order has changed meanwhile. Look at how it stands now.",
+    "service_errors.price_first": "Name the price first.",
+    "service_errors.no_visit": "Nobody goes to the house for this order.",
+    "service_errors.no_sample": "No sample is taken for this order.",
+    "service_errors.phone_invalid": "Write a Bangladeshi mobile number."
+}

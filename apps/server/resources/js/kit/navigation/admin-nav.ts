@@ -40,6 +40,13 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
+            // WP-22: a partner sees the orders that were sent to it (AD-62).
+            {
+                key: 'partner-orders',
+                labelKey: 'admin_nav.partner_orders',
+                href: '/admin/partner/orders',
+                permissions: ['services.partner_orders.manage'],
+            },
             // WP-12: the bookings (AD-15).
             {
                 key: 'bookings',

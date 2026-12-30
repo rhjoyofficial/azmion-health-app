@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Payments\Actions\Refunds\RetryRefund;
+use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\CheckoutOffer;
@@ -31,13 +32,15 @@ final class PaymentPages
 
     /**
      * @param  PersonBasis|null  $basis  null: whoever pays an own due of before may have no way to the person any more
+     * @param  string  $purposeId  the booking, or the order at a partner
      * @param  string|null  $dueId  an open amount that is paid alone
      * @return array<string, mixed> PayPage
      */
-    public function pay(CheckoutOffer $offer, ?PersonBasis $basis, string $bookingId, ?string $dueId = null): array
+    public function pay(CheckoutOffer $offer, ?PersonBasis $basis, string $purposeId, ?string $dueId = null): array
     {
         $running = $offer->runs;
         $personId = $offer->facts->personId;
+        $isOrder = $offer->facts->sale !== null;
 
         return [
             'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null,
@@ -58,9 +61,19 @@ final class PaymentPages
             },
             'stopUrl' => $running === null ? null : self::address($running->id).'/stop',
             'isPractice' => $offer->isPractice,
-            'payUrl' => $offer->isOpen ? ($dueId === null ? PayAddress::pay($personId, $bookingId) : PayAddress::due($dueId)) : null,
-            'bookingUrl' => $dueId === null ? self::booking($personId, $bookingId) : WalletPages::WALLET,
+            'payUrl' => match (true) {
+                ! $offer->isOpen => null,
+                $dueId !== null => PayAddress::due($dueId),
+                $isOrder => PayAddress::order($personId, $purposeId),
+                default => PayAddress::pay($personId, $purposeId),
+            },
+            'bookingUrl' => match (true) {
+                $dueId !== null => WalletPages::WALLET,
+                $isOrder => PayAddress::orderPage($personId, $purposeId),
+                default => self::booking($personId, $purposeId),
+            },
             'isDueAlone' => $dueId !== null,
+            'isOrder' => $isOrder,
         ];
     }
 
@@ -70,12 +83,12 @@ final class PaymentPages
         $basket = $payment->checkout;
         $end = PaymentEnd::of($payment);
         $sees = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id);
-        $bookingId = $sees ? $this->purposes->bookingOf($basket) : null;
 
         return [
             'state' => self::state($payment),
             'stateUrl' => self::address($payment->id).'/state',
-            'bookingUrl' => $bookingId === null ? null : self::booking($basket->person_id, $bookingId),
+            'bookingUrl' => $sees ? $this->page($basket) : null,
+            'isOrder' => Purposes::isOrder($basket),
             'payAgainUrl' => $sees && in_array($end, ['failed', 'over', 'wrong_sum'], true) && $this->mayStart($payment) ? $this->purposes->payAddress($basket) : null,
             'paymentUrl' => self::address($basket->id),
         ];
@@ -106,7 +119,6 @@ final class PaymentPages
         $basket = $payment->basket;
         $asked = $this->payments->lastRequest($basket->id);
         $isAsked = $asked?->status === 'open';
-        $bookingId = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? $this->purposes->bookingOf($basket) : null;
 
         return [
             'payment' => self::row($payment),
@@ -114,7 +126,8 @@ final class PaymentPages
             'refunds' => $this->refunds($payer, $payment),
             'papers' => $this->papers->forPayer($basket->id),
             'isPaperBeingMade' => $this->papers->isBeingMade($basket->id),
-            'bookingUrl' => $bookingId === null ? null : self::booking($basket->person_id, $bookingId),
+            'bookingUrl' => $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? $this->page($basket) : null,
+            'isOrder' => Purposes::isOrder($basket),
             'askRefundUrl' => $payment->mayAsk() && ! $isAsked ? self::address($basket->id).'/refund-request' : null,
             'isRefundAsked' => $isAsked,
             'refundAnswer' => $asked?->answer,
@@ -182,6 +195,17 @@ final class PaymentPages
 
         return $facts->wanted && $this->checked->untilOf($basket->purpose_type, [$basket->purpose_id]) === []
             && ($facts->payBy === null || $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->lessThanOrEqualTo($facts->payBy));
+    }
+
+    /** The page of what was paid for; null: it has none. */
+    private function page(Checkout $basket): ?string
+    {
+        if (Purposes::isOrder($basket)) {
+            return PayAddress::orderPage($basket->person_id, $basket->purpose_id);
+        }
+        $bookingId = $this->purposes->bookingOf($basket);
+
+        return $bookingId === null ? null : self::booking($basket->person_id, $bookingId);
     }
 
     private static function address(string $id): string

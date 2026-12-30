@@ -25,7 +25,7 @@ final class PriceLines
     public function quote(PurposeFacts $facts, string $moneyModel, array $dues, int $walletTaka, int $minimumTaka): Quote
     {
         // At the time of paying a doctor on duty is not known yet: there is nobody to pass the money to.
-        $model = $facts->byTheHour ? self::PLATFORM_COLLECTS : $moneyModel;
+        $model = $facts->byTheHour || $facts->sale !== null ? self::PLATFORM_COLLECTS : $moneyModel;
         $charge = $model === self::PASS_THROUGH && ! $facts->isDifference ? Money::of($facts->feeTaka)->timesBasisPoints($facts->platformFeeBp)->taka : 0;
         $total = $facts->feeTaka + $charge + array_sum(array_column($dues, 'taka'));
 
@@ -39,7 +39,7 @@ final class PriceLines
             }
         }
 
-        return new Quote($model, $facts->feeTaka, $charge, $dues, $wallet, $facts->isDifference);
+        return new Quote($model, $facts->feeTaka, $charge, $dues, $wallet, $facts->isDifference, $facts->sale);
     }
 
     /** The doctor's part of a price: with `pass_through` the whole fee, else the fee without our part, which is rounded half up. */

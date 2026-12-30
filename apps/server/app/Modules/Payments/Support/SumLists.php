@@ -9,7 +9,7 @@ use App\Core\Time\Clock;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The lists that explain five accounts (plan-WP-13 decision 42), each held against its account in one statement: so both sides are read
+ * The lists that explain six accounts (plan-WP-13 decision 42), each held against its account in one statement: so both sides are read
  * at one moment, and a payment that comes meanwhile is on both or on none. What comes back is only what does not agree.
  *
  * @phpstan-import-type Wrong from BooksAgainstList
@@ -25,6 +25,8 @@ final class SumLists
     public const string IN_PAYOUT = '2120-doctor-payable-in-payout';
 
     public const string OWED_BACK = '2210-refunds-owed';
+
+    public const string PARTNERS = '2300-partner-payable';
 
     private const int WAITS_TOO_LONG_HOURS = 1;
 
@@ -54,6 +56,12 @@ final class SumLists
     public function inPayout(): array
     {
         return $this->books->byOwner(self::IN_PAYOUT, "SELECT doctor_id AS owner_id, sum(amount_taka) AS taka FROM withdrawal_requests WHERE status IN ('approved', 'in_payout') GROUP BY 1");
+    }
+
+    /** @return list<Wrong> the partners' part of paid orders, without what went back (plan-WP-22 decision 19) */
+    public function partners(): array
+    {
+        return $this->books->byOwner(self::PARTNERS, 'SELECT partner_id AS owner_id, sum(partner_share_taka - partner_back_taka) AS taka FROM service_orders WHERE partner_share_taka > 0 GROUP BY 1');
     }
 
     /**

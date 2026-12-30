@@ -19,6 +19,7 @@ import {
     Clapperboard,
     ClipboardList,
     FileText,
+    FlaskConical,
     FolderHeart,
     House,
     MessageCircle,
@@ -419,6 +420,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/app/bookings',
         },
+        // WP-22: tests ordered at a partner, of the person who is picked.
+        {
+            key: 'orders',
+            labelKey: 'nav.patient.orders',
+            icon: FlaskConical,
+            href: '/app/orders',
+            permission: 'services.orders.place',
+        },
         // WP-13: what this login paid; it stands alone and names no person.
         {
             key: 'payments',
@@ -639,6 +648,7 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'orders'
         | 'payments'
         | 'vault'
         | 'account'

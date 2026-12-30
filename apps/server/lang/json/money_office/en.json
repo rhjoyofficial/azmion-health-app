@@ -73,6 +73,7 @@
     "money_office.gateway.sslcommerz": "SSLCommerz",
     "money_office.gateway.practice": "Practice bank",
     "money_office.line.doctor_service": "Consult",
+    "money_office.line.service_item": "Dorodi service",
     "money_office.line.platform_fee": "Service charge",
     "money_office.line.due": "Open amount of before",
     "money_office.line.wallet": "Paid from the wallet",
@@ -640,5 +641,9 @@
     "money_office.why_not.recovered": "You changed the number or the second step of this doctor. Somebody else has to decide.",
     "money_office.account_problem.hold_own_recovery": "Another account: you changed the number or the second step of this doctor, so somebody else has to ask for it.",
     "money_office.account_problem.payout_on_hold": "Another account: the payouts are stopped, and they have to go on first.",
-    "money_office.account_problem.left_account_phone_new": "Another account: the office changed the phone number a short time ago. It can be changed when the waiting time is over."
+    "money_office.account_problem.left_account_phone_new": "Another account: the office changed the phone number a short time ago. It can be changed when the waiting time is over.",
+    "money_office.reason.partner_declined": "The lab or pharmacy could not do it",
+    "money_office.reason.partner_silent": "The lab or pharmacy did not answer in time",
+    "money_office.reason.order_cancelled": "The order was cancelled",
+    "money_office.reason.prescription_stopped": "The prescription is no longer valid"
 }

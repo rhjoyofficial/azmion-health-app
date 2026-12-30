@@ -78,7 +78,7 @@ final class SettingsService
      * Changed only when a second person agrees (plan-WP-13 decision 47): set() keeps a request and refuses, agreedByTwo() writes. The
      * trigger setting_changes_second_person names the same keys.
      */
-    public const array SECOND_PERSON_KEYS = ['money.two_person_threshold_taka'];
+    public const array SECOND_PERSON_KEYS = ['money.two_person_threshold_taka', 'services.commission_bp'];
 
     private const string TIME_FORMAT = 'Y-m-d H:i:s.uP';
 

@@ -1,0 +1,15 @@
+{
+    "service_errors.kind_closed": "এটি এখন অর্ডার করা যাচ্ছে না।",
+    "service_errors.consent_due": "আগে আজকের শর্তে সম্মতি দিন। তারপর অর্ডার করতে পারবেন।",
+    "service_errors.lab_gone": "এই ল্যাব আর এই অর্ডার নিচ্ছে না। অন্য একটি বেছে নিন।",
+    "service_errors.tests_gone": "এগুলোর একটি পরীক্ষা আর হচ্ছে না। আবার বেছে নিন।",
+    "service_errors.price_changed": "দাম বদলেছে। এখন {total_taka} টাকা। দেখে আবার অর্ডার করুন।",
+    "service_errors.window_gone": "এই সময়টি আর নেই। অন্য একটি সময় বেছে নিন।",
+    "service_errors.too_late_to_cancel": "পার্টনার কাজ শুরু করেছেন, তাই এখানে বাতিল করা যাবে না। আমাদের লিখুন বা ফোন করুন।",
+    "service_errors.over": "এই অর্ডার শেষ হয়ে গেছে।",
+    "service_errors.changed_meanwhile": "এর মধ্যে অর্ডারটি বদলেছে। এখন কী অবস্থা দেখে নিন।",
+    "service_errors.price_first": "আগে দাম জানান।",
+    "service_errors.no_visit": "এই অর্ডারে কেউ বাসায় যান না।",
+    "service_errors.no_sample": "এই অর্ডারে কোনো নমুনা নেওয়া হয় না।",
+    "service_errors.phone_invalid": "বাংলাদেশের একটি মোবাইল নম্বর লিখুন।"
+}

@@ -55,6 +55,7 @@ export type RefundStatus =
 /** The kinds of a price line; the word is `payments.line.<value>`. `wallet` is below zero. */
 export type PriceLineKind =
     | 'doctor_service'
+    | 'service_item'
     | 'platform_fee'
     | 'fee_difference'
     | 'due'
@@ -163,6 +164,8 @@ export type PayPage = {
     bookingUrl: string;
     /** An open amount of before, without a booking: no time is kept for it. */
     isDueAlone: boolean;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
 };
 
 /** Who: payer. It asks `stateUrl` again every few seconds, slower with time. */
@@ -171,6 +174,8 @@ export type WaitPage = {
     stateUrl: string;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
     /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
     /** The payment under "my payments": where the money is. */
@@ -232,6 +237,8 @@ export type MyPaymentPage = {
     isPaperBeingMade: boolean;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;

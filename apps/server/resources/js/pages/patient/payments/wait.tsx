@@ -63,7 +63,11 @@ export default function Wait(props: WaitPage) {
                             </span>
                         </h2>
                         <p className="text-body text-text-primary">
-                            {t(`payments.wait.${says}_body`)}
+                            {t(
+                                says === 'paid' && props.isOrder
+                                    ? 'payments.wait.paid_order_body'
+                                    : `payments.wait.${says}_body`,
+                            )}
                         </p>
                     </div>
                     {isLost ? (
@@ -89,7 +93,11 @@ export default function Wait(props: WaitPage) {
                                 className={wrapButton}
                             >
                                 <Link href={props.bookingUrl}>
-                                    {t('payments.open_booking')}
+                                    {t(
+                                        props.isOrder
+                                            ? 'payments.open_order'
+                                            : 'payments.open_booking',
+                                    )}
                                 </Link>
                             </Button>
                         )}
