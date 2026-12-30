@@ -10,7 +10,11 @@ use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Models\DoctorChatMessage;
 use App\Modules\Prescriptions\Reads\WaitingReports;
+use App\Modules\Vault\Actions\Shares\ExtendShare;
+use App\Modules\Vault\Actions\Shares\ShareEnd;
+use App\Modules\Vault\Actions\Shares\ShareItemsWithDoctor;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -52,6 +56,7 @@ beforeEach(function (): void {
 
         return test()->get('/console/reports'.$below);
     };
+    $this->grants = fn (?string $itemId = null): Collection => AccessGrant::query()->where('item_id', $itemId ?? $this->report->id)->get();
     $this->told = fn (string $key): array => Notification::query()->where('template_key', $key)->orderBy('id')->pluck('user_id')->all();
 });
 
@@ -152,6 +157,66 @@ it('ends with the window of the consult, to the second', function (): void {
     ($this->send)($this->user, [$this->report->id])->assertConflict();
     expect(DoctorChat::query()->count())->toBe(0);
 });
+
+it('keeps the papers open for the doctor until the answer is due, when that is later than the window', function (): void {
+    $end = $this->consult->followup_window_until;
+    $this->clock->advance(((int) $this->clock->now()->diffInSeconds($end, true) - 3600).' seconds');
+    PeopleFixtures::web($this->user);
+    [, $form] = PeopleFixtures::page($this->address);
+    ($this->send)($this->user, [$this->report->id])->assertCreated();
+    $chat = DoctorChat::query()->sole();
+    PeopleFixtures::web($this->user);
+    [, $again] = PeopleFixtures::page($this->address);
+    // Before the first sending nobody knows the minute; afterwards it stands.
+    expect([$form['sharedUntil'], $again['sharedUntil']])->toBe([null, $chat->sla_due_at->toIso8601ZuluString()])
+        ->and($chat->sla_due_at->isAfter($end))->toBeTrue()
+        ->and(($this->grants)()->sole()->valid_until->getTimestamp())->toBe($chat->sla_due_at->getTimestamp());
+
+    $papers = fn (): array => array_column(json_decode((string) json_encode(($this->desk)($this->doctor, "/{$chat->id}")->assertOk()->viewData('page')), true)['props']['report']['papers'], 'url');
+    $this->clock->advance('46 hours');
+    $open = $papers();
+    expect($open)->toHaveCount(1);
+    $this->get($open[0])->assertOk();
+
+    // Nobody has answered: the papers close when it was due, and the doctor can still write.
+    $this->clock->advance('3 hours');
+    expect($papers())->toBe([]);
+    $this->get($open[0])->assertNotFound();
+});
+
+it('closes the papers at once with an answer behind the window, and only those of the report', function (): void {
+    $this->clock->advance(((int) $this->clock->now()->diffInSeconds($this->consult->followup_window_until, true) - 3600).' seconds');
+    $longer = VaultFixtures::item($this->person, ['title' => 'Shared on purpose']);
+    $other = VaultFixtures::item($this->person, ['title' => 'Not in the report']);
+    ($this->send)($this->user, [$this->report->id, $longer->id])->assertCreated();
+    PeopleFixtures::web($this->user);
+    // The family gives one of them for longer, and another paper beside the report: both are their own word and stay.
+    $week = $this->clock->now()->addDays(6);
+    app(ExtendShare::class)->handle($this->user, $this->person->id, ($this->grants)($longer->id)->sole()->id, ShareEnd::at($week));
+    app(ShareItemsWithDoctor::class)->handle($this->user, $this->person->id, [$other->id], $this->consult->doctor_id, ShareEnd::at($week));
+
+    $this->clock->advance('2 hours');
+    ($this->answer)($this->doctor, ['text' => 'The blood is fine', 'offersVisit' => false])->assertNoContent();
+    $live = fn (): array => AccessGrant::query()->whereNull('revoked_at')->where('valid_until', '>', $this->clock->now())->orderBy('id')->pluck('item_id')->sort()->values()->all();
+    expect($live())->toBe(collect([$longer->id, $other->id])->sort()->values()->all())
+        ->and(($this->grants)($this->report->id)->sole()->revoked_at?->equalTo($this->clock->now()))->toBeTrue();
+    RxFixtures::freshLogin($this->doctor);
+    $this->get("/console/shared-records/{$this->person->id}/items/{$this->report->id}")->assertNotFound();
+    $this->get("/console/shared-records/{$this->person->id}/items/{$longer->id}")->assertOk();
+});
+
+it('leaves the papers open until the window ends when the answer comes before that', function (int $hoursLeft): void {
+    $end = $this->consult->followup_window_until;
+    $this->clock->advance(((int) $this->clock->now()->diffInSeconds($end, true) - $hoursLeft * 3600).' seconds');
+    ($this->send)($this->user, [$this->report->id])->assertCreated();
+    ($this->answer)($this->doctor, ['text' => 'The blood is fine', 'offersVisit' => false])->assertNoContent();
+
+    $grant = ($this->grants)()->sole();
+    expect($grant->revoked_at)->toBeNull()->and($grant->valid_until->getTimestamp())->toBe($end->getTimestamp());
+    $this->clock->advance(($hoursLeft * 3600 + 1).' seconds');
+    RxFixtures::freshLogin($this->doctor);
+    $this->get("/console/shared-records/{$this->person->id}/items/{$this->report->id}")->assertNotFound();
+})->with(['the answer was due later' => 5, 'the answer was due before' => 72]);
 
 it('does not move a window that has begun when the setting changes', function (): void {
     $until = $this->consult->followup_window_until;

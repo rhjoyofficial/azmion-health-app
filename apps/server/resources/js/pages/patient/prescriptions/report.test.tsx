@@ -21,6 +21,7 @@ const form: RxReportNewPage = {
     barName: null,
     person: { name: 'Rahima Begum' },
     until: '2027-02-14T06:00:00Z',
+    sharedUntil: '2027-02-14T06:00:00Z',
     papers: {
         data: [
             {
@@ -136,3 +137,33 @@ it('shows the patient the waiting time, then the answer with name and number', a
     expect(screen.getByRole('link', { name: word('book') })).toBeVisible();
     expect(screen.queryByRole('link', { name: word('more') })).toBeNull();
 });
+
+it.each([
+    [
+        'until the window ends',
+        form.until,
+        'shared',
+        { date: '14/02/2027 12:00 pm' },
+    ],
+    [
+        'a time that nobody knows before the sending',
+        null,
+        'shared_hours',
+        { n: 48 },
+    ],
+    [
+        'until the answer is due',
+        '2027-02-15T06:00:00Z',
+        'shared_late',
+        { date: '15/02/2027 12:00 pm' },
+    ],
+])(
+    'says how long the doctor can open the papers: %s',
+    async (_, sharedUntil, key, values) => {
+        const { container } = renderKit(
+            <ReportNew {...form} sharedUntil={sharedUntil} />,
+        );
+        expect(screen.getByText(word(key, values))).toBeInTheDocument();
+        await expectNoAxeViolations(container);
+    },
+);
