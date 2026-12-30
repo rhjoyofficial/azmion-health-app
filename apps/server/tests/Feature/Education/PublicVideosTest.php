@@ -152,7 +152,7 @@ it('gives exactly the fields a page shows', function (): void {
                 'standard' => ['id' => Videos::fileIdOf($video), 'bytes' => 56_000_000],
                 'low_data' => ['id' => Videos::fileIdOf($video, 'low_data'), 'bytes' => 7_000_000],
             ],
-            'captionsId' => null, 'doctorId' => null,
+            'captionsId' => null, 'doctorId' => null, 'language' => 'bn',
         ])
         ->and($this->videos->topics('bn'))->toBe([['key' => 'heart', 'name' => 'বিষয় heart']])
         ->and($this->videos->sitemapEntries('bn'))->toBe([['id' => $video->id, 'publishedOn' => '2027-01-10']]);
