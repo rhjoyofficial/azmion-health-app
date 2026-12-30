@@ -7,7 +7,6 @@ namespace App\Modules\Calls\Jobs;
 use App\Core\Files\Intake;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
-use App\Modules\Calls\Actions\Recording\DropPieces;
 use App\Modules\Calls\Actions\Recording\FollowPieces;
 use App\Modules\Calls\Actions\Recording\SettleRecording;
 use App\Modules\Calls\Enums\PieceStatus;
@@ -15,7 +14,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\PieceName;
-use Carbon\CarbonImmutable;
+use App\Modules\Calls\Support\RefusedFiles;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -38,11 +37,6 @@ final class BringBackupInJob implements ShouldQueue
     /** So long a file may still come for a piece that was given up: the backup of a recorder that was off for a day. */
     private const int LATE_DAYS = 7;
 
-    /** A clear file is refused so often, and since so long, before it may go. */
-    private const int REFUSALS = 2;
-
-    private const int REFUSED_HOURS = 24;
-
     public int $timeout = 300;
 
     public int $tries = 1;
@@ -58,7 +52,7 @@ final class BringBackupInJob implements ShouldQueue
         return [new WithoutOverlapping('bring-backup-in')->dontRelease()->expireAfter($this->timeout)];
     }
 
-    public function handle(FollowPieces $follow, SettleRecording $settle, Intake $intake, DropPieces $drop, Clock $clock): void
+    public function handle(FollowPieces $follow, SettleRecording $settle, Intake $intake, RefusedFiles $refused, Clock $clock): void
     {
         CallSession::query()->whereNotNull('ended_at')->whereIn('id', RecordingTrack::query()->select('call_session_id')->whereNull('clear_deleted_at')->whereIn('status', PieceStatus::unfinished()))
             ->orderBy('id')->each($follow->handle(...));
@@ -70,7 +64,7 @@ final class BringBackupInJob implements ShouldQueue
             ->whereIn('consult_id', DB::table('consults')->select('id')->whereIn('status', ['ended', 'closed', 'cancelled']))->orderBy('id')->pluck('consult_id')->each($settle->handle(...));
         // Last: the store is asked here, and when it does not answer the rest is done.
         $this->closeOld($intake, $clock);
-        $this->lateFiles($intake, $drop, $clock);
+        $this->lateFiles($intake, $refused, $clock);
     }
 
     private function giveUp(Clock $clock): void
@@ -97,53 +91,71 @@ final class BringBackupInJob implements ShouldQueue
         }
     }
 
-    private function lateFiles(Intake $intake, DropPieces $drop, Clock $clock): void
+    private function lateFiles(Intake $intake, RefusedFiles $refused, Clock $clock): void
     {
         $old = $clock->now()->subMinutes(self::MINUTES);
+        $failed = [];
         foreach ($intake->keys(PieceName::FOLDER) as $key => $writtenAt) {
             $id = PieceName::idIn($key);
-            $status = $id === null ? null : RecordingTrack::query()->whereKey($id)->value('status');
-            if ($id !== null && $status === PieceStatus::Failed->value) {
-                // Something lies in clear, also when the piece was closed before.
-                RecordingTrack::query()->whereKey($id)->where('status', $status)->whereNotNull('clear_deleted_at')->update(['clear_deleted_at' => null]);
-                if (! $this->dropRefused($id, $writtenAt, $drop, $clock)) {
-                    SealTrackJob::dispatch($id);
-                }
-            } elseif (! in_array($status, PieceStatus::unfinished(), true) && ($status !== null || $writtenAt->lessThan($old))) {
+            $piece = $id === null ? null : RecordingTrack::query()->find($id);
+            if ($piece !== null && $piece->status === PieceStatus::Failed->value) {
+                $failed[$piece->id] = min($failed[$piece->id] ?? $writtenAt, $writtenAt);
+            } elseif ($piece === null ? $writtenAt->lessThan($old) : ! in_array($piece->status, PieceStatus::unfinished(), true)) {
                 // Sent twice by the backup, or deleted while the recorder still wrote, or no piece of ours at all.
-                Log::warning('a clear file nobody waits for was deleted', ['piece' => $id, 'status' => $status]);
+                $isCopy = $piece?->status !== PieceStatus::Complete->value || $piece->size_bytes === $intake->size($key);
+                Log::log($isCopy ? 'warning' : 'critical', 'a clear file nobody waits for was deleted', ['piece' => $id, 'status' => $piece?->status, 'is_copy' => $isCopy]);
                 $intake->delete($key);
+            }
+        }
+        foreach ($failed as $id => $oldest) {
+            // Something lies in clear, also when the piece was closed before.
+            RecordingTrack::query()->whereKey($id)->where('status', PieceStatus::Failed->value)->whereNotNull('clear_deleted_at')->update(['clear_deleted_at' => null]);
+            if ($oldest->greaterThan($clock->now()->subDays(self::LATE_DAYS)) || ! $this->dropRefused($id, $intake, $refused, $clock)) {
+                SealTrackJob::dispatch($id);
             }
         }
     }
 
     /**
-     * A film of a patient is deleted unsealed only when the file has lain there for a week AND was refused again and again for a day at
-     * least: sealing works, the file is no film. While sealing itself is out of order nothing goes, and somebody is called every day.
+     * A film of a patient is deleted unsealed only when this very file has lain there for a week AND was refused again and again for a
+     * day at least: sealing works, the file is no film. While sealing itself is out of order nothing goes, and somebody is called every
+     * day.
+     *
+     * @return bool nothing lies there any more
      */
-    private function dropRefused(string $id, CarbonImmutable $writtenAt, DropPieces $drop, Clock $clock): bool
+    private function dropRefused(string $id, Intake $intake, RefusedFiles $refused, Clock $clock): bool
     {
-        if ($writtenAt->greaterThan($clock->now()->subDays(self::LATE_DAYS))) {
-            return false;
-        }
         $lock = Cache::lock(SealTrackJob::lockOf($id), 600);
         if (! $lock->get()) {
             return false;
         }
         try {
             $piece = RecordingTrack::query()->findOrFail($id);
-            $isRefused = $piece->status === PieceStatus::Failed->value && $piece->file_id === null && $piece->seal_refusals >= self::REFUSALS
-                && $piece->seal_refused_from?->betweenIncluded($writtenAt, $clock->now()->subHours(self::REFUSED_HOURS)) === true;
-            if (! $isRefused) {
-                if (Cache::add("calls:clear-piece-waits:{$id}", true, 86400)) {
-                    Log::critical('a clear piece of a recording lies there for more than a week and is not sealed', ['piece' => $id, 'refusals' => $piece->seal_refusals]);
-                }
-
+            if ($piece->status !== PieceStatus::Failed->value || $piece->file_id !== null) {
                 return false;
             }
-            $drop->clear($id);
+            $gone = $waits = 0;
+            foreach ($intake->keys(PieceName::folder($id)) as $key => $writtenAt) {
+                if ($writtenAt->greaterThan($clock->now()->subDays(self::LATE_DAYS))) {
+                    continue;
+                }
+                if ($refused->isRefused($piece->refused_files, $key, $writtenAt, $clock->now())) {
+                    $intake->delete($key);
+                    $gone++;
+                } else {
+                    $waits++;
+                }
+            }
+            if ($gone > 0) {
+                Log::critical('a clear piece of a recording was refused for a week and was deleted', ['piece' => $id, 'files' => $gone]);
+            }
+            if ($waits > 0 && Cache::add("calls:clear-piece-waits:{$id}", true, 86400)) {
+                Log::critical('a clear piece of a recording lies there for more than a week and is not sealed', ['piece' => $id, 'files' => $waits]);
+            }
+            if ($intake->keys(PieceName::folder($id)) !== []) {
+                return false;
+            }
             $piece->forceFill(['clear_deleted_at' => $clock->now(), 'failed_reason' => 'never_sealed'])->save();
-            Log::critical('a clear piece of a recording was refused for a week and was deleted', ['piece' => $id, 'refusals' => $piece->seal_refusals]);
 
             return true;
         } finally {

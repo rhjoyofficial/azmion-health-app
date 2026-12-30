@@ -62,15 +62,14 @@ return new class extends Migration
                 ADD COLUMN clear_deleted_at timestamptz(6) NULL,
                 ADD COLUMN intake_key text NULL,
                 ADD COLUMN failed_reason text NULL,
-                ADD COLUMN seal_refusals smallint NOT NULL DEFAULT 0,
-                ADD COLUMN seal_refused_from timestamptz(6) NULL,
+                ADD COLUMN refused_files jsonb NOT NULL DEFAULT '{}',
                 ALTER COLUMN egress_id DROP NOT NULL,
                 DROP CONSTRAINT recording_tracks_status_check,
                 ADD CONSTRAINT recording_tracks_status_check CHECK (status IN ('asked','active','sealing','complete','failed','deleted')),
                 ADD CONSTRAINT recording_tracks_piece_unique UNIQUE (call_participant_id, kind, piece_no),
                 ADD CONSTRAINT recording_tracks_piece_no_check CHECK (piece_no >= 1),
                 ADD CONSTRAINT recording_tracks_offset_ms_check CHECK (offset_ms >= 0),
-                ADD CONSTRAINT recording_tracks_seal_refusals_check CHECK (seal_refusals >= 0 AND (seal_refusals > 0) = (seal_refused_from IS NOT NULL)),
+                ADD CONSTRAINT recording_tracks_refused_files_check CHECK (jsonb_typeof(refused_files) = 'object'),
                 ADD CONSTRAINT recording_tracks_sha256_check CHECK (octet_length(sha256) = 32),
                 -- A piece the recorder answered for has its id; a wish that was never answered may end without one.
                 ADD CONSTRAINT recording_tracks_egress_check CHECK (egress_id IS NOT NULL OR status IN ('asked','failed','deleted')),
@@ -267,7 +266,7 @@ return new class extends Migration
                 ALTER COLUMN egress_id SET NOT NULL,
                 DROP COLUMN piece_no, DROP COLUMN track_sid, DROP COLUMN started_at, DROP COLUMN ended_at, DROP COLUMN next_piece_at,
                 DROP COLUMN offset_ms, DROP COLUMN sha256, DROP COLUMN sealed_at, DROP COLUMN clear_deleted_at, DROP COLUMN intake_key,
-                DROP COLUMN failed_reason, DROP COLUMN seal_refusals, DROP COLUMN seal_refused_from,
+                DROP COLUMN failed_reason, DROP COLUMN refused_files,
                 ADD CONSTRAINT recording_tracks_status_check CHECK (status IN ('active','complete','failed'));
 
             DROP INDEX recordings_video_retention_index;

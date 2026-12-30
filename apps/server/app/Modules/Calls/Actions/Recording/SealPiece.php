@@ -17,8 +17,9 @@ use App\Modules\Calls\Support\ClearTrack;
 use App\Modules\Calls\Support\NotATrack;
 use App\Modules\Calls\Support\PieceName;
 use App\Modules\Calls\Support\PieceTold;
-use Carbon\CarbonImmutable;
+use App\Modules\Calls\Support\RefusedFiles;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -33,6 +34,7 @@ final class SealPiece
         private readonly FileStore $files,
         private readonly DropPieces $drop,
         private readonly PieceTold $told,
+        private readonly RefusedFiles $refused,
         private readonly Clock $clock,
     ) {}
 
@@ -44,19 +46,11 @@ final class SealPiece
             return true;
         }
         if ($piece->file_id === null) {
-            $lies = $this->intake->keys(PieceName::folder($piece->id));
-            $key = array_key_first($lies);
-            if ($key === null) {
+            if (! $this->sealOne($piece)) {
                 return false;
             }
-            try {
-                $this->seal($piece, $key);
-            } catch (NotATrack $refused) {
-                $this->countRefusal($pieceId, $lies[$key]);
-
-                throw $refused;
-            }
         }
+        $this->tellOthers($pieceId);
         $this->drop->clear($pieceId);
         $isComplete = DB::transaction(function () use ($pieceId): bool {
             $row = RecordingTrack::query()->whereKey($pieceId)->lockForUpdate()->firstOrFail();
@@ -93,14 +87,48 @@ final class SealPiece
         }
     }
 
-    /** Counted for the file that lies there now; one that came before it counts no more (BringBackupInJob asks). */
-    private function countRefusal(string $pieceId, CarbonImmutable $writtenAt): void
+    /**
+     * Every file of the piece is tried, the oldest first: a broken upload must not hide the good copy of the backup folder.
+     *
+     * @return bool false: nothing has come yet
+     *
+     * @throws NotATrack all that lies there was refused
+     */
+    private function sealOne(RecordingTrack $piece): bool
     {
-        DB::transaction(function () use ($pieceId, $writtenAt): void {
-            $row = RecordingTrack::query()->whereKey($pieceId)->lockForUpdate()->firstOrFail();
-            $isTheSame = $row->seal_refused_from?->greaterThanOrEqualTo($writtenAt) === true;
-            $row->forceFill(['seal_refusals' => $isTheSame ? min($row->seal_refusals + 1, 32_000) : 1, 'seal_refused_from' => $isTheSame ? $row->seal_refused_from : $this->clock->now()])->save();
-        }, 3);
+        $lies = $this->intake->keys(PieceName::folder($piece->id));
+        uksort($lies, static fn (string $a, string $b): int => [$lies[$a], $a] <=> [$lies[$b], $b]);
+        $why = null;
+        foreach (array_keys($lies) as $key) {
+            try {
+                $this->seal($piece, $key);
+
+                return true;
+            } catch (NotATrack $refused) {
+                $why = $refused;
+            }
+        }
+        if ($why !== null) {
+            DB::transaction(function () use ($piece, $lies): void {
+                $row = RecordingTrack::query()->whereKey($piece->id)->lockForUpdate()->firstOrFail();
+                $row->forceFill(['refused_files' => $this->refused->after($row->refused_files, $lies, $this->clock->now())])->save();
+            }, 3);
+
+            throw $why;
+        }
+
+        return false;
+    }
+
+    /** What lies there is deleted next. A file of another size is no copy of what was sealed: somebody has to hear of that. */
+    private function tellOthers(string $pieceId): void
+    {
+        $sealed = RecordingTrack::query()->whereKey($pieceId)->value('size_bytes');
+        foreach (array_keys($this->intake->keys(PieceName::folder($pieceId))) as $key) {
+            if ($sealed !== null && ($size = $this->intake->size($key)) !== $sealed) {
+                Log::critical('beside a sealed piece of a recording lay another file of another size, and it was deleted', ['piece' => $pieceId, 'sealed_bytes' => $sealed, 'other_bytes' => $size]);
+            }
+        }
     }
 
     /** What was written must open again, before the clear one goes. */
@@ -125,7 +153,7 @@ final class SealPiece
         $start = $row->started_at ?? CallSession::query()->findOrFail($row->call_session_id)->started_at ?? $row->created_at;
         $duration = $clear->durationMs ?? (int) $start->diffInMilliseconds($row->ended_at ?? $start);
         $row->forceFill([
-            'status' => PieceStatus::Sealing->value, 'failed_reason' => null, 'file_id' => $file->id, 'sha256' => hex2bin($file->sha256), 'sealed_at' => $this->clock->now(),
+            'status' => PieceStatus::Sealing->value, 'failed_reason' => null, 'refused_files' => new \stdClass, 'file_id' => $file->id, 'sha256' => hex2bin($file->sha256), 'sealed_at' => $this->clock->now(),
             'started_at' => $start, 'ended_at' => $row->ended_at ?? $start->addMilliseconds($duration), 'size_bytes' => $file->size_bytes, 'duration_ms' => $duration,
             'offset_ms' => max(0, (int) ($recording->started_at ?? $start)->diffInMilliseconds($start)), 'codec' => $clear->extension === 'webm' ? 'vp8' : ($clear->extension === 'mp4' ? 'h264' : 'opus'),
         ])->save();

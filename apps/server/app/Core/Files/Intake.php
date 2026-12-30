@@ -27,6 +27,11 @@ final class Intake
         return $this->disk()->fileExists($key);
     }
 
+    public function size(string $key): int
+    {
+        return $this->disk()->size($key);
+    }
+
     /**
      * The bytes as a stream that can go back to its beginning; big ones lie in a temporary file.
      *

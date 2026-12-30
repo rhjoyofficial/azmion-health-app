@@ -40,8 +40,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $clear_deleted_at since when no file in clear is left
  * @property string|null $intake_key where the recorder puts the clear file
  * @property string|null $failed_reason
- * @property int $seal_refusals how often the clear file that lies there was refused
- * @property CarbonImmutable|null $seal_refused_from since when
+ * @property array<string, array{written: int, size: int, times: int, from: string}> $refused_files name of a clear file => which one it was, how often it was refused, since when
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -66,8 +65,7 @@ final class RecordingTrack extends Model
             'offset_ms' => 'integer',
             'sha256' => Bytea::class,
             'sealed_at' => 'immutable_datetime',
-            'seal_refusals' => 'integer',
-            'seal_refused_from' => 'immutable_datetime',
+            'refused_files' => 'array',
             'clear_deleted_at' => 'immutable_datetime',
             'duration_ms' => 'integer',
             'size_bytes' => 'integer',
