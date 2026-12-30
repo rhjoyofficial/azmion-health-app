@@ -564,7 +564,7 @@ The last line of the first table was not proven at first: with both guards away 
 - **The app names a place by the id of its booking,** `/api/v1/instant-queue/entries/{booking}`: the booking exists before the place does.
 - **No Action `LeaveQueue`.** Leaving is `CancelBooking` with `CancelBy::leave`, so there is one way to end a booking.
 - **Two migrations have other numbers** (2026_12_28_012030 and 012040): the planned one was taken. One index more than planned, for the last fifty consults of the line.
-- **More than the plan says:** `queue:close` ends the wait of everybody who waits, with the whole fee owed back, for a night when the service has to stop. It does not stop new patients: end the shift first.
+- **More than the plan says:** `queue:close` ends the wait of everybody who waits, with the whole fee owed back, for a night when the service has to stop. It does not stop new patients, and says so: end the shift first.
 - **More than the plan says:** the emergency page offers the duty doctor only to the login that ticked the sign, and only while the line is open. A caregiver is not told that somebody else ticked.
 
 ### The threat model, and what proves each line of 12b
