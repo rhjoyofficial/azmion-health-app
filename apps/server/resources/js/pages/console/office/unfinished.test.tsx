@@ -9,7 +9,10 @@ import Unfinished from './unfinished';
 beforeEach(() => {
     setPageProps(
         {
-            auth: { user: { id: 'u1', name: 'Morium Khatun' }, permissions: [] },
+            auth: {
+                user: { id: 'u1', name: 'Morium Khatun' },
+                permissions: [],
+            },
             sidebar: 'expanded',
             sampleMode: false,
         },
@@ -39,7 +42,7 @@ const answer = (status: number, body: unknown) =>
 const press = async () => {
     fireEvent.click(
         screen.getByRole('button', {
-            name: /^Close the consult of Kamal Uddin/,
+            name: /^Close for the doctor: Kamal Uddin/,
         }),
     );
     const dialog = within(await screen.findByRole('alertdialog'));

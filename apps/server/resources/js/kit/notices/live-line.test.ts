@@ -13,7 +13,7 @@ const holding = (pattern: RegExp) =>
         pattern.test(readFileSync(join(root, name), 'utf8')),
     );
 
-it('stands in three files, and only the pages of "a doctor now" and of a call load the last two, once they stand', () => {
+it('stands in three files, and only "a doctor now", the day of a doctor and a call load the last two, once they stand', () => {
     expect(holding(/from '@\/lib\/echo'/).toSorted()).toEqual([
         'kit/call/live.tsx',
         'kit/notices/live.tsx',
@@ -23,11 +23,17 @@ it('stands in three files, and only the pages of "a doctor now" and of a call lo
     for (const [line, pages] of [
         [
             'kit/queue/live',
-            ['pages/console/duty/index.tsx', 'pages/patient/instant/wait.tsx'],
+            [
+                'pages/console/duty/index.tsx',
+                // The day of a doctor (WP-19) shows the same call for a patient.
+                'pages/console/home.tsx',
+                'pages/patient/instant/wait.tsx',
+            ],
         ],
         [
             'kit/call/live',
-            ['pages/console/calls/call.tsx', 'pages/patient/calls/call.tsx'],
+            // One part for the page of the call and the workspace of the doctor (WP-19).
+            ['kit/call/doctor-part.tsx', 'pages/patient/calls/call.tsx'],
         ],
     ] as const) {
         expect(holding(new RegExp(`['"]@/${line}['"]`)).toSorted()).toEqual(

@@ -95,7 +95,9 @@ describe('the home of the console', () => {
         renderKit(<ConsoleHome day={day()} />);
 
         expect(
-            screen.getByRole('link', { name: /Finish the consult of Salma/ }),
+            screen.getByRole('link', {
+                name: /^Finish now: the consult of Salma/,
+            }),
         ).toHaveAttribute('href', '/console/consults/c0/work');
         expect(screen.getByRole('link', { current: 'page' })).toHaveAttribute(
             'href',

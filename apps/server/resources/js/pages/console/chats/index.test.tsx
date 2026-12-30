@@ -91,7 +91,7 @@ describe('the inbox of the chats', () => {
         );
         fireEvent.click(
             screen.getByRole('button', {
-                name: 'Give the chat of Kamal Uddin to another doctor',
+                name: 'Give it to another doctor: the chat of Kamal Uddin',
             }),
         );
         const dialog = within(await screen.findByRole('alertdialog'));

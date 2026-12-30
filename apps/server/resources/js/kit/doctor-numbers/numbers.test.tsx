@@ -6,12 +6,22 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { WorkNumbers } from '@/types/work-pages';
 import { DoctorNumbers } from './numbers';
 
-const none = { consults: 0, waitSeconds: null, lengthSeconds: null, noShows: 0 };
+const none = {
+    consults: 0,
+    waitSeconds: null,
+    lengthSeconds: null,
+    noShows: 0,
+};
 const numbers = (stars: WorkNumbers['stars']): WorkNumbers => ({
     spans: {
         today: none,
         week: none,
-        month: { consults: 12, waitSeconds: 300, lengthSeconds: 610, noShows: 1 },
+        month: {
+            consults: 12,
+            waitSeconds: 300,
+            lengthSeconds: 610,
+            noShows: 1,
+        },
     },
     stars,
     countedAt: '2027-01-15T06:00:00Z',
@@ -26,6 +36,8 @@ describe('the numbers of a doctor', () => {
         expect(screen.getByText('10 min')).toBeInTheDocument();
         expect(screen.getAllByText('No consult yet')).toHaveLength(4);
         expect(screen.queryByText(/Stars/)).toBeNull();
+        // Nothing is compared here, so nothing says that a number stayed the same.
+        expect(screen.queryByText('No change')).toBeNull();
         await expectNoAxeViolations(container);
     });
 
