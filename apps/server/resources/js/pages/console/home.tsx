@@ -2,7 +2,7 @@
 // seconds and at once when somebody comes back to it; the live line of the duty only makes that quicker. No health word stands here:
 // what a patient wrote is behind the link, where the opening is written down.
 import { Head, Link } from '@inertiajs/react';
-import { CalendarDays, CircleUser } from 'lucide-react';
+import { CalendarDays, CircleUser, Lock } from 'lucide-react';
 import { Suspense, lazy } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -207,7 +207,7 @@ function Today({
             ) : (
                 <ul className="flex flex-col gap-3">
                     {block.rows.map((row) => (
-                        <li key={row.url}>
+                        <li key={row.url ?? row.startsAt}>
                             <Visit row={row} isNext={row === next} />
                         </li>
                     ))}
@@ -235,16 +235,20 @@ function Visit({ row, isNext }: { row: WorkDayRow; isNext: boolean }) {
             <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-body-strong text-text-primary">{time}</p>
                 <h3 className="text-h3 wrap-anywhere text-text-primary">
-                    <Link
-                        href={row.url}
-                        aria-label={t('booking_office.own.open', {
-                            name,
-                            time,
-                        })}
-                        className="inline-flex min-h-touch items-center text-text-link underline-offset-4 hover:underline"
-                    >
-                        {name}
-                    </Link>
+                    {row.url === null ? (
+                        name
+                    ) : (
+                        <Link
+                            href={row.url}
+                            aria-label={t('booking_office.own.open', {
+                                name,
+                                time,
+                            })}
+                            className="inline-flex min-h-touch items-center text-text-link underline-offset-4 hover:underline"
+                        >
+                            {name}
+                        </Link>
+                    )}
                 </h3>
                 <p className="text-body text-text-primary">
                     {words.person(row)}
@@ -262,6 +266,11 @@ function Visit({ row, isNext }: { row: WorkDayRow; isNext: boolean }) {
                             ? t(`console_day.stage.${row.consultStatus}`)
                             : t(`booking.status.${row.status}`)}
                     </Badge>
+                    {row.waitsForYes ? (
+                        <Badge tone="warning" icon={Lock}>
+                            {t('booking_office.own.waits')}
+                        </Badge>
+                    ) : null}
                 </div>
             </div>
             {row.workUrl === null ? null : (
