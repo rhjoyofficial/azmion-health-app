@@ -96,6 +96,16 @@ it('says late only after the kept time, and nothing at all when it is silent', f
     expect(fn () => $bank->ask('P3'))->toThrow(GatewayFailed::class);
 });
 
+it('knows a payment half a year later: a consult is booked weeks ahead, and its refund may come long after', function (): void {
+    $bank = app(PracticeGateway::class);
+    $bank->open(new PaymentOrder('id', 'P1', 500, 'Rahima', null));
+    $bank->press('P1', PracticeButton::Paid);
+    $number = $bank->ask('P1')[0]->bankTranId;
+    $this->clock->advance('180 days');
+
+    expect($bank->ask('P1')[0]->state)->toBe(BankState::Valid)->and($bank->refund(new RefundOrder('R1', $number, 500))->state)->toBe('processing');
+});
+
 it('gives back once under one number, and never more than was paid', function (): void {
     $bank = app(PracticeGateway::class);
     $bank->open(new PaymentOrder('id', 'P1', 500, 'Rahima', null));

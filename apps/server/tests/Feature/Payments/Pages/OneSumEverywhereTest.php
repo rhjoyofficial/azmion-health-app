@@ -230,7 +230,7 @@ it('shows before the button exactly what comes after it', function (Closure $bef
     $before->call($this, $booking);
     $this->clock->set($at);
     app()->forgetScopedInstances();
-    $offer = app(BookingParts::class)->cancelOffer($booking->refresh());
+    $offer = app(BookingParts::class)->cancelOffer($this->user, $booking->refresh());
     PeopleFixtures::web($this->user);
     $app = PeopleFixtures::api('get', "/api/v1/bookings/{$booking->id}", [], PeopleFixtures::app($this->user))->assertOk()->json('data');
     expect($offer['shareBp'])->toBe($shareBp)->and($app['cancel_taka'])->toBe($offer['shareTaka']);
@@ -255,7 +255,7 @@ it('offers what the cancel then gives, whatever was paid and given back before',
     }
     app()->forgetScopedInstances();
     $before = ($this->given)($booking);
-    $offer = app(BookingParts::class)->cancelOffer($booking);
+    $offer = app(BookingParts::class)->cancelOffer($this->user, $booking);
     expect([$offer['shareBp'], $offer['shareTaka'], $offer['dueTaka']])->toBe([$shareBp, $back, $due]);
 
     ($this->cancel)($booking, $shareBp, $offer['asksRefundTo'] ? 'original_method' : null);

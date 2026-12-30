@@ -32,6 +32,7 @@ const SMS_TODAY = [
     'payment.news' => false,
     'money.paid' => false, 'money.checking' => false, 'money.refund_on_its_way' => false, 'money.refund_arrived' => false,
     'money.refund_in_wallet' => false, 'money.refund_delayed' => false, 'money.request_answered' => false,
+    'money.wrong_sum' => false,
     'support.news' => false, 'support.answered' => false,
 ];
 
@@ -90,7 +91,7 @@ it('switches each notice for itself', function (string $name, mixed $off, mixed 
     ['complaint_answer', false, true, ['complaint.answered']],
     ['payment', false, true, [
         'payment.news', 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-        'money.request_answered',
+        'money.request_answered', 'money.wrong_sum',
     ]],
     ['support', false, true, ['support.news', 'support.answered']],
 ]);

@@ -85,8 +85,8 @@ describe('the list', function (): void {
             ->and($props['bookUrl'])->toBe("/app/people/{$this->person->id}/book")
             ->and(wp12a_b_numbers($props))->toBe([$sooner->number, $unpaid->number, $later->number])
             ->and($props['bookings']['data'][0]['url'])->toBe("{$this->base}/{$sooner->id}")
-            ->and($props['bookings']['data'][0]['own'])->toBe(['payBy' => null])
-            ->and($props['bookings']['data'][1]['own'])->toBe(['payBy' => $unpaid->pay_by?->toIso8601ZuluString()])
+            ->and($props['bookings']['data'][0]['own'])->toBe(['payBy' => null, 'checkedUntil' => null])
+            ->and($props['bookings']['data'][1]['own'])->toBe(['payBy' => $unpaid->pay_by?->toIso8601ZuluString(), 'checkedUntil' => null])
             ->and($props['bookings']['links']['next'])->toBeNull();
     });
 
@@ -234,7 +234,8 @@ describe('the page of a booking', function (): void {
             ->and($own['version'])->toBe(MyBookingFixtures::version($booking->id))
             ->and($own['bookedBy'])->toBe(['who' => 'viewer', 'name' => null])
             ->and([$own['movedBy'], $own['cancelledBy'], $own['refund'], $own['bookAgainUrl']])->toBe([null, null, null, null])
-            ->and($own['cancel'])->toBe(['url' => "{$this->base}/{$booking->id}/cancel", 'shareBp' => 10_000, 'shareTaka' => 500, 'dueTaka' => 0, 'asksRefundTo' => true])
+            ->and($own['cancel'])->toBe(['url' => "{$this->base}/{$booking->id}/cancel", 'shareBp' => 10_000, 'shareTaka' => 500, 'dueTaka' => 0, 'asksRefundTo' => true,
+                'paidBy' => ['who' => 'viewer', 'name' => null]])
             ->and($own['move']['url'])->toBe("{$this->base}/{$booking->id}/move")
             ->and($own['move']['movesLeft'])->toBe(2)
             ->and($own['move']['until'])->toBe('2027-01-16T21:00:00Z')
