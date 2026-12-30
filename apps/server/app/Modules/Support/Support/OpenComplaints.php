@@ -25,12 +25,15 @@ final class OpenComplaints
             ->join('doctors as d', 'd.id', '=', 'b.doctor_id')->whereColumn('d.user_id', 'complaints.raised_by')->where('b.id', $bookingId))->exists();
     }
 
-    /** The case with which this login may hear the recording: the one they handle. Null: none. */
-    public function recordingBasis(string $userId, string $consultId): ?string
+    /**
+     * The case with which this login may hear the recording: one that they handle and are no party to. With $caseId that case and no
+     * other, without it the oldest. Null: none. Whoever opens the recording writes the answer into the log.
+     */
+    public function recordingBasis(string $userId, string $consultId, ?string $caseId = null): ?string
     {
-        $case = self::aboutRecording($consultId)->where('assigned_to', $userId)->whereIn('status', ListComplaints::IN_WORK)->first();
-
-        return $case === null || ComplaintParties::isPartyId($case, $userId) ? null : $case->id;
+        return self::aboutRecording($consultId)->where('assigned_to', $userId)->whereIn('status', ListComplaints::IN_WORK)
+            ->when($caseId !== null, fn (Builder $one) => $one->whereKey($caseId))
+            ->whereRaw('NOT complaint_party(complaints, ?::uuid)', [$userId])->orderBy('id')->first()?->id;
     }
 
     /** Until it is closed the recording is not deleted. */
