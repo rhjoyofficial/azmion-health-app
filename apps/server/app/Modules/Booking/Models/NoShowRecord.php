@@ -20,8 +20,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property string $id
  * @property string $booking_id
- * @property string $party
+ * @property 'patient'|'doctor' $party
  * @property CarbonImmutable $detected_at
+ * @property array<string, int> $rule_snapshot
+ * @property int $fee_taka
  * @property CarbonImmutable|null $overridden_at
  * @property string|null $overridden_by
  * @property string|null $override_reason
