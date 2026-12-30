@@ -16,6 +16,8 @@ const DOCTOR_DOORS = [
     'dorodi.doctor_erase' => ['app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php'],
     // The working data of a doctor who left (group 3b).
     'dorodi.doctor_left' => ['app/Modules/Doctors/Support/LeftDoctorData.php'],
+    // The deletion of a person: the words of a doctor's emergency are emptied (plan-WP-19).
+    'dorodi.person_erase' => ['app/Modules/DoctorPortal/Support/Interventions.php'],
     // sample:reset.
     'dorodi.sample_reset' => ['app/Core/Sample/SampleRunner.php'],
 ];
@@ -35,7 +37,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_24_013020_create_wallet_payouts_and_holds.php',
     // health_video_papers_guard: the promises and reviews of a sample video go with sample:reset only (plan-WP-23, 023020).
     'database/migrations/2026_12_25_023020_create_video_review_tables.php',
-    // booking_interventions_guard: what a doctor did with a booking of a sample PERSON goes with sample:reset only (Wp19SchemaTest).
+    // booking_interventions_guard: what a doctor did with a booking of a sample PERSON goes with sample:reset only, and the erasure of a person
+    // empties the reason and nothing else (Wp19SchemaTest).
     'database/migrations/2026_12_29_019005_extend_booking_interventions.php',
     // booking_history_guard again, with the door that 012000 gave it word for word; new is only "fits me", which is no door.
     'database/migrations/2026_12_29_019010_booking_moves_by_the_doctor.php',

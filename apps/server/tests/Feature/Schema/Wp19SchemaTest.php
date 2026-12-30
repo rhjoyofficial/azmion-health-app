@@ -90,6 +90,33 @@ describe('who acted, once, and between which times (019005)', function (): void 
         schemaRefuses(fn () => DB::table('booking_interventions')->where('id', $row->id)->update([$column => $value]), 'never change');
     })->with(['acted_by_user_id', 'once_key', 'old_start', 'new_start']);
 
+    it('lets the words of the reason be emptied by the erasure of this person, and nothing else change with them', function (?string $flag, array $change, bool $may): void {
+        $row = BookingIntervention::factory()->create(['reason' => 'She told me that her son is ill']);
+        $person = (string) DB::table('bookings')->where('id', $row->booking_id)->value('person_id');
+        $before = (array) DB::table('booking_interventions')->where('id', $row->id)->sole();
+        $write = fn (): int => DB::transaction(function () use ($flag, $change, $row, $person): int {
+            if ($flag !== null) {
+                DB::select("SELECT set_config('dorodi.person_erase', ?, true)", [$flag === 'this person' ? $person : (string) Person::factory()->create()->id]);
+            }
+            $count = DB::table('booking_interventions')->where('id', $row->id)->update($change);
+            DB::select("SELECT set_config('dorodi.person_erase', '', true)");
+
+            return $count;
+        });
+
+        $may ? expect($write())->toBe(1) : schemaRefuses($write, 'never change');
+        // Kept as it was: who, when, which way, the fees and the answer of the patient.
+        expect((array) DB::table('booking_interventions')->where('id', $row->id)->sole())->toBe($may ? [...$before, 'reason' => '(erased text)'] : $before);
+    })->with([
+        'under the flag of this person' => ['this person', ['reason' => '(erased text)'], true],
+        'without the flag' => [null, ['reason' => '(erased text)'], false],
+        'under the flag of another person' => ['another person', ['reason' => '(erased text)'], false],
+        'with other words' => ['this person', ['reason' => 'Another reason'], false],
+        'with another time of writing' => ['this person', ['reason' => '(erased text)', 'updated_at' => '2032-01-01 09:00+00'], false],
+        'with another key' => ['this person', ['reason' => '(erased text)', 'once_key' => 'another tap'], false],
+        'another column alone' => ['this person', ['once_key' => 'another tap'], false],
+    ]);
+
     it('lets the rows of a sample person go with the reset of the sample data, and of nobody else', function (): void {
         $make = function (bool $isSample): string {
             $person = Person::factory()->create(['is_sample' => $isSample]);
