@@ -111,7 +111,7 @@
     "console_vault.alert.phone_failed": "নম্বরটি দেখানো যায়নি। আবার চেষ্টা করুন।",
     "console_vault.alert.outcome": "ফলাফল",
     "console_vault.alert.outcome.contacted_patient": "রোগীর সাথে কথা হয়েছে",
-    "console_vault.alert.outcome.advised_emergency": "হাসপাতালে বা ৯৯৯ নম্বরে যেতে বলা হয়েছে",
+    "console_vault.alert.outcome.advised_emergency": "হাসপাতালে বা 999 নম্বরে যেতে বলা হয়েছে",
     "console_vault.alert.outcome.not_reached": "রোগীকে পাওয়া যায়নি",
     "console_vault.alert.outcome.false_alarm": "ভুল সতর্কতা",
     "console_vault.alert.outcome.other": "অন্যান্য",
