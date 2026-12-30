@@ -50,7 +50,7 @@ return new class extends Migration
         );
         CREATE INDEX perk_returns_refund_id_index ON perk_returns (refund_id) WHERE refund_id IS NOT NULL;
 
-        CREATE FUNCTION perk_returns_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION perk_returns_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             c record;
@@ -89,7 +89,7 @@ return new class extends Migration
         CREATE TRIGGER perk_returns_no_truncate BEFORE TRUNCATE ON perk_returns
             FOR EACH STATEMENT EXECUTE FUNCTION perks_refuse_delete();
 
-        CREATE FUNCTION perk_returns_lot_check() RETURNS trigger
+        CREATE OR REPLACE FUNCTION perk_returns_lot_check() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             IF NEW.tokens <> (SELECT coalesce(sum(l.amount), 0) FROM journal_entries e JOIN token_lots l ON l.earned_entry_id = e.id

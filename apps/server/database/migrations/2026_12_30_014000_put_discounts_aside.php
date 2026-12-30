@@ -44,7 +44,7 @@ return new class extends Migration
     }
 
     private const string RULES = <<<'SQL'
-        CREATE FUNCTION perks_setting(p_key text) RETURNS bigint
+        CREATE OR REPLACE FUNCTION perks_setting(p_key text) RETURNS bigint
         LANGUAGE plpgsql STABLE AS $$
         DECLARE
             v jsonb;
@@ -65,7 +65,7 @@ return new class extends Migration
 
         -- As the doors of the money tables (2026_12_24_013016): the reset of sample data takes the rows of a sample person who paid at the
         -- practice bank. Everybody else's stay for good.
-        CREATE FUNCTION perks_refuse_delete_but_sample() RETURNS trigger
+        CREATE OR REPLACE FUNCTION perks_refuse_delete_but_sample() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             IF coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
@@ -81,7 +81,7 @@ return new class extends Migration
         CREATE TRIGGER coupon_redemptions_no_delete BEFORE DELETE ON coupon_redemptions
             FOR EACH ROW EXECUTE FUNCTION perks_refuse_delete_but_sample();
 
-        CREATE FUNCTION perks_refuse_own_doctor(p_checkout uuid) RETURNS void
+        CREATE OR REPLACE FUNCTION perks_refuse_own_doctor(p_checkout uuid) RETURNS void
         LANGUAGE plpgsql AS $$
         BEGIN
             IF EXISTS (SELECT 1 FROM checkouts k JOIN bookings b ON b.id = k.purpose_id JOIN doctors d ON d.id = b.doctor_id JOIN persons p ON p.id = k.person_id
@@ -118,7 +118,7 @@ return new class extends Migration
         -- Q: lots whose last day is over. token_lots_fifo_index begins with the user and cannot serve this.
         CREATE INDEX token_lots_due_index ON token_lots (expires_at) WHERE remaining > 0;
 
-        CREATE FUNCTION token_holds_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION token_holds_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             l record;
@@ -167,7 +167,7 @@ return new class extends Migration
         CREATE TRIGGER token_holds_no_truncate BEFORE TRUNCATE ON token_holds
             FOR EACH STATEMENT EXECUTE FUNCTION perks_refuse_delete();
 
-        CREATE FUNCTION perks_assert_holds(p_checkout uuid) RETURNS void
+        CREATE OR REPLACE FUNCTION perks_assert_holds(p_checkout uuid) RETURNS void
         LANGUAGE plpgsql AS $$
         DECLARE
             c record;
@@ -187,14 +187,14 @@ return new class extends Migration
             END IF;
         END;
         $$;
-        CREATE FUNCTION token_holds_sum_check() RETURNS trigger
+        CREATE OR REPLACE FUNCTION token_holds_sum_check() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             PERFORM perks_assert_holds(NEW.checkout_id);
             RETURN NULL;
         END;
         $$;
-        CREATE FUNCTION checkouts_holds_check() RETURNS trigger
+        CREATE OR REPLACE FUNCTION checkouts_holds_check() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             PERFORM perks_assert_holds(NEW.id);
@@ -395,7 +395,7 @@ return new class extends Migration
         CREATE CONSTRAINT TRIGGER checkouts_coupon_status_check AFTER UPDATE OF status ON checkouts DEFERRABLE INITIALLY DEFERRED
             FOR EACH ROW WHEN (NEW.coupon_discount_taka > 0 AND OLD.status IS DISTINCT FROM NEW.status) EXECUTE FUNCTION checkouts_coupon_sum_check();
 
-        CREATE FUNCTION coupons_terms_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION coupons_terms_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             IF ((NEW.code, NEW.kind, NEW.value_bp, NEW.value_taka, NEW.max_discount_taka, NEW.min_spend_taka, NEW.applies_to, NEW.valid_from,
@@ -421,7 +421,7 @@ return new class extends Migration
             ADD CONSTRAINT checkouts_perk_tier_check CHECK (perk_discount_taka = 0 OR perk_tier_id IS NOT NULL);
         CREATE INDEX checkouts_perk_tier_id_index ON checkouts (perk_tier_id) WHERE perk_tier_id IS NOT NULL;
 
-        CREATE FUNCTION checkouts_perk_tier_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION checkouts_perk_tier_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             t record;

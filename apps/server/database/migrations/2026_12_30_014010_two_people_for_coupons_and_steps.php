@@ -42,7 +42,7 @@ return new class extends Migration
             ADD CONSTRAINT money_approvals_step_payload_check CHECK (kind <> 'step_terms' OR payload IS NOT NULL);
 
         -- Who is asked about a coupon is asked about the terms that stand there: a change at the same moment waits, or is waited for.
-        CREATE FUNCTION money_approvals_coupon_row() RETURNS trigger
+        CREATE OR REPLACE FUNCTION money_approvals_coupon_row() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             UPDATE coupons SET updated_at = updated_at WHERE id = NEW.subject_id;
@@ -64,14 +64,14 @@ return new class extends Migration
         CREATE INDEX coupons_newest_index ON coupons (created_at DESC, id DESC);
 
         -- NULL: nobody can say what it costs at most.
-        CREATE FUNCTION perks_coupon_cost(p_kind text, p_taka bigint, p_most bigint, p_uses integer) RETURNS numeric
+        CREATE OR REPLACE FUNCTION perks_coupon_cost(p_kind text, p_taka bigint, p_most bigint, p_uses integer) RETURNS numeric
         LANGUAGE sql IMMUTABLE AS $$
             SELECT p_uses::numeric * CASE WHEN p_kind = 'fixed' THEN least(p_taka, coalesce(p_most, p_taka)) ELSE p_most END
         $$;
 
         -- What the coupons that this person switched on alone in 30 days can cost, one of them left out. A yes counts for the cost of today only:
         -- a coupon that was raised after a yes to a smaller sum stands in it with all of its cost.
-        CREATE FUNCTION perks_coupons_alone(p_user uuid, p_but uuid) RETURNS numeric
+        CREATE OR REPLACE FUNCTION perks_coupons_alone(p_user uuid, p_but uuid) RETURNS numeric
         LANGUAGE sql STABLE AS $$
             SELECT coalesce(sum(perks_coupon_cost(c.kind, c.value_taka, c.max_discount_taka, c.max_uses)), 0) FROM coupons c
              WHERE c.switched_on_by = p_user AND c.switched_on_at > now() - interval '30 days' AND c.id <> p_but
@@ -79,7 +79,7 @@ return new class extends Migration
                    AND a.amount_taka >= perks_coupon_cost(c.kind, c.value_taka, c.max_discount_taka, c.max_uses))
         $$;
 
-        CREATE FUNCTION coupons_cost_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION coupons_cost_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             v_cost numeric;
@@ -122,13 +122,13 @@ return new class extends Migration
         SQL;
 
     private const string STEPS = <<<'SQL'
-        CREATE FUNCTION perks_step_terms(p_table text, p_row jsonb) RETURNS jsonb
+        CREATE OR REPLACE FUNCTION perks_step_terms(p_table text, p_row jsonb) RETURNS jsonb
         LANGUAGE sql IMMUTABLE AS $$
             SELECT jsonb_build_object('table', p_table, 'discount_bp', p_row->'discount_bp', 'max_discount_taka', p_row->'max_discount_taka',
                 'applies_to', p_row->'applies_to', 'measure', p_row->'measure', 'threshold', p_row->'threshold')
         $$;
 
-        CREATE FUNCTION perks_step_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION perks_step_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             n jsonb := to_jsonb(NEW);

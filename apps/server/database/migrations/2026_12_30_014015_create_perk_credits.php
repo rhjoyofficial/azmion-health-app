@@ -45,7 +45,7 @@ return new class extends Migration
             CREATE INDEX perk_credits_user_id_index ON perk_credits (user_id);
             CREATE INDEX perk_credits_earn_rule_id_index ON perk_credits (earn_rule_id) WHERE earn_rule_id IS NOT NULL;
 
-            CREATE FUNCTION perk_credits_guard() RETURNS trigger
+            CREATE OR REPLACE FUNCTION perk_credits_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             DECLARE
                 c record;
@@ -97,7 +97,7 @@ return new class extends Migration
             CREATE TRIGGER perk_credits_no_truncate BEFORE TRUNCATE ON perk_credits
                 FOR EACH STATEMENT EXECUTE FUNCTION perks_refuse_delete();
 
-            CREATE FUNCTION perk_credits_lot_check() RETURNS trigger
+            CREATE OR REPLACE FUNCTION perk_credits_lot_check() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF NEW.state = 'counted' AND NEW.tokens <> (SELECT coalesce(sum(amount), 0) FROM token_lots WHERE source_checkout_id = NEW.checkout_id) THEN
