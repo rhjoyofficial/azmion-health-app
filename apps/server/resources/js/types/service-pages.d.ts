@@ -1,7 +1,7 @@
 // The props of the pages about orders at partner labs and pharmacies (WP-22). The server builds them in Services/Http/Support; the
-// contract test ServicePagesContractTest holds both sides together.
+// contract ServicePagesContract (in the page tests) holds both sides together.
 import type { UploadRules } from '@/types/vault-pages';
-import type { Paginated } from '@/kit/data/list-query';
+import type { CursorMeta } from '@/kit/data/list-query';
 import type { AreaChoices } from './accounts-pages';
 
 export type LabKind = 'lab_home_collection' | 'lab_walk_in';
@@ -57,10 +57,24 @@ export type LabOrderPage = {
     formId: string;
 };
 
+export type OrderKind =
+    | LabKind
+    | 'medicine'
+    | 'nursing'
+    | 'physio'
+    | 'clinic_visit';
+
+/** A list with "load more", as ListQuery::cursor() sends it. */
+export type MoreList<T> = {
+    data: T[];
+    meta: CursorMeta;
+    links: { next: string | null };
+};
+
 export type OrderFacts = {
     id: string;
     number: string;
-    kind: LabKind | 'medicine' | 'nursing' | 'physio' | 'clinic_visit';
+    kind: OrderKind;
     partner: string | null;
     status: OrderStatus;
     step: OrderStep | null;
@@ -79,7 +93,7 @@ export type OrderRow = { order: OrderFacts; url: string };
 /** PA-70, the list. */
 export type OrderListPage = {
     barName: string | null;
-    orders: Paginated<OrderRow>;
+    orders: MoreList<OrderRow>;
     orderUrl: string;
 };
 
@@ -115,7 +129,7 @@ export type OrderShowPage = {
 export type PartnerOrderFacts = {
     id: string;
     number: string;
-    kind: OrderFacts['kind'];
+    kind: OrderKind;
     status: OrderStatus;
     step: OrderStep | null;
     sentAt: string | null;
@@ -126,7 +140,7 @@ export type PartnerOrderFacts = {
 export type PartnerOrderRow = {
     id: string;
     number: string;
-    kind: OrderFacts['kind'];
+    kind: OrderKind;
     status: OrderStatus;
     step: OrderStep | null;
     sentAt: string | null;
@@ -145,7 +159,7 @@ export type PartnerOrdersPage = {
     tab: PartnerTab;
     /** How many wait for an answer. */
     waiting: number;
-    orders: Paginated<PartnerOrderRow>;
+    orders: MoreList<PartnerOrderRow>;
 };
 
 export type DeclineReason = 'no_time' | 'too_far' | 'cannot_do' | 'other';
