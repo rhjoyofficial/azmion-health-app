@@ -55,7 +55,7 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 ## The money of a doctor and the files of the bank (WP-13c)
 
 - `Actions/Earnings/PlanReleases`: writes when a share becomes ready, or that it needs a decision. `ReleaseEarning`: the only way from "waiting" to "ready", once a night by `Jobs/ReleaseEarningsJob`. `LeftShare`: the doctor did not come and the rule left something; two people say who gets it (`Support/LeftShares` is the list).
-- `Contracts/EarningHolds`: does a complaint hold the share of this consult back? Empty here (`Support/NoEarningHolds`); WP-15 binds it. No page of a doctor ever says which consult is held.
+- `Contracts/EarningHolds`: does a complaint hold the share of this consult back? Empty here (`Support/NoEarningHolds`); the Support module binds `SharesHeldByComplaints`. No page of a doctor ever says which consult is held.
 - `Actions/Earnings/PayShift`: the hours of a closed shift, once per shift and doctor. `Contracts/DutyHours` tells the hours; the Doctors module binds it.
 - `Actions/Withdrawals`: a doctor asks, finance decides, the doctor takes it back until it lies in a batch. The approval holds the ready balance and reads it again.
 - `Actions/Payouts`: `MakeBatch` (whole or not at all) > `ApproveBatch` (another person) > `PayItem` with the number of the bank, or `ItemFailed` with a second person. The locks go doctor, request, batch, items, balance; `Support/PayoutRows` takes them, never write your own order.

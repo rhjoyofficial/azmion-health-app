@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What an open complaint about a visit holds back (plan-WP-15 decision 28). TO CONNECT: the share of the doctor is asked by WP-13c
- * (EarningHolds::of), the recording by WP-16 (RecordingBasis); each binds its own contract to the question here.
+ * What an open complaint about a visit holds back (plan-WP-15 decision 28). The share of the doctor is asked by Payments
+ * (SharesHeldByComplaints). TO CONNECT: the recording, by WP-16 (RecordingBasis), which binds its own contract to the question here.
  */
 final class OpenComplaints
 {

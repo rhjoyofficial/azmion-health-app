@@ -87,7 +87,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->bind(PassMoney::class, PassMoneyDesk::class);
         // WP-19 binds the real one.
         $this->app->bindIf(PassDeals::class, NoPasses::class);
-        // WP-15 binds its own answer: an open complaint holds the share (plan-WP-13 decision 37).
+        // The Support module binds its own answer: an open complaint holds the share (plan-WP-13 decision 37).
         $this->app->bindIf(EarningHolds::class, NoEarningHolds::class);
         $this->app->bind(DoctorPayouts::class, PayoutsUnderWay::class);
         // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).
