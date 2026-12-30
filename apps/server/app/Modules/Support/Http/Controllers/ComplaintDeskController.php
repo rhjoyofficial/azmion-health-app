@@ -9,10 +9,10 @@ use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Booking\Support\VisitsToName;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Actions\Complaints\AskDoctor;
-use App\Modules\Support\Actions\Complaints\ComplaintVisits;
 use App\Modules\Support\Actions\Complaints\DeskCase;
 use App\Modules\Support\Actions\Complaints\ListComplaints;
 use App\Modules\Support\Actions\Complaints\MoveComplaint;
@@ -50,7 +50,7 @@ final class ComplaintDeskController
         ]);
     }
 
-    public function show(Request $request, string $complaint, #[CurrentUser] User $staff, ShowComplaint $show, ComplaintVisits $visits, DeskCase $cases): Response
+    public function show(Request $request, string $complaint, #[CurrentUser] User $staff, ShowComplaint $show, VisitsToName $visits, DeskCase $cases): Response
     {
         $id = strtolower($complaint);
         $case = $show->handle($staff, $id);

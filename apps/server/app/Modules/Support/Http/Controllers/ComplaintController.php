@@ -7,10 +7,10 @@ namespace App\Modules\Support\Http\Controllers;
 use App\Core\Http\PublicUrl;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Booking\Support\VisitsToName;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Support\Actions\Chat\OwnSupport;
 use App\Modules\Support\Actions\Complaints\AcceptAnswer;
-use App\Modules\Support\Actions\Complaints\ComplaintVisits;
 use App\Modules\Support\Actions\Complaints\FileComplaint;
 use App\Modules\Support\Actions\Complaints\OwnComplaints;
 use App\Modules\Support\Actions\Complaints\ReopenComplaint;
@@ -26,7 +26,7 @@ use Inertia\Response;
 /** The complaints of the login itself, for patients and for doctors (PA-101, plan-WP-15 decisions 21, 26 and 27; types/complaint-pages.d.ts). */
 final class ComplaintController
 {
-    public function index(Request $request, #[CurrentUser] User $reader, OwnComplaints $complaints, ComplaintVisits $visits, OwnSupport $support): Response
+    public function index(Request $request, #[CurrentUser] User $reader, OwnComplaints $complaints, VisitsToName $visits, OwnSupport $support): Response
     {
         $base = self::base($request);
 

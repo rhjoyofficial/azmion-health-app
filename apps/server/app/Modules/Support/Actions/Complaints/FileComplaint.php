@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Booking\Support\VisitsToName;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\CaseNumber;
 use App\Modules\Support\Support\ComplaintHistory;
@@ -26,7 +27,7 @@ final class FileComplaint
     private const int MOST_A_DAY = 5;
 
     public function __construct(
-        private readonly ComplaintVisits $visits,
+        private readonly VisitsToName $visits,
         private readonly CaseNumber $numbers,
         private readonly ComplaintHistory $history,
         private readonly ComplaintNews $news,

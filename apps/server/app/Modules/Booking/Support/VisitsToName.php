@@ -2,28 +2,28 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Support\Actions\Complaints;
+namespace App\Modules\Booking\Support;
 
 use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
-use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Calls\Support\ConsultFacts;
 use App\Modules\Doctors\Support\DoctorRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The visits a complaint can name (plan-WP-15 decisions 26, 27 and 29): for whoever files, the own ones; for our people, one by its number.
+ * The visits somebody can name when they write to us, in a complaint (plan-WP-15 decisions 26, 27 and 29): for whoever writes, the own ones;
+ * for our people, one by its number.
  * A visit is its booking, and its consult when there is one.
  */
-final class ComplaintVisits
+final class VisitsToName
 {
     private const int NEWEST = 20;
 
-    /** Nothing was agreed yet, so there is nothing to complain about. */
+    /** Nothing was agreed yet, so there was no visit. */
     private const array NO_VISIT = [BookingStatus::PendingPayment->value, BookingStatus::Expired->value];
 
     public function __construct(private readonly BookingAccess $access, private readonly PeopleLists $people, private readonly ConsultFacts $consults) {}
@@ -53,7 +53,7 @@ final class ComplaintVisits
     /**
      * For our people: the visit with this number, to look at before it is added for good.
      *
-     * @param  string|null  $personId  the person whom the complaint names
+     * @param  string|null  $personId  the person it has to be of
      * @return array{id: string, at: string|null, doctor: string|null, person: string|null}|null
      */
     public function byNumber(string $number, ?string $personId): ?array

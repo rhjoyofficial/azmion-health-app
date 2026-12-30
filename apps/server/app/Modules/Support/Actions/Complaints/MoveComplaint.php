@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Support\Actions\Complaints;
 
 use App\Models\User;
+use App\Modules\Booking\Support\VisitsToName;
 use App\Modules\Support\Events\ComplaintBecameIncident;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\ComplaintHistory;
@@ -20,7 +21,7 @@ final class MoveComplaint
     public function __construct(
         private readonly DeskCase $cases,
         private readonly ComplaintReaders $readers,
-        private readonly ComplaintVisits $visits,
+        private readonly VisitsToName $visits,
         private readonly ComplaintHistory $history,
         private readonly ComplaintNews $news,
     ) {}

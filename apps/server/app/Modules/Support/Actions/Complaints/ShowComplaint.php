@@ -10,6 +10,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Phone\BdPhone;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Support\VisitsToName;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Models\Complaint;
@@ -28,7 +29,7 @@ final class ShowComplaint
     public function __construct(
         private readonly DeskCase $cases,
         private readonly ComplaintReaders $readers,
-        private readonly ComplaintVisits $visits,
+        private readonly VisitsToName $visits,
         private readonly ReplyToComplaint $reply,
         private readonly RefundRequestDoor $refunds,
         private readonly AccessLogger $access,

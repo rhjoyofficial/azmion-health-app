@@ -8,6 +8,7 @@ use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Support\VisitsToName;
 use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Models\ComplaintStatement;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class OwnQuestions
 {
-    public function __construct(private readonly ComplaintVisits $visits, private readonly ComplaintNews $news, private readonly Clock $clock) {}
+    public function __construct(private readonly VisitsToName $visits, private readonly ComplaintNews $news, private readonly Clock $clock) {}
 
     /** @return Paginated<array<string, mixed>> */
     public function list(User $doctor, Request $request): Paginated
