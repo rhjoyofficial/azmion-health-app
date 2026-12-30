@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Http\Controllers\Api;
 
 use App\Core\Http\ListQuery;
-use App\Modules\Accounts\Http\Support\AccountPages;
+use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Withdrawals\AskWithdrawal;
 use App\Modules\Payments\Http\Requests\WithdrawRequest;
 use App\Modules\Payments\Models\WithdrawalRequest;
