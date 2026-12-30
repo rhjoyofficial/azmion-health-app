@@ -16,7 +16,7 @@ use App\Modules\Calls\Enums\EndReason;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\Recording;
-use App\Modules\Foundation\Support\AuthPages;
+use App\Modules\Foundation\Http\AuthPages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
