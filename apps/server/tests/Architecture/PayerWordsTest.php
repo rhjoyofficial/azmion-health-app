@@ -22,7 +22,7 @@ const REASONS_ABOUT_NO_PAYER = [
 function wp13_paymentFiles(): array
 {
     $files = [];
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path('Modules/Payments'), FilesystemIterator::SKIP_DOTS)) as $file) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2).'/app/Modules/Payments', FilesystemIterator::SKIP_DOTS)) as $file) {
         if ($file->getExtension() === 'php') {
             $files[] = $file->getPathname();
         }
