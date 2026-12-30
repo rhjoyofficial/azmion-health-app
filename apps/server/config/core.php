@@ -114,6 +114,18 @@ return [
         'total_seconds' => 20,
     ],
 
+    // The container `ai` (services/ai; plan-WP-20 decisions 1 to 3): it knows nothing and reaches nobody.
+    'ai' => [
+        'url' => env('AI_SERVICE_URL', 'http://ai:8000'),
+        // One secret for each direction, 32 characters or more (scripts/setup-local.ps1 makes them).
+        'request_secret' => env('AI_REQUEST_SECRET'),
+        'answer_secret' => env('AI_ANSWER_SECRET'),
+        'connect_seconds' => 2,
+        // Longer than the service holds a task back before it says "still running" (10), shorter than the job that waits for it.
+        'total_seconds' => 15,
+        'delete_seconds' => 5,
+    ],
+
     // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).
     'films' => [
         'folder' => env('FILM_FOLDER', '/var/films'),

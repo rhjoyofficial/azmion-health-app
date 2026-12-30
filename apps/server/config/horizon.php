@@ -298,6 +298,21 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // The AI service (plan-WP-20 decision 3). No worker waits for a long answer: the job goes back and asks again. How many calls
+        // go at once is a matter of the machine the service stands on, so it is a value of the environment.
+        'supervisor-ai' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Ai->value],
+            'balance' => false,
+            'maxProcesses' => max(1, (int) env('AI_WORKERS', 2)),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [

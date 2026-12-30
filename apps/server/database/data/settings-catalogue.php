@@ -1464,6 +1464,31 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Safety text the patient helper shows, in Bangla and English.',
     ],
+    // plan-WP-20: how long the AI may take, how long it is left alone after faults, and when the brief is made.
+    [
+        'key' => 'ai.brief_minutes_before', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 5, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes before the start of a consult when the AI writes the brief for the doctor.',
+    ],
+    [
+        'key' => 'ai.breaker_open_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 10, 'max' => 3600, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Seconds the AI is left alone after too many failures, before one task tries again.',
+    ],
+    [
+        'key' => 'ai.answer_seconds', 'spec_row' => null, 'type' => 'json',
+        'default' => ['write' => 60, 'hear' => 300],
+        'min' => 5, 'max' => 600, 'allowed' => ['required_keys' => ['write', 'hear']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Seconds the AI may take for an answer: write is for text, hear is for sound.',
+    ],
     // 2.13 Prescriptions and documents
     [
         'key' => 'rx.paper_size', 'spec_row' => 'rx.paper_size', 'type' => 'enum',

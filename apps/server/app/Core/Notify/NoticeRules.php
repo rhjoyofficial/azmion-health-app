@@ -75,6 +75,8 @@ final class NoticeRules
             'money.request_answered' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
             // In the app alone, on purpose: "paid" has told of this payment already, and the others are work for the desk of finance.
             'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck' => null,
+            // Work for the desk that looks after the AI: in the app alone.
+            'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),

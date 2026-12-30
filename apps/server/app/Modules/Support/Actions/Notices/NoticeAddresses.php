@@ -47,6 +47,8 @@ final class NoticeAddresses
         // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
         'money_difference' => ['admin' => '/admin/money'],
         'patient_due' => [],
+        // The money of the AI for today is spent (WP-20).
+        'ai_vendor' => ['admin' => '/admin/ai'],
     ];
 
     public static function knows(string $type): bool

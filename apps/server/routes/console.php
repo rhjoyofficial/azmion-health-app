@@ -16,6 +16,8 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\AI\Jobs\AiWatchman;
+use App\Modules\AI\Jobs\DueBriefsJob;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
@@ -152,6 +154,11 @@ Schedule::job(new RemoveShownFilmsJob)->hourlyAt(20)->withoutOverlapping();
 Schedule::job(new StartFilmRunsJob)->everyMinute()->withoutOverlapping();
 // Decisions 2 and 4: uploads whose time is over end, and their pieces go.
 Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
+
+// The AI (plan-WP-20 decision 15): tasks whose worker was killed are taken up again.
+Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
+// Decision 11: the brief for the doctor, some time before the consult.
+Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

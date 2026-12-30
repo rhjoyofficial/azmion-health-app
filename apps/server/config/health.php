@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Health\Checks\AiServiceCheck;
 use App\Core\Health\Checks\CacheCheck;
 use App\Core\Health\Checks\CallServerCheck;
 use App\Core\Health\Checks\DatabaseCheck;
@@ -29,6 +30,7 @@ return [
         StorageRoomCheck::class,
         FilmCutterCheck::class,
         NightCheck::class,
+        AiServiceCheck::class,
     ],
 
     // Each network check gives up after this many seconds.
