@@ -290,7 +290,10 @@ function call16_line_traces(CallScene $scene): array
     ];
 }
 
-/** Does $change once, in the moment in which the next transaction of the call begins: the quick question was asked, the lock is not taken yet. */
+/**
+ * Does $change once, in the moment in which the next transaction of the call begins: the quick question was asked, the lock is not taken
+ * yet. It stands inside that transaction, so a press that is refused takes it back too; two connections are in Wp16LineRaceTest.
+ */
 function call16_line_between(Closure $change): void
 {
     $isDone = false;
@@ -306,16 +309,15 @@ it('asks again behind the lock: a doctor whose patient was taken back in that se
     $scene = CallScene::fromTheLine();
     $scene->enter($scene->patient);
     $scene->run(15);
-    $traces = null;
+    $traces = call16_line_traces($scene);
+    $isBack = false;
     app()->forgetScopedInstances();
-    call16_line_between(function () use ($scene, &$traces): void {
-        app(PatientLine::class)->backInLine($scene->bookingId, 'supervisor', 30);
-        $traces = call16_line_traces($scene);
+    call16_line_between(function () use ($scene, &$isBack): void {
+        $isBack = app(PatientLine::class)->backInLine($scene->bookingId, 'supervisor', 30);
     });
 
     expect(fn () => $press($scene))->toThrow(NotFoundHttpException::class)
-        ->and($traces)->not->toBeNull()->and(call16_line_traces($scene))->toBe($traces)
-        ->and(call16_line_state($scene))->toBe(['in_queue', 'waiting', null, 'waiting', 'away']);
+        ->and($isBack)->toBeTrue()->and(call16_line_traces($scene))->toBe($traces);
 })->with([
     '"Start"' => [fn (CallScene $scene) => app(StartCall::class)->handle($scene->doctorLogin, $scene->consultId)],
     'a place' => [fn (CallScene $scene) => app(AskToken::class)->handle($scene->doctorLogin, $scene->consultId)],
