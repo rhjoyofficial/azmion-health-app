@@ -9,7 +9,7 @@ use App\Modules\Education\Http\Requests\VideoRequest;
 use Illuminate\Validation\Rule;
 
 /** Which version plays, for the numbers only: `standard` or `low_data`; not said, it is the one of the person's own setting. */
-final class WatchedVersionRequest extends VideoRequest
+class WatchedVersionRequest extends VideoRequest
 {
     /** @return array<string, mixed> */
     public function rules(): array

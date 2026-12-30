@@ -45,6 +45,7 @@ final class EducationServiceProvider extends ServiceProvider
         foreach (['console.php', 'admin.php', 'app.php'] as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
+        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         Route::group([], __DIR__.'/routes/media.php');
     }
 }

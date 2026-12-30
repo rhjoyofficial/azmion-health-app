@@ -35,9 +35,8 @@ final class WatchPages
         $prefs = UiPreferences::for($request);
         $language = $request->language();
         $topics = $this->videos->topics($language);
-        $size = $this->settings->int('site.videos_per_page');
         $list = $this->videos->list($language, $request->topic($topics), $request->search(), $request->cursor(),
-            $prefs->lowData() ? min($size, $prefs->lowDataPageSize()) : $size);
+            $this->size($prefs));
 
         return [
             'videos' => array_map(fn (array $video): array => $this->card($video, $prefs->lowData()), $list['videos']),
@@ -116,7 +115,16 @@ final class WatchPages
         return $this->pictures->of($video['cover'], $lowData, fn (int $width): string => "/app/media/video-covers/{$video['id']}/{$width}");
     }
 
-    private function healthNote(string $locale): string
+    /** Videos on one page of the list. */
+    public function size(UiPreferences $prefs): int
+    {
+        $size = $this->settings->int('site.videos_per_page');
+
+        return $prefs->lowData() ? min($size, $prefs->lowDataPageSize()) : $size;
+    }
+
+    /** The words of `videos.disclaimer_text`: health information is not advice for one person. */
+    public function healthNote(string $locale): string
     {
         $note = $this->settings->json('videos.disclaimer_text');
 
