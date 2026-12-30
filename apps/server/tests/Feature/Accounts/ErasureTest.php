@@ -613,6 +613,8 @@ const ERASE_SECRETS = [
 // WP-13: words of the program in the records of the money, which stay. The page of the bank is empty when an attempt ends (a CHECK), and an open one blocks the deletion.
 const ERASE_NOBODY_WROTE = [
     'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
+    // The new account of a doctor who has left: empty once the question is answered (a CHECK), and an open question about this login blocks its deletion.
+    'money_approvals' => ['account_enc'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
