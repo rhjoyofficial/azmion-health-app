@@ -18,7 +18,9 @@ use App\Modules\Calls\Support\DropStillOpen;
 use App\Modules\Calls\Support\InviteStillOpen;
 use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallToken;
+use App\Modules\Calls\Support\LiveKit\LiveKitRecorder;
 use App\Modules\Calls\Support\LiveKit\LiveKitServer;
+use App\Modules\Calls\Support\LiveKit\Recorder;
 use App\Modules\Calls\Support\RingStillRings;
 use App\Modules\Calls\Support\RingStillShown;
 use App\Modules\Calls\Support\WayToCall;
@@ -51,6 +53,7 @@ final class CallsServiceProvider extends ServiceProvider
             $app->make(CallToken::class), $app->make(SettingsService::class), $app->make(Clock::class),
             config()->string('services.livekit.url'), config()->string('services.livekit.metrics_url'),
         ));
+        $this->app->bind(Recorder::class, fn (Application $app): Recorder => new LiveKitRecorder($app->make(CallToken::class), config()->string('services.livekit.url')));
     }
 
     public function boot(): void

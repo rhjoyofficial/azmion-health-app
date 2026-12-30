@@ -38,6 +38,8 @@ final class CallNotices
 
     public const string OFFICE_WAITS = 'staff.consult_waits';
 
+    public const string OFFICE_NOT_RECORDED = 'staff.call_not_recorded';
+
     /** A ring is news for two minutes; then the doctor has rung again or gone on. */
     private const int RING_MINUTES = 2;
 
@@ -67,12 +69,23 @@ final class CallNotices
     /** To those who may answer for a consult that ended without an answer. In the app alone. */
     public function office(Consult $consult): void
     {
+        $this->tellOffice($consult, self::OFFICE_WAITS, 'waits');
+    }
+
+    /** A call goes on without a recording, or a recording has a hole (decision 26): never silence. Once for each consult. */
+    public function officeNotRecorded(Consult $consult): void
+    {
+        $this->tellOffice($consult, self::OFFICE_NOT_RECORDED, 'not_recorded');
+    }
+
+    private function tellOffice(Consult $consult, string $key, string $state): void
+    {
         $staff = User::query()->where('account_kind', 'staff')->where('status', 'active')
             ->whereIn('id', DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->whereNull('ur.revoked_at')->where('p.key', BookingPermissions::NO_SHOW_OVERRIDE)->select('ur.user_id'))->orderBy('id')->get();
         foreach ($staff as $one) {
-            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($one, self::OFFICE_WAITS, link: new NotificationLink('consult', $consult->id),
-                once: implode(':', [self::OFFICE_WAITS, $consult->id, 'waits', $one->id])));
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($one, $key, link: new NotificationLink('consult', $consult->id),
+                once: implode(':', [$key, $consult->id, $state, $one->id])));
         }
     }
 

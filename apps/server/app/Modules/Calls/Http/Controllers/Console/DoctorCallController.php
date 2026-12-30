@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Http\Controllers\Console;
 
 use App\Modules\Calls\Actions\Room\AnswerEnough;
+use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
 use App\Modules\Calls\Actions\Room\CallAgain;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Actions\Room\RingAgain;
@@ -28,6 +29,15 @@ final class DoctorCallController
     {
         $call = CallRequest::of($request);
         $start->handle($call->user, $call->consult->id);
+
+        return $this->now($call);
+    }
+
+    /** The recorder does not work, and the doctor begins all the same (Question 2). */
+    public function withoutRecording(Request $request, BeginWithoutRecording $begin): JsonResponse
+    {
+        $call = CallRequest::of($request);
+        $begin->handle($call->user, $call->consult->id);
 
         return $this->now($call);
     }

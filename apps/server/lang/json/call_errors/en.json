@@ -12,6 +12,7 @@
     "call_errors.only_doctor": "Only the doctor of this consult can do this.",
     "call_errors.consent_due": "The patient has not given consent to this consult yet. You can start once it is there.",
     "call_errors.pass_offered": "The patient was offered another doctor. The call cannot start before the patient has answered.",
+    "call_errors.recorder_not_ready": "The recording is not ready yet. A few seconds more, then you may begin without it.",
     "call_errors.not_started": "Press \"Start\" first.",
     "call_errors.end_first": "End the call first, then answer.",
     "call_errors.nothing_to_answer": "There is nothing to answer for this consult.",

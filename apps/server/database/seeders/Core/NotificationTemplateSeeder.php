@@ -412,6 +412,7 @@ final class NotificationTemplateSeeder extends Seeder
         'call.doctor_gone' => ['ডাক্তারের সংযোগ কেটে গেছে', 'আপনার সময় ধরে রাখা আছে {{time}} পর্যন্ত। কলের পাতা খুলে রাখুন।', 'The connection to the doctor broke', 'We hold your time until {{time}}. Keep the page of the call open.'],
         'call.invited' => ['একটি ভিডিও কলে আপনাকে ডাকা হয়েছে', 'এসএমএসে পাওয়া কোডটি {{minutes}} মিনিটের মধ্যে লিখুন।', 'You are invited into a video call', 'Type the code from the SMS within {{minutes}} minutes.'],
         'staff.consult_waits' => ['একটি পরামর্শের সিদ্ধান্ত দরকার', 'পরামর্শটি শেষ হয়েছে, কিন্তু যথেষ্ট ছিল কি না জানা নেই।', 'A consult waits for a decision', 'It has ended, and nobody has said whether it was enough.'],
+        'staff.call_not_recorded' => ['একটি কল রেকর্ড হচ্ছে না', 'রেকর্ডার কাজ করছে না, বা জায়গা শেষ। কলটি চলছে।', 'A call is not being recorded', 'The recorder does not work, or the disk is full. The call goes on.'],
     ];
 
     /**

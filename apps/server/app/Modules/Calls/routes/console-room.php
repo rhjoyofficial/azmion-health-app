@@ -22,6 +22,7 @@ Route::prefix('console/consults/{consult}/call')->middleware(['auth', 'device-se
             Route::post('published', [RoomController::class, 'published'])->name('published');
             Route::post('leave', [RoomController::class, 'leave'])->name('leave');
             Route::post('start', [DoctorCallController::class, 'start'])->name('start');
+            Route::post('without-recording', [DoctorCallController::class, 'withoutRecording'])->name('without-recording');
             Route::post('ring', [DoctorCallController::class, 'ring'])->name('ring');
             Route::post('end', [DoctorCallController::class, 'end'])->middleware('can:'.CallPermissions::END)->name('end');
             Route::post('call-again', [DoctorCallController::class, 'callAgain'])->name('call-again');

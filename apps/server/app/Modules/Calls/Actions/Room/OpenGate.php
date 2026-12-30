@@ -46,14 +46,21 @@ final class OpenGate
         private readonly Clock $clock,
     ) {}
 
-    /** True when it opened just now. */
-    public function handle(string $consultId): bool
+    /**
+     * True when it opened just now.
+     *
+     * @param  GateReason|null  $reason  why the two may hear each other now; null: something of the recording is still missing (WhyOpen)
+     */
+    public function handle(string $consultId, ?GateReason $reason): bool
     {
+        if ($reason === null) {
+            return false;
+        }
         // Most looks end here, without a lock.
         if (! $this->couldOpen($consultId) || ! $this->door->isOpen()) {
             return false;
         }
-        $opened = DB::transaction(function () use ($consultId): ?array {
+        $opened = DB::transaction(function () use ($consultId, $reason): ?array {
             $consult = $this->rows->lockWithBooking($consultId);
             $session = $this->rows->openSession($consultId);
             if ($session === null || $session->started_at === null || $session->gate_opened_at !== null
@@ -70,7 +77,7 @@ final class OpenGate
             if (! $this->bookings->begin($consult->booking_id)) {
                 return null;
             }
-            $session->forceFill(['gate_opened_at' => $this->clock->now(), 'gate_reason' => GateReason::Practice->value, 'decide_until' => null])->save();
+            $session->forceFill(['gate_opened_at' => $this->clock->now(), 'gate_reason' => $reason->value, 'decide_until' => null])->save();
             $isFirst = $consult->started_at === null;
             $this->states->run($consult);
             ConsultMoved::after($consult);
