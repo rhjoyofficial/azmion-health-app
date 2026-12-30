@@ -119,6 +119,21 @@ it('is over at its time, also before the job of the minute has run', function ()
     OfficeFixtures::visit("{$this->url}/new-doctor")->assertRedirect($this->url);
 });
 
+it('says to a "yes" that came too late that the offer is over, on the page the person ends on', function (): void {
+    $offerId = wp19b_offered();
+    DoctorOutFixtures::cancel($this->login, $this->booking->refresh());
+    ($this->as)($this->user);
+
+    OfficeFixtures::post("{$this->url}/new-doctor/accept", ['offer_id' => $offerId, 'settle' => 'due', ...$this->yes], "{$this->url}/new-doctor")
+        ->assertStatus(303)->assertRedirect("{$this->url}/new-doctor")->assertSessionHasErrors('form');
+    $words = __('booking_errors.offer_over', [], 'en');
+    OfficeFixtures::visit("{$this->url}/new-doctor")->assertRedirect($this->url);
+
+    expect($words)->not->toBe('booking_errors.offer_over')
+        ->and(session('inertia.flash_data.toast'))->toBe(['type' => 'info', 'message' => $words])
+        ->and($this->booking->refresh()->status)->toBe('cancelled');
+});
+
 it('tells of a doctor who has it already, and asks for the yes to them alone', function (): void {
     DoctorOutFixtures::pass($this->login, $this->booking, DoctorOutFixtures::colleague($this->doctor, 400), 400);
     $this->clock->advance('1 minute');
