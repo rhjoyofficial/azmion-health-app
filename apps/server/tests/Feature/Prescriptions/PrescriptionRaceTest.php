@@ -319,7 +319,7 @@ it('R12: signs nothing for a doctor whose approval ends in the same instant', fu
     }
 })->with(RacePair::LEVELS)->with(['the end first' => true, 'the signature first' => false]);
 
-it('R15: cancels nothing for a medical lead who comes to care for the patient in the same instant', function (string $level): void {
+it('R15: says that it was the own side when a medical lead comes to care for the patient in the same instant', function (string $level): void {
     ($this->ready)();
     $this->pair->committed($this->sign);
     $care = function (): void {
@@ -332,5 +332,8 @@ it('R15: cancels nothing for a medical lead who comes to care for the patient in
         return app(CancelPrescription::class)->byOffice($this->office, $this->prescription, 'The doctor has left us')->status;
     });
 
-    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'office_decides'])->and(($this->state)())->toBe('signed');
+    $line = $this->pair->on(fn (): mixed => DB::table('audit_logs')->where('action', 'prescription.cancelled')
+        ->whereIn('subject_id', PrescriptionVersion::query()->where('prescription_id', $this->prescription)->select('id'))->sole()->after);
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'cancelled', 'error' => null])->and(json_decode((string) $line, true)['own_side'] ?? null)->toBeTrue();
 })->with(RacePair::LEVELS);
