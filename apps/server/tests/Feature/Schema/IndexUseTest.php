@@ -128,6 +128,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         "SELECT * FROM queue_entries WHERE speciality_id = ? AND status = 'waiting' ORDER BY priority DESC, entered_at LIMIT 1",
         [INDEX_USE_ID], 'queue_entries_waiting_index',
     ],
+    'patients of the instant queue who were given a doctor long ago (plan-WP-12 decision 41)' => [
+        "SELECT * FROM queue_entries WHERE status = 'assigned' AND assigned_at < now() ORDER BY assigned_at LIMIT 50",
+        [], 'queue_entries_assigned_index',
+    ],
 
     // WP-04, spec/02 section 6 (M05 Calls).
     "doctor's past consults" => [

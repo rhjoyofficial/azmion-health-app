@@ -11,6 +11,7 @@ use App\Modules\Support\Actions\DangerSignsNow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -28,6 +29,9 @@ final class DangerGate
     public const array SETTINGS = ['booking.danger_check_minutes'];
 
     public const string CLEAR = 'clear';
+
+    /** A sign was ticked, and the person goes to the front of the instant line. */
+    public const string SIGN = 'sign_ticked';
 
     public const string NO_LIST = 'list_not_available';
 
@@ -52,6 +56,35 @@ final class DangerGate
         }
 
         throw new BookingProblem('danger_check_due', 422, 'dangerCheck');
+    }
+
+    /**
+     * A sign was ticked and the person still wants a doctor of ours (decision 40): only a stored check of this login for this person, with
+     * a sign, of the last minutes. It has to be the newest answer of this login: a clear one after it has made the matter an ordinary one.
+     *
+     * @return self::SIGN
+     *
+     * @throws BookingProblem danger_check_due (422)
+     */
+    public function passUrgent(string $personId, string $userId, ?string $checkId): string
+    {
+        return $checkId !== null && Str::isUuid($checkId) && $this->urgentCheck($personId, $userId)?->id === strtolower($checkId)
+            ? self::SIGN : throw new BookingProblem('danger_check_due', 422, 'dangerCheck');
+    }
+
+    /** The check with a sign that puts this person first; null when there is none, this login did not tick it, or it has done so already. */
+    public function urgentCheck(string $personId, string $userId): ?DangerSignCheck
+    {
+        $newest = DangerSignCheck::query()->where('person_id', $personId)->where('checked_by_user_id', $userId)->where('created_at', '>', $this->since())
+            ->orderByDesc('created_at')->orderByDesc('id')->first();
+
+        return $newest === null || $newest->outcome === 'clear' || self::hasStoodFirst($newest->id) ? null : $newest;
+    }
+
+    /** A tick puts a person first once (decision 40). Whoever still has the sign after that ticks it again. */
+    public static function hasStoodFirst(string $checkId): bool
+    {
+        return DB::table('bookings')->join('queue_entries', 'queue_entries.booking_id', '=', 'bookings.id')->where('bookings.danger_check_id', $checkId)->exists();
     }
 
     /** Does this login have to answer before it books for the person? What a page asks before it offers the way on. */

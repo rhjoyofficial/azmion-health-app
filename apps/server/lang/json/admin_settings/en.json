@@ -68,6 +68,8 @@
     "admin_settings.percent_help.refunds.doctor_no_show_bp": "Refund share when the doctor does not come, as a percent.",
     "admin_settings.percent_help.refunds.not_enough_service_bp": "Refund share when the doctor says the patient did not get enough service, as a percent.",
     "admin_settings.percent_help.refunds.instant_queue_timeout_bp": "Refund share when no doctor takes an instant patient in time, as a percent.",
+    "admin_settings.percent_help.refunds.queue_leave_bp": "Refund share when an instant patient leaves the line before a doctor said yes, as a percent.",
+    "admin_settings.percent_help.refunds.queue_leave_after_doctor_bp": "Refund share when an instant patient leaves after a doctor said yes, as a percent.",
     "admin_settings.percent_help.noshow.patient_fee_kept_bp": "Share of the fee kept when the patient does not join, as a percent.",
     "admin_settings.percent_help.quality.sample_bp": "Share of consults picked for quality review, as a percent.",
     "admin_settings.percent_help.tokens.max_redeem_bp": "Largest share of one bill payable in tokens, as a percent.",

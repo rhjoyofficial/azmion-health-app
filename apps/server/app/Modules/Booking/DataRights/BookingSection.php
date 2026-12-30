@@ -23,6 +23,9 @@ final class BookingSection implements PersonDataSection
 {
     public const string KEY = 'booking.bookings';
 
+    /** What stands in place of the words of the office: a no-show that was changed keeps a reason (no_show_records_override_check). */
+    private const string ERASED = '(erased text)';
+
     private const string RECORD = 'part of the health record, '.HealthRecordYears::RULE.', plan-WP-12 decision 48';
 
     public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years) {}
@@ -34,7 +37,7 @@ final class BookingSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes'];
+        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -45,6 +48,9 @@ final class BookingSection implements PersonDataSection
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
         $words = ErasureLog::anonymise($ctx, 'bookings', 'UPDATE bookings SET cancel_reason = NULL WHERE person_id = ? AND cancel_reason IS NOT NULL RETURNING id', [$personId]);
+        $missed = ErasureLog::anonymise($ctx, 'no_show_records', <<<'SQL'
+            UPDATE no_show_records SET override_reason = ? WHERE override_reason <> ? AND booking_id IN (SELECT id FROM bookings WHERE person_id = ?) RETURNING id
+            SQL, [self::ERASED, self::ERASED, $personId]);
         $lastDay = $this->years->endFor($personId);
         $until = 'kept until '.($lastDay === null ? 'the years are over' : DhakaTime::date($lastDay)).', later if the health record grows or a legal hold stands: '.self::RECORD;
         $ofBookings = fn (string $table): int => DB::table($table)->whereIn('booking_id', DB::table('bookings')->select('id')->where('person_id', $personId))->count();
@@ -55,6 +61,9 @@ final class BookingSection implements PersonDataSection
             ->kept('booking_status_history', $ofBookings('booking_status_history'), self::RECORD)
             ->kept('booking_moves', $ofBookings('booking_moves'), self::RECORD)
             ->kept('danger_sign_checks', DB::table('danger_sign_checks')->where('person_id', $personId)->count(), self::RECORD)
+            ->kept('queue_entries', $ofBookings('queue_entries'), self::RECORD)
+            ->anonymised('no_show_records', $missed, ['override_reason'])
+            ->kept('no_show_records', $ofBookings('no_show_records'), self::RECORD)
             ->kept('intake_forms', $ofBookings('intake_forms'), $until)
             ->kept('voice_notes', $ofBookings('voice_notes'), $until);
     }

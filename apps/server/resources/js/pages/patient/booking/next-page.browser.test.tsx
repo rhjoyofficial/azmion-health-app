@@ -62,6 +62,7 @@ const start: BookingStartPage = {
     checkUrl: `${PERSON}/danger-checks`,
     nextUrl: null,
     doctorId: null,
+    to: null,
     emergencyUrl: EMERGENCY,
     help,
 };
@@ -71,6 +72,7 @@ const emergency: BookingEmergencyPage = {
     place: null,
     areasUrl: '/areas',
     leftUrl: `${PERSON}/danger-checks/c1/left`,
+    doctorNowUrl: null,
     homeUrl: '/app',
 };
 const times: BookingTimesPage = {

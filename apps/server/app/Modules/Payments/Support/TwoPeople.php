@@ -54,7 +54,7 @@ final class TwoPeople
 
     /**
      * Is this sum, together with what people of ours gave to the same payer in the last 24 hours, above the threshold? Ten times 1,900 is.
-     * Counted are refunds by hand and what the office gave above the rule when it cancelled, both for both; what a rule gave is not.
+     * Counted are refunds by hand and what the office gave above the rule when it cancelled or overruled a no-show, each for all; what a rule gave is not.
      * A sum of 0 never needs a second person, whatever went before: no money leaves, and no row could wait for the answer.
      * Row 2 of the lock order: the caller has called lockPayers(), so that two at once do not both read the sum of before.
      */
@@ -67,7 +67,8 @@ final class TwoPeople
             ->whereIn('refunds.status', RefundStatus::LIVE)->where('refunds.created_at', '>', $this->clock->now()->subDay())
             ->where(static fn ($query) => $query->whereIn('refunds.reason_code', ['complaint', 'admin'])
                 // A no leaves a refund by the rule: its share is the one of the rule.
-                ->orWhereRaw("refunds.reason_code = 'office_cancel' AND refunds.fraction_bp > (refunds.rule_snapshot->>'rule_bp')::int"))
+                ->orWhere(static fn ($gift) => $gift->whereIn('refunds.reason_code', array_keys(MoneyRights::OF_GIFT))
+                    ->whereRaw("refunds.fraction_bp > (refunds.rule_snapshot->>'rule_bp')::int")))
             ->sum('refunds.amount_taka');
 
         return $before + $taka > $this->threshold();
