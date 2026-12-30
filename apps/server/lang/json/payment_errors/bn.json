@@ -46,5 +46,6 @@
     "payment_errors.doctor_works_here": "এই ডাক্তার এখনো এখানে কাজ করেন। টাকা তোলার অনুরোধ তিনি নিজেই করবেন।",
     "payment_errors.last_payout_open": "{doctor}: একটি টাকা তোলার অনুরোধ এখনো চলছে। আগে সেটি শেষ করুন।",
     "payment_errors.last_payout_too_small": "বাকি টাকা সবচেয়ে ছোট পেআউটের চেয়ে কম। হিসাবরক্ষকের সঙ্গে কথা বলুন।",
-    "payment_errors.statement_not_made": "কাগজটি এখন তৈরি করা যাচ্ছে না। কয়েক মিনিট পর আবার চেষ্টা করুন।"
+    "payment_errors.statement_not_made": "কাগজটি এখন তৈরি করা যাচ্ছে না। কয়েক মিনিট পর আবার চেষ্টা করুন।",
+    "payment_errors.batch_account_changed": "{doctor}: ব্যাচটি তৈরির পর অ্যাকাউন্ট বদলানো হয়েছে। ব্যাচটি বাতিল করে নতুন করে তৈরি করুন।"
 }

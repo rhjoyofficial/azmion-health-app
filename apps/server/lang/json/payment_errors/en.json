@@ -46,5 +46,6 @@
     "payment_errors.doctor_works_here": "This doctor still works here and asks for the money in person.",
     "payment_errors.last_payout_open": "{doctor}: a withdrawal is still open. Finish that one first.",
     "payment_errors.last_payout_too_small": "Less is left than the smallest payout. Please speak to the accountant.",
-    "payment_errors.statement_not_made": "The statement cannot be made right now. Try again in a few minutes."
+    "payment_errors.statement_not_made": "The statement cannot be made right now. Try again in a few minutes.",
+    "payment_errors.batch_account_changed": "{doctor}: the account was changed after this batch was made. Cancel the batch and make it again."
 }

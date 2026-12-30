@@ -42,6 +42,12 @@ final readonly class PayoutAccount
         return ['method' => $this->method, 'holder' => $this->holder, 'provider' => $this->provider, 'branch' => $this->branch, 'number' => $this->number];
     }
 
+    /** Read and compared: the same account encrypted twice is two different texts. */
+    public function isSameAs(?self $other): bool
+    {
+        return $other !== null && $this->facts() === $other->facts();
+    }
+
     public function toText(): string
     {
         return json_encode($this->facts(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
