@@ -33,6 +33,12 @@ final class SealTrackJob implements ShouldQueue
         return [new WithoutOverlapping($this->pieceId)->dontRelease()->expireAfter($this->timeout)];
     }
 
+    /** Whoever deletes the clear file of a piece takes this lock first, so it never goes while a job reads it. */
+    public static function lockOf(string $pieceId): string
+    {
+        return new WithoutOverlapping($pieceId)->getLockKey(new self($pieceId));
+    }
+
     public function handle(SealPiece $seal, SettleRecording $settle): void
     {
         if ($seal->handle($this->pieceId)) {

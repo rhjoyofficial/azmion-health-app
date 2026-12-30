@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Support;
 
-use RuntimeException;
-
 /**
  * What a file of the recorder really is, read from its first and last bytes (plan-WP-16 decision 27): the name alone is not believed.
  * Sound is Opus in Ogg, a picture is MP4 (H.264) or WebM (VP8).
@@ -23,7 +21,7 @@ final readonly class ClearTrack
      * @param  'audio'|'video'  $kind
      * @param  resource  $stream  it stands at its beginning again afterwards
      *
-     * @throws RuntimeException something else lies there
+     * @throws NotATrack something else lies there
      */
     public static function of(string $kind, $stream): self
     {
@@ -33,7 +31,7 @@ final readonly class ClearTrack
             $kind === 'audio' && str_starts_with($head, 'OggS') && str_contains($head, 'OpusHead') => new self('ogg', 'audio/ogg', self::oggMs($stream)),
             $kind === 'video' && substr($head, 4, 4) === 'ftyp' => new self('mp4', 'video/mp4', null),
             $kind === 'video' && str_starts_with($head, "\x1A\x45\xDF\xA3") => new self('webm', 'video/webm', null),
-            default => throw new RuntimeException("the recorder wrote something that is no {$kind}"),
+            default => throw new NotATrack("the recorder wrote something that is no {$kind}"),
         };
         rewind($stream);
 

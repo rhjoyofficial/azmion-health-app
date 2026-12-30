@@ -14,8 +14,10 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\ClearTrack;
+use App\Modules\Calls\Support\NotATrack;
 use App\Modules\Calls\Support\PieceName;
 use App\Modules\Calls\Support\PieceTold;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -42,11 +44,18 @@ final class SealPiece
             return true;
         }
         if ($piece->file_id === null) {
-            $key = array_key_first($this->intake->keys(PieceName::folder($piece->id)));
+            $lies = $this->intake->keys(PieceName::folder($piece->id));
+            $key = array_key_first($lies);
             if ($key === null) {
                 return false;
             }
-            $this->seal($piece, $key);
+            try {
+                $this->seal($piece, $key);
+            } catch (NotATrack $refused) {
+                $this->countRefusal($pieceId, $lies[$key]);
+
+                throw $refused;
+            }
         }
         $this->drop->clear($pieceId);
         $isComplete = DB::transaction(function () use ($pieceId): bool {
@@ -82,6 +91,16 @@ final class SealPiece
         if (! $isMine) {
             $this->files->delete($file, 'another worker has sealed the same piece');
         }
+    }
+
+    /** Counted for the file that lies there now; one that came before it counts no more (BringBackupInJob asks). */
+    private function countRefusal(string $pieceId, CarbonImmutable $writtenAt): void
+    {
+        DB::transaction(function () use ($pieceId, $writtenAt): void {
+            $row = RecordingTrack::query()->whereKey($pieceId)->lockForUpdate()->firstOrFail();
+            $isTheSame = $row->seal_refused_from?->greaterThanOrEqualTo($writtenAt) === true;
+            $row->forceFill(['seal_refusals' => $isTheSame ? min($row->seal_refusals + 1, 32_000) : 1, 'seal_refused_from' => $isTheSame ? $row->seal_refused_from : $this->clock->now()])->save();
+        }, 3);
     }
 
     /** What was written must open again, before the clear one goes. */
