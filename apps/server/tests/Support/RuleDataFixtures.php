@@ -173,6 +173,18 @@ final class RuleDataFixtures
             ->map(fn (stdClass $type): array => ['code' => $type->code, 'unit' => $type->unit, 'low_critical' => $type->plausible_min, 'high_critical' => $type->plausible_max])->all();
     }
 
+    /** The danger list needs a line for every kind of value that must have one (plan-WP-18 decision 27): writes those $setId lacks. No other kind asks for more. */
+    public static function restOfTheList(RuleSetKind $kind, string $setId): void
+    {
+        if ($kind !== RuleSetKind::CriticalValues) {
+            return;
+        }
+        $there = DB::table('critical_value_rules')->where('rule_set_id', $setId)->pluck('code')->all();
+        foreach (self::everyDangerEntry() as $entry) {
+            in_array($entry['code'], $there, true) || RuleSetFixtures::entry($kind, $setId, $entry);
+        }
+    }
+
     /** Turns sample mode off as the system (no active rule set may be a sample version then, check 11). */
     public static function sampleModeOff(): void
     {

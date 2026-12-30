@@ -73,6 +73,7 @@ it('checks every entry against its kind again, and names the entry that fails', 
     // One good entry beside the bad one (the fixture's medicine rule names a generic that is not on the list).
     $good = $kind === RuleSetKind::MedicineRules ? ['generic_name' => 'paracetamol'] : [];
     $set = ($this->inReview)($kind, [$good, $bad]);
+    RuleDataFixtures::restOfTheList($kind, $set->id);
 
     $problems = ($this->problems)($set);
 
