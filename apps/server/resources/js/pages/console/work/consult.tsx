@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import type { WorkPage } from '@/types/work-pages';
 import { HistoryPart } from './parts/history';
 import { NotesPart } from './parts/notes';
+import { ReferPart } from './parts/refer';
 import { PrescriptionShelf } from './parts/shelf';
 
 type Part = 'call' | 'patient' | 'notes' | 'prescription';
@@ -56,6 +57,10 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
     );
     const askPatient = useCallback(
         () => router.reload({ only: ['writing'] }),
+        [],
+    );
+    const askConsult = useCallback(
+        () => router.reload({ only: ['consult'] }),
         [],
     );
     const askNotes = useCallback(() => router.reload({ only: ['notes'] }), []);
@@ -265,6 +270,12 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
                                                     urls={urls}
                                                 />
                                             )}
+                                        />
+                                    )}
+                                    {consult.referral === null ? null : (
+                                        <ReferPart
+                                            offer={consult.referral}
+                                            onSent={askConsult}
                                         />
                                     )}
                                 </section>
