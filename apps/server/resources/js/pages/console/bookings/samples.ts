@@ -93,6 +93,34 @@ export const onePatient: ConsoleBookingPage = {
         seconds: 65,
         recordedAt: '2027-01-16T12:00:00Z',
     },
+    ai: {
+        state: 'ready',
+        changed: false,
+        practice: true,
+        lines: [
+            {
+                section: 'complaint',
+                text: 'জ্বর আর কাশি, রাতে বাড়ে।',
+                sure: 'high',
+                sources: [{ type: 'form_field', question: 'wrong' }],
+            },
+            {
+                section: 'other',
+                text: 'বুকে ব্যথা নেই।',
+                sure: 'low',
+                sources: [],
+            },
+        ],
+        voice: [
+            {
+                section: 'summary',
+                text: 'রাতে কাশি বেশি হয়।',
+                sure: 'medium',
+                sources: [{ type: 'voice_note', question: null }],
+            },
+        ],
+        minutesBefore: null,
+    },
     patientCanWrite: true,
     listUrl: '/console/bookings?day=2027-01-17',
 };

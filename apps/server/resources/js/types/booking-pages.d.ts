@@ -800,6 +800,42 @@ export type ConsoleBookingsPage = {
     bookings: BookingListPage<ConsoleBookingRow>;
 };
 
+/** Where a line of the AI comes from: a question of the form by its id, or the recording. */
+export type VisitAiSource = {
+    /** Why: names the source beside the line. Who: doctor. Basis: WP-20 D12. */
+    type: 'form_field' | 'voice_note';
+    /** Why: which question of the form; null for the recording. Who: doctor. Basis: WP-20 D12. */
+    question: string | null;
+};
+
+/** One line the AI wrote. HEALTH DATA. */
+export type VisitAiLine = {
+    /** Why: its heading; there is none for a diagnosis. Who: doctor. Basis: WP-20 D11. */
+    section: string;
+    /** Why: what it says. HEALTH DATA. Who: doctor. Basis: WP-20 D11. */
+    text: string;
+    /** Why: how sure the AI is, as a word. Who: doctor. Basis: WP-20 D12. */
+    sure: 'high' | 'medium' | 'low';
+    /** Why: to look it up; empty: the AI named none. Who: doctor. Basis: WP-20 D12. */
+    sources: VisitAiSource[];
+};
+
+/** What the AI made of the form and the recording, for the doctor of the booking alone. */
+export type VisitAi = {
+    /** Why: is it there, on its way, off, or not to be had. Who: doctor. Basis: WP-20 D12. */
+    state: 'ready' | 'making' | 'later' | 'off' | 'unavailable' | 'nothing';
+    /** Why: the patient has written something else since. Who: doctor. Basis: WP-20 D12. */
+    changed: boolean;
+    /** Why: "practice text" over lines that are made up. Who: doctor. Basis: WP-20 D5. */
+    practice: boolean;
+    /** Why: the brief. HEALTH DATA. Who: doctor. Basis: WP-20 D11. */
+    lines: VisitAiLine[];
+    /** Why: what was said, in three lines at most. HEALTH DATA. Who: doctor. Basis: WP-20 D11. */
+    voice: VisitAiLine[];
+    /** Why: when it comes; only with "later". Who: doctor. Basis: WP-20 D11. */
+    minutesBefore: number | null;
+};
+
 /** console/bookings/show: opening it writes the access log. No phone, no price, no refund, no ticked sign. */
 export type ConsoleBookingPage = {
     /** Why: who, when, type, state. Who: doctor. Basis: D6. */
@@ -810,6 +846,8 @@ export type ConsoleBookingPage = {
     answers: IntakeAnswer[];
     /** Why: what the patient said; null without a recording. Who: doctor. Basis: D24. */
     voice: VoiceNote | null;
+    /** Why: the brief of the AI; null for a login that may not see it. HEALTH DATA. Who: doctor. Basis: WP-20 D12. */
+    ai: VisitAi | null;
     /** Why: "nothing written yet" is said only while the patient can still write. Who: doctor. Basis: D27. */
     patientCanWrite: boolean;
     /** Why: back to the day. Who: doctor. Basis: route table. */
