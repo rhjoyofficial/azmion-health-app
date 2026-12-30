@@ -71,6 +71,18 @@ final class PrivacyFilter
             ->where(fn (Builder $rule) => $rule->whereNull('hidden_from_user_id')->orWhere('hidden_from_user_id', $viewer->id)));
     }
 
+    /**
+     * What the person hides from the doctor of a consult, who has no basis here: the caller has asked first whether this doctor may read
+     * the person at all (ConsultAccessResolver, or the consult itself).
+     *
+     * @return list<string>
+     */
+    public function hiddenFromDoctor(string $doctorUserId, string $personId, HiddenItemType $type): array
+    {
+        return self::ids(self::rules($type)->where('person_id', $personId)
+            ->where(fn (Builder $rule) => $rule->whereNull('hidden_from_user_id')->orWhere('hidden_from_user_id', $doctorUserId)));
+    }
+
     /** Whether one item must be left out for this viewer; yes when it cannot be told. */
     public function hides(User $viewer, string $personId, string $itemType, string $itemId): bool
     {

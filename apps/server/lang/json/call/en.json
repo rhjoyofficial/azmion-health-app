@@ -107,6 +107,7 @@
     "call.shut.text": "Another doctor may be looking after the patient now, or your access was taken back. What was written and sent here is closed for you.",
     "call.end.over.title": "The call is over",
     "call.end.over.text": "You find what belongs to this call on the page of the consult.",
+    "call.end.over.write": "Write the prescription",
     "call.end.cancelled.title": "This consult was cancelled",
     "call.end.cancelled.text": "The page of the consult says why, and what happens to the money.",
     "call.checklist.title": "At the beginning of the call",

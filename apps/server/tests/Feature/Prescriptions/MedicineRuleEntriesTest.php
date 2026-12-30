@@ -15,8 +15,8 @@ use Tests\Support\RuleDataFixtures;
 
 /*
  * The medicine rules entry handler (plan-WP-09 decisions 18 and 19, spec/08 3.4), registered by the Prescriptions
- * provider. A rule names a generic of the medicine list (trimmed and stored in lower case, the form naturalKey and the
- * checker use) or one medicine, a list tag, a condition from the closed list with typed values, an outcome and, unless
+ * provider. A rule names a content of our list (trimmed and stored in lower case, the form naturalKey and the
+ * checker use; plan-WP-17 decision 13) or one medicine, a list tag, a condition from the closed list with typed values, an outcome and, unless
  * it allows, an English reason. Medicine rules have no order of their own.
  */
 
@@ -66,6 +66,27 @@ it('adds a rule on a generic, stored trimmed and in lower case, and changes it',
         ->and(RuleDataFixtures::audits($this->draft->id))->toContain('rule_set.entry_added', 'rule_set.entry_changed');
 });
 
+it('takes a content that exists only in a mixture, and names one that no medicine has any more', function (): void {
+    RuleDataFixtures::medicine('amoxicillin + clavulanic acid');
+
+    expect($this->rules->writeEntry($this->draft, null, ($this->entry)(['generic_name' => 'Clavulanic Acid'])))->toBeString()
+        ->and(($this->errors)(fn () => $this->rules->writeEntry($this->draft, null, ($this->entry)(['generic_name' => 'amoxicillin + clavulanic acid']))))->toContain('generic_name');
+});
+
+it('is not published while a content of an active medicine has no rule', function (): void {
+    RuleDataFixtures::medicine('amoxicillin + clavulanic acid');
+    $handler = $this->rules->entries(RuleSetKind::MedicineRules);
+    foreach (['paracetamol', 'amoxicillin'] as $name) {
+        $this->rules->writeEntry($this->draft, null, ($this->entry)(['generic_name' => $name]));
+    }
+
+    // Morphine is never written, so nobody has to say what is allowed.
+    expect($handler->validateForPublish($this->draft->refresh()))->toBe(['1 contents of the medicine list have no rule yet: clavulanic acid.']);
+
+    $this->rules->writeEntry($this->draft, null, ($this->entry)(['generic_name' => 'clavulanic acid']));
+    expect($handler->validateForPublish($this->draft->refresh()))->toBe([]);
+});
+
 it('adds a rule on one medicine', function (): void {
     $id = $this->rules->writeEntry($this->draft, null, ($this->entry)(['generic_name' => null, 'medicine_id' => $this->paracetamol, 'list_tag' => 'blocked', 'applies_when' => '', 'on_violation' => 'refuse', 'reason_en' => 'Not allowed.']));
 
@@ -82,15 +103,15 @@ it('accepts every condition of the closed list with its typed value', function (
     expect(json_decode((string) DB::table('medicine_rules')->where('id', $id)->value('applies_when'), true))->toBe(json_decode($when, true));
 })->with([
     '{"mode":"video"}', '{"mode":"audio"}', '{"video_seconds_below":"setting"}', '{"video_seconds_below":120}',
-    '{"label":"first"}', '{"label_not":"report_follow_up"}', '{"requires_prior_rx_days":180}', '{"age_below":12}',
-    '{"age_at_least":65}', '{"pregnancy":true}', '{"max_days":7}', '{"age_below":18,"label_not":"follow_up"}', '{}',
+    '{"label":"first"}', '{"label_not":"bmdc_follow_up"}', '{"requires_prior_rx_days":180}', '{"age_below":12}',
+    '{"age_at_least":65}', '{"pregnancy":true}', '{"max_days":7}', '{"weekly_only":true}', '{"age_below":18,"label_not":"follow_up"}', '{}',
 ]);
 
 it('refuses a rule that breaks the medicine rule data rules, naming the field', function (array $values, string $field): void {
     expect(($this->errors)(fn () => $this->rules->writeEntry($this->draft, null, ($this->entry)($values))))->toContain($field)
         ->and(DB::table('medicine_rules')->where('rule_set_id', $this->draft->id)->count())->toBe(0);
 })->with([
-    'a generic that is not on the list' => [['generic_name' => 'paracetamoll'], 'generic_name'],
+    'a content that is not on the list' => [['generic_name' => 'paracetamoll'], 'generic_name'],
     'neither a generic nor a medicine' => [['generic_name' => null], 'generic_name'],
     'both a generic and a medicine' => [['medicine_id' => '019b1000-0000-7000-8000-00000000abcd'], 'medicine_id'],
     'a medicine that does not exist' => [['generic_name' => null, 'medicine_id' => '019b1000-0000-7000-8000-00000000abcd'], 'medicine_id'],
@@ -105,6 +126,8 @@ it('refuses a rule that breaks the medicine rule data rules, naming the field', 
     'a label outside the list' => [['applies_when' => '{"label":"second"}'], 'applies_when'],
     'video seconds that are words' => [['applies_when' => '{"video_seconds_below":"soon"}'], 'applies_when'],
     'an age that is text' => [['applies_when' => '{"age_below":"12"}'], 'applies_when'],
+    'a label no consult can have' => [['applies_when' => '{"label":"report_follow_up"}'], 'applies_when'],
+    'weekly_only that is switched off' => [['applies_when' => '{"weekly_only":false}'], 'applies_when'],
     'pregnancy that is not true or false' => [['applies_when' => '{"pregnancy":"yes"}'], 'applies_when'],
     'days below one' => [['applies_when' => '{"max_days":0}'], 'applies_when'],
     'a reason longer than 500 characters' => [['reason_en' => str_repeat('a', 501)], 'reason_en'],

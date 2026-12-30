@@ -75,6 +75,15 @@ return [
         'login_pin' => env('SAMPLE_LOGIN_PIN'),
     ],
 
+    // The seal of a signed prescription (plan-WP-17 decision 23): the number of the key and the 32 secret bytes in base64, only from the
+    // environment. Its public part stands in database/data/rx-seal-keys.php. Without both nobody signs on a real website.
+    'rx_seal' => [
+        'key_id' => env('RX_SEAL_KEY_ID'),
+        'secret' => env('RX_SEAL_SECRET'),
+        // Where the hashes of each day are written down, outside the database (prescriptions:verify).
+        'list_disk' => env('RX_SEAL_LIST_DISK', 'local'),
+    ],
+
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
     'files' => [
         'disk' => 's3',

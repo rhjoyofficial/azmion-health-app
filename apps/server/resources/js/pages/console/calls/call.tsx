@@ -56,7 +56,12 @@ export default function DoctorCall(page: CallPage) {
                     <LiveCall channel={page.channel} onNews={onNews} />
                 </Suspense>
                 <ProblemLine view={view} room={room} />
-                {state.isOver ? <Ended state={state} /> : null}
+                {state.isOver ? (
+                    <Ended
+                        state={state}
+                        prescription={page.urls.prescription}
+                    />
+                ) : null}
                 <EnoughQuestion page={page} view={view} room={room} />
                 {state.isOver ? null : (
                     <>

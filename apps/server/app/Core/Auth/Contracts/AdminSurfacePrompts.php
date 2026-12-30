@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Auth\Contracts;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 
 /**
@@ -16,6 +17,9 @@ interface AdminSurfacePrompts
 {
     /** @return array{url: string, method: 'pin'|'totp', minutes: int}|null */
     public function stepUp(Request $request): ?array;
+
+    /** @return array{url: string, method: 'pin'|'totp', minutes: int} the same for a page of another surface, for the signed-in person */
+    public function stepUpOf(User $user): array;
 
     /** @return array{code: string, minutes: int|null, triesLeft: int|null}|null the flashed problem, shown once */
     public function problem(Request $request): ?array;

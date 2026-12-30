@@ -58,7 +58,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 34 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check the three of the videos and the five of the calls), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 35 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check, the three of the videos, the five of the calls and qr_check_number), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -70,7 +70,8 @@ it('registers all 34 limiters (spec/03 8.3, media, the three of the website, the
     'two_factor (a guest without a ticket: per IP only)' => ['two_factor', [[60, 3600]]],
     'api' => ['api', [[120, 60]]],
     'public' => ['public', [[60, 60]]],
-    'qr_verify' => ['qr_verify', [[30, 60]]],
+    'qr_verify' => ['qr_verify', [[120, 60]]],
+    'qr_check_number (no route carries it, the page counts wrong numbers itself; plan-WP-17 decision 35)' => ['qr_check_number', [[1, 60]]],
     'booking_write' => ['booking_write', [[10, 3600]]],
     'danger_check (plan-WP-12 decision 11: a bucket of its own)' => ['danger_check', [[60, 60]]],
     'upload' => ['upload', [[30, 3600]]],
@@ -133,11 +134,12 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 35 limiters of the settings catalogue', function (): void {
+it('names exactly the 36 limiters of the settings catalogue', function (): void {
     // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
     // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
-    // the three of plan-WP-23 decision 25, otp_number_day of plan-WP-15 decision 6, and the five of the calls (plan-WP-16 step 1).
-    expect(RateLimits::LIMITERS)->toHaveCount(35)
+    // the three of plan-WP-23 decision 25, otp_number_day of plan-WP-15 decision 6, the five of the calls (plan-WP-16 step 1), and
+    // qr_check_number of plan-WP-17 decision 35.
+    expect(RateLimits::LIMITERS)->toHaveCount(36)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

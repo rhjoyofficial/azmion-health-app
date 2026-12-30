@@ -40,6 +40,8 @@ enum CallDoors
             'checklist' => $only($isDoctor, '/checklist'),
             'enough' => $only($isDoctor, '/enough'),
             'callAgain' => $only($isDoctor, '/call-again'),
+            // After the call the doctor writes, or closes without a prescription (plan-WP-17). That page asks for its own right.
+            'prescription' => $isDoctor ? "/console/consults/{$consult->id}/prescription" : null,
             // Where the page leads back to. The page behind it asks for its own right.
             'back' => match ($this) {
                 self::Side => "/app/people/{$consult->person_id}/bookings/{$consult->booking_id}",

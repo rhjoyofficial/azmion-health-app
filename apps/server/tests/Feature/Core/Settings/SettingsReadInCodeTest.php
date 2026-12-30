@@ -73,6 +73,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
 // plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters join.
 // plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
+// plan-WP-17 decision 41: its thirteen definitions join; writing, checking, signing and the list of what waits read eight of them
+// and five of before, five of its own wait: the same number, counted from the list.
 const SETTINGS_NOT_READ_YET_MAX = 136;
 
 const SETTINGS_NOT_READ_YET = [
@@ -87,7 +89,7 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
-    'followup.report_window_days', 'fraud.max_accounts_per_device',
+    'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
@@ -116,8 +118,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
-    'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
-    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
+    'reviews.ask_after_minutes', 'reviews.ratings_enabled',
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'vault.ocr',
@@ -135,6 +136,11 @@ const SETTINGS_NOT_READ_YET = [
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
+    // plan-WP-17 decision 41: read by its groups (A to E).
+    'rx.changed_unread_minutes',
+    'rx.check_address',
+    'followup.report_answer_hours', 'reminders.medicine_end_notice_days',
+    'rate_limits.qr_check_number',
 ];
 
 /**

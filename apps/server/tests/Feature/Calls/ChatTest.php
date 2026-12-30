@@ -129,7 +129,7 @@ it('is open from 30 minutes before the start until the consult is closed, and ca
     expect($try())->toBe([true, 201]);
     DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'ended', 'ended_at' => $this->scene->clock->now(), 'service_outcome' => 'enough']);
     expect($try())->toBe([true, 201]);
-    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $this->scene->clock->now(), 'checklist_done_at' => $this->scene->clock->now(), 'close_kind' => 'signed']);
+    DB::table('consults')->where('id', $this->scene->consultId)->update(['status' => 'closed', 'closed_at' => $this->scene->clock->now(), 'checklist_done_at' => $this->scene->clock->now(), 'close_kind' => 'signed', 'closed_by' => $this->scene->doctorLogin->id]);
     expect($try())->toBe([false, 409])->and(chat16($this->scene->patient, $this->side)->json('messages'))->toHaveCount(3);
 });
 
@@ -190,7 +190,7 @@ it('shuts the lines for a guest with the consult, while the patient and the doct
         $now = $this->scene->clock->now();
         $consult->clone()->update(['status' => 'ended', 'ended_at' => $now, 'service_outcome' => 'enough']);
         expect(chat16($guest, $url)->json('messages'))->toHaveCount(1);
-        $consult->clone()->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'signed']);
+        $consult->clone()->update(['status' => 'closed', 'closed_at' => $now, 'checklist_done_at' => $now, 'close_kind' => 'signed', 'closed_by' => $this->scene->doctorLogin->id]);
     } else {
         $consult->clone()->update(['status' => 'cancelled']);
     }
