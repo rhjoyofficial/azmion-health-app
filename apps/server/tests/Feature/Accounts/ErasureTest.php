@@ -608,6 +608,8 @@ const ERASE_TYPED = [
     // name. Of the contact page nobody knows whose the words are; they go after a year (SupportDataTest).
     'complaints' => ['description_enc', 'resolution_enc'], 'support_messages' => ['body_enc'], 'support_tasks' => ['outcome_note_enc'],
     'contact_messages' => ['body_enc', 'email_enc', 'name_enc', 'outcome_note_enc', 'phone_enc'],
+    // WP-15c, decision 39: the words of a review are deleted, the stars stay as a number (ReviewDataTest).
+    'reviews' => ['comment', 'comment_enc'],
     // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).
     'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
     // WP-19: the words of a chat stay with the health record; why a doctor gave it back is emptied (ChatsTest).
@@ -636,6 +638,8 @@ const ERASE_NOBODY_WROTE = [
     'money_approvals' => ['account_enc'],
     // WP-16: why somebody could not come in or was taken out, each a word of a list in the database.
     'call_participants' => ['removed_reason', 'tried_reason'],
+    // WP-15c: why a review is not shown, a word of the list of the desk (ReviewReasons).
+    'reviews' => ['reject_reason'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
