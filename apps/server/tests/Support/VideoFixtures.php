@@ -107,6 +107,32 @@ final class VideoFixtures
         return HealthVideo::factory()->company()->at($state)->create($over)->refresh();
     }
 
+    /**
+     * A doctor's video that a person approved: published, with its row in the reviews. On the website too when $isPublic; then nobody
+     * speaks in it, or it would need subtitles. @param array<string, mixed> $over
+     */
+    public static function approved(Doctor $doctor, bool $isPublic = false, array $over = [], string $at = '2027-01-10 05:00:00+00'): HealthVideo
+    {
+        $video = self::video($doctor, 'in_review', [...($isPublic ? ['has_speech' => false, 'public_allowed' => true] : []), ...$over]);
+        DB::table('health_videos')->where('id', $video->id)->update(['submitted_at' => $at]);
+        $review = self::review($video, at: $at);
+        DB::table('health_videos')->where('id', $video->id)->update(['status' => 'published', 'published_at' => $at, 'reviewed_by' => $review->reviewer_id, 'reviewed_at' => $at]);
+        if ($isPublic) {
+            DB::table('health_videos')->where('id', $video->id)->update(['is_public' => true]);
+        }
+
+        return $video->refresh();
+    }
+
+    /** A patient, signed in on the web. */
+    public static function onApp(?User $user = null): User
+    {
+        $user ??= AccessFixtures::patient();
+        test()->actingAs($user)->withSession(FlowsFixtures::webSession($user, Surface::App));
+
+        return $user;
+    }
+
     /** A draft of this doctor whose film has not arrived. @param array<string, mixed> $over */
     public static function withoutFilm(Doctor $doctor, array $over = []): HealthVideo
     {
