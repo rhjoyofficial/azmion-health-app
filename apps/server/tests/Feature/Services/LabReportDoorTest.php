@@ -14,6 +14,7 @@ use App\Modules\Vault\Events\LabReportWithdrawn;
 use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
+use App\Modules\Vault\Support\WithdrawnReports;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -212,6 +213,11 @@ it('is not there for an order that is foreign, not that far, over for too long o
 
         return null;
     }],
+    'the lab has ended' => [function (): ?string {
+        $this->lab->update(['status' => 'ended']);
+
+        return null;
+    }],
     'labs send none' => [function (): ?string {
         app(SettingsService::class)->set('services.lab_reports_open', false, SettingScope::global(), 'test: closed');
 
@@ -283,6 +289,20 @@ it('leaves a line for the patient and for the doctor who had read it, and no pic
 
     OfficeFixtures::signIn($other, Surface::Console);
     expect(PeopleFixtures::page('/console/shared-records')[1]['withdrawn'])->toBe([]);
+});
+
+it('says nothing of it to a doctor who may not read records any more', function (): void {
+    $item = rep22_sent();
+    [$doctor, $doctorId] = rep22_readByDoctor($item);
+    OfficeFixtures::signIn($this->desk);
+    rep22_press("report/{$item->id}/withdraw", ['reason' => 'wrong_file'])->assertSessionHasNoErrors();
+    DB::table('doctors')->where('id', $doctorId)->update(['status' => 'suspended', 'is_bookable' => false]);
+
+    // The class answers for itself: a page that forgets to ask shows nothing either.
+    expect(app(WithdrawnReports::class)->readBy($doctor))->toBe([]);
+    OfficeFixtures::signIn($doctor, Surface::Console);
+    [, $shared] = PeopleFixtures::page('/console/shared-records');
+    expect([$shared['mayRead'], $shared['withdrawn']])->toBe([false, []]);
 });
 
 it('lets the lab take it back for some hours only, and another lab never', function (): void {

@@ -102,6 +102,20 @@ it('is a 404 on every route for an order that is foreign, not sent or not there,
         ->and($this->order->refresh()->status)->toBe('requested');
 });
 
+it('is closed to the logins of a partner that has ended, on every route, although nobody took them off', function (): void {
+    desk22_press('accept')->assertSessionHasNoErrors();
+    $this->lab->update(['status' => 'ended']);
+
+    foreach (['', "/{$this->order->id}"] as $path) {
+        app()->forgetScopedInstances();
+        PeopleFixtures::visit('/admin/partner/orders'.$path)->assertNotFound();
+    }
+    foreach (['accept' => [], 'decline' => ['reason' => 'other'], 'visitor' => ['name' => 'Karim'], 'sample' => [], 'complete' => []] as $step => $data) {
+        desk22_press($step, $data)->assertNotFound();
+    }
+    expect($this->order->refresh()->status)->toBe('accepted');
+});
+
 it('lets nobody of the office and no patient in', function (string $role): void {
     OfficeFixtures::signIn(OfficeFixtures::office([$role]));
     PeopleFixtures::visit('/admin/partner/orders')->assertForbidden();

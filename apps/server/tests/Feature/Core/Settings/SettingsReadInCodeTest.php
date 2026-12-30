@@ -85,7 +85,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-// plan-WP-22: two wait for the medicine orders; counted from the list.
+// plan-WP-22: two rate limits, read at run time by name; counted from the list.
 const SETTINGS_NOT_READ_YET_MAX = 127;
 
 const SETTINGS_NOT_READ_YET = [
