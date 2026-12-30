@@ -189,7 +189,6 @@ describe('the press', () => {
             play: {
                 standard: '/old',
                 lowData: '/old-low',
-                expiresAt: '2026-12-01T00:00:00Z',
             },
         });
         expect(film()).not.toHaveAttribute('src');

@@ -21,6 +21,7 @@ const AREAS = [
     'patient_money',
     'patient_call',
     'patient_now',
+    'patient_videos',
     'console',
     'console_call',
     'admin',
@@ -58,6 +59,7 @@ const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient_money: 'patient_web',
     patient_call: 'patient_web',
     patient_now: 'patient_web',
+    patient_videos: 'patient_web',
     console: 'console',
     console_call: 'console',
     admin: 'admin',
@@ -208,6 +210,8 @@ describe('the area of a page', () => {
         ['console/calls/call', 'console_call'],
         ['patient/instant/start', 'patient_now'],
         ['patient/instant/wait', 'patient_now'],
+        ['patient/videos/index', 'patient_videos'],
+        ['patient/videos/show', 'patient_videos'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
@@ -289,6 +293,7 @@ describe('what the reading rests on', () => {
                 'patient_money',
                 'patient_call',
                 'patient_now',
+                'patient_videos',
                 'console',
                 'console_call',
                 'admin',
@@ -555,6 +560,7 @@ describe('words that stay with the staff', () => {
         expect(loadedBy('patient_money')).toContain('payments');
         expect(loadedBy('patient')).not.toContain('payments');
         expect(loadedBy('patient_now')).toContain('queue');
+        expect(loadedBy('patient_videos')).toContain('site_videos');
         expect(loadedBy('patient')).not.toContain('queue');
     });
 
