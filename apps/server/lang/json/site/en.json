@@ -144,5 +144,5 @@
     "site.emergency.map": "Show on the map",
     "site.emergency.failed": "The hospitals could not be loaded. Choose again, or call 999.",
     "site.doctor.reviews": "What patients say",
-    "site.doctor.rating": "{average} out of 5, {count} reviews"
+    "site.doctor.rating": "{average} out of {most}, {count} reviews"
 }

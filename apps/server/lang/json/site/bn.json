@@ -144,5 +144,5 @@
     "site.emergency.map": "ম্যাপে দেখুন",
     "site.emergency.failed": "হাসপাতালের তালিকা আনা যায়নি। আবার বেছে নিন, অথবা 999 নম্বরে কল করুন।",
     "site.doctor.reviews": "রোগীরা যা বলেছেন",
-    "site.doctor.rating": "৫-এর মধ্যে {average}, {count}টি রিভিউ"
+    "site.doctor.rating": "{most}-এর মধ্যে {average}, {count}টি রিভিউ"
 }

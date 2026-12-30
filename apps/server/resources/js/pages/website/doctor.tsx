@@ -156,6 +156,7 @@ function Reviews({ reviews }: { reviews: SiteDoctorReviews }) {
             <p className="text-body-strong text-text-primary">
                 {t('site.doctor.rating', {
                     average: applyDigits(reviews.average, digits),
+                    most: applyDigits('5', digits),
                     count: formatNumber(reviews.reviews, { digits, grouping }),
                 })}
             </p>
