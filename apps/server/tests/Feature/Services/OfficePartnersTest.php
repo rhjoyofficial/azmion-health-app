@@ -76,7 +76,7 @@ it('is a 403 for everybody who does not look after the partners, on every route'
     }
     off22_write('', ['name' => 'Mine now'], 'PUT')->assertForbidden();
     expect($this->lab->refresh()->only(['name', 'status']))->toBe(['name' => 'Green Lab', 'status' => 'active']);
-})->with(['FIN', 'SUP', 'PU']);
+})->with(['FIN', 'APR', 'PU']);
 
 it('is not there for a patient, and a partner that does not exist is a 404', function (): void {
     app()->forgetScopedInstances();

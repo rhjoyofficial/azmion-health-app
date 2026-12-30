@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Time\TestClock;
+use App\Models\User;
 use App\Modules\Services\Actions\CancelOrder;
 use App\Modules\Services\Actions\Office\SetPartnerStatus;
 use App\Modules\Services\Actions\Partner\AnswerOrder;
@@ -11,6 +13,7 @@ use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
 use App\Modules\Services\Models\PartnerService;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Support\LabOrder;
+use App\Modules\Services\Support\ServicePermissions;
 use App\Modules\Services\Support\ServiceProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -111,6 +114,14 @@ it('one page is sent twice at the same moment: one order', function (string $lev
 })->with(RacePair::LEVELS);
 
 it('an order is placed while the office ends the lab: one of them hears of the other', function (string $level, bool $orderFirst): void {
+    // Rights are not what is raced, and this database holds no roles.
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return [ServicePermissions::PARTNERS];
+        }
+    });
     [$test, $admin] = $this->pair->committed(fn (): array => [PartnerService::factory()->create(['partner_id' => $this->lab->id, 'price_taka' => 400]), OfficeFixtures::office(['OPS'], 'Omar Office')]);
     $said = static function (Closure $do): string {
         app()->forgetScopedInstances();
