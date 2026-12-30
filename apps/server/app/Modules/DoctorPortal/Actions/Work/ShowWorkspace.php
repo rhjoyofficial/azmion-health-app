@@ -7,7 +7,6 @@ namespace App\Modules\DoctorPortal\Actions\Work;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Support\PatientProfile;
-use App\Modules\Accounts\Support\PersonNames;
 use App\Modules\Calls\Http\Support\DoctorsCall;
 use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Calls\Support\ConsultStates;
@@ -30,7 +29,6 @@ final readonly class ShowWorkspace
         private WorkAccess $access,
         private ConsultStates $consults,
         private PatientProfile $profiles,
-        private PersonNames $names,
         private DoctorsCall $call,
         private ShowDraft $draft,
         private RxAddresses $addresses,
@@ -50,14 +48,15 @@ final readonly class ShowWorkspace
     public function consult(ConsultState $consult): array
     {
         $opens = $this->access->opensRecord($consult);
-        $profile = $opens ? $this->profiles->of($consult->personId) : null;
+        // Before the yes of the patient the doctor sees the first name and the age alone (plan-WP-19 decision 16).
+        $profile = $opens ? $this->profiles->of($consult->personId) : $this->profiles->beforeTheYes($consult->personId);
         $at = "/console/consults/{$consult->id}";
 
         return [
             'id' => $consult->id, 'status' => $consult->status, 'mode' => $consult->mode, 'label' => $consult->label,
             'closedForDoctor' => $consult->closedForDoctor,
             'patient' => [
-                'name' => $profile['name'] ?? $this->names->ofPerson($consult->personId),
+                'name' => $profile['name'] ?? null,
                 'age' => $profile['age'] ?? null, 'sex' => $profile['sex'] ?? null,
             ],
             'reasonMinChars' => $this->settings->int('rx.amend_reason_min_chars'),
