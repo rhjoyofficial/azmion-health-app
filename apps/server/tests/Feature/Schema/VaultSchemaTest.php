@@ -306,7 +306,9 @@ describe('critical_value_rules', function (): void {
 
 describe('critical_alerts', function (): void {
     it('refuses values outside the spec rules', function (array $values, string $constraint): void {
-        schemaRefuses(fn () => CriticalAlert::factory()->create($values), $constraint);
+        $factory = CriticalAlert::factory();
+        // Only a taken alert may have an outcome, so a wrong word is seen on a taken one.
+        schemaRefuses(fn () => ($constraint === 'critical_alerts_outcome_check' ? $factory->taken() : $factory)->create($values), $constraint);
     })->with([
         'outcome' => [['outcome' => 'ignored', 'outcome_at' => '2026-12-13 10:00:00+00', 'outcome_by' => fn () => User::factory()], 'critical_alerts_outcome_check'],
         'escalation' => [['escalated_at' => '2026-12-13 10:00:00+00', 'escalation' => 'timeout'], 'critical_alerts_escalation_check'],

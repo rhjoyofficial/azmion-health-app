@@ -73,7 +73,8 @@ final class VaultPagesContract
 
     /**
      * The same for one named type: a JSON answer of a vault route. Any text that looks like a phone number, masked or not,
-     * is a mismatch: a name that falls back to the masked phone must not reach a page.
+     * is a mismatch: a name that falls back to the masked phone must not reach a page. One field of one answer is there to
+     * hold a number: the one the doctor who has an alert asked for (plan-WP-18 decision 38).
      *
      * @param  array<string, mixed>  $props
      * @return list<string>
@@ -84,7 +85,7 @@ final class VaultPagesContract
         array_walk_recursive($props, function (mixed $value, int|string $key) use (&$problems, $typeName): void {
             // The random parts of an address can look like anything.
             $text = is_string($value) ? (string) preg_replace('/signature=\w+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i', '', $value) : '';
-            if (preg_match('/\*{3,}\d|(?<!\d)(?:\+?88)?01[3-9]\d{8}(?!\d)/', $text) === 1) {
+            if (preg_match('/\*{3,}\d|(?<!\d)(?:\+?88)?01[3-9]\d{8}(?!\d)/', $text) === 1 && [$typeName, $key] !== ['DutyAlertNumber', 'number']) {
                 $problems[] = "{$typeName}: {$key} holds a phone number";
             }
         });

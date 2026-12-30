@@ -14,6 +14,8 @@ use App\Modules\Vault\Support\AlertOutcome;
 use App\Modules\Vault\Support\OverdueAlertsCheck;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Laravel\Horizon\ProvisioningPlan;
+use Laravel\Horizon\SupervisorOptions;
 use Tests\Support\AlertFixtures;
 use Tests\Support\PeopleFixtures;
 
@@ -41,10 +43,13 @@ it('escalates every minute, in the scheduler itself, with a lock that ends by it
         ->and($events[0]->expiresAt)->toBe(2)->and($events[0]->runInBackground)->toBeFalse()->and($events[0]->evenInMaintenanceMode)->toBeTrue();
 });
 
-it('has a worker for the queue its messages go by, on every machine', function (string $environment): void {
-    $queues = collect(config("horizon.environments.{$environment}"))->keys()->flatMap(fn (string $name): array => config("horizon.defaults.{$name}.queue"));
+it('has a worker for the queue its messages go by, on every machine, and it goes on in maintenance mode', function (string $environment): void {
+    $queue = (new TellCriticalAlertJob('a', 'b'))->queue;
+    // Horizon's own plan: `defaults` stands under every environment.
+    $plan = new ProvisioningPlan('test', config('horizon.environments'), config('horizon.defaults'));
+    $workers = array_filter($plan->parsed[$environment], fn (SupervisorOptions $one): bool => $one->maxProcesses > 0 && in_array($queue, explode(',', (string) $one->queue), true));
 
-    expect($queues)->toContain((new TellCriticalAlertJob('a', 'b'))->queue);
+    expect($workers)->toHaveCount(1)->and(array_values($workers)[0]->force)->toBeTrue();
 })->with(['production', 'local']);
 
 it('runs as a command', function (): void {

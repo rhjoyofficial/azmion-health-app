@@ -114,7 +114,9 @@ it('goes down and up again, and stops with a list where a rule names a pair outs
         ->and(Schema::hasColumns('observations', ['danger_check']))->toBeFalse();
 
     $rule = CriticalValueRule::factory()->create(['code' => 'sugar', 'unit' => 'mg/dL']);
-    expect(fn () => observationTypesMigration()->up())->toThrow(RuntimeException::class, 'sugar (mg/dL)');
+    // As `migrate` runs it: in a transaction, so a refusal leaves nothing behind.
+    expect(fn () => DB::transaction(fn () => observationTypesMigration()->up()))->toThrow(RuntimeException::class, 'sugar (mg/dL)')
+        ->and(Schema::hasTable('observation_types'))->toBeFalse();
 
     $rule->delete();
     observationTypesMigration()->up();

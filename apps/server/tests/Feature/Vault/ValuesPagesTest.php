@@ -39,13 +39,14 @@ it('shows the latest value of each kind with its marks, and the form for what wa
 
     [$page, $props] = ShareFixtures::page($this->user, ($this->at)('/values'));
     $rows = array_column($props['values'], null, 'name');
+    [$sugar, $pulse] = ['রক্তে সুগার', 'নাড়ির গতি'];
 
     expect($page)->toBe('patient/vault/values')
         ->and(VaultPagesContract::mismatchesFor($page, $props, ownSide: true))->toBe([])
-        ->and(array_keys($rows))->toEqualCanonicalizing(['Glucose', 'Pulse'])
-        ->and([$rows['Glucose']['number'], $rows['Glucose']['isOutsideRange'], $rows['Glucose']['range']])->toBe(['6.8', false, null])
-        ->and([$rows['Pulse']['isOutsideRange'], $rows['Pulse']['isDangerous'], $rows['Pulse']['range']])->toBe([true, false, ['low' => '60', 'high' => '70']])
-        ->and($rows['Glucose']['historyUrl'])->toBe(($this->at)('/values/'.($this->kind)('glucose')))
+        ->and(array_keys($rows))->toEqualCanonicalizing([$sugar, $pulse])
+        ->and([$rows[$sugar]['number'], $rows[$sugar]['isOutsideRange'], $rows[$sugar]['range']])->toBe(['6.8', false, null])
+        ->and([$rows[$pulse]['isOutsideRange'], $rows[$pulse]['isDangerous'], $rows[$pulse]['range']])->toBe([true, false, ['low' => '60', 'high' => '70']])
+        ->and($rows[$sugar]['historyUrl'])->toBe(($this->at)('/values/'.($this->kind)('glucose')))
         ->and([$props['form']['isOpen'], $props['form']['source'], $props['form']['paper'], $props['form']['maxValues'], $props['form']['now']])->toBe([true, 'wellness', null, 10, '2027-01-15T12:00'])
         ->and([$props['saved'], $props['alertUrl'], $props['backUrl']])->toBe([null, null, ($this->at)()]);
 });
@@ -95,7 +96,7 @@ it('says at once that a doctor was asked, and shows the emergency at once when n
     ShareFixtures::send($this->user, 'post', ($this->at)('/values'), ($this->body)('glucose', '30'));
     $asked = PeopleFixtures::page(($this->at)('/values'))[1];
     AlertFixtures::endShift($shift);
-    ShareFixtures::send($this->user, 'post', ($this->at)('/values'), ($this->body)('potassium', '7.1'));
+    ShareFixtures::send($this->user, 'post', ($this->at)('/values'), ($this->body)('systolic', '200'));
     [$page, $escalated] = PeopleFixtures::page(($this->at)('/values'));
     $alert = CriticalAlert::query()->whereNotNull('escalated_at')->sole();
 
@@ -162,7 +163,7 @@ it('shows one kind through time, pages it, and gives the way to the paper and to
     $first = ShareFixtures::page($this->user, "{$address}?limit=1")[1]['values'];
 
     expect(VaultPagesContract::mismatchesFor($page, $props, ownSide: true))->toBe([])
-        ->and($props['name'])->toBe('Potassium')
+        ->and($props['name'])->toBe('পটাশিয়াম')
         ->and(array_column($props['values']['data'], 'number'))->toBe(['4.2', '4.1'])
         ->and($props['values']['data'][1]['paperUrl'])->toBe(($this->at)("/items/{$paper->id}"))
         ->and($props['values']['data'][1]['deleteUrl'])->toBe(($this->at)('/values/'.Observation::query()->where('value_num', '4.1')->sole()->id))

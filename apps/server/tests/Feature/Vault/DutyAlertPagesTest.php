@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Vault\Models\CriticalAlert;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AlertFixtures;
+use Tests\Support\DutyFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\ShareFixtures;
@@ -52,9 +54,9 @@ it('lists what waits, without a name, a number or an id of the person', function
     expect(VaultPagesContract::mismatchesFor('console/critical-alerts/index', $props, ownSide: false))->toBe([])
         ->and($props)->toMatchArray(['tab' => 'open', 'nextUrl' => null, 'isOnDuty' => true])
         ->and($props['alerts'])->toHaveCount(1)
-        ->and($props['alerts'][0])->toMatchArray(['name' => 'Glucose', 'state' => 'waiting', 'secondsLeft' => 660, 'isNobodyTold' => false, 'url' => $this->one])
+        ->and($props['alerts'][0])->toMatchArray(['name' => 'রক্তে সুগার', 'state' => 'waiting', 'secondsLeft' => 660, 'isNobodyTold' => false, 'url' => $this->one])
         ->and((string) json_encode([$props['alerts'], $app->json('data')]))->not->toContain('Rahima', '31.25', $this->person->id)
-        ->and($app->json('data.0'))->toMatchArray(['id' => $this->alert->id, 'name_en' => 'Glucose', 'state' => 'waiting', 'seconds_left' => 660]);
+        ->and($app->json('data.0'))->toMatchArray(['id' => $this->alert->id, 'name_en' => 'Blood sugar', 'state' => 'waiting', 'seconds_left' => 660]);
     expect(DB::table('access_logs')->where('person_id', $this->person->id)->count())->toBe(0);
 });
 
@@ -63,7 +65,7 @@ it('opens an alert with what a doctor needs, writes the look down, and has no wa
 
     expect(VaultPagesContract::mismatchesFor('console/critical-alerts/show', $props, ownSide: false))->toBe([])
         ->and($props['person'])->toMatchArray(['name' => 'Rahima Begum', 'age' => 36])
-        ->and($props['value'])->toMatchArray(['name' => 'Glucose', 'number' => '31.25', 'unit' => 'mmol/L', 'isFromReport' => false])
+        ->and($props['value'])->toMatchArray(['name' => 'রক্তে সুগার', 'number' => '31.25', 'unit' => 'mmol/L', 'isFromReport' => false])
         ->and($props['limits'])->toBe(['low' => '3', 'high' => '20'])
         ->and([$props['acknowledgeUrl'], $props['takeOverUrl'], $props['outcomeUrl'], $props['numberUrl']])->toBe(["{$this->one}/acknowledge", null, null, null])
         ->and((string) json_encode($props))->not->toContain($this->person->id, '/vault', substr((string) $this->user->phone_enc, -10))
@@ -92,7 +94,7 @@ it('says to the second doctor who was first, and lets nobody but the holder see 
     ($this->post)($this->doctor, "{$this->one}/acknowledge");
     $refused = ($this->post)($second, "{$this->one}/acknowledge");
 
-    expect(implode(' ', PeopleFixtures::errors($refused)))->toContain('Another doctor');
+    expect(implode(' ', PeopleFixtures::errors($refused)))->toContain(Words::get('vault_errors.already_acknowledged'));
     ($this->post)($second, "{$this->one}/phone")->assertNotFound();
     $seen = ($this->page)($second, 'console/critical-alerts/show', $this->one);
     // The id of a doctor goes out only with the take-over that names it.
@@ -125,6 +127,25 @@ it('does the same in the doctor app', function (): void {
         ->and($number->json('data'))->toHaveKeys(['number', 'whose', 'is_own'])
         ->and($done->json('data'))->toBe(['id' => $this->alert->id, 'state' => 'closed'])
         ->and(($this->api)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertConflict()->json('code'))->toBe('already_acknowledged');
+});
+
+it('writes into both logs as whom each doctor acted: on duty, or as the supervisor of the shift, by both doors', function (): void {
+    $leader = DutyFixtures::leader($this->shift);
+    foreach ([$this->doctor, $leader] as $who) {
+        ($this->page)($who, 'console/critical-alerts/show', $this->one);
+        ($this->api)($who, 'GET', "/{$this->alert->id}")->assertOk();
+    }
+    ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/acknowledge")->assertOk();
+    ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/phone")->assertOk();
+    ($this->api)($this->doctor, 'POST', "/{$this->alert->id}/outcome", ['outcome' => 'not_reached'])->assertOk();
+    ($this->api)($leader, 'POST', "/{$this->alert->id}/take-over", ['seen_doctor_id' => AlertFixtures::doctorId($this->doctor)])->assertOk();
+    ($this->api)($leader, 'POST', "/{$this->alert->id}/outcome", ['outcome' => 'contacted_patient'])->assertOk();
+
+    $looks = fn (User $who): array => DB::table('access_logs')->where('user_id', $who->id)->distinct()->pluck('role')->all();
+    $acts = fn (User $who): array => DB::table('audit_logs')->where('actor_user_id', $who->id)->where('action', 'like', 'vault.alert.%')->orderBy('action')->pluck('actor_role', 'action')->all();
+    expect([$looks($this->doctor), $looks($leader)])->toBe([['DUT'], ['SUP']])
+        ->and($acts($this->doctor))->toBe(['vault.alert.acknowledged' => 'DUT', 'vault.alert.outcome' => 'DUT', 'vault.alert.phone_shown' => 'DUT'])
+        ->and($acts($leader))->toBe(['vault.alert.outcome' => 'SUP', 'vault.alert.taken_over' => 'SUP']);
 });
 
 it('shows the latest value that joined the alert beside the first one, on the console and in the app', function (): void {

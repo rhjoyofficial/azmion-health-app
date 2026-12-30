@@ -32,6 +32,8 @@ beforeEach(function (): void {
         foreach ($entries as $values) {
             RuleSetFixtures::entry($kind, $id, $values);
         }
+        // An empty version stays empty; any other has the lines its kind must have.
+        $entries === [] || RuleDataFixtures::restOfTheList($kind, $id);
         DB::table('rule_sets')->where('id', $id)->update(['status' => 'in_review']);
 
         return RuleSet::query()->findOrFail($id);
@@ -73,7 +75,6 @@ it('checks every entry against its kind again, and names the entry that fails', 
     // One good entry beside the bad one (the fixture's medicine rule names a generic that is not on the list).
     $good = $kind === RuleSetKind::MedicineRules ? ['generic_name' => 'paracetamol'] : [];
     $set = ($this->inReview)($kind, [$good, $bad]);
-    RuleDataFixtures::restOfTheList($kind, $set->id);
 
     $problems = ($this->problems)($set);
 

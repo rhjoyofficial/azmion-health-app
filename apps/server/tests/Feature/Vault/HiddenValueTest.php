@@ -50,9 +50,10 @@ beforeEach(function (): void {
     };
 });
 
-const HVT_ALL = ['the paper' => ['Glucose', 'Potassium'], 'the latest' => ['Glucose', 'Potassium'], 'the history' => ['4.1'], 'the app' => ['glucose', 'potassium']];
+// The words of the page, in its first language: potassium and sugar.
+const HVT_ALL = ['the paper' => ['পটাশিয়াম', 'রক্তে সুগার'], 'the latest' => ['পটাশিয়াম', 'রক্তে সুগার'], 'the history' => ['4.1'], 'the app' => ['glucose', 'potassium']];
 
-const HVT_WITHOUT = ['the paper' => ['Glucose'], 'the latest' => ['Glucose'], 'the history' => [], 'the app' => ['glucose']];
+const HVT_WITHOUT = ['the paper' => ['রক্তে সুগার'], 'the latest' => ['রক্তে সুগার'], 'the history' => [], 'the app' => ['glucose']];
 
 /** @param  array<string, list<string>>  $doors
  * @return array<string, list<string>> */
@@ -101,13 +102,13 @@ it('sends it to no doctor it is hidden from, and to another doctor with the same
         return $names;
     };
     // A doctor of a share has no basis in PersonAccess: the filter of the family would show them nothing at all.
-    expect($names($one))->toBe(['Glucose', 'Potassium']);
+    expect($names($one))->toBe(HVT_ALL['the paper']);
 
     ($this->hide)($one);
-    expect($names($one))->toBe(['Glucose'])->and($names($two))->toBe(['Glucose', 'Potassium']);
+    expect($names($one))->toBe(HVT_WITHOUT['the paper'])->and($names($two))->toBe(HVT_ALL['the paper']);
 
     ($this->hide)();
-    expect($names($two))->toBe(['Glucose']);
+    expect($names($two))->toBe(HVT_WITHOUT['the paper']);
 });
 
 it('says to nobody that something is missing: the page is the one of a paper without that number', function (): void {
