@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\Bucket;
 use App\Core\Files\Intake;
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Calls\Actions\Recording\FollowPieces;
@@ -77,7 +78,7 @@ it('C7: two workers seal the same piece, and one file is left', function (string
     );
 
     [$piece, $files, $clear] = $this->pair->on(fn (): array => [
-        RecordingTrack::query()->findOrFail($id), StoredFile::query()->whereNull('deleted_at')->pluck('id')->all(), app(Intake::class)->keys(PieceName::folder($id)),
+        RecordingTrack::query()->findOrFail($id), StoredFile::query()->where('bucket', Bucket::Recordings)->whereNull('deleted_at')->pluck('id')->all(), app(Intake::class)->keys(PieceName::folder($id)),
     ]);
     expect($answer['error'])->toBeNull()->and($answer['waited'])->toBeTrue()
         ->and($piece->status)->toBe('complete')->and($files)->toBe([$piece->file_id])->and($clear)->toBe([]);

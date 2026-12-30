@@ -6,9 +6,12 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\Export\FhirShape;
+use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
+use App\Modules\Calls\Models\Recording;
+use App\Modules\Calls\Models\RecordingAccessLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +78,25 @@ it('holds the consult, who was in it and every line beside it', function (): voi
         ->and($has('Message in the consult', 'Dr. Farhana Haque', 'Take it after dinner'))->toBeTrue()
         ->and(array_column(array_filter($resources, fn (array $one): bool => $one['resourceType'] === 'Encounter'), 'id'))->toBe([$this->scene->consultId])
         ->and(count(array_filter($resources, fn (array $one): bool => $one['resourceType'] === 'Communication')))->toBe(2);
+});
+
+it('names the recording, until when we keep it, and what the patient wrote to see it again', function (): void {
+    rights16_over($this->scene);
+    $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready', 'mode' => 'audio_video', 'retention_until' => '2032-01-15 12:00:00+00']);
+    RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $this->scene->patient->id, 'reason_enc' => 'I forgot the name of the tablet']);
+    [$lines, , $all] = rights16_copy($this->scene->patient, $this->scene->person);
+    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Recording of the consult: '))))->toBe(['Recording of the consult: sound and picture, kept until, 2032-01-15'])
+        ->and(implode($lines))->toContain('I forgot the name of the tablet')->and($all)->not->toContain((string) $recording->id);
+});
+
+it('keeps the recording at a deletion for its own years, and says so', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    rights16_over($this->scene);
+    $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready']);
+    RecordingAccessLog::factory()->create(['recording_id' => $recording->id, 'user_id' => $this->scene->patient->id]);
+    $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person)));
+    $why = '1 kept (evidence of the consult, retention.recordings.years, plan-WP-16 decision 29)';
+    expect($outcome['recordings'])->toBe([$why])->and($outcome['recording_access_logs'])->toBe([$why])->and($recording->refresh()->deleted_at)->toBeNull();
 });
 
 it('says how the consult ended, and not the words that the doctor wrote for the office about it', function (array $end, string $told, array $inside): void {

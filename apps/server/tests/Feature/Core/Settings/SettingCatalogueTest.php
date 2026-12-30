@@ -702,7 +702,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
         // plan-WP-20a: three, all of class none.
         // WP-12c: referral.valid_days, class none.
-        ->toBe(['brand' => 5, 'money' => 63, 'none' => 239, 'role' => 44, 'spec' => 1]);
+        // plan-WP-16b, decisions 25, 31, 36 and 42: eight, all of class none.
+        ->toBe(['brand' => 5, 'money' => 63, 'none' => 247, 'role' => 44, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
