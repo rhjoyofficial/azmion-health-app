@@ -250,7 +250,7 @@
             },
             "input_hash": {
                 "nullable": true,
-                "type": "text"
+                "type": "bytea"
             },
             "kind": {
                 "nullable": false,
@@ -308,7 +308,7 @@
             },
             "input_hash": {
                 "nullable": true,
-                "type": "text"
+                "type": "bytea"
             },
             "input_tokens": {
                 "nullable": true,

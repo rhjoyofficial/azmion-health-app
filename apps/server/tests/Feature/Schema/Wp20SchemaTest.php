@@ -218,6 +218,10 @@ describe('a line of the call', function (): void {
 });
 
 it('finds each thing by its index', function (string $sql, array $bindings, string $index): void {
+    // Enough open tasks that the wrong index of the open ones costs more than the right one.
+    DB::statement("INSERT INTO ai_jobs (kind, capability, vendor_id, subject_type, subject_id, status)
+        SELECT 'soap_draft', 'doctor.drafts', ?, 'consult', gen_random_uuid(), 'queued' FROM generate_series(1, 500)", [AiVendor::factory()->create()->id]);
+
     expect(IndexPlan::of($sql, $bindings))->toContain($index);
 })->with([
     'Q4: is a task open for this thing' => ["SELECT id FROM ai_jobs WHERE subject_type = 'consult' AND subject_id = ? AND kind = 'soap_draft' AND status IN ('queued','running')", ['0198c0de-0000-7000-8000-000000000001'], 'ai_jobs_one_open_unique'],
