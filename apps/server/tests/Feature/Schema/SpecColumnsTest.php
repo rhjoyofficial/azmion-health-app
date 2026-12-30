@@ -239,6 +239,8 @@ const SPEC_COLUMN_CHANGES = [
     // A piece is written down before the recorder is asked; a review is handed out before it has points (plan-WP-16 decisions 22 and 38).
     'recording_tracks.egress_id' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-16 22'],
     'quality_reviews.scores' => ['type' => 'jsonb', 'nullable' => true, 'why' => 'WP-16 38'],
+    // A deletion takes the words and leaves the row (decision 36).
+    'recording_requests.reason_enc' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-16 36'],
     // Nobody of the medical leads may judge it: it waits (decision 38).
     'quality_reviews.reviewer_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-16 38'],
     'quality_reviews.total_score' => ['type' => 'int2', 'nullable' => true, 'why' => 'WP-16 38'],

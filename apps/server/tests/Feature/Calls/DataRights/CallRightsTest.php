@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 use App\Core\DataRights\PersonDataRegistry;
 use App\Models\User;
+use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\Export\FhirShape;
+use App\Modules\Admin\Actions\Quality\FinishReview;
+use App\Modules\Admin\Actions\Recordings\RecordingRequests;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
+use App\Modules\Admin\Support\ReviewRefused;
+use App\Modules\Calls\DataRights\ForgetWishes;
 use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
@@ -16,6 +21,7 @@ use App\Modules\Calls\Models\RecordingAccessLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\AccessFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
@@ -86,7 +92,7 @@ it('names the recording, until when we keep it, and what the patient wrote to se
     $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready', 'mode' => 'audio_video', 'retention_until' => '2032-01-15 12:00:00+00']);
     RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $this->scene->patient->id, 'reason_enc' => 'I forgot the name of the tablet']);
     [$lines, , $all] = rights16_copy($this->scene->patient, $this->scene->person);
-    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Recording of the consult: '))))->toBe(['Recording of the consult: sound and picture, kept until, 2032-01-15'])
+    expect(array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Recording of the consult: '))))->toBe(['Recording of the consult: sound and picture · kept until · 2032-01-15'])
         ->and(implode($lines))->toContain('I forgot the name of the tablet')->and($all)->not->toContain((string) $recording->id);
 });
 
@@ -123,16 +129,18 @@ it('takes the free words about a recording at a deletion, and keeps the rows and
     $ofOthers = RecordingRequest::factory()->create(['reason_enc' => 'My own consult']);
     $about = RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $helper->id, 'reason_enc' => 'Rahima forgets her pills',
         'status' => 'rejected', 'decision_reason' => 'Rahima heard it already']);
-    $own = RecordingRequest::factory()->create(['requested_by' => $this->scene->patient->id, 'reason_enc' => 'I was in the call of my mother']);
+    $own = RecordingRequest::factory()->create(['requested_by' => $this->scene->patient->id, 'reason_enc' => 'I was in the call of my mother', 'status' => 'rejected', 'decision_reason' => 'Their mother agrees']);
     $review = QualityReview::factory()->done()->create(['consult_id' => $this->scene->consultId, 'comments_enc' => 'Rahima was not asked about allergies']);
 
     $request = ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person));
     $outcome = ErasureFixtures::outcome($request);
 
-    expect($outcome['recording_requests'])->toBe(['2 anonymised (reason_enc,decision_reason)', '1 kept (evidence of the consult, retention.recordings.years, plan-WP-16 decision 29)'])
+    expect($outcome['recording_requests'])->toBe(['1 anonymised (reason_enc,decision_reason)', '1 anonymised (reason_enc)', '1 kept (evidence of the consult, retention.recordings.years, plan-WP-16 decision 29)'])
         ->and($outcome['quality_reviews'][0])->toBe('1 anonymised (comments_enc)')
-        ->and($about->refresh()->only(['reason_enc', 'decision_reason', 'status']))->toBe(['reason_enc' => '(erased)', 'decision_reason' => '(erased)', 'status' => 'rejected'])
-        ->and($own->refresh()->reason_enc)->toBe('(erased)')->and($own->decision_reason)->toBeNull()
+        ->and($about->refresh()->only(['reason_enc', 'decision_reason', 'status']))->toBe(['reason_enc' => null, 'decision_reason' => null, 'status' => 'rejected'])
+        ->and($own->refresh()->reason_enc)->toBeNull()
+        // What the office wrote there belongs to the case of the other patient.
+        ->and($own->decision_reason)->toBe('Their mother agrees')
         ->and($ofOthers->refresh()->reason_enc)->toBe('My own consult')
         ->and($review->refresh()->comments_enc)->toBeNull()->and($review->status)->toBe('done')->and($review->total_score)->not->toBeNull()
         ->and(DB::table('deletion_logs')->where('data_type', 'recording_requests')->pluck('record_id')->sort()->values()->all())->toBe(collect([$about->id, $own->id])->sort()->values()->all())
@@ -140,7 +148,51 @@ it('takes the free words about a recording at a deletion, and keeps the rows and
 
     // The helper's copy afterwards: that they asked, and no word.
     [$theirs] = rights16_copy($helper, Person::query()->where('user_id', $helper->id)->sole());
-    expect(implode("\n", $theirs))->toContain('a consult you may see')->not->toContain('(erased)');
+    expect(implode("\n", $theirs))->toContain('a consult you may see');
+});
+
+it('keeps the words of the deleted one about a consult under a legal hold, and takes them when the hold ends', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    rights16_over($this->scene);
+    $request = RecordingRequest::factory()->create(['requested_by' => $this->scene->patient->id, 'reason_enc' => 'I was in the call of my mother']);
+    $consultId = (string) DB::table('recordings')->where('id', $request->recording_id)->value('consult_id');
+    $hold = LegalHold::factory()->onConsult($consultId)->create();
+
+    $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person)));
+    expect($outcome['recording_requests'][0])->toBe('1 kept (a legal hold on the patient of that consult)')
+        ->and(app(ForgetWishes::class)->afterHolds())->toBe(0)->and($request->refresh()->reason_enc)->toBe('I was in the call of my mother');
+
+    DB::table('legal_holds')->where('id', $hold->id)->update(['released_at' => now(), 'released_by' => $hold->placed_by, 'release_reason' => 'The court has closed the case for good']);
+    expect(app(ForgetWishes::class)->afterHolds())->toBe(1)->and($request->refresh()->reason_enc)->toBeNull()
+        ->and(DB::table('deletion_logs')->where('record_id', $request->id)->value('method'))->toBe('anonymised')
+        ->and(app(ForgetWishes::class)->afterHolds())->toBe(0);
+});
+
+it('writes no word about somebody whose data is deleted, and closes what was open', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    rights16_over($this->scene);
+    $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready']);
+    [$helper] = PeopleFixtures::patient('Karim Uddin');
+    $wish = RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $helper->id]);
+    $lead = AccessFixtures::staff(['ML']);
+    $review = QualityReview::factory()->create(['consult_id' => $this->scene->consultId, 'reviewer_id' => $lead->id]);
+    ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person));
+    expect($wish->refresh()->status)->toBe('rejected');
+
+    // One that is open all the same.
+    $late = RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $helper->id]);
+    AccessFixtures::signIn($lead);
+    $code = null;
+    try {
+        app(RecordingRequests::class)->decide($lead, $late->id, true, 'Rahima wants to hear it');
+    } catch (ReviewRefused $refused) {
+        $code = $refused->problem;
+    }
+    expect($code)->toBe('already_decided')->and($late->refresh()->only(['status', 'reason_enc', 'decision_reason', 'approved_by']))
+        ->toBe(['status' => 'rejected', 'reason_enc' => null, 'decision_reason' => null, 'approved_by' => null]);
+
+    app(FinishReview::class)->handle($lead, $review->id, array_fill_keys($review->criteria, 'yes'), 'Rahima was not asked');
+    expect($review->refresh()->status)->toBe('done')->and($review->comments_enc)->toBeNull();
 });
 
 it('says how the consult ended, and not the words that the doctor wrote for the office about it', function (array $end, string $told, array $inside): void {
