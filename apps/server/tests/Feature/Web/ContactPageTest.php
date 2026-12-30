@@ -125,12 +125,13 @@ it('takes three a day of one number, however it is typed, and five an hour of on
     // Whoever types the number of somebody else hears nothing about it: both limits give one and the same answer.
     $said = fn (TestResponse $answer): array => [
         Arr::except((array) $answer->json(), ['request_id', 'instance']),
-        collect($answer->headers->all())->except(['date', 'x-request-id'])->map(fn (array $values): string => implode(',', $values))->sortKeys()->all(),
+        // The count of the whole website goes down with every page of this address, whatever was typed.
+        collect($answer->headers->all())->except(['date', 'x-request-id', 'x-ratelimit-remaining', 'x-ratelimit-reset'])->map(fn (array $values): string => implode(',', $values))->sortKeys()->all(),
     ];
     expect($said($ofTheNumber))->toBe($said($ofTheAddress))
         ->and($ofTheNumber->json('code'))->toBe('contact_enough')->and($ofTheNumber->json())->not->toHaveKey('errors')
         ->and($ofTheNumber->json('title'))->toBe('Too many messages came just now. Write again later.')
-        ->and($ofTheNumber->headers->has('X-RateLimit-Remaining'))->toBeFalse()->and($ofTheNumber->headers->get('Retry-After'))->toBe('3600');
+        ->and($ofTheNumber->headers->get('X-RateLimit-Limit'))->toBe('300')->and($ofTheNumber->headers->get('Retry-After'))->toBe('3600');
 });
 
 it('asks for a call when the limit is reached and we have a number', function (): void {

@@ -137,7 +137,8 @@ it('lets somebody call their own side when nobody else active holds the right, w
     $url = "/admin/support/tasks/{$task->id}";
     $lines = fn (): int => DB::table('audit_logs')->where('action', OwnSide::CALLED_ALONE)->where('actor_user_id', $this->office->id)->where('subject_id', $task->id)->count();
     // Neither a colleague who has left nor one without the right for these calls can do it.
-    SupportFixtures::staff(['OPS'], 'Gone Office')->update(['status' => 'locked']);
+    $leaves = fn (User $one): int => DB::table('users')->where('id', $one->id)->update(['status' => 'locked']);
+    $leaves(SupportFixtures::staff(['OPS'], 'Gone Office'));
     SupportFixtures::staff(['FIN'], 'Fahim Finance');
 
     // The number, but neither the words nor the way to the conversation.
@@ -157,7 +158,7 @@ it('lets somebody call their own side when nobody else active holds the right, w
     SupportFixtures::post($this->office, "{$url}/outcome", ['reached' => true, 'note' => 'Reached'])->assertSessionHasErrors();
     expect(SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'][0])->toMatchArray(['isOwnSide' => true, 'isNobodyElse' => false, 'phone' => null]);
 
-    $colleague->update(['status' => 'locked']);
+    $leaves($colleague);
     SupportFixtures::post($this->office, "{$url}/outcome", ['reached' => true, 'note' => 'Reached'])->assertSessionHasNoErrors();
     expect($task->refresh()->status)->toBe('done')->and($lines())->toBe(3);
 })->with($sides);
