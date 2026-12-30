@@ -115,7 +115,7 @@ export function PartnerFacts({
                     {(control) => (
                         <TextInput
                             {...control}
-                            type="tel"
+                            inputMode="tel"
                             maxLength={25}
                             disabled={url === null}
                             value={typed.phone}
