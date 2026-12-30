@@ -19,6 +19,15 @@ export type PayoutProblem =
     | 'payout_account_new'
     | 'payout_below_zero';
 
+/** The same for the last payout of a doctor who has left. */
+export type LastPayoutProblem =
+    | 'payout_no_account'
+    | 'payout_on_hold'
+    | 'payout_account_new'
+    | 'payout_below_zero'
+    | 'last_payout_open'
+    | 'last_payout_too_small';
+
 export type OfficeWithdrawalRow = {
     id: string;
     doctorName: string;
@@ -53,11 +62,7 @@ export type LeftDoctorRow = {
     /** Not ready yet: from consults of the last days. */
     waitingTaka: number;
     account: OfficePayoutAccount | null;
-    problem:
-        | PayoutProblem
-        | 'last_payout_open'
-        | 'last_payout_too_small'
-        | null;
+    problem: LastPayoutProblem | null;
     /** Somebody has asked already: a second person answers on the first page of finance. */
     isAsked: boolean;
     isOwnSide: boolean;
