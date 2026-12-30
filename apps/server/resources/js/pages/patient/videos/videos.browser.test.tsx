@@ -175,8 +175,8 @@ it('plays and reports with the keyboard alone', async () => {
     await tabTo(word('videos.report_send'));
     await userEvent.keyboard('{Enter}');
     await expect
-        .element(page.getByText(word('videos.reason_missing')))
-        .toBeVisible();
+        .element(page.getByRole('dialog'))
+        .toHaveTextContent(word('videos.reason_missing'));
     expect(asked).toHaveLength(1);
 });
 

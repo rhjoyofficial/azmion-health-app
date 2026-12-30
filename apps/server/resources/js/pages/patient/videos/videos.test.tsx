@@ -123,6 +123,20 @@ it('says that the video is gone when its doctor may not be booked any more', asy
     );
 });
 
+it('says it in plain words when the doctor is suspended while the film plays', async () => {
+    renderKit(<PatientVideo {...patientVideo()} />);
+    fireEvent.click(
+        screen.getByRole('button', { name: word('site_videos.play') }),
+    );
+    await waitFor(() => expect(film()).toHaveAttribute('src', '/l?1'));
+    // The next piece is refused; the element says only that it cannot go on.
+    answers.mockImplementation(() => json(404));
+    fireEvent.error(film());
+
+    expect(await screen.findByText(word('site_videos.gone'))).toBeVisible();
+    expect(answers.mock.calls.at(-1)![0]).toBe('/l?1');
+});
+
 it('gives the subtitles to the player and leads to the doctor, and a company video has no doctor', () => {
     const { rerender } = renderKit(<PatientVideo {...patientVideo()} />);
     expect(film().querySelector('track')).toHaveAttribute(
