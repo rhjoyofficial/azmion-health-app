@@ -174,7 +174,7 @@ it('throws the brief away when another doctor takes the booking, and makes one f
     expect([$first->refresh()->status, $first->content_enc])->toBe(['discarded', null]);
 });
 
-it('takes a line away with the recording it came from, and the summary too', function (): void {
+it('shows no line of a brief that heard a recording which is gone, also none that names only the form', function (): void {
     VisitAiFixtures::speaks($this->booking);
     ($this->near)();
     $this->ai->results['pre_visit_brief'] = ['lines' => [VisitAiFixtures::line('complaint', VisitAiFixtures::LINE, ['s1']), VisitAiFixtures::line('other', 'Night cough', ['s3'])]];
@@ -185,7 +185,7 @@ it('takes a line away with the recording it came from, and the summary too', fun
     VoiceNote::query()->delete();
     $this->ai->running = 99;
     $page = ($this->page)();
-    expect(array_column($page['lines'], 'text'))->toBe([VisitAiFixtures::LINE])->and($page['voice'])->toBe([])->and($page['changed'])->toBeTrue()
+    expect($page)->toMatchArray(['state' => 'making', 'changed' => false, 'lines' => [], 'voice' => []])
         ->and(AiDraft::query()->where('kind', 'voice_note_summary')->sole()->content_enc)->toBeNull();
 });
 
@@ -293,11 +293,11 @@ it('shows the summary alone when only the brief is switched off', function (): v
     expect($page)->toMatchArray(['state' => 'unavailable', 'practice' => true, 'lines' => []])->and(array_column($page['voice'], 'text'))->toBe([VisitAiFixtures::SAID]);
 });
 
-it('hides a line about an answer that was emptied, also when nobody told us', function (): void {
+it('shows no line of a brief that knew an answer which was emptied, also when nobody told us', function (): void {
     ($this->near)();
     VisitAiFixtures::writes($this->booking);
     DB::table('intake_forms')->update(['answers_enc' => encrypt(json_encode(['q2' => 'this_week']), false)]);
     $this->ai->running = 99;
 
-    expect(array_column(($this->page)()['lines'], 'text'))->toBe(['This week']);
+    expect(($this->page)())->toMatchArray(['state' => 'making', 'changed' => false, 'lines' => []]);
 });
