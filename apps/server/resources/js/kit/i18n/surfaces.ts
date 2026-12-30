@@ -95,6 +95,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'console_vault',
         'data',
         'doctors',
+        // The menu names the desk.
+        'duty_desk',
         'feedback',
         'fees',
         'forms',
