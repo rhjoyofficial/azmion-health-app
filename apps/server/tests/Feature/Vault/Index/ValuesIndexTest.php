@@ -28,7 +28,7 @@ it('reads one kind of value through time in the order of its index', function ()
     $query = app(VaultAccess::class)->values($this->user, $this->person->id)->where('observations.code', 'glucose')->orderByDesc('observed_at')->orderByDesc('observations.id');
 
     expect($plan = ($this->plan)($query))->toContain('observations_person_code_index')
-        ->and($plan)->toContain('Presorted Key: observations.observed_at')
+        ->and($plan)->toContain('Presorted Key: observed_at')
         ->and($plan)->not->toMatch('/(^|->)\s*Sort\s+\(/m');
 });
 
