@@ -31,6 +31,8 @@ const row = (over: Partial<WorkDayRow>): WorkDayRow => ({
     status: 'confirmed',
     hasForm: false,
     hasVoice: false,
+    waitsForYes: false,
+    cannotComeUrl: null,
     url: '/console/bookings/b1',
     consultStatus: 'waiting',
     workUrl: '/console/consults/c1/work',
@@ -103,6 +105,28 @@ describe('the home of the console', () => {
             'href',
             '/console',
         );
+    });
+
+    it('has no link to a record that waits for the yes of the patient, and says so', () => {
+        renderKit(
+            <ConsoleHome
+                day={day({
+                    today: {
+                        rows: [row({ waitsForYes: true, url: null })],
+                        hasMore: false,
+                    },
+                })}
+            />,
+        );
+
+        const card = within(screen.getByRole('article'));
+        expect(card.getByRole('heading')).toHaveTextContent('Rahima Begum');
+        expect(card.getAllByRole('link')).toHaveLength(1);
+        expect(card.getByRole('link')).toHaveAttribute(
+            'href',
+            '/console/consults/c1/work',
+        );
+        expect(card.getByText('Has not agreed to you yet')).toBeInTheDocument();
     });
 
     it('shows nobody to a doctor who is not approved', () => {
