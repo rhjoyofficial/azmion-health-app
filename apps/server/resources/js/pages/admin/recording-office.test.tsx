@@ -27,7 +27,7 @@ import RecordingRequests from './recording-requests';
 import RecordingRules from './recording-rules';
 
 // oxlint-disable-next-line typescript/unbound-method
-const visit = vi.mocked(router.visit);
+const post = vi.mocked(router.post);
 
 const NOW = '2027-01-15T07:00:00Z';
 const REASON = 'The lawyer asked us for it';
@@ -116,7 +116,7 @@ const review: QualityReviewPage = {
 
 const button = (key: string) =>
     screen.getByRole('button', { name: w('en', key) });
-const sent = () => visit.mock.calls.at(-1);
+const sent = () => post.mock.calls.at(-1);
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -155,7 +155,7 @@ describe('a rule', () => {
                 screen.getByText(w('en', `recording_office.rules.${key}`)),
             ).toBeVisible();
         }
-        expect(visit).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
     });
 
     it('sends the place, the mode and the reason', async () => {
@@ -177,14 +177,11 @@ describe('a rule', () => {
         await userEvent.click(button('recording_office.rules.save'));
 
         expect(sent()?.[0]).toBe('/admin/recording-rules');
-        expect(sent()?.[1]).toMatchObject({
-            method: 'post',
-            data: {
-                speciality_id: 's1',
-                kind: null,
-                mode: 'off',
-                reason: REASON,
-            },
+        expect(sent()?.[1]).toEqual({
+            speciality_id: 's1',
+            kind: null,
+            mode: 'off',
+            reason: REASON,
         });
     });
 });
@@ -242,7 +239,7 @@ describe('a review', () => {
                 w('en', 'recording_office.error.questions_missing'),
             ),
         ).toBeVisible();
-        expect(visit).not.toHaveBeenCalled();
+        expect(post).not.toHaveBeenCalled();
 
         for (const yes of screen.getAllByRole('radio', {
             name: w('en', 'recording_office.reviews.is.yes'),
@@ -250,15 +247,12 @@ describe('a review', () => {
             await userEvent.click(yes);
         }
         await userEvent.click(button('recording_office.reviews.save'));
-        expect(sent()?.[1]).toMatchObject({
-            method: 'post',
-            data: {
-                answers: {
-                    'Did the doctor listen?': 'yes',
-                    'Was the advice clear?': 'yes',
-                },
-                remark: null,
+        expect(sent()?.[1]).toEqual({
+            answers: {
+                'Did the doctor listen?': 'yes',
+                'Was the advice clear?': 'yes',
             },
+            remark: null,
         });
     });
 

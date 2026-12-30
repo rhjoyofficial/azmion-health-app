@@ -18,7 +18,6 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CallScene;
-use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RecordingPagesContract;
@@ -60,14 +59,15 @@ const RECPAGE16_DOORS = [
     'DELETE admin/recording-rules/{rule}' => ['ML', 'ADM'],
 ];
 
-function recpage16_try(User $user, Surface $surface, string $door, string $url): TestResponse
+/** @param  array<string, string>  $body */
+function recpage16_try(User $user, Surface $surface, string $door, string $url, array $body = []): TestResponse
 {
     app()->forgetScopedInstances();
     OfficeFixtures::signIn($user, $surface);
     // The PIN is fresh: what an old one does has a test of its own.
     DB::table('device_sessions')->where('user_id', $user->id)->update(['step_up_at' => app(Clock::class)->now()]);
 
-    return test()->flushHeaders()->json(explode(' ', $door)[0], $url, [], ['Idempotency-Key' => (string) Str::uuid7()]);
+    return test()->flushHeaders()->json(explode(' ', $door)[0], $url, $body, ['Idempotency-Key' => (string) Str::uuid7()]);
 }
 
 /** A consult that has a recording to watch. */
@@ -115,7 +115,7 @@ it('gives each page the props it is written for', function (): void {
         $open($lead, Surface::Admin, '/admin/quality-reviews/'.QualityReview::query()->sole()->id),
     ];
     expect(array_column($seen, 0))->toEqualCanonicalizing(array_keys(RecordingPagesContract::PAGES))
-        ->and($seen[0][1]['recordings']['data'])->toHaveCount(1)->and($seen[1][1]['urls'])->toBe(['play' => $page, 'close' => "{$page}/close", 'request' => null])
+        ->and($seen[0][1]['recordings']['data'])->toHaveCount(1)->and($seen[1][1]['urls'])->toBe(['play' => PublicUrl::to($page), 'close' => PublicUrl::to("{$page}/close"), 'request' => null])
         ->and($seen[2][1]['watchUntil'])->toBeNull()->and($seen[4][1]['rules']['data'])->toHaveCount(1)->and($seen[5][1]['requests']['data'])->toHaveCount(1);
 });
 
@@ -127,7 +127,7 @@ it('leads the patient from the player to the question once the time is over', fu
     OfficeFixtures::signIn($scene->patient, Surface::PatientWeb);
     [, $wrong, $props] = RecordingPagesContract::page($page);
 
-    expect($wrong)->toBe([])->and($props['urls']['play'])->toBeNull()->and($props['urls']['request'])->toBe("{$page}/request");
+    expect($wrong)->toBe([])->and($props['urls']['play'])->toBeNull()->and($props['urls']['request'])->toBe(PublicUrl::to("{$page}/request"));
     recpage16_try($scene->patient, Surface::PatientWeb, 'POST x', $page)->assertNotFound();
 });
 
@@ -141,7 +141,7 @@ it('answers strangers, a reader without the right and another doctor with the 40
             // Their own list is theirs, and it is empty.
             $expected = $person === $strangerPerson->id && str_ends_with($door, '/recordings') ? 200 : 404;
             $url = '/'.str_replace(['{person}', '{consult}'], [$person, $scene->consultId], explode(' ', $door)[1]);
-            expect([$door, recpage16_try($user, Surface::PatientWeb, $door, $url)->getStatusCode()])->toBe([$door, $expected]);
+            expect([$door, recpage16_try($user, Surface::PatientWeb, $door, $url, ['reason' => 'I want to hear it again'])->getStatusCode()])->toBe([$door, $expected]);
         }
     }
     foreach (array_keys(array_filter(RECPAGE16_DOORS, fn ($who): bool => $who === 'doctor')) as $door) {
@@ -167,7 +167,7 @@ it('lets in exactly the roles of the office that the matrix names', function ():
         $staff = AccessFixtures::staff([$role], $isDoctor ? null : 'Sample Staff', $isDoctor ? 'doctor' : 'staff');
         foreach ($doors as $door => $roles) {
             $status = recpage16_try($staff, $isDoctor ? Surface::Console : Surface::Admin, $door, '/'.strtr(explode(' ', $door)[1], $ids))->getStatusCode();
-            expect([$role, $door, $status === 403])->toBe([$role, $door, ! in_array($role, $roles, true)]);
+            expect([$role, $door, $status === 403, $status >= 500])->toBe([$role, $door, ! in_array($role, $roles, true), false]);
         }
     }
     expect($scene->consultRow()->recording_mode)->not->toBeNull()->and(DB::table('recording_access_logs')->count())->toBe(0);
@@ -188,7 +188,7 @@ it('writes down who of the office read the words of a patient, and shows nobody 
 
     // Whoever answered yes does not see the button of the second person.
     $request->update(['status' => 'approved', 'approved_by' => $lead->id]);
-    DB::table('user_roles')->insert(['id' => (string) Str::uuid7(), 'user_id' => $lead->id, 'role_id' => DB::table('roles')->where('code', 'OPS')->value('id'), 'granted_by' => $lead->id, 'granted_at' => now()]);
+    DB::table('user_roles')->insert(['id' => (string) Str::uuid7(), 'user_id' => $lead->id, 'role_id' => DB::table('roles')->where('code', 'OPS')->value('id'), 'granted_by' => $lead->id]);
     expect($row()['deliverUrl'])->toBeNull();
     $request->update(['approved_by' => AccessFixtures::staff(['ADM'])->id]);
     expect($row()['deliverUrl'])->not->toBeNull()->and($reads())->toBe(3);
@@ -200,7 +200,7 @@ it('writes down who of the office read the words of a patient, and shows nobody 
 });
 
 it('asks for the PIN again before a decision and before a delivery', function (string $what): void {
-    MessageFixtures::boot();
+    CallScene::world();
     $staff = AccessFixtures::staff([$what === 'decide' ? 'ML' : 'OPS']);
     $request = RecordingRequest::factory()->create();
     OfficeFixtures::signIn($staff, Surface::Admin);
@@ -209,7 +209,7 @@ it('asks for the PIN again before a decision and before a delivery', function (s
 })->with(['decide', 'deliver']);
 
 it('keeps the review of one medical lead from another', function (): void {
-    MessageFixtures::boot();
+    CallScene::world();
     $review = QualityReview::factory()->create(['reviewer_id' => AccessFixtures::staff(['ML'])->id]);
     recpage16_try(AccessFixtures::staff(['ML'], 'Dr. Other'), Surface::Admin, 'GET x', "/admin/quality-reviews/{$review->id}")->assertNotFound();
 });

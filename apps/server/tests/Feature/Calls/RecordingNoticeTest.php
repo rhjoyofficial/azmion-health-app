@@ -31,11 +31,12 @@ beforeEach(function (): void {
     $this->person = Person::query()->findOrFail($this->consult->person_id);
     $this->told = fn (User $user): int => DB::table('notifications')->where('user_id', $user->id)->where('template_key', 'recording.ready')->count();
     $this->over = function (int $pieces = PHP_INT_MAX): void {
-        $this->scene->talking(60);
+        // Long enough for a consult: a shorter one waits for the two to come back, and nothing is settled.
+        $this->scene->talking(330);
         app()->forgetScopedInstances();
         app(EndCall::class)->byDoctor($this->scene->consultId, $this->scene->doctorLogin);
         $this->scene->look();
-        RecordingTrack::query()->orderBy('id')->limit($pieces)->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
+        RecordingTrack::query()->orderBy('id')->limit($pieces)->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one, $one->kind === 'audio' ? ClearTracks::sound(900_000) : null));
         $this->scene->clock->advance('1 minute');
         app()->forgetScopedInstances();
         BringBackupInJob::dispatchSync();

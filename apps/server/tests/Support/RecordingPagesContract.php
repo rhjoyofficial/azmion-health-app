@@ -28,7 +28,10 @@ final class RecordingPagesContract
         $type = self::PAGES[$page['component']];
         $props = array_intersect_key($page['props'], self::reader()->membersOf($type));
 
-        return [$page['component'], self::reader()->mismatches($type, $props), $props];
+        // The reader knows no choice between two objects and no Record: what every list of ours is wrapped in has tests of its own.
+        $wrong = array_filter(self::reader()->mismatches($type, $props), static fn (string $one): bool => preg_match('/\.(meta: not PageMeta \| CursorMeta|links: not Record<string, string \| null>)$/D', $one) !== 1);
+
+        return [$page['component'], array_values($wrong), $props];
     }
 
     private static function reader(): PagesContract

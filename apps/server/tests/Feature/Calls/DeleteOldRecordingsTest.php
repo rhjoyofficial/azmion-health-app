@@ -68,7 +68,7 @@ it('keeps everything while somebody still needs it', function (Closure $need, Cl
     $end($row);
     expect(old16_after($scene, 0)[0])->toBe('deleted');
 })->with([
-    'a legal hold on the person' => [fn (CallScene $scene) => LegalHold::factory()->create(['person_id' => $scene->person->id, 'consult_id' => null]), fn (LegalHold $hold) => $hold->update(['released_at' => now(), 'released_by' => $hold->placed_by])],
+    'a legal hold on the person' => [fn (CallScene $scene) => LegalHold::factory()->create(['person_id' => $scene->person->id, 'consult_id' => null]), fn (LegalHold $hold) => $hold->update(['released_at' => now(), 'released_by' => $hold->placed_by, 'release_reason' => 'The court has closed the case'])],
     'a complaint that is not closed' => [
         fn (CallScene $scene) => Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct']),
         // Our answer alone is not the end: it may be opened again.
