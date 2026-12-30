@@ -6,6 +6,7 @@ namespace App\Core\Files\Models;
 
 use App\Core\Audit\AuditField;
 use App\Core\Audit\DeclaresAuditFields;
+use App\Core\Database\Casts\Bytea;
 use App\Core\Files\Bucket;
 use App\Core\Files\Encryption;
 use Carbon\CarbonImmutable;
@@ -76,14 +77,9 @@ final class StoredFile extends Model implements DeclaresAuditFields
     {
         return Attribute::make(
             get: function (mixed $raw): ?string {
-                if (is_resource($raw)) {
-                    $raw = stream_get_contents($raw);
-                }
-                if (! is_string($raw)) {
-                    return null;
-                }
+                $bytes = Bytea::bytes($raw);
 
-                return str_starts_with($raw, '\x') ? substr($raw, 2) : bin2hex($raw);
+                return $bytes === null ? null : bin2hex($bytes);
             },
             set: fn (string $hex): string => preg_match('/^[0-9a-f]{64}$/', $hex) === 1
                 ? '\x'.$hex
