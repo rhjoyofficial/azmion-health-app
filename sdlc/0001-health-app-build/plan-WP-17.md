@@ -189,7 +189,7 @@ The signing trigger is the net under the program: a morphine line cannot be sign
 | Q3 | a code from a QR | `prescriptions_qr_token_unique` (there) |
 | Q4 | search by brand or content while typing | the trigram indexes (there) |
 | Q5 | what this doctor signed | NEW `prescription_versions_signed_index` |
-| Q6 | signed, but no PDF yet | NEW `prescription_versions_no_pdf_index`, only those rows |
+| Q6 | signed, but no PDF yet | NEW `prescription_versions_no_pdf_index` (updated_at, id), only those rows: the longest untried first |
 | Q7 | other running medicines of this person | Q2, then the lines by `prescription_items_version_sort_index` |
 | Q8 | ended, not closed, older than 30 minutes | NEW `consults_unclosed_index`, only those rows |
 | Q9 | a change that nobody has opened; a serious note that nobody has read | NEW `prescription_change_watch_open_index` and `prescription_private_conflicts_unread_index`, only those rows |

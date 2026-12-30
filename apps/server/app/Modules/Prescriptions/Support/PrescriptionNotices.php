@@ -27,7 +27,7 @@ use Carbon\CarbonImmutable;
  */
 final readonly class PrescriptionNotices
 {
-    /** What a notice is about: the version, asked again when its SMS leaves (PaperStillSays). */
+    /** What a notice is about: the version, asked again when its SMS leaves (PaperStillSays). The notices write the word out: a test reads it there. */
     public const string ABOUT = 'prescription_version';
 
     public function __construct(private Notifier $notifier, private PersonSide $side, private PrivacyFilter $privacy, private PrivateNotes $notes) {}
@@ -70,7 +70,7 @@ final readonly class PrescriptionNotices
         }
         BesideTheChange::write(fn (): ?Notification => $this->notifier->notify(
             $doctor, 'prescription.shown_to_doctor', ['date' => DateFormat::date(DhakaTime::toDhaka($version->signed_at))], new NotificationLink('consult_prescription', $prescription->consult_id),
-            once: implode(':', ['prescription.shown_to_doctor', $itemId, $doctor->id]), about: new MessageAbout(self::ABOUT, $version->id),
+            once: implode(':', ['prescription.shown_to_doctor', $itemId, $doctor->id]), about: new MessageAbout('prescription_version', $version->id),
         ));
     }
 
@@ -90,7 +90,7 @@ final readonly class PrescriptionNotices
         foreach ($users as $user) {
             BesideTheChange::write(fn (): ?Notification => $this->notifier->notify(
                 $user, $key, $values, new NotificationLink('prescription', $prescription->id), $prescription->person_id,
-                once: implode(':', [$key, $version->id, $user->id]), about: new MessageAbout(self::ABOUT, $version->id),
+                once: implode(':', [$key, $version->id, $user->id]), about: new MessageAbout('prescription_version', $version->id),
             ));
         }
     }

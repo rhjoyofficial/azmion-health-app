@@ -73,6 +73,9 @@ return new class extends Migration
 
         -- Q: what was signed in the last months and still counts (the round for "until the next visit"), and what has no record yet.
         CREATE INDEX prescription_versions_signed_at_index ON prescription_versions (signed_at) WHERE signed_at IS NOT NULL;
+        -- Q6: the round for the papers takes the one whose last try is the longest ago first, so the index stands in that order.
+        DROP INDEX prescription_versions_no_pdf_index;
+        CREATE INDEX prescription_versions_no_pdf_index ON prescription_versions (updated_at, id) WHERE signed_at IS NOT NULL AND pdf_file_id IS NULL;
 
         ALTER TABLE prescription_warnings ADD CONSTRAINT prescription_warnings_id_version_unique UNIQUE (id, version_id);
         CREATE TABLE prescription_private_warnings (
@@ -269,7 +272,8 @@ return new class extends Migration
             ADD CONSTRAINT message_logs_circle_person_check CHECK (
                 circle NOT IN ('side','side_payments','critical') OR person_id IS NOT NULL OR status NOT IN ('queued','waiting'));
 
-        DROP INDEX prescription_versions_signed_at_index, doctor_chats_one_report_per_consult;
+        DROP INDEX prescription_versions_signed_at_index, doctor_chats_one_report_per_consult, prescription_versions_no_pdf_index;
+        CREATE INDEX prescription_versions_no_pdf_index ON prescription_versions (signed_at) WHERE signed_at IS NOT NULL AND pdf_file_id IS NULL;
         DROP TABLE prescription_private_warnings;
         ALTER TABLE prescription_warnings DROP CONSTRAINT prescription_warnings_id_version_unique;
         DROP TABLE prescription_starts;
