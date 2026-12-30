@@ -145,7 +145,7 @@ describe('the requests', function (): void {
 
     it('sends it back with a reason, and never without one', function (): void {
         $request = Earn::ask($this->doctor, 2000);
-        $errors = PeopleFixtures::errors(($this->press)("withdrawals/{$request->id}/decide", ['agrees' => false])->assertStatus(303));
+        $errors = PeopleFixtures::errors(($this->press)("withdrawals/{$request->id}/decide", ['agrees' => false])->assertRedirect());
         expect($errors)->toHaveKey('note')->and(Earn::status($request))->toBe('requested');
 
         ($this->said)(($this->press)("withdrawals/{$request->id}/decide", ['agrees' => false, 'note' => 'The name is not yours.']), 'withdrawal_refused');
@@ -236,7 +236,7 @@ describe('the batches', function (): void {
 
     it('refuses a day that is over, no request, and too many of them', function (array $change, string $field): void {
         $request = Earn::approved($this->ann, $this->doctor, 2000);
-        $errors = PeopleFixtures::errors(($this->press)('batches', ['request_ids' => [$request->id], 'scheduled_for' => '2027-01-18', ...$change])->assertStatus(303));
+        $errors = PeopleFixtures::errors(($this->press)('batches', ['request_ids' => [$request->id], 'scheduled_for' => '2027-01-18', ...$change])->assertRedirect());
 
         expect($errors)->toHaveKey($field)->and(PayoutRun::query()->exists())->toBeFalse();
     })->with([

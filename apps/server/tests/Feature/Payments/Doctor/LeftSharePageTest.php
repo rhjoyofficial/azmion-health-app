@@ -22,7 +22,7 @@ const LEFT13_NOTE = 'We spoke to both of them on the phone.';
 
 beforeEach(function (): void {
     $this->clock = Pay::boot();
-    [$this->user, $this->person] = BookingFixtures::patient();
+    [$this->user, $this->person] = BookingFixtures::signedUp();
     $this->doctor = CalendarFixtures::doctor();
     $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
     $this->payment = Pay::paid($this->user, $booking->id);
