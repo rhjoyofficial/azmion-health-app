@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * `perks.perks` (plan-WP-14): the tokens and the discount codes of a login. Day, number and sum, never what the consult was or whose rule
- * gave it. The rows are a part of the money records and stay for their years; no free word stands in them.
+ * gave it. The rows stay for their years, a used code as long as the money it belongs to; no free word stands in them.
  */
 final class PerksSection implements PersonDataSection
 {
@@ -21,9 +21,9 @@ final class PerksSection implements PersonDataSection
 
     /** Table => why its rows stay. */
     private const array KEPT = [
-        'token_lots' => 'part of the money records, retention.finance.years',
-        'coupon_redemptions' => 'part of the money records, retention.perks.years',
-        'perk_credits' => 'part of the money records, retention.perks.years',
+        'token_lots' => 'part of the money records, retention.finance.years, plan-WP-13 decision 48',
+        'coupon_redemptions' => 'part of the money records, retention.finance.years, plan-WP-13 decision 48',
+        'perk_credits' => 'what a paid consult earns, retention.perks.years, plan-WP-14 decision 6',
     ];
 
     public function key(): string
