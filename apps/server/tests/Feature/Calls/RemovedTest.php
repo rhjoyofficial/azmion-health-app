@@ -75,6 +75,17 @@ it('lets a removed person in with no token of before, also not with one the call
     $new?->close();
 });
 
+it('kills a token that was given and never used: its doctor lost the patient before they came in', function (): void {
+    $this->server->createRoom($this->room);
+    $unused = ($this->token)();
+    sleep(1);
+    // Nobody of this name is in the room, and all the same the token must open nothing any more.
+    expect($this->server->look($this->room)?->people)->toBe([]);
+    $this->server->remove($this->room, $this->place);
+
+    expect(SignalLine::open($this->url, $unused))->toBeNull();
+});
+
 it('says when it was started, and does not count somebody who has only knocked', function (): void {
     $this->server->createRoom($this->room);
     $line = SignalLine::open($this->url, ($this->token)());

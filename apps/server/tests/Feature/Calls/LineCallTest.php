@@ -9,17 +9,32 @@ use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\Presence;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\PatientLine;
+use App\Modules\Calls\Actions\Chat\WriteMessage;
+use App\Modules\Calls\Actions\GiveConsultDoctor;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
 use App\Modules\Calls\Actions\Room\AskToken;
+use App\Modules\Calls\Actions\Room\CallAgain;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Actions\Room\StartCall;
+use App\Modules\Calls\Actions\Room\TellTried;
+use App\Modules\Calls\Actions\Room\TickPoint;
 use App\Modules\Calls\Enums\CallRole;
+use App\Modules\Calls\Enums\TriedReason;
 use App\Modules\Calls\Http\Support\CallState;
+use App\Modules\Calls\Models\CallMessage;
+use App\Modules\Calls\Models\CallParticipant;
+use App\Modules\Calls\Models\CallRing;
+use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Models\ConsultChecklistItem;
 use App\Modules\Calls\Support\CallProblem;
 use App\Modules\Calls\Support\ConsultRows;
+use App\Modules\Calls\Support\RingPatient;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -261,4 +276,121 @@ it('takes the first doctor out when the patient goes to the next one, and the ne
     app(StartCall::class)->handle($login, $scene->consultId);
     $scene->run(15);
     expect($scene->session()->gate_opened_at)->not->toBeNull()->and($scene->bookingRow()->status)->toBe('in_call');
+});
+
+/** What this doctor could have left behind: start, end, places, points, bells, lines, answers of the open try. @return list<mixed> */
+function call16_line_traces(CallScene $scene): array
+{
+    $session = $scene->session();
+
+    return [
+        $session->started_at?->toIso8601String(), $session->ended_at?->toIso8601String(), CallSession::query()->where('consult_id', $scene->consultId)->count(),
+        CallParticipant::query()->where('role', 'doctor')->whereNull('removed_at')->count(), CallParticipant::query()->whereNotNull('tried_at')->count(),
+        ConsultChecklistItem::query()->count(), CallRing::query()->count(), CallMessage::query()->count(), $scene->consultRow()->service_outcome,
+    ];
+}
+
+/** Does $change once, in the moment in which the next transaction of the call begins: the quick question was asked, the lock is not taken yet. */
+function call16_line_between(Closure $change): void
+{
+    $isDone = false;
+    Event::listen(TransactionBeginning::class, function () use (&$isDone, $change): void {
+        if (! $isDone) {
+            $isDone = true;
+            $change();
+        }
+    });
+}
+
+it('asks again behind the lock: a doctor whose patient was taken back in that second does nothing any more', function (Closure $press): void {
+    $scene = CallScene::fromTheLine();
+    $scene->enter($scene->patient);
+    $scene->run(15);
+    $traces = null;
+    app()->forgetScopedInstances();
+    call16_line_between(function () use ($scene, &$traces): void {
+        app(PatientLine::class)->backInLine($scene->bookingId, 'supervisor', 30);
+        $traces = call16_line_traces($scene);
+    });
+
+    expect(fn () => $press($scene))->toThrow(NotFoundHttpException::class)
+        ->and($traces)->not->toBeNull()->and(call16_line_traces($scene))->toBe($traces)
+        ->and(call16_line_state($scene))->toBe(['in_queue', 'waiting', null, 'waiting', 'away']);
+})->with([
+    '"Start"' => [fn (CallScene $scene) => app(StartCall::class)->handle($scene->doctorLogin, $scene->consultId)],
+    'a place' => [fn (CallScene $scene) => app(AskToken::class)->handle($scene->doctorLogin, $scene->consultId)],
+    '"End"' => [fn (CallScene $scene) => app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin)],
+    'a point' => [fn (CallScene $scene) => app(TickPoint::class)->handle($scene->doctorLogin, $scene->consultId, 'said_name_degree', 'done')],
+    'the bell' => [fn (CallScene $scene) => app(RingPatient::class)->ifMissing($scene->consultId, $scene->doctorLogin)],
+    '"I could not get in"' => [fn (CallScene $scene) => app(TellTried::class)->handle($scene->doctorLogin, $scene->consultId, TriedReason::NoMicrophone)],
+    'a message' => [fn (CallScene $scene) => app(WriteMessage::class)->handle($scene->doctorLogin, $scene->consultId, 'I am coming.')],
+]);
+
+it('asks again behind the lock while a call is held: a doctor suspended in that second neither answers nor calls again', function (Closure $press): void {
+    $scene = CallScene::fromTheLine()->talking(60);
+    app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
+    app()->forgetScopedInstances();
+    call16_line_between(function () use ($scene): void {
+        DB::table('doctors')->where('id', $scene->doctor->id)->update(['status' => 'suspended', 'is_bookable' => false]);
+    });
+
+    expect(fn () => $press($scene))->toThrow(NotFoundHttpException::class)
+        ->and($scene->state())->toBe(['interrupted', null, 'in_call', null])
+        ->and(CallSession::query()->where('consult_id', $scene->consultId)->count())->toBe(1);
+})->with([
+    '"was it enough"' => [fn (CallScene $scene) => app(AnswerEnough::class)->byDoctor($scene->doctorLogin, $scene->consultId, true, null)],
+    '"call again"' => [fn (CallScene $scene) => app(CallAgain::class)->handle($scene->doctorLogin, $scene->consultId)],
+]);
+
+it('takes the first doctor out also when the next one takes over directly', function (): void {
+    $scene = CallScene::fromTheLine();
+    $scene->enter($scene->doctorLogin);
+    $scene->enter($scene->patient);
+    $scene->run(15);
+    $next = RosterFixtures::doctor(['DUT'], 'Karim Uddin');
+    $give = fn (string $doctorId) => DB::transaction(function () use ($scene, $doctorId): void {
+        // The booking first, and with it the consult already names the new doctor (its foreign key follows the booking).
+        DB::table('bookings')->where('id', $scene->bookingId)->update(['doctor_id' => $doctorId]);
+        app(GiveConsultDoctor::class)->handle($scene->bookingId, $doctorId, $scene->shift->id, 'first');
+    });
+    CallSession::query()->whereKey($scene->session()->id)->update(['started_at' => $scene->clock->now()]);
+
+    // The same doctor once more changes nothing.
+    $give($scene->doctor->id);
+    expect($scene->session()->started_at)->not->toBeNull()->and($scene->place($scene->doctorLogin))->connected->toBeTrue()->removed_at->toBeNull();
+
+    $give($next->id);
+    expect($scene->session()->started_at)->toBeNull()
+        ->and($scene->place($scene->doctorLogin))->connected->toBeFalse()->removed_reason->toBe('other_doctor')
+        ->and($scene->place($scene->patient)->connected)->toBeTrue();
+});
+
+it('changes no doctor while the gate is open, nor while the call is held', function (bool $isHeld): void {
+    $scene = CallScene::fromTheLine()->talking(60);
+    if ($isHeld) {
+        app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
+    }
+    $next = RosterFixtures::doctor(['DUT'], 'Karim Uddin');
+
+    expect(app(PatientLine::class)->backInLine($scene->bookingId, 'supervisor', 30))->toBeFalse()
+        ->and(fn () => DB::transaction(fn () => app(GiveConsultDoctor::class)->handle($scene->bookingId, null, null, 'first')))->toThrow(LogicException::class)
+        ->and(fn () => DB::transaction(fn () => app(GiveConsultDoctor::class)->handle($scene->bookingId, $next->id, $scene->shift->id, 'first')))->toThrow(LogicException::class)
+        // Nor past our code: the table itself refuses it.
+        ->and(fn () => DB::transaction(fn () => DB::table('bookings')->where('id', $scene->bookingId)->update(['doctor_id' => $next->id])))->toThrow(QueryException::class)
+        ->and($scene->consultRow()->doctor_id)->toBe($scene->doctor->id)->and($scene->session()->started_at)->not->toBeNull();
+})->with(['the gate is open' => false, 'the call is held' => true]);
+
+it('makes a token worthless that the first doctor got and has not used yet, at every look', function (): void {
+    $scene = CallScene::fromTheLine();
+    $scene->enter($scene->patient);
+    app()->forgetScopedInstances();
+    app(AskToken::class)->handle($scene->doctorLogin, $scene->consultId);
+    $place = $scene->place($scene->doctorLogin)->livekit_identity;
+    app(PatientLine::class)->backInLine($scene->bookingId, 'supervisor', 30);
+    // Without waiting for the next look.
+    expect($scene->server->askedFor('remove'))->toBe([$place]);
+
+    // Their token could have been signed a moment later than that: so each look says it again.
+    $scene->run(15);
+    expect($scene->server->askedFor('remove'))->toBe([$place, $place]);
 });
