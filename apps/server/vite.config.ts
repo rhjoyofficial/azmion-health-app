@@ -101,19 +101,14 @@ const chunkGroups = [
         test: ours('kit/forms/(?:money-input|date-input)'),
         priority: 20,
     },
-    // The website: its frame and the parts its pages are made of.
+    // The website: its frame and the parts its pages are made of. Not what our people write in blocks (content-blocks.tsx): five pages
+    // show that, and it comes with them.
     {
         name: 'site',
         test: ours(
-            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|emergency-strip|doctor-strip|list-focus|language-label)',
+            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip|list-focus|language-label)',
         ),
         priority: 10,
-    },
-    // What our people write in blocks, and the questions with their answers: not for the pages of the doctors and the videos.
-    {
-        name: 'content',
-        test: ours('kit/content/content-blocks|site/question-list'),
-        priority: 5,
     },
 ];
 
