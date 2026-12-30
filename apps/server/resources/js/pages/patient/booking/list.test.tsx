@@ -53,6 +53,37 @@ it('says the state in words, and until when to pay', () => {
     ).toHaveAttribute('href', '/app/people/p1/bookings/b2');
 });
 
+it('sends nobody to pay again while money for it is looked at', () => {
+    const [first, second] = list.bookings.data;
+    renderKit(
+        <BookingList
+            {...list}
+            bookings={{
+                ...list.bookings,
+                data: [
+                    first!,
+                    {
+                        ...second!,
+                        own: {
+                            payBy: null,
+                            checkedUntil: '2027-01-16T06:00:00Z',
+                        },
+                    },
+                ],
+            }}
+        />,
+    );
+    const row = within(
+        screen.getByRole('list', { name: 'My consults' }),
+    ).getAllByRole('listitem')[1]!;
+
+    expect(row).toHaveTextContent(/by 16\/01\/2027 12:00/);
+    expect(row).not.toHaveTextContent(/Pay before/);
+    expect(within(row).getByRole('link')).toHaveAccessibleName(
+        'See this consult',
+    );
+});
+
 it('does not call a consult confirmed whose time is over', () => {
     renderKit(<BookingList {...list} tab="past" />);
 

@@ -266,6 +266,7 @@ describe('when the server knows', () => {
         ['paid', 'arrived'],
         ['failed', 'did not work'],
         ['held', 'Your time is not kept.'],
+        ['wrong_sum', 'it goes back to you by itself'],
         ['unused', 'All of this money goes back to you.'],
         ['over', 'has ended'],
     ] as const)('%s has words of its own', async (ends, says) => {
@@ -280,6 +281,29 @@ describe('when the server knows', () => {
         vi.useRealTimers();
         await expectNoAxeViolations();
     });
+
+    it.each(['en', 'bn'] as const)(
+        'another sum: pay again, and nothing that speaks against it (%s)',
+        (locale) => {
+            renderKit(
+                <Wait
+                    {...waitPage}
+                    state={{ status: 'on_hold', ends: 'wrong_sum' }}
+                    payAgainUrl={PAY_AT}
+                />,
+                { locale },
+            );
+
+            expect(
+                screen.getByRole('link', {
+                    name: w(locale, 'payments.wait.again'),
+                }),
+            ).toHaveAttribute('href', PAY_AT);
+            expect(answerLine()).not.toHaveTextContent(
+                /24|২৪|not pay again|দেবেন না/,
+            );
+        },
+    );
 
     it('a payment that failed may still turn out to be paid', async () => {
         renderKit(

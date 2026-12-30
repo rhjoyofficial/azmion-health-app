@@ -13,6 +13,7 @@ import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { BeingChecked } from '@/kit/booking/being-checked';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import { LeaveGuard } from '@/kit/booking/leave-guard';
@@ -218,6 +219,9 @@ export default function BookingShow(props: BookingShowPage) {
                         )}
                         <LimitLine sending={busy} />
                     </div>
+                    {own?.checkedUntil ? (
+                        <BeingChecked until={own.checkedUntil} />
+                    ) : null}
                     {props.doctorCannotCome ? (
                         <DoctorOut
                             own={own}
@@ -368,6 +372,9 @@ function DoctorOut({
     const { t } = useI18n();
     const canMove = (own?.move?.url ?? null) !== null;
     const canCancel = (own?.cancel ?? null) !== null;
+    const feeWords = isPaidByViewer(own?.cancel?.paidBy ?? null)
+        ? t('booking_mine.doctor_out.money')
+        : t('booking_mine.doctor_out.money_other');
 
     return (
         <Alert tone="warning" title={t('booking_mine.doctor_out.title')}>
@@ -375,9 +382,7 @@ function DoctorOut({
                 <div className="flex flex-col gap-3">
                     <p>
                         {t('booking_mine.doctor_out.choose')}
-                        {feeTaka > 0
-                            ? ` ${t('booking_mine.doctor_out.money')}`
-                            : null}
+                        {feeTaka > 0 ? ` ${feeWords}` : null}
                     </p>
                     <div className="flex flex-wrap gap-3">
                         {canMove ? (
@@ -537,6 +542,20 @@ function MoveCard({
     );
 }
 
+/** An unpaid one has no payer: nothing on the page speaks of somebody else's money then. */
+function isPaidByViewer(paidBy: ActedBy | null): boolean {
+    return paidBy === null || paidBy.who === 'viewer';
+}
+
+/** The money goes back to the login that paid, whoever cancels (plan-WP-13, T12). '' for the viewer, else how that one is called. */
+function payerWord(paidBy: ActedBy | null): '' | '_name' | '_payer' {
+    if (isPaidByViewer(paidBy)) {
+        return '';
+    }
+
+    return (paidBy?.name ?? null) === null ? '_payer' : '_name';
+}
+
 /**
  * What comes back, said before the button. An unpaid booking owes nothing, and whether it is still unpaid only the server knows: it
  * compares the share that was shown.
@@ -566,10 +585,17 @@ function CancelWords({
         return t('booking_mine.cancel.none') + due;
     }
 
+    const name = offer.paidBy?.name ?? '';
+    const whose = payerWord(offer.paidBy);
+
     return (
         (offer.shareTaka >= feeTaka
-            ? t('booking_mine.cancel.all', { taka: money(offer.shareTaka) })
-            : t('booking_mine.cancel.part', {
+            ? t(`booking_mine.cancel.all${whose}`, {
+                  name,
+                  taka: money(offer.shareTaka),
+              })
+            : t(`booking_mine.cancel.part${whose}`, {
+                  name,
                   taka: money(offer.shareTaka),
                   fee: money(feeTaka),
               })) + due
@@ -593,6 +619,17 @@ function CancelDialog({
 }) {
     const { t } = useI18n();
     const [refundTo, setRefundTo] = useState<RefundTo>('original_method');
+    const whose = payerWord(offer.paidBy);
+    const ways: Record<RefundTo, string> = {
+        original_method: t(
+            whose === ''
+                ? 'booking_mine.cancel.to.original_method'
+                : 'booking_mine.cancel.to.original_method_other',
+        ),
+        wallet: t(`booking_mine.cancel.to.wallet${whose}`, {
+            name: offer.paidBy?.name ?? '',
+        }),
+    };
 
     return (
         <ConfirmDialog
@@ -617,7 +654,7 @@ function CancelDialog({
                     options={(['original_method', 'wallet'] as const).map(
                         (way) => ({
                             value: way,
-                            label: t(`booking_mine.cancel.to.${way}`),
+                            label: ways[way],
                         }),
                     )}
                     value={refundTo}

@@ -132,9 +132,15 @@ export type PayPage = {
     barName: string | null;
     /** Until when the time is kept. */
     payBy: string;
+    /** Money for it is looked at, until then at the latest. Meanwhile the page asks for none, and the server refuses it. */
+    checkedUntil: string | null;
+    /** Money that came for it before cannot buy it and goes back by itself: the page says that this is a new payment. */
+    firstGoesBack: boolean;
     /** To the millisecond: the page counts the seconds from here, whatever the clock of the phone says. */
     serverNow: string;
     walletTaka: number;
+    /** The own payment that runs takes a part from the wallet: "use my wallet" stands as it was chosen. */
+    usesWallet: boolean;
     /** What "use my wallet" switches between. Null: nothing in the wallet, so no switch. */
     withWallet: Quote | null;
     withoutWallet: Quote;
@@ -167,8 +173,18 @@ export type WaitPage = {
 /** The JSON of `stateUrl`, and of GET /api/v1/payments/{payment} inside `data`. */
 export type PaymentStateAnswer = {
     status: PaymentStatus;
-    /** The words of the page. `asking`: the bank has not answered. `unused`: paid, but the time was gone; the money comes back. */
-    ends: 'asking' | 'paid' | 'failed' | 'held' | 'unused' | 'over';
+    /**
+     * The words of the page. `asking`: the bank has not answered. `wrong_sum`: another sum or currency than ours; it goes back, and paying
+     * again is right. `unused`: paid, but the time was gone; the money comes back.
+     */
+    ends:
+        | 'asking'
+        | 'paid'
+        | 'failed'
+        | 'held'
+        | 'wrong_sum'
+        | 'unused'
+        | 'over';
 };
 
 /** What became of the money of one basket; the word is `payments.basket.<value>`. `unused`: it came, bought nothing and goes back. */

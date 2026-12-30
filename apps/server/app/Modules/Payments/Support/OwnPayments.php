@@ -9,6 +9,7 @@ use App\Core\Http\Paginated;
 use App\Core\Ledger\OwnerEntries;
 use App\Models\User;
 use App\Modules\Payments\Enums\CheckoutStatus;
+use App\Modules\Payments\Enums\HoldReason;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
@@ -103,8 +104,9 @@ final class OwnPayments
                 CheckoutStatus::Refunded => 'refunded',
                 default => 'paid',
             },
-            $came->contains('status', PaymentStatus::OnHold->value) => 'held',
-            $came->contains(static fn (Payment $one): bool => $one->unused_reason !== null) => 'unused',
+            $came->contains(static fn (Payment $one): bool => $one->status === PaymentStatus::OnHold->value && $one->hold_reason === HoldReason::Risk->value) => 'held',
+            // Another sum or currency than ours, too: it buys nothing and goes back.
+            $came->contains(static fn (Payment $one): bool => $one->unused_reason !== null || $one->status === PaymentStatus::OnHold->value) => 'unused',
             $basket->status === CheckoutStatus::AwaitingPayment->value => 'under_way',
             default => 'not_paid',
         };
