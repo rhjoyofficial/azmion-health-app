@@ -72,6 +72,7 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 
 - `Contracts/Discounts`: what comes off a price, put aside, taken and given back. The Perks module binds it; without it nothing comes off (`Support/NoDiscounts`). `Support/BasketDiscounts` is the one place that calls it, inside the transaction of the basket.
 - We bear every discount ourselves: the share of a doctor is always counted on the list price (`checkouts.subtotal_taka`). Accounts: 5100 step and tier, 5105 code, 5130 tokens. A due is never paid with a discount.
-- `Contracts/PerkTerms`: what the office wants to switch on, for the page where a second person agrees.
+- `Contracts/PerkTerms`: what the office wants to switch on, for the page where a second person agrees. It gets the request as `Contracts/AskedTerms`, never the row itself.
+- `Contracts/BasketSums`: the sums and the payer of a basket, for a module that may not read our tables.
 - `Contracts/ConsultFinal`: told by the Calls module when a consult has its outcome.
 - `Support/DoctorSignal`: many consults with a discount at one doctor, for the person who approves a withdrawal. It decides nothing.
