@@ -253,3 +253,17 @@ describe('another doctor takes the patient of "a doctor now"', () => {
         expect(reload.mock.lastCall?.[0]).toMatchObject({ only: ['doctor'] });
     });
 });
+
+it('closes the page for somebody whose right to the call was taken back', async () => {
+    show();
+    await waitFor(() =>
+        expect(asked(patientPage.urls.messages)).toHaveLength(1),
+    );
+    requestJson.mockResolvedValue({ ok: false, status: 404, errors: {} });
+    act(() => live.say('state'));
+
+    expect(
+        await screen.findByText(w('en', 'call.shut.title')),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('log')).not.toBeInTheDocument();
+});

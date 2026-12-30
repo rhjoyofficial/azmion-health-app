@@ -155,6 +155,8 @@ const SPEC_COLUMN_DEPARTURES = [
     ],
     'call_invites' => ['wrong_tries' => 'WP-16 7', 'terms_version' => 'WP-16 7', 'phone_hash' => 'WP-16 6', 'phone_last3' => 'WP-16 6'],
     'consent_records' => ['heard_by_doctor_id' => 'WP-16 8'],
+    // The chat says since when another doctor has the patient (decision of 30 Dec 2026).
+    'consults' => ['doctor_changed_at' => 'WP-16 19'],
 ];
 
 /**

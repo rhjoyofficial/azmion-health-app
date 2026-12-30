@@ -265,7 +265,7 @@ it('goes back and forth with rows in every table', function (): void {
     wp16_migration()->down();
 
     expect(Schema::hasTable('call_rings'))->toBeFalse()->and(Schema::hasTable('call_look_state'))->toBeFalse()
-        ->and(Schema::hasColumn('call_sessions', 'decide_until'))->toBeFalse()->and(Schema::hasColumn('consent_records', 'heard_by_doctor_id'))->toBeFalse()
+        ->and(Schema::hasColumn('call_sessions', 'decide_until'))->toBeFalse()->and(Schema::hasColumn('consent_records', 'heard_by_doctor_id'))->toBeFalse()->and(Schema::hasColumn('consults', 'doctor_changed_at'))->toBeFalse()
         ->and(DB::table('call_sessions')->where('id', $call->id)->value('end_reason'))->toBe('normal')
         ->and(DB::table('call_participants')->where('id', $place->id)->exists())->toBeTrue();
     schemaRefuses(fn () => DB::table('call_sessions')->where('id', $call->id)->update(['end_reason' => 'before_gate']), 'call_sessions_end_reason_check');
