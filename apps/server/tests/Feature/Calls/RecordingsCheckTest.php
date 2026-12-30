@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\Intake;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Models\RecordingTrack;
+use App\Modules\Calls\Support\PieceName;
 use App\Modules\Calls\Support\RecordingsCheck;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\Support\CallScene;
 use Tests\Support\ClearTracks;
 use Tests\Support\ContentFixtures;
@@ -17,6 +21,7 @@ uses(RefreshDatabase::class);
 /* The health page about recordings (plan-WP-16 decisions 25, 27 and 39). */
 
 beforeEach(function (): void {
+    ClearTracks::alone();
     $this->scene = CallScene::booked();
     $this->recorder = FakeRecorder::bind($this->scene->server);
     $this->problem = function (): ?string {
@@ -50,6 +55,19 @@ it('is red when the recorder takes work and does not begin', function (): void {
     expect(($this->problem)())->toBeNull();
     $this->scene->run(150);
     expect(($this->problem)())->toContain('does not begin');
+});
+
+it('is red while a clear file lies there longer than it should, whoever it belongs to', function (): void {
+    expect(($this->problem)())->toBeNull();
+    ClearTracks::put($key = PieceName::of((string) Str::uuid7()).'.ogg', 'whose is it');
+    // The store writes its own time beside the file, the real one.
+    $this->scene->clock->set(CarbonImmutable::createFromTimestampUTC(time())->addMinutes(5));
+    FakeRecorder::free(500);
+    expect(($this->problem)())->toBeNull();
+    $this->scene->clock->advance('16 minutes');
+    expect(($this->problem)())->toContain('lies in clear');
+    app(Intake::class)->delete($key);
+    expect(($this->problem)())->toBeNull();
 });
 
 it('is red as long as a piece has not come, and green when it is sealed', function (): void {

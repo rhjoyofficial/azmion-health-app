@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\BucketDisks;
 use App\Core\Files\FileStore;
 use App\Core\Files\Intake;
 use App\Core\Files\Models\StoredFile;
@@ -17,11 +18,14 @@ use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\LiveKit\Recorder;
 use App\Modules\Calls\Support\PieceName;
+use App\Modules\Calls\Support\RecordingsCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use League\Flysystem\FilesystemException;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\ClearTracks;
@@ -66,7 +70,10 @@ function seal16_clear(): array
     return RecordingTrack::query()->pluck('id')->flatMap(fn (string $id): array => array_keys(app(Intake::class)->keys(PieceName::folder($id))))->all();
 }
 
-beforeEach(fn () => FakeRecorder::free(500));
+beforeEach(function (): void {
+    ClearTracks::alone();
+    FakeRecorder::free(500);
+});
 afterEach(function (): void {
     foreach (seal16_clear() as $key) {
         app(Intake::class)->delete($key);
@@ -128,9 +135,13 @@ it('goes on where it broke off: sealed already, the clear one still there', func
     $piece = RecordingTrack::query()->orderBy('id')->firstOrFail();
     ClearTracks::arrive($piece);
     seal16_end($scene);
+    seal16_minute($scene);
     $file = RecordingTrack::query()->findOrFail($piece->id)->file_id;
-    DB::table('recording_tracks')->insert([...(array) DB::table('recording_tracks')->where('id', $piece->id)->first(), 'id' => $again = (string) Str::uuid7(), 'piece_no' => 90,
-        'egress_id' => 'EG_again', 'status' => 'sealing', 'clear_deleted_at' => null]);
+    expect($file)->not->toBeNull();
+    $row = (array) DB::table('recording_tracks')->where('id', $piece->id)->first();
+    $hash = is_resource($row['sha256']) ? (string) stream_get_contents($row['sha256']) : hex2bin(substr((string) $row['sha256'], 2));
+    DB::table('recording_tracks')->insert([...$row, 'id' => $again = (string) Str::uuid7(), 'piece_no' => 90,
+        'egress_id' => 'EG_again', 'status' => 'sealing', 'clear_deleted_at' => null, 'sha256' => DB::raw("decode('".bin2hex((string) $hash)."', 'hex')")]);
     ClearTracks::arrive(RecordingTrack::query()->findOrFail($again));
 
     expect(app(SealPiece::class)->handle($again))->toBeTrue()->and(RecordingTrack::query()->findOrFail($again)->only(['status', 'file_id']))->toBe(['status' => 'complete', 'file_id' => $file])
@@ -190,6 +201,7 @@ it('says how much is missing when the recorder died in the middle', function ():
     RecordingTrack::query()->whereNotIn('id', $first)->get()->each(fn (RecordingTrack $one) => ClearTracks::arrive($one));
     $scene->run(300);
     seal16_end($scene);
+    seal16_minute($scene);
     $scene->clock->advance('16 minutes');
     seal16_minute($scene);
     seal16_minute($scene);
@@ -233,7 +245,7 @@ it('keeps what a recorder wrote that came back just before the end', function ()
     app(BeginWithoutRecording::class)->handle($scene->doctorLogin, $scene->consultId);
     $recorder->away(false);
     $recorder->slow();
-    $scene->run(15);
+    $scene->run(330);
     expect(Recording::query()->sole()->status)->toBe('not_recorded')->and(RecordingTrack::query()->where('status', 'asked')->count())->toBe(4);
 
     $recorder->slow(false);
@@ -242,6 +254,63 @@ it('keeps what a recorder wrote that came back just before the end', function ()
     seal16_minute($scene);
     expect(Recording::query()->sole()->only(['status', 'not_recorded_reason']))->toBe(['status' => 'partial', 'not_recorded_reason' => null])
         ->and(RecordingTrack::query()->where('status', 'complete')->count())->toBe(4);
+});
+
+it('says that nothing lies in clear only after it has asked the store', function (): void {
+    $scene = seal16_talk(30);
+    seal16_end($scene);
+    seal16_minute($scene);
+    $scene->clock->advance('16 minutes');
+    seal16_minute($scene);
+    $scene->clock->advance('8 days');
+    expect(RecordingTrack::query()->pluck('status')->unique()->all())->toBe(['failed'])->and(RecordingTrack::query()->whereNotNull('clear_deleted_at')->count())->toBe(0);
+
+    // The store does not answer: nobody knows, so nothing is said.
+    $bucket = config('core.files.buckets.intake');
+    config(['core.files.buckets.intake' => 'dorodi-no-such-bucket']);
+    app()->forgetInstance(BucketDisks::class);
+    expect(fn () => seal16_minute($scene))->toThrow(FilesystemException::class)->and(RecordingTrack::query()->whereNotNull('clear_deleted_at')->count())->toBe(0);
+
+    config(['core.files.buckets.intake' => $bucket]);
+    app()->forgetInstance(BucketDisks::class);
+    seal16_minute($scene);
+    expect(RecordingTrack::query()->whereNull('clear_deleted_at')->count())->toBe(0);
+});
+
+it('tries a file that never seals for a week, then deletes it, and somebody hears of it', function (): void {
+    Log::spy();
+    $scene = seal16_talk(30);
+    $piece = RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail();
+    $key = ClearTracks::arrive($piece, '<html>not a sound</html>');
+    // Its job breaks off every time; how it breaks off is told above.
+    Queue::fake([SealTrackJob::class]);
+    seal16_end($scene);
+    seal16_minute($scene);
+    $scene->clock->advance('16 minutes');
+    seal16_minute($scene);
+    $scene->clock->advance('6 days');
+    seal16_minute($scene);
+    $row = fn (): RecordingTrack => RecordingTrack::query()->findOrFail($piece->id);
+    FakeRecorder::free(500);
+    expect($row()->status)->toBe('failed')->and($row()->clear_deleted_at)->toBeNull()->and(app(Intake::class)->has($key))->toBeTrue()
+        ->and(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'have not come');
+    Queue::assertPushed(SealTrackJob::class, fn (SealTrackJob $job): bool => $job->pieceId === $piece->id);
+    Log::shouldNotHaveReceived('critical');
+
+    $scene->clock->advance('1 day');
+    seal16_minute($scene);
+    app()->forgetScopedInstances();
+    expect(app(Intake::class)->has($key))->toBeFalse()->and($row()->clear_deleted_at)->not->toBeNull()->and($row()->failed_reason)->toBe('never_sealed');
+    FakeRecorder::free(500);
+    app(RecordingsCheck::class)->run();
+    Log::shouldHaveReceived('critical')->once();
+
+    // It comes once more, after the piece was closed: open again, tried, and gone with the next round.
+    ClearTracks::arrive($piece, '<html>not a sound</html>');
+    seal16_minute($scene);
+    expect($row()->clear_deleted_at)->toBeNull()->and(app(Intake::class)->has($key))->toBeTrue();
+    seal16_minute($scene);
+    expect($row()->clear_deleted_at)->not->toBeNull()->and(app(Intake::class)->has($key))->toBeFalse();
 });
 
 it('seals on a queue of its own', function (): void {

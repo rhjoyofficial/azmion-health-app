@@ -162,6 +162,7 @@ const SPEC_COLUMN_DEPARTURES = [
         'failed_reason' => 'WP-16 23',
     ],
     'recording_replays' => ['kind' => 'WP-16 31', 'tries' => 'WP-16 31', 'ready_at' => 'WP-16 31'],
+    'recording_requests' => ['reason_enc' => 'WP-16 36'],
     'quality_reviews' => ['criteria' => 'WP-16 38', 'assigned_at' => 'WP-16 38'],
     'call_participants' => [
         'connected' => 'WP-16 9', 'token_at' => 'WP-16 11', 'tried_at' => 'WP-16 11', 'tried_reason' => 'WP-16 11', 'seen_at' => 'WP-16 9',

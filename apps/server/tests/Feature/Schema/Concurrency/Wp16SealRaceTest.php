@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Files\Intake;
 use App\Core\Files\Models\StoredFile;
+use App\Modules\Calls\Actions\Recording\FollowPieces;
 use App\Modules\Calls\Actions\Recording\SealPiece;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Actions\Room\KeepTheLook;
@@ -25,6 +26,7 @@ use Tests\Support\RacePair;
  */
 
 beforeEach(function (): void {
+    ClearTracks::alone();
     $this->pair = new RacePair;
     $this->pair->committed(fn () => (new NotificationTemplateSeeder)->run());
     $this->scene = $scene = CallScene::inARace($this->pair);
@@ -45,7 +47,7 @@ beforeEach(function (): void {
             $look();
         }
         app(EndCall::class)->byDoctor($scene->consultId, $scene->doctorLogin);
-        $look();
+        app(FollowPieces::class)->handle($scene->session()->refresh());
 
         return RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail()->id;
     });

@@ -438,7 +438,7 @@ describe('recording_tracks', function (): void {
 
         schemaRefuses(fn () => RecordingTrack::factory()->create(['egress_id' => $track->egress_id]), 'recording_tracks_egress_id_unique');
         schemaRefuses(fn () => RecordingTrack::factory()->create([
-            'recording_id' => $track->recording_id, 'call_participant_id' => $track->call_participant_id, 'call_session_id' => $otherSession->id,
+            'recording_id' => $track->recording_id, 'call_participant_id' => $track->call_participant_id, 'call_session_id' => $otherSession->id, 'piece_no' => 2,
         ]), 'recording_tracks_participant_session_foreign');
     });
 

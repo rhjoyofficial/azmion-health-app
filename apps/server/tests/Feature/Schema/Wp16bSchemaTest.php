@@ -28,7 +28,14 @@ function wp16b_migration(string $name): object
 /** @param array<string, mixed> $values */
 function wp16b_piece(array $values = []): RecordingTrack
 {
-    return RecordingTrack::factory()->create($values)->refresh();
+    // What was sealed is written as the database takes it, past the model.
+    $sealed = isset($values['sealed_at']) ? array_diff_key($values, array_flip(['recording_id', 'call_session_id', 'call_participant_id'])) : [];
+    $piece = RecordingTrack::factory()->create($sealed === [] ? $values : [...array_diff_key($values, $sealed), 'status' => 'sealing']);
+    if ($sealed !== []) {
+        wp16b_setPiece($piece, $sealed);
+    }
+
+    return $piece->refresh();
 }
 
 /** @param array<string, mixed> $values */
@@ -68,10 +75,11 @@ describe('recordings', function (): void {
 
     it('takes pieces while the recorder is tried again, and none once it is deleted', function (): void {
         $none = Recording::factory()->create(['status' => 'not_recorded', 'not_recorded_reason' => 'recorder_away']);
-        schemaAccepts(fn () => wp16b_piece(['recording_id' => $none->id]));
+        $piece = wp16b_piece(['recording_id' => $none->id]);
 
         DB::table('recordings')->where('id', $none->id)->update(['status' => 'deleted', 'deleted_at' => now()]);
-        schemaRefuses(fn () => wp16b_piece(['recording_id' => $none->id]), 'it takes no pieces');
+        schemaRefuses(fn () => wp16b_piece(['recording_id' => $none->id, 'call_session_id' => $piece->call_session_id, 'call_participant_id' => $piece->call_participant_id, 'piece_no' => 2]),
+            'it takes no pieces');
     });
 });
 
@@ -215,8 +223,8 @@ describe('quality_reviews', function (): void {
     });
 
     it('is never the own consult of the reviewer', function (): void {
-        $doctor = Doctor::factory()->create();
-        $consult = Consult::factory()->create(['doctor_id' => $doctor->id]);
+        $consult = Consult::factory()->create();
+        $doctor = Doctor::query()->findOrFail($consult->doctor_id);
         $other = QualityReview::factory()->create(['consult_id' => $consult->id]);
 
         schemaRefuses(fn () => QualityReview::factory()->create(['consult_id' => $consult->id, 'reviewer_id' => $doctor->user_id]), 'does not judge an own consult');

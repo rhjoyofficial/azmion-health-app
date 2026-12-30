@@ -55,6 +55,7 @@ function rec16_started(CallScene $scene): CallScene
 
 function rec16_without(CallScene $scene): void
 {
+    $scene->clock->advance('1 second');
     app()->forgetScopedInstances();
     app(BeginWithoutRecording::class)->handle($scene->doctorLogin, $scene->consultId);
 }
@@ -116,7 +117,8 @@ it('changes the piece in time, both run side by side, then the old one ends', fu
     $mine = fn (): Collection => rec16_pieces('audio')->where('call_participant_id', $first->call_participant_id)->values();
     expect($mine()->pluck('piece_no')->all())->toBe([1, 2])->and($this->recorder->running())->toHaveCount(8)->and($this->recorder->stopped)->toBe([]);
 
-    $this->scene->run(15);
+    // The new one is seen to write, then both have their seconds together, and the look after that ends the old one.
+    $this->scene->run(30);
     expect($this->recorder->running())->toHaveCount(4);
     $this->scene->run(15);
     [$old, $new] = $mine()->all();
@@ -131,7 +133,7 @@ it('finds a recording again whose answer got lost, and starts none twice', funct
     $this->scene->run(30);
 
     expect($this->recorder->jobs)->toHaveCount(4)->and($this->scene->session()->gate_reason)->toBe('recording')
-        ->and(rec16_pieces()->pluck('egress_id')->all())->toBe(array_keys($this->recorder->jobs));
+        ->and(rec16_pieces()->pluck('egress_id')->sort()->values()->all())->toBe(array_keys($this->recorder->jobs));
 });
 
 it('stops a recording nobody asked for, and puts a listener out who only says it records', function (): void {

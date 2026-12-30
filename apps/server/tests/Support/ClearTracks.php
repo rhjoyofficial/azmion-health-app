@@ -4,15 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Files\BucketDisks;
 use App\Core\Files\Intake;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\PieceName;
 use Aws\S3\S3Client;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Files as the recorder leaves them in `intake`: the right first and last bytes, and between them something to look for afterwards. */
 final class ClearTracks
 {
+    /** From here on this test has a folder of its own for what lies in clear: the tests that run beside it look through theirs, and tidy it up. */
+    public static function alone(): void
+    {
+        $mine = 'intake-'.Str::uuid7();
+        config(['core.files.disks.intake' => $mine, "filesystems.disks.{$mine}" => ['root' => $mine] + config()->array('filesystems.disks.s3')]);
+        app()->forgetInstance(BucketDisks::class);
+    }
+
     public static function sound(int $ms = 300_000, string $words = 'a voice says something'): string
     {
         $page = static fn (int $samples, string $body): string => "OggS\0\0".pack('P', $samples).str_repeat("\0", 12).chr(1).chr(min(255, strlen($body))).$body;
