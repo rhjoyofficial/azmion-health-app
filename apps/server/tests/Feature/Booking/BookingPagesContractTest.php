@@ -219,11 +219,22 @@ const WP12A_FIELDS = [
         'url' => 'string',
     ],
     'ConsoleBookingsPage' => ['day' => 'string', 'isApproved' => 'boolean', 'officePhone' => 'string | null', 'bookings' => 'BookingListPage<ConsoleBookingRow>'],
+    'VisitAiSource' => ['type' => "'form_field' | 'voice_note'", 'question' => 'string | null'],
+    'VisitAiLine' => ['section' => 'string', 'text' => 'string', 'sure' => "'high' | 'medium' | 'low'", 'sources' => 'VisitAiSource[]'],
+    'VisitAi' => [
+        'state' => "'ready' | 'making' | 'later' | 'off' | 'unavailable' | 'nothing'",
+        'changed' => 'boolean',
+        'practice' => 'boolean',
+        'lines' => 'VisitAiLine[]',
+        'voice' => 'VisitAiLine[]',
+        'minutesBefore' => 'number | null',
+    ],
     'ConsoleBookingPage' => [
         'booking' => 'ConsoleBookingRow',
         'questions' => 'IntakeQuestion[]',
         'answers' => 'IntakeAnswer[]',
         'voice' => 'VoiceNote | null',
+        'ai' => 'VisitAi | null',
         'patientCanWrite' => 'boolean',
         'listUrl' => 'string',
     ],
@@ -346,7 +357,7 @@ const WP12A_WORDS = ['BookingStatus' => BookingStatus::class, 'RefundReason' => 
 const WP12A_SIDE_ONLY = ['RefundLine', 'CancelRules', 'ActedBy', 'OtherReaders', 'BookingRowOwn', 'MoveOffer', 'CancelOffer', 'PayStep'];
 
 /** The types that hold what the patient wrote or said, or lead to it. */
-const WP12A_HEALTH = ['IntakeAnswer', 'EarlierWords', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'ConsoleBookingPage', 'DangerList'];
+const WP12A_HEALTH = ['IntakeAnswer', 'EarlierWords', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'VisitAiLine', 'VisitAi', 'ConsoleBookingPage', 'DangerList'];
 
 it('has the pages that were reviewed and no other', function (): void {
     expect(BookingPagesContract::components())->toBe(WP12A_PAGES);
