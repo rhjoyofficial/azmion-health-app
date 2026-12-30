@@ -133,6 +133,7 @@ const CATALOGUE_DEPARTURES = [
     'calls.open_before_minutes' => 'plan-WP-16 decision 42: when the waiting room opens',
     'calls.chat_before_minutes' => 'plan-WP-16 decisions 19 and 42: from when the two write to each other',
     'calls.guest_read_after_minutes' => 'plan-WP-16 decisions 6 and 42: how long a guest still reads after the call',
+    'calls.invite_number_days' => 'plan-WP-16, beside the call 18: how long the number of an invitation stays after the consult is closed',
     'calls.max_people' => 'plan-WP-16 decision 42: people in one call',
     'calls.video_lines' => 'plan-WP-16 decision 42: the picture a camera sends',
     'calls.video_kbps' => 'plan-WP-16 decision 42: what a camera sends at most',
@@ -454,7 +455,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 323 definitions with unique keys and every field', function (): void {
+it('holds 324 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -473,8 +474,8 @@ it('holds 323 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(323)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(323)
+    expect($rows)->toHaveCount(324)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(324)
         ->and($problems)->toBe([]);
 });
 
@@ -601,7 +602,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(323)
+        ->and(count(catalogueRows()))->toBe(324)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -798,7 +799,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 323 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 324 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -847,7 +848,7 @@ it('seeds exactly the 323 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(323)
+    expect($stored)->toHaveCount(324)
         ->and($problems)->toBe([]);
 });
 

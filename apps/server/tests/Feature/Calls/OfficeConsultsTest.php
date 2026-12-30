@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\Partitions;
 use App\Models\User;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\Presence;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallQualityStat;
 use App\Modules\Calls\Models\CallSession;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Slot;
 use App\Modules\Foundation\SignIn\Surface;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -67,6 +72,18 @@ function office16_ended(CallScene $scene): void
     $scene->run(17 * 60);
 }
 
+/** Our own look was blind: of no call can anybody say who was there. */
+function office16_nobodyKnows(): void
+{
+    app()->instance(CallPresence::class, new class implements CallPresence
+    {
+        public function of(string $bookingId): Presence
+        {
+            return Presence::Unknown;
+        }
+    });
+}
+
 it('lists the consults of the day with their state and their breaks, and names no patient', function (): void {
     office16_ended($this->scene);
     $props = office16_props($this->office, '/admin/consults');
@@ -119,13 +136,7 @@ it('keeps a consult that was closed before the office answered, and takes the an
 });
 
 it('lists a consult of which nobody can say who was there, and has no answer for it here', function (): void {
-    app()->instance(CallPresence::class, new class implements CallPresence
-    {
-        public function of(string $bookingId): Presence
-        {
-            return Presence::Unknown;
-        }
-    });
+    office16_nobodyKnows();
     // 13:00 in Dhaka, 30 minutes of grace, 15 more for a doctor who is still in the call before: the moment the office is told.
     $this->scene->clock->set('2027-01-15 07:44:00');
     expect(office16_props($this->office, '/admin/consults/waiting')['waiting'])->toBe([]);
@@ -133,6 +144,37 @@ it('lists a consult of which nobody can say who was there, and has no answer for
     $one = office16_props($this->office, '/admin/consults/waiting')['waiting'][0];
 
     expect([$one['id'], $one['why'], $one['answerUrl']])->toBe([$this->scene->consultId, 'unjudged', null]);
+});
+
+it('keeps a consult nobody could judge on the list until somebody has answered, however old it is', function (): void {
+    office16_nobodyKnows();
+    $this->scene->clock->set('2027-02-24 07:46:00');
+    app(Partitions::class)->ensureAll();
+    $one = office16_props($this->office, '/admin/consults/waiting')['waiting'];
+
+    expect(array_column($one, 'id'))->toBe([$this->scene->consultId])->and($one[0]['isLate'])->toBeTrue();
+    DB::table('bookings')->where('id', $this->scene->bookingId)->update(['status' => 'cancelled', 'cancelled_at' => now(), 'cancel_reason' => 'office']);
+    expect(office16_props($this->office, '/admin/consults/waiting')['waiting'])->toBe([]);
+});
+
+it('says that there are more when one half alone has more than the page shows', function (): void {
+    office16_nobodyKnows();
+    $older = function (int $number): void {
+        $slot = Slot::factory()->at(CarbonImmutable::parse('2027-01-10 04:00:00')->addMinutes(20 * $number))->create(['doctor_id' => $this->scene->doctor->id]);
+        Consult::factory()->waiting()->create(['booking_id' => Booking::factory()->create(['slot_id' => $slot->id, 'status' => 'confirmed'])->id]);
+    };
+    foreach (range(1, 49) as $number) {
+        $older($number);
+    }
+    $this->scene->clock->set('2027-01-15 07:46:00');
+    $all = office16_props($this->office, '/admin/consults/waiting');
+    expect($all['waiting'])->toHaveCount(50)->and($all['hasMore'])->toBeFalse();
+    $older(50);
+    $some = office16_props($this->office, '/admin/consults/waiting');
+
+    // The oldest first: the newest of them, the one of today, waits for the next look.
+    expect($some['waiting'])->toHaveCount(50)->and($some['hasMore'])->toBeTrue()
+        ->and(array_column($some['waiting'], 'id'))->not->toContain($this->scene->consultId);
 });
 
 it('takes the answer of the office with its reason, once', function (): void {
