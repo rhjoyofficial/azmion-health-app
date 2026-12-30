@@ -63,12 +63,11 @@ final class MoneyNotices
     public const string WITHDRAWAL_FAILED = 'doctor.withdrawal_failed';
 
     /** To a doctor who has left: that login opens no page any more, so these also go by SMS (NoticeRules). */
-    public const array TO_ONE_WHO_LEFT = [
-        self::WITHDRAWAL_APPROVED => 'doctor.last_payout_agreed',
-        self::WITHDRAWAL_PAID => 'doctor.last_payout_paid',
-        self::WITHDRAWAL_REFUSED => 'doctor.last_payout_failed',
-        self::WITHDRAWAL_FAILED => 'doctor.last_payout_failed',
-    ];
+    public const string LAST_PAYOUT_AGREED = 'doctor.last_payout_agreed';
+
+    public const string LAST_PAYOUT_PAID = 'doctor.last_payout_paid';
+
+    public const string LAST_PAYOUT_FAILED = 'doctor.last_payout_failed';
 
     public function __construct(private readonly Notifier $notifier, private readonly DoctorPayees $doctors) {}
 
@@ -87,7 +86,7 @@ final class MoneyNotices
     {
         $doctor = $this->doctors->of([$doctorId])[$doctorId] ?? null;
         if ($doctor !== null) {
-            $key = $doctor->hasLeft ? self::TO_ONE_WHO_LEFT[$key] ?? null : $key;
+            $key = $doctor->hasLeft ? self::afterLeaving($key) : $key;
             // "Your earnings are ready" helps nobody who cannot ask for them.
             $key === null || $this->send([$doctor->userId], $key, new NotificationLink('doctor_earnings', $doctorId), $event);
         }
@@ -120,5 +119,16 @@ final class MoneyNotices
                 }
             });
         }
+    }
+
+    /** The words for a doctor who has left; null: such a doctor does not hear of it. */
+    private static function afterLeaving(string $key): ?string
+    {
+        return match ($key) {
+            self::WITHDRAWAL_APPROVED => self::LAST_PAYOUT_AGREED,
+            self::WITHDRAWAL_PAID => self::LAST_PAYOUT_PAID,
+            self::WITHDRAWAL_REFUSED, self::WITHDRAWAL_FAILED => self::LAST_PAYOUT_FAILED,
+            default => null,
+        };
     }
 }
