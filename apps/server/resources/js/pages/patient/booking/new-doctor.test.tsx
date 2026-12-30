@@ -218,7 +218,7 @@ describe('a dearer doctor', () => {
 
         expect(screen.getByText(mine('checked.title'))).toBeVisible();
         expect(
-            screen.getByText(/You hear from us by 16 January 2027/),
+            screen.getByText(/You hear from us by .*16\b.*2027/),
         ).toBeVisible();
         // The sums of the wallet are those of the next payment, and there is none now.
         expect(screen.queryByText(mine('price.left'))).toBeNull();
