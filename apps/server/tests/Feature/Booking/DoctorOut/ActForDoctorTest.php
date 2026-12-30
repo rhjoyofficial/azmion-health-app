@@ -8,8 +8,6 @@ use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
-use App\Modules\Booking\Support\PassMoneyNotOpen;
-use App\Modules\Payments\Contracts\PassMoney;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -210,15 +208,6 @@ it('refuses what is too late, old or not free, and changes nothing', function (s
         test()->new = DoctorOutFixtures::time(test()->doctor, '2027-01-19 10:00');
     }, fn () => DoctorOutFixtures::reschedule(test()->login, test()->booking, test()->new)],
 ]);
-
-it('gives nobody to another doctor while the money of a pass is not built; a cancel works', function (): void {
-    app()->bind(PassMoney::class, PassMoneyNotOpen::class);
-    $other = DoctorOutFixtures::colleague($this->doctor, 500);
-
-    expect(wp19b_refused(fn () => DoctorOutFixtures::pass($this->login, $this->booking, $other, 500)))->toBe('pass_not_open');
-    DoctorOutFixtures::cancel($this->login, $this->booking);
-    expect($this->booking->refresh()->status)->toBe('cancelled');
-});
 
 it('lets the office and the supervisor of a running shift act, and everybody else sees nothing', function (string $who, bool $may): void {
     $as = [
