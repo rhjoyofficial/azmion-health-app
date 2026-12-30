@@ -57,6 +57,7 @@ it('has all four parts after the call, and one line in the access log for the op
     $props = workProps($consult->id);
 
     expect($props['consult']['status'])->toBe('ended')
+        ->and($props['consult']['referral']['url'])->toBe("/console/consults/{$consult->id}/referral")
         ->and($props['call'])->not->toBeNull()
         ->and($props['writing']['actions']['save'])->toBe("/console/consults/{$consult->id}/prescription")
         ->and($props['notes'])->toMatchArray(['version' => null, 'mayWrite' => true, 'mayCorrect' => false])
