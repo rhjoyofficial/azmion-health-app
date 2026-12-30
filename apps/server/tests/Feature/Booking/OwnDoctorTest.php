@@ -109,7 +109,7 @@ describe('booking', function (): void {
 
         [$third, $thirdPerson] = BookingFixtures::signedUp();
         $carer = BookingFixtures::caregiver($thirdPerson, ['bookings']);
-        CaregiverLink::query()->where('caregiver_user_id', $carer->id)->update(['valid_until' => now()->subDay()]);
+        CaregiverLink::query()->where('caregiver_user_id', $carer->id)->update(['created_at' => now()->subDays(2), 'accepted_at' => now()->subDays(2), 'valid_until' => now()->subDay()]);
         w12b_isAlso($this->doctor, $carer);
         expect(w12b_ownBook($third, $thirdPerson->id)[0])->toBe('pending_payment');
 
