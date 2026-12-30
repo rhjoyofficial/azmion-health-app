@@ -201,7 +201,7 @@ describe('a call to the own side when nobody else is there', () => {
 
         expect(
             table.getByText(
-                'This is about you or somebody near you. Nobody else is there, so you may call.',
+                'This is about you or somebody near you. No other colleague can do it now, so you may call.',
             ),
         ).toBeVisible();
         expect(table.queryByText('A colleague does this one')).toBeNull();

@@ -40,6 +40,11 @@ function wp15bOfficeAtHome(): array
     return [$home, $person];
 }
 
+function wp15bLoginOf(Person $person): User
+{
+    return User::query()->findOrFail($person->user_id);
+}
+
 /** A chat of the writer; the address of its page for the office. */
 function wp15bChatUrl(string $words = 'I am pregnant and nobody knows', string $kind = 'chat'): string
 {
@@ -162,6 +167,53 @@ it('lets somebody call their own side when nobody else active holds the right, w
     SupportFixtures::post($this->office, "{$url}/outcome", ['reached' => true, 'note' => 'Reached'])->assertSessionHasNoErrors();
     expect($task->refresh()->status)->toBe('done')->and($lines())->toBe(3);
 })->with($sides);
+
+it('lets two of the office who are both near the person call when nobody else is there, and neither as soon as somebody else is', function (): void {
+    $chat = wp15bChatUrl('About my pregnancy', 'call_back');
+    wp15bSameNumber($this->office, $this->writer);
+    $group = PeopleFixtures::group($this->writerPerson);
+    $second = SupportFixtures::staff(['OPS'], 'Selim Office');
+    [$home, $person] = PeopleFixtures::patient('Selim at home');
+    wp15bSameNumber($second, $home);
+    PeopleFixtures::adult($group, $person, manages: false);
+    $task = SupportFixtures::task('call_back');
+    $url = "/admin/support/tasks/{$task->id}";
+    $rows = fn (User $one): array => array_intersect_key(SupportFixtures::page($one, '/admin/support/tasks')['list']['data'][0], ['isOwnSide' => 1, 'isNobodyElse' => 1, 'caseUrl' => 1]);
+    $lines = fn (User $one): int => DB::table('audit_logs')->where('action', OwnSide::CALLED_ALONE)->where('actor_user_id', $one->id)->where('subject_id', $task->id)->count();
+
+    foreach ([$this->office, $second] as $one) {
+        expect($rows($one))->toBe(['caseUrl' => null, 'isOwnSide' => true, 'isNobodyElse' => true]);
+        SupportFixtures::post($one, "{$url}/number")->assertOk()->assertJson(['phone' => (string) $this->writer->phone_enc]);
+        expect($lines($one))->toBe(1);
+        // The conversation stays closed to both.
+        SupportFixtures::get($one, $chat)->assertRedirect('/admin/support');
+        SupportFixtures::post($one, "{$chat}/messages", ['body' => 'I call you'])->assertSessionHasErrors();
+    }
+
+    // One who is not near the person: from this moment neither of the two.
+    SupportFixtures::staff(['OPS'], 'Tania Office');
+    foreach ([$this->office, $second] as $one) {
+        expect($rows($one))->toBe(['caseUrl' => null, 'isOwnSide' => true, 'isNobodyElse' => false]);
+        SupportFixtures::post($one, "{$url}/number")->assertStatus(409);
+        SupportFixtures::post($one, "{$url}/take")->assertSessionHasErrors();
+        expect($lines($one))->toBe(1);
+    }
+    expect($task->refresh()->assigned_to)->toBeNull();
+});
+
+it('asks for each person of the list whether somebody else is there: a colleague can be near one and not near the other', function (): void {
+    [, $home] = wp15bOfficeAtHome();
+    $second = SupportFixtures::staff(['OPS'], 'Selim Office');
+    wp15bSameNumber($second, $this->writer);
+    PeopleFixtures::adult(PeopleFixtures::group($home), $this->writerPerson, manages: false);
+    [$child, $childPerson] = PeopleFixtures::patient('Grown child');
+    PeopleFixtures::share($childPerson, wp15bLoginOf($home), ['bookings']);
+    wp15bChatUrl('A call', 'call_back');
+    SupportFixtures::post($child, '/app/support/call-backs', ['at' => '2027-01-16T05:00:00Z', 'note' => 'A call'])->assertSessionHasNoErrors();
+
+    $rows = SupportFixtures::page($this->office, '/admin/support/tasks')['list']['data'];
+    expect(array_column($rows, 'isOwnSide'))->toBe([true, true])->and(array_column($rows, 'isNobodyElse'))->toBe([true, false]);
+});
 
 it('leaves every other kind of call to whoever is there: it says only "please call"', function (): void {
     wp15bSameNumber($this->office, $this->writer);
