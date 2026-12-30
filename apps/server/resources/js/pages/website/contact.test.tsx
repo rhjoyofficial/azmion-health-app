@@ -79,10 +79,9 @@ describe('the contact page', () => {
         showSitePage(Contact, 'contact');
         await (await fill()).click(send());
 
-        expect(await main().findByRole('link', { name: /999/ })).toHaveAttribute(
-            'href',
-            'tel:999',
-        );
+        expect(
+            await main().findByRole('link', { name: /999/ }),
+        ).toHaveAttribute('href', 'tel:999');
     });
 
     it('keeps the words after a refusal and sends the fresh token next time', async () => {
@@ -142,9 +141,7 @@ describe('the contact page', () => {
                 video: { id: 'v-1', title: 'Walking after a stroke' },
             },
         });
-        expect(
-            screen.getByText(/Walking after a stroke/),
-        ).toBeInTheDocument();
+        expect(screen.getByText(/Walking after a stroke/)).toBeInTheDocument();
         await user.selectOptions(screen.getByRole('combobox'), 'complaint');
         expect(
             main()

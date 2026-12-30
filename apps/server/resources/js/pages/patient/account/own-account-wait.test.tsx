@@ -191,7 +191,10 @@ describe('the data rights page of a holder', () => {
         unmount();
 
         const people = [
-            { ...props.people[0]!, deletionWarnings: ['open_complaint' as const] },
+            {
+                ...props.people[0]!,
+                deletionWarnings: ['open_complaint' as const],
+            },
         ];
         renderKit(<DataRights {...props} people={people} />);
         expect(

@@ -39,46 +39,52 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-const pages: [string, () => void, ReactElement][] = [
+const pages: [string, () => void, () => ReactElement][] = [
     [
         'the own list',
         () => asOwn(OWN_URL),
-        <OwnComplaintList page={ownList()} />,
+        () => <OwnComplaintList page={ownList()} />,
     ],
     [
         'an own one with our answer',
         () => asOwn(`${OWN_URL}/c-1`),
-        <OwnComplaint
-            page={ownOne({
-                state: 'closed',
-                canWrite: false,
-                canAccept: true,
-                reopenUntil: AT,
-            })}
-        />,
+        () => (
+            <OwnComplaint
+                page={ownOne({
+                    state: 'closed',
+                    canWrite: false,
+                    canAccept: true,
+                    reopenUntil: AT,
+                })}
+            />
+        ),
     ],
     [
         'the desk',
         () => setAdminPage('/admin/complaints'),
-        <DeskComplaints
-            Frame={AdminDesk}
-            page={caseList({ urgent: [caseRow({ isUrgent: true })] })}
-        />,
+        () => (
+            <DeskComplaints
+                Frame={AdminDesk}
+                page={caseList({ urgent: [caseRow({ isUrgent: true })] })}
+            />
+        ),
     ],
     [
         'a case',
         () => setAdminPage(CASE_URL),
-        <DeskComplaint Frame={AdminDesk} page={caseOne({ urgentAt: AT })} />,
+        () => (
+            <DeskComplaint Frame={AdminDesk} page={caseOne({ urgentAt: AT })} />
+        ),
     ],
     [
         'a case of a supervisor',
         () => asOwn('/console/shift-complaints/c-1'),
-        <DeskComplaint Frame={ConsoleDesk} page={caseOne()} />,
+        () => <DeskComplaint Frame={ConsoleDesk} page={caseOne()} />,
     ],
     [
         'a question',
         () => asOwn('/console/questions/q-1'),
-        <Question {...questionOne({ visitAt: AT })} />,
+        () => <Question {...questionOne({ visitAt: AT })} />,
     ],
 ];
 
@@ -90,7 +96,9 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             async (_what, open, page) => {
                 open();
                 applyTheme(look.theme);
-                const { container } = renderKit(page, { locale: look.locale });
+                const { container } = renderKit(page(), {
+                    locale: look.locale,
+                });
 
                 await expectNoAxeViolations(container);
             },
@@ -197,7 +205,10 @@ describe('the desk', () => {
     it('sends an answer with the danger word it showed, and asks when the doctor was not heard', async () => {
         const user = userEvent.setup();
         renderKit(
-            <DeskComplaint Frame={AdminDesk} page={caseOne({ urgentAt: AT })} />,
+            <DeskComplaint
+                Frame={AdminDesk}
+                page={caseOne({ urgentAt: AT })}
+            />,
         );
         await user.click(
             screen.getByRole('radio', { name: 'Our answer, the work ends' }),
@@ -208,7 +219,8 @@ describe('the desk', () => {
         );
         await user.click(
             within(
-                screen.getByRole('textbox', { name: /^Your words/ })
+                screen
+                    .getByRole('textbox', { name: /^Your words/ })
                     .closest('form') as HTMLElement,
             ).getByRole('button', { name: 'Save' }),
         );

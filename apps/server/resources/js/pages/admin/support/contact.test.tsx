@@ -33,52 +33,58 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         it.each([
             [
                 'the list',
-                <ContactMessages
-                    {...contactList({
-                        urgent: [contactRow({ isUrgent: true })],
-                        videos: [contactRow({ topic: 'shown_in_video' })],
-                    })}
-                />,
+                () => (
+                    <ContactMessages
+                        {...contactList({
+                            urgent: [contactRow({ isUrgent: true })],
+                            videos: [contactRow({ topic: 'shown_in_video' })],
+                        })}
+                    />
+                ),
             ],
             [
                 'a message to make a complaint of',
-                <ContactMessage
-                    {...contactMessage(
-                        { urgentAt: SHOWN, email: 'karim@example.org' },
-                        {
-                            doctors: [
-                                {
-                                    id: 'd-1',
-                                    name: 'Dr. Salma Khatun',
-                                    register: 'A-12345',
-                                },
-                            ],
-                        },
-                    )}
-                />,
+                () => (
+                    <ContactMessage
+                        {...contactMessage(
+                            { urgentAt: SHOWN, email: 'karim@example.org' },
+                            {
+                                doctors: [
+                                    {
+                                        id: 'd-1',
+                                        name: 'Dr. Salma Khatun',
+                                        register: 'A-12345',
+                                    },
+                                ],
+                            },
+                        )}
+                    />
+                ),
             ],
             [
                 'a message that has ended',
-                <ContactMessage
-                    {...contactMessage({
-                        state: 'done',
-                        outcome: 'C-2027-000004',
-                        complaint: { number: 'C-2027-000004', url: null },
-                        endedBy: 'Mina Lead',
-                        endedAt: SHOWN,
-                        may: {
-                            take: false,
-                            handOver: false,
-                            done: false,
-                            complaint: false,
-                            spam: false,
-                        },
-                    })}
-                />,
+                () => (
+                    <ContactMessage
+                        {...contactMessage({
+                            state: 'done',
+                            outcome: 'C-2027-000004',
+                            complaint: { number: 'C-2027-000004', url: null },
+                            endedBy: 'Mina Lead',
+                            endedAt: SHOWN,
+                            may: {
+                                take: false,
+                                handOver: false,
+                                done: false,
+                                complaint: false,
+                                spam: false,
+                            },
+                        })}
+                    />
+                ),
             ],
         ])('%s is axe clean', async (_page, page) => {
             applyTheme(look.theme);
-            const { container } = renderKit(page, { locale: look.locale });
+            const { container } = renderKit(page(), { locale: look.locale });
 
             expect(container.textContent).not.toMatch(
                 /\b(contact_desk|complaints_desk|support_office)\.[a-z_]+/,
@@ -95,7 +101,9 @@ describe('the list', () => {
         expect(
             screen.getAllByRole('link', { name: 'MSG-2027-000001' })[0],
         ).toHaveAttribute('href', MESSAGE_URL);
-        expect(screen.queryByRole('link', { name: 'MSG-2027-000002' })).toBeNull();
+        expect(
+            screen.queryByRole('link', { name: 'MSG-2027-000002' }),
+        ).toBeNull();
         expect(
             screen.getAllByText('Only admins and the medical lead may read it.')
                 .length,
@@ -105,10 +113,9 @@ describe('the list', () => {
 
 describe('one message', () => {
     it('sends back the danger word that was shown', async () => {
-        renderKit(
-            <ContactMessage {...contactMessage({ urgentAt: SHOWN })} />,
-            { locale: 'en' },
-        );
+        renderKit(<ContactMessage {...contactMessage({ urgentAt: SHOWN })} />, {
+            locale: 'en',
+        });
         await userEvent.setup().click(button('I have seen it'));
 
         expect(post.mock.calls[0]?.slice(0, 2)).toEqual([
@@ -134,9 +141,7 @@ describe('one message', () => {
             />,
             { locale: 'en' },
         );
-        await user.click(
-            button('It is a complaint: give it to the admins'),
-        );
+        await user.click(button('It is a complaint: give it to the admins'));
         expect(post).not.toHaveBeenCalled();
         await user.click(
             within(screen.getByRole('alertdialog')).getByRole('button', {
@@ -184,7 +189,9 @@ describe('one message', () => {
             screen.getByRole('combobox', { name: /Topic of the complaint/ }),
             'other',
         );
-        await user.click(screen.getByRole('radio', { name: 'One of our people' }));
+        await user.click(
+            screen.getByRole('radio', { name: 'One of our people' }),
+        );
         await user.selectOptions(
             screen.getByRole('combobox', { name: /Who/ }),
             'u-7',

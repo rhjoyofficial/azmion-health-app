@@ -64,6 +64,8 @@ describe('the emergency page', () => {
         });
         expect(kept).toBe(false);
         expect(screen.getByRole('alert')).toBeInTheDocument();
-        expect(screen.getByText('Sample district hospital')).toBeInTheDocument();
+        expect(
+            screen.getByText('Sample district hospital'),
+        ).toBeInTheDocument();
     });
 });

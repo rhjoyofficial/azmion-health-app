@@ -57,51 +57,61 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         it.each([
             [
                 'the inbox',
-                <SupportInbox
-                    {...inboxPage({
-                        urgent: [threadRow({ isUrgent: true })],
-                        wakesNobody: true,
-                        phonesUrl: '/admin/support/alarm-phones',
-                    })}
-                />,
+                () => (
+                    <SupportInbox
+                        {...inboxPage({
+                            urgent: [threadRow({ isUrgent: true })],
+                            wakesNobody: true,
+                            phonesUrl: '/admin/support/alarm-phones',
+                        })}
+                    />
+                ),
             ],
-            ['a conversation', <SupportThread {...threadPage(danger)} />],
+            ['a conversation', () => <SupportThread {...threadPage(danger)} />],
             [
                 'a danger word on another page',
-                <SupportThread
-                    {...threadPage({ isUrgent: true, urgentBefore: 'l-9' })}
-                />,
+                () => (
+                    <SupportThread
+                        {...threadPage({ isUrgent: true, urgentBefore: 'l-9' })}
+                    />
+                ),
             ],
             [
                 'the tasks',
-                <SupportTasks
-                    {...tasksPage([
-                        taskRow(),
-                        taskRow({
-                            id: 'k-2',
-                            kind: 'danger_message',
-                            name: null,
-                            phone: null,
-                            caseUrl: THREAD_URL,
-                        }),
-                    ])}
-                />,
+                () => (
+                    <SupportTasks
+                        {...tasksPage([
+                            taskRow(),
+                            taskRow({
+                                id: 'k-2',
+                                kind: 'danger_message',
+                                name: null,
+                                phone: null,
+                                caseUrl: THREAD_URL,
+                            }),
+                        ])}
+                    />
+                ),
             ],
-            ['the phones', <AlarmPhones {...phonesPage()} />],
+            ['the phones', () => <AlarmPhones {...phonesPage()} />],
             [
                 'no phone, and a code that waits',
-                <AlarmPhones
-                    {...phonesPage({
-                        phones: [],
-                        waiting: { name: 'Night', phone: '01XXXXXX002' },
-                    })}
-                />,
+                () => (
+                    <AlarmPhones
+                        {...phonesPage({
+                            phones: [],
+                            waiting: { name: 'Night', phone: '01XXXXXX002' },
+                        })}
+                    />
+                ),
             ],
         ])(
             'has no axe violation, %s',
             async (_what, page) => {
                 applyTheme(look.theme);
-                const { container } = renderKit(page, { locale: look.locale });
+                const { container } = renderKit(page(), {
+                    locale: look.locale,
+                });
 
                 await expectNoAxeViolations(container);
             },

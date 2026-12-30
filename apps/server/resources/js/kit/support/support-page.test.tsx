@@ -111,7 +111,10 @@ it('sends one message with a key, and empties the field when it has arrived', as
 
     expect(post).toHaveBeenCalledTimes(1);
     const [url, data, options] = post.mock.calls[0]!;
-    expect([url, data]).toEqual(['/app/support/messages', { body: 'Thank you' }]);
+    expect([url, data]).toEqual([
+        '/app/support/messages',
+        { body: 'Thank you' },
+    ]);
     expect(options?.headers?.['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
 });
 
