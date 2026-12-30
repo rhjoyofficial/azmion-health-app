@@ -33,6 +33,9 @@ const ADMIN_NAV_LEAVES = [
     'partner-orders' => ['operations > partner-orders', '/admin/partner/orders', ['services.partner_orders.manage']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
+    // WP-16: the calls of a day, and what waits for the office.
+    'consults' => ['operations > consults', '/admin/consults', ['calls.quality.read']],
+    'consults-waiting' => ['operations > consults-waiting', '/admin/consults/waiting', ['booking.no_shows.override']],
     // WP-15b: the support desk (AD-17, AD-18).
     'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
     'complaints' => ['operations > complaints', '/admin/complaints', ['support.complaints.handle']],
@@ -76,6 +79,8 @@ const ADMIN_NAV_LEAVES = [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
     ]],
+    // WP-20a: the AI (AD-31).
+    'ai' => ['settings > ai', '/admin/ai', ['ai.switches.change', 'ai.usage.read']],
     'roles' => ['settings > roles', '/admin/roles', ['foundation.roles.manage']],
     'staff' => ['settings > staff', '/admin/staff', ['foundation.users.lock']],
     'staff-approvals' => ['settings > staff-approvals', '/admin/staff-approvals', ['foundation.roles.manage']],

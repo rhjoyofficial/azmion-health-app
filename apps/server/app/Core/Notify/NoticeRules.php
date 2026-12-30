@@ -28,9 +28,12 @@ final class NoticeRules
     /** The names of `notifications.sms_by_notice` and their keys; SmsByNoticeTest holds this list to of(). */
     private const array SWITCHED = [
         'booking_confirmed' => ['booking.confirmed'],
-        'booking_changed' => ['booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come'],
+        'booking_changed' => [
+            'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come',
+            self::BOOKING_WORDS, 'booking.out_cancelled', 'booking.out_moved', 'booking.out_passed', 'booking.out_offer',
+        ],
         'reminder_minutes' => ['booking.reminder_day', 'booking.reminder_hour', 'booking.reminder_soon'],
-        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled'],
+        'doctor_booking' => ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled', 'booking.doctor_moved_by_us'],
         'complaint_answer' => ['complaint.answered'],
         'consult_without_prescription' => ['consult.closed_for_doctor'],
         'payment' => [
@@ -55,9 +58,15 @@ final class NoticeRules
         'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed',
     ];
 
+    public const string BOOKING_WORDS = 'booking.news';
+
     public const string PAYMENT_WORDS = 'payment.news';
 
     public const string SUPPORT_WORDS = 'support.news';
+
+    public const string PRESCRIPTION_WORDS = 'prescription.news';
+
+    private const array ONE_FOR_OUR_PEOPLE = ['prescription.changed', 'prescription.cancelled', 'prescription.note'];
 
     /** A doctor reads a mail about next week; an SMS is for a consult that begins within so many hours. */
     public const int DOCTOR_SMS_HOURS = 24;
@@ -71,6 +80,13 @@ final class NoticeRules
         return match ($templateKey) {
             'booking.confirmed' => new NoticeRule('booking_confirmed', circle: Circle::Side),
             'booking.moved', 'booking.cancelled', 'booking.doctor_cannot_come' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true),
+            // What a doctor who cannot come did (plan-WP-19 decision 19). An offer has less than an hour, and no SMS says a doctor or a price.
+            'booking.out_cancelled' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: 'booking.cancelled'),
+            'booking.out_moved' => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: 'booking.moved'),
+            'booking.out_passed', 'booking.out_offer', self::BOOKING_WORDS => new NoticeRule('booking_changed', circle: Circle::Side, night: NoticeNight::GoesForTheMorning, mustArrive: true, words: self::BOOKING_WORDS),
+            'booking.doctor_moved_by_us' => new NoticeRule('doctor_booking', words: 'booking.doctor_moved'),
+            // In the app alone: the doctor did it, or the office with them; and work for the office.
+            'booking.doctor_given_away', 'booking.office_doctor_often_out' => null,
             'booking.reminder_day' => new NoticeRule('reminder_minutes', circle: Circle::Side, night: NoticeNight::Held, mark: 1440),
             'booking.reminder_hour' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 60),
             'booking.reminder_soon' => new NoticeRule('reminder_minutes', circle: Circle::Side, mark: 10),
@@ -78,6 +94,13 @@ final class NoticeRules
             'consult.closed_for_doctor' => new NoticeRule('consult_without_prescription', circle: Circle::Side, night: NoticeNight::Goes, mustArrive: true),
             // In the app alone: the doctor sits at the console.
             'consult.not_signed' => null,
+            // Safety: both go at any hour, nobody can switch them off, and nobody who reads the phone can tell the one from the other.
+            'prescription.changed', 'prescription.cancelled' => new NoticeRule(null, Pot::Urgent, Circle::SidePrescriptions, mustArrive: true, words: self::PRESCRIPTION_WORDS),
+            'prescription.note' => new NoticeRule(null, Pot::Urgent, Circle::SideHiddenItem, mustArrive: true, words: self::PRESCRIPTION_WORDS),
+            // In the app alone: nothing is in danger while it waits to be read.
+            'prescription.signed', 'prescription.quiet_note', 'prescription.visit_due', 'prescription.medicine_time', 'prescription.shown_to_doctor',
+            'prescription.report_sent', 'prescription.report_answered' => null,
+            self::PRESCRIPTION_WORDS => new NoticeRule(null, Pot::Urgent, Circle::SidePrescriptions, mustArrive: true),
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             'support.answered' => new NoticeRule('support', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed' => new NoticeRule(null, night: NoticeNight::Held),
@@ -89,6 +112,8 @@ final class NoticeRules
             // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.
             'money.wallet_payout_sent', 'money.wallet_payout_paid', 'money.wallet_payout_refused', 'money.wallet_payout_back', 'money.wallet_changed',
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,
+            // Work for the desk that looks after the AI: in the app alone.
+            'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.
@@ -108,6 +133,25 @@ final class NoticeRules
     public static function keysOf(string $switch): array
     {
         return self::SWITCHED[$switch] ?? [];
+    }
+
+    /**
+     * Under which key our people see this message in the log. Whoever works there must not be able to tell a private note from a change
+     * (plan-WP-17 decision 17), so these share one line there, as they share their words.
+     */
+    public static function shownAs(string $templateKey): string
+    {
+        return in_array($templateKey, self::ONE_FOR_OUR_PEOPLE, true) ? self::PRESCRIPTION_WORDS : $templateKey;
+    }
+
+    /** @return list<string> the keys behind a line of the log */
+    public static function keysShownAs(string $templateKey): array
+    {
+        return match (true) {
+            $templateKey === self::PRESCRIPTION_WORDS => [$templateKey, ...self::ONE_FOR_OUR_PEOPLE],
+            in_array($templateKey, self::ONE_FOR_OUR_PEOPLE, true) => [],
+            default => [$templateKey],
+        };
     }
 
     /** What the quiet hours do to a text that leaves now. An ordinary text that nobody has thought of waits: that harms nobody. */

@@ -23,9 +23,9 @@ final class SampleDataServiceProvider extends ServiceProvider
      * its posts, plan-WP-10 decision 25; the health videos need the topics of the catalogue, decision 24b; the bookings
      * need the people, the doctors and their times, and go before them at a reset, plan-WP-12; the money hangs on the
      * bookings, so it comes after them and goes before them, plan-WP-13; a complaint names a booking and a conversation names
-     * a login, so support goes before both, plan-WP-15; the vault part is last: a
+     * a login, so support goes before both, plan-WP-15; the vault part comes after them: a
      * paper can name a consult (vault_items.consult_id, ON DELETE RESTRICT), so a reset empties the vaults before the
-     * bookings go, plan-WP-18 decision 55).
+     * bookings go, plan-WP-18 decision 55; the calls are last: a line beside a call can name a file of the record, plan-WP-16).
      */
     private const array PARTS = [
         'Database\Sample\CatalogueSample',
@@ -42,6 +42,7 @@ final class SampleDataServiceProvider extends ServiceProvider
         'Database\Sample\MoneySample',
         'Database\Sample\SupportSample',
         'Database\Sample\VaultSample',
+        'Database\Sample\CallSample',
     ];
 
     private const array ENVIRONMENTS = ['local', 'testing'];

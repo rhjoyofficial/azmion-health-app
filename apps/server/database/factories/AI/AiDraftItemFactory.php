@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
- * Default: an undecided medicine item of a new draft; source_segment_ids is left to the database default (empty).
+ * Default: an undecided medicine item of a new draft; with no source line, and the mark that says so.
  *
  * @extends Factory<AiDraftItem>
  */
@@ -27,6 +27,7 @@ final class AiDraftItemFactory extends Factory
             'item_key' => 'med-'.Str::lower(Str::random(8)),
             'text_enc' => 'Sample item',
             'confidence_bp' => 8200,
+            'flags' => ['no_source'],
             'sort' => 1,
         ];
     }

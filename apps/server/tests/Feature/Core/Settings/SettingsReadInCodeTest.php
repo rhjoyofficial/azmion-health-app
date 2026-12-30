@@ -79,15 +79,22 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // and five of before, five of its own wait: the same number, counted from the list.
 // 15b and 17a joined, counted from the list.
 // WP-13c: how long a share is held, and the smallest withdrawal: two less.
-const SETTINGS_NOT_READ_YET_MAX = 138;
+// plan-WP-20a: the ceiling of the AI vendors, its budget and the count of its faults are read now; `ai.adapter.*` and the switches of
+// the AI (`doctor.*`, `helper.*`, `vault.ocr`) are read by the name that stands in the task (AskAi), so this scan does not see them:
+// three less.
+// plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
+// plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
+// 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
+// plan-WP-22: two wait for the medicine orders; counted from the list.
+const SETTINGS_NOT_READ_YET_MAX = 127;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
-    'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
-    'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
-    'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
+    'ai.adapter.stt_batch', 'ai.adapter.stt_live',
+    'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
+    'ai.prompt_min_gap_seconds', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
@@ -99,7 +106,6 @@ const SETTINGS_NOT_READ_YET = [
     'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days',
     'notifications.lock_screen_detail',
-    'pass.decision_minutes',
     'payments.gateway_fee_on_refund',
     'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
     'quality.review_criteria', 'quality.sample_bp',
@@ -108,7 +114,6 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
     'rate_limits.webhooks', 'recordings.patient_replay_days',
-    'reminders.medicine_default_times',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
@@ -139,9 +144,6 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     // plan-WP-17 decision 41: read by its groups (A to E).
-    'rx.changed_unread_minutes',
-    'rx.check_address',
-    'followup.report_answer_hours', 'reminders.medicine_end_notice_days',
     'rate_limits.qr_check_number',
     // plan-WP-15 15b.
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',

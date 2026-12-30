@@ -46,7 +46,7 @@ final class BookingAccess
         private readonly PrivacyFilter $hidden,
         private readonly CaregiverAgreement $agreement,
         private readonly ConsultFacts $consults,
-        private readonly ConsentHolds $consent,
+        private readonly ConsentHolds $consentHolds,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -243,7 +243,9 @@ final class BookingAccess
      */
     public function doctorMayRead(string $doctorId, Booking $booking): bool
     {
-        if ($booking->doctor_id !== $doctorId) {
+        // Given to this doctor by another one, and the patient has not said yes to them: they see that somebody comes, and read nothing
+        // (plan-WP-19 decision 16).
+        if ($booking->doctor_id !== $doctorId || ! $this->consentHolds->for($booking)) {
             return false;
         }
 
@@ -264,8 +266,15 @@ final class BookingAccess
         return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)
             ->whereIn('status', [BookingStatus::InCall->value, BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::Completed->value])
             ->orderByDesc('created_at')->orderByDesc('id')->get()
-            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking)
-                && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null));
+            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking));
+    }
+
+    /** Is this consult the work of this doctor now? By the id of the booking, for a module that holds only that. */
+    public function doctorServesId(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->doctorMayRead($doctorId, $booking);
     }
 
     /** A start that is still to come passes too. */

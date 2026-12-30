@@ -388,7 +388,7 @@ it('asks the registered person sections and never a user section', function (): 
     [, $job] = expAsk($user, $person);
 
     expect(array_map(fn ($section): string => $section->key(), app(PersonDataRegistry::class)->sections()))
-        ->toBe(['accounts.caregivers', 'accounts.consent', 'accounts.family', 'accounts.profile', 'accounts.requests', 'booking.bookings', 'foundation.security', 'payments.money', 'support.cases', 'vault.items'])
+        ->toBe(['accounts.caregivers', 'accounts.consent', 'accounts.family', 'accounts.profile', 'accounts.requests', 'ai.drafts', 'booking.bookings', 'calls.consults', 'foundation.security', 'payments.money', 'prescriptions.prescriptions', 'support.cases', 'vault.items'])
         ->and(array_map(fn ($section): string => $section->key(), app(PersonDataRegistry::class)->userSections()))->toContain('exp.user')
         ->and($called->getArrayCopy())->toBe([])
         ->and(implode("\n", RightsFixtures::zip((string) $job->file_id)))->not->toContain('never-in-a-person-export');

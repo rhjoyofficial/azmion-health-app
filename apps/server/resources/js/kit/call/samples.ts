@@ -143,7 +143,12 @@ export function besideAnswer(url: string) {
         return {
             ok: true,
             status: 200,
-            data: { messages: [], isOpen: true, hasMore: false },
+            data: {
+                messages: [],
+                isOpen: true,
+                hasMore: false,
+                takenOver: null,
+            },
         };
     }
 

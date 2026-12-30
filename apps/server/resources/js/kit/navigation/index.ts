@@ -1,4 +1,5 @@
 export * from './account';
+export * from './acting-for-bar';
 export * from './admin-nav';
 export * from './bars';
 export * from './brand-logo';

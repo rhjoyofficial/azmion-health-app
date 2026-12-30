@@ -118,6 +118,9 @@ const SPEC_COLUMN_DEPARTURES = [
     // who overruled a no-show, when and why.
     'queue_entries' => ['ended_at' => 'WP-12 38', 'offered_by' => 'WP-12 40', 'attention_at' => 'WP-12 38'],
     'no_show_records' => ['overridden_at' => 'WP-12 42', 'overridden_by' => 'WP-12 42', 'override_reason' => 'WP-12 42'],
+    // plan-WP-19: who acted, the key of the tap, the time before and after; "fits me" on a time the doctor chose.
+    'booking_interventions' => ['acted_by_user_id' => 'WP-19 14', 'once_key' => 'WP-19 12', 'old_start' => 'WP-19 12', 'new_start' => 'WP-19 12'],
+    'referrals' => ['expires_at' => 'WP-12 43', 'decided_at' => 'WP-12 43'],
     'schedule_exceptions' => ['created_by' => 'WP-11 32', 'slot_minutes' => 'WP-11 32', 'modes' => 'WP-11 32', 'speciality_id' => 'WP-11 32'],
     'slots' => ['release_to' => 'WP-11 34', 'speciality_id' => 'WP-11 34'],
     'duty_shifts' => [
@@ -207,6 +210,7 @@ const SPEC_COLUMN_DEPARTURES = [
         'safety_facts_enc' => 'WP-17 7', 'patient_words_enc' => 'WP-17 20', 'record_words_enc' => 'WP-17 20', 'record_hash' => 'WP-17 20',
         'check_number_enc' => 'WP-17 35', 'seal' => 'WP-17 23', 'seal_key_id' => 'WP-17 23', 'cancelled_at' => 'WP-17 26', 'cancelled_by' => 'WP-17 26',
     ],
+    'medication_reminders' => ['step_days' => 'WP-17 37', 'week_days' => 'WP-17 37', 'month_day' => 'WP-17 37', 'minutes_before' => 'WP-17 37'],
     'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24', 'doctor_changed_at' => 'WP-16 19'],
 ];
 
@@ -262,8 +266,8 @@ function liveColumns(string $table): array
     return $columns;
 }
 
-it('reads the spec file: 161 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05)', function (): void {
-    expect(count(specTables()))->toBe(161);
+it('reads the spec file: 162 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05, 1 of WP-20)', function (): void {
+    expect(count(specTables()))->toBe(162);
 });
 
 it('has every spec table and column with the spec type and NULL rule', function (): void {

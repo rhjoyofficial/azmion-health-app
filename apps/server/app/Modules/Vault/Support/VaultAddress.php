@@ -21,6 +21,12 @@ final class VaultAddress
         return self::of($personId, "items/{$itemId}");
     }
 
+    /** A prescription signed here is read on its own page (plan-WP-17 decision 36); that address names no person. */
+    public static function prescription(string $prescriptionId): string
+    {
+        return "/app/prescriptions/{$prescriptionId}";
+    }
+
     public static function upload(string $personId, string $uploadId): string
     {
         return self::of($personId, "uploads/{$uploadId}");

@@ -13,6 +13,7 @@ import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminStepUp } from '@/kit/layouts/admin-page';
+import { PrivateWarnings } from '@/kit/rx/private-warnings';
 import { useOnce } from '@/kit/rx/use-once';
 import { WordsView } from '@/kit/rx/words-view';
 import type {
@@ -248,6 +249,14 @@ export function OfficePaper({
                         </div>
                     </AdminCard>
                 ))
+            )}
+            {versions === null || actions.privateWarnings === null ? null : (
+                <AdminCard title={t('rx_office.private.title')}>
+                    <PrivateWarnings
+                        url={actions.privateWarnings}
+                        needsReason
+                    />
+                </AdminCard>
             )}
             {actions.cancel === null || cancelled ? null : (
                 <Button

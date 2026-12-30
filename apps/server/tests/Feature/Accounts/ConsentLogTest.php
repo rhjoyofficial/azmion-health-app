@@ -123,7 +123,7 @@ it('shows nobody and no row before a search, and says who must write a reason', 
     expect([$props['needsReason'], $props['person'], $props['records'], $props['filters']['personId']])->toBe([$needsReason, null, null, null])
         ->and($props['actions']['search'])->toEndWith('/admin/consent-log/search')
         // The key filter matches a whole key, so the page offers the keys there are and nobody types one.
-        ->and($props['textKeys'] ?? 'no list')->toBe(['caregiver_link', 'consult_consent', 'dependant_permission', 'family_membership', 'invitee_call', 'signup_optional', 'signup_required']);
+        ->and($props['textKeys'] ?? 'no list')->toBe(['caregiver_link', 'consult_consent', 'dependant_permission', 'family_membership', 'invitee_call', 'referral_share', 'signup_optional', 'signup_required']);
 })->with([['OPS', true], ['ADM', false]]);
 
 it('gives operations no person and no row without a written reason, and writes nothing', function (?string $reason): void {

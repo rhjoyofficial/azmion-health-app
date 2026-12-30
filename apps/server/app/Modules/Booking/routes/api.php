@@ -8,6 +8,7 @@ use App\Modules\Booking\Http\Controllers\Api\BookingStepsController;
 use App\Modules\Booking\Http\Controllers\Api\BookingStoreController;
 use App\Modules\Booking\Http\Controllers\Api\DangerCheckController;
 use App\Modules\Booking\Http\Controllers\Api\IntakeController;
+use App\Modules\Booking\Http\Controllers\Api\PassOfferController;
 use App\Modules\Booking\Http\Controllers\Api\PublicBookingController;
 use App\Modules\Booking\Http\Controllers\Api\VoiceNotesController;
 use App\Modules\Booking\Http\Middleware\TokenOrGuest;
@@ -35,6 +36,8 @@ Route::prefix('bookings')->middleware(['auth:sanctum', 'token-fresh', CheckForAn
         Route::post('/', BookingStoreController::class)->middleware(['can:'.BookingPermissions::BOOK, 'throttle:booking_write', Idempotency::class])->name('store');
         Route::post('{booking}/reschedule', [BookingsController::class, 'reschedule'])->middleware([$change, 'throttle:booking_write', 'if-match', Idempotency::class])->name('reschedule');
         Route::post('{booking}/cancel', [BookingsController::class, 'cancel'])->middleware([$change, 'throttle:api', 'if-match', Idempotency::class])->name('cancel');
+        Route::get('{booking}/pass-offer', [PassOfferController::class, 'show'])->middleware([$change, 'throttle:api'])->name('pass-offer.show');
+        Route::post('{booking}/pass-offer/decision', [PassOfferController::class, 'decide'])->middleware([$change, 'throttle:booking_write', Idempotency::class])->name('pass-offer.decide');
         Route::put('{booking}/intake', [IntakeController::class, 'update'])->middleware([$fill, 'throttle:api', 'if-match'])->name('intake.update');
         Route::post('{booking}/voice-notes', [VoiceNotesController::class, 'store'])->middleware([$fill, 'throttle:upload'])->name('voice-notes.store');
         Route::post('{booking}/consent', [BookingStepsController::class, 'consent'])->middleware(['can:'.BookingPermissions::CONSENT, 'throttle:api'])->name('consent');

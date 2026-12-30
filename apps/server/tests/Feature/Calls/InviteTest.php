@@ -267,7 +267,9 @@ it('takes no more invitations of one person than that, whether the numbers have 
 });
 
 it('says while inviting what a guest will see', function (): void {
-    expect(__('call.invite.hint', ['minutes' => 15], 'en'))->toContain('They see only what is written and sent after they come in.');
+    expect(__('call.invite.hint', ['minutes' => 15], 'en'))->toContain('They see only what is written and sent after they come in.')
+        ->and(__('call.invite.needs', [], 'en'))->toContain('needs a {brand} account with this number')
+        ->and(__('call.invite.needs', [], 'bn'))->toContain('{brand}')->not->toBe(__('call.invite.needs', [], 'en'));
 });
 
 it('takes back nothing of another consult', function (): void {

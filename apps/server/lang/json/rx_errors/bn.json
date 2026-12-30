@@ -42,9 +42,14 @@
     "rx_errors.own_words_agree": "টিক দিন: আপনার লেখা ওপরের সময় বদলায় না।",
     "rx_errors.continues_unknown": "আগের লাইনটি নেই।",
     "rx_errors.paper_gone": "এই কাগজ আপনার জন্য আর খোলা নেই।",
+    "rx_errors.paper_not_valid": "এই প্রেসক্রিপশন এখন আর চালু নেই। নতুনটি খুলুন।",
+    "rx_errors.first_day_outside": "যেদিন প্রেসক্রিপশন লেখা হয়েছে সেদিন বা তার পরের একটি দিন বেছে নিন।",
+    "rx_errors.times_count": "দিনে যতবার খেতে হয়, ততগুলো আলাদা সময় দিন।",
     "rx_errors.answered_already": "এই প্রশ্নের উত্তর আগেই দেওয়া হয়েছে।",
     "rx_errors.second_person": "অন্য একজনকে উত্তর দিতে হবে।",
     "rx_errors.name_known": "এই নাম তালিকায় আগে থেকেই আছে।",
     "rx_errors.contents_hold_each_other": "দুটি উপাদানের নাম একে অন্যের মধ্যে আছে। কারিগরি দলকে জানান।",
-    "rx_errors.list_not_loaded": "এই তালিকা প্রকাশের অপেক্ষায় নেই।"
+    "rx_errors.list_not_loaded": "এই তালিকা প্রকাশের অপেক্ষায় নেই।",
+    "rx_errors.report_closed": "বিনা খরচে রিপোর্ট পাঠানোর দিন শেষ। একটি ভিজিট বুক করুন।",
+    "rx_errors.report_answered": "ডাক্তার এই রিপোর্টের উত্তর দিয়ে দিয়েছেন।"
 }

@@ -81,6 +81,7 @@ export default function BookingList(props: BookingListViewPage) {
                         </Link>
                     </Button>
                 )}
+                <ReferralsWait referrals={props.referrals} />
                 <Tabs
                     label={title}
                     value={props.tab}
@@ -94,6 +95,40 @@ export default function BookingList(props: BookingListViewPage) {
                 {list.footer}
             </div>
         </AuthWorkArea>
+    );
+}
+
+/** A doctor asked for another doctor. Once nothing waits any more, a plain way to the old ones stays. */
+function ReferralsWait({
+    referrals,
+}: {
+    referrals: BookingListViewPage['referrals'];
+}) {
+    const { t } = useI18n();
+
+    if (referrals === null) {
+        return null;
+    }
+
+    const way = (
+        <Button
+            asChild
+            variant="secondary"
+            className={`${wrapButton} self-start`}
+        >
+            <Link href={referrals.url}>{t('referrals.title')}</Link>
+        </Button>
+    );
+
+    return referrals.waiting === 0 ? (
+        way
+    ) : (
+        <Alert tone="info" title={t('referrals.waits_title')}>
+            <div className="flex flex-col items-start gap-3">
+                <p>{t('referrals.waits_body')}</p>
+                {way}
+            </div>
+        </Alert>
     );
 }
 

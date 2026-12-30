@@ -11,6 +11,7 @@ use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Prescriptions\Actions\CancelPrescription;
 use App\Modules\Prescriptions\Actions\CloseForDoctor;
 use App\Modules\Prescriptions\Actions\Office\ReadForOffice;
+use App\Modules\Prescriptions\Actions\Office\ReadPrivateWarnings;
 use App\Modules\Prescriptions\Http\Requests\ReasonRequest;
 use App\Modules\Prescriptions\Http\Support\SignedInUser;
 use App\Modules\Prescriptions\Http\Support\WordsJson;
@@ -46,6 +47,7 @@ final readonly class OfficePrescriptionController
             'reasonMinChars' => app(SettingsService::class)->int('rx.amend_reason_min_chars'),
             'actions' => [
                 'read' => PublicUrl::to("{$here}/{$row->id}/read"),
+                'privateWarnings' => ! $isConsole && ReadPrivateWarnings::exist($row->id) ? PublicUrl::to("{$here}/{$row->id}/private-warnings") : null,
                 // A doctor holds the right to cancel too, for the own ones: that is another door (OwnPrescriptionController).
                 'cancel' => ! $isConsole && Gate::forUser(SignedInUser::of($request))->allows(RxPermissions::CANCEL) && $row->status !== 'cancelled'
                     ? PublicUrl::to("{$here}/{$row->id}/cancel") : null,
@@ -69,6 +71,14 @@ final readonly class OfficePrescriptionController
         ], $read->handle(SignedInUser::of($request), strtolower($prescription), $request->reason()))]);
     }
 
+    /** The private part of the warnings, with a reason of its own: the medical lead alone (decision 17). */
+    public function privateWarnings(ReasonRequest $request, string $prescription, ReadPrivateWarnings $read): JsonResponse
+    {
+        $this->assertOffice($request);
+
+        return new JsonResponse(['warnings' => $read->forLead(SignedInUser::of($request), strtolower($prescription), $request->reason())], 200, ['Cache-Control' => 'no-store, private']);
+    }
+
     /**
      * The rights alone do not say it: who helps in a consult may read there too. This door is for these two (spec/03, "SUP and ML R"), and
      * for a supervisor only while they are an approved doctor.
@@ -89,6 +99,9 @@ final readonly class OfficePrescriptionController
 
     public function cancel(ReasonRequest $request, string $prescription, CancelPrescription $cancel): JsonResponse
     {
+        // The key alone is not enough: every doctor holds it, for the own ones.
+        $this->assertOffice($request);
+
         return new JsonResponse(['status' => $cancel->byOffice(SignedInUser::of($request), strtolower($prescription), $request->reason())->status]);
     }
 }

@@ -46,6 +46,16 @@ final readonly class CancelBy
         return new self(RefundReason::OfficeCancel, $user, $shareShown, giveAll: $giveAll, words: $words, version: $version);
     }
 
+    /**
+     * The doctor cancels before the start, or the supervisor or the office for them (plan-WP-19 decision 15): everything back. The caller has
+     * taken the time out of the calendar and compared the version. The words of the reason stay in `booking_interventions`: they may name
+     * an illness of the doctor, and what stands on the booking is read by more people.
+     */
+    public static function doctor(User $user): self
+    {
+        return new self(RefundReason::DoctorUnavailable, $user, giveAll: true);
+    }
+
     /** Nobody answered until the start of a consult whose doctor cannot come: everything back (decision 31). */
     public static function doctorOut(): self
     {

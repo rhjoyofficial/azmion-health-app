@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One version of a prescription (spec/02 prescription_versions, FHIR Composition + Provenance, BR-13). Created as a
@@ -67,10 +68,15 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
 
     protected $table = 'prescription_versions';
 
-    /** @return array<string, AuditField> the name and the hash of a list of seals (SealLists), readable: the nightly check compares them */
+    /**
+     * What stands in the log as it is: the name and the hash of a list of seals (SealLists), which the nightly check compares, that a
+     * reason was given, and that a medical lead cancelled for the own side.
+     *
+     * @return array<string, AuditField>
+     */
     public function auditFields(): array
     {
-        return ['list_file' => AuditField::Clear, 'list_sha256' => AuditField::Clear];
+        return array_fill_keys(['list_file', 'list_sha256', 'reason_given', 'own_side'], AuditField::Clear);
     }
 
     protected $guarded = [];
@@ -129,6 +135,23 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
     public function shares(): HasMany
     {
         return $this->hasMany(PrescriptionShare::class, 'version_id');
+    }
+
+    /** @return HasOne<PrescriptionStart, $this> "I have the medicine" */
+    public function start(): HasOne
+    {
+        return $this->hasOne(PrescriptionStart::class, 'version_id');
+    }
+
+    /** Since when this one does not count any more: cancelled, or replaced by the signature of the next one. Null: it counts. */
+    public function endedAt(): ?CarbonImmutable
+    {
+        return match ($this->status) {
+            'cancelled' => $this->cancelled_at,
+            'superseded' => self::query()->where('prescription_id', $this->prescription_id)->where('version_no', '>', $this->version_no)
+                ->whereNotNull('signed_at')->orderBy('version_no')->first()?->signed_at,
+            default => null,
+        };
     }
 
     /** @return HasMany<FollowUpPlan, $this> */

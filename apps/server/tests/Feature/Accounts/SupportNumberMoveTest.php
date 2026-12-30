@@ -237,7 +237,8 @@ it('puts the typed name, birth date and numbers in no table, no log and no job p
     Queue::assertPushed(OpenSupportNumberMoveJob::class, function (OpenSupportNumberMoveJob $job): bool {
         $payload = serialize($job);
 
-        return $job instanceof ShouldBeEncrypted && ! str_contains($payload, 'Zebunnesa') && ! str_contains($payload, '1931');
+        // The whole birth date: the year alone also stands by chance in a random number or id of the job.
+        return $job instanceof ShouldBeEncrypted && ! str_contains($payload, 'Zebunnesa') && ! str_contains($payload, '1931-03-07');
     });
 })->with(['a known old number' => [true], 'an unknown old number' => [false]]);
 

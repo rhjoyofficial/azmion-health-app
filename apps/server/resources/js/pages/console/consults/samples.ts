@@ -73,6 +73,7 @@ export const written: RxDraft = {
         sign: '/console/prescriptions/p1/sign',
         change: '/console/prescriptions/p1/change',
         cancel: '/console/prescriptions/p1/cancel',
+        privateWarnings: null,
     },
 };
 

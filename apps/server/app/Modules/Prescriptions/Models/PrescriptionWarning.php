@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A warning raised while writing a prescription version (spec/02 prescription_warnings, FHIR DetectedIssue,
@@ -57,6 +58,12 @@ final class PrescriptionWarning extends Model
     public function version(): BelongsTo
     {
         return $this->belongsTo(PrescriptionVersion::class, 'version_id');
+    }
+
+    /** @return HasOne<PrescriptionPrivateWarning, $this> only WarningRows reads it, for the doctor who writes */
+    public function privateWarning(): HasOne
+    {
+        return $this->hasOne(PrescriptionPrivateWarning::class, 'warning_id');
     }
 
     /** @return BelongsTo<PrescriptionItem, $this> */

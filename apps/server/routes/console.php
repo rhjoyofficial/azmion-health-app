@@ -16,12 +16,17 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\AI\Jobs\AiWatchman;
+use App\Modules\AI\Jobs\DueBriefsJob;
+use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
+use App\Modules\Booking\Jobs\PassOfferLapseJob;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
 use App\Modules\Calls\Jobs\DecideOverdueJob;
+use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
@@ -54,6 +59,10 @@ use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
+use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
+use App\Modules\Prescriptions\Jobs\MakePapersJob;
+use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
+use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
 use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
@@ -137,8 +146,12 @@ Schedule::job(new ReleaseUnpaidBookingsJob)->everyMinute()->withoutOverlapping()
 Schedule::job(new TickInstantQueueJob)->everyFiveSeconds();
 // Decision 31: a doctor who cannot come, or who can after all, and the bookings nobody answered for.
 Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
+// Plan-WP-19 decision 17: the offer of a dearer doctor that nobody answered in time.
+Schedule::job(new PassOfferLapseJob)->everyMinute()->withoutOverlapping();
 // Decision 41: who did not come. While nobody can say who was in a call, nobody is judged.
 Schedule::job(new NoShowCheckJob)->everyMinute()->withoutOverlapping();
+// Decision 43: a referral nobody answered or booked in its days.
+Schedule::job(new ExpireReferralsJob)->hourlyAt(35)->withoutOverlapping();
 // Decision 48: the forms and recordings of people whose years of the health record are over.
 Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 
@@ -170,6 +183,8 @@ Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')-
 Schedule::job(new LookAtRoomsJob)->everyFifteenSeconds()->withoutOverlapping(2);
 Schedule::job(new RingJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
+// Numbers of invited guests, some days after the consult was closed (plan-WP-16, beside the call 18).
+Schedule::job(new ForgetInvitedNumbersJob)->dailyAt('03:55')->timezone('Asia/Dhaka')->withoutOverlapping(120);
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
@@ -191,6 +206,13 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 // every night the seals and the cancels are looked at.
 Schedule::job(new ChaseUnsignedJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new DropOldChangesJob)->hourlyAt(50)->withoutOverlapping();
+// Decision 30: papers whose file was never made, because the PDF maker or a worker was away.
+Schedule::job(new MakePapersJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 37: the bells of the next quarter of an hour, and a week before a medicine "until the next visit" ends.
+Schedule::job(new PlanMedicineTimesJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new TellVisitDueJob)->dailyAt('10:05')->timezone('Asia/Dhaka')->withoutOverlapping();
+// Decision 8: papers signed before the patient's side stood.
+Schedule::job(new FillPatientRowsJob)->dailyAt('02:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('prescriptions:verify')->dailyAt('00:50')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Support (plan-WP-15 decisions 21 and 34): danger words nobody has looked at, and conversations nobody went on with.
@@ -200,6 +222,11 @@ Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
 Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
 // Decision 40: what came through the contact page and is no complaint.
 Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The AI (plan-WP-20 decision 15): tasks whose worker was killed are taken up again.
+Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
+// Decision 11: the brief for the doctor, some time before the consult.
+Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

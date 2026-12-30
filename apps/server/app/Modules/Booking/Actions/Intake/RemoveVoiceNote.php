@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Models\User;
+use App\Modules\Booking\Events\VisitWordsChanged;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\BookingProblem;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ final class RemoveVoiceNote
                 return;
             }
             $note->delete();
+            DB::afterCommit(static fn () => VisitWordsChanged::dispatch($booking->id));
             $this->audit->audit('voice_note.removed', $note, ['file_id' => $note->file_id, 'duration_s' => $note->duration_s]);
             $file = StoredFile::query()->find($note->file_id);
             if ($file !== null) {

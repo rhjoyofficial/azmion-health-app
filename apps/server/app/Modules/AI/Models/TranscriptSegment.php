@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * One transcribed line of a call (spec/02 transcript_segments, FR-AID-02, 06). Not partitioned (RT-52, plan-WP-05
- * R21), so (call_participant_id, seq) is the retry guard on its own. The participant belongs to the session and
+ * R21), so (call_participant_id, origin, seq) is the retry guard on its own. The participant belongs to the session and
  * the session to the consult (composite FKs). Text is encrypted. The ids point at the Calls module: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $call_session_id
  * @property string $call_participant_id
  * @property string $speaker_side
+ * @property string $origin live or after_call
+ * @property string|null $recording_track_id
  * @property int $seq
  * @property int $start_ms
  * @property int $end_ms

@@ -12,6 +12,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\DoctorPortal\Support\Interventions;
 use App\Modules\Doctors\Support\CannotCome;
 use App\Modules\Doctors\Support\SlotDesk;
 use Closure;
@@ -114,9 +115,13 @@ final class TellPatientsDoctorIsOutJob implements ShouldQueue
         }
     }
 
+    /**
+     * Quiet while the patient is asked whether another doctor may take the consult (plan-WP-19 decision 16): "choose another time" beside
+     * that question would contradict it. When it ends without a yes, the booking comes back here.
+     */
     private function mark(Booking $booking, Clock $clock, BookingNotices $notices, AuditLogger $audit): void
     {
-        if ($booking->doctor_out_since !== null) {
+        if ($booking->doctor_out_since !== null || app(Interventions::class)->pendingOf($booking->id) !== null) {
             return;
         }
         $now = $clock->now();

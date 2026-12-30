@@ -16,6 +16,8 @@ const DOCTOR_DOORS = [
     'dorodi.doctor_erase' => ['app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php'],
     // The working data of a doctor who left (group 3b).
     'dorodi.doctor_left' => ['app/Modules/Doctors/Support/LeftDoctorData.php'],
+    // The deletion of a person: the words of a doctor's emergency are emptied (plan-WP-19).
+    'dorodi.person_erase' => ['app/Modules/DoctorPortal/Support/Interventions.php'],
     // sample:reset.
     'dorodi.sample_reset' => ['app/Core/Sample/SampleRunner.php'],
     // A chat, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
@@ -42,6 +44,13 @@ const DOCTOR_DOOR_GUARDS = [
     // support_case_may_go: chats and complaints of a sample LOGIN, and what the retention ends; contact_messages_guard: sample messages.
     'database/migrations/2026_12_24_015020_create_what_people_tell_us.php',
     'database/migrations/2026_12_24_015025_guard_complaints.php',
+    // booking_interventions_guard: what a doctor did with a booking of a sample PERSON goes with sample:reset only, and the erasure of a person
+    // empties the reason and nothing else (Wp19SchemaTest).
+    'database/migrations/2026_12_29_019005_extend_booking_interventions.php',
+    // booking_history_guard again, with the door that 012000 gave it word for word; new is only "fits me", which is no door.
+    'database/migrations/2026_12_29_019010_booking_moves_by_the_doctor.php',
+    // call_messages_guard: a line beside the consult of a sample PERSON goes with sample:reset only (plan-WP-16, CallMessageSampleDoorTest).
+    'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */
@@ -64,6 +73,14 @@ test('a door of the doctor tables is opened by its one writer and read by the gu
     expect(array_values(array_diff($found, $writers, DOCTOR_DOOR_GUARDS)))->toBe([], "{$flag} is named by a file that may not open it")
         ->and(array_intersect($found, DOCTOR_DOOR_GUARDS))->not->toBe([], "{$flag}: no guard reads it");
 })->with(array_map(fn (string $flag, array $writers): array => [$flag, $writers], array_keys(DOCTOR_DOORS), DOCTOR_DOORS));
+
+test('a guard only asks whether a door is open: no migration opens one', function (string $file): void {
+    $code = (string) file_get_contents(dirname(__DIR__, 2).'/'.$file);
+
+    // Each mention of a flag in the code is the question current_setting(flag, true); what is left over would be an opener.
+    $code = (string) preg_replace(['~/\*.*?\*/~s', '~^\s*(//|--|\*).*$~m', "~current_setting\('dorodi\.[a-z_]+', true\)~"], '', $code);
+    expect($code)->not->toContain('dorodi.')->not->toMatch('/set_config|\bSET\s+(LOCAL|SESSION)\b/i');
+})->with(DOCTOR_DOOR_GUARDS);
 
 test('no other door exists: every flag of ours that a guard reads is on the list', function (): void {
     $read = [];

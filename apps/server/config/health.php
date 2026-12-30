@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Health\Checks\AiServiceCheck;
 use App\Core\Health\Checks\CacheCheck;
 use App\Core\Health\Checks\CallServerCheck;
 use App\Core\Health\Checks\DatabaseCheck;
@@ -35,6 +36,7 @@ return [
         NightCheck::class,
         DangerWordsCheck::class,
         LateComplaintsCheck::class,
+        AiServiceCheck::class,
         CallsCheck::class,
         QueueRunnerCheck::class,
     ],

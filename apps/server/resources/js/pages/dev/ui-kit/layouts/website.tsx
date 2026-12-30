@@ -2,7 +2,7 @@
 // SiteShell of the public website, so the language switch is links here too.
 import { Head, router } from '@inertiajs/react';
 import { useI18n } from '@/kit/i18n/i18n';
-import { PageStateBlock } from '@/kit/layouts/slots';
+import { PageStateBlock } from '@/kit/layouts/page-state';
 import { SiteShell } from '@/site/site-shell';
 import { DemoCards, DemoStateLinks, demoState } from '../demo-content';
 import type { DemoProps } from '../demo-content';

@@ -31,6 +31,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'booking',
         'booking_find',
         'booking_mine',
+        'booking_new_doctor',
         'booking_steps',
         'common',
         'complaints',
@@ -39,6 +40,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'nav',
         'notices',
+        'referrals',
+        // WP-17: the prescriptions of a person.
+        'rx_my',
+        'rx_report',
         'support',
         'vault_pages',
     ],
@@ -125,9 +130,12 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'accounts',
         'admin_common',
         'admin_nav',
+        'ai',
         'auth',
         'auth_errors',
         'booking',
+        'booking_doctor_out',
+        'booking_find',
         'booking_office',
         'common',
         'complaints',
@@ -149,6 +157,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         // WP-17: the prescription of a consult, and one that a supervisor reads for the office.
         'rx_office',
         'rx_page',
+        // WP-17: reports that patients sent after a consult.
+        'rx_report',
         'schedule',
         // The player of a video.
         'site_videos',
@@ -158,6 +168,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
         'accounts',
+        'admin_ai',
         'admin_areas',
         'admin_brand',
         'admin_cms',
@@ -171,7 +182,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth',
         'auth_errors',
         'booking',
+        'booking_doctor_out',
+        'booking_find',
         'booking_office',
+        'call_office',
         'common',
         'complaints_desk',
         'contact_desk',

@@ -119,7 +119,10 @@ declare(strict_types=1);
  * Named departures of plan-WP-12 (decision 47; at the end of this file): NEW rate_limits.danger_check [60, 1] (decision 11),
  * and four rows with spec_row null, class none: booking.max_unpaid, booking.max_lapsed_per_day,
  * booking.danger_check_minutes, intake.voice_note.max_mb. With 12b three more: queue.instant.typical_minutes (none),
- * refunds.queue_leave_bp and refunds.queue_leave_after_doctor_bp (money). booking.reschedule_min_hours has a new description (CR-36).
+ * refunds.queue_leave_bp and refunds.queue_leave_after_doctor_bp (money). With 12c referral.valid_days (none). booking.reschedule_min_hours has a new description (CR-36).
+ *
+ * Named departures of plan-WP-19 (decisions 18 and 19): two rows with spec_row null, noshow.free_after_doctor_move (class money)
+ * and doctor_emergency.tell_office_after (none).
  */
 
 return [
@@ -375,6 +378,23 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Doctor no-shows in 30 days before operations is alerted.',
+    ],
+    // plan-WP-19 decisions 18 and 19.
+    [
+        'key' => 'noshow.free_after_doctor_move', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'A patient who does not come to a time the doctor chose, and never said that it fits, gets everything back.',
+    ],
+    [
+        'key' => 'doctor_emergency.tell_office_after', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A doctor may say so often in 30 days that they cannot come before the office is told; nobody is blocked.',
     ],
     // 2.5 Booking, queue and follow-up
     [
@@ -1471,6 +1491,31 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Safety text the patient helper shows, in Bangla and English.',
+    ],
+    // plan-WP-20: how long the AI may take, how long it is left alone after faults, and when the brief is made.
+    [
+        'key' => 'ai.brief_minutes_before', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 5, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes before the start of a consult when the AI writes the brief for the doctor.',
+    ],
+    [
+        'key' => 'ai.breaker_open_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 10, 'max' => 3600, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Seconds the AI is left alone after too many failures, before one task tries again.',
+    ],
+    [
+        'key' => 'ai.answer_seconds', 'spec_row' => null, 'type' => 'json',
+        'default' => ['write' => 60, 'hear' => 300],
+        'min' => 5, 'max' => 600, 'allowed' => ['required_keys' => ['write', 'hear']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Seconds the AI may take for an answer: write is for text, hear is for sound.',
     ],
     // 2.13 Prescriptions and documents
     [
@@ -2836,6 +2881,14 @@ return [
         'description' => 'Minutes after the end of a call in which an invited guest may still read what was sent since they came in.',
     ],
     [
+        'key' => 'calls.invite_number_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 1, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days after a consult is closed until the phone numbers of the people invited into its call are deleted.',
+    ],
+    [
         'key' => 'calls.max_people', 'spec_row' => null, 'type' => 'int',
         'default' => 6,
         'min' => 2, 'max' => 10, 'allowed' => null,
@@ -3003,5 +3056,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on what a login of a partner does with orders, per user: [count, minutes].',
+    ],
+    // plan-WP-12 decision 43 (12c).
+    [
+        'key' => 'referral.valid_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 1, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days a patient has to answer and book a referral of a doctor before it ends.',
     ],
 ];

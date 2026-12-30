@@ -1,4 +1,4 @@
-// The Idempotency-Key of one write: the server does what comes with the same key once.
+// The key of one press (Idempotency-Key). In a file of its own: a page of a patient needs it without the words and the code of the videos.
 
 /** A random UUID; `crypto.randomUUID` is missing on a page opened without https (a phone on the office network). */
 export function newKey(): string {
