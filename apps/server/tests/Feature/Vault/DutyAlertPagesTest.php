@@ -144,7 +144,8 @@ it('writes into both logs as whom each doctor acted: on duty, or as the supervis
     $looks = fn (User $who): array => DB::table('access_logs')->where('user_id', $who->id)->distinct()->pluck('role')->all();
     $acts = fn (User $who): array => DB::table('audit_logs')->where('actor_user_id', $who->id)->where('action', 'like', 'vault.alert.%')->orderBy('action')->pluck('actor_role', 'action')->all();
     expect([$looks($this->doctor), $looks($leader)])->toBe([['DUT'], ['SUP']])
-        ->and($acts($this->doctor))->toBe(['vault.alert.acknowledged' => 'DUT', 'vault.alert.outcome' => 'DUT', 'vault.alert.phone_shown' => 'DUT'])
+        // "Not reached" escalates the alert in the same moment.
+        ->and($acts($this->doctor))->toBe(['vault.alert.acknowledged' => 'DUT', 'vault.alert.escalated' => 'DUT', 'vault.alert.outcome' => 'DUT', 'vault.alert.phone_shown' => 'DUT'])
         ->and($acts($leader))->toBe(['vault.alert.outcome' => 'SUP', 'vault.alert.taken_over' => 'SUP']);
 });
 
