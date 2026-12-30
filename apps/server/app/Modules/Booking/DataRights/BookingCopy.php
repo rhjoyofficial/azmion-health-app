@@ -206,6 +206,9 @@ final class BookingCopy
     private function referrals(SectionPart $part, string $personId, string $locale): void
     {
         $referrals = array_values(Referral::query()->whereIn('from_consult_id', $this->consults->idsOf($personId))->orderByDesc('created_at')->orderByDesc('id')->get()->all());
+        if ($referrals === []) {
+            return;
+        }
         $states = $this->states->ofMany($referrals);
         $all = new Collection($referrals);
         $doctors = $this->with->doctors(array_values(array_unique([...self::each($all, 'from_doctor_id'), ...self::each($all, 'to_doctor_id')])));
