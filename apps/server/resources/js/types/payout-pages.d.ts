@@ -12,6 +12,20 @@ export type OfficePayoutAccount = {
     last4: string;
 };
 
+/** The doctor did not come and the rule gave back less than all: nobody earned what is left. */
+export type LeftShareRow = {
+    id: string;
+    doctorName: string;
+    leftTaka: number;
+    since: string;
+    paymentUrl: string | null;
+    askUrl: string | null;
+    /** `waits`: somebody asked, and a second person has to answer. */
+    whyNot: 'own_side' | 'waits' | null;
+};
+
+export type LeftShareList = { rows: LeftShareRow[]; hasMore: boolean };
+
 /** Why no batch may pay this doctor now. */
 export type PayoutProblem =
     | 'payout_no_account'

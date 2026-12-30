@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { LeftShareList, LeftShareRow } from '@/types/payment-pages';
+import type { LeftShareList, LeftShareRow } from '@/types/payout-pages';
 import { DecisionDialog, cardClass } from './parts';
 import type { Decide } from './parts';
 

@@ -2,7 +2,6 @@
 import type {
     FinanceDueRow,
     FinanceDuesPage,
-    LeftShareRow,
     FinancePaymentPage,
     FinancePaymentRow,
     FinancePaymentsPage,
@@ -15,6 +14,7 @@ import type {
     RefundRequestOpen,
     WaitingRow,
 } from '@/types/payment-pages';
+import type { LeftShareRow } from '@/types/payout-pages';
 
 const HOME = '/admin/money';
 

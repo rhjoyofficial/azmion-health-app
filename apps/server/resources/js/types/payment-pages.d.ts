@@ -12,7 +12,7 @@
 // - A PaymentProblem comes back in Inertia's shared `errors` under its field (`total` or `form`), with its code and its facts in
 //   `flash.payment_problem` (PaymentProblemFlash): a page that offers another button asks the code, never the words.
 // - A list goes by cursor, 20 rows, newest first, and says no total.
-import type { OfficePayoutAccount } from './payout-pages';
+import type { LeftShareList, OfficePayoutAccount } from './payout-pages';
 import type { CursorMeta } from '@/kit/data/list-query';
 import type { AccountStepUp } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
@@ -569,20 +569,6 @@ export type RefundRequestOpen = {
     /** Null: the own side. */
     answerUrl: string | null;
 };
-
-/** The doctor did not come and the rule gave back less than all: nobody earned what is left. */
-export type LeftShareRow = {
-    id: string;
-    doctorName: string;
-    leftTaka: number;
-    since: string;
-    paymentUrl: string | null;
-    askUrl: string | null;
-    /** `waits`: somebody asked, and a second person has to answer. */
-    whyNot: 'own_side' | 'waits' | null;
-};
-
-export type LeftShareList = { rows: LeftShareRow[]; hasMore: boolean };
 
 /** What waits stands first: an asked refund never runs out by itself. */
 export type FinanceRefundsPage = {
