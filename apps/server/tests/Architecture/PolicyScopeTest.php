@@ -73,8 +73,8 @@ function policyScopeRows(): array
 
     return [
         DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
-        // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's.
-        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking]],
+        // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's. `actForDoctor` asks for a key of its own (test below).
+        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'actForDoctor' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking]],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
         // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
         PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],
@@ -138,6 +138,25 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     $request = DataRightsRequest::factory()->create(['type' => 'deletion']);
     expect(app(DataRightsRequestPolicy::class)->accept($admin, $request)->allowed())->toBeFalse()
         ->and(app(DataRightsRequestPolicy::class)->undoAccept($admin, $request)->allowed())->toBeFalse();
+});
+
+it('lets only operations act for a doctor who cannot come, whatever role was given the key (plan-WP-19 decision 14)', function (): void {
+    AccessFixtures::boot();
+    DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
+    DB::insert('INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.has_login AND p.key = ? ON CONFLICT DO NOTHING', [BookingPermissions::DOCTOR_OUT]);
+    DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER USER');
+    app(PermissionSet::class)->flush();
+    $booking = Booking::factory()->create();
+    $may = [];
+
+    foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
+        if (app(BookingPolicy::class)->actForDoctor(FactorsFixtures::user([(string) $role]), $booking)->allowed()) {
+            $may[] = $role;
+        }
+    }
+
+    // A doctor passes as the doctor of this booking or as the supervisor of a running shift, never by the role: DoctorOut tests.
+    expect($may)->toBe(['OPS']);
 });
 
 it('names only operations and admin as deciders of a number move, whatever role was given the key (decision 37)', function (): void {

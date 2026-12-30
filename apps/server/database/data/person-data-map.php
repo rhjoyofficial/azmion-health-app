@@ -54,6 +54,7 @@ return [
 
         // M01 Foundation and the Core logs the erasure keeps or deletes (WP-08, decision 33).
         'users.id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: the login is tombstoned by TombstoneLogin (status erased); other records point at it', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'users.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'anonymise:phone_hash', 'owner_wp' => 'WP-08', 'implemented' => true],
         'user_roles.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: every role is revoked; the row is the record of who held which role', 'owner_wp' => 'WP-08', 'implemented' => true],
         'user_two_factor.user_id' => ['subject' => 'person', 'export' => 'none: two-step secrets are never exported', 'erase' => 'keep_tombstoned: two-step is forced on and its secrets cleared by TombstoneLogin', 'owner_wp' => 'WP-08', 'implemented' => true],
         'device_sessions.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
@@ -112,8 +113,13 @@ return [
         'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
         'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // Why the doctor could not come is not in the copy: it is the doctor's own, and may be an illness (plan-WP-19 decision 19).
+        'booking_interventions.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
+        'booking_interventions.reason' => ['subject' => 'person', 'export' => 'none: words of the doctor or the office for the office; no page of the patient shows them', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-19', 'implemented' => true],
         'intake_forms.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'voice_notes.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // plan-WP-12 decision 43: what a doctor asked for hangs on the consult it came from.
+        'referrals.from_consult_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'checkouts.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
         'checkouts.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
         'invoices.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
@@ -173,13 +179,15 @@ return [
         'contact_messages.phone_hash' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
         'contact_messages.email_enc' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
         'contact_messages.body_enc' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
-        'consults.person_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'call_invites.invited_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'call_messages.sender_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'call_participants.user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'consults.person_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_invites.invited_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_invites.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'anonymise:phone_hash', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_invites.phone_last3' => ['subject' => 'person', 'export' => 'none: the number of somebody else who was invited', 'erase' => 'anonymise:phone_last3', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_messages.sender_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'call_participants.user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
         'recording_access_logs.user_id' => ['subject' => 'person', 'export' => 'none: who watched a recording, operations evidence', 'erase' => 'keep_until_retention:retention.recordings.years', 'owner_wp' => 'WP-16', 'implemented' => false],
-        'prescriptions.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-17', 'implemented' => false],
-        'medication_reminders.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'delete', 'owner_wp' => 'WP-17', 'implemented' => false],
+        'prescriptions.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-17', 'implemented' => true],
+        'medication_reminders.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'delete', 'owner_wp' => 'WP-17', 'implemented' => true],
         'vault_items.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'observations.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: values a doctor or a lab wrote and values that raised an alert stay restricted until retention; values the person typed, and values the machine read out of a paper that is emptied, are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'timeline_entries.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: entries of kept items stay restricted until retention; entries of deleted uploads are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
@@ -189,7 +197,7 @@ return [
         'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
         'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
         'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
-        'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'keep_until_retention:retention.ai_jobs.days', 'owner_wp' => 'WP-20', 'implemented' => false],
+        'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'anonymise:content_enc', 'owner_wp' => 'WP-20', 'implemented' => true],
         'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
         'ai_chat_sessions.user_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
         'service_orders.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
@@ -209,7 +217,7 @@ return [
 
     'actor_reference' => [
         'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
-        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
+        'booking_interventions.acted_by_user_id', 'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaint_statements.asked_by',
         // Our own people and what they did. Whom of us a complaint is about stays with the complaint, for its years.
@@ -237,8 +245,8 @@ return [
         'notification_templates.edited_by', 'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_items.marked_by', 'payout_runs.approved_by',
         'payout_runs.created_by', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
-        'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_versions.cancelled_by',
-        'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',
+        'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by',
+        'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',
         'recording_requests.approved_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
         'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
         'rule_sets.reviewed_by', 'schedule_exceptions.created_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
@@ -251,13 +259,13 @@ return [
     ],
 
     'identifying_columns' => [
-        'account_invitations.phone_hash', 'account_invitations.phone_last3', 'phone_change_requests.old_phone_hash',
+        'account_invitations.phone_hash', 'account_invitations.phone_last3', 'call_invites.phone_hash', 'call_invites.phone_last3', 'phone_change_requests.old_phone_hash',
         'phone_change_requests.new_phone_hash', 'phone_change_requests.new_phone_enc', 'otp_codes.phone_hash',
         'auth_events.phone_hash', 'family_groups.name', 'notifications.title', 'notifications.body_enc',
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked', 'message_logs.to_enc',
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason', 'no_show_records.override_reason',
-        'refund_requests.reason', 'refund_requests.answer',
+        'refund_requests.reason', 'refund_requests.answer', 'booking_interventions.reason',
         'alarm_phones.phone_hash', 'alarm_phones.phone_enc',
         'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note', 'settlement_rows.resolution_note',
         'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',

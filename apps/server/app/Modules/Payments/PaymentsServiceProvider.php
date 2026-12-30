@@ -23,7 +23,6 @@ use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\DoctorPayouts;
 use App\Modules\Payments\Contracts\EarningHolds;
 use App\Modules\Payments\Contracts\FeeLookup;
-use App\Modules\Payments\Contracts\PassDeals;
 use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
@@ -56,7 +55,6 @@ use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\NoDiscounts;
 use App\Modules\Payments\Support\NoEarningHolds;
-use App\Modules\Payments\Support\NoPasses;
 use App\Modules\Payments\Support\NothingEarned;
 use App\Modules\Payments\Support\OwnBookingMoney;
 use App\Modules\Payments\Support\PassMoneyDesk;
@@ -92,9 +90,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         // The module of the perks binds the real one.
         $this->app->bindIf(Discounts::class, NoDiscounts::class);
         $this->app->bindIf(ConsultFinal::class, NothingEarned::class);
-        // WP-19 binds the real one.
-        $this->app->bindIf(PassDeals::class, NoPasses::class);
-        // WP-15 binds its own answer: an open complaint holds the share (plan-WP-13 decision 37).
+        // The Support module binds its own answer: an open complaint holds the share (plan-WP-13 decision 37).
         $this->app->bindIf(EarningHolds::class, NoEarningHolds::class);
         $this->app->bind(DoctorPayouts::class, PayoutsUnderWay::class);
         // plan-WP-15 decision 13. Who may hear it: only the login that paid (Support\Messages\LoginThatPaid).

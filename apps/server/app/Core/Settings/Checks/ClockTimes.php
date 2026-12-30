@@ -42,7 +42,12 @@ final class ClockTimes implements CrossSettingCheck
         }
 
         // An open window over midnight would make "tomorrow at the opening" mean two days.
-        return $key === self::OPEN && ($value['from'] ?? '') >= ($value['to'] ?? '') ? 'from must be before to' : null;
+        if ($key === self::OPEN && ($value['from'] ?? '') >= ($value['to'] ?? '')) {
+            return 'from must be before to';
+        }
+
+        // Morning, noon and night of a medicine (plan-WP-17 decision 37). That no time stands there twice is checked for every list.
+        return $key === self::LIST && count($value) < 3 ? 'must hold at least three times: morning, noon and night' : null;
     }
 
     public static function isClockTime(string $time): bool

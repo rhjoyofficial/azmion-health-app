@@ -22,8 +22,13 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // plan-WP-12 decision 43: a doctor asks the patient to see another doctor.
+        'referral' => ['app' => '/app/people/{person}/referrals/{id}'],
         // The page where the doctor writes, signs and ends (WP-17).
         'consult_prescription' => ['console' => '/console/consults/{id}/prescription'],
+        // The patient's page; for the doctor the one paper that doctor signed; for the medical lead the page that asks for a reason first.
+        'prescription' => ['app' => '/app/prescriptions/{id}', 'console' => '/console/prescriptions/{id}', 'admin' => '/admin/prescriptions/{id}'],
+        'report' => ['app' => '/app/reports/{id}', 'console' => '/console/reports/{id}'],
         // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
         'consult' => [
             'app' => '/app/people/{person}/consults/{id}/call',
@@ -78,6 +83,8 @@ final class NoticeAddresses
         // To the doctor whose money it is; the page shows the own earnings only.
         'doctor_earnings' => ['console' => '/console/earnings'],
         'withdrawal_request' => ['admin' => '/admin/money/withdrawals'],
+        // The money of the AI for today is spent (WP-20).
+        'ai_vendor' => ['admin' => '/admin/ai'],
     ];
 
     public static function knows(string $type): bool

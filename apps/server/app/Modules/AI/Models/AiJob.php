@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AI\Models;
 
+use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
 use Database\Factories\AI\AiJobFactory;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property string $id
  * @property string $kind
+ * @property string $capability the switch it hangs on
  * @property string $vendor_id
  * @property string|null $model
  * @property string|null $consult_id
@@ -32,7 +34,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $input_tokens
  * @property int|null $output_tokens
  * @property int|null $audio_seconds
- * @property string|null $error
+ * @property string|null $error a code, never a sentence
+ * @property string|null $prompt_version
+ * @property string|null $input_hash 32 raw bytes
+ * @property int $cost_usd_micros
+ * @property int|null $latency_ms
+ * @property int $runs
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -50,11 +57,15 @@ final class AiJob extends Model
     protected function casts(): array
     {
         return [
+            'input_hash' => Bytea::class,
             'started_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
             'input_tokens' => 'integer',
             'output_tokens' => 'integer',
             'audio_seconds' => 'integer',
+            'cost_usd_micros' => 'integer',
+            'latency_ms' => 'integer',
+            'runs' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

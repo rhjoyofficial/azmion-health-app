@@ -9,11 +9,13 @@ import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
 import { PhoneInput } from '@/kit/forms/phone-input';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useBrand } from '@/kit/navigation/brand-logo';
 import type { CallInvitation, CallInvitations } from '@/types/calls-pages';
 import { POLL, useAskAgain } from './beside';
 
 export function CallInvite({ url, news }: { url: string; news: number }) {
     const { t } = useI18n();
+    const brand = useBrand();
     const [list, setList] = useState<CallInvitations | null>(null);
     const [isFailed, setIsFailed] = useState(false);
     const [phone, setPhone] = useState<string | null>(null);
@@ -109,6 +111,10 @@ export function CallInvite({ url, news }: { url: string; news: number }) {
                 onSubmit={(event) => void invite(event)}
                 className="flex min-w-0 flex-col gap-2"
             >
+                {/* For every number alike: the answer never says that a number has no account, so nobody waits for an SMS that never went out. */}
+                <p className="text-body text-text-secondary">
+                    {t('call.invite.needs', { brand: brand.name })}
+                </p>
                 <FormField
                     label={t('call.invite.phone')}
                     hint={

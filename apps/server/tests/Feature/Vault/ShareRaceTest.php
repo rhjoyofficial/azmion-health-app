@@ -21,6 +21,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\RaceDoctors;
 use Tests\Support\RaceTurn;
 
 /*
@@ -58,6 +59,7 @@ function shareRaceCleanup(PDO $pdo, string $marker): void
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+    RaceDoctors::delete($pdo, $marker);
     foreach ($tables as $table) {
         $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$marker]);
     }
@@ -260,3 +262,12 @@ it('two shares of one paper with one doctor at once: one share, with the later e
         ->and($live)->toHaveCount(1)
         ->and($live[0]->endsAt->equalTo(CarbonImmutable::now()->addHours(72)))->toBeTrue();
 })->with(SHARE_RACE_LEVELS);
+
+it('leaves no doctor behind for the tests after it, also one whose random id is older than this test', function (): void {
+    shareRaceCommitted(fn () => Doctor::factory()->create(['id' => '00000000-0000-4000-8000-000000000001', 'full_name' => 'Abul Kalam']));
+    $pdo = DB::connection(SHARE_RACE_MAIN)->getPdo();
+
+    shareRaceCleanup($pdo, $this->marker);
+
+    expect((int) $pdo->query('SELECT count(*) FROM doctors')->fetchColumn())->toBe(0);
+});

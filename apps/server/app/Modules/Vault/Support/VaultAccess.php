@@ -25,7 +25,7 @@ final class VaultAccess
 {
     /**
      * The one source of papers a caregiver and a family adult see. What a doctor or the system wrote needs more scopes than
-     * `vault_all` (decision 24); until WP-16 and WP-17 bring that rule, the own side alone sees it.
+     * `vault_all` (decision 24): a signed prescription asks for the scope `prescriptions`, and the rest is for the own side alone.
      */
     private const string OTHERS_SEE = 'upload';
 
@@ -56,8 +56,11 @@ final class VaultAccess
     public function itemBasis(User $viewer, VaultItem $item, VaultRight $right): ?PersonBasis
     {
         $basis = $item->status === 'active' ? $this->basis($viewer, $item->person_id, $right) : null;
+        if ($basis !== null && $item->prescription_version_id !== null && ! $this->readsPrescriptions($viewer, $item->person_id)) {
+            return null;
+        }
 
-        return $basis === null || ! self::showsSource($basis, $item->source) || $this->privacy->hides($viewer, $item->person_id, HiddenItemType::VaultItem->value, $item->id) ? null : $basis;
+        return $basis === null || ! self::showsSource($basis, $item) || $this->privacy->hides($viewer, $item->person_id, HiddenItemType::VaultItem->value, $item->id) ? null : $basis;
     }
 
     /**
@@ -75,15 +78,22 @@ final class VaultAccess
             return $items->whereRaw('false');
         }
         if (! VaultRight::isOwnSide($basis)) {
-            $items->where('vault_items.source', self::OTHERS_SEE);
+            $items->where(fn (Builder $seen) => $seen->where(fn (Builder $papers) => $papers->where('vault_items.source', self::OTHERS_SEE)->whereNull('vault_items.prescription_version_id'))
+                ->when($this->readsPrescriptions($viewer, $personId), fn (Builder $also) => $also->orWhereNotNull('vault_items.prescription_version_id')));
         }
 
         return $items->withoutHiddenFor($viewer, $personId);
     }
 
-    private static function showsSource(PersonBasis $basis, string $source): bool
+    private static function showsSource(PersonBasis $basis, VaultItem $item): bool
     {
-        return VaultRight::isOwnSide($basis) || $source === self::OTHERS_SEE;
+        return VaultRight::isOwnSide($basis) || $item->source === self::OTHERS_SEE || $item->prescription_version_id !== null;
+    }
+
+    /** The paper of a signed prescription follows the scope `prescriptions` (plan-WP-17 decision 36); the own side has every scope. */
+    private function readsPrescriptions(User $viewer, string $personId): bool
+    {
+        return $this->guard->basisOf($viewer, $personId, Scope::Prescriptions) !== null;
     }
 
     public function authorizeItem(User $viewer, VaultItem $item, VaultRight $right): PersonBasis

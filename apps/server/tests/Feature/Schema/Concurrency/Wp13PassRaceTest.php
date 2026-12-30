@@ -159,7 +159,13 @@ it('the offer ends while its money comes: the pass stands, or the difference goe
 })->with(RacePair::LEVELS)->with(['the money first' => true, 'the end first' => false]);
 
 it('the booking is cancelled while the money of its pass comes: a cancelled consult goes to nobody, and the difference goes back alone', function (string $level): void {
-    $passId = ($this->pass)(700);
+    $passId = $this->pair->committed(function (): string {
+        $dearer = CalendarFixtures::doctor();
+        $slotId = BookingFixtures::slot($dearer, '2027-01-17 09:00');
+        DB::table('slots')->where('id', $slotId)->update(['status' => 'held', 'hold_expires_at' => $this->clock->now()->addMinutes(30)]);
+
+        return PassStandIn::pass($this->booking, 700, $dearer, $slotId);
+    });
     $paymentId = ($this->atTheBank)($passId);
 
     $answer = $this->pair->raceThenAgain($level, fn () => MyBookingFixtures::cancel($this->user, $this->booking->id, 10000), ($this->settle)($paymentId));

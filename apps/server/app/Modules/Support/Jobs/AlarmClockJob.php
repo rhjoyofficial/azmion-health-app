@@ -20,13 +20,14 @@ use App\Modules\Support\Support\OpenHours;
 use App\Modules\Support\Support\StaffAlarm;
 use App\Modules\Support\Support\StaffWho;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Every minute, for danger words (plan-WP-15 decision 34): the round that the brake held back, or the second one; a task for what
  * nobody has looked at after 15 minutes, due at once by day and when we open at night; a word to the admins when such a task, a
- * dangerous value or a care call is late.
+ * dangerous value or a care call is late. A care call is due at once, so that it stands first in the list, and late after the same 15 minutes.
  */
 final class AlarmClockJob implements ShouldQueue
 {
@@ -80,7 +81,9 @@ final class AlarmClockJob implements ShouldQueue
 
     private function late(Notifier $notifier, Clock $clock): void
     {
-        $late = SupportTask::query()->whereIn('status', ['open', 'in_progress'])->where('due_at', '<', $clock->now())->whereNull('late_told_at')
+        $now = $clock->now();
+        $late = SupportTask::query()->whereIn('status', ['open', 'in_progress'])->where('due_at', '<', $now)->whereNull('late_told_at')
+            ->where(fn (Builder $either) => $either->where('kind', '<>', TaskKind::CareCall->value)->orWhere('due_at', '<', $now->subMinutes(self::DUE_MINUTES)))
             ->whereIn('kind', array_map(fn (TaskKind $kind): string => $kind->value, self::CANNOT_WAIT))->orderBy('due_at')->limit(self::AT_ONCE)->pluck('id');
         $admins = $late->isEmpty() ? [] : StaffWho::hold('ADM');
         foreach ($late as $id) {

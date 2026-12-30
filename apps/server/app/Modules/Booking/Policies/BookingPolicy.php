@@ -6,11 +6,14 @@ namespace App\Modules\Booking\Policies;
 
 use App\Core\Auth\BasePolicy;
 use App\Models\User;
+use App\Modules\Accounts\Support\BesideThem;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Doctors\Support\ApprovedDoctor;
+use App\Modules\Doctors\Support\RunningSupervisor;
 use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Auth\Access\Response;
 
@@ -24,7 +27,13 @@ final class BookingPolicy extends BasePolicy
     /** Operations and finance read the office list (decision 46). Another role gets no, whatever keys it was given. */
     private const array OFFICE = ['OPS', 'FIN'];
 
-    public function __construct(private readonly BookingAccess $access, private readonly PermissionSet $permissions) {}
+    public function __construct(
+        private readonly BookingAccess $access,
+        private readonly PermissionSet $permissions,
+        private readonly RunningSupervisor $shifts,
+        private readonly BesideThem $beside,
+        private readonly OwnMoney $money,
+    ) {}
 
     /** The person's side, or somebody the bookings were shared with. */
     public function view(User $user, Booking $booking): Response
@@ -46,6 +55,28 @@ final class BookingPolicy extends BasePolicy
         $doctorId = ApprovedDoctor::idOf($user);
 
         return $user->can(BookingPermissions::INTAKE_READ) && $doctorId !== null && $this->access->doctorMayRead($doctorId, $booking) ? Response::allow() : $this->notFound();
+    }
+
+    /**
+     * The doctor cannot come (plan-WP-19 decision 14): the approved doctor of the booking; for them the supervisor of a shift that runs now,
+     * or the office, but never for a booking of their own side. Every no is the 404 of an unknown id, also for the former doctor one second
+     * after the pass.
+     */
+    public function actForDoctor(User $user, Booking $booking): Response
+    {
+        if (! $user->can(BookingPermissions::DOCTOR_OUT)) {
+            return $this->notFound();
+        }
+        $doctorId = ApprovedDoctor::idOf($user);
+        if ($doctorId !== null && $doctorId === $booking->doctor_id) {
+            return Response::allow();
+        }
+        $helps = $doctorId !== null ? $this->shifts->is($doctorId) : $this->holds($user, ['OPS']);
+
+        // The same rule as for the doctor who gets a patient: whoever booked or paid, the patient, and everybody beside them.
+        $isOwn = $helps && $this->beside->among([$user->id], array_values(array_unique([$booking->booked_by_user_id, ...$this->money->payersOf($booking->id)])), $booking->person_id) !== [];
+
+        return $helps && ! $isOwn ? Response::allow() : $this->notFound();
     }
 
     /** The office list and one booking of it. */

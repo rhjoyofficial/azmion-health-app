@@ -173,11 +173,8 @@ async function person(who, viewport, name = who) {
     page.on('dialog', (dialog) => dialog.accept());
     page.on('pageerror', (error) => faults.push(`${who}: ${error.message}`));
     page.on('console', (line) => {
-        // TO CONNECT: the numbers of the line are taken by group D of WP-16a; until then its address answers 404.
-        const isLater = line.location().url.endsWith('/call/numbers');
         if (
             line.type() === 'error' &&
-            !isLater &&
             !HARMLESS.some((words) => line.text().includes(words))
         ) {
             faults.push(`${who}: ${line.text()} ${line.location().url}`);

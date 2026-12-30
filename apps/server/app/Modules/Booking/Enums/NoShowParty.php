@@ -16,6 +16,9 @@ enum NoShowParty: string
     case Doctor = 'doctor';
     case Patient = 'patient';
 
+    /** The setting (plan-WP-19 Default 2), and its name in a record it decided: a later change of the setting changes no old record. */
+    public const string FREE_AFTER_MOVE = 'noshow.free_after_doctor_move';
+
     /**
      * Whom the rule judges absent by now, with the minutes the booking was sold with. Nobody there at all is the doctor's:
      * CallPresence answers DoctorMissing for it.
@@ -38,12 +41,16 @@ enum NoShowParty: string
         return $this === self::Doctor ? $rules->doctorGraceMinutes : $rules->patientGraceMinutes;
     }
 
-    /** What the rule gives back. */
-    public function owed(RuleSnapshot $rules): RefundShare
+    /**
+     * What the rule gives back.
+     *
+     * @param  bool  $isDoctorsTime  the patient did not come to a time the doctor chose and never said that it fits (FREE_AFTER_MOVE)
+     */
+    public function owed(RuleSnapshot $rules, bool $isDoctorsTime = false): RefundShare
     {
         return $this === self::Doctor
             ? new RefundShare($rules->doctorNoShowBp, RefundReason::DoctorNoShow)
-            : new RefundShare(RefundShare::ALL - $rules->patientFeeKeptBp, RefundReason::PatientNoShow);
+            : new RefundShare($isDoctorsTime ? RefundShare::ALL : RefundShare::ALL - $rules->patientFeeKeptBp, RefundReason::PatientNoShow);
     }
 
     public function status(): BookingStatus
@@ -57,10 +64,11 @@ enum NoShowParty: string
     }
 
     /** @return array<string, int> `no_show_records.rule_snapshot`: the settings that decided, as they were for this booking */
-    public function rulesUsed(RuleSnapshot $rules): array
+    public function rulesUsed(RuleSnapshot $rules, bool $isDoctorsTime = false): array
     {
         return $this === self::Doctor
             ? ['noshow.doctor_grace_minutes' => $rules->doctorGraceMinutes, 'refunds.doctor_no_show_bp' => $rules->doctorNoShowBp]
-            : ['noshow.patient_fee_kept_bp' => $rules->patientFeeKeptBp, 'noshow.patient_grace_minutes' => $rules->patientGraceMinutes];
+            : ['noshow.patient_fee_kept_bp' => $rules->patientFeeKeptBp, 'noshow.patient_grace_minutes' => $rules->patientGraceMinutes,
+                ...($isDoctorsTime ? [self::FREE_AFTER_MOVE => 1] : [])];
     }
 }

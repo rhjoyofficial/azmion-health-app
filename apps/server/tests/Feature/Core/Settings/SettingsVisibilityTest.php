@@ -50,6 +50,8 @@ const VISIBILITY_MONEY_KEYS = [
     'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.queue_leave_bp', 'refunds.queue_leave_after_doctor_bp', 'refunds.destination',
     'calls.enough_minutes',
     'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.doctor_busy_extra_minutes', 'noshow.patient_fee_kept_bp', 'booking.reschedule_min_hours',
+    // plan-WP-19 decision 18.
+    'noshow.free_after_doctor_move',
     'queue.instant.max_wait_minutes', 'followup.report_window_days', 'fraud.rewards_per_device_days',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'shifts.rate.chat_review_hour_taka',
     'payouts.schedule', 'payouts.run_weekday', 'payouts.min_withdrawal_taka', 'payouts.earnings_hold_days',
@@ -123,8 +125,8 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
 
     expect(VISIBILITY_ML_KEYS)->toHaveCount(33)
         ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(33)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(62)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(62)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(63)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(63)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
         ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')
@@ -172,7 +174,7 @@ it('answers every definition for every sample login exactly as the hand-written 
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
         'ML' => ['value' => 33, 'edit' => 33, 'history' => 31, 'listed' => 33],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 62, 'edit' => 0, 'history' => 0, 'listed' => 62],
+        'FIN' => ['value' => 63, 'edit' => 0, 'history' => 0, 'listed' => 63],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

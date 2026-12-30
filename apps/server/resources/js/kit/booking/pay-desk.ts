@@ -41,6 +41,15 @@ export type PayChoice = {
     use_tokens?: boolean;
     /** Only after the question about somebody else who is paying. */
     instead: boolean;
+} & Partial<PassYes>;
+
+/** The yes to a dearer doctor (plan-WP-19 decision 17). It goes with the payment of the difference, so nobody pays without having said it. */
+export type PassYes = {
+    offer_id: string;
+    settle: 'pay_now';
+    consent: true;
+    version: number;
+    shown_locale: string;
 };
 
 /** `go`: to the page with the sum. */

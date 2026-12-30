@@ -7,8 +7,8 @@ namespace App\Modules\Payments\Contracts;
 use App\Models\User;
 
 /**
- * The passes, seen from the money (plan-WP-13 decision 32). WP-19 binds it: it owns the rows of `booking_interventions` and moves the
- * booking. Until then NoPasses stands here, which knows none.
+ * The passes, seen from the money (plan-WP-13 decision 32). Booking binds it (PassDesk): it owns the rows of `booking_interventions` and
+ * moves the booking.
  *
  * Only Payments calls these methods. WP-19 calls PassMoney.
  */

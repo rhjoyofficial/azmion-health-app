@@ -18,6 +18,12 @@ enum Circle: string
     /** The same with the right to see the payments. */
     case SidePayments = 'side_payments';
 
+    /** The person, the managers of the family and the caregivers who hold the prescriptions, without anybody this one is hidden from. */
+    case SidePrescriptions = 'side_prescriptions';
+
+    /** The same, without anybody who may not see the hidden prescription that a private note speaks of. */
+    case SideHiddenItem = 'side_hidden_item';
+
     /** The login that paid. */
     case Payer = 'payer';
 
@@ -41,6 +47,7 @@ enum Circle: string
             $circle?->isAboutAPerson() === true && $personId === null => throw new LogicException("the circle {$circle->value} asks for the person"),
             // Who paid is asked of the thing that was paid, with or without its person.
             $circle === self::Payer && $about === null => throw new LogicException('the circle payer asks for what was paid'),
+            in_array($circle, [self::SidePrescriptions, self::SideHiddenItem], true) && $about === null => throw new LogicException("the circle {$circle->value} asks for the prescription"),
             default => $circle ?? self::Login,
         };
     }
@@ -53,6 +60,6 @@ enum Circle: string
 
     public function isAboutAPerson(): bool
     {
-        return in_array($this, [self::Side, self::SidePayments, self::Critical], true);
+        return in_array($this, [self::Side, self::SidePayments, self::SidePrescriptions, self::SideHiddenItem, self::Critical], true);
     }
 }

@@ -16,7 +16,7 @@ use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Calls\Support\ConsultState;
-use Illuminate\Support\Facades\DB;
+use App\Modules\Doctors\Support\DoctorRows;
 
 /**
  * The notices about the end of a consult (plan-WP-17 decisions 24 and 25, and "Interfaces"). No medicine, no illness and no reason ever
@@ -52,7 +52,7 @@ final readonly class ConsultNotices
     /** Once for each consult. */
     public function notSigned(ConsultState $consult): void
     {
-        $user = User::query()->whereKey(DB::table('doctors')->where('id', $consult->doctorId)->value('user_id'))->first();
+        $user = User::query()->whereKey(DoctorRows::loginOf($consult->doctorId))->first();
         if ($user === null) {
             return;
         }

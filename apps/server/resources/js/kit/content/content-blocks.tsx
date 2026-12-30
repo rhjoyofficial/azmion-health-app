@@ -10,8 +10,9 @@ import type { ReactNode } from 'react';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import type { CmsBlock, CmsSpan } from '@/types/admin-pages';
-import type { SiteBlock, SitePictureCopy } from '@/types/site-pages';
+import type { SiteBlock } from '@/types/site-pages';
 import { safeHref } from './safe-href';
+import { srcSetOf } from './src-set';
 
 /** A stored block of the admin or a block of the website: a picture differs, the rest is the same. */
 export type ContentBlock = CmsBlock | SiteBlock;
@@ -62,15 +63,6 @@ function Span({ span }: { span: CmsSpan }) {
 /** A run of text with its marks, for example the answer of a question. */
 export function Spans({ spans }: { spans: readonly CmsSpan[] }) {
     return spans.map((span, index) => <Span key={index} span={span} />);
-}
-
-/** The value of `srcset`, or undefined when there are no copies to choose from. */
-export function srcSetOf(
-    copies: readonly SitePictureCopy[],
-): string | undefined {
-    return copies.length === 0
-        ? undefined
-        : copies.map((copy) => `${copy.url} ${copy.width}w`).join(', ');
 }
 
 /** The place of a picture that is not shown: it was taken back, or it is too heavy for low data. */

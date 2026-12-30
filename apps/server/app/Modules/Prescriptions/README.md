@@ -28,7 +28,8 @@ No model of another module is named here (`tests/Architecture`). Calls: `Consult
 - The doctor of the consult: `/console/consults/{consult}/prescription` and `/console/prescriptions/{prescription}`. `Support/RxAccess` asks whose it is, and every no is a 404.
 - A supervisor is a doctor and has no way into the admin area: `/console/office/...`, reading with a written reason and "close for the doctor" with a fresh second step.
 - The medical lead: `/admin/prescriptions/...`, `/admin/consults/...` and the contents of medicines at `/admin/contents`, where only another person makes the list weaker.
-- Nobody of the office closes for a doctor on their own side, or reads a prescription of it: `Support/OwnSide` (20, 24). A refused reading stands in the audit log as `prescription.read_refused`.
+- Nobody of the office closes for a doctor on their own side, or reads a prescription of it: `Support/OwnSide` (20, 24). A refused reading stands in the audit log as `prescription.read_refused`. A medical lead may cancel on the own side, because a dangerous paper cannot wait (26): the audit line says `own_side`, and the others are told.
+- A new door for the office asks `assertOffice()` beside its key: every doctor holds the keys to read and to cancel, for the own ones.
 
 ## Traps
 

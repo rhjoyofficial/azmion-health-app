@@ -5,6 +5,7 @@ import { http, router } from '@inertiajs/react';
 import { screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vite-plus/test';
 import { loadMessages } from '@/kit/i18n/messages';
+import { progressBarIsGone } from '@/kit/test/progress-bar';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
@@ -101,4 +102,5 @@ it('the whole stylesheet comes before the first page of another area, once, and 
     // The app stays mounted here and loads its toasts a moment later. Ended before that, they would come into a window that is gone.
     await import('./kit/feedback/toast');
     await new Promise((next) => setTimeout(next, 200));
+    await progressBarIsGone();
 }, 60_000);

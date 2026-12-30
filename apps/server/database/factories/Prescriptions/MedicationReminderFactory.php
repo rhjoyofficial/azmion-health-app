@@ -39,7 +39,7 @@ final class MedicationReminderFactory extends Factory
                 ->value('person_id'),
             'times_local' => ['08:00', '20:00'],
             'starts_on' => CarbonImmutable::now()->toDateString(),
-            'ends_on' => CarbonImmutable::now()->addDays(5)->toDateString(),
+            'ends_on' => CarbonImmutable::now()->addDays(4)->toDateString(),
             'is_active' => true,
             'paused_by' => null,
         ];

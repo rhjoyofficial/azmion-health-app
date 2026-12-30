@@ -31,7 +31,11 @@ final class TimelineController
                 'kind' => $entry->kind,
                 'title' => $entry->title,
                 'occurredOn' => DhakaTime::date($entry->occurred_at),
-                'url' => $entry->ref_type === TimelineRef::VaultItem->value ? VaultAddress::item($person->id, $entry->ref_id) : null,
+                'url' => match ($entry->ref_type) {
+                    TimelineRef::VaultItem->value => VaultAddress::item($person->id, $entry->ref_id),
+                    TimelineRef::Prescription->value => VaultAddress::prescription($entry->ref_id),
+                    default => null,
+                },
             ])->toArray(),
             'backUrl' => VaultAddress::of($person->id),
         ]);
