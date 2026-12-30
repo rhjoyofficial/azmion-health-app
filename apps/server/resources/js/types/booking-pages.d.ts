@@ -41,6 +41,7 @@
 // - A NAME is the name somebody gave, or null: never a masked phone in its place.
 import type { DoctorCardData } from '@/kit/display/doctor-card';
 import type { CursorMeta } from '@/kit/data/list-query';
+import type { NoShowBlock } from './queue-pages';
 
 // ---------------------------------------------------------------- Shared words
 
@@ -512,6 +513,8 @@ export type BookingStartPage = {
     nextUrl: string | null;
     /** Why: the doctor picked on the website goes with the answer; null without one. Who: side. Basis: route table. */
     doctorId: string | null;
+    /** Why: goes with the answer when "a doctor now" sent the person here, and leads back there; else null. Who: side. Basis: D40. */
+    to: 'instant' | null;
     /** Why: the emergency page, always one tap away. Who: side. Basis: BR-10. */
     emergencyUrl: string;
     /** Why: 999 and the helplines, whatever fails. A caregiver without `act_for` gets no hospitals: they would tell where the person lives. Who: side. Basis: D9, D11. */
@@ -543,6 +546,8 @@ export type BookingEmergencyPage = {
      * say which of the two it is. Who: side. Basis: D9.
      */
     place: HelpPlace | null;
+    /** Why: this login ticked the sign and a duty doctor is there: "talk to a duty doctor", under 999 and the hospitals; else null. Who: the login that ticked. Basis: D40, FL-07. */
+    doctorNowUrl: string | null;
     /** Why: the names for the picker of another place (the public area list). Who: side. Basis: FR-NTF-08. */
     areasUrl: string;
     /** Why: "I am safe" writes that they left. Only on the visit right after the own tick, never from an older check; else null. Who: side. Basis: FL-07 step 6. */
@@ -736,6 +741,8 @@ export type BookingOwnPart = {
     move: MoveOffer | null;
     /** Why: cancel, with the result before the button; null from the start of the consult on. Who: side. Basis: D30. */
     cancel: CancelOffer | null;
+    /** Why: the waiting page of "a doctor now", while the patient stands in the line or has a doctor; else null. Who: side. Basis: D38. */
+    waitUrl: string | null;
     /** Why: the rules it was sold with, beside move and cancel. Somebody who only reads cannot cancel and needs none. Who: side. Basis: D29. */
     rules: CancelRules;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
@@ -750,6 +757,8 @@ export type BookingOwnPart = {
     consent: ConsentStep | null;
     /** Why: "book again" after a cancel, a lost time or an old consult; null while this one is to come. Who: side. Basis: D22. */
     bookAgainUrl: string | null;
+    /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A page of its own with its own headers: a plain link. Who: side. Basis: WP-16 D8. */
+    callUrl: string | null;
 };
 
 /** patient/booking/show. */
@@ -822,6 +831,8 @@ export type ConsoleBookingPage = {
     patientCanWrite: boolean;
     /** Why: back to the day. Who: doctor. Basis: route table. */
     listUrl: string;
+    /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A plain link, as for the patient. Who: doctor. Basis: WP-16 D8. */
+    callUrl: string | null;
 };
 
 // ---------------------------------------------------------------- Group D: the office
@@ -921,6 +932,8 @@ export type OfficeBookingPage = {
     cancelReason: string | null;
     /** Why: cancel; null when it is over or the viewer may not. Who: office with `booking.bookings.change`. Basis: D29. */
     cancel: OfficeCancel | null;
+    /** Why: who did not come, and where that is put right; null for every other booking. Who: office. Basis: D42. */
+    noShow: NoShowBlock | null;
     /** Why: where "the patient wants money back" is written down; null without the right, without money that could go back, with an open request, and for the own side. Who: office with `payments.refunds.request`. Basis: WP-13 D26. */
     askRefundUrl: string | null;
     /** Why: back to the list. Who: office. Basis: route table. */

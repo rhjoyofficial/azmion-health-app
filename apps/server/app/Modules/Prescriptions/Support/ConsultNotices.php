@@ -57,7 +57,7 @@ final readonly class ConsultNotices
             return;
         }
         BesideTheChange::write(fn (): ?Notification => $this->notifier->notify(
-            $user, self::NOT_SIGNED, ['date' => self::day($consult), 'time' => self::time($consult)], new NotificationLink('consult', $consult->id),
+            $user, self::NOT_SIGNED, ['date' => self::day($consult), 'time' => self::time($consult)], new NotificationLink('consult_prescription', $consult->id),
             once: self::NOT_SIGNED.':'.$consult->id, about: new MessageAbout('consult', $consult->id), withSms: false,
         ));
     }

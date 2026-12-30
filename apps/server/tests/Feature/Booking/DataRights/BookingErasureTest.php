@@ -11,6 +11,8 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
+use App\Modules\Booking\Models\NoShowRecord;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\CancelBy;
 use Illuminate\Support\Facades\DB;
@@ -74,4 +76,21 @@ it('empties the words the office typed when it cancelled, and no trace of them i
         ->and((string) DB::table('audit_logs')->selectRaw("string_agg(row_to_json(audit_logs)::text, ' ') AS line")->value('line'))->not->toContain('Jamal')
         ->and((string) DB::table('booking_status_history')->selectRaw("string_agg(coalesce(reason, ''), ' ') AS line")->value('line'))->not->toContain('Jamal')
         ->and(Notification::query()->where('person_id', $this->person->id)->orWhere('user_id', $this->user->id)->count())->toBe(0);
+});
+
+it('empties the words the office typed about a missed consult, and keeps the fact with the health record', function (): void {
+    $staff = User::factory()->kind('staff')->create();
+    $record = NoShowRecord::factory()->create(['booking_id' => $this->booking->id, 'overridden_at' => now(), 'overridden_by' => $staff->id, 'override_reason' => 'Her neighbour Jamal says the power was out']);
+    $other = NoShowRecord::factory()->create(['overridden_at' => now(), 'overridden_by' => $staff->id, 'override_reason' => 'Words about another patient']);
+    QueueEntry::factory()->create(['booking_id' => $this->booking->id]);
+
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
+
+    $outcome = ErasureFixtures::outcome($request);
+    expect($record->refresh()->override_reason)->toBe('(erased text)')->and($record->overridden_by)->toBe($staff->id)
+        ->and($other->refresh()->override_reason)->toBe('Words about another patient')
+        ->and($outcome['no_show_records'][0])->toBe('1 anonymised (override_reason)')
+        ->and($outcome['no_show_records'][1])->toStartWith('1 kept (part of the health record')
+        ->and($outcome['queue_entries'][0])->toStartWith('1 kept (part of the health record')
+        ->and(ErasureFixtures::log($this->person)['no_show_records anonymised'])->toBe(1);
 });

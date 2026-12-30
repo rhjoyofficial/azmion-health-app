@@ -251,7 +251,8 @@ describe('call_sessions', function (): void {
 
         schemaRefuses(fn () => CallSession::factory()->create(['livekit_room' => $session->livekit_room]), 'call_sessions_livekit_room_unique');
         schemaRefuses(fn () => CallSession::factory()->create(['consult_id' => $session->consult_id]), 'call_sessions_consult_attempt_unique');
-        schemaAccepts(fn () => CallSession::factory()->create(['consult_id' => $session->consult_id, 'attempt_no' => 2]));
+        // One open try per consult since plan-WP-16 (Wp16SchemaTest), so the second one here has ended.
+        schemaAccepts(fn () => CallSession::factory()->create(['consult_id' => $session->consult_id, 'attempt_no' => 2, 'ended_at' => CarbonImmutable::now(), 'end_reason' => 'normal']));
         schemaRefuses(fn () => Consult::query()->whereKey($session->consult_id)->delete(), 'call_sessions_consult_id_foreign');
     });
 });

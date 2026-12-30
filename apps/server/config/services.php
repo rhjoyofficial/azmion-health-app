@@ -30,9 +30,20 @@ return [
 
     // Calls (LiveKit). Local: the `livekit` Docker service.
     'livekit' => [
+        // Where our own server asks it, and where a browser reaches it: two addresses of one server.
         'url' => env('LIVEKIT_URL'),
-        'key' => env('LIVEKIT_API_KEY'),
-        'secret' => env('LIVEKIT_API_SECRET'),
+        'public_url' => env('LIVEKIT_PUBLIC_URL', 'ws://127.0.0.1:57880'),
+        // Its numbers, inside our network only: when it was started (plan-WP-16 decision 10).
+        'metrics_url' => env('LIVEKIT_METRICS_URL', 'http://livekit:6789/metrics'),
+        // Its name in `call_sessions.node` and `call_look_state`, for the day there are two of them.
+        'node' => env('LIVEKIT_NODE', 'main'),
+        'key' => env('LIVEKIT_API_KEY', ''),
+        'secret' => env('LIVEKIT_API_SECRET', ''),
+    ],
+
+    // The live connection as a browser reaches it (Reverb): the call page may ask it and the call server, and nobody else.
+    'live' => [
+        'public_url' => (env('VITE_REVERB_SCHEME', 'https') === 'https' ? 'wss' : 'ws').'://'.env('VITE_REVERB_HOST', 'localhost').':'.env('VITE_REVERB_PORT', 443),
     ],
 
     'slack' => [

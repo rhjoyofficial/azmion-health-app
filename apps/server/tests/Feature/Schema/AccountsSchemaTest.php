@@ -20,6 +20,7 @@ use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\EmergencyAccess;
 use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
@@ -357,7 +358,7 @@ describe('consent_records', function (): void {
     ]);
 
     it('accepts a spoken consent in a consult and a patient-code consent with proof (RT-03, RT-40)', function (): void {
-        schemaAccepts(fn () => ConsentRecord::factory()->create(['method' => 'doctor_verbal', 'context' => 'consult', 'recording_offset_ms' => 61_000]));
+        schemaAccepts(fn () => ConsentRecord::factory()->create(['method' => 'doctor_verbal', 'context' => 'consult', 'recording_offset_ms' => 61_000, 'heard_by_doctor_id' => Doctor::factory()]));
         schemaAccepts(fn () => ConsentRecord::factory()->create(['method' => 'patient_otp', 'context' => 'consult', 'proof_ref' => 'sha256:ab12']));
     });
 

@@ -130,7 +130,7 @@ final class ReadableNotices
      */
     private static function consults(array $notices): array
     {
-        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'consult' && ($notice->data['type'] ?? null) === 'consult');
+        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'consult' && ($notice->data['type'] ?? null) === 'consult_prescription');
 
         return array_values(array_unique(array_filter(array_map(fn (Notification $notice): string => $notice->data['id'] ?? '', $about))));
     }
