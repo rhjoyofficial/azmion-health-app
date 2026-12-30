@@ -71,8 +71,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
 // plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters join.
 // plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
-// plan-WP-17 decision 41: its thirteen definitions join; writing, checking, signing and the list of what waits read nine of them and five of before: one less.
-const SETTINGS_NOT_READ_YET_MAX = 138;
+// plan-WP-17 decision 41: its thirteen definitions join; writing, checking, signing and the list of what waits read eight of them
+// and five of before, five of its own wait: the same number, counted from the list.
+const SETTINGS_NOT_READ_YET_MAX = 139;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
