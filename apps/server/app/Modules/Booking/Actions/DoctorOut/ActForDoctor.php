@@ -24,7 +24,6 @@ use App\Modules\Booking\Support\CancelBy;
 use App\Modules\Booking\Support\DoctorOutOrder;
 use App\Modules\Booking\Support\MoveByDoctor;
 use App\Modules\Booking\Support\NotTheirDoctor;
-use App\Modules\Booking\Support\PassMoneyNotOpen;
 use App\Modules\Booking\Support\TimesOfBooking;
 use App\Modules\Booking\Support\UpcomingBookings;
 use App\Modules\Calls\Actions\HoldConsult;
@@ -38,6 +37,7 @@ use App\Modules\Doctors\Support\CalendarLock;
 use App\Modules\Doctors\Support\SlotDesk;
 use App\Modules\Payments\Contracts\FeeLookup;
 use App\Modules\Payments\Contracts\PassMoney;
+use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Support\Actions\Tasks\OpenCareCall;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -88,7 +88,8 @@ final class ActForDoctor
     /**
      * @return Intervention what was done; for the second tap with one key what the first one did
      *
-     * @throws BookingProblem by_the_hour, not_open_any_more, too_late_for_doctor, offer_open, slot_taken, patient_busy, price_changed, pass_not_open, tap_used (409)
+     * @throws BookingProblem by_the_hour, not_open_any_more, too_late_for_doctor, offer_open, slot_taken, patient_busy, price_changed, tap_used (409)
+     * @throws PaymentProblem by_the_hour, share_released, due_in_basket (409): the money of this consult cannot go to another doctor (now)
      * @throws StaleWrite the page is older than the booking
      * @throws NotFoundHttpException no such booking, or not one this login may act for
      */
@@ -199,9 +200,6 @@ final class ActForDoctor
     /** @param  Facts  $facts */
     private function pass(User $by, Booking $booking, DoctorOutOrder $order, array $facts): Intervention
     {
-        if ($this->money instanceof PassMoneyNotOpen) {
-            throw new BookingProblem('pass_not_open');
-        }
         $start = $booking->scheduled_start ?? throw new LogicException('asked before');
         $until = min($this->clock->now()->addMinutes($this->settings->int('pass.decision_minutes')), $start);
         $offer = $this->hold($booking, $order, $until);
@@ -216,6 +214,11 @@ final class ActForDoctor
         $done = $this->interventions->write(new NewIntervention(...$facts, newStart: $offer->startsAt, newDoctorId: $offer->doctorId, newSlotId: $offer->slotId,
             oldFeeTaka: $booking->fee_taka, newFeeTaka: $quote->feeTaka, decisionDueAt: $isDearer ? $until : null));
         if ($isDearer) {
+            // Asked now and not only when the patient pays: nobody gets an offer that the money refuses.
+            $whyNot = $this->money->offer($done->id, $by)['why_not'];
+            if ($whyNot !== null) {
+                throw new PaymentProblem($whyNot);
+            }
             $this->notices->patient($booking, BookingNotices::OUT_OFFER);
 
             return $done;

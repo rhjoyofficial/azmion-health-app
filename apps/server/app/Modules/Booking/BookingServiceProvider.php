@@ -27,13 +27,11 @@ use App\Modules\Booking\Support\BookingStillSays;
 use App\Modules\Booking\Support\BookingStillShown;
 use App\Modules\Booking\Support\DoctorNowOffer;
 use App\Modules\Booking\Support\PassDesk;
-use App\Modules\Booking\Support\PassMoneyNotOpen;
 use App\Modules\Doctors\Events\DoctorScheduleClashFound;
 use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\PassDeals;
-use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundDoor;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use Illuminate\Contracts\Foundation\Application;
@@ -59,9 +57,8 @@ final class BookingServiceProvider extends ServiceProvider
             $ask->about('booking', fn (): StillTrue => $app->make(BookingStillSays::class));
             $ask->shownTo('booking', fn (): MayStillHear => new BookingStillShown($app->make(BookingAccess::class)));
         });
-        // plan-WP-19 decision 17: the passes, for the money. PassMoney is built by 13b; until it is joined nobody is given to another doctor.
+        // plan-WP-19 decision 17: the passes, for the money. What they cost is asked of Payments (PassMoney).
         $this->app->bind(PassDeals::class, PassDesk::class);
-        $this->app->bindIf(PassMoney::class, PassMoneyNotOpen::class);
         // The website and the menu ask whether "a doctor now" is sold.
         $this->app->bind(DoctorNow::class, DoctorNowOffer::class);
         // What the Payments module asks a booking (plan-WP-13, "Interfaces").

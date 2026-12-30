@@ -12,14 +12,12 @@ use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingKindRule;
 use App\Modules\Booking\Support\NotTheirDoctor;
-use App\Modules\Booking\Support\PassMoneyNotOpen;
 use App\Modules\Calls\Support\ConsultFacts;
 use App\Modules\DoctorPortal\Support\Interventions;
 use App\Modules\Doctors\Contracts\SlotOffer;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Doctors\Support\BookedWith;
 use App\Modules\Doctors\Support\FreeAtTime;
-use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Support\PublicFees;
 use Illuminate\Support\Str;
 
@@ -39,7 +37,6 @@ final class CannotComePage
         private readonly FreeAtTime $freeAt,
         private readonly NotTheirDoctor $notTheirs,
         private readonly PublicFees $fees,
-        private readonly PassMoney $money,
         private readonly Interventions $interventions,
         private readonly ConsultFacts $consults,
         private readonly DoctorBookingRows $rows,
@@ -105,7 +102,7 @@ final class CannotComePage
     /** @return array{isOpen: bool, doctors: list<array<string, mixed>>, nextUrl: string|null} */
     private function pass(User $by, Booking $booking, string $url, mixed $after): array
     {
-        if ($this->money instanceof PassMoneyNotOpen || $booking->scheduled_start === null) {
+        if ($booking->scheduled_start === null) {
             return ['isOpen' => false, 'doctors' => [], 'nextUrl' => null];
         }
         $mine = ApprovedDoctor::idOf($by);
