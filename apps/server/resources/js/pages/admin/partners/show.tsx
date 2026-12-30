@@ -9,10 +9,10 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { OfficePartnerPage, PartnerLogin } from '@/types/service-pages';
-import { PartnerFacts, STATUS_TONE } from './parts';
-import { LoginSheet } from './login-sheet';
-import { PriceList } from './price-list';
-import { ShareCard } from './share-card';
+import { PartnerFacts, STATUS_TONE } from './parts/facts';
+import { LoginSheet } from './parts/login-sheet';
+import { PriceList } from './parts/price-list';
+import { ShareCard } from './parts/share-card';
 
 type Asks =
     | { does: 'pause' | 'resume' | 'end'; url: string }

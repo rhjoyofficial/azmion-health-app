@@ -17,7 +17,7 @@ import type {
     OfficePartnersPage,
     PartnerKind,
 } from '@/types/service-pages';
-import { STATUS_TONE } from './parts';
+import { STATUS_TONE } from './parts/facts';
 
 export default function Partners(props: OfficePartnersPage) {
     const { t } = useI18n();
