@@ -268,6 +268,24 @@ final class BookingAccess
                 && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null));
     }
 
+    /**
+     * The question of doctorReadsPerson() about one consult: does this booking open the record of its person to this doctor now (plan-WP-19
+     * decision 6)? Asked at every opening, never remembered.
+     */
+    public function opensRecord(string $doctorId, string $bookingId): bool
+    {
+        return $this->isTheirs($doctorId, $bookingId)
+            && ! $this->consent->mustBeAskedAgain($bookingId, $this->consults->of($bookingId)['consentRecordId'] ?? null);
+    }
+
+    /** Is the consult of this booking this doctor's now, with or without the consent that is asked anew after a pass? Enough for the call. */
+    public function isTheirs(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->doctorMayRead($doctorId, $booking);
+    }
+
     /** A start that is still to come passes too. */
     private function insideWindow(CarbonImmutable $from): bool
     {
