@@ -35,6 +35,7 @@ final class PassMoneyDesk implements PassMoney
         private readonly Baskets $baskets,
         private readonly LetGoOfBasket $letGo,
         private readonly WalletBalance $wallet,
+        private readonly MoneyBeingChecked $checked,
         private readonly SettingsService $settings,
         private readonly MoneyNotices $notices,
         private readonly AuditLogger $audit,
@@ -48,7 +49,8 @@ final class PassMoneyDesk implements PassMoney
         $wallet = min($more, $this->wallet->free($payer->id));
 
         return ['old_taka' => $pass->oldTaka, 'new_taka' => $pass->newTaka, 'difference_taka' => $pass->differenceTaka(), 'wallet_taka' => $wallet, 'due_taka' => $more - $wallet,
-            'due_allowed' => $this->mayOwe($pass->personId, $more - $wallet), 'why_not' => PassBooks::whyNot($pass)];
+            'due_allowed' => $this->mayOwe($pass->personId, $more - $wallet), 'why_not' => PassBooks::whyNot($pass),
+            'checked_until' => $this->checked->untilOf(FeeDifferencePurpose::TYPE, [$pass->id])[$pass->id] ?? null];
     }
 
     public function pay(string $interventionId, User $payer, bool $useWallet, int $shownTaka, bool $insteadOfAnother = false): StartedPayment
