@@ -17,9 +17,12 @@ use App\Modules\Calls\Jobs\SealTrackJob;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\LiveKit\Recorder;
+use App\Modules\Calls\Support\NotATrack;
 use App\Modules\Calls\Support\PieceName;
 use App\Modules\Calls\Support\RecordingsCheck;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -277,40 +280,125 @@ it('says that nothing lies in clear only after it has asked the store', function
     expect(RecordingTrack::query()->whereNull('clear_deleted_at')->count())->toBe(0);
 });
 
-it('tries a file that never seals for a week, then deletes it, and somebody hears of it', function (): void {
-    Log::spy();
+/**
+ * One failed sound of a call that ended so many days ago, every other piece closed. The clock stands at the real time from here on: the
+ * store writes its own time beside a file.
+ */
+function seal16_failed(int $daysOld): array
+{
     $scene = seal16_talk(30);
-    $piece = RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail();
-    $key = ClearTracks::arrive($piece, '<html>not a sound</html>');
-    // Its job breaks off every time; how it breaks off is told above.
-    Queue::fake([SealTrackJob::class]);
     seal16_end($scene);
     seal16_minute($scene);
-    $scene->clock->advance('16 minutes');
-    seal16_minute($scene);
-    $scene->clock->advance('6 days');
-    seal16_minute($scene);
-    $row = fn (): RecordingTrack => RecordingTrack::query()->findOrFail($piece->id);
+    $scene->clock->set(CarbonImmutable::createFromTimestampUTC(time()));
     FakeRecorder::free(500);
-    expect($row()->status)->toBe('failed')->and($row()->clear_deleted_at)->toBeNull()->and(app(Intake::class)->has($key))->toBeTrue()
-        ->and(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'have not come');
-    Queue::assertPushed(SealTrackJob::class, fn (SealTrackJob $job): bool => $job->pieceId === $piece->id);
-    Log::shouldNotHaveReceived('critical');
+    $piece = RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail();
+    $then = $scene->clock->now()->subDays($daysOld);
+    RecordingTrack::query()->whereKeyNot($piece->id)->update(['clear_deleted_at' => $then]);
+    RecordingTrack::query()->whereKey($piece->id)->update(['status' => 'failed', 'failed_reason' => 'no_file', 'created_at' => $then, 'started_at' => $then, 'ended_at' => $then]);
+
+    return [$scene, $piece];
+}
+
+/** So many tries to seal it, as its job does them, each a minute after the one before. */
+function seal16_refused(CallScene $scene, RecordingTrack $piece, int $times = 1): void
+{
+    foreach (range(1, $times) as $ignored) {
+        $scene->clock->advance('1 minute');
+        expect(fn () => app(SealPiece::class)->handle($piece->id))->toThrow(NotATrack::class);
+    }
+}
+
+const SEAL16_BROKEN = '<html>not a sound</html>';
+
+it('seals a file that comes on the eighth day, and two rounds before that take nothing away', function (): void {
+    [$scene, $piece] = seal16_failed(8);
+    $key = ClearTracks::arrive($piece);
+    Queue::fake([SealTrackJob::class]);
+    seal16_minute($scene);
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull();
+    Queue::assertPushed(SealTrackJob::class, 2);
+
+    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->status)->toBe('complete')->and(app(Intake::class)->has($key))->toBeFalse();
+});
+
+it('deletes nothing after the queue stood still for 8 days: first it is really tried for a day', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    $key = ClearTracks::arrive($piece, SEAL16_BROKEN);
+    Queue::fake([SealTrackJob::class]);
+    $scene->clock->advance('8 days');
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeTrue();
+    seal16_refused($scene, $piece, 2);
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull();
 
     $scene->clock->advance('1 day');
     seal16_minute($scene);
-    app()->forgetScopedInstances();
-    expect(app(Intake::class)->has($key))->toBeFalse()->and($row()->clear_deleted_at)->not->toBeNull()->and($row()->failed_reason)->toBe('never_sealed');
+    expect(app(Intake::class)->has($key))->toBeFalse()->and($piece->refresh()->failed_reason)->toBe('never_sealed');
+});
+
+it('deletes a file that is refused for a week, and somebody hears of it', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    $key = ClearTracks::arrive($piece, SEAL16_BROKEN);
+    Queue::fake([SealTrackJob::class]);
+    seal16_refused($scene, $piece, 3);
+    $scene->clock->advance('6 days');
+    seal16_minute($scene);
     FakeRecorder::free(500);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->only(['clear_deleted_at', 'seal_refusals']))->toBe(['clear_deleted_at' => null, 'seal_refusals' => 3])
+        ->and(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'have not come');
+    Log::shouldNotHaveReceived('critical');
+
+    $scene->clock->advance('1 day');
+    // Its job is at work on it at this moment: the round leaves it alone.
+    $lock = Cache::lock(SealTrackJob::lockOf($piece->id), 600);
+    expect($lock->get())->toBeTrue();
+    seal16_minute($scene);
+    expect(app(Intake::class)->has($key))->toBeTrue();
+    Log::shouldNotHaveReceived('critical');
+    $lock->release();
+
+    seal16_minute($scene);
+    FakeRecorder::free(500);
+    expect(app(Intake::class)->has($key))->toBeFalse()->and($piece->refresh()->clear_deleted_at)->not->toBeNull()->and($piece->failed_reason)->toBe('never_sealed');
+    app()->forgetScopedInstances();
     app(RecordingsCheck::class)->run();
     Log::shouldHaveReceived('critical')->once();
+});
 
-    // It comes once more, after the piece was closed: open again, tried, and gone with the next round.
-    ClearTracks::arrive($piece, '<html>not a sound</html>');
+it('deletes nothing while sealing itself is out of order, calls somebody once a day, and stays red', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    $key = ClearTracks::arrive($piece);
+    Queue::fake([SealTrackJob::class]);
+    $bucket = config('core.files.buckets.recordings');
+    config(['core.files.buckets.recordings' => 'dorodi-no-such-bucket']);
+    app()->forgetInstance(BucketDisks::class);
+    app()->forgetScopedInstances();
+    expect(fn () => app(SealPiece::class)->handle($piece->id))->toThrow(Exception::class)->and($piece->refresh()->seal_refusals)->toBe(0);
+    $scene->clock->advance('9 days');
     seal16_minute($scene);
-    expect($row()->clear_deleted_at)->toBeNull()->and(app(Intake::class)->has($key))->toBeTrue();
     seal16_minute($scene);
-    expect($row()->clear_deleted_at)->not->toBeNull()->and(app(Intake::class)->has($key))->toBeFalse();
+    FakeRecorder::free(500);
+    expect(app(Intake::class)->has($key))->toBeTrue()->and($piece->refresh()->clear_deleted_at)->toBeNull()
+        ->and(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class);
+    Log::shouldHaveReceived('critical')->once();
+
+    config(['core.files.buckets.recordings' => $bucket]);
+    app()->forgetInstance(BucketDisks::class);
+    app()->forgetScopedInstances();
+    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->status)->toBe('complete');
+});
+
+it('counts the refusals of the file that lies there, not those of one before it', function (): void {
+    [$scene, $piece] = seal16_failed(20);
+    $piece->forceFill(['seal_refusals' => 9, 'seal_refused_from' => $scene->clock->now()->subDays(10)])->save();
+    $key = ClearTracks::arrive($piece, SEAL16_BROKEN);
+    seal16_refused($scene, $piece);
+    expect($piece->refresh()->seal_refusals)->toBe(1)->and($piece->seal_refused_from?->equalTo($scene->clock->now()))->toBeTrue()->and(app(Intake::class)->has($key))->toBeTrue();
 });
 
 it('seals on a queue of its own', function (): void {

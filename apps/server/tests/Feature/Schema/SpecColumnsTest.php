@@ -183,7 +183,7 @@ const SPEC_COLUMN_DEPARTURES = [
     'recording_tracks' => [
         'piece_no' => 'WP-16 23', 'track_sid' => 'WP-16 22', 'started_at' => 'WP-16 23', 'ended_at' => 'WP-16 23', 'next_piece_at' => 'WP-16 23',
         'offset_ms' => 'WP-16 23', 'sha256' => 'WP-16 27', 'sealed_at' => 'WP-16 27', 'clear_deleted_at' => 'WP-16 27', 'intake_key' => 'WP-16 27',
-        'failed_reason' => 'WP-16 23',
+        'failed_reason' => 'WP-16 23', 'seal_refusals' => 'WP-16 27', 'seal_refused_from' => 'WP-16 27',
     ],
     'recording_replays' => ['kind' => 'WP-16 31', 'tries' => 'WP-16 31', 'ready_at' => 'WP-16 31'],
     'recording_requests' => ['reason_enc' => 'WP-16 36'],
