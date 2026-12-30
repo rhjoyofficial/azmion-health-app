@@ -133,6 +133,14 @@ describe('the requests', function (): void {
         }
 
         expect($count())->toBeLessThanOrEqual($one);
+        // And the same for the doctors who have left.
+        DB::table('doctors')->where('id', Earn::doctor(1000))->update(['status' => 'left', 'is_bookable' => false]);
+        $one = $count();
+        foreach (range(1, 3) as $_) {
+            DB::table('doctors')->where('id', Earn::doctor(1000))->update(['status' => 'left', 'is_bookable' => false]);
+        }
+
+        expect($count())->toBeLessThanOrEqual($one);
     });
 
     it('agrees, and it is ready for a batch', function (): void {
