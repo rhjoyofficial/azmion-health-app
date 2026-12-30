@@ -83,6 +83,7 @@ export const gone: LeftDoctorRow = {
     isAccountAsked: false,
     isOwnSide: false,
     askUrl: `${HOME}/last-payouts/d-7`,
+    accountProblem: null,
     changeAccountUrl: `${HOME}/left-doctors/d-7/account`,
 };
 

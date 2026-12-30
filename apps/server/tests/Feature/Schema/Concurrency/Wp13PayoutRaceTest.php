@@ -5,8 +5,12 @@ declare(strict_types=1);
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Doctors\Actions\ChangePayoutAccount;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\LeftDoctorData;
+use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Earnings\ReleaseEarning;
 use App\Modules\Payments\Actions\Payouts\ApproveBatch;
+use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Actions\Payouts\MakeBatch;
 use App\Modules\Payments\Actions\Payouts\PayItem;
 use App\Modules\Payments\Actions\Payouts\StopPayouts;
@@ -23,6 +27,7 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DoctorMoneyFixtures as Earn;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\RacePair;
 
@@ -221,3 +226,30 @@ it('M14: a doctor changes the account while a batch is approved: approved with t
     expect($answer)->toBe($approvalFirst ? ['waited' => true, 'value' => true, 'error' => null] : ['waited' => true, 'value' => null, 'error' => 'batch_account_changed'])
         ->and($this->pair->on(fn (): string => $run->refresh()->status))->toBe($approvalFirst ? 'approved' : 'draft');
 })->with(RacePair::LEVELS)->with(['the approval first' => true, 'the doctor first' => false]);
+
+it('the working data of a doctor who has left goes while a second person agrees to another account: no number is written back', function (string $level): void {
+    [$doctor, $two, $asked] = $this->pair->committed(function (): array {
+        [$one, $two, $doctor] = [OfficeFixtures::office(['FIN'], 'Finance One'), OfficeFixtures::office(['FIN'], 'Finance Two'), Earn::doctor(3000)];
+        Earn::login($doctor);
+        DB::table('doctors')->where('id', $doctor)->update(['status' => 'left', 'is_bookable' => false]);
+        $account = new PayoutAccount(PayoutAccount::BANK, 'Dr Test', 'Other Bank', 'Mirpur', '9999988888777');
+
+        return [$doctor, $two, app(LeftAccount::class)->ask($one, $doctor, $account, 'The doctor came in and showed the NID card.')->id];
+    });
+    // The last money went, then the night removes the data.
+    $gone = static function () use ($doctor): string {
+        Earn::ready($doctor, -3000);
+
+        return app(LeftDoctorData::class)->handle($doctor)->name;
+    };
+    $agree = static function () use ($two, $asked): string {
+        app(DecideApproval::class)->handle($two, $asked, true);
+
+        return 'agreed';
+    };
+
+    $answer = $this->pair->raceThenAgain($level, $gone, $agree);
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'left_account_over'])
+        ->and($this->pair->on(fn (): array => [Doctor::query()->findOrFail($doctor)->payout_account_enc, DB::table('money_approvals')->where('id', $asked)->value('account_enc')]))->toBe([null, null]);
+})->with(RacePair::LEVELS);

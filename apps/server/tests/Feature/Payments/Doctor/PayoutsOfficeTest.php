@@ -7,11 +7,14 @@ use App\Models\User;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\PayItem;
+use App\Modules\Payments\Actions\Payouts\StopPayouts;
+use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\PayoutHold;
 use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -224,9 +227,66 @@ describe('a doctor who has left', function (): void {
         expect($waits)->toMatchArray(['asks' => 'left_account', 'amountTaka' => null, 'whose' => $row['doctorName'], 'note' => $typed['note'],
             'account' => ['method' => 'bank', 'holder' => 'Dr Test', 'provider' => 'Other Bank', 'branch' => 'Mirpur', 'last4' => '8777']]);
         $id = MoneyApproval::query()->sole()->id;
+        $url = "/admin/money/approvals/{$id}/account";
+        $list = function (User $by): array {
+            app()->forgetScopedInstances();
+            Back::signIn($by);
+
+            return Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0];
+        };
+        expect($waits['accountUrl'])->toBe($url)->and((string) json_encode($waits))->not->toContain('9999988888777')->and($list($this->admin)['accountUrl'])->toBe($url);
+
+        // The whole number: with the PIN, one at a time.
+        $look = function (bool $stepUp) use ($url): TestResponse {
+            app()->forgetScopedInstances();
+            Back::signIn($this->ben, stepUp: $stepUp);
+
+            return $this->postJson($url);
+        };
+        expect($look(false)->json('code'))->toBe('step_up_required');
+        $whole = $look(true)->assertOk();
+        expect($whole->json('number'))->toBe('9999988888777')->and((string) $whole->headers->get('Cache-Control'))->toContain('no-store')->and(Back::written())->not->toContain('9999988888777');
+
+        // Whoever may not answer sees that something waits, and nothing of the account: the text in the row is not even opened.
+        DB::table('doctors')->where('id', $this->doctor)->update(['phone_changed_by' => $this->admin->id, 'phone_changed_at' => '2026-11-01 05:00:00+00']);
+        expect($list($this->admin))->toMatchArray(['asks' => 'left_account', 'account' => null, 'accountUrl' => null, 'approveUrl' => null, 'refuseUrl' => null, 'whyNot' => 'recovered']);
+        DB::table('doctors')->where('id', $this->doctor)->update(['phone_changed_by' => null, 'phone_changed_at' => null]);
+
         ($this->press)("approvals/{$id}/approve", [], $this->ben)->assertSessionHasNoErrors();
         expect(($this->left)()['rows'][0])->toMatchArray(['problem' => 'payout_account_new', 'isAccountAsked' => false])->and(($this->left)()['rows'][0]['account']['last4'])->toBe('8777');
     });
+
+    it('does not open the account of a waiting question for somebody of the side of the doctor, or without the right', function (): void {
+        ($this->press)("left-doctors/{$this->doctor}/account", ['method' => 'bank', 'holder' => 'Dr Test', 'provider' => 'Other Bank', 'branch' => 'Mirpur', 'number' => '9999988888777', 'note' => PAY13C_NOTE]);
+        // A text nobody can open: whoever may read it gets an error, the others never touch it.
+        DB::statement('ALTER TABLE money_approvals DISABLE TRIGGER money_approvals_account_guard');
+        DB::table('money_approvals')->update(['account_enc' => 'broken']);
+        Pay::samePhone($this->ben, Earn::login($this->doctor));
+
+        foreach ([$this->ben, OfficeFixtures::office(['CE'], 'Cara Content')] as $viewer) {
+            app()->forgetScopedInstances();
+            foreach (app(WaitingRows::class)->list($viewer)['rows'] as $row) {
+                expect($row)->toMatchArray(['asks' => 'left_account', 'account' => null, 'accountUrl' => null, 'approveUrl' => null]);
+            }
+        }
+        expect(fn () => app(WaitingRows::class)->list($this->admin))->toThrow(DecryptException::class);
+    });
+
+    it('says why the account cannot be changed now', function (string $problem, Closure $happens): void {
+        $happens->call($this);
+
+        expect(($this->left)()['rows'][0])->toMatchArray(['accountProblem' => $problem, 'changeAccountUrl' => null]);
+    })->with([
+        'the viewer moved the number' => ['hold_own_recovery', function (): void {
+            DB::table('doctors')->where('id', $this->doctor)->update(['phone_changed_by' => $this->ann->id, 'phone_changed_at' => '2026-11-01 05:00:00+00']);
+        }],
+        'the number is new' => ['left_account_phone_new', function (): void {
+            DB::table('doctors')->where('id', $this->doctor)->update(['phone_changed_by' => $this->admin->id, 'phone_changed_at' => $this->clock->now()]);
+        }],
+        'the payouts are stopped' => ['payout_on_hold', function (): void {
+            app(StopPayouts::class)->afterRecovery($this->doctor);
+        }],
+    ]);
 
     it('refuses an account that is not whole, and a change without a reason', function (array $change, string $field): void {
         $typed = [...['method' => 'bank', 'holder' => 'Dr Test', 'provider' => 'Other Bank', 'branch' => 'Mirpur', 'number' => '9999988888777', 'note' => PAY13C_NOTE], ...$change];

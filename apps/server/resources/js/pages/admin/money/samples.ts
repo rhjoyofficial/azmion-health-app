@@ -25,6 +25,7 @@ export const asked: WaitingRow = {
     setting: null,
     whose: null,
     account: null,
+    accountUrl: null,
     weAlone: true,
     askedBy: 'Nadia Rahman',
     note: 'লাইন তিনবার কেটে গেছে, রোগী কথা শেষ করতে পারেননি।',

@@ -12,6 +12,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import Batch from './batch';
 import Batches from './batches';
+import MoneyHome from './index';
 import {
     agreed,
     agreedToo,
@@ -26,6 +27,7 @@ import {
     wasPaid,
     withdrawals,
 } from './payout-samples';
+import { asked, home } from './samples';
 import Withdrawals from './withdrawals';
 
 vi.mock('@/kit/admin/request-json', async (importOriginal) => ({
@@ -210,6 +212,34 @@ describe('another account for a doctor who has left', () => {
         ]);
     });
 
+    it('says why another account cannot be typed now', () => {
+        renderKit(
+            <Withdrawals
+                {...withdrawals}
+                left={{
+                    rows: [
+                        {
+                            ...gone,
+                            changeAccountUrl: null,
+                            accountProblem: 'left_account_phone_new',
+                        },
+                    ],
+                    hasMore: false,
+                }}
+            />,
+        );
+        expect(
+            screen.getByText(
+                w('en', 'money_office.account_problem.left_account_phone_new'),
+            ),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', {
+                name: say('left_account.change_of', gone.doctorName),
+            }),
+        ).toBeNull();
+    });
+
     it('sends a bKash number without a branch', async () => {
         renderKit(<Withdrawals {...withdrawals} />);
         await press(say('left_account.change_of', gone.doctorName));
@@ -233,6 +263,33 @@ describe('another account for a doctor who has left', () => {
             number: '01711000000',
             note: NOTE,
         });
+    });
+});
+
+describe('the first page of finance', () => {
+    it('shows the whole number of a changed account only when the second person asks for it', async () => {
+        vi.mocked(requestJson).mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            data: { ...agreed.account, number: '9999988888777' },
+        });
+        const row = {
+            ...asked,
+            id: 'a-9',
+            asks: 'left_account' as const,
+            amountTaka: null,
+            whose: gone.doctorName,
+            account: agreed.account,
+            accountUrl: '/admin/money/approvals/a-9/account',
+        };
+        renderKit(
+            <MoneyHome {...home} waiting={{ rows: [row], hasMore: false }} />,
+        );
+        expect(screen.queryByText('9999988888777')).toBeNull();
+        await press(say('batch.show_number_of', gone.doctorName));
+
+        expect(await screen.findByText('9999988888777')).toBeInTheDocument();
+        expect(vi.mocked(requestJson).mock.lastCall).toEqual([row.accountUrl]);
     });
 });
 

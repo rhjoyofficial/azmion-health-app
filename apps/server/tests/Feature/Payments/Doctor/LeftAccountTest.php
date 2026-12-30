@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\LeftDoctorData;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Actions\Payouts\StopPayouts;
@@ -12,6 +13,7 @@ use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Models\MoneyApproval;
 use Database\Seeders\Core\NotificationTemplateSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
@@ -109,6 +111,81 @@ it('takes three people: who asks, who agrees, whose account it is', function ():
     expect(($this->problem)(fn () => ($this->ask)($this->two)))->toBe('own_money');
     $id = ($this->ask)();
     expect(($this->problem)(fn () => ($this->answer)($this->two, $id)))->toBe('own_money')->and(($this->number)())->toBe(Earn::NUMBER);
+});
+
+it('is neither asked nor agreed by whoever moved the number or reset the second step, also after the payouts go on again', function (string $column): void {
+    $recovered = fn (User $by) => DB::table('doctors')->where('id', $this->doctor)->update(["{$column}_by" => $by->id, "{$column}_at" => '2026-11-01 05:00:00+00']);
+    $recovered($this->one);
+    expect(($this->problem)(fn () => ($this->ask)()))->toBe('hold_own_recovery');
+
+    $id = ($this->ask)($this->two);
+    expect(($this->problem)(fn () => ($this->answer)($this->one, $id)))->toBe('hold_own_recovery');
+
+    // Another login with the same phone is the same person.
+    Pay::samePhone($this->admin, $this->one);
+    expect(($this->problem)(fn () => ($this->answer)($this->admin, $id)))->toBe('hold_own_recovery');
+
+    // Whoever asked may have done it since.
+    $recovered($this->two);
+    expect(($this->problem)(fn () => ($this->answer)($this->one, $id)))->toBe('asker_may_not')->and(($this->number)())->toBe(Earn::NUMBER);
+    ($this->answer)($this->one, $id, false);
+    expect(MoneyApproval::query()->sole()->only(['status', 'account_enc']))->toBe(['status' => 'refused', 'account_enc' => null]);
+})->with(['the number' => 'phone_changed', 'the second step' => 'second_step_reset']);
+
+it('waits after the office moved the number: the doctor was told at the old one and has this time to speak up', function (): void {
+    $id = ($this->ask)();
+    DB::table('doctors')->where('id', $this->doctor)->update(['phone_changed_by' => $this->admin->id, 'phone_changed_at' => $this->clock->now()]);
+    expect(($this->problem)(fn () => ($this->answer)($this->two, $id)))->toBe('left_account_phone_new');
+    ($this->answer)($this->two, $id, false);
+    expect(($this->problem)(fn () => ($this->ask)()))->toBe('left_account_phone_new');
+
+    $this->clock->advance('10 days');
+    ($this->answer)($this->two, ($this->ask)());
+    expect(($this->number)())->toBe('9999988888777');
+});
+
+it('is refused at both steps when nothing is owed any more', function (): void {
+    $id = ($this->ask)();
+    Earn::ready($this->doctor, -3000);
+    expect(($this->problem)(fn () => ($this->answer)($this->two, $id)))->toBe('left_account_over')->and(($this->number)())->toBe(Earn::NUMBER);
+    ($this->answer)($this->two, $id, false);
+    expect(($this->problem)(fn () => ($this->ask)()))->toBe('left_account_over');
+});
+
+it('writes no account back once the working data of the doctor is gone, and the question that waited loses its number with them', function (): void {
+    $id = ($this->ask)();
+    Earn::ready($this->doctor, -3000);
+    app(LeftDoctorData::class)->handle($this->doctor);
+    expect(MoneyApproval::query()->findOrFail($id)->only(['status', 'account_enc']))->toBe(['status' => 'expired', 'account_enc' => null]);
+
+    // Money that came late does not open the door again.
+    Earn::ready($this->doctor, 500);
+    expect(($this->problem)(fn () => ($this->ask)()))->toBe('left_account_over')
+        ->and(($this->problem)(fn () => ($this->answer)($this->two, $id)))->toBe('left_account_over')
+        ->and(($this->number)())->toBeNull();
+});
+
+it('shows the whole number to who may answer, one at a time, and writes each look down without the number', function (): void {
+    $id = ($this->ask)();
+    $read = function (User $by) use ($id): array {
+        app()->forgetScopedInstances();
+
+        return app(LeftAccount::class)->read($by, $id);
+    };
+    $looks = fn (): int => DB::table('audit_logs')->where('action', 'money_approval.account_read')->where('subject_id', $id)->count();
+    expect($read($this->two))->toMatchArray(['number' => '9999988888777', 'provider' => 'Other Bank'])->and($read($this->admin)['number'])->toBe('9999988888777')->and($looks())->toBe(2)
+        ->and(DB::table('audit_logs')->get(['before', 'after', 'reason'])->toJson())->not->toContain('9999988888777');
+
+    // Nobody without the right, not the own side, not whoever moved the number.
+    expect(fn () => $read(OfficeFixtures::office(['CE'], 'Content Four')))->toThrow(AuthorizationException::class);
+    DB::table('doctors')->where('id', $this->doctor)->update(['phone_changed_by' => $this->admin->id, 'phone_changed_at' => '2026-11-01 05:00:00+00']);
+    expect(($this->problem)(fn () => $read($this->admin)))->toBe('hold_own_recovery');
+    Pay::samePhone($this->two, $this->login);
+    expect(($this->problem)(fn () => $read($this->two)))->toBe('own_money')->and($looks())->toBe(2);
+
+    // Nor after the answer, nor when its time is over.
+    $this->clock->advance('8 days');
+    expect(($this->problem)(fn () => $read($this->one)))->toBe('nothing_waits')->and($looks())->toBe(2);
 });
 
 it('does not count when the account was changed since the question', function (): void {
