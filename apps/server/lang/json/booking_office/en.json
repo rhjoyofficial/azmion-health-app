@@ -123,6 +123,7 @@
     "booking_office.own.closed.message": "Your doctor account is not approved at the moment, so no booking, form or recording opens here. If you think this is a mistake, call our office: {phone}.",
     "booking_office.own.one": "One patient",
     "booking_office.own.back": "Back to the day",
+    "booking_office.own.call": "Go to the call",
     "booking_office.own.from_to": "{from} to {to}",
     "booking_office.own.age": "{years} years",
     "booking_office.own.age_baby": "Under one year",

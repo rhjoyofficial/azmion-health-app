@@ -1,6 +1,7 @@
 <?php
 
 use App\Core\Http\ApiProblems;
+use App\Core\Http\Middleware\DevicePolicy;
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Core\Http\SiteRequest;
@@ -77,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetActiveRole::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            DevicePolicy::class,
         ]);
 
         // The public website (plan-WP-10 decision 5): no session, no cookie read or set beyond the plain preference

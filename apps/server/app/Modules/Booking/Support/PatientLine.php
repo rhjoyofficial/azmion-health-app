@@ -107,6 +107,15 @@ final class PatientLine
         });
     }
 
+    /**
+     * Holds the seat, the booking and the place in the line until the transaction of the caller ends, and changes nothing: for the call,
+     * which goes on to lock the consult. What it does afterwards through end() then waits for nobody.
+     */
+    public function hold(string $bookingId): void
+    {
+        $this->under($bookingId, null, static fn (): bool => true);
+    }
+
     /** @param  Closure(Booking, QueueEntry|null, DutySeat|null): bool  $work */
     private function under(string $bookingId, ?Closure $first, Closure $work): bool
     {

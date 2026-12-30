@@ -39,7 +39,7 @@
     "duty_desk.patient.no_signs": "কোনো বিপদচিহ্ন বেছে নেননি।",
     "duty_desk.patient.open": "ফর্ম ও রেকর্ডিং খুলুন",
     "duty_desk.patient.call": "কলে যান",
-    "duty_desk.patient.no_call": "কলের ঘর এখনো তৈরি হয়নি।",
+    "duty_desk.patient.no_call": "এখন কল বন্ধ আছে।",
     "duty_desk.patient.finish": "অনুশীলন: পরামর্শ শেষ করুন",
     "duty_desk.line.title": "পুরো সারি",
     "duty_desk.line.intro": "যাঁরা এখনই ডাক্তার চান, যে ক্রমে ডাক পাবেন সেই ক্রমে সবাই। এখানে যে নাম দেখছেন, তা সেই রোগীর দেখার তালিকায় লেখা থাকে।",

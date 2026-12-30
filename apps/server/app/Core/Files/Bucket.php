@@ -24,9 +24,9 @@ enum Bucket: string
 
     /**
      * How a new object in this bucket is encrypted, per spec/01 section 9.1: uploaded health files, prescriptions, invoices
-     * (plan-WP-13 decision 36: made once and kept, never drawn again) and exports get a data key of their own on top of
-     * bucket encryption; recordings (written by LiveKit egress directly, so the app never holds the bytes) rely on bucket
-     * encryption; only public-media has none.
+     * (plan-WP-13 decision 36: made once and kept, never drawn again) and exports get a data key of their own. Bucket
+     * leaves it to the storage, and ours does nothing: Garage answers 501 to every question about encryption (plan-WP-16 decision 27).
+     * So the first recording (WP-16b) must be sealed by us before it is kept; only public-media may lie open.
      */
     public function encryption(): Encryption
     {

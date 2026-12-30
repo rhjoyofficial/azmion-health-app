@@ -2,13 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Core\Notify\DeliverNotification;
 use App\Core\Notify\Jobs\SendMessage;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Notifier;
-use App\Core\Notify\NotifyChannel;
-use App\Core\Notify\RenderedMessage;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use Illuminate\Log\Events\MessageLogged;
@@ -19,7 +16,7 @@ use Tests\Support\MessageFixtures;
 
 /*
  * What really leaves for one notice (spec/01 section 7 SendNotificationJob, plan-WP-02 decision 6, plan-WP-15). The test queue is
- * `sync` and the mailer `array`. The job of the version before is only an empty shell any more.
+ * `sync` and the mailer `array`.
  */
 
 beforeEach(function (): void {
@@ -47,12 +44,6 @@ it('delivers once even when the same job runs twice', function (): void {
     }
 
     expect(sentMails())->toBe(1)->and(MessageLog::query()->where('channel', 'email')->sole()->status)->toBe('logged');
-});
-
-it('ends well when the job of the version before is still on the queue, and sends nothing for it', function (): void {
-    DeliverNotification::dispatch('01a26990-0000-7000-8000-00000000dead', '2027-01-15 06:00:00.000000+00:00', NotifyChannel::Email, new RenderedMessage('en', 1, 'Title', 'text'));
-
-    expect(sentMails())->toBe(0);
 });
 
 it('keeps the message text encrypted in its row and out of the job', function (): void {
