@@ -124,12 +124,12 @@ it('leads the supervisor of the shift to the address of the console', function (
     expect(complaint16_prop($lead, $case))->toMatchArray(['open' => '/console/recordings/'.Recording::query()->sole()->id.'/open', 'hasPicture' => false]);
 });
 
-it('shows no door without a recording that can be heard, or for a question about money', function (Closure $change): void {
-    $case = ($this->filed)();
-    $change($case);
+it('shows no door without a recording that can be heard, or for a question about money', function (array $case, string $status = 'ready'): void {
+    Recording::query()->sole()->update(['status' => $status]);
+    $case = ($this->filed)($case);
     expect(complaint16_prop($this->staff, $case))->toBeNull();
 })->with([
-    'still being sealed' => [fn () => Recording::query()->sole()->update(['status' => 'processing'])],
-    'about money' => [fn (Complaint $case) => $case->update(['category' => 'payment'])],
-    'no visit' => [fn (Complaint $case) => $case->update(['consult_id' => null, 'booking_id' => null])],
+    'still being sealed' => [[], 'processing'],
+    'about money' => [['category' => 'payment']],
+    'no visit' => [['consult_id' => null, 'booking_id' => null]],
 ]);

@@ -365,14 +365,12 @@ describe('the recording of the call on a case', () => {
     it('asks for a reason first, and sends it with the case', async () => {
         setAdminPage(CASE_URL);
         const user = userEvent.setup();
-        const fetched = vi
-            .spyOn(globalThis, 'fetch')
-            .mockResolvedValue(
-                new Response(JSON.stringify({ copy: 'making', films: [] }), {
-                    status: 200,
-                    headers: { 'Content-Type': 'application/json' },
-                }),
-            );
+        const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(JSON.stringify({ copy: 'making', films: [] }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        );
         renderKit(
             <DeskComplaint
                 Frame={AdminDesk}
@@ -390,7 +388,7 @@ describe('the recording of the call on a case', () => {
         await user.click(button('Go to the recording'));
         await user.click(button('Watch the recording'));
         expect(fetched.mock.lastCall?.[0]).toContain(recording.open);
-        expect(JSON.parse(String(fetched.mock.lastCall?.[1]?.body))).toEqual({
+        expect(JSON.parse(fetched.mock.lastCall?.[1]?.body as string)).toEqual({
             case: 'complaint',
             case_id: 'c-1',
             reason: 'The patient says nobody came',

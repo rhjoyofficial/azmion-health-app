@@ -6,12 +6,12 @@ use App\Core\Files\BucketDisks;
 use App\Core\Files\FileStore;
 use App\Core\Files\Intake;
 use App\Core\Files\Models\StoredFile;
+use App\Modules\Calls\Actions\Consent\TakeConsentBack;
 use App\Modules\Calls\Actions\Recording\DropPieces;
 use App\Modules\Calls\Actions\Recording\SealPiece;
 use App\Modules\Calls\Actions\Recording\SettleRecording;
 use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
 use App\Modules\Calls\Actions\Room\EndCall;
-use App\Modules\Calls\Enums\EndReason;
 use App\Modules\Calls\Events\RecordingFinished;
 use App\Modules\Calls\Events\RecordingPieceSealed;
 use App\Modules\Calls\Jobs\BringBackupInJob;
@@ -515,7 +515,7 @@ it('keeps the larger file while sealing is out of order, calls somebody once a d
     expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and($piece->refresh()->size_bytes)->toBe(strlen(seal16_longer()))->and(seal16_clear())->toBe([]);
 });
 
-it('never seals a larger file of a recording that was deleted or shut meanwhile', function (Closure $end): void {
+it('never seals a larger file of a recording that was deleted meanwhile', function (Closure $end): void {
     [$scene, $piece] = seal16_complete();
     $end($scene, $piece);
     $before = StoredFile::query()->where('bucket', 'recordings')->count();
@@ -529,10 +529,21 @@ it('never seals a larger file of a recording that was deleted or shut meanwhile'
     'deleted, and its pieces are next' => [function (CallScene $scene, RecordingTrack $piece): void {
         DB::table('recordings')->where('id', $piece->recording_id)->update(['status' => 'deleted', 'deleted_at' => now()]);
     }],
-    'the consent was taken back' => [function (CallScene $scene, RecordingTrack $piece): void {
-        DB::table('call_sessions')->where('id', $piece->call_session_id)->update(['end_reason' => EndReason::ConsentWithdrawn->value]);
-    }],
 ]);
+
+it('never seals a larger file once the consent was taken back', function (): void {
+    $scene = seal16_talk(330);
+    $piece = RecordingTrack::query()->where('kind', 'audio')->orderBy('id')->firstOrFail();
+    ClearTracks::arrive($piece);
+    app()->forgetScopedInstances();
+    app(TakeConsentBack::class)->handle($scene->patient, $scene->consultId);
+    seal16_minute($scene);
+    $sealed = $piece->refresh()->file_id;
+    expect($sealed)->not->toBeNull();
+    seal16_second($piece, seal16_longer());
+    seal16_minute($scene);
+    expect(seal16_clear())->toBe([])->and($piece->refresh()->file_id)->toBe($sealed);
+});
 
 it('says nothing about a second file that is the same', function (): void {
     Log::spy();

@@ -9,6 +9,7 @@ use App\Modules\Calls\Actions\Recording\DeleteOldRecording;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Support\Actions\Complaints\FileComplaint;
 use App\Modules\Support\Models\Complaint;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\FakeRecorder;
@@ -21,6 +22,7 @@ use Tests\Support\RacePair;
 
 beforeEach(function (): void {
     $this->pair = new RacePair;
+    $this->pair->committed(fn () => (new PermissionCatalogueSeeder)->run());
     $this->scene = $scene = CallScene::inARace($this->pair);
     FakeRecorder::bind($scene->server);
     app()->instance(StepUpGate::class, new class implements StepUpGate
@@ -62,7 +64,11 @@ it('C8: keeps the recording when the hold or the complaint was there first', fun
     $answer = $this->pair->raceThenAgain($level, $this->keep[$what], $this->delete);
 
     expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and(($this->after)())->toBe(['ready', 1]);
-})->with(['hold', 'complaint'])->with(RacePair::LEVELS);
+})->with([
+    'hold' => ['hold', 'READ COMMITTED'], 'hold, older view' => ['hold', 'REPEATABLE READ'],
+    // The level our database works at. With an older view the deletion counts as the first of the two, as below: a complaint only names the person.
+    'complaint' => ['complaint', 'READ COMMITTED'],
+]);
 
 it('C8: was gone before the hold or the complaint came', function (string $what, string $level): void {
     $answer = $this->pair->raceThenAgain($level, $this->delete, $this->keep[$what]);
