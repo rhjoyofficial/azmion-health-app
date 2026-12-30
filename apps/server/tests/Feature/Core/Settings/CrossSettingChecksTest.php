@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
+use App\Modules\AI\Settings\VendorModeIsTheCeiling;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
@@ -99,7 +100,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
         // the Core provider (bootstrap/providers.php).
-        ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class, LowDataBelowStandard::class,
         VersionsFitTheFolder::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
@@ -453,6 +454,18 @@ it('refuses an AI adapter that names an inactive or unknown vendor (registered b
 
     expect($this->settings->enum('ai.adapter.llm'))->toBe('fake')
         ->and((new AdapterIsActiveVendor)->problem('ai.adapter.ocr', 'fake', SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
+});
+
+it('refuses an AI vendor above the ceiling, and a ceiling below a vendor that is chosen (plan-WP-20)', function (): void {
+    $this->seed(CROSS_CHECK_AI_VENDOR_SEEDER);
+    DB::table('ai_vendors')->where('key', 'test_vendor')->update(['terms_ref' => 'contract of a test', 'is_active' => true]);
+    DB::table('ai_vendors')->where('key', 'self_hosted_stt')->update(['is_active' => true]);
+
+    crossCheckRefused('ai.adapter.stt_batch', 'self_hosted_stt', 'names self_hosted_stt, which ai.vendor_mode (fake) does not allow');
+    crossCheckSave('ai.vendor_mode', 'self_hosted');
+    crossCheckSave('ai.adapter.stt_batch', 'self_hosted_stt');
+    crossCheckRefused('ai.adapter.llm', 'test_vendor', 'names test_vendor, which ai.vendor_mode (self_hosted) does not allow');
+    crossCheckRefused('ai.vendor_mode', 'fake', 'would be below ai.adapter.stt_batch (self_hosted_stt)');
 });
 
 it('refuses brand colours whose text pairs fail WCAG AA, missing tokens taking design values (check 14)', function (): void {

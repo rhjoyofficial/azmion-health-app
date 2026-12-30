@@ -123,6 +123,9 @@ const CATALOGUE_DEPARTURES = [
     'refunds.on_its_way_days' => 'plan-WP-13 decision 24, changed on 28 Dec 2026: when finance looks at a refund that has not arrived',
     'documents.issuer' => 'plan-WP-13 decisions 35 and 47: who stands on a receipt',
     'reconciliation.red_after_days' => 'plan-WP-13 decisions 41 and 47: when an open difference turns red',
+    'ai.brief_minutes_before' => 'plan-WP-20 decision 11: when the brief for the doctor is made',
+    'ai.breaker_open_seconds' => 'plan-WP-20 decision 10: the pause after too many faults of the AI',
+    'ai.answer_seconds' => 'plan-WP-20 decision 3: how long a task for the AI may take, by what it does',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -440,8 +443,8 @@ it('holds 303 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(303)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(303)
+    expect($rows)->toHaveCount(306)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(306)
         ->and($problems)->toBe([]);
 });
 
@@ -568,7 +571,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(303)
+        ->and(count(catalogueRows()))->toBe(306)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -581,8 +584,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
         // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
         // plan-WP-13 decision 47: eleven, all of class money (44 to 55), and the days a refund may be on its way (56).
+        // plan-WP-20a: three, all of class none.
         // All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 58, 'none' => 197, 'role' => 42, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 58, 'none' => 200, 'role' => 42, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -813,7 +817,7 @@ it('seeds exactly the 303 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(303)
+    expect($stored)->toHaveCount(306)
         ->and($problems)->toBe([]);
 });
 
@@ -895,7 +899,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 32: VersionsFitTheFolder joins (EducationServiceProvider, plan-WP-23 decision 6); 15 minutes at 720 fit into 1 GB.
     // 34: SmsByNotice and SmsAmounts join (Core provider, plan-WP-15 decision 41).
     // 36: DocumentIssuer and PaymentCheckPlan join (Core provider, plan-WP-13 decisions 12 and 35).
-    expect($checks)->toBe(36)
+    // 37: VendorModeIsTheCeiling joins (AIServiceProvider, plan-WP-20 "Settings").
+    expect($checks)->toBe(37)
         ->and($problems)->toBe([]);
 });
 
