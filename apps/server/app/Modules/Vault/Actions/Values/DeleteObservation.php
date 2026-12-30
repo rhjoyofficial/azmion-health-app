@@ -7,6 +7,8 @@ namespace App\Modules\Vault\Actions\Values;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Access\ForgetHiddenItem;
+use App\Modules\Accounts\Support\HiddenItemType;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Support\PersonRow;
@@ -26,6 +28,7 @@ final class DeleteObservation
     public function __construct(
         private readonly PersonRow $people,
         private readonly VaultAccess $access,
+        private readonly ForgetHiddenItem $hidden,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -44,6 +47,7 @@ final class DeleteObservation
                 throw new VaultProblem('value_has_alert', 409);
             }
             $value->update(['deleted_at' => $this->clock->now()]);
+            $this->hidden->handle($personId, HiddenItemType::Observation, $value->id);
             $this->audit->audit('vault.value.deleted', $value);
         }, 3);
     }
