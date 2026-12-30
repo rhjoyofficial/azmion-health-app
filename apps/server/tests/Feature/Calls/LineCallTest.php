@@ -228,7 +228,7 @@ it('reads the real attendance: a doctor who does not come loses the patient to t
     expect(call16_line_state($scene))->toBe($state);
 })->with([
     'only the patient came' => ['patient', Presence::DoctorMissing, ['in_queue', 'waiting', null, 'waiting', 'away']],
-    'only the doctor came' => ['doctor', Presence::PatientMissing, ['no_show_patient', 'left', 'patient_no_show 5000', 'cancelled', 'available']],
+    'only the doctor came' => ['doctor', Presence::PatientMissing, ['no_show_patient', 'left', 'patient_no_show 0', 'cancelled', 'available']],
 ]);
 
 it('judges nobody when our side could be the reason: people are called instead', function (): void {

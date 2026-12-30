@@ -109,7 +109,7 @@ it('the call begins in the second in which the supervisor takes the patient back
 
     expect($answer['waited'])->toBeTrue();
     if ($callFirst) {
-        expect($answer)->value->toBeFalse()->error->toBeNull()->and(($this->state)())->toBe(['in_call', 'assigned', null, 'in_progress', 'busy']);
+        expect($answer['value'])->toBeFalse()->and($answer['error'])->toBeNull()->and(($this->state)())->toBe(['in_call', 'assigned', null, 'in_progress', 'busy']);
     } else {
         // The doctor pressed "Start" a moment too late: the gate stays shut, and nobody hears anybody.
         expect($answer['value'])->not->toBeTrue()->and(($this->state)())->toBe(['in_queue', 'waiting', null, 'waiting', 'away'])
@@ -150,7 +150,7 @@ it('the patient is taken back in the second in which their doctor presses "Start
     };
     $answer = $this->pair->raceThenAgain($level, fn (): bool => app(PatientLine::class)->backInLine($scene->bookingId, 'supervisor', 30), $press);
 
-    expect($answer['waited'])->toBeTrue()->and($answer['error'])->toStartWith(NotFoundHttpException::class)
+    expect($answer['waited'])->toBeTrue()->and((string) $answer['error'])->toStartWith(NotFoundHttpException::class)
         ->and($this->pair->on(fn (): array => [$scene->session()->started_at, CallParticipant::query()->where('user_id', $scene->doctorLogin->id)->count()]))->toBe([null, 0]);
 })->with(RacePair::LEVELS)->with(['start' => 'start', 'a place' => 'place']);
 
