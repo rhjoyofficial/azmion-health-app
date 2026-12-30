@@ -584,6 +584,8 @@ it('counts what it keeps by every column that leads to the person, and says so a
  * office typed are emptied and the form stays with the health record; the other two reasons are words of the program.
  */
 const ERASE_TYPED = [
+    // WP-19: what a doctor wrote about themselves, why they could not come. Nothing of the patient; it stays with the record of the consult.
+    'booking_interventions' => ['reason'],
     'audit_logs' => ['reason'], 'booking_status_history' => ['reason'], 'bookings' => ['cancel_reason', 'refund_reason'], 'intake_forms' => ['answers_enc'],
     'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
     'message_logs' => ['body_enc', 'reason', 'to_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],

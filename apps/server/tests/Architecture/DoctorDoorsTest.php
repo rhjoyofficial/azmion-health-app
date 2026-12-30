@@ -35,6 +35,9 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_24_013020_create_wallet_payouts_and_holds.php',
     // health_video_papers_guard: the promises and reviews of a sample video go with sample:reset only (plan-WP-23, 023020).
     'database/migrations/2026_12_25_023020_create_video_review_tables.php',
+    // booking_interventions_guard and booking_history_guard: what a doctor did with a booking of a sample PERSON goes with sample:reset only (plan-WP-19).
+    'database/migrations/2026_12_29_019005_extend_booking_interventions.php',
+    'database/migrations/2026_12_29_019010_booking_moves_by_the_doctor.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */
