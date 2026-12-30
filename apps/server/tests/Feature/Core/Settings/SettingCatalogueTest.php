@@ -146,6 +146,9 @@ const CATALOGUE_DEPARTURES = [
     'followup.report_answer_hours' => 'plan-WP-17 decisions 39 and 41: a report without an answer on the list of the office',
     'reminders.medicine_max_days' => 'plan-WP-17 decisions 37 and 41: the longest reminder of a medicine without an end',
     'reminders.medicine_end_notice_days' => 'plan-WP-17 decisions 37 and 41: the notice before that end',
+    'ai.brief_minutes_before' => 'plan-WP-20 decision 11: when the brief for the doctor is made',
+    'ai.breaker_open_seconds' => 'plan-WP-20 decision 10: the pause after too many faults of the AI',
+    'ai.answer_seconds' => 'plan-WP-20 decision 3: how long a task for the AI may take, by what it does',
     'noshow.doctor_busy_extra_minutes' => 'plan-WP-16 decision 11: how long a doctor may still be in the call before, class money',
     'calls.enabled' => 'plan-WP-16 decisions 8 and 42: the door of the video call',
     'calls.enough_minutes' => 'plan-WP-16 decisions 17 and 42: when a call without an answer counts as held, class money',
@@ -494,7 +497,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 345 definitions with unique keys and every field', function (): void {
+it('holds 348 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -513,8 +516,8 @@ it('holds 345 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(345)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(345)
+    expect($rows)->toHaveCount(348)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(348)
         ->and($problems)->toBe([]);
 });
 
@@ -661,7 +664,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(345)
+        ->and(count(catalogueRows()))->toBe(348)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -680,7 +683,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // All joined, counted from the file.
         // plan-WP-15 15b: eight more of class none (support, complaints, contact page, alarm phones).
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
-        ->toBe(['brand' => 5, 'money' => 62, 'none' => 233, 'role' => 44, 'spec' => 1]);
+        // plan-WP-20a: three, all of class none.
+        ->toBe(['brand' => 5, 'money' => 62, 'none' => 236, 'role' => 44, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -862,7 +866,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 345 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 348 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -911,7 +915,7 @@ it('seeds exactly the 345 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(345)
+    expect($stored)->toHaveCount(348)
         ->and($problems)->toBe([]);
 });
 
@@ -995,7 +999,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 36: DocumentIssuer and PaymentCheckPlan join (Core provider, plan-WP-13 decisions 12 and 35).
     // 37: AlarmPhones joins (Core provider, plan-WP-15 decision 34).
     // 39: RxCheckAddress (Core provider) and RxNumbers (PrescriptionsServiceProvider) join (plan-WP-17 decision 41).
-    expect($checks)->toBe(39)
+    // 40: VendorModeIsTheCeiling joins (AIServiceProvider, plan-WP-20 "Settings").
+    expect($checks)->toBe(40)
         ->and($problems)->toBe([]);
 });
 

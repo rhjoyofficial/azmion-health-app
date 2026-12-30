@@ -250,8 +250,8 @@ function liveColumns(string $table): array
     return $columns;
 }
 
-it('reads the spec file: 161 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05)', function (): void {
-    expect(count(specTables()))->toBe(161);
+it('reads the spec file: 162 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05, 1 of WP-20)', function (): void {
+    expect(count(specTables()))->toBe(162);
 });
 
 it('has every spec table and column with the spec type and NULL rule', function (): void {

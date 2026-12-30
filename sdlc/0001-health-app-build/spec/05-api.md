@@ -478,7 +478,7 @@ Phone browser use of queue, chat and sign (FR-DPT-08) uses the same endpoints th
 | GET | /admin/ai/usage | ADM, ML, FIN (cost) | FR-AID-08 | jobs, seconds, tokens, cost; PAG |
 | POST | /admin/ai/evaluations | ML, ADM | FR-AID-08 | run the evaluation set against the active adapters |
 | GET | /admin/ai/evaluations/{id} | ML, ADM | FR-AID-08 | pass/fail per criterion |
-| POST | /internal/ai/jobs/{id}/result | AI service | FR-AID-01, FR-AID-04, FR-AID-05, FR-VLT-06 | HMAC; private network |
+| (none) | results of AI tasks | | FR-AID-01, FR-AID-04, FR-AID-05, FR-VLT-06 | Changed by WP-20a (plan-WP-20 decision 3): the service never calls us. Laravel asks it: `services/ai/openapi.yaml`, both directions signed (1.2), an own secret for each |
 | POST | /internal/ai/consults/{id}/transcript-lines | AI service | FR-AID-02 | HMAC; batch of lines; rebroadcast to the doctor channel |
 | POST | /internal/ai/consults/{id}/prompts | AI service | FR-AID-03 | HMAC; dropped if the switch is off |
 The AI service's own API is in `07-ai.md` section 3.

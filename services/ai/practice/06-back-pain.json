@@ -1,0 +1,240 @@
+{
+ "id": "06-back-pain",
+ "warning": "practice, not medical advice",
+ "title": "Back pain, a companion speaks too",
+ "voice": {
+  "lines": [
+   {
+    "speaker": "patient",
+    "start_ms": 800,
+    "end_ms": 3820,
+    "text": "কোমরে ব্যথা, পাঁচ দিন হলো।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 4220,
+    "end_ms": 7170,
+    "text": "ভারী বস্তা তোলার পর থেকে।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 7570,
+    "end_ms": 9890,
+    "text": "বসে থাকলে বাড়ে।",
+    "confidence_bp": 7900
+   }
+  ],
+  "summary": [
+   {
+    "text": {
+     "bn": "পাঁচ দিন ধরে কোমরে ব্যথা",
+     "en": "Pain in the lower back for five days"
+    },
+    "line": 1
+   },
+   {
+    "text": {
+     "bn": "ভারী জিনিস তোলার পর শুরু",
+     "en": "Began after lifting something heavy"
+    },
+    "line": 2
+   },
+   {
+    "text": {
+     "bn": "বসলে বাড়ে",
+     "en": "Worse when sitting"
+    },
+    "line": 3
+   }
+  ]
+ },
+ "talk": [
+  {
+   "speaker": "doctor",
+   "start_ms": 800,
+   "end_ms": 3540,
+   "text": "ব্যথা কীভাবে শুরু হলো?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 5800,
+   "end_ms": 9660,
+   "text": "চালের বস্তা তুলতে গিয়ে, পাঁচ দিন আগে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 10800,
+   "end_ms": 14520,
+   "text": "ব্যথা পায়ের দিকে নামে? পা অবশ লাগে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 15800,
+   "end_ms": 18050,
+   "text": "না, শুধু কোমরে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "other",
+   "start_ms": 20800,
+   "end_ms": 24870,
+   "text": "ডাক্তার সাহেব, উনি কিন্তু বিশ্রাম নেন না।",
+   "confidence_bp": 8000
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 25800,
+   "end_ms": 29240,
+   "text": "প্রস্রাব পায়খানায় কোনো সমস্যা?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 30800,
+   "end_ms": 32840,
+   "text": "না, ঠিক আছে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 35800,
+   "end_ms": 39380,
+   "text": "কিডনি বা গ্যাস্ট্রিকের সমস্যা আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 40800,
+   "end_ms": 45150,
+   "text": "গ্যাস্ট্রিক আছে, Sample Omecor খাই মাঝে মাঝে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 45800,
+   "end_ms": 52110,
+   "text": "Sample Parace পাঁচশো মিলিগ্রাম, একটা করে দিনে তিনবার, ভরা পেটে, পাঁচ দিন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 52510,
+   "end_ms": 57630,
+   "text": "ভারী কিছু তুলবেন না, শক্ত বিছানায় শোবেন, হালকা হাঁটবেন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 58030,
+   "end_ms": 60140,
+   "text": "এক্সরে লাগবে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 63030,
+   "end_ms": 66680,
+   "text": "এখন লাগবে না। দশ দিনে না কমলে দেখব।",
+   "confidence_bp": 9100
+  }
+ ],
+ "drafts": [
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "পাঁচ দিন আগে চালের বস্তা তোলার পর কোমরে ব্যথা। পায়ে নামে না, অবশ লাগে না।",
+    "en": "Lower back pain since lifting a sack of rice five days ago. Does not go down the leg, no numbness."
+   },
+   "medicine": null,
+   "lines": [
+    2,
+    4
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "গ্যাস্ট্রিক আছে, মাঝে মাঝে Sample Omecor খান।",
+    "en": "Has gastric trouble, takes Sample Omecor now and then."
+   },
+   "medicine": null,
+   "lines": [
+    9
+   ],
+   "confidence_bp": 8500
+  },
+  {
+   "section": "assessment",
+   "text": {
+    "bn": "পেশিতে টান।",
+    "en": "Muscle strain."
+   },
+   "medicine": null,
+   "lines": [],
+   "confidence_bp": 4700
+  },
+  {
+   "section": "plan",
+   "text": {
+    "bn": "এখন এক্সরে লাগবে না।",
+    "en": "No X-ray for now."
+   },
+   "medicine": null,
+   "lines": [
+    13
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "Sample Parace ৫০০ মি.গ্রা., ১টা করে দিনে ৩ বার, ভরা পেটে, ৫ দিন",
+    "en": "Sample Parace 500 mg, one three times a day after food, 5 days"
+   },
+   "medicine": {
+    "heard_name": "Sample Parace",
+    "strength": "500 mg",
+    "dose": "1",
+    "times": "three times a day, after food",
+    "days": 5
+   },
+   "lines": [
+    10
+   ],
+   "confidence_bp": 9300
+  },
+  {
+   "section": "advice",
+   "text": {
+    "bn": "ভারী কিছু তুলবেন না। হালকা হাঁটাচলা করুন।",
+    "en": "Lift nothing heavy. Walk a little."
+   },
+   "medicine": null,
+   "lines": [
+    11
+   ],
+   "confidence_bp": 9200
+  },
+  {
+   "section": "follow_up",
+   "text": {
+    "bn": "দশ দিনে না কমলে আবার দেখাবেন।",
+    "en": "Come back if it is not better in ten days."
+   },
+   "medicine": null,
+   "lines": [
+    13
+   ],
+   "confidence_bp": 8800
+  }
+ ],
+ "not_heard": [
+  "allergies"
+ ]
+}

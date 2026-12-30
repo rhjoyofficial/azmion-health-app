@@ -78,6 +78,8 @@ final class NoticeAddresses
         // To the doctor whose money it is; the page shows the own earnings only.
         'doctor_earnings' => ['console' => '/console/earnings'],
         'withdrawal_request' => ['admin' => '/admin/money/withdrawals'],
+        // The money of the AI for today is spent (WP-20).
+        'ai_vendor' => ['admin' => '/admin/ai'],
     ];
 
     public static function knows(string $type): bool

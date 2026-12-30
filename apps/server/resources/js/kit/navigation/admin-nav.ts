@@ -276,6 +276,13 @@ export const adminNav: NavNode[] = [
                     'admin.settings.read_history',
                 ],
             },
+            // WP-20a: the AI (AD-31): is it there, its switches, what it did and cost.
+            {
+                key: 'ai',
+                labelKey: 'admin_nav.ai',
+                href: '/admin/ai',
+                permissions: ['ai.switches.change', 'ai.usage.read'],
+            },
             {
                 key: 'roles',
                 labelKey: 'admin_nav.roles',

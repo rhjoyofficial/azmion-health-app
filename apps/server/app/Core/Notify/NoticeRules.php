@@ -89,6 +89,8 @@ final class NoticeRules
             // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.
             'money.wallet_payout_sent', 'money.wallet_payout_paid', 'money.wallet_payout_refused', 'money.wallet_payout_back', 'money.wallet_changed',
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,
+            // Work for the desk that looks after the AI: in the app alone.
+            'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.

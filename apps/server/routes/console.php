@@ -16,6 +16,8 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\AI\Jobs\AiWatchman;
+use App\Modules\AI\Jobs\DueBriefsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
@@ -195,6 +197,11 @@ Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
 Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
 // Decision 40: what came through the contact page and is no complaint.
 Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The AI (plan-WP-20 decision 15): tasks whose worker was killed are taken up again.
+Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
+// Decision 11: the brief for the doctor, some time before the consult.
+Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

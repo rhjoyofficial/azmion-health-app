@@ -29,6 +29,27 @@ final class ConsultFacts
         return $consultIds === [] ? [] : array_values(Consult::query()->whereIn('id', $consultIds)->pluck('booking_id')->filter()->all());
     }
 
+    public function bookingOf(string $consultId): ?string
+    {
+        return Consult::query()->whereKey($consultId)->value('booking_id');
+    }
+
+    /**
+     * The consults of a person that are to come, run, or wait for the doctor to close them.
+     *
+     * @return list<string>
+     */
+    public function openOf(string $personId): array
+    {
+        return array_values(Consult::query()->where('person_id', $personId)->whereNotIn('status', ['closed', 'cancelled'])->pluck('id')->all());
+    }
+
+    /** What the consult says itself. The person's own answer of today is asked beside it (AiListeningStatus). */
+    public function mayAiListen(string $consultId): bool
+    {
+        return Consult::query()->whereKey($consultId)->where('ai_listening_allowed', true)->exists();
+    }
+
     /**
      * @param  list<string>  $bookingIds
      * @return array<string, ConsultFact> by booking id

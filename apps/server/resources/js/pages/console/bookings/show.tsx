@@ -17,6 +17,7 @@ import type {
     IntakeQuestion,
     VoiceNote,
 } from '@/types/booking-pages';
+import { AiPart } from './parts/ai-part';
 import { useVisitWords } from './parts';
 
 export default function ConsoleBooking({
@@ -24,6 +25,7 @@ export default function ConsoleBooking({
     questions,
     answers,
     voice,
+    ai,
     patientCanWrite,
     listUrl,
     callUrl,
@@ -72,6 +74,7 @@ export default function ConsoleBooking({
                         </Button>
                     )}
                 </AdminCard>
+                {ai === null ? null : <AiPart ai={ai} questions={questions} />}
                 <AdminCard title={t('booking_office.own.form')}>
                     {questions.length === 0 ? (
                         <p className="text-body text-text-secondary">

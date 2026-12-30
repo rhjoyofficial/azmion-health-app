@@ -100,6 +100,7 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'medicine_batch_members', // PK (batch_id, medicine_id): which medicines a list has (plan-WP-17, 017000)
         'prescription_item_ingredients', // PK (item_id, ingredient_id): what a line holds (plan-WP-17, 017010)
         'alarm_phones', // PK phone_hash: a phone of the alarm stands there once (plan-WP-15, 015020)
+        'ai_usage_days', // PK (day, capability, vendor_id): what the AI did and cost on a day (plan-WP-20, 020000)
         'call_look_state', // PK node: one row per call server (plan-WP-16, 016000)
     ];
     $problems = [];

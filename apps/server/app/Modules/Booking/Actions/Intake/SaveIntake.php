@@ -10,6 +10,7 @@ use App\Core\Http\StaleWrite;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Booking\Events\VisitWordsChanged;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Support\BookingProblem;
@@ -72,6 +73,7 @@ final class SaveIntake
             }
             $form->fill(['answers_enc' => $clean, 'submitted_by' => $writer->id, 'submitted_at' => $this->clock->now()])->save();
             ETag::touch('intake_forms', $form->id);
+            DB::afterCommit(static fn () => VisitWordsChanged::dispatch($booking->id));
             $this->audit->audit('intake.saved', $form, after: ['submitted_by' => $writer->id, 'template_id' => $template->id]);
 
             return $booking;

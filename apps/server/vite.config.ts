@@ -266,6 +266,8 @@ export default defineConfig({
             'resources/views/mail/*',
             // Spec yardsticks: written by scripts/spec-*.py and compared byte for byte by their --check step.
             'tests/Schema/*.json',
+            // The copy of services/ai/openapi.yaml, compared byte for byte by scripts/ai-contract.py --check.
+            'tests/Fixtures/AI/openapi.yaml',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

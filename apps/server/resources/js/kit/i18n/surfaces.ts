@@ -111,6 +111,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'accounts',
         'admin_common',
         'admin_nav',
+        'ai',
         'auth',
         'auth_errors',
         'booking',
@@ -144,6 +145,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
         'accounts',
+        'admin_ai',
         'admin_areas',
         'admin_brand',
         'admin_cms',

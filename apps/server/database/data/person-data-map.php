@@ -188,7 +188,7 @@ return [
         'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
         'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
         'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
-        'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'keep_until_retention:retention.ai_jobs.days', 'owner_wp' => 'WP-20', 'implemented' => false],
+        'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'anonymise:content_enc', 'owner_wp' => 'WP-20', 'implemented' => true],
         'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
         'ai_chat_sessions.user_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
         'service_orders.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
