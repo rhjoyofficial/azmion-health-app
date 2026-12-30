@@ -82,7 +82,7 @@ it('tells the person and the family manager in the app, without a name and witho
 
     PeopleFixtures::web($this->user);
     [, $props] = PeopleFixtures::page('/app/notices');
-    expect(json_encode($props))->toContain("/app/people/{$this->person->id}/referrals/{$referral->id}");
+    expect(json_encode($props, JSON_UNESCAPED_SLASHES))->toContain("/app/people/{$this->person->id}/referrals/{$referral->id}");
 });
 
 it('is not there for whoever does not serve this consult', function (): void {
