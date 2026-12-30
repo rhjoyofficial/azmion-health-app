@@ -160,6 +160,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'booking.bookings.read_office',
             // plan-WP-15 decisions 18 and 19: an admin publishes a text; the message log has a key of its own.
             'support.templates.publish', 'support.message_log.read',
+            // plan-WP-15 decision 42: a doctor answers our question; the complaint behind it is never shown.
+            'support.complaints.answer_own',
             // plan-WP-13 decision 46: the own payout account, held payments, the payouts of one doctor.
             'payments.payout_account.change_own', 'payments.held_payments.decide', 'payments.payout_holds.lift',
             // plan-WP-17 decision 24: the supervisor closes a consult for a doctor who cannot.
@@ -189,6 +191,15 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('support.templates.publish'))->toBe(['ADM'])
             ->and($holders('support.message_log.read'))->toBe(['OPS', 'ADM'])
             ->and($byKey['support.message_log.read']['touches_health_data'])->toBeFalse();
+    });
+
+    it('lets doctors answer a question of ours, and marks chats and complaints as health data (plan-WP-15 decision 42)', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+
+        expect(array_keys(array_filter(permsLetters($byKey['support.complaints.answer_own']), fn (string $l): bool => $l[0] === 'O')))->toBe(['DOC', 'DUT']);
+        foreach (['support.complaints.file', 'support.complaints.handle', 'support.complaints.answer_own', 'support.chat.use', 'support.chat.answer'] as $key) {
+            expect($byKey[$key]['touches_health_data'])->toBeTrue($key);
+        }
     });
 
     it('grants the three WP-09 read keys as plan-WP-09 decision 34 says, none touching health data', function (): void {

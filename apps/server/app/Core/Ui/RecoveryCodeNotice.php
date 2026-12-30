@@ -49,6 +49,9 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/cms/edit',
         'admin/cms/index',
         'admin/cms/topics',
+        // WP-15b: complaints.
+        'admin/complaints/list',
+        'admin/complaints/one',
         'admin/consent-log',
         'admin/consent-texts/edit',
         'admin/consent-texts/index',
@@ -88,6 +91,13 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/staff/approvals',
         'admin/staff/index',
         'admin/staff/show',
+        // WP-15b: the support desk.
+        'admin/support/alarm-phones',
+        'admin/support/contact',
+        'admin/support/contact-message',
+        'admin/support/index',
+        'admin/support/tasks',
+        'admin/support/thread',
         'admin/videos/index',
         'admin/videos/review',
         'admin/videos/show',
@@ -107,11 +117,15 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'console/home',
         'console/office/prescription',
         'console/profile/edit',
+        'console/questions/index',
+        'console/questions/one',
         'console/schedule/index',
         'console/settings/security',
         'console/shared-records/index',
         'console/shared-records/item',
         'console/shared-records/person',
+        'console/shift-complaints/list',
+        'console/shift-complaints/one',
         'console/shifts/index',
         'console/videos/edit',
         'console/videos/index',
@@ -156,10 +170,18 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/vault/share-new',
         'patient/vault/shares',
         'patient/vault/timeline',
+        // WP-15b: the complaints of a login.
+        'shared/complaints/console-list',
+        'shared/complaints/console-one',
+        'shared/complaints/patient-list',
+        'shared/complaints/patient-one',
         // WP-15a: the notice centre, one page file per website.
         'shared/notices/admin',
         'shared/notices/console',
         'shared/notices/patient',
+        // WP-15b: writing to us.
+        'shared/support/console',
+        'shared/support/patient',
     ];
 
     /**

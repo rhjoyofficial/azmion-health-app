@@ -50,6 +50,7 @@ it('says how many of the notices were written in the last 7 days, for each switc
     app(Notifier::class)->notify($user, 'booking.moved', $values, withSms: false);
     app(Notifier::class)->notify($user, 'booking.cancelled', $values, withSms: false);
     $today = $this->settings->fresh(SmsByNotice::KEY);
+    app()->setLocale('en');
 
     expect(Notification::query()->count())->toBe(3)
         ->and(messageWarnings(SmsByNotice::KEY, $today))->toBe([])
@@ -58,5 +59,6 @@ it('says how many of the notices were written in the last 7 days, for each switc
             ['admin_settings.warning.sms_booking_changed_off', []],
         ])
         ->and(messageWarnings(SmsByNotice::KEY, ['payment' => true] + $today))->toBe([['admin_settings.warning.sms_by_notice', ['name' => 'payment', 'count' => 0]]])
-        ->and((new WarningText('admin_settings.warning.sms_by_notice', ['name' => 'payment', 'count' => 4]))->text())->toContain('4');
+        ->and((new WarningText('admin_settings.warning.sms_by_notice', ['name' => 'payment', 'count' => 4]))->text())->toContain('4')
+        ->and((new WarningText('admin_settings.warning.sms_booking_changed_off'))->text())->not->toContain('opens no task')->toContain('call list');
 });

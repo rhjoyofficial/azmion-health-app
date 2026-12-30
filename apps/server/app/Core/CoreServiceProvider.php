@@ -71,6 +71,7 @@ use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleResetCommand;
 use App\Core\Sample\SampleSeedCommand;
+use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Settings\Checks\BilingualTextFilled;
 use App\Core\Settings\Checks\BrandColoursPassContrast;
 use App\Core\Settings\Checks\BrandColourTokenFormat;
@@ -178,6 +179,7 @@ final class CoreServiceProvider extends ServiceProvider
             BilingualTextFilled::class,
             IpOrCidrList::class,
             ClockTimes::class,
+            AlarmPhones::class,
             SemanticVersions::class,
             DocumentNumberPrefixes::class,
             RxCheckAddress::class,

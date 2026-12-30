@@ -7,6 +7,8 @@ use App\Core\Http\Middleware\SignedPlayAddress;
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Http\Middleware\HandleAppearance;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
+use App\Modules\Web\Http\Middleware\KeptForAnHour;
+use App\Modules\Web\Http\Middleware\SaysOnlyEnough;
 use App\Modules\Web\Http\Middleware\SiteLocale;
 use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
@@ -48,6 +50,10 @@ const SITE_ROUTES = [
     'site.doctors.show' => ['{locale}/doctors/{doctor}', ['site']],
     'site.videos' => ['{locale}/videos', ['site']],
     'site.videos.show' => ['{locale}/videos/{video}', ['site']],
+    // plan-WP-15 decisions 32 and 33: the one form of the website, and a page that may be kept for an hour.
+    'site.contact' => ['{locale}/contact', ['site']],
+    'site.contact.store' => ['{locale}/contact', ['site', SaysOnlyEnough::class, 'throttle:contact']],
+    'site.emergency' => ['{locale}/emergency', [KeptForAnHour::class, 'site']],
     'site.page' => ['{locale}/{slug}', ['site']],
     'site.fallback' => ['{sitePath}', ['site']],
     'site.sitemap' => ['sitemap.xml', ['site-feed']],
@@ -79,7 +85,7 @@ function siteRouteOf(string $path, string $method = 'GET'): string
 /** An address the route takes, each parameter filled with the first sample value its own pattern allows; null when none does. */
 function siteAddressFor(RoutingRoute $route): ?string
 {
-    $values = ['0193b6f2-7c1a-7000-8000-000000000001', 'sample', 'pin.max_attempts', '1', '480', 'a/b', 'success'];
+    $values = ['0193b6f2-7c1a-7000-8000-000000000001', 'sample', 'pin.max_attempts', '1', '480', 'a/b', 'success', 'bn'];
     $fill = function (array $parameter) use ($route, $values): string {
         $pattern = $route->wheres[$parameter[1]] ?? '[^/]+';
 
@@ -95,13 +101,13 @@ function siteIsWebsite(string $name): bool
     return $name === 'home' || str_starts_with($name, 'site.');
 }
 
-it('has each route of the table with exactly its address and middleware, for GET only', function (string $name): void {
+it('has each route of the table with exactly its address and middleware, for GET only but the one form', function (string $name): void {
     [$uri, $middleware] = SITE_ROUTES[$name];
     $route = Route::getRoutes()->getByName($name);
 
     expect($route)->not->toBeNull()
         ->and($route->uri())->toBe($uri)
-        ->and($route->methods())->toBe(['GET', 'HEAD'])
+        ->and($route->methods())->toBe($name === 'site.contact.store' ? ['POST'] : ['GET', 'HEAD'])
         ->and($route->gatherMiddleware())->toBe($middleware)
         ->and($route->isFallback)->toBe(in_array($name, ['site.page', 'site.fallback'], true));
 })->with(array_keys(SITE_ROUTES));
@@ -217,7 +223,8 @@ it('leaves every address that takes no GET its 405: a new one outside the known 
         expect($address)->not->toBeNull('no sample value fits '.$route->uri());
         $answer = siteRouteOf((string) $address);
         $refused += $answer === '405' ? 1 : 0;
-        if (siteIsWebsite($answer)) {
+        // The one form of the website has its own page at the same address.
+        if (siteIsWebsite($answer) && $route->getName() !== 'site.contact.store') {
             $taken[] = $route->methods()[0]." {$address}";
         }
     }
@@ -227,12 +234,12 @@ it('leaves every address that takes no GET its 405: a new one outside the known 
 });
 
 it('lets a page a later package registers win over both fallback routes, whenever it comes', function (): void {
-    expect(siteRouteOf('/bn/contact'))->toBe('site.page')->and(siteRouteOf('/bn/help/now'))->toBe('site.fallback');
+    expect(siteRouteOf('/bn/careers'))->toBe('site.page')->and(siteRouteOf('/bn/help/now'))->toBe('site.fallback');
 
-    Route::middleware('site')->get('{locale}/contact', fn (): string => 'the contact page')->where('locale', 'bn|en')->name('late.contact');
+    Route::middleware('site')->get('{locale}/careers', fn (): string => 'the careers page')->where('locale', 'bn|en')->name('late.careers');
     Route::middleware('site')->get('{locale}/help/now', fn (): string => 'help')->where('locale', 'bn|en')->name('late.help');
 
-    expect($this->get('/bn/contact')->assertOk()->getContent())->toBe('the contact page')
+    expect($this->get('/bn/careers')->assertOk()->getContent())->toBe('the careers page')
         ->and($this->get('/en/help/now')->assertOk()->getContent())->toBe('help')
         ->and(siteRouteOf('/bn/about'))->toBe('site.page')
         ->and(siteRouteOf('/bn/help/later'))->toBe('site.fallback');

@@ -49,6 +49,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     'recording_access_logs.basis_id' => 'polymorphic',
     'scheduled_notifications.ref_id' => 'polymorphic',
     'timeline_entries.ref_id' => 'polymorphic',
+    'support_tasks.source_id' => 'polymorphic (plan-WP-15 decision 23)',
     'user_roles.scope_id' => 'polymorphic',
     'settings.scope_id' => 'polymorphic setting scope',
     'setting_changes.scope_id' => 'polymorphic setting scope',

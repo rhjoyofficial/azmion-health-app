@@ -33,7 +33,10 @@ final class BlindIndex
     /** What a notice is about, in a key that says only "told already" (NoticeKeys, plan-WP-15 decision 3). */
     public const string NOTICE = 'notice';
 
-    private const array PURPOSES = [self::PHONE, self::NID, self::NOTICE, self::MAIL];
+    /** The proof beside a number of the alarm that a code was typed there (plan-WP-15 decision 34). */
+    public const string ALARM_PHONE = 'alarm_phone';
+
+    private const array PURPOSES = [self::PHONE, self::NID, self::NOTICE, self::MAIL, self::ALARM_PHONE];
 
     /** Raw 32-byte MAC, ready for a bytea column. */
     public static function of(string $purpose, string $value): string

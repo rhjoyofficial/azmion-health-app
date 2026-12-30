@@ -69,13 +69,16 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a and 15a joined: 146.
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
-// WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
-// WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
+// plan-WP-15 15b: the three limiters of support and the contact page are read at run time by name: three more.
+// The complaints and the clean-up of the contact messages read their three: 144 to 146.
 // plan-WP-16 step 1: the call reads six rows that waited (138), its five limiters join.
 // plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
+// WP-13b: PassMoneyDesk asks whether a due is allowed and how much a person may owe: two less.
+// WP-13b: money of a wallet waits as long as a new account of a doctor: one less.
 // plan-WP-17 decision 41: its thirteen definitions join; writing, checking, signing and the list of what waits read eight of them
 // and five of before, five of its own wait: the same number, counted from the list.
-const SETTINGS_NOT_READ_YET_MAX = 136;
+// 15b and 17a joined, counted from the list.
+const SETTINGS_NOT_READ_YET_MAX = 138;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -85,7 +88,6 @@ const SETTINGS_NOT_READ_YET = [
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
-    'complaints.resolve_days',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
@@ -141,6 +143,8 @@ const SETTINGS_NOT_READ_YET = [
     'rx.check_address',
     'followup.report_answer_hours', 'reminders.medicine_end_notice_days',
     'rate_limits.qr_check_number',
+    // plan-WP-15 15b.
+    'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
 ];
 
 /**

@@ -35,7 +35,7 @@ final class NoticeRules
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum',
         ],
-        'support' => [self::SUPPORT_WORDS],
+        'support' => [self::SUPPORT_WORDS, 'support.answered'],
     ];
 
     /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
@@ -76,6 +76,7 @@ final class NoticeRules
             // In the app alone: the doctor sits at the console.
             'consult.not_signed' => null,
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
+            'support.answered' => new NoticeRule('support', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
@@ -130,7 +131,8 @@ final class NoticeRules
         return match ($channel) {
             NotifyChannel::InApp => null,
             NotifyChannel::Email => [...$always, 'sum', ...(str_starts_with($templateKey, 'staff.') ? ['pot', 'count'] : [])],
-            NotifyChannel::Sms, NotifyChannel::Push => $always,
+            // The alarm to our own phones says how many, nothing else (decision 34).
+            NotifyChannel::Sms, NotifyChannel::Push => [...$always, ...($templateKey === 'staff.danger_words' ? ['count'] : [])],
         };
     }
 

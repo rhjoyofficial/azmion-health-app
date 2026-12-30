@@ -30,6 +30,7 @@ use Database\Sample\MoneySample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
 use Database\Sample\WebsiteSample;
@@ -50,7 +51,7 @@ use Tests\Support\SettingsFixtures;
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
  * (plan-WP-09 decision 51: the staff profiles and the website entries) > Website (plan-WP-10 decision 25; what it adds is
  * proven in WebsiteSampleTest) > Video > Booking (plan-WP-12: BookingSampleTest) > Money
- * (plan-WP-13: MoneySampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
+ * (plan-WP-13: MoneySampleTest) > Support (plan-WP-15: SupportSampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -83,23 +84,25 @@ const SAMPLE_DATA_MENUS = [
     // the message log (support.message_log.read, plan-WP-15 decision 18). The texts of our messages: content editors and admins.
     // The contents of medicines: the medical lead and admins (plan-WP-17 decision 10).
     // Money and its papers: finance, admins and approvers (payments.ledger.read, plan-WP-13).
+    // The support desk and its tasks: operations and admins. Complaints and the contact page: the medical lead too. The phones of the alarm at
+    // night: admins only (plan-WP-15b).
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
-        'home', 'bookings', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'bookings', 'support', 'complaints', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     'FIN' => ['home', 'bookings', 'money', 'money-papers', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
-        'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
+        'home', 'complaints', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
-        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'support', 'complaints', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
         'message-texts', 'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
+        'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
     'APR' => ['home', 'money', 'money-papers', 'videos', 'settings-all', 'security'],
@@ -381,10 +384,10 @@ describe('sample:seed', function (): void {
             ->and(DB::table('settings')->count())->toBe($settings);
     });
 
-    it('writes the seed version of WP-10, WP-11, WP-12, WP-13 and WP-18 on the run', function (): void {
+    it('writes the seed version of WP-10, WP-11, WP-12, WP-13, WP-15 and WP-18 on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp23-wp18-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp15b-wp23-wp18-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -539,7 +542,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -555,8 +558,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the thirteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class];
+    it('registers the fourteen parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

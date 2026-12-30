@@ -436,6 +436,8 @@ final class NotificationTemplateSeeder extends Seeder
         'booking.doctor_cancelled' => ['{{brand}}: {{date}}, {{time}}-এর বুকিং বাতিল। অ্যাপে দেখুন।', '{{brand}}: the booking on {{date}} at {{time}} is cancelled. Open the app to see more.'],
         'consult.closed_for_doctor' => ['{{brand}}: আপনার পরামর্শের খবর আছে। টাকা ও নতুন বুকিং অ্যাপে দেখুন।', '{{brand}}: there is news about your consult. Open the app: it shows your money and a new booking.'],
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
+        // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
+        'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
     ];
 
@@ -448,6 +450,44 @@ final class NotificationTemplateSeeder extends Seeder
     public const array SMS_POTS = [
         'staff.sms_pot_nearly_full' => ['আজকের এসএমএস প্রায় শেষ', '"{{pot}}" ভাগের আজকের এসএমএসের ৮০ শতাংশ খরচ হয়ে গেছে। মেসেজ লগ দেখুন; দরকার হলে সেটিংস থেকে সীমা বাড়ান।', 'The SMS of today are nearly used up', '80 percent of the SMS of today in the part "{{pot}}" are used. Look at the message log, and raise the limit in the settings if it is needed.'],
         'staff.sms_pot_full' => ['আজকের এসএমএস শেষ', '"{{pot}}" ভাগের আজকের সীমা পার হয়েছে। এই ভাগের এসএমএস আর যাচ্ছে না বা শিগগির থামবে। এখনই মেসেজ লগ দেখুন।', 'The SMS of today are used up', 'The limit of today in the part "{{pot}}" is reached. SMS of this part do not go out any more, or soon will not. Look at the message log now.'],
+    ];
+
+    /**
+     * plan-WP-15, 15b. To a person: that we answered, never what about; the SMS is `support.news`.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array SUPPORT = [
+        'support.answered' => ['সাপোর্ট থেকে উত্তর এসেছে', 'আপনার বার্তার উত্তর দেওয়া হয়েছে। সাপোর্ট পাতায় দেখুন।', 'Support has answered', 'Your message was answered. Read it on the support page.'],
+        'complaint.answered' => ['আপনার অভিযোগ নিয়ে খবর আছে', 'আমরা আপনাকে লিখেছি। অভিযোগের পাতায় পড়ুন।', 'News about your complaint', 'We have written to you. Read it on the page of your complaint.'],
+        'doctor.question_waiting' => ['আপনার কাছে একটি প্রশ্ন আছে', 'আমাদের দল আপনার কাজ নিয়ে কিছু জানতে চায়। তারিখের মধ্যে উত্তর দিন।', 'A question waits for you', 'Our team asks you something about your work. Please answer before the date.'],
+    ];
+
+    /**
+     * plan-WP-15 decisions 23 and 34, to the admins, in the app and by mail: a task that cannot wait, no name and no words. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array SUPPORT_DESK = [
+        'staff.danger_words' => ['বিপদের শব্দ আছে এমন বার্তা', '{{count}}টি বার্তায় বিপদের শব্দ আছে, কেউ এখনো দেখেননি। সাপোর্ট তালিকা খুলুন।', 'Messages with a danger word', '{{count}} messages hold a danger word and nobody has looked yet. Open the support list.'],
+        'staff.task_late' => ['একটি জরুরি কাজ দেরি হচ্ছে', 'সাপোর্টের একটি জরুরি কাজের সময় পার হয়েছে, কেউ শেষ করেননি। এখনই কাজের তালিকা দেখুন।', 'An urgent task is late', 'The time of an urgent support task is over and nobody has finished it. Look at the task list now.'],
+        'staff.task_unreachable' => ['একজনকে তিনবারেও পাওয়া যায়নি', 'সাপোর্ট তিনবার ফোন করেও পায়নি। কী করতে হবে তা ঠিক করুন।', 'Somebody was not reached three times', 'Support called three times and reached nobody. Decide what happens now.'],
+    ];
+
+    /**
+     * plan-WP-15 decisions 27 and 30, to our people, in-app only: that something waits, never a topic, a word or a name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array COMPLAINTS = [
+        'staff.complaint_waiting' => ['একটি অভিযোগ অপেক্ষায় আছে', 'কেউ এখনো নেননি। খুলে দেখুন ও নিন।', 'A complaint waits', 'Nobody has taken it yet. Open it and take it.'],
+        'staff.complaint_news' => ['একটি অভিযোগে নতুন কিছু এসেছে', 'আপনার নেওয়া একটি অভিযোগে নতুন লেখা আছে।', 'News in a complaint', 'Something new stands in a complaint you handle.'],
+        'staff.complaint_due_soon' => ['একটি অভিযোগের উত্তর কাল পর্যন্ত', 'এক দিনের মধ্যে উত্তর দিতে হবে।', 'A complaint is due tomorrow', 'It needs our answer within one day.'],
+        'staff.complaint_late' => ['একটি অভিযোগের উত্তর দেরি হচ্ছে', 'উত্তরের তারিখ পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A complaint is late', 'The date of our answer is over and nobody has answered. Look at it today.'],
+        'staff.complaint_escalated' => ['একটি অভিযোগ ঘটনা হিসেবে দেওয়া হয়েছে', 'খুলে দেখুন কী ঘটেছে।', 'A complaint became an incident', 'Open it and read what happened.'],
+        // Decision 32: the contact page, to the admins.
+        'staff.contact_spam' => ['যোগাযোগ পাতার একটি অভিযোগ স্প্যাম ধরা হয়েছে', 'একজন অ্যাডমিন এটি স্প্যাম বলে শেষ করেছেন। আপনিও একবার দেখুন।', 'A complaint of the contact page was called spam', 'An admin ended it as spam. Have a look at it too.'],
+        'staff.contact_late' => ['যোগাযোগ পাতার একটি বার্তার উত্তর দেরি হচ্ছে', 'এক দিন পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A message of the contact page is late', 'A day is over and nobody has answered. Look at it today.'],
     ];
 
     /**
@@ -587,7 +627,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -600,7 +640,7 @@ final class NotificationTemplateSeeder extends Seeder
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
         }
-        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }

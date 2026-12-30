@@ -26,6 +26,7 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
+use App\Modules\Support\Models\ContactMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -243,6 +244,18 @@ describe('the consent of the young person', function (): void {
         'the optional text left out' => [['versions' => ['signup_required' => 1]], 'accounts_errors.consent_text_changed'],
     ]);
 
+    it('goes on when somebody wrote to the contact page with the number of the young person, and leaves that message as it is', function (): void {
+        [$holder, , , $child] = OwnMoveFixtures::family();
+        [$young] = OwnMoveFixtures::young();
+        $message = ContactMessage::factory()->create(['phone_enc' => $young->phone_enc]);
+        $row = fn (): string => (string) DB::scalar('SELECT to_jsonb(m)::text FROM contact_messages m WHERE id = ?', [$message->id]);
+        $before = $row();
+
+        OwnMoveFixtures::accept($young, OwnMoveFixtures::started($holder, $child, $young))->assertSessionHasNoErrors();
+
+        expect($child->refresh()->user_id)->toBe($young->id)->and($row())->toBe($before)->toContain($message->id);
+    });
+
     it('carries the own yes to offers when it is ticked', function (): void {
         [$holder, , , $child] = OwnMoveFixtures::family();
         [$young] = OwnMoveFixtures::young();
@@ -408,6 +421,9 @@ describe('the accept is refused, and changes nothing', function (): void {
 
         expect(OwnMoveFixtures::refusedFor())->toBe($reason);
     })->with([
+        // What somebody typed on the public contact page: no row of it is known to be of anybody.
+        'a message of the contact page' => [array_fill_keys(['contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc'], []), null],
+        'a message of the contact page beside words alone' => [['contact_messages.body_enc' => [], 'payments.hold_note' => []], 'login_used_elsewhere'],
         'a payment beside its basket' => [['payments.hold_note' => [], 'checkouts.payer_user_id' => []], null],
         'a payment alone' => [['payments.hold_note' => []], 'login_used_elsewhere'],
         'a payment beside its basket, which is not asked' => [['payments.hold_note' => [], 'checkouts.payer_user_id' => ['owner_wp' => 'WP-08']], 'login_used_elsewhere'],

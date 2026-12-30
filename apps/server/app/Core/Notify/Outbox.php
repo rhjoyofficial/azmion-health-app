@@ -53,6 +53,12 @@ final class Outbox
         });
     }
 
+    /** News that must arrive and whose SMS the office has switched off: a row that says so, for FollowUps. No text, nothing leaves. */
+    public function smsSwitchedOff(OutgoingSms $sms): void
+    {
+        DB::transaction(fn (): ?string => $this->write($sms, ['status' => MessageState::Skipped->value, 'reason' => SmsByNotice::OFF, 'body_enc' => null, 'to_enc' => null, 'due_at' => null]));
+    }
+
     /** A mail to the address this login has when it leaves; its text in the row begins with the line of the subject. */
     public function mail(OutgoingMail $mail): ?string
     {
@@ -210,11 +216,12 @@ final class Outbox
         ]);
     }
 
-    private function write(OutgoingSms $sms): ?string
+    /** @param  array<string, mixed>  $instead */
+    private function write(OutgoingSms $sms, array $instead = []): ?string
     {
         $now = $this->clock->now();
 
-        return $this->insert($sms->once, [
+        return $this->insert($sms->once, $instead + [
             'channel' => NotifyChannel::Sms->value,
             'template_key' => $sms->templateKey,
             'template_version' => $sms->templateVersion,

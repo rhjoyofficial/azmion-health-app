@@ -6,7 +6,9 @@
 import type {
     SiteBlogPageProps,
     SiteCmsPageProps,
+    SiteContactPageProps,
     SiteDoctorItem,
+    SiteEmergencyPageProps,
     SiteErrorPageProps,
     SiteFaqPageProps,
     SiteFrame,
@@ -34,6 +36,8 @@ export type SiteContentProps = {
     'legal-page': SiteLegalPageProps;
     'legal-consent': SiteLegalConsentPageProps;
     'cms-page': SiteCmsPageProps;
+    contact: SiteContactPageProps;
+    emergency: SiteEmergencyPageProps;
     error: SiteErrorPageProps;
 };
 
@@ -137,6 +141,7 @@ export function siteContentProps(locale: Locale): SiteContentProps {
         languageHrefs: { bn: `/bn${path}`, en: `/en${path}` },
         signInHref: '/app/sign-in',
         bookHref: at('/doctors'),
+        supportPhone: null,
     });
 
     const seo = (
@@ -767,6 +772,64 @@ export function siteContentProps(locale: Locale): SiteContentProps {
                 },
             ],
             doctorSignUpHref: null,
+        },
+        contact: {
+            site: frame('/contact'),
+            seo: seo('/contact', say('যোগাযোগ', 'Contact')),
+            token: 'token-1',
+            topics: [
+                'question',
+                'complaint',
+                'shown_in_video',
+                'my_data',
+                'other',
+            ],
+            topic: null,
+            video: null,
+            company: {
+                name: say('নমুনা কোম্পানি', 'Sample company'),
+                address: say('রোড ১, ঢাকা', 'Road 1, Dhaka'),
+                email: 'help@dorodi.example',
+            },
+            phone: '09612-345678',
+            sendUrl: at('/contact'),
+            emergencyUrl: at('/emergency'),
+            complaintsUrl: '/app/complaints',
+        },
+        emergency: {
+            site: frame('/emergency'),
+            seo: seo('/emergency', say('জরুরি সাহায্য', 'Emergency help')),
+            helplines: [
+                {
+                    name: say('স্বাস্থ্য বাতায়ন', 'Health line'),
+                    number: '16263',
+                    available: say('দিনরাত', 'Day and night'),
+                },
+            ],
+            hospitals: [
+                {
+                    name: say('নমুনা জেলা হাসপাতাল', 'Sample district hospital'),
+                    kind: 'government',
+                    phone: '+8801711000095',
+                    address: say('হাসপাতাল রোড', 'Hospital Road'),
+                    hasEmergency: true,
+                    lat: '23.70',
+                    lng: '90.40',
+                },
+                {
+                    name: say('নমুনা ক্লিনিক', 'Sample clinic'),
+                    kind: 'private',
+                    phone: null,
+                    address: null,
+                    hasEmergency: false,
+                    lat: null,
+                    lng: null,
+                },
+            ],
+            districts: [{ id: 'd-1', name: say('ঢাকা', 'Dhaka') }],
+            upazilas: [{ id: 'u-1', name: say('সাভার', 'Savar') }],
+            district: 'd-1',
+            upazila: 'u-1',
         },
         error: {
             site: { ...frame(''), languageHrefs: { bn: '/bn', en: '/en' } },

@@ -238,7 +238,7 @@ it('knows the texts that may name no thing, one by one', function (): void {
         'accounts.removed_deletion_in_progress',
         'security.new_sign_in', 'security.own_second_step_reset', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
         'security.wallet_payout_asked',
-        'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
+        'staff.danger_words', 'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
     ]);
 });
 
@@ -248,7 +248,8 @@ it('has an answer for everything that a sender writes a message about', function
         if ($file->getExtension() !== 'php') {
             continue;
         }
-        $code = (string) file_get_contents($file->getPathname());
+        // What a task of the office comes from is no message: nothing is sent about it (plan-WP-15 decision 23).
+        $code = (string) preg_replace('/TaskKind::\w+, new MessageAbout\(/', '', (string) file_get_contents($file->getPathname()));
         // The word stands in the code, so this test can read it; the places that build one from a row are Core's own.
         preg_match_all('/new MessageAbout\(\s*(?:\'([a-z_]+)\'|([^,]+)),/', $code, $found, PREG_SET_ORDER);
         foreach ($found as $one) {

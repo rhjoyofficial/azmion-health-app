@@ -184,6 +184,27 @@ describe('the data rights page of a holder', () => {
         problem: null,
     });
 
+    it('says that a complaint is open, and lets the deletion be asked for', () => {
+        const props = page(false);
+        const { unmount } = renderKit(<DataRights {...props} />);
+        expect(screen.queryByText(/open complaint/)).toBeNull();
+        unmount();
+
+        const people = [
+            {
+                ...props.people[0]!,
+                deletionWarnings: ['open_complaint' as const],
+            },
+        ];
+        renderKit(<DataRights {...props} people={people} />);
+        expect(
+            screen.getByText(/You have an open complaint with us/),
+        ).toBeVisible();
+        expect(
+            screen.getByRole('button', { name: /Ask to delete my account/ }),
+        ).toBeEnabled();
+    });
+
     it('says before the asking that the family must be handed over first', () => {
         const { unmount } = renderKit(<DataRights {...page(true)} />);
         expect(

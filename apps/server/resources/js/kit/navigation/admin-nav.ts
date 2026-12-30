@@ -47,6 +47,34 @@ export const adminNav: NavNode[] = [
                 href: '/admin/bookings',
                 permissions: ['booking.bookings.read_office'],
             },
+            // WP-15b: what people wrote to us (AD-17) and whom to call (AD-18).
+            {
+                key: 'support',
+                labelKey: 'admin_nav.support',
+                href: '/admin/support',
+                permissions: ['support.chat.answer'],
+            },
+            {
+                key: 'complaints',
+                labelKey: 'admin_nav.complaints',
+                href: '/admin/complaints',
+                permissions: ['support.complaints.handle'],
+            },
+            {
+                key: 'contact',
+                labelKey: 'admin_nav.contact',
+                href: '/admin/support/contact',
+                permissions: [
+                    'support.chat.answer',
+                    'support.complaints.handle',
+                ],
+            },
+            {
+                key: 'support-tasks',
+                labelKey: 'admin_nav.support_tasks',
+                href: '/admin/support/tasks',
+                permissions: ['support.call_tasks.work'],
+            },
             // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
             {
                 key: 'patient-lookup',
@@ -271,6 +299,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.areas',
                 href: '/admin/areas',
                 permissions: ['admin.areas.manage'],
+            },
+            // WP-15b: who is woken by a danger word (plan-WP-15 decision 34).
+            {
+                key: 'alarm-phones',
+                labelKey: 'admin_nav.alarm_phones',
+                href: '/admin/support/alarm-phones',
+                permissions: ['settings.edit'],
             },
             {
                 key: 'helplines',

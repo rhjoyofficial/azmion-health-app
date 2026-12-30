@@ -25,6 +25,7 @@
     "message_texts.area.accounts": "অ্যাকাউন্ট ও পরিবার",
     "message_texts.area.booking": "বুকিং",
     "message_texts.area.call": "ভিডিও কল",
+    "message_texts.area.complaint": "অভিযোগ",
     "message_texts.area.consult": "পরামর্শ",
     "message_texts.area.doctor": "ডাক্তার",
     "message_texts.area.money": "টাকা",
@@ -46,6 +47,7 @@
     "message_texts.name.support.news": "সাপোর্টের বার্তা",
     "message_texts.name.staff.phone_changed_old": "কর্মীর নম্বর বদল: পুরোনো নম্বরে",
     "message_texts.name.staff.phone_changed_new": "কর্মীর নম্বর বদল: নতুন নম্বরে",
+    "message_texts.name.otp.alarm_phone": "কোড: রাতে জাগানোর ফোন",
     "message_texts.name.otp.sign_up": "কোড: অ্যাকাউন্ট খোলা",
     "message_texts.name.otp.sign_in": "কোড: সাইন ইন",
     "message_texts.name.otp.staff_sign_in": "কোড: কর্মীর সাইন ইন",
@@ -205,6 +207,7 @@
     "message_texts.log.reason.too_fast": "খুব দ্রুত অনেক বার্তা",
     "message_texts.log.reason.finished": "কাজটি আগেই শেষ",
     "message_texts.log.reason.not_recorded": "ফল লেখা যায়নি",
+    "message_texts.log.reason.sms_off": "এই নোটিশের SMS বন্ধ করা আছে",
     "message_texts.log.reason.after_unknown": "{why}। আগে একবার চেষ্টা হয়েছিল, উত্তর আসেনি",
     "message_texts.log.reason.other": "সেবার উত্তর: {code}"
 }

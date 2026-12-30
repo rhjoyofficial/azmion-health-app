@@ -2961,6 +2961,417 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '410': { $ref: '#/components/responses/Problem' }
+    /support/threads:
+        get:
+            operationId: getMySupport
+            summary: 'The own conversation with support, the own wish to be called, and when we are there.'
+            description: 'One conversation at a time. before: the id of the oldest line shown, for the lines before it.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: before,
+                      in: query,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The conversation.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/OwnSupport',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: writeToSupport
+            summary: 'Write to support; it opens a conversation or goes on with the open one.'
+            description: 'is_danger: a danger word was in it. Show 999 and the helplines at once.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
+            responses:
+                '201':
+                    description: 'We have it.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /support/threads/{thread}/messages:
+        post:
+            operationId: writeInSupportThread
+            summary: 'Go on in the own conversation.'
+            description: 'When it has ended meanwhile, the words begin the next one.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: thread,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
+            responses:
+                '201':
+                    description: 'We have it.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /support/callback-requests:
+        post:
+            operationId: askForCallBack
+            summary: 'Ask us to call.'
+            description: 'at is a time of call_times. Problems: call_time (422), call_waits (409): one call is waiting already.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [at]
+                            properties:
+                                at: { type: string, format: date-time }
+                                note: { type: [string, 'null'], maxLength: 500 }
+            responses:
+                '201':
+                    description: 'We call at that time.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /complaints:
+        get:
+            operationId: listMyComplaints
+            summary: 'The own complaints, the newest first.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: 'One page of complaints.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/OwnComplaintRow',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: fileComplaint
+            summary: 'File a complaint.'
+            description: 'visit: the id of an own booking it is about. clinical: it is about the treatment.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [topic, body, clinical]
+                            properties:
+                                topic:
+                                    {
+                                        $ref: '#/components/schemas/ComplaintTopic',
+                                    }
+                                body:
+                                    {
+                                        type: string,
+                                        minLength: 1,
+                                        maxLength: 2000,
+                                    }
+                                clinical: { type: boolean }
+                                visit: { type: [string, 'null'], format: uuid }
+            responses:
+                '201':
+                    description: 'We have it.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [id, number, is_danger]
+                                        properties:
+                                            id: { type: string, format: uuid }
+                                            number: { type: string }
+                                            is_danger: { type: boolean }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /complaints/{complaint}:
+        get:
+            operationId: getMyComplaint
+            summary: 'One own complaint with its lines.'
+            description: 'words is null when somebody else of the family wrote it.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The complaint.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/OwnComplaint',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /complaints/{complaint}/messages:
+        post:
+            operationId: writeToComplaint
+            summary: 'Add to a complaint we are working on.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
+            responses:
+                '201':
+                    description: 'We have it.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /complaints/{complaint}/accept:
+        post:
+            operationId: acceptAnswer
+            summary: 'Our answer is enough.'
+            description: 'Problem: no_answer_yet (409).'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '204':
+                    description: 'The complaint has ended.'
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /complaints/{complaint}/reopen:
+        post:
+            operationId: reopenComplaint
+            summary: 'Our answer is not enough.'
+            description: 'Until reopen_until.'
+            tags: [Support]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: complaint,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/WordsToUs' }
+            responses:
+                '201':
+                    description: 'We look at it again.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/Received',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /emergency-info:
+        get:
+            operationId: getEmergencyInfo
+            summary: '999, the helplines and the hospitals of one upazila, to keep on the phone.'
+            description: 'Works everywhere, covered or not. Keep it and show it when there is no connection.'
+            tags: [Support]
+            security: []
+            parameters:
+                - {
+                      name: upazila_id,
+                      in: query,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The numbers.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/EmergencyInfo',
+                                        }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/notifications:
         get:
             operationId: listMyNotices
@@ -6799,6 +7210,160 @@ components:
                     type: [string, 'null']
                 last:
                     type: string
+        WordsToUs:
+            type: object
+            additionalProperties: false
+            required: [body]
+            properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+        Received:
+            type: object
+            additionalProperties: false
+            required: [is_danger]
+            properties:
+                is_danger: { type: boolean }
+        OwnSupport:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    chat,
+                    call_back,
+                    call_times,
+                    hours,
+                    is_open,
+                    phone,
+                    help,
+                    is_danger,
+                ]
+            properties:
+                chat:
+                    type: [object, 'null']
+                    required: [is_closed, lines]
+                    properties:
+                        is_closed: { type: boolean }
+                        lines: { type: array, items: { type: object } }
+                call_back:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [at, is_open]
+                    properties:
+                        at: { type: string, format: date-time }
+                        is_open: { type: boolean }
+                call_times:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [from, to]
+                        properties:
+                            from: { type: string, format: date-time }
+                            to: { type: string, format: date-time }
+                hours:
+                    type: object
+                    description: 'The hours of the day we are there, by the clock of Bangladesh.'
+                    additionalProperties: false
+                    required: [from, to]
+                    properties:
+                        from: { type: string }
+                        to: { type: string }
+                is_open: { type: boolean }
+                phone: { type: [string, 'null'] }
+                help:
+                    type: object
+                    additionalProperties: false
+                    required: [number, helplines]
+                    properties:
+                        number: { type: string }
+                        helplines: { type: array, items: { type: object } }
+                is_danger: { type: boolean }
+        ComplaintTopic:
+            type: string
+            enum:
+                [
+                    doctor_conduct,
+                    staff_conduct,
+                    prescription,
+                    no_show,
+                    payment,
+                    refund,
+                    technical,
+                    privacy,
+                    other,
+                ]
+        OwnComplaintRow:
+            type: object
+            additionalProperties: false
+            required: [id, number, topic, state, created_at, due_at]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                topic: { $ref: '#/components/schemas/ComplaintTopic' }
+                state: { type: string, enum: [received, in_review, closed] }
+                created_at: { type: string, format: date-time }
+                due_at: { type: [string, 'null'], format: date-time }
+        OwnComplaint:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    number,
+                    topic,
+                    state,
+                    created_at,
+                    due_at,
+                    words,
+                    lines,
+                    reads_answers,
+                    can_write,
+                    can_accept,
+                    reopen_until,
+                    is_danger,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                topic: { $ref: '#/components/schemas/ComplaintTopic' }
+                state: { type: string, enum: [received, in_review, closed] }
+                created_at: { type: string, format: date-time }
+                due_at: { type: [string, 'null'], format: date-time }
+                words: { type: [string, 'null'] }
+                lines:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, is_ours, body, at, step]
+                        properties:
+                            id: { type: string, format: uuid }
+                            is_ours: { type: boolean }
+                            body: { type: [string, 'null'] }
+                            at: { type: string, format: date-time }
+                            step:
+                                type: [string, 'null']
+                                enum:
+                                    [
+                                        received,
+                                        answered,
+                                        ended,
+                                        accepted,
+                                        reopened,
+                                        null,
+                                    ]
+                reads_answers: { type: boolean }
+                can_write: { type: boolean }
+                can_accept: { type: boolean }
+                reopen_until: { type: [string, 'null'], format: date-time }
+                is_danger: { type: boolean }
+        EmergencyInfo:
+            type: object
+            additionalProperties: false
+            required: [number, helplines, hospitals]
+            properties:
+                number: { type: string }
+                helplines: { type: array, items: { type: object } }
+                hospitals: { type: array, items: { type: object } }
         Notice:
             type: object
             additionalProperties: false

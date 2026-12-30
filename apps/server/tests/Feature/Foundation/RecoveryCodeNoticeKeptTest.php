@@ -102,7 +102,9 @@ function n8BannerInTheSource(array $files): array
     $pages = [];
     do {
         $grew = false;
-        $mounts = '/<(?:'.implode('|', $carriers).')[\s\/>]/';
+        // As a tag, or handed over: `<DeskComplaints Frame={AdminDesk} />` draws its page in that frame.
+        $names = implode('|', $carriers);
+        $mounts = "/<(?:{$names})[\\s\\/>]|=\\{(?:{$names})\\}/";
         foreach ($files as $name => $source) {
             if (preg_match_all($mounts, $source, $found, PREG_OFFSET_CAPTURE) === 0) {
                 continue;
@@ -240,9 +242,10 @@ it('the source reader follows a frame inside a frame and a page that mounts the 
         'pages/x/through-two-frames.tsx' => "export default function One() {\n    return <Outer />;\n}\n",
         'pages/x/direct.tsx' => "export default function Two() {\n    return <RecoveryCodeBanner\n        securityHref=\"/x\"\n    />;\n}\n",
         'pages/x/without.tsx' => "export default function Three() {\n    return <Quiet />;\n}\n",
+        'pages/x/handed-over.tsx' => "export default function Five() {\n    return <Desk Frame={Outer} page={props} />;\n}\n",
         'pages/x/near-name.tsx' => "export default function Four() {\n    return <FrameLike />;\n}\n",
     ]);
 
-    expect($found['pages'])->toBe(['x/direct', 'x/through-two-frames'])
+    expect($found['pages'])->toBe(['x/direct', 'x/handed-over', 'x/through-two-frames'])
         ->and($found['carriers'])->toBe(['RecoveryCodeBanner', 'Frame', 'Outer']);
 });

@@ -49,6 +49,7 @@
     "nav.footer.label": "More links",
     "nav.footer.tagline": "Telemedicine for families in Bangladesh. A service by Azmion.",
     "nav.footer.emergency": "Emergency? Call 999",
+    "nav.footer.support": "Support: {phone}",
     "nav.footer.copyright": "© {year} Azmion.",
     "nav.footer.photos": "Photos: Unsplash / Pexels; people shown are models, not users.",
     "nav.footer.col.service": "Service",
@@ -61,6 +62,7 @@
     "nav.footer.careers": "Careers",
     "nav.footer.help_centre": "Help centre",
     "nav.footer.contact": "Contact us",
+    "nav.footer.hospitals": "Emergency help and hospitals",
     "nav.footer.verify_rx": "Verify a prescription",
     "nav.footer.legal": "Legal information",
     "nav.footer.consent": "Consent texts",
@@ -132,5 +134,9 @@
     "nav.sidebar.drawer_description": "The main menu of this page.",
     "nav.console.application": "My application",
     "nav.console.shifts": "My shifts",
-    "nav.console.credentials": "Credentials"
+    "nav.console.credentials": "Credentials",
+    "nav.support": "Support",
+    "nav.complaints": "Complaints",
+    "nav.console.questions": "Questions to you",
+    "nav.console.shift_complaints": "Complaints of my shifts"
 }

@@ -51,6 +51,10 @@ use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
+use App\Modules\Support\Jobs\AlarmClockJob;
+use App\Modules\Support\Jobs\CloseQuietThreadsJob;
+use App\Modules\Support\Jobs\ComplaintClockJob;
+use App\Modules\Support\Jobs\EndContactMessagesJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -178,6 +182,14 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 Schedule::job(new ChaseUnsignedJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new DropOldChangesJob)->hourlyAt(50)->withoutOverlapping();
 Schedule::command('prescriptions:verify')->dailyAt('00:50')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Support (plan-WP-15 decisions 21 and 34): danger words nobody has looked at, and conversations nobody went on with.
+Schedule::job(new AlarmClockJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
+// Decision 27: the dates of the complaints.
+Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
+// Decision 40: what came through the contact page and is no complaint.
+Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();
