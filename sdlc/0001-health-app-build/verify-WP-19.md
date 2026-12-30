@@ -45,6 +45,7 @@
 | The form DC-28 without its code | GitHub, 8d8b86058 | red, as it must be: 6 PHP tests, 2 page test files |
 | Workspace in a real browser: phone and desktop, bn and en, light and night | developer PC, 2bb522850 | 20 passed |
 | The other pages of the doctor in a real browser | developer PC, 64fecfcd7 | 50 passed |
+| The workspace and its open sheets (DC-28, templates, an older paper) in a real browser | developer PC, wp/join-10 | 40 passed; before the repair 20 failed |
 
 What the failures were:
 
@@ -53,5 +54,6 @@ What the failures were:
 - `ErasureAndSendingTest`: rows that another test had left in the same database. Main has a repair for that (af928bcc0), which c689fb52e did not hold. Not run again here.
 - `app-pages.test.ts` (a page of 15c) and `DutyApiTest` (doors of 18b): repaired in wp/join-9 2756a920b.
 - Larastan, one type in `ReferralOffer`: repaired in 2bb522850; the code checks and the tests of the referrals are green on e778c02d3 (GitHub).
+- `sheets.browser.test.tsx` (20): in the three sheets of the workspace every field touched the edge of the sheet. Found when the open form was looked at for the first time; repaired in wp/join-10.
 
-Not checked: the open sheet of the referral form in a real browser (its page tests and axe are green), and anything with a real patient, doctor or phone.
+Not checked: anything with a real patient, doctor or phone.
