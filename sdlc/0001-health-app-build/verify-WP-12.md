@@ -532,13 +532,15 @@ After that main came in at b1ece9e42, `queue:close` got its sentence (feb3ad0be)
 | Site journeys, feb3ad0be | 12 of 13. Red: the load time of a phone on 4G, 4.3 s and in a second run 7.9 s, the limit is 3 s | `W12B-sj`, `sj2` |
 
 - **The three red unit tests:** the no-show of the office was listed as a page of its own (found by the helper of 19b); the two new shares had no help line in percent; and the test that watches the live connection did not know the two pages of "a doctor now". My earlier runs named folders and did not cover those files.
-- **The load time:** the PC was full in both runs. The scripts and styles of the two pages are 1 to 13 bytes heavier than on four other branches, so their weight is not the reason. It is not proven that the PC is: the run of the pull request is the judge.
+- **The load time:** the PC was full in both runs. The scripts and styles of the two pages are 1 to 13 bytes heavier than on four other branches, so their weight is not the reason. The run of the pull request on GitHub (52673019679, on 3039cb864) measured 1.9 s and 2.0 s for the two pages, and 13 of 13 site journeys passed. There the limit only warns, so the numbers count, not the green sign. The slow times here were this PC.
 - **PHP outside Booking, Payments, website and Architecture** was not finished here. A part run of `tests/Feature/Core` was cut off with two red tests whose names were not shown (`W12B-w2`).
 - **The whole set runs on GitHub, with the pull request.** Its result counts, not this table.
 
 One run on 853b78394 (before join-5) showed five red tests in Payments and was cut off by its time limit before it named them (`W12B-h3`). They are the random refund stories 20261248, 20261252, 20261260, 20261273 and 20261277: the branch of the no-show, which is without join-5 too, has the same five red by name (`W12BH-n3`), with the same distances between them. join-5 repaired that test, and it is green above (`W12B-p1`).
 
-The whole PHP set did not run on this PC.
+The whole PHP set did not run on this PC. On GitHub (run 52673019679, on 3039cb864) it had four red tests with one cause, repaired since:
+
+- **Data rights of the two new tables.** `queue_entries` and `no_show_records` were not on the map of the data of persons, so a deletion kept them without saying so. Now both are named: kept with the health record, as the booking is. The words the office types when it changes a missed consult are emptied at a deletion. The copy a patient asks for names neither table: it carries the booking with its state and what goes back, not the waiting time or the no-show record itself. Whether that is enough is for the owner to say. Run here after the repair: the data rights of Core and Booking, the erasure and the move to an own account, 234 passed (`W12B-erag2`).
 
 ### The guards of the line, each taken away once
 
