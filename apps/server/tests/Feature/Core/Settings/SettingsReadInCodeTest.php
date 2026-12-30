@@ -70,7 +70,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 13a group E: the night reads payments.nightly_check_limit (CompareBatch): one less.
 // 13a group E: the line on the page of finance reads reconciliation.red_after_days (NightLine): one less.
 // plan-WP-12 decision 42: CheckNoShows reads noshow.doctor_flag_after_count: one less.
-const SETTINGS_NOT_READ_YET_MAX = 141;
+// plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
+const SETTINGS_NOT_READ_YET_MAX = 140;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -131,8 +132,6 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-23 decision 25.
     'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
-    // plan-WP-19 decision 18: read by the no-show rule of WP-12b.
-    'noshow.free_after_doctor_move',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
 ];
 
