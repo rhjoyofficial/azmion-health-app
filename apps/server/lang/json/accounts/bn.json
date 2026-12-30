@@ -1014,6 +1014,7 @@
     "accounts.sharing.hidden.type.prescription": "প্রেসক্রিপশন",
     "accounts.sharing.hidden.type.consult": "পরামর্শ",
     "accounts.sharing.hidden.type.observation": "পরিমাপ",
+    "accounts.sharing.hidden.picture": "এই সংখ্যাটি কোনো কাগজে থাকলে কাগজের ছবিতে তা এখনো দেখা যায়। সেটিও দেখাতে না চাইলে কাগজটিও লুকান।",
     "accounts.sharing.hidden.from": "{name}-এর কাছ থেকে লুকানো",
     "accounts.sharing.hidden.from_all": "অন্য সবার কাছ থেকে লুকানো",
     "accounts.sharing.hidden.since": "{date} তারিখে লুকানো হয়েছে",

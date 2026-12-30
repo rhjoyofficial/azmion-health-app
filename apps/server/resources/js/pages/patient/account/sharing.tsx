@@ -329,6 +329,11 @@ export default function Sharing(props: SharingPageProps) {
                                               name: item.hiddenFrom.name,
                                           })}
                                 </p>
+                                {item.itemType === 'observation' ? (
+                                    <p className="text-body text-text-primary">
+                                        {t('accounts.sharing.hidden.picture')}
+                                    </p>
+                                ) : null}
                                 <p className="text-small text-text-secondary">
                                     {t('accounts.sharing.hidden.since', {
                                         date: day(item.hiddenAt),

@@ -111,7 +111,7 @@ final class VaultController
             'pages' => fn (): array => $pages->links($item, self::FILE_ROUTE),
             'linkMinutes' => app(SettingsService::class)->int('files.url_minutes'),
             'mayDownload' => $paper->mayDownload(),
-            'values' => array_map(fn (ShownValue $value): array => ObservationResource::row($value, ['historyUrl' => VaultAddress::of($person->id, "values/{$value->row->code}")]), $values->ofPaper($item)),
+            'values' => array_map(fn (ShownValue $value): array => ObservationResource::row($value, ['historyUrl' => VaultAddress::of($person->id, "values/{$value->row->code}")]), $values->ofPaper($viewer, $item)),
             'backUrl' => VaultAddress::of($person->id),
             ...($paper->isOwnSide() ? ['own' => fn (): array => self::own($request, $paper, $show->own($viewer, $item, self::FILE_ROUTE))] : []),
         ]);

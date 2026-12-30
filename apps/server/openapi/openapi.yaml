@@ -3507,7 +3507,7 @@ paths:
         post:
             operationId: hideItem
             summary: 'Hide one item, from everyone or from one person.'
-            description: '200 when it was hidden already. No step-up.'
+            description: '200 when it was hidden already. No step-up. For an observation of a paper the app says, where it is hidden: the picture of the paper still shows the number; hide the paper too.'
             tags: [Sharing]
             security:
                 - bearer: []
