@@ -3,10 +3,15 @@
 declare(strict_types=1);
 
 use App\Modules\Calls\Actions\Room\EndCall;
+use App\Modules\Calls\Actions\Room\KeepTheLook;
+use App\Modules\Calls\Actions\Room\LookAtRoom;
 use App\Modules\Payments\Contracts\ConsultFinal;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\NothingEarned;
 use App\Modules\Perks\Models\PerkCredit;
 use App\Modules\Perks\Support\ConsultCredits;
+use Illuminate\Support\Facades\Exceptions;
+use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\RacePair;
@@ -25,12 +30,31 @@ afterEach(function (): void {
     $this->pair->down();
 });
 
+/** The queue is a fake one here, so the room is looked at by hand. */
+function credit14_run(CallScene $scene, int $seconds): void
+{
+    for ($left = $seconds; $left > 0; $left -= 15) {
+        $scene->clock->advance('15 seconds');
+        app()->forgetScopedInstances();
+        app(KeepTheLook::class)->handle('main');
+        app(LookAtRoom::class)->handle($scene->session()->id);
+    }
+}
+
 it('writes one waiting row for one consult', function (string $level): void {
     // The end of the call writes nothing here: the two below do it.
     app()->instance(ConsultFinal::class, new NothingEarned);
-    $this->pair->on(function (): void {
-        MyBookingFixtures::basket($this->scene->bookingRow());
-        $this->scene->talking(330);
+    Exceptions::fake()->throwOnReport();
+    $this->pair->committed(function (): void {
+        // With its payment: a paid basket without one cannot be committed.
+        $basket = MyBookingFixtures::basket($this->scene->bookingRow());
+        Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
+        $this->scene->clock->set(CalendarFixtures::at(CallScene::AT));
+        $this->scene->enter($this->scene->doctorLogin);
+        $this->scene->enter($this->scene->patient);
+        credit14_run($this->scene, 15);
+        $this->scene->start();
+        credit14_run($this->scene, 345);
         app()->forgetScopedInstances();
         app(EndCall::class)->byDoctor($this->scene->consultId, $this->scene->doctorLogin);
     });
