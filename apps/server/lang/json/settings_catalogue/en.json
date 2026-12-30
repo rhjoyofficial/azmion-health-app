@@ -41,6 +41,7 @@
     "settings_catalogue.group.app": "Apps",
     "settings_catalogue.group.fraud": "Fraud",
     "settings_catalogue.group.doctors": "Doctors",
+    "settings_catalogue.group.doctor_emergency": "A doctor who cannot come",
     "settings_catalogue.group.shifts": "Shifts",
     "settings_catalogue.group.payouts": "Payouts",
     "settings_catalogue.group.helper": "Patient helper",

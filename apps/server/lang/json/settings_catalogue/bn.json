@@ -41,6 +41,7 @@
     "settings_catalogue.group.app": "অ্যাপ",
     "settings_catalogue.group.fraud": "জালিয়াতি",
     "settings_catalogue.group.doctors": "ডাক্তার",
+    "settings_catalogue.group.doctor_emergency": "ডাক্তার আসতে না পারলে",
     "settings_catalogue.group.shifts": "শিফট",
     "settings_catalogue.group.payouts": "পেআউট",
     "settings_catalogue.group.helper": "রোগী হেল্পার",
