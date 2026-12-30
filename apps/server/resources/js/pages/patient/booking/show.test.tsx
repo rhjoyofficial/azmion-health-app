@@ -55,6 +55,31 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
     });
 });
 
+describe('the way to the call', () => {
+    it.each(['bn', 'en'] as const)('is one button, in %s', (locale) => {
+        renderKit(<BookingShow {...show} />, { locale });
+
+        expect(
+            screen.getByRole('link', {
+                name: w(locale, 'booking_mine.show.call'),
+            }),
+        ).toHaveAttribute('href', '/app/people/p1/consults/c1/call');
+    });
+
+    it.each([
+        ['a cancelled one', cancelled],
+        ['one that was only shared', shared],
+    ])('is not there for %s', (_name, props) => {
+        renderKit(<BookingShow {...props} />);
+
+        expect(
+            screen.queryByRole('link', {
+                name: w('en', 'booking_mine.show.call'),
+            }),
+        ).not.toBeInTheDocument();
+    });
+});
+
 describe('cancelling', () => {
     it('says the money before the button and in the dialog, and sends back the share that was shown', async () => {
         const user = userEvent.setup();

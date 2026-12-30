@@ -780,6 +780,8 @@ export type BookingOwnPart = {
     consent: ConsentStep | null;
     /** Why: "book again" after a cancel, a lost time or an old consult; null while this one is to come. Who: side. Basis: D22. */
     bookAgainUrl: string | null;
+    /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A page of its own with its own headers: a plain link. Who: side. Basis: WP-16 D8. */
+    callUrl: string | null;
 };
 
 /** One line on the page of the booking. It says that the doctor could not come, never why. */
@@ -937,6 +939,8 @@ export type ConsoleBookingPage = {
     patientCanWrite: boolean;
     /** Why: back to the day. Who: doctor. Basis: route table. */
     listUrl: string;
+    /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A plain link, as for the patient. Who: doctor. Basis: WP-16 D8. */
+    callUrl: string | null;
 };
 
 // ---------------------------------------------------------------- The doctor cannot come (WP-19b)

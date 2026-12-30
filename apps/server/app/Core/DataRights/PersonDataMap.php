@@ -31,6 +31,7 @@ final class PersonDataMap
         'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
         'booking_interventions.reason' => ['bookings.person_id'],
+        'no_show_records.override_reason' => ['bookings.person_id'],
     ];
 
     /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */

@@ -251,6 +251,18 @@ final class BookingAccess
         };
     }
 
+    /**
+     * Has this doctor a consult with this person that opens the record now (RL-01 a)? The same rule for every booking of the two, the
+     * newest first. After a pass the new doctor waits for the consent like everybody else (ConsentHolds).
+     */
+    public function doctorReadsPerson(string $doctorId, string $personId): bool
+    {
+        return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)
+            ->whereIn('status', [BookingStatus::InCall->value, BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::Completed->value])
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking));
+    }
+
     /** A start that is still to come passes too. */
     private function insideWindow(CarbonImmutable $from): bool
     {

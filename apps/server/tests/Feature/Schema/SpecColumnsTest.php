@@ -145,6 +145,22 @@ const SPEC_COLUMN_DEPARTURES = [
         'reason' => 'WP-15 7',
     ],
     'scheduled_notifications' => ['person_id' => 'WP-15 15'],
+    // plan-WP-16, migration 016000: the gate, the looks, the one open question of a call; who is connected, could not come in or was
+    // taken out; the tries on a code and its terms; the doctor who heard a spoken yes.
+    'call_sessions' => [
+        'node' => 'WP-16 10', 'opened_by_role' => 'WP-16 2', 'gate_opened_at' => 'WP-16 8', 'gate_reason' => 'WP-16 8', 'last_seen_at' => 'WP-16 9',
+        'closed_at' => 'WP-16 18', 'together_seconds' => 'WP-16 17', 'decide_until' => 'WP-16 17', 'decided_at' => 'WP-16 17', 'decision' => 'WP-16 17',
+        'decided_by' => 'WP-16 17', 'decided_by_system' => 'WP-16 17', 'doctor_statement' => 'WP-16 17', 'doctor_statement_note' => 'WP-16 17',
+        'doctor_statement_at' => 'WP-16 17',
+    ],
+    'call_participants' => [
+        'connected' => 'WP-16 9', 'token_at' => 'WP-16 11', 'tried_at' => 'WP-16 11', 'tried_reason' => 'WP-16 11', 'seen_at' => 'WP-16 9',
+        'removed_at' => 'WP-16 5', 'removed_reason' => 'WP-16 5', 'video_seconds' => 'WP-16 15', 'device_session_id' => 'WP-16 5',
+    ],
+    'call_invites' => ['wrong_tries' => 'WP-16 7', 'terms_version' => 'WP-16 7', 'phone_hash' => 'WP-16 6', 'phone_last3' => 'WP-16 6'],
+    'consent_records' => ['heard_by_doctor_id' => 'WP-16 8'],
+    // The chat says since when another doctor has the patient (decision of 30 Dec 2026).
+    'consults' => ['doctor_changed_at' => 'WP-16 19'],
 ];
 
 /**
@@ -155,6 +171,7 @@ const SPEC_COLUMN_DEPARTURES = [
 const SPEC_COLUMN_CHANGES = [
     // A SHA-256 of the invite code is 32 raw bytes; every *_hash column is bytea (decision 12).
     'call_invites.code_hash' => ['type' => 'bytea', 'nullable' => false, 'why' => 'D12'],
+    'call_invites.invited_user_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-16 6: the number may have no account'],
     // An instant booking has no doctor until one is assigned, and its consult is made with the booking (decision 5).
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
     // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).

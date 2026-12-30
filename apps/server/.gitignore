@@ -7,6 +7,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/call-journeys
 /storage/site-journeys
 /resources/js/actions
 /resources/js/routes

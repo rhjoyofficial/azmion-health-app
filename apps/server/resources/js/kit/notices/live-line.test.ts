@@ -1,5 +1,5 @@
-// Echo and Pusher weigh as much as a page. The notice centre and the two pages of "a doctor now" load them after they stand, and no other
-// page of the app holds them.
+// Echo and Pusher weigh as much as a page. The notice centre the two pages of "a doctor now" and the two pages of a call load them after
+// they stand, and no other page of the app holds them.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vite-plus/test';
@@ -13,24 +13,33 @@ const holding = (pattern: RegExp) =>
         pattern.test(readFileSync(join(root, name), 'utf8')),
     );
 
-it('stands in two files, and only the two pages of "a doctor now" load the second, once they stand', () => {
+it('stands in three files, and only the pages of "a doctor now" and of a call load the last two, once they stand', () => {
     expect(holding(/from '@\/lib\/echo'/).toSorted()).toEqual([
+        'kit/call/live.tsx',
         'kit/notices/live.tsx',
         'kit/queue/live.tsx',
     ]);
 
-    const pages = holding(/['"]@\/kit\/queue\/live['"]/).toSorted();
+    for (const [line, pages] of [
+        [
+            'kit/queue/live',
+            ['pages/console/duty/index.tsx', 'pages/patient/instant/wait.tsx'],
+        ],
+        [
+            'kit/call/live',
+            ['pages/console/calls/call.tsx', 'pages/patient/calls/call.tsx'],
+        ],
+    ] as const) {
+        expect(holding(new RegExp(`['"]@/${line}['"]`)).toSorted()).toEqual(
+            pages,
+        );
 
-    expect(pages).toEqual([
-        'pages/console/duty/index.tsx',
-        'pages/patient/instant/wait.tsx',
-    ]);
+        for (const page of pages) {
+            const source = readFileSync(join(root, page), 'utf8');
 
-    for (const page of pages) {
-        const source = readFileSync(join(root, page), 'utf8');
-
-        expect(source).toMatch(/import\('@\/kit\/queue\/live'\)/);
-        expect(source).not.toMatch(/from '@\/kit\/queue\/live'/);
+            expect(source).toContain(`import('@/${line}')`);
+            expect(source).not.toContain(`from '@/${line}'`);
+        }
     }
 });
 

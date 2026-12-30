@@ -8,6 +8,7 @@ use App\Core\Audit\AccessBasis;
 use App\Core\Audit\AuditContext;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\QueueEntry;
@@ -40,6 +41,7 @@ final class ShowDutyDesk
         private readonly GatewayBinding $practice,
         private readonly AuditContext $context,
         private readonly LineReads $reads,
+        private readonly CallDoor $call,
         private readonly Clock $clock,
     ) {}
 
@@ -89,6 +91,7 @@ final class ShowDutyDesk
         if ($entry === null || $booking === null) {
             return null;
         }
+        $callUrl = $this->call->forDoctor($booking->id);
         $this->context->setActorRole('DUT');
         $this->reads->log($user, [$booking->id => $booking->person_id], AccessBasis::Consult);
 
@@ -100,8 +103,9 @@ final class ShowDutyDesk
             'assignedAt' => $entry->assigned_at?->toIso8601ZuluString(),
             'signs' => self::signs($booking),
             'bookingUrl' => "/console/bookings/{$booking->id}",
-            'callUrl' => null,
-            'finishUrl' => $this->practice->practiceIsAllowed() && Route::has('console.duty.finish') ? "/console/duty/patients/{$entry->id}/finish" : null,
+            'callUrl' => $callUrl,
+            // Where there is a call, only its end ends the consult.
+            'finishUrl' => $callUrl === null && $this->practice->practiceIsAllowed() && Route::has('console.duty.finish') ? "/console/duty/patients/{$entry->id}/finish" : null,
         ];
     }
 

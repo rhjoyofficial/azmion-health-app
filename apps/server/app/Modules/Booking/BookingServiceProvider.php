@@ -10,10 +10,12 @@ use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Modules\Booking\Console\QueueCloseCommand;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
+use App\Modules\Booking\Defaults\NoCall;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
 use App\Modules\Booking\Listeners\LookAtTheLine;
@@ -52,6 +54,7 @@ final class BookingServiceProvider extends ServiceProvider
     {
         // WP-16 binds its own; `If`, so the order of the providers does not matter. PaymentDoor and OwnMoney are bound by Payments.
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);
+        $this->app->bindIf(CallDoor::class, NoCall::class);
         // plan-WP-15 decisions 9 and 13: asked again when a message about a booking leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('booking', fn (): StillTrue => $app->make(BookingStillSays::class));

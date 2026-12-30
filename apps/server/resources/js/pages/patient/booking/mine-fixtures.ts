@@ -88,6 +88,7 @@ export const own: BookingOwnPart = {
     consent: { ...consentStep, state: 'given', giveUrl: null },
     waitUrl: null,
     bookAgainUrl: null,
+    callUrl: '/app/people/p1/consults/c1/call',
 };
 
 export const show: BookingShowPage = {
@@ -136,6 +137,7 @@ export const cancelled: BookingShowPage = {
         move: null,
         cancel: null,
         bookAgainUrl: '/app/people/p1/book?doctor=d1',
+        callUrl: null,
     },
 };
 

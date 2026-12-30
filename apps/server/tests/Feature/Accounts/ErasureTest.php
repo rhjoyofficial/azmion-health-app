@@ -595,6 +595,8 @@ const ERASE_TYPED = [
     'users' => ['email', 'phone_enc'],
     // WP-13: the answer of the office beside it goes too (RefundRequestDataTest); its name is no name this search knows.
     'refund_requests' => ['reason'],
+    // WP-12: why the office changed a missed consult (BookingErasureTest).
+    'no_show_records' => ['override_reason'],
     // What the office wrote about a payer (MoneyDataTest); the note of a refund lies inside its snapshot.
     'money_approvals' => ['reason'], 'money_differences' => ['note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
     // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).

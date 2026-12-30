@@ -484,7 +484,7 @@ The final word of the security review (26 Dec, by somebody who built nothing her
 Notes of the review that need no code in 12a:
 
 - **For the owner:** there is no upper number of PAID bookings per login. All the money comes back until 24 hours before the start, so somebody with money could keep many times for a while.
-- **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" is built there, in one place, and for booked times as well.
+- **For WP-12b:** "a doctor is never the doctor of themselves, of the payer or of their own side" was to be built there, in one place, and for booked times as well. It is built for the line; for booked times it is NOT, see "Open in 12b".
 - **For WP-13:** a payment that is still at work needs a state of its own, see "The fourth walk and its repairs".
 - **For WP-13:** the database does not freeze the fee, the rules and the refund columns of a booking; only the code leaves them alone. Look at it when real money comes.
 - **For WP-13 and later:** a recording that a patient makes for a booking is a file of that person, and so it counts in the storage of their health records (`vault.max_stored_mb`, 2,048 MB as shipped). Somebody near the limit has less room for papers, and a full vault opens no new upload of a paper. Left as it is at the join (27 Dec 2026); decide again when recordings get longer or many.
@@ -513,18 +513,34 @@ The head that counts is a1b1989ac: the line, the patient's side, the duty desk, 
 | Races of booking a time and of the money, the picked person, the menu of the vault | 124 passed | `W12B-p6` |
 | The other races of booking | 61 passed | `W12B-q1` |
 | The other races of payments | 80 passed | `W12B-q2` |
-| Larastan, whole tree | 2 errors, both a missing type on `NoShowRecord`; the types are written in the commit after it and Larastan has NOT run again | `W12B-stanF` |
+| Larastan, whole tree, and Pint, every changed file, on feb3ad0be | 0 and 0. The run before (`W12B-stanF`) had 2 errors, a type missing on `NoShowRecord` | `W12B-stan2`, `W12B-pint2` |
 | Types (both), format, lint, whole tree | 0 | `W12B-ty3` |
 | Unit tests: office bookings, money, payments of the patient, stylesheet | 295 passed | `W12B-ty3` |
 | Unit tests: pages of the patient * | 416 passed | `W12B-vb` |
 | Browser: office bookings, looks of the payments, a doctor now * | 173 passed | `W12B-br6` |
 | Browser: money of the office, my bookings, duty desk * | 240 passed | `W12B-br7` |
 
-On earlier commits, not repeated on this head: the website with Architecture (408, `W12B-h1`), the unit tests of the kit and the duty desk (978, `W12B-va`) and the browser test of a time that ran out (inside 147, `W12B-br5`), all on bb943eb9b, before the no-show and join-5.
+After that main came in at b1ece9e42, `queue:close` got its sentence (feb3ad0be), and three small repairs followed (3039cb864). On those heads:
+
+| What | Result | Log |
+|---|---|---|
+| Website, whole, with Architecture and the offer of "a doctor now", feb3ad0be | 426 and 1,057 passed | `W12B-s1`, `s2` |
+| Format, lint and types, whole tree, feb3ad0be | 0 | `W12B-chk` |
+| Unit tests, whole set in six parts, b53f0c004 | 6,322 ran, 3 red, repaired and green at 3039cb864 | `W12B-v1` to `v6` |
+| The page of a booking in the office, red and then green, b53f0c004 | 4 passed | run by hand |
+| Browser, pressing "Pay": three of ten files | 28 passed. The others did not end here | `W12B-pays` |
+| Site journeys, feb3ad0be | 12 of 13. Red: the load time of a phone on 4G, 4.3 s and in a second run 7.9 s, the limit is 3 s | `W12B-sj`, `sj2` |
+
+- **The three red unit tests:** the no-show of the office was listed as a page of its own (found by the helper of 19b); the two new shares had no help line in percent; and the test that watches the live connection did not know the two pages of "a doctor now". My earlier runs named folders and did not cover those files.
+- **The load time:** the PC was full in both runs. The scripts and styles of the two pages are 1 to 13 bytes heavier than on four other branches, so their weight is not the reason. The run of the pull request on GitHub (52673019679, on 3039cb864) measured 1.9 s and 2.0 s for the two pages, and 13 of 13 site journeys passed. There the limit only warns, so the numbers count, not the green sign. The slow times here were this PC.
+- **PHP outside Booking, Payments, website and Architecture** was not finished here. A part run of `tests/Feature/Core` was cut off with two red tests whose names were not shown (`W12B-w2`).
+- **The whole set runs on GitHub, with the pull request.** Its result counts, not this table.
 
 One run on 853b78394 (before join-5) showed five red tests in Payments and was cut off by its time limit before it named them (`W12B-h3`). They are the random refund stories 20261248, 20261252, 20261260, 20261273 and 20261277: the branch of the no-show, which is without join-5 too, has the same five red by name (`W12BH-n3`), with the same distances between them. join-5 repaired that test, and it is green above (`W12B-p1`).
 
-The whole suite did not run on this branch. It belongs to whoever joins it.
+The whole PHP set did not run on this PC. On GitHub (run 52673019679, on 3039cb864) it had four red tests with one cause, repaired since:
+
+- **Data rights of the two new tables.** `queue_entries` and `no_show_records` were not on the map of the data of persons, so a deletion kept them without saying so. Now both are named: kept with the health record, as the booking is. The words the office types when it changes a missed consult are emptied at a deletion. The copy a patient asks for names neither table: it carries the booking with its state and what goes back, not the waiting time or the no-show record itself. Whether that is enough is for the owner to say. Run here after the repair: the data rights of Core and Booking, the erasure and the move to an own account, 234 passed (`W12B-erag2`).
 
 ### The guards of the line, each taken away once
 
@@ -589,6 +605,7 @@ What the own side cannot see: a doctor who uses another number as a patient and 
 | "Start the call" | `callUrl` is null and `CallPresence` answers "nobody knows" until there are calls. The waiting page shows the doctor and no button that leads nowhere | WP-16 |
 | "Held" as the end of a consult | `LineEnd::held` is built and tested; nothing in the app calls it but the practice button of group G | WP-16 |
 | "A doctor now" is offered while a price of general practice counts and consults can be paid | One place decides (`DoctorNowOffer`), for the website, the menu, the emergency page and the address. There is no switch of its own, and without a shift the button stays: the page says when the next one begins | The owner, if a switch or a rule on shifts is wanted |
+| A doctor can be booked for a normal time by themselves or by their own side | The plan of 12b has the rule for the line only (decision 40, own side). `NotTheirDoctor` could be asked in `BookConsult` and when a time is moved; what the patient then reads is not decided | The owner, before real patients |
 | Nobody is judged absent yet | The job runs every minute, but `CallPresence` answers "nobody knows" until there are calls, and then nobody is judged | WP-16 |
 | The app cannot ask whether "a doctor now" is offered | A try is refused in words (price_changed, payments_not_open), no money moves | The first app that shows the button |
 | Typical minutes of a consult (8), longest wait (20), seconds for a yes (30), share after a yes (half) | Shipped values. All are settings | The owner and the medical lead |
