@@ -77,7 +77,7 @@ describe('the way from the call to the prescription', () => {
         show(asksEnough);
 
         expect(
-            screen.getByRole('link', { name: w('call.end.over.write') }),
+            screen.getByRole('link', { name: w('en', 'call.end.over.write') }),
         ).toHaveAttribute('href', '/console/consults/c1/prescription');
     });
 
@@ -91,7 +91,9 @@ describe('the way from the call to the prescription', () => {
         show(state as Partial<CallState>);
 
         expect(
-            screen.queryByRole('link', { name: w('call.end.over.write') }),
+            screen.queryByRole('link', {
+                name: w('en', 'call.end.over.write'),
+            }),
         ).toBeNull();
     });
 });
