@@ -6,13 +6,16 @@ use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Models\ScheduledNotification;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Prescriptions\Actions\Patient\ChangeReminder;
 use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
 use App\Modules\Prescriptions\Models\MedicationReminder;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Support\MedicineTimes;
+use App\Modules\Prescriptions\Support\RxProblem;
 use Carbon\CarbonImmutable;
 use Database\Factories\Prescriptions\IngredientFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -131,6 +134,33 @@ it('lets the own side move the times and switch a bell off and on, and no one ma
     ($this->round)(2, '09:31');
     expect(($this->planned)())->toBe(['09:30']);
 });
+
+it('never takes the same time twice, and counts by the signed line and not by the row', function (): void {
+    ($this->day)(0);
+    ($this->paper)();
+    $one = ($this->rows)()->sole();
+    PeopleFixtures::web($this->user);
+    // Two different times among three: one bell too many would be one dose too many.
+    ($this->change)($one, ['isOn' => true, 'times' => ['08:00', '08:00', '14:00']])->assertStatus(422);
+    expect(fn () => app(ChangeReminder::class)->handle($this->user, $one->id, true, ['08:00', '08:00', '14:00']))->toThrow(RxProblem::class, 'times_count')
+        ->and(($this->rows)()->sole()->times_local)->toBe($one->times_local);
+
+    // Whatever stands in the row, the line says twice a day.
+    DB::table('medication_reminders')->where('id', $one->id)->update(['times_local' => '{08:00,14:00,21:00}']);
+    ($this->change)($one, ['isOn' => true, 'times' => ['08:00', '14:00', '21:00']])->assertStatus(422);
+    ($this->change)($one, ['isOn' => true, 'times' => ['08:00', '21:00']])->assertNoContent();
+    expect(($this->rows)()->sole()->times_local)->toBe(['08:00:00', '21:00:00']);
+
+    schemaRefuses(fn () => DB::table('medication_reminders')->where('id', $one->id)->update(['times_local' => '{08:00,08:00}']), 'medication_reminders_times_differ_check');
+});
+
+it('gives three different times also when the office has set fewer than three', function (array $times): void {
+    ($this->day)(0);
+    MessageFixtures::setting('reminders.medicine_default_times', $times);
+    ($this->paper)(RxFixtures::lineInput(over: ['noon' => '1']));
+
+    expect(array_unique(($this->rows)()->sole()->times_local))->toHaveCount(3);
+})->with(['one' => [['09:00']], 'two' => [['07:30', '21:59']], 'one of them twice' => [['08:00', '08:00', '20:00']]]);
 
 it('rings no more from the moment the paper is cancelled or replaced', function (string $what): void {
     ($this->day)(0);

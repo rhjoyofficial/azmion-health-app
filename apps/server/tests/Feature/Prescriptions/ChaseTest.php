@@ -9,6 +9,7 @@ use App\Modules\Prescriptions\Models\PrescriptionChangeWatch;
 use App\Modules\Prescriptions\Reads\NotOpenedYet;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\ActingFor;
 use Tests\Support\FakeSmsGateway;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RxFixtures;
@@ -56,6 +57,23 @@ it('goes when somebody of the patient has the newest paper open, not when the do
     PeopleFixtures::visit("/app/prescriptions/{$paper->id}")->assertOk();
     expect(($this->waiting)())->toBe([])->and(PrescriptionChangeWatch::query()->sole()->opened_by)->toBe($this->user->id);
 });
+
+it('stays when only somebody it was shared with has opened it, and goes for whoever looks after the patient', function (string $who, int $left): void {
+    $paper = ($this->paper)();
+    ($this->cancel)($paper);
+    if ($who === 'shared') {
+        [$reader, $record] = PeopleFixtures::patient('Karim Uddin', '1985-01-01');
+        PeopleFixtures::adult(PeopleFixtures::group($this->person), $record, manages: false);
+        PeopleFixtures::share($this->person, $reader, ['prescriptions']);
+    } else {
+        $reader = ActingFor::asCaregiver($this->person, ['prescriptions']);
+    }
+    PeopleFixtures::web($reader);
+    PeopleFixtures::visit("/app/prescriptions/{$paper->id}")->assertOk();
+
+    expect(($this->waiting)())->toHaveCount($left)
+        ->and(PrescriptionChangeWatch::query()->sole()->opened_by)->toBe($left === 1 ? null : $reader->id);
+})->with([['shared', 1], ['caregiver', 0]]);
 
 it('does not count the old version of a changed paper as opened', function (): void {
     $paper = ($this->paper)();

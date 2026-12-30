@@ -474,7 +474,7 @@ const ERASE_ELSEWHERE = [
     // Rows of a parent that is mapped: while the parent's work package has not built its part, a person with a row there is not erased.
     'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'consult_notes' => 'consults',
     'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'payments' => 'checkouts', 'prescription_tests' => 'prescriptions',
-    'prescription_change_watch' => 'prescriptions', 'prescription_starts' => 'prescriptions',
+    'prescription_change_watch' => 'prescriptions', 'prescription_private_warnings' => 'prescriptions', 'prescription_starts' => 'prescriptions',
     'prescription_versions' => 'prescriptions', 'prescription_warnings' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.

@@ -41,7 +41,7 @@ it('is one page of the console, with every address it opens or posts to', functi
 it('gives the addresses of the prescription with the first save and on the page', function (): void {
     $saved = RxFixtures::save($this->consult, [RxFixtures::lineInput()])->assertOk();
     $id = $saved->json('prescriptionId');
-    $own = ['sign' => "/console/prescriptions/{$id}/sign", 'change' => "/console/prescriptions/{$id}/change", 'cancel' => "/console/prescriptions/{$id}/cancel"];
+    $own = ['sign' => "/console/prescriptions/{$id}/sign", 'change' => "/console/prescriptions/{$id}/change", 'cancel' => "/console/prescriptions/{$id}/cancel", 'privateWarnings' => null];
 
     expect($saved->json('actions'))->toBe($own)
         ->and($this->getJson($this->address)->json('draft.actions'))->toBe($own);
