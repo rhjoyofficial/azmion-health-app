@@ -61,5 +61,6 @@
     "admin_nav.message_log": "Message log",
     "admin_nav.support_tasks": "Task list",
     "admin_nav.alarm_phones": "Phones for the night",
-    "admin_nav.complaints": "Complaints"
+    "admin_nav.complaints": "Complaints",
+    "admin_nav.contact": "Contact page"
 }

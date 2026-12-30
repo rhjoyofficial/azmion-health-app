@@ -33,5 +33,15 @@
     "support_errors.question_waits": "A question waits for its answer already.",
     "support_errors.question_answered": "You have answered this question already.",
     "support_errors.question_over": "This question is over. No answer is needed any more.",
+    "support_errors.contact_way_back": "Give a mobile number or an e-mail address, or we cannot answer you.",
+    "support_errors.contact_form_old": "Your words are still here. Press \"Send\" once more.",
+    "support_errors.contact_sent": "We have what you sent before, number {number}. Press again to send this as another message.",
+    "support_errors.contact_enough": "{n} messages came from this number today. Write again tomorrow.",
+    "support_errors.contact_taken": "Somebody else has taken this message.",
+    "support_errors.contact_ended": "This message has ended already.",
+    "support_errors.contact_see_first": "This message has a danger word. Press \"I have seen it\" first.",
+    "support_errors.contact_only_complaint": "A complaint ends only as a real one. Press \"Make it a complaint\".",
+    "support_errors.contact_spam_admin": "Only an admin may call a complaint spam.",
+    "support_errors.doctor_unknown": "This doctor was not found. Search again.",
     "support_errors.colleague_does": "This is about you or somebody near you. A colleague does this one."
 }

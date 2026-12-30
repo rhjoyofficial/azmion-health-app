@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Actions\Chat;
 
+use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Support\Actions\EmergencyHelp;
@@ -42,11 +43,10 @@ final class OwnSupport
     /** @return array{hours: array{from: string, to: string}, isOpen: bool, phone: string|null, help: array<string, mixed>} what stands above every field */
     public function notAnEmergencyService(): array
     {
-        $phone = trim((string) $this->settings->get('brand.support_phone'));
         $help = $this->help->handle();
 
         return [
-            'hours' => $this->hours->hours(), 'isOpen' => $this->hours->isOpen(), 'phone' => $phone === '' ? null : $phone,
+            'hours' => $this->hours->hours(), 'isOpen' => $this->hours->isOpen(), 'phone' => PhoneFormat::real((string) $this->settings->get('brand.support_phone')),
             'help' => ['number' => $help['number'], 'helplines' => $help['helplines']],
         ];
     }

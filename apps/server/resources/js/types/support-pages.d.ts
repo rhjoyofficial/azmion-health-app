@@ -4,6 +4,7 @@ import type { Paginated } from '@/kit/data/list-query';
 import type { HelpLine } from './booking-pages';
 import type {
     ComplaintPage,
+    ComplaintTopic,
     ComplaintsPage,
     OwnComplaintPage,
     OwnComplaintsPage,
@@ -167,7 +168,95 @@ export type AlarmPhonesPage = {
     phonesUrl: string;
 };
 
+/** Every page of support and complaints by its component, for SupportPagesContract. */
+// ---------------------------------------------------------------- The contact page for our people (plan-WP-15 decision 32)
+
+export type ContactTopic =
+    | 'question'
+    | 'complaint'
+    | 'shown_in_video'
+    | 'my_data'
+    | 'other';
+
+export type ContactState = 'open' | 'in_progress' | 'done' | 'spam';
+
+/** No words and no name. Without `url` this reader may not open it: then it is only told that it waits. */
+export type ContactRow = {
+    id: string;
+    number: string;
+    topic: ContactTopic;
+    state: ContactState;
+    isUrgent: boolean;
+    createdAt: string;
+    dueAt: string;
+    isLate: boolean;
+    handledBy: string | null;
+    url: string | null;
+};
+
+/** component `admin/support/contact`. */
+export type ContactListPage = {
+    list: Paginated<ContactRow>;
+    urgent: ContactRow[];
+    videos: ContactRow[];
+    topics: ContactTopic[];
+};
+
+export type ContactCase = {
+    id: string;
+    number: string;
+    topic: ContactTopic;
+    state: ContactState;
+    words: string;
+    language: 'bn' | 'en';
+    name: string;
+    phone: string | null;
+    email: string | null;
+    createdAt: string;
+    dueAt: string;
+    isLate: boolean;
+    /** The danger word that nobody has looked at, by its time; it goes back with "seen". */
+    urgentAt: string | null;
+    seenBy: string | null;
+    handledBy: string | null;
+    isMine: boolean;
+    isHandedOver: boolean;
+    outcome: string | null;
+    endedBy: string | null;
+    endedAt: string | null;
+    video: { title: string; url: string | null } | null;
+    complaint: { number: string; url: string | null } | null;
+    may: {
+        take: boolean;
+        handOver: boolean;
+        done: boolean;
+        complaint: boolean;
+        spam: boolean;
+    };
+};
+
+/** component `admin/support/contact-message`. */
+export type ContactMessagePage = {
+    message: ContactCase;
+    topics: ComplaintTopic[];
+    colleagues: { id: string; name: string }[];
+    /** Null: nobody has asked for a doctor yet. */
+    doctors: { id: string; name: string; register: string }[] | null;
+    urls: {
+        take: string;
+        seen: string;
+        handOver: string;
+        complaint: string;
+        done: string;
+        spam: string;
+        number: string;
+    };
+    listUrl: string;
+};
+
 export type SupportPageComponents = {
+    'admin/support/contact': ContactListPage;
+    'admin/support/contact-message': ContactMessagePage;
     'shared/support/patient': SupportPage;
     'shared/support/console': SupportPage;
     'admin/support/index': SupportInboxPage;

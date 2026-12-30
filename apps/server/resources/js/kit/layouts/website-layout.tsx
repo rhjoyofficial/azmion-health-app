@@ -23,6 +23,7 @@ export function WebsiteLayout({
     signInHref,
     bookHref,
     languageHrefs,
+    supportPhone,
     banner,
     children,
 }: {
@@ -35,6 +36,8 @@ export function WebsiteLayout({
     bookHref?: string;
     /** This page in each language; the switch is then links (no session), not a POST. */
     languageHrefs?: LanguageHrefs;
+    /** The telephone of our support, for the footer. */
+    supportPhone?: string | null;
     banner?: ReactNode;
     children: ReactNode;
 }) {
@@ -60,6 +63,7 @@ export function WebsiteLayout({
             </main>
             <WebsiteFooter
                 columns={footerColumns ?? websiteFooterColumns(locale)}
+                supportPhone={supportPhone}
                 languageHrefs={languageHrefs}
             />
         </div>

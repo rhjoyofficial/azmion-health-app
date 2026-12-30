@@ -56,6 +56,7 @@ final class NoticeAddresses
         // For whoever handles it; a supervisor has the login of a doctor.
         'complaint_case' => ['admin' => '/admin/complaints/{id}', 'console' => '/console/shift-complaints/{id}'],
         'complaint_question' => ['console' => '/console/questions/{id}'],
+        'contact_message' => ['admin' => '/admin/support/contact/{id}'],
         'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
     ];
 

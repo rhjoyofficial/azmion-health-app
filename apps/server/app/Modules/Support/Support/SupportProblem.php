@@ -42,6 +42,6 @@ final class SupportProblem extends RuntimeException implements ShouldntReport
         }
 
         return ProblemDetails::response($request, $this->status, $this->problem, $this->words(),
-            extensions: $this->status === 422 ? ['errors' => [$this->field => [$this->words()]]] : []);
+            extensions: $this->status === 422 || $this->field !== 'form' ? ['errors' => [$this->field => [$this->words()]]] : []);
     }
 }

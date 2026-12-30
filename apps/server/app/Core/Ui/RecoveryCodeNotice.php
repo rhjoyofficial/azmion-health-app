@@ -89,6 +89,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/staff/show',
         // WP-15b: the support desk.
         'admin/support/alarm-phones',
+        'admin/support/contact',
+        'admin/support/contact-message',
         'admin/support/index',
         'admin/support/tasks',
         'admin/support/thread',

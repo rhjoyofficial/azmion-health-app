@@ -61,5 +61,6 @@
     "admin_nav.message_log": "বার্তার তালিকা",
     "admin_nav.support_tasks": "কাজের তালিকা",
     "admin_nav.alarm_phones": "রাতের ফোন নম্বর",
-    "admin_nav.complaints": "অভিযোগ"
+    "admin_nav.complaints": "অভিযোগ",
+    "admin_nav.contact": "যোগাযোগ পাতা"
 }

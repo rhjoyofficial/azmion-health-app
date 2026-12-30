@@ -25,6 +25,8 @@ final class BuildSitemap
         'site.home' => 'home',
         'site.services' => 'services',
         'site.faq' => null,
+        'site.contact' => null,
+        'site.emergency' => null,
         'site.blog' => null,
         'site.legal' => null,
         'site.legal.consent' => null,

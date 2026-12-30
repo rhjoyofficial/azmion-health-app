@@ -435,6 +435,9 @@ final class NotificationTemplateSeeder extends Seeder
         'staff.complaint_due_soon' => ['একটি অভিযোগের উত্তর কাল পর্যন্ত', 'এক দিনের মধ্যে উত্তর দিতে হবে।', 'A complaint is due tomorrow', 'It needs our answer within one day.'],
         'staff.complaint_late' => ['একটি অভিযোগের উত্তর দেরি হচ্ছে', 'উত্তরের তারিখ পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A complaint is late', 'The date of our answer is over and nobody has answered. Look at it today.'],
         'staff.complaint_escalated' => ['একটি অভিযোগ ঘটনা হিসেবে দেওয়া হয়েছে', 'খুলে দেখুন কী ঘটেছে।', 'A complaint became an incident', 'Open it and read what happened.'],
+        // Decision 32: the contact page, to the admins.
+        'staff.contact_spam' => ['যোগাযোগ পাতার একটি অভিযোগ স্প্যাম ধরা হয়েছে', 'একজন অ্যাডমিন এটি স্প্যাম বলে শেষ করেছেন। আপনিও একবার দেখুন।', 'A complaint of the contact page was called spam', 'An admin ended it as spam. Have a look at it too.'],
+        'staff.contact_late' => ['যোগাযোগ পাতার একটি বার্তার উত্তর দেরি হচ্ছে', 'এক দিন পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A message of the contact page is late', 'A day is over and nobody has answered. Look at it today.'],
     ];
 
     /**

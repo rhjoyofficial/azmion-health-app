@@ -33,5 +33,15 @@
     "support_errors.question_waits": "একটি প্রশ্নের উত্তর এখনো বাকি।",
     "support_errors.question_answered": "এই প্রশ্নের উত্তর আগেই দিয়েছেন।",
     "support_errors.question_over": "এই প্রশ্নের সময় শেষ। আর উত্তর লাগবে না।",
+    "support_errors.contact_way_back": "একটি মোবাইল নম্বর বা ইমেইল দিন, নইলে আমরা উত্তর দিতে পারব না।",
+    "support_errors.contact_form_old": "আপনার লেখা এখানেই আছে। \"পাঠান\" আরেকবার চাপুন।",
+    "support_errors.contact_sent": "আগের লেখাটি পেয়েছি, নম্বর {number}। এটি আলাদা বার্তা হিসেবে পাঠাতে আবার চাপুন।",
+    "support_errors.contact_enough": "এই নম্বর থেকে আজ {n}টি বার্তা এসেছে। কাল আবার লিখুন।",
+    "support_errors.contact_taken": "অন্য একজন বার্তাটি নিয়েছেন।",
+    "support_errors.contact_ended": "এই বার্তার কাজ শেষ হয়ে গেছে।",
+    "support_errors.contact_see_first": "এই বার্তায় বিপদের শব্দ আছে। আগে \"দেখেছি\" চাপুন।",
+    "support_errors.contact_only_complaint": "অভিযোগ শুধু আসল অভিযোগ হিসেবেই শেষ হয়। \"অভিযোগ বানান\" চাপুন।",
+    "support_errors.contact_spam_admin": "অভিযোগকে স্প্যাম বলতে পারেন শুধু অ্যাডমিন।",
+    "support_errors.doctor_unknown": "এই ডাক্তারকে পাওয়া যায়নি। আবার খুঁজুন।",
     "support_errors.colleague_does": "আপনার নিজের বা আপনজনের কথা এখানে। এটি একজন সহকর্মী করবেন।"
 }
