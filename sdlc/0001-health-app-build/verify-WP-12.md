@@ -646,11 +646,14 @@ Plan decision 43. The tests were committed first (267c9ff08, 74dc88984) and seen
 | The copy of the data and a deletion | `ReferralDataRightsTest`, `ErasureTest` |
 | Two clicks on yes, yes against the end, two clicks of the doctor, both isolation levels | `Wp12ReferralRaceTest` |
 
+**What ran on 120902e1c, 30 Dec:** the three races, both levels, 8 passed (`W12C-race1`); the referral tests, the doors, the pages contract and the legal page 87 passed and 1 failed (`W12C-g3`): that test compared an address with escaped slashes, it is corrected after the run and has not run again; the type check of both projects, no error (`W12C-tsc`). **Not finished here:** the lists and the architecture tests, erasure and copy of the data, the front tests, Larastan after the merge.
+
 ### Open in 12c
 
 | What | Now | Who |
 |---|---|---|
 | The text `referral_share` | A draft, and it says so | A lawyer, before real patients |
+| A caregiver link that opens nothing (no scope ticked) does not count as "on the patient's side", here and in the rule of the own doctor | `PersonAccess::anyBasis` counts a link through its grants. The link can be made that way | main decides |
 | The form of the doctor (DC-28, DA-31) | `ProposeReferral` and `POST /api/v1/referrals` stand; there is no page | WP-19 |
 | The app of the patient can answer, but not read or book a referral | spec/05 has no address for it | The first patient app |
 | The new Bangla (`referrals`, the notice, the refusals) | Written here, not read by a native reader | A person |
