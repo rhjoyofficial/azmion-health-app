@@ -6,6 +6,7 @@ use App\Modules\Accounts\Jobs\ExportDataJob;
 use App\Modules\Accounts\Jobs\PublishConsentVersionJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
+use App\Modules\Foundation\Jobs\StaffWithoutNumberJob;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -190,7 +191,7 @@ test('a job that must not be lost is tried three times, with a pause between (sp
 
     expect($defaults['tries'] ?? null)->toBe(3)
         ->and($defaults['backoff'] ?? null)->toBe([60, 300, 900]);
-})->with([TwoStepRoleGuardJob::class, PromoteScheduledCms::class, PublishConsentVersionJob::class]);
+})->with([TwoStepRoleGuardJob::class, StaffWithoutNumberJob::class, PromoteScheduledCms::class, PublishConsentVersionJob::class]);
 
 test('an export has one worker of its own, on a connection that waits longer than the export may take', function (): void {
     foreach (queuesSupervisors() as $environment => $supervisors) {

@@ -21,6 +21,7 @@
     "admin_access.problem.cannot_change_own_bmdc": "নিজের বিএমডিসি নম্বর নিজে বদলানো যায় না। অন্য একজন অ্যাডমিনকে বলুন।",
     "admin_access.problem.cannot_change_own_phone": "নিজের ফোন নম্বর এখানে বদলানো যায় না। অন্য একজন অ্যাডমিনকে বলুন।",
     "admin_access.problem.second_step_not_enrolled": "এই ব্যক্তি এখনো দ্বিতীয় ধাপ সেট করেননি, তাই এই দায়িত্ব এখন দেওয়া যায় না।",
+    "admin_access.problem.staff_without_number": "এই লগইনে ফোন নম্বর নেই, তাই স্টাফ দায়িত্ব দেওয়া যাবে না। আগে নম্বরটি যোগ করুন।",
     "admin_access.problem.not_an_open_invite": "এই অ্যাকাউন্টের আমন্ত্রণ খোলা নেই: দ্বিতীয় ধাপ সেট করা আছে, বা এটি অ্যাডমিন অ্যাকাউন্ট (তখন দ্বিতীয় ধাপ রিসেট করুন)।",
     "admin_access.problem.approver_required": "একজন অ্যাডমিনের জন্য আরেকজন অ্যাডমিনের অনুমোদন লাগবে।",
     "admin_access.problem.bmdc_invalid": "বিএমডিসি নম্বর হবে 3 থেকে 20 অক্ষর: ইংরেজি অক্ষর, অঙ্ক বা হাইফেন।",
