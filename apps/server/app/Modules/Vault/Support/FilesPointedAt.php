@@ -27,7 +27,7 @@ final class FilesPointedAt
         'health_video_reviews' => ['source_file_id'],
         'health_video_statements' => ['source_file_id'],
         'health_video_upload_pieces' => ['file_id'],
-        'health_videos' => ['caption_file_id', 'cover_file_id', 'source_file_id'],
+        'health_videos' => ['caption_file_id', 'cover_file_id', 'film_cover_file_id', 'source_file_id'],
         'invoices' => ['pdf_file_id'],
         'medicine_import_batches' => ['file_id'],
         'phone_change_evidence' => ['file_id'],

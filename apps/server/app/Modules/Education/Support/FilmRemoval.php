@@ -53,7 +53,7 @@ final class FilmRemoval
             $now = $this->clock->now();
             $video->renditions()->delete();
             $video->update([
-                'cover_file_id' => null, 'caption_file_id' => null,
+                'cover_file_id' => null, 'film_cover_file_id' => null, 'caption_file_id' => null,
                 'source_removed_at' => $video->source_removed_at ?? $now, 'files_removed_at' => $now,
             ]);
             $this->audit->audit('video.files_removed', $video, ['files_removed_at' => null], ['files_removed_at' => $now->toIso8601ZuluString('microsecond')]);
