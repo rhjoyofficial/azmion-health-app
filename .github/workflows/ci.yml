@@ -72,12 +72,6 @@ jobs:
           python3 scripts/spec-permissions.py --check
           python3 scripts/ai-contract.py --check
 
-      - name: AI service, Python checks and tests in its own image
-        working-directory: .
-        run: |
-          docker build --target test -t dorodi-ai:test services/ai
-          docker run --rm --network none dorodi-ai:test
-
       - &php
         name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -183,6 +177,15 @@ jobs:
         env:
           SITE_READY_RULE: warn
         run: bash scripts/ci-site-journeys.sh
+
+  # The AI service (plan-WP-20 decision 1): its Python tests, the image that runs, its health, and every wall of its container.
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - name: AI service, tests, image, health and walls
+        run: pwsh -NoProfile -File scripts/check-ai-service.ps1 -Name ai-ci
 
   # The PHP tests, split over four machines by test class (Pest --shard); every test runs in exactly one of them.
   php:
