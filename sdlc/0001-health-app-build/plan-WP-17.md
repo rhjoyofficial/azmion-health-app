@@ -447,7 +447,7 @@ Every write takes the row version or an idempotency key. A route without a line 
 | PATCH `/app/medicine-reminders/{reminder}` | own side | on, times (all different, as many as the signed line has), key | `api` | row |
 | POST `/app/private-conflicts/{conflict}/read` | only who may see the hidden prescription (17) | none | `api` | who read it and when |
 | POST `/app/private-conflicts/{conflict}/show` | the person or a manager of the family who may see the hidden prescription (17) | none | 10 an hour | notice to this doctor, audit |
-| GET, POST `/app/consults/{consult}/report`, GET `/app/reports/{chat}` | own side, decision 39; a 404 when the consult is hidden from this reader | ids of vault items, a note, key | `api` | chat, shares, notice |
+| GET, POST `/app/consults/{consult}/report`, GET `/app/reports/{chat}` | own side, decision 39; a caregiver sends none and reads none | ids of vault items, a note, key | `api` | chat, shares, notice |
 | GET `/{locale}/rx/{code}/{version}` | everybody | 26 letters, a number | `qr_verify` 120 a minute per address | a counter, no person |
 | POST, same address | everybody (only with Question 2, answer a) | 6 digits | wrong ones: 5 an hour per code and address, 30 a day per code | a counter |
 
