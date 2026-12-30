@@ -62,6 +62,8 @@ final class MoveByDoctor
         ]);
         $this->audit->audit('booking.moved', $booking, $before, $booking->only(array_keys($before)), $cause);
         $this->tell($booking, $to, $cause);
+        // The place where others learn that the consult has another time or another doctor: the reminders, and with WP-20 what the AI wrote
+        // for the first doctor (its PrepareVisitJob).
         DB::afterCommit(static fn () => BookingMoved::dispatch($booking->id));
     }
 
