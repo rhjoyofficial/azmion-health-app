@@ -26,7 +26,7 @@ final class VideoDataSection implements UserDataSection
 
     public function tables(): array
     {
-        return ['health_video_reports'];
+        return ['health_video_reports', 'health_video_events'];
     }
 
     public function exportForUser(string $userId): array

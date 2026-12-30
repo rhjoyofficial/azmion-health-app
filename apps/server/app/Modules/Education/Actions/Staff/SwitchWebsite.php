@@ -40,7 +40,7 @@ final class SwitchWebsite
     public function handle(User $staff, string $videoId, bool $isPublic): void
     {
         DB::transaction(function () use ($staff, $videoId, $isPublic): void {
-            $video = $this->rows->lockWithoutVersion($staff, $videoId, 'view');
+            $video = $this->rows->lockWithoutVersion($staff, $videoId, 'readContent');
             if ($video->is_public === $isPublic) {
                 return;
             }

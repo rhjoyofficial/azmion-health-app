@@ -8,7 +8,7 @@ use App\Modules\Education\Http\Requests\VideoRequest;
 
 final class SwitchWebsiteRequest extends VideoRequest
 {
-    protected const ?string ABILITY = 'view';
+    protected const ?string ABILITY = 'readContent';
 
     /** @return array<string, mixed> */
     public function rules(): array

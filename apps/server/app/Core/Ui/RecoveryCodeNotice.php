@@ -110,6 +110,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/support/tasks',
         'admin/support/thread',
         'admin/videos/index',
+        'admin/videos/reports',
         'admin/videos/review',
         'admin/videos/show',
         'admin/videos/topics',
@@ -193,6 +194,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/vault/share-new',
         'patient/vault/shares',
         'patient/vault/timeline',
+        'patient/videos/index',
+        'patient/videos/show',
         // WP-15b: the complaints of a login.
         'shared/complaints/console-list',
         'shared/complaints/console-one',

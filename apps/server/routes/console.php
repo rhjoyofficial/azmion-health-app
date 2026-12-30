@@ -201,7 +201,7 @@ Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
 // Decision 22: the views of the last days as one number a day.
 // Decisions 25 to 27: what nobody needs any more, one kind after the other.
 foreach (CleanVideoFilesJob::KINDS as $number => $kind) {
-    Schedule::job(new CleanVideoFilesJob($kind))->dailyAt(sprintf('02:%02d', 10 + 5 * $number))->timezone('Asia/Dhaka')->name("clean-videos-{$kind}")->withoutOverlapping();
+    Schedule::job(new CleanVideoFilesJob($kind))->dailyAt(sprintf('02:%02d', 10 + 5 * $number))->timezone('Asia/Dhaka')->withoutOverlapping();
 }
 Schedule::job(new CountViewsJob)->dailyAt('00:40')->timezone('Asia/Dhaka')->withoutOverlapping();
 
