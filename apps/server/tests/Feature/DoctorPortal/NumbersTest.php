@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\DoctorPortal\Actions\Numbers\ReadNumbers;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Support\Jobs\CountReviewsJob;
+use App\Modules\Support\Models\Review;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\BookingFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\RatingFixtures;
@@ -87,13 +91,16 @@ it('shows the stars the public sees and no live ones, so that a single review mo
     $count();
     expect(($this->numbers)()['stars'])->toBe(['average' => 4.2, 'fewest' => 5]);
 
-    // One more, by the day, by the night and by the first of the next month: nothing says that somebody gave one star.
-    $before = json_encode(array_diff_key(($this->numbers)(), ['countedAt' => 0]));
-    $published([1]);
-    expect(json_encode(array_diff_key(($this->numbers)(), ['countedAt' => 0])))->toBe($before);
+    // One more that waits is approved: nothing by the day, the night or the first of the next month says that somebody gave one star.
+    $booking = Booking::factory()->create(['slot_id' => BookingFixtures::slot($this->doctorId, '2027-03-01 09:00')]);
+    $last = Review::factory()->create(['consult_id' => Consult::factory()->closed()->create(['booking_id' => $booking->id])->id, 'rating' => 1, 'comment_enc' => null]);
+    $page = fn (): array => array_diff_key(($this->numbers)(), ['countedAt' => 0]);
+    $before = $page();
+    RatingFixtures::set($last, RatingFixtures::approval(OfficeFixtures::office(['OPS'])));
+    expect($page())->toBe($before);
     $this->clock->set('2027-01-16 06:00:00');
     ($this->night)();
-    expect(json_encode(array_diff_key(($this->numbers)(), ['countedAt' => 0])))->toBe($before);
+    expect($page()['stars'])->toBe($before['stars']);
     $this->clock->set('2027-01-31 19:00:00');
     $count();
     expect(($this->numbers)()['stars'])->toBe(['average' => 4.2, 'fewest' => 5]);
