@@ -7,6 +7,7 @@ import { secondsBetween, useServerNow } from '@/kit/call/clock';
 import { DeviceCheck } from '@/kit/call/devices';
 import { Ended, Held } from '@/kit/call/ended';
 import { CallHead } from '@/kit/call/head';
+import { CallInvite } from '@/kit/call/invite';
 import { NetworkBar } from '@/kit/call/network-bar';
 import { useCallNews } from '@/kit/call/news';
 import { CallPapers } from '@/kit/call/papers';
@@ -113,6 +114,13 @@ export default function PatientCall(page: CallPage) {
                 <div className="grid min-w-0 items-start gap-6">
                     <CallChat url={page.urls.messages} news={chatNews} />
                     <CallPapers url={page.urls.papers} news={paperNews} />
+                    {/* The patient and a manager of the family alone, and nobody is asked into a call that is over. */}
+                    {page.urls.invitations === null || state.isOver ? null : (
+                        <CallInvite
+                            url={page.urls.invitations}
+                            news={state.people.length}
+                        />
+                    )}
                 </div>
             </div>
         </AuthWorkArea>
