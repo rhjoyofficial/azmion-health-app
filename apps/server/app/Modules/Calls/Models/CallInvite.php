@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $invited_user_id
  * @property string $invited_by
  * @property string $code_hash
+ * @property string|null $phone_hash
+ * @property string|null $phone_last3
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable|null $accepted_at
  * @property CarbonImmutable|null $revoked_at
