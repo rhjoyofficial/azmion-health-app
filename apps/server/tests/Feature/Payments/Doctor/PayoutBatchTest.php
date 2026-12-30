@@ -90,6 +90,35 @@ it('counts the 48 hours of a new account to the second', function (): void {
     expect(Earn::batch($this->maker, $this->requests[0])->total_taka)->toBe(2500);
 });
 
+it('is not approved when a doctor has another account by now, also after the waiting time of the new one', function (string $when): void {
+    $run = Earn::batch($this->maker, ...$this->requests);
+    Earn::account($this->one, '9999999999', daysAgo: 0);
+    $this->clock->advance($when);
+
+    $refused = Pay::problem(fn () => ($this->call)(ApproveBatch::class, $this->approver, $run->id));
+    expect($refused->problem)->toBe('batch_account_changed')->and($refused->facts['doctor'] ?? null)->not->toBeEmpty()->and($run->refresh()->status)->toBe('draft');
+})->with(['at once' => '1 minute', 'after the waiting time' => '10 days']);
+
+it('goes to the new account when the batch is cancelled and made anew', function (): void {
+    $run = Earn::batch($this->maker, $this->requests[0]);
+    Earn::account($this->one, '9999999999', daysAgo: 0);
+    $this->clock->advance('10 days');
+    ($this->call)(CancelBatch::class, $this->maker, $run->id);
+
+    $item = Earn::sent($this->maker, $this->approver, $this->requests[0]->refresh());
+    expect(PayoutAccount::read($item->account_enc)?->number)->toBe('9999999999');
+});
+
+it('is approved when the doctor typed the same account again', function (): void {
+    $run = Earn::batch($this->maker, ...$this->requests);
+    // The encrypted text is another one, the account is not.
+    Earn::account($this->one, daysAgo: 0);
+    $this->clock->advance('10 days');
+    ($this->call)(ApproveBatch::class, $this->approver, $run->id);
+
+    expect($run->refresh()->status)->toBe('approved');
+});
+
 it('keeps the account of the batch when the doctor changes it afterwards', function (): void {
     $item = Earn::sent($this->maker, $this->approver, $this->requests[0]);
     Earn::account($this->one, '9999999999');
