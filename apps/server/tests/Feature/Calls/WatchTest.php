@@ -186,7 +186,7 @@ it('tries a film twice, says that it failed, and lets the next person ask again'
 
 it('gives staff exactly what their role and the case allow', function (string $role, CaseKind $case, ?CopyKind $kind): void {
     $scene = watch16_over();
-    $staff = AccessFixtures::staff([$role], kind: $role === 'SUP' ? 'doctor' : 'staff');
+    $staff = AccessFixtures::staff([$role], $role === 'SUP' ? null : 'Sample Staff', $role === 'SUP' ? 'doctor' : 'staff');
     $recording = Recording::query()->sole();
     $id = match ($case) {
         CaseKind::QualitySample => QualityReview::factory()->create(['consult_id' => $scene->consultId, 'reviewer_id' => $staff->id])->id,
@@ -215,7 +215,7 @@ it('gives staff exactly what their role and the case allow', function (string $r
 
 it('lets the supervisor of the shift listen on the surface they work on', function (): void {
     $scene = watch16_over();
-    $lead = AccessFixtures::staff(['SUP'], kind: 'doctor');
+    $lead = AccessFixtures::staff(['SUP'], null, 'doctor');
     $case = Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct', 'assigned_to' => $lead->id])->id;
     $ask = fn () => $this->postJson('/console/recordings/'.Recording::query()->value('id').'/open', ['case' => 'complaint', 'case_id' => $case, 'reason' => 'the patient complained']);
     watch16_as($lead);

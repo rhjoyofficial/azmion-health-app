@@ -109,7 +109,7 @@ it('is decided and opened by nobody who stands on a side of it', function (Closu
 })->with([
     'the husband of the mother who asked' => [fn (Consult $consult, User $husband, Person $child): User => $husband],
     'the husband with his login of the office' => [fn (Consult $consult, User $husband, Person $child): User => request16_sameNumber(AccessFixtures::staff(['ML']), $husband)],
-    'who only cares for the child' => [fn (Consult $consult, User $husband, Person $child): User => BookingFixtures::caregiver($child, ['bookings'], invitedBy: $husband)],
+    'who only cares for the child' => [fn (Consult $consult, User $husband, Person $child): User => BookingFixtures::caregiver($child, ['bookings'], null, $husband)],
     'the doctor of the consult with a role in the office' => [fn (Consult $consult, User $husband, Person $child): User => request16_sameNumber(AccessFixtures::staff(['ADM']), User::query()->findOrFail(Doctor::query()->findOrFail($consult->doctor_id)->user_id))],
     'a guest of the call' => [function (Consult $consult, User $husband, Person $child): User {
         $guest = AccessFixtures::staff(['OPS']);

@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingScope;
-use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Admin\Actions\Quality\DrawSample;
@@ -27,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
+use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\RecordingPagesContract;
 
@@ -53,7 +52,7 @@ function quality16_day(Doctor $doctor, int $count, string $at = '2027-01-15 18:0
 
 function quality16_share(int $bp): void
 {
-    app(SettingsService::class)->set('quality.sample_bp', $bp, SettingScope::global(), 'For this test');
+    MessageFixtures::setting('quality.sample_bp', $bp);
 }
 
 it('draws at least one, once for a day, and gives them out in turn', function (): void {
@@ -108,7 +107,7 @@ function quality16_sameNumber(User $lead, User $atHome): void
 function quality16_joins(User $lead, QualityReview $review): void
 {
     $person = Person::query()->findOrFail(Consult::query()->findOrFail($review->consult_id)->person_id);
-    quality16_sameNumber($lead, $person->user_id === null ? BookingFixtures::caregiver($person, ['consults'], invitedBy: User::factory()->create()) : User::query()->findOrFail($person->user_id));
+    quality16_sameNumber($lead, $person->user_id === null ? BookingFixtures::caregiver($person, ['consults'], null, User::factory()->create()) : User::query()->findOrFail($person->user_id));
 }
 
 it('gives no consult to somebody of the side of its patient, nor to one who was in the room', function (string $why): void {

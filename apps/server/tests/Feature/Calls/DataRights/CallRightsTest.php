@@ -6,6 +6,7 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\Export\FhirShape;
+use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Models\CallInvite;
 use App\Modules\Calls\Models\CallMessage;
@@ -97,6 +98,49 @@ it('keeps the recording at a deletion for its own years, and says so', function 
     $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person)));
     $why = '1 kept (evidence of the consult, retention.recordings.years, plan-WP-16 decision 29)';
     expect($outcome['recordings'])->toBe([$why])->and($outcome['recording_access_logs'])->toBe([$why])->and($recording->refresh()->deleted_at)->toBeNull();
+});
+
+it('gives nobody the words of somebody else about a recording, and each their own', function (): void {
+    rights16_over($this->scene);
+    $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready']);
+    [$helper, $helperPerson] = PeopleFixtures::patient('Karim Uddin');
+    RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $helper->id, 'reason_enc' => 'My father does not take his pills']);
+
+    [$lines, , $all] = rights16_copy($this->scene->patient, $this->scene->person);
+    expect(implode("\n", $lines))->toContain('Asked to see the recording again: ', 'somebody of your side')
+        ->and($all)->not->toContain('My father does not take his pills');
+
+    [$theirs, , $whole] = rights16_copy($helper, $helperPerson);
+    expect(implode("\n", $theirs))->toContain('a consult you may see', 'My father does not take his pills')
+        ->and($whole)->not->toContain($this->scene->consultId, (string) $this->scene->bookingRow()->number);
+});
+
+it('takes the free words about a recording at a deletion, and keeps the rows and the words of others', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    rights16_over($this->scene);
+    $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready']);
+    [$helper] = PeopleFixtures::patient('Karim Uddin');
+    $ofOthers = RecordingRequest::factory()->create(['reason_enc' => 'My own consult']);
+    $about = RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $helper->id, 'reason_enc' => 'Rahima forgets her pills',
+        'status' => 'rejected', 'decision_reason' => 'Rahima heard it already']);
+    $own = RecordingRequest::factory()->create(['requested_by' => $this->scene->patient->id, 'reason_enc' => 'I was in the call of my mother']);
+    $review = QualityReview::factory()->done()->create(['consult_id' => $this->scene->consultId, 'comments_enc' => 'Rahima was not asked about allergies']);
+
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person));
+    $outcome = ErasureFixtures::outcome($request);
+
+    expect($outcome['recording_requests'])->toBe(['2 anonymised (reason_enc,decision_reason)', '1 kept (evidence of the consult, retention.recordings.years, plan-WP-16 decision 29)'])
+        ->and($outcome['quality_reviews'][0])->toBe('1 anonymised (comments_enc)')
+        ->and($about->refresh()->only(['reason_enc', 'decision_reason', 'status']))->toBe(['reason_enc' => '(erased)', 'decision_reason' => '(erased)', 'status' => 'rejected'])
+        ->and($own->refresh()->reason_enc)->toBe('(erased)')->and($own->decision_reason)->toBeNull()
+        ->and($ofOthers->refresh()->reason_enc)->toBe('My own consult')
+        ->and($review->refresh()->comments_enc)->toBeNull()->and($review->status)->toBe('done')->and($review->total_score)->not->toBeNull()
+        ->and(DB::table('deletion_logs')->where('data_type', 'recording_requests')->pluck('record_id')->sort()->values()->all())->toBe(collect([$about->id, $own->id])->sort()->values()->all())
+        ->and(json_encode(DB::table('audit_logs')->get(), JSON_THROW_ON_ERROR))->not->toContain('Rahima heard');
+
+    // The helper's copy afterwards: that they asked, and no word.
+    [$theirs] = rights16_copy($helper, Person::query()->where('user_id', $helper->id)->sole());
+    expect(implode("\n", $theirs))->toContain('a consult you may see')->not->toContain('(erased)');
 });
 
 it('says how the consult ended, and not the words that the doctor wrote for the office about it', function (array $end, string $told, array $inside): void {

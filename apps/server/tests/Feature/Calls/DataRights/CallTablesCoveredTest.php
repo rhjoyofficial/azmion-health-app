@@ -24,7 +24,7 @@ it('handles every row of the calls and of their recordings', function (): void {
     $rows = array_filter(app(PersonDataMap::class)->rows(), fn (array $row): bool => $row['owner_wp'] === 'WP-16');
     $section = app(CallSection::class);
 
-    expect(array_keys($rows))->toContain('consults.person_id', 'recording_access_logs.user_id', 'call_messages.sender_user_id', 'call_participants.user_id', 'call_invites.invited_user_id', 'call_invites.phone_hash', 'call_invites.phone_last3')
+    expect(array_keys($rows))->toContain('consults.person_id', 'recording_access_logs.user_id', 'recording_requests.reason_enc', 'recording_requests.decision_reason', 'quality_reviews.comments_enc', 'call_messages.sender_user_id', 'call_participants.user_id', 'call_invites.invited_user_id', 'call_invites.phone_hash', 'call_invites.phone_last3')
         ->and(array_keys(array_filter($rows, fn (array $row): bool => ! $row['implemented'])))->toBe([])
         ->and(array_values(array_diff(array_map(fn (string $column): string => explode('.', $column)[0], array_keys($rows)), $section->tables())))->toBe([])
         ->and(array_values(array_filter(array_unique(array_column($rows, 'export')), fn (string $export): bool => $export !== CallSection::KEY && ! str_starts_with($export, 'none: '))))->toBe([]);

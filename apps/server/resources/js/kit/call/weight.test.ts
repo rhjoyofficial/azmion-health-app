@@ -68,6 +68,12 @@ const CALL_PAGES = [
     'pages/console/calls/call.tsx',
     'pages/patient/calls/call.tsx',
 ];
+/** The player of a recording lies beside the call and is light: it may be anywhere, the call itself may not. */
+const PLAYER = [
+    'kit/call/recording-page.tsx',
+    'kit/call/timeline.ts',
+    'kit/call/two-films.tsx',
+];
 const pages = sources.filter((path) => path.startsWith('pages/'));
 const others = pages.filter((path) => !CALL_PAGES.includes(path));
 
@@ -86,8 +92,9 @@ describe('the weight of a call', () => {
         expect(others.length).toBeGreaterThan(80);
         expect(
             others.filter((page) =>
-                reachedBy(page, [TOGETHER, LATER]).some((file) =>
-                    file.startsWith('kit/call/'),
+                reachedBy(page, [TOGETHER, LATER]).some(
+                    (file) =>
+                        file.startsWith('kit/call/') && !PLAYER.includes(file),
                 ),
             ),
         ).toEqual([]);

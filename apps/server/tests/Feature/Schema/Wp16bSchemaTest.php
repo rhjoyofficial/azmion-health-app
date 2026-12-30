@@ -232,6 +232,11 @@ describe('quality_reviews', function (): void {
 
         schemaRefuses(fn () => $done->update(['total_score' => 1]), 'stays as it was judged');
         schemaRefuses(fn () => $open->update(['criteria' => ['something else']]), 'never change');
+        // At a deletion of the patient the free words go, and only they.
+        schemaRefuses(fn () => $done->fresh()?->update(['comments_enc' => 'other words']), 'stays as it was judged');
+        schemaRefuses(fn () => $done->fresh()?->update(['comments_enc' => null, 'total_score' => 1]), 'stays as it was judged');
+        $worded = QualityReview::factory()->done()->create(['comments_enc' => 'Rahima was not asked']);
+        schemaAccepts(fn () => $worded->update(['comments_enc' => null]));
     });
 
     it('is never the own consult of the reviewer', function (): void {

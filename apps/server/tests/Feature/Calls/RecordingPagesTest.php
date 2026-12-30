@@ -159,7 +159,7 @@ it('lets in exactly the roles of the office that the matrix names', function ():
     $doors = array_filter(RECPAGE16_DOORS, is_array(...));
     foreach (['SUP', 'OPS', 'FIN', 'CE', 'ML', 'ADM'] as $role) {
         $isDoctor = $role === 'SUP';
-        $staff = AccessFixtures::staff([$role], kind: $isDoctor ? 'doctor' : 'staff');
+        $staff = AccessFixtures::staff([$role], $isDoctor ? null : 'Sample Staff', $isDoctor ? 'doctor' : 'staff');
         foreach ($doors as $door => $roles) {
             $status = recpage16_try($staff, $isDoctor ? Surface::Console : Surface::Admin, $door, '/'.strtr(explode(' ', $door)[1], $ids))->getStatusCode();
             expect([$role, $door, $status === 403])->toBe([$role, $door, ! in_array($role, $roles, true)]);
