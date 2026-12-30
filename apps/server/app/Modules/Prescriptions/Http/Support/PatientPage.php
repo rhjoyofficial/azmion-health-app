@@ -52,6 +52,12 @@ final readonly class PatientPage
         return "/app/prescriptions/{$prescriptionId}{$more}";
     }
 
+    /** Where a visit with this doctor is booked for this person. */
+    public static function bookUrl(string $personId, ?string $doctorId): string
+    {
+        return "/app/people/{$personId}/book".($doctorId === null ? '' : "?doctor={$doctorId}");
+    }
+
     /** The bar "acting for" names the person of the page. Null: the own records, or a reader who acts for nobody. */
     public static function barName(PersonBasis $basis, Person $person): ?string
     {
@@ -96,6 +102,9 @@ final readonly class PatientPage
             ], $shown->versions),
             'officePhone' => $this->settings->string('brand.support_phone'),
             'reportUrl' => $this->reportUrl($shown, $viewer),
+            // The next visit is with the doctor who wrote this (decision 38).
+            'bookUrl' => $shown->words->followUpOn !== null && $version->status === 'signed' && PatientPapers::isOwnSide($basis)
+                ? self::bookUrl($person->id, $shown->prescription->doctor_id) : null,
             ...$this->ownSide($shown, $viewer),
         ];
     }

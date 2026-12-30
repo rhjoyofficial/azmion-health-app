@@ -192,6 +192,13 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                         <p className="text-body-strong text-text-primary">
                             {format.date(words.followUpOn)}
                         </p>
+                        {props.bookUrl === null ? null : (
+                            <Button asChild className={wrapButton}>
+                                <Link href={props.bookUrl}>
+                                    {t('rx_report.book')}
+                                </Link>
+                            </Button>
+                        )}
                     </Section>
                 )}
 

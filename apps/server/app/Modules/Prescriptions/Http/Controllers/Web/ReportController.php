@@ -49,7 +49,7 @@ final readonly class ReportController
             'sentUrl' => $chat === null ? null : self::url($chat->id),
             'sendUrl' => self::newUrl($state->id),
             'uploadUrl' => "/app/people/{$person->id}/vault",
-            'bookUrl' => '/app/book',
+            'bookUrl' => PatientPage::bookUrl($person->id, $state->doctorId),
         ]);
     }
 
@@ -70,7 +70,7 @@ final readonly class ReportController
             'person' => ['name' => $person->display_name],
             'report' => $page->of($report, fn (array $files): array => $this->papers->forSide($viewer, $person->id, $files)),
             'moreUrl' => $report->answeredAt === null && $this->access->isOpen($this->consults->get($report->consultId)) ? self::newUrl($report->consultId) : null,
-            'bookUrl' => '/app/book',
+            'bookUrl' => PatientPage::bookUrl($person->id, $report->doctorId),
             'listUrl' => PatientPage::listUrl($person->id),
         ]);
     }
