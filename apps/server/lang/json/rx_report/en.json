@@ -16,6 +16,8 @@
     "rx_report.note": "A note for the doctor",
     "rx_report.note_hint": "You can leave this empty.",
     "rx_report.shared": "The doctor can open these papers until {date}.",
+    "rx_report.shared_hours": "The doctor can open these papers for {n} hours after you send them. If the doctor answers earlier, they close earlier.",
+    "rx_report.shared_late": "The doctor can open these papers until {date}. If the doctor answers earlier, they close earlier.",
     "rx_report.send": "Send to the doctor",
     "rx_report.unknown": "We do not know if the report arrived. Please send it again; it goes out only once.",
     "rx_report.failed": "The report was not sent. Please try again.",

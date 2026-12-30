@@ -6,6 +6,7 @@ namespace App\Modules\Prescriptions\Http\Controllers\Web;
 
 use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\DoctorPortal\Support\ReportChats;
@@ -27,7 +28,7 @@ final readonly class ReportController
 {
     public function __construct(private ReportAccess $access, private ReportChats $chats, private PatientPage $pages, private ReportPapers $papers, private ConsultStates $consults) {}
 
-    public function create(Request $request, string $consult, SettingsService $settings): Response|RedirectResponse
+    public function create(Request $request, string $consult, SettingsService $settings, Clock $clock): Response|RedirectResponse
     {
         $viewer = SignedInUser::of($request);
         [$state, $basis] = $this->access->consult($viewer, $consult);
@@ -38,14 +39,19 @@ final readonly class ReportController
         $person = Person::query()->findOrFail($state->personId);
         $this->pages->logRead($basis, $person->id, $person);
 
+        $hours = $settings->int('followup.report_answer_hours');
+        $papersUntil = ReportAccess::papersUntil($state, $chat === null ? $clock->now()->addHours($hours) : $chat->dueAt);
+
         return AuthPages::render('patient/prescriptions/report-new', [
             'barName' => PatientPage::barName($basis, $person),
             'person' => ['name' => $person->display_name],
             'until' => $this->access->isOpen($state) ? $state->followupUntil?->toIso8601ZuluString() : null,
+            // Null: the hours begin with the sending, so nobody knows the minute yet.
+            'sharedUntil' => $chat === null && $state->followupUntil?->equalTo($papersUntil) !== true ? null : $papersUntil->toIso8601ZuluString(),
             'papers' => $this->papers->toChoose($viewer, $person->id, ListQuery::from($request)->defaultLimit(20)),
             'maxPapers' => $settings->int('vault.share_max_items'),
             'noteMax' => ReportRequest::NOTE_MAX,
-            'answerHours' => $settings->int('followup.report_answer_hours'),
+            'answerHours' => $hours,
             'sentUrl' => $chat === null ? null : self::url($chat->id),
             'sendUrl' => self::newUrl($state->id),
             'uploadUrl' => "/app/people/{$person->id}/vault",
