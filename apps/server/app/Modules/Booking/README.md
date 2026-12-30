@@ -1,6 +1,6 @@
 # Booking module (M04)
 
-From "is there a danger sign" to a paid consult that can be moved and cancelled (WP-12a; tables of WP-03, extended by migrations 012000 to 012020). The line of "a doctor now" is 12b (tables extended by migrations 2026_12_28_012030 and 012040); referrals come with 12c.
+From "is there a danger sign" to a paid consult that can be moved and cancelled (WP-12a; tables of WP-03, extended by migrations 012000 to 012020). The line of "a doctor now" is 12b (tables extended by migrations 2026_12_28_012030 and 012040); referrals are 12c (migration 2026_12_30_012050).
 
 ## Order of the locks
 
@@ -11,7 +11,7 @@ Whoever writes takes the rows in this order and leaves out what it does not need
 3. the slot, two slots by their ids: `SlotDesk::lock()`, or `SlotDesk::hold()` for a new one
 4. the seat of the duty doctor: `DutySeats::lock()`, or `takeFree()` for whoever is free
 5. the booking: `lockForUpdate()`, then `transitionTo()`
-6. the place in the line (`queue_entries`)
+6. the place in the line (`queue_entries`), or the referral
 7. the consult: `MoveConsult`
 8. new rows
 9. money (WP-13)
@@ -33,6 +33,11 @@ The rows of 1 to 3 are WRITTEN without a change, not only locked: at REPEATABLE 
 | `DeclineOffer`                          | 6                                       |
 | `OfferByHand`                           | 4, 6                                    |
 | `TakePatientBack`, `FinishPatient`      | as `PatientLine`                        |
+| `AnswerReferral`                        | 1, 6, the text                          |
+| `BookReferral`                          | 1, 6, then as `BookConsult`             |
+| `ExpireReferrals`, `ProposeReferral`    | 1, 6                                    |
+
+Everybody who writes a referral holds the person first, so its place after them can wait for nobody.
 
 The seat stands before the booking, and only the place in the line says which seat it is. So `PatientLine` reads the place without a lock, takes the rows in order, reads again, and begins anew when the doctor changed in between.
 
@@ -69,6 +74,15 @@ The seat stands before the booking, and only the place in the line says which se
 - `Support/OwnOffer`: whose offer is it. Another doctor's is a 404.
 - Before the yes a doctor learns no name, no age and no sign of the patient. The live events carry ids only and say "ask again".
 - `queue:close` ends the wait of everybody and owes the whole fee. End the shift first.
+
+## Referrals
+
+- `Support/ReferralStates`: where a referral stands. Its status alone says too little: the last day counts at once, and a booking that ended without a consult counts as none.
+- `Support/ReferralAccess`: only the person and a manager of the family. A caregiver gets the 404 of an unknown id.
+- `Support/ReferralTargets`: to whom it leads, and never back to the doctor who asked.
+- `Actions/Referrals/ProposeReferral`: the only way a referral begins. It asks `Calls\Contracts\ServesConsult`; the form of WP-19 calls it.
+- `Actions/Referrals/BookReferral`: `BookConsult` with the right to the kind `referral`. No route takes a kind.
+- The reason is a health word: encrypted, never in the audit, a notice, a title or an address.
 
 ## Rules for a page or an answer
 

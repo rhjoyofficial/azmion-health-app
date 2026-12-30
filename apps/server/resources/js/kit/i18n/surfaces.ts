@@ -37,6 +37,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'nav',
         'notices',
+        'referrals',
         'vault_pages',
     ],
     // The pages about money. In the list above, their words would make every page of a patient heavier.

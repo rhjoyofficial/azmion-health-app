@@ -141,5 +141,9 @@
     "booking_office.own.voice": "রোগী যা বলেছেন",
     "booking_office.own.voice_length": "{length}, রেকর্ড করা হয়েছে {at}",
     "booking_office.own.voice_empty": "কোনো রেকর্ড নেই।",
-    "booking_office.own.voice_play": "রোগীর রেকর্ড"
+    "booking_office.own.voice_play": "রোগীর রেকর্ড",
+    "booking_office.own.referral.referral": "আরেকজন ডাক্তার পাঠিয়েছেন",
+    "booking_office.own.referral.second_opinion": "দ্বিতীয় মতামতের জন্য এসেছেন",
+    "booking_office.own.referral_from": "{doctor}, {date}",
+    "booking_office.own.referral_nameless": "আমাদের একজন আগের ডাক্তার"
 }

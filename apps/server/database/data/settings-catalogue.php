@@ -117,7 +117,7 @@ declare(strict_types=1);
  * Named departures of plan-WP-12 (decision 47; at the end of this file): NEW rate_limits.danger_check [60, 1] (decision 11),
  * and four rows with spec_row null, class none: booking.max_unpaid, booking.max_lapsed_per_day,
  * booking.danger_check_minutes, intake.voice_note.max_mb. With 12b three more: queue.instant.typical_minutes (none),
- * refunds.queue_leave_bp and refunds.queue_leave_after_doctor_bp (money). booking.reschedule_min_hours has a new description (CR-36).
+ * refunds.queue_leave_bp and refunds.queue_leave_after_doctor_bp (money). With 12c referral.valid_days (none). booking.reschedule_min_hours has a new description (CR-36).
  */
 
 return [
@@ -2742,5 +2742,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on the messages of the call server, per IP: [count, minutes].',
+    ],
+    // plan-WP-12 decision 43 (12c).
+    [
+        'key' => 'referral.valid_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 1, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days a patient has to answer and book a referral of a doctor before it ends.',
     ],
 ];

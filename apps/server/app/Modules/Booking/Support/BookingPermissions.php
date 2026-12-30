@@ -35,5 +35,10 @@ final class BookingPermissions
     /** The supervisor of the shift: the whole line and its three buttons, each with a reason. */
     public const string QUEUE_ASSIGN = 'doctor_portal.queue.assign';
 
+    /** The doctor of a consult asks the patient to see another doctor (12c); the patient's side answers. */
+    public const string REFERRAL_CREATE = 'booking.referrals.create';
+
+    public const string REFERRAL_CONSENT = 'booking.referrals.consent';
+
     public const string NO_SHOW_OVERRIDE = 'booking.no_shows.override';
 }

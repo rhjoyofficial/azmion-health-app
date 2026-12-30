@@ -10,6 +10,7 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use App\Modules\Calls\Support\ConsultFacts;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,7 +29,7 @@ final class BookingSection implements PersonDataSection
 
     private const string RECORD = 'part of the health record, '.HealthRecordYears::RULE.', plan-WP-12 decision 48';
 
-    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years) {}
+    public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years, private readonly ConsultFacts $consults) {}
 
     public function key(): string
     {
@@ -37,7 +38,7 @@ final class BookingSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records'];
+        return ['bookings', 'booking_status_history', 'booking_moves', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records', 'referrals'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -64,6 +65,7 @@ final class BookingSection implements PersonDataSection
             ->kept('queue_entries', $ofBookings('queue_entries'), self::RECORD)
             ->anonymised('no_show_records', $missed, ['override_reason'])
             ->kept('no_show_records', $ofBookings('no_show_records'), self::RECORD)
+            ->kept('referrals', DB::table('referrals')->whereIn('from_consult_id', $this->consults->idsOf($personId))->count(), self::RECORD)
             ->kept('intake_forms', $ofBookings('intake_forms'), $until)
             ->kept('voice_notes', $ofBookings('voice_notes'), $until);
     }

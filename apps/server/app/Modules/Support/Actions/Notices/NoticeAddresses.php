@@ -22,6 +22,8 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // plan-WP-12 decision 43: a doctor asks the patient to see another doctor.
+        'referral' => ['app' => '/app/people/{person}/referrals/{id}'],
         // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
         'consult' => [
             'app' => '/app/people/{person}/consults/{id}/call',

@@ -641,6 +641,8 @@ export type BookingTimesPage = {
     holdMinutes: number;
     /** Why: why this person has no time with this doctor at all (the doctor is the patient or acts for them), in words; then no time is sent. Only the doctor reads the reason, everybody else a neutral sentence. Who: side. Basis: D50. */
     ownDoctor: string | null;
+    /** Why: "Dr. Haque asked you to see this doctor": the referral this booking will belong to; null without one the person agreed to. Who: the person and a manager of the family. Basis: D43. */
+    referral: ReferralNote | null;
     /** Why: books; null while booking is not open, the area is not covered, the check is due or `ownDoctor` speaks. Who: side. Basis: D13. */
     bookUrl: string | null;
     /** Why: the clear check of THIS login that counts now (DangerGate::clearCheck()), sent with the booking; null without one, whatever the reason. Who: side. Basis: D8. */
@@ -723,6 +725,8 @@ export type BookingListViewPage = {
     bookings: BookingListPage<BookingRow>;
     /** Why: "book a consult"; null for a reader. Who: side. Basis: D2. */
     bookUrl: string | null;
+    /** Why: the way to the referrals and how many wait; null when there is none. Who: the person and a manager of the family. Basis: D43. */
+    referrals: ReferralCount | null;
 };
 
 /** What only the side may know and do. ABSENT for a reader. */
@@ -829,6 +833,8 @@ export type ConsoleBookingPage = {
     answers: IntakeAnswer[];
     /** Why: what the patient said; null without a recording. Who: doctor. Basis: D24. */
     voice: VoiceNote | null;
+    /** Why: who sent this patient and why; null without a referral that the patient agreed to and booked. HEALTH DATA. Who: doctor of the booking. Basis: D43. */
+    referral: ReferralReason | null;
     /** Why: "nothing written yet" is said only while the patient can still write. Who: doctor. Basis: D27. */
     patientCanWrite: boolean;
     /** Why: back to the day. Who: doctor. Basis: route table. */
@@ -1207,6 +1213,102 @@ export type ApiVoiceNote = {
     recorded_at: string;
 };
 
+// ---------------------------------------------------------------- 12c: a doctor sends the patient to another doctor
+
+export type ReferralKind = 'referral' | 'second_opinion';
+
+/** Where it stands now. `booked` also while the booking waits for its payment. */
+export type ReferralState =
+    | 'waiting'
+    | 'agreed'
+    | 'booked'
+    | 'declined'
+    | 'expired';
+
+export type ReferralNote = {
+    /** Why: another doctor or a second opinion. Who: the person and a manager of the family. Basis: D43. */
+    kind: ReferralKind;
+    /** Why: who asked for it; null when that account was erased. Who: the person and a manager of the family. Basis: D43. */
+    from: string | null;
+};
+
+export type ReferralCount = {
+    /** Why: "a doctor waits for your answer". Who: the person and a manager of the family. Basis: D43. */
+    waiting: number;
+    /** Why: the list. Who: the person and a manager of the family. Basis: D43. */
+    url: string;
+};
+
+/** HEALTH DATA. For the doctor of the booking that came of it. */
+export type ReferralReason = {
+    /** Why: another doctor or a second opinion. Who: doctor of the booking. Basis: D43. */
+    kind: ReferralKind;
+    /** Why: who asked; null when that account was erased. Who: doctor of the booking. Basis: D43. */
+    from: string | null;
+    /** Why: why the patient comes. Who: doctor of the booking. Basis: D43, FL-42. */
+    reason: string;
+    /** Why: how old the question is. Who: doctor of the booking. Basis: D43. */
+    askedAt: string;
+};
+
+export type ReferralFacts = {
+    /** Why: another doctor or a second opinion. Who: the person and a manager of the family. Basis: D43. */
+    kind: ReferralKind;
+    /** Why: who asks; null when that account was erased. Who: the person and a manager of the family. Basis: D43. */
+    from: string | null;
+    /** Why: whom to see; null for any doctor of a speciality, or when that account was erased. Who: the person and a manager of the family. Basis: D43. */
+    toDoctor: string | null;
+    /** Why: the field, when no doctor is named. Who: the person and a manager of the family. Basis: D43. */
+    toSpeciality: string | null;
+    /** Why: when it was asked. Who: the person and a manager of the family. Basis: D43. */
+    askedAt: string;
+    /** Why: until when it can be answered and booked. Who: the person and a manager of the family. Basis: D43. */
+    until: string;
+    /** Why: where it stands. Who: the person and a manager of the family. Basis: D43. */
+    state: ReferralState;
+};
+
+export type ReferralRow = {
+    /** Why: one line of the list, without the reason. Who: the person and a manager of the family. Basis: D43. */
+    referral: ReferralFacts;
+    /** Why: opens it. Who: the person and a manager of the family. Basis: D43. */
+    url: string;
+};
+
+/** patient/referrals/index: GET P/referrals. */
+export type ReferralListPage = {
+    /** Why: the bar "acting for"; null for the own person. Who: the person and a manager of the family. Basis: D43. */
+    barName: string | null;
+    /** Why: the referrals, newest first. Who: the person and a manager of the family. Basis: D43. */
+    referrals: BookingListPage<ReferralRow>;
+    /** Why: back to the consults. Who: the person and a manager of the family. Basis: D43. */
+    bookingsUrl: string;
+};
+
+/** patient/referrals/show: GET P/referrals/{referral}. HEALTH DATA (the reason). */
+export type ReferralPage = {
+    /** Why: the bar "acting for"; null for the own person. Who: the person and a manager of the family. Basis: D43. */
+    barName: string | null;
+    /** Why: who, whom, until when. Who: the person and a manager of the family. Basis: D43. */
+    referral: ReferralFacts;
+    /** Why: what the doctor wrote, before anybody says yes. Who: the person and a manager of the family. Basis: D43. */
+    reason: string;
+    /** Why: the text the yes is to; null once it is answered. Who: the person and a manager of the family. Basis: D43. */
+    text: ConsentText | null;
+    /** Why: POST with { consent: true, version, shown_locale }; null when it cannot be answered. Refusals: errors.version (`consent_text_changed`), errors.form (`referral_closed`). Who: the person and a manager of the family. Basis: D43. */
+    acceptUrl: string | null;
+    /** Why: POST without a body, also after a yes while nothing is booked; else null. Who: the person and a manager of the family. Basis: D43. */
+    declineUrl: string | null;
+    /** Why: after the yes: the doctor, or the doctors; null while it cannot be booked. Who: the person and a manager of the family. Basis: D43. */
+    bookUrl: string | null;
+    /** Why: says that this doctor or field cannot be booked now. Who: the person and a manager of the family. Basis: D43. */
+    toGone: boolean;
+    /** Why: the consult that was booked for it. Who: the person and a manager of the family. Basis: D43. */
+    bookingUrl: string | null;
+    /** Why: back to the list. Who: the person and a manager of the family. Basis: D43. */
+    listUrl: string;
+};
+
 // ---------------------------------------------------------------- Component names
 
 export type BookingPageComponents = {
@@ -1217,6 +1319,8 @@ export type BookingPageComponents = {
     'patient/booking/steps': BookingStepsPage;
     'patient/booking/list': BookingListViewPage;
     'patient/booking/show': BookingShowPage;
+    'patient/referrals/index': ReferralListPage;
+    'patient/referrals/show': ReferralPage;
     'console/bookings/index': ConsoleBookingsPage;
     'console/bookings/show': ConsoleBookingPage;
     'admin/bookings/index': OfficeBookingsPage;

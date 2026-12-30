@@ -375,6 +375,10 @@ final class NotificationTemplateSeeder extends Seeder
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
      */
+    public const array REFERRALS = [
+        'referral.waits' => ['ডাক্তার আরেকজন ডাক্তার দেখাতে বলেছেন', 'পরামর্শের পর ডাক্তার আপনাকে আরেকজন ডাক্তার দেখাতে বলেছেন। কারণটি পড়ুন, তারপর রাজি কি না জানান।', 'A doctor asks you to see another doctor', 'After the consult your doctor asks you to see another doctor. Read why, then say if you agree.'],
+    ];
+
     public const array REMINDERS = [
         'booking.reminder_day' => ['আগামীকাল আপনার পরামর্শ', '{{doctor}}-এর সাথে {{date}} তারিখে {{time}}-এ। শুরুর আগের {{hours}} ঘণ্টার মধ্যে বাতিল করলে টাকা ফেরত নেই।', 'Your consult is tomorrow', 'With {{doctor}} on {{date}} at {{time}}. If you cancel in the last {{hours}} hours before it, no money comes back.'],
         'booking.reminder_hour' => ['এক ঘণ্টা পর আপনার পরামর্শ', '{{doctor}}-এর সাথে {{time}}-এ। একটু আগে অ্যাপ খুলে রাখুন।', 'Your consult is in an hour', 'With {{doctor}} at {{time}}. Open the app a little earlier.'],
@@ -574,7 +578,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::CALLS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

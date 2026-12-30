@@ -16,6 +16,7 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
 use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
@@ -127,6 +128,8 @@ Schedule::job(new TickInstantQueueJob)->everyFiveSeconds();
 Schedule::job(new TellPatientsDoctorIsOutJob)->everyFiveMinutes()->withoutOverlapping();
 // Decision 41: who did not come. While nobody can say who was in a call, nobody is judged.
 Schedule::job(new NoShowCheckJob)->everyMinute()->withoutOverlapping();
+// Decision 43: a referral nobody answered or booked in its days.
+Schedule::job(new ExpireReferralsJob)->hourlyAt(35)->withoutOverlapping();
 // Decision 48: the forms and recordings of people whose years of the health record are over.
 Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 

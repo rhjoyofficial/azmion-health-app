@@ -44,9 +44,9 @@ use Illuminate\Support\ServiceProvider;
 /** The Booking module: its route files (one per group of WP-12), its Policy and the door a later package takes over. */
 final class BookingServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-book.php', 'web-bookings.php', 'web-queue.php', 'console.php', 'console-duty.php', 'admin.php'];
+    private const array WEB = ['web-book.php', 'web-bookings.php', 'web-referrals.php', 'web-queue.php', 'console.php', 'console-duty.php', 'admin.php'];
 
-    private const array API = ['api.php', 'api-queue.php', 'api-duty.php'];
+    private const array API = ['api.php', 'api-referrals.php', 'api-queue.php', 'api-duty.php'];
 
     public function register(): void
     {

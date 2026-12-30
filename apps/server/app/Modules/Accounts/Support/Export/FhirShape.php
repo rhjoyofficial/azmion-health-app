@@ -26,9 +26,13 @@ final class FhirShape
 
     private const array ANSWER_STATUSES = ['in-progress', 'completed', 'amended', 'entered-in-error', 'stopped'];
 
+    private const array REQUEST_STATUSES = ['draft', 'active', 'on-hold', 'revoked', 'completed', 'entered-in-error', 'unknown'];
+
+    private const array REQUEST_INTENTS = ['proposal', 'plan', 'directive', 'order', 'original-order', 'reflex-order', 'filler-order', 'instance-order', 'option'];
+
     /** The field of each type that must point at the Patient of the file. */
     private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient',
-        'DocumentReference' => 'subject', 'Observation' => 'subject'];
+        'DocumentReference' => 'subject', 'Observation' => 'subject', 'ServiceRequest' => 'subject'];
 
     /**
      * @param  array<array-key, mixed>  $bundle
@@ -178,6 +182,14 @@ final class FhirShape
                     if (! is_array($item) || ! is_string($item['linkId'] ?? null) || $item['linkId'] === '') {
                         $wrong[] = 'item.linkId';
                     }
+                }
+                break;
+            case 'ServiceRequest':
+                if (! in_array($resource['status'] ?? null, self::REQUEST_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (! in_array($resource['intent'] ?? null, self::REQUEST_INTENTS, true)) {
+                    $wrong[] = 'intent';
                 }
                 break;
             default:

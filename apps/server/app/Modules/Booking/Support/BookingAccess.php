@@ -258,8 +258,14 @@ final class BookingAccess
         return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)
             ->whereIn('status', [BookingStatus::InCall->value, BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::Completed->value])
             ->orderByDesc('created_at')->orderByDesc('id')->get()
-            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking)
-                && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null));
+            ->contains(fn (Booking $booking): bool => $this->doctorServes($doctorId, $booking));
+    }
+
+    /** Is this consult the work of this doctor now: they may read it, and after a pass the patient has agreed to them? */
+    public function doctorServes(string $doctorId, Booking $booking): bool
+    {
+        return $this->doctorMayRead($doctorId, $booking)
+            && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null);
     }
 
     /** A start that is still to come passes too. */

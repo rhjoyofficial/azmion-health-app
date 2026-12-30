@@ -12,6 +12,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Calls\Contracts\ServesConsult;
 use App\Modules\Calls\Support\CallTablePresence;
 use App\Modules\Calls\Support\DoctorOfConsult;
 use App\Modules\Calls\Support\DropStillOpen;
@@ -37,6 +38,8 @@ final class CallsServiceProvider extends ServiceProvider
         $this->app->bind(CallPresence::class, CallTablePresence::class);
         $this->app->bind(CallDoor::class, WayToCall::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
+        // The same class, so that "reads the person" and "serves the consult" are one rule.
+        $this->app->bind(ServesConsult::class, DoctorOfConsult::class);
         // plan-WP-15 decision 13: asked again when the SMS of a ring leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('ring', fn (): StillTrue => $app->make(RingStillRings::class));

@@ -2002,6 +2002,94 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /referrals:
+        post:
+            operationId: proposeReferral
+            summary: 'The doctor of a consult asks the patient to see another doctor.'
+            description: 'Only the doctor who serves the consult now, else 404. Exactly one of to_doctor_id and to_speciality_id. Nothing goes to the other doctor before the patient says yes and books. Problems: idempotency_key_required (400); referral_too_early, referral_own_side, own_doctor, referral_open_already (409); referral_to_self, referral_doctor_unknown, referral_speciality_unknown (422).'
+            tags: [Doctor app]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [consult_id, kind, reason]
+                            properties:
+                                consult_id: { type: string, format: uuid }
+                                kind:
+                                    { type: string, enum: [referral, second_opinion] }
+                                to_doctor_id:
+                                    { type: [string, 'null'], format: uuid }
+                                to_speciality_id:
+                                    { type: [string, 'null'], format: uuid }
+                                reason:
+                                    { type: string, minLength: 10, maxLength: 2000 }
+            responses:
+                '201':
+                    description: The patient is asked.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data: { $ref: '#/components/schemas/ReferralAnswer' }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /referrals/{referral}/consent:
+        post:
+            operationId: answerReferral
+            summary: 'The patient says yes or no to a referral.'
+            description: 'The person or a manager of the family, else 404. A yes sends back the text of referral_share that was shown; a no may also follow a yes as long as nothing is booked. Problems: idempotency_key_required (400); referral_closed, referral_booked, consent_text_changed (409).'
+            tags: [Bookings]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ReferralId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [consent]
+                            properties:
+                                consent: { type: boolean }
+                                version: { type: integer, minimum: 1 }
+                                shown_locale:
+                                    { $ref: '#/components/schemas/ShownLocale' }
+            responses:
+                '200':
+                    description: Where the referral stands now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data: { $ref: '#/components/schemas/ReferralAnswer' }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /duty/offers/{entry}/accept:
         post:
             operationId: acceptMyOffer
@@ -4821,6 +4909,11 @@ components:
             in: path
             required: true
             schema: { type: string, format: uuid }
+        ReferralId:
+            name: referral
+            in: path
+            required: true
+            schema: { type: string, format: uuid }
         BookingId:
             name: booking
             in: path
@@ -6463,6 +6556,26 @@ components:
                 supervisorName:
                     type: [string, 'null']
                     description: Null when there is none, or when it is the reader.
+        ReferralAnswer:
+            description: 'A referral after a write. It names no doctor and no reason.'
+            type: object
+            additionalProperties: false
+            required: [id, status, expires_at]
+            properties:
+                id: { type: string, format: uuid }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                proposed,
+                                patient_consented,
+                                booked,
+                                declined,
+                                expired,
+                            ],
+                    }
+                expires_at: { type: string, format: date-time }
         ShownLocale:
             description: 'The language of the texts the app showed, sent back beside their versions.'
             type: string
