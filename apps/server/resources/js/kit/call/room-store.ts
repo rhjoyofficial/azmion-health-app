@@ -65,6 +65,8 @@ export type CallView = {
     line: LineView | null;
     /** A write of the doctor or an answer to the bell is on its way. */
     isBusy: boolean;
+    /** The server knows this consult no more for this login: another doctor has the patient, or the right was taken back. */
+    isShut: boolean;
 };
 
 const ASK_EVERY_MS = 10_000;
@@ -129,6 +131,7 @@ export class CallRoomStore {
             mine: { ...NOTHING_OPEN, pictureOn: page.consult.mode === 'video' },
             line: null,
             isBusy: false,
+            isShut: false,
         };
     }
 
@@ -168,9 +171,10 @@ export class CallRoomStore {
 
     ask = async (): Promise<void> => {
         if (
-            this.view.state.isOver &&
-            this.view.phase === 'outside' &&
-            this.view.state.doctor?.question == null
+            this.view.isShut ||
+            (this.view.state.isOver &&
+                this.view.phase === 'outside' &&
+                this.view.state.doctor?.question == null)
         ) {
             return;
         }
@@ -180,6 +184,12 @@ export class CallRoomStore {
             method: 'GET',
             headers: isIn ? {} : { 'X-Dorodi-Poll': '1' },
         });
+
+        if (answer.status === 404 && this.isOpen) {
+            this.shut();
+
+            return;
+        }
 
         // Dropped only when a later question was answered first. One that is still on its way takes nothing from this answer: on a slow
         // line there is always one.
@@ -209,6 +219,14 @@ export class CallRoomStore {
                 ASK_AT_THE_GATE_MS,
             );
         }
+    }
+
+    /** Nothing of the patient stays on the page, and no light of a camera. */
+    private shut(): void {
+        this.wantsIn = false;
+        this.goOutside(null);
+        this.closeDevices();
+        this.set({ isShut: true });
     }
 
     /** The room follows what the server says. */

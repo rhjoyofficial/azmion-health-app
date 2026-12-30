@@ -12,7 +12,7 @@ import {
     RingLine,
     StartButton,
 } from '@/kit/call/doctor-bar';
-import { Ended, Held } from '@/kit/call/ended';
+import { Ended, Held, Shut } from '@/kit/call/ended';
 import { CallHead } from '@/kit/call/head';
 import { useCallNews } from '@/kit/call/news';
 import { CallPapers } from '@/kit/call/papers';
@@ -39,6 +39,14 @@ export default function DoctorCall(page: CallPage) {
     const isStarted = state.room !== null && state.room.startedAt !== null;
     const { onNews, chatNews, paperNews } = useCallNews(room);
     const title = t('call.title');
+
+    if (view.isShut) {
+        return (
+            <AuthWorkArea surface="console" title={title} activeKey="schedule">
+                <Shut back={page.urls.back} />
+            </AuthWorkArea>
+        );
+    }
 
     return (
         <AuthWorkArea surface="console" title={title} activeKey="schedule">

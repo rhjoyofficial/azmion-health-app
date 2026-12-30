@@ -103,6 +103,8 @@
     "call.held.doctor.doctor": "Your connection broke. Join the call again.",
     "call.held.doctor.patient": "The patient is gone.",
     "call.held.doctor.both": "The call is paused.",
+    "call.shut.title": "This call is no longer open to you",
+    "call.shut.text": "Another doctor may be looking after the patient now, or your access was taken back. What was written and sent here is closed for you.",
     "call.end.over.title": "The call is over",
     "call.end.over.text": "You find what belongs to this call on the page of the consult.",
     "call.end.cancelled.title": "This consult was cancelled",
