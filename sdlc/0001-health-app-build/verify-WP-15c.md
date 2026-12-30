@@ -15,6 +15,7 @@
 | Support, Sample, Booking, Web, and the unit tests of pages, kit and website | GitHub, run 52827795318 | 3,400 passed, 1 skipped; 444 unit test files passed | b87d0aa90 |
 | Races of the reviews, with the count against publishing | this PC | 18 passed | caaa3f95a |
 | Browser: every page of support and reviews, 390 px in Bangla and 1,440 px in English, light and night | this PC | 162 passed | 0e71223fc |
+| Browser: the same file with the page of the doctors' notes in it, on the branch `wp/lighter-pages` | this PC | 168 passed | content of 153b5514e, before join-9 was merged in again |
 | Unit test of the reviews desk after its word was repaired | this PC | 15 passed | 7882857f1 |
 | All tests of the reviews | this PC | 100 passed | content of 24ddf2b4f |
 | Races of the reviews | this PC | 10 passed | content of 24ddf2b4f |
@@ -73,5 +74,4 @@ Race N7, on two connections, at READ COMMITTED and at REPEATABLE READ, in `Revie
 ## Not run
 
 - The whole set of tests; GitHub runs it with the pull request.
-- No picture was taken of the page with the doctors' notes (`admin/reviews/notes`).
 - No real SMS, no real mail.
