@@ -22,6 +22,7 @@
     "booking_new_doctor.clock.over": "উত্তর দেওয়ার সময় শেষ",
     "booking_new_doctor.clock.spoken": "{minutes} মিনিটের কম বাকি",
     "booking_new_doctor.over.body": "আপনার বুকিং আগের মতোই আছে। সেখানে অন্য সময় বেছে নিন, অথবা বাতিল করে পুরো টাকা ফেরত নিন।",
+    "booking_new_doctor.answer": "আপনার উত্তর",
     "booking_new_doctor.how": "{taka} কীভাবে দিতে চান?",
     "booking_new_doctor.how.pay_now": "এখনই কার্ড বা বিকাশে দিন",
     "booking_new_doctor.how.pay_now_hint": "টাকা পৌঁছালেই নতুন ডাক্তার আপনার।",

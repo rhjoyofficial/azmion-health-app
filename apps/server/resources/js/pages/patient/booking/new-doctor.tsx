@@ -343,9 +343,11 @@ function Answer({
                         title={
                             total === 0
                                 ? t('booking_new_doctor.wallet_all')
-                                : t('booking_new_doctor.how', {
-                                      taka: money(total),
-                                  })
+                                : offer.dueAllowed
+                                  ? t('booking_new_doctor.answer')
+                                  : t('booking_new_doctor.how', {
+                                        taka: money(total),
+                                    })
                         }
                     >
                         {total === 0 ? null : offer.dueAllowed ? (

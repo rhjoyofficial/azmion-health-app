@@ -17,6 +17,7 @@
     "booking_doctor_out.waits.title": "{time} পর্যন্ত রোগীর উত্তরের অপেক্ষা",
     "booking_doctor_out.waits.body": "রোগীকে {doctor}-এর কথা জানানো হয়েছে, ফি {taka} বেশি। উত্তর না এলে রোগী অন্য সময় বেছে নেবেন অথবা পুরো টাকা ফেরত পাবেন।",
     "booking_doctor_out.waits.again": "নিচে অন্য কিছু বেছে নিলে এই প্রস্তাব শেষ হয়ে যাবে।",
+    "booking_doctor_out.decide": "সিদ্ধান্ত",
     "booking_doctor_out.what": "কী করা হবে?",
     "booking_doctor_out.what.pass": "একই সময়ে অন্য ডাক্তার",
     "booking_doctor_out.what.pass_hint": "রোগীর সময় একই থাকে।",

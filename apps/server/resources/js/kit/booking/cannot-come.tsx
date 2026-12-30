@@ -209,7 +209,7 @@ function Choose({ pass, times, actUrl, onceKey, version }: CannotComePage) {
                 });
 
     return (
-        <AdminCard title={t('booking_doctor_out.what')}>
+        <AdminCard title={t('booking_doctor_out.decide')}>
             <RadioGroup<DoctorOutAction>
                 label={t('booking_doctor_out.what')}
                 value={action}

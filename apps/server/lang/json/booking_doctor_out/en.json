@@ -17,6 +17,7 @@
     "booking_doctor_out.waits.title": "Waits for the patient until {time}",
     "booking_doctor_out.waits.body": "The patient was asked about {doctor}, who costs {taka} more. If there is no answer, the patient chooses another time or gets all the money back.",
     "booking_doctor_out.waits.again": "If you choose something else below, this offer ends.",
+    "booking_doctor_out.decide": "Your decision",
     "booking_doctor_out.what": "What should happen?",
     "booking_doctor_out.what.pass": "Another doctor at the same time",
     "booking_doctor_out.what.pass_hint": "The patient keeps the time.",

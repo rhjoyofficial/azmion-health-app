@@ -22,6 +22,7 @@
     "booking_new_doctor.clock.over": "The time to answer is over",
     "booking_new_doctor.clock.spoken": "Less than {minutes} min left",
     "booking_new_doctor.over.body": "You keep your booking. Choose another time there, or cancel and get all your money back.",
+    "booking_new_doctor.answer": "Your answer",
     "booking_new_doctor.how": "How do you want to pay the {taka}?",
     "booking_new_doctor.how.pay_now": "Pay now by card or bKash",
     "booking_new_doctor.how.pay_now_hint": "The new doctor is yours when the payment has arrived.",
