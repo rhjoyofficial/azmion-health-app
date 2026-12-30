@@ -562,18 +562,19 @@ describe('words that stay with the staff', () => {
         );
     });
 
-    it.each(['site', 'patient', 'patient_money', 'patient_call', 'patient_now'] as const)(
-        '%s: no word of the staff',
-        (area) => {
-            expect(
-                loadedBy(area).filter((name) =>
-                    /^(admin_|settings_catalogue$|permissions$|dev$)/.test(
-                        name,
-                    ),
-                ),
-            ).toEqual([]);
-        },
-    );
+    it.each([
+        'site',
+        'patient',
+        'patient_money',
+        'patient_call',
+        'patient_now',
+    ] as const)('%s: no word of the staff', (area) => {
+        expect(
+            loadedBy(area).filter((name) =>
+                /^(admin_|settings_catalogue$|permissions$|dev$)/.test(name),
+            ),
+        ).toEqual([]);
+    });
 
     // The server sends the names of settings and permissions as text, also to the admin panel.
     it.each(AREAS)('%s: no catalogue', (area) => {
