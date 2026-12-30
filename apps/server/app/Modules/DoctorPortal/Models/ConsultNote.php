@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * One version of a consult's SOAP note (spec/02 consult_notes, FR-DPT-03, FR-AID-04). A note is created unsigned and
  * signed by an update; a signed version never changes and is never deleted (an amendment is the next version, with
  * its reason). The four parts are encrypted. consult_id and the signer point at other modules, ai_draft_id at the AI
- * module: uuid attributes.
+ * module: uuid attributes. A note of a consult the office closed has `closed_unsigned_at` and never a signature.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  */
 #[UseFactory(ConsultNoteFactory::class)]
@@ -27,7 +27,7 @@ final class ConsultNote extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['subjective_enc', 'objective_enc', 'assessment_enc', 'plan_enc'];
+    protected $hidden = ['subjective_enc', 'objective_enc', 'assessment_enc', 'plan_enc', 'amend_reason'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -38,7 +38,10 @@ final class ConsultNote extends Model
             'objective_enc' => 'encrypted',
             'assessment_enc' => 'encrypted',
             'plan_enc' => 'encrypted',
+            // Why a signed note was corrected: it may name an illness, so it is encrypted like the note.
+            'amend_reason' => 'encrypted',
             'signed_at' => 'immutable_datetime',
+            'closed_unsigned_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
