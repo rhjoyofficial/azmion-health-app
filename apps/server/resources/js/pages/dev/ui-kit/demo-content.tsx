@@ -2,8 +2,8 @@
 // (plain links, no Wayfinder helper for /dev, R11) and a filled body.
 import { Link } from '@inertiajs/react';
 import { useI18n } from '@/kit/i18n/i18n';
-import { pageStates } from '@/kit/layouts/slots';
-import type { PageState } from '@/kit/layouts/slots';
+import { pageStates } from '@/kit/layouts/page-state';
+import type { PageState } from '@/kit/layouts/page-state';
 import { cn } from '@/lib/utils';
 
 export type DemoProps = {

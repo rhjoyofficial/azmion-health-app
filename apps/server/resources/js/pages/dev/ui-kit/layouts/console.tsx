@@ -1,7 +1,7 @@
 // Layout demo: ConsoleLayout (DC-04) in the chosen state (plan-WP-06 decision 29).
 import { Head, router } from '@inertiajs/react';
 import { useI18n } from '@/kit/i18n/i18n';
-import { PageStateBlock } from '@/kit/layouts/slots';
+import { PageStateBlock } from '@/kit/layouts/page-state';
 import { ConsoleLayout } from '@/kit/layouts/work-area-layouts';
 import { StatusChip } from '@/kit/navigation/top-bars';
 import { DemoCards, DemoStateLinks, demoState } from '../demo-content';
