@@ -199,12 +199,14 @@ describe('tokens', () => {
         const user = userEvent.setup();
         server();
         renderKit(<Pay {...page} />);
-        const tokens = screen.getByRole('switch', { name: said('tokens') });
-        expect(tokens).not.toBeChecked();
-        await user.click(tokens);
+        const tokenSwitch = screen.getByRole('switch', {
+            name: said('tokens'),
+        });
+        expect(tokenSwitch).not.toBeChecked();
+        await user.click(tokenSwitch);
 
         await waitFor(() => expect(pay('450৳')).toBeEnabled());
-        expect(tokens).toBeChecked();
+        expect(tokenSwitch).toBeChecked();
         await user.click(pay('450৳'));
         expect(lastVisit()[1]).toMatchObject({
             data: { total: 450, coupon: null, use_tokens: true },
