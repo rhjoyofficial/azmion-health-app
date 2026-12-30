@@ -1,5 +1,6 @@
 // The line broke and the time is held, or the call is over: one sentence each, for everybody who was in it (plan-WP-16 "Every end").
 import { CheckCircle2, Clock, Lock, PhoneOff } from 'lucide-react';
+import { Button } from '@/kit/actions/button';
 import { formatClock } from '@/kit/booking/clock';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -51,7 +52,14 @@ export function Held({
     );
 }
 
-export function Ended({ state }: { state: CallState }) {
+/** `prescription`: the way on for the doctor. Nobody else has one. */
+export function Ended({
+    state,
+    prescription = null,
+}: {
+    state: CallState;
+    prescription?: string | null;
+}) {
     const { t } = useI18n();
     const isCancelled = state.status === 'cancelled';
     const kind = isCancelled ? 'cancelled' : 'over';
@@ -70,6 +78,12 @@ export function Ended({ state }: { state: CallState }) {
             <p className="max-w-prose text-body text-text-secondary">
                 {t(`call.end.${kind}.text`)}
             </p>
+            {prescription === null || isCancelled ? null : (
+                <Button asChild>
+                    {/* A load of its own, never a visit: see CallHead. */}
+                    <a href={prescription}>{t('call.end.over.write')}</a>
+                </Button>
+            )}
         </section>
     );
 }
