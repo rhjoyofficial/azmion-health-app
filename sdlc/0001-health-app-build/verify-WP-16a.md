@@ -17,6 +17,8 @@
 | the real call server: tokens of somebody taken out, also one that was never used; what our class asks of it | 4 passed; 9 passed | `633ccca7e`; `21f6110bd` | `removed6`; `removed4` (`removed5` had 2 failures because the call server gave no answer while the journey was starting on this PC) |
 | types and lint of the pages | 0 errors | `734ef956a` | `js7` |
 | Larastan, Pint, types, lint, build | clean | `734ef956a` | GitHub, run 52675195367 |
+| another doctor takes over; the line in a call; the tables of the call | 82 passed (before the change 4 of the 5 new ones red) | `d9a4e9bb3` | `taken2`, `taken-red` |
+| Larastan on this PC | 0 findings | `d9a4e9bb3` | `stan5` |
 | the journey with two browsers from the line | all steps, on its first run | `734ef956a`, the page part of `4a0f8429f` half inside | `build10`, `journey-line1` |
 
 The merge had broken two things without a word, both repaired: the doctor's page of the call did not load the words its menu needs, and the test of the live line did not know the pages of a call.
