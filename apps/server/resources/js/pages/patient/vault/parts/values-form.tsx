@@ -99,25 +99,29 @@ export function ValuesForm({ form }: { form: Form }) {
         }
 
         setSent(filled.map(({ id }) => id));
-        send({
-            method: 'post',
-            url: form.saveUrl,
-            data: {
-                source: form.source,
-                vault_item_id: form.paper?.id ?? null,
-                values: filled.map(({ id }) => {
-                    const { number, low, high } = typed[id] ?? NOTHING;
+        send(
+            {
+                method: 'post',
+                url: form.saveUrl,
+                data: {
+                    source: form.source,
+                    vault_item_id: form.paper?.id ?? null,
+                    values: filled.map(({ id }) => {
+                        const { number, low, high } = typed[id] ?? NOTHING;
 
-                    return {
-                        type_id: id,
-                        number: asTyped(number),
-                        observed_at: `${day}T${time}`,
-                        ref_low: asTyped(low) || null,
-                        ref_high: asTyped(high) || null,
-                    };
-                }),
+                        return {
+                            type_id: id,
+                            number: asTyped(number),
+                            observed_at: `${day}T${time}`,
+                            ref_low: asTyped(low) || null,
+                            ref_high: asTyped(high) || null,
+                        };
+                    }),
+                },
             },
-        });
+            // The page stays: the same numbers must not go out a second time.
+            { onSuccess: () => setTyped({}) },
+        );
     };
 
     return (
