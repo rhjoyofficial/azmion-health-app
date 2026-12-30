@@ -147,12 +147,13 @@ it('shows under every address that was ever printed, and under no other name', f
     $this->get("https://other.dorodi.example{$path}")->assertNotFound()->assertDontSeeText('GENUINE');
 });
 
+// The page itself refuses. In life a name that is on no list of ours does not come this far: TrustHosts, which is off in tests, ends it.
 it('never repeats the name it was asked under when that name was never printed, on reading and on typing', function (string $host): void {
     config(['app.trusted_hosts' => ['other.dorodi.example']]);
     $address = "https://{$host}".($this->address)();
 
     foreach ([$this->get($address), $this->post($address, ['number' => $this->number])] as $answer) {
-        expect($answer->getStatusCode())->toBe($host === 'other.dorodi.example' ? 404 : 400)
+        expect($answer->getStatusCode())->toBe(404)
             ->and($answer->getContent())->not->toContain($host)->not->toContain('GENUINE')
             ->and(implode("\n", array_merge(...array_values($answer->headers->all()))))->not->toContain($host);
     }
