@@ -41,7 +41,7 @@ final class RecordingController
             'isWhole' => $recording->status === 'ready',
             'gapSeconds' => (int) ceil($recording->gap_ms / 1000),
             'hasPicture' => $recording->mode === 'audio_video' && ($recording->video_retention_until?->greaterThan($clock->now()) ?? true),
-            'watchUntil' => $isDoctor ? null : ($pass?->until ?? $recording->patient_replay_until)?->toIso8601String(),
+            'watchUntil' => $isDoctor ? null : ($pass === null ? $recording->patient_replay_until : $pass->until)?->toIso8601String(),
             'copy' => $pass === null ? 'none' : PressPlay::stateOf($recording, $pass->kind),
             'request' => $isDoctor ? null : $this->requests->latestOf($user, $recording->id),
             'stepUp' => $prompts->stepUpOf($user),
@@ -85,11 +85,11 @@ final class RecordingController
         $pass = match (true) {
             $recording === null => null,
             $isDoctor => $this->may->asDoctor($user, $recording),
-            $consult?->person_id !== strtolower((string) $request->route('person')) => null,
+            $consult->person_id !== strtolower((string) $request->route('person')) => null,
             default => $this->may->asPatientSide($user, $recording),
         };
 
-        $isOver = $mayBeOver && ! $isDoctor && $recording !== null && $consult?->person_id === strtolower((string) $request->route('person')) && $this->may->isPatientSide($user, $recording);
+        $isOver = $mayBeOver && ! $isDoctor && $recording !== null && $consult->person_id === strtolower((string) $request->route('person')) && $this->may->isPatientSide($user, $recording);
 
         return $consult === null || $recording === null || ($pass === null && ! $isOver) ? throw new NotFoundHttpException : [$user, $consult, $recording, $pass];
     }

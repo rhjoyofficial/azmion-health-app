@@ -9,10 +9,10 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
+use App\Modules\Calls\Contracts\ComplaintBasis;
 use App\Modules\Calls\Contracts\DeliveredRequest;
 use App\Modules\Calls\Contracts\RecordingBasis;
 use App\Modules\Calls\Enums\CaseKind;
-use App\Modules\Support\Support\OpenComplaints;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class CasesOfRecordings implements RecordingBasis
 {
-    public function __construct(private readonly SettingsService $settings, private readonly OpenComplaints $complaints, private readonly Clock $clock) {}
+    public function __construct(private readonly SettingsService $settings, private readonly ComplaintBasis $complaints, private readonly Clock $clock) {}
 
     public function reviewIsOpen(string $consultId): bool
     {

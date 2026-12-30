@@ -45,6 +45,7 @@ final class ComposeFilm
     /** @return 'busy'|'more'|'done' busy: come again later; more: another person is left */
     public function handle(string $copyId): string
     {
+        /** @var 'busy'|'more'|'done' $answer */
         $answer = 'done';
         $isMine = $this->room->alone(function () use ($copyId, &$answer): void {
             $copy = RecordingReplay::query()->with('recording')->find($copyId);
@@ -59,7 +60,7 @@ final class ComposeFilm
             $copy->forceFill(['status' => 'composing', 'updated_at' => $this->clock->now()])->save();
             $left = $this->peopleLeft($copy);
             if ($left->isNotEmpty()) {
-                $why = $this->film($copy, (string) $left->keys()->first(), $left->first() ?? new Collection);
+                $why = $this->film($copy, (string) $left->keys()->first(), $left->firstOrFail());
                 if ($why !== null) {
                     $answer = $this->failed($copy, $why);
 
@@ -83,7 +84,7 @@ final class ComposeFilm
         return RecordingTrack::query()->where('recording_id', $copy->recording_id)->where('status', PieceStatus::Complete->value)
             ->when($copy->kind === CopyKind::Sound->value, fn ($query) => $query->where('kind', 'audio'))
             ->whereNotIn('call_participant_id', RecordingReplayFile::query()->where('replay_id', $copy->id)->select('call_participant_id'))
-            ->orderBy('offset_ms')->orderBy('piece_no')->get()->groupBy('call_participant_id');
+            ->orderBy('offset_ms')->orderBy('piece_no')->get()->toBase()->groupBy(static fn (RecordingTrack $one): string => $one->call_participant_id);
     }
 
     /**

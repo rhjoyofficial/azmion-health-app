@@ -42,6 +42,13 @@ final class SealPiece
     public function handle(string $pieceId): bool
     {
         $piece = RecordingTrack::query()->find($pieceId);
+        if ($piece?->status === PieceStatus::Complete->value) {
+            // The same file was brought once more after the first one was sealed: a clear one never stays.
+            $this->tellOthers($pieceId);
+            $this->drop->clear($pieceId);
+
+            return true;
+        }
         if ($piece === null || ! in_array($piece->status, [PieceStatus::Sealing->value, PieceStatus::Failed->value], true)) {
             return true;
         }

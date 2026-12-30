@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Support;
 
+use App\Modules\Calls\Contracts\ComplaintBasis;
 use App\Modules\Support\Actions\Complaints\ListComplaints;
 use App\Modules\Support\Models\Complaint;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What an open complaint about a visit holds back (plan-WP-15 decision 28). The share of the doctor is asked by Payments
- * (SharesHeldByComplaints). TO CONNECT: the recording, by WP-16 (RecordingBasis), which binds its own contract to the question here.
+ * (SharesHeldByComplaints), the recording by Admin through the contract of Calls (plan-WP-16 decisions 29 and 33).
  */
-final class OpenComplaints
+final class OpenComplaints implements ComplaintBasis
 {
     /** Never for a question about money or about the app. */
     private const array NEEDS_RECORDING = ['doctor_conduct', 'prescription', 'privacy', 'no_show', 'other'];

@@ -83,7 +83,7 @@ return new class extends Migration
             -- Q: what is not sealed and cleared away yet; nothing in clear is forgotten.
             CREATE INDEX recording_tracks_unclean_index ON recording_tracks (created_at) WHERE clear_deleted_at IS NULL;
 
-            CREATE FUNCTION recording_tracks_guard() RETURNS trigger
+            CREATE OR REPLACE FUNCTION recording_tracks_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'INSERT' THEN

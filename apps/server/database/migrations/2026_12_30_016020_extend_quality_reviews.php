@@ -31,7 +31,7 @@ return new class extends Migration
                 -- Counted, so a NULL never slips through: points, answers and a time, or none of them.
                 ADD CONSTRAINT quality_reviews_done_check CHECK (num_nonnulls(scores, total_score, done_at) = CASE status WHEN 'done' THEN 3 ELSE 0 END);
 
-            CREATE FUNCTION quality_reviews_guard() RETURNS trigger
+            CREATE OR REPLACE FUNCTION quality_reviews_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'UPDATE' THEN

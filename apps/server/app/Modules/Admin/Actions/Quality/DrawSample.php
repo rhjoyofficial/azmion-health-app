@@ -11,6 +11,7 @@ use App\Modules\Admin\Support\MedicalLeads;
 use App\Modules\Calls\Support\OpenPiece;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Random\Randomizer;
 
 /**
  * Draws the consults of one day that a medical lead judges (FR-ADM-06, plan-WP-16 decision 38): a share of those that ended with a
@@ -77,13 +78,10 @@ final class DrawSample
                 $byDoctor[(string) $row->doctor_id][] = (string) $row->id;
             }
         }
-        $doctors = array_keys($byDoctor);
-        shuffle($doctors);
+        $chance = new Randomizer;
         $mixed = [];
-        foreach ($doctors as $doctor) {
-            $consults = $byDoctor[$doctor];
-            shuffle($consults);
-            $mixed[$doctor] = $consults;
+        foreach ($chance->shuffleArray(array_keys($byDoctor)) as $doctor) {
+            $mixed[$doctor] = array_values($chance->shuffleArray($byDoctor[$doctor]));
         }
 
         return $mixed;

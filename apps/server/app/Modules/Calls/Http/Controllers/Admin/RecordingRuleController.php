@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use stdClass;
 
 /** How calls are recorded, by speciality, by kind of consult or both (CR-10, plan-WP-16 decision 37). Medical lead and admin. */
 final class RecordingRuleController
@@ -33,7 +34,8 @@ final class RecordingRuleController
         $byId = $names->keyBy('id');
         $people = array_values(array_unique(array_map(static fn (RecordingModeRule $rule): string => $rule->set_by, $page->data)));
         $staff = array_combine($people, $labels->labels(array_map(static fn (string $id): array => ['user_id' => $id, 'role' => null], $people)));
-        $name = static fn (?object $row): ?array => $row === null ? null : ['bn' => $row->name_bn, 'en' => $row->name_en];
+        /** @var callable(?stdClass): (array{bn: string, en: string}|null) $name */
+        $name = static fn (?stdClass $row): ?array => $row === null ? null : ['bn' => $row->name_bn, 'en' => $row->name_en];
 
         return Inertia::render('admin/recording-rules', [
             'rules' => $page->through(static fn (RecordingModeRule $rule): array => [
@@ -48,7 +50,7 @@ final class RecordingRuleController
                 'endUrl' => $rule->is_active ? PublicUrl::to(self::LIST.'/'.$rule->id) : null,
             ])->toArray(),
             'default' => $settings->enum('recordings.default_mode'),
-            'specialities' => $names->where('is_active', true)->map(static fn (object $row): array => ['id' => $row->id, 'name' => $name($row)])->values()->all(),
+            'specialities' => $names->where('is_active', true)->map(static fn (stdClass $row): array => ['id' => $row->id, 'name' => $name($row)])->values()->all(),
             'kinds' => self::KINDS,
             'actions' => ['set' => PublicUrl::to(self::LIST)],
         ]);

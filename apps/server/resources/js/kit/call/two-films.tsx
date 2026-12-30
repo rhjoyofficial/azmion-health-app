@@ -52,29 +52,32 @@ export function RecordedCall({
     });
 
     const ask = useCallback(async () => {
-        setIsBusy(true);
-        const answer = await requestJson<PlayAnswer>(play, { body });
-        setIsBusy(false);
+        const press = async (): Promise<void> => {
+            setIsBusy(true);
+            const answer = await requestJson<PlayAnswer>(play, { body });
+            setIsBusy(false);
 
-        if (answer.ok) {
-            setIsAsked(true);
-            setAsking({ ...answer.data, problem: null });
+            if (answer.ok) {
+                setIsAsked(true);
+                setAsking({ ...answer.data, problem: null });
 
-            return;
-        }
-        if (answer.code === 'step_up_required') {
-            confirmFirst(() => void ask());
+                return;
+            }
+            if (answer.code === 'step_up_required') {
+                confirmFirst(() => void press());
 
-            return;
-        }
-        setIsAsked(false);
-        setAsking((old) => ({
-            ...old,
-            problem:
-                Object.values(answer.errors)[0] ??
-                answer.message ??
-                t('recording.not_loaded'),
-        }));
+                return;
+            }
+            setIsAsked(false);
+            setAsking((old) => ({
+                ...old,
+                problem:
+                    Object.values(answer.errors)[0] ??
+                    answer.message ??
+                    t('recording.not_loaded'),
+            }));
+        };
+        await press();
     }, [play, body, confirmFirst, t]);
 
     // The copy is being made: the same press again until it is there.
@@ -271,6 +274,7 @@ function Films({
                         }
                     >
                         <div className="relative overflow-hidden rounded-lg bg-black">
+                            {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a call between two people has no written words beside it */}
                             <video
                                 ref={(element) => {
                                     players.current[i] = element;
