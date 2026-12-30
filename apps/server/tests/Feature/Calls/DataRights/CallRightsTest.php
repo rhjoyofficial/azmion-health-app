@@ -47,6 +47,7 @@ afterEach(fn () => RightsFixtures::cleanFiles());
 function rights16_copy(User $user, Person $person): array
 {
     app()->forgetScopedInstances();
+    DB::table('persons')->where('id', $person->id)->update(['preferred_language' => 'en']);
     [, $job] = RightsFixtures::export($user, $person);
     expect($job->status)->toBe('ready');
     $zip = RightsFixtures::zip((string) $job->file_id);
