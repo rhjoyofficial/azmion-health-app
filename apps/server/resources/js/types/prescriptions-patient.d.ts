@@ -52,6 +52,30 @@ export type RxPatientListPage = {
     prescriptions: Paginated<RxPatientRow>;
 };
 
+/** The bell of one medicine; the own side alone gets any. */
+export type RxBell = {
+    /** The place of the medicine in `words.lines`. */
+    index: number;
+    isOn: boolean;
+    /** True: an unread note about a private medicine holds it. Only somebody who may read that note ever gets true. */
+    waits: boolean;
+    /** "08:00", as many as the medicine has. */
+    times: string[];
+    minutesBefore: number;
+    url: string;
+};
+
+/** "This may not go together with a medicine you keep private": only for a reader who may see both medicines. */
+export type RxPrivateNote = {
+    medicine: string;
+    otherMedicine: string;
+    isSerious: boolean;
+    isRead: boolean;
+    isShown: boolean;
+    readUrl: string | null;
+    showUrl: string | null;
+};
+
 export type RxPatientPaper = {
     barName: string | null;
     listUrl: string;
@@ -65,6 +89,16 @@ export type RxPatientPaper = {
     today: RxTodayLine[];
     firstDay: string | null;
     pdf: { isReady: boolean; url: string | null };
-    versions: { version: number; date: string; isShown: boolean; url: string }[];
+    versions: {
+        version: number;
+        date: string;
+        isShown: boolean;
+        url: string;
+    }[];
     officePhone: string;
+    /** Null: this reader does not say when the medicine began. */
+    startUrl: string | null;
+    firstDayFrom: string | null;
+    reminders: RxBell[];
+    notes: RxPrivateNote[];
 };

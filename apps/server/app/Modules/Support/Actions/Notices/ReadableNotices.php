@@ -89,7 +89,9 @@ final class ReadableNotices
                 'booking' => $booked[$notice->data['id'] ?? ''] ?? null,
                 'consult' => self::isAboutBooking($notice) ? $booked[$notice->data['id'] ?? ''] ?? null
                     : (in_array($notice->data['id'] ?? null, $written, true) ? true : null),
-                'prescription' => in_array($notice->data['id'] ?? null, ($notice->data['type'] ?? null) === 'report' ? $reports : $papers, true) ? true : null,
+                'prescription' => in_array($notice->data['id'] ?? null, match ($notice->data['type'] ?? null) {
+                    'report' => $reports, 'consult_prescription' => $written, default => $papers,
+                }, true) ? true : null,
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])
                     : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,
@@ -137,7 +139,7 @@ final class ReadableNotices
      */
     private static function consults(array $notices): array
     {
-        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'consult' && ($notice->data['type'] ?? null) === 'consult_prescription');
+        $about = array_filter($notices, fn (Notification $notice): bool => in_array(self::area($notice), ['consult', 'prescription'], true) && ($notice->data['type'] ?? null) === 'consult_prescription');
 
         return array_values(array_unique(array_filter(array_map(fn (Notification $notice): string => $notice->data['id'] ?? '', $about))));
     }

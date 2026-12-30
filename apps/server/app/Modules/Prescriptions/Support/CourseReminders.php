@@ -54,8 +54,10 @@ final readonly class CourseReminders
         foreach (self::items($version) as $index => $item) {
             [$begins, $last] = [$days[$index]->begins, $days[$index]->last];
             // A medicine "until the next visit" that would begin behind the visit: nothing is left to ring for.
-            $reminders->get($item->id)?->update($begins === null || $last === null || $last < $begins
-                ? ['is_active' => false] : ['starts_on' => $begins, 'ends_on' => $last]);
+            $reminder = $reminders->get($item->id);
+            // Whoever switched it off keeps it off; one that had nothing left to ring for rings again when the day moves back.
+            $reminder?->update($begins === null || $last === null || $last < $begins
+                ? ['is_active' => false] : ['starts_on' => $begins, 'ends_on' => $last, 'is_active' => $reminder->paused_by === null]);
         }
         $this->forgetPlanned($version->id);
     }

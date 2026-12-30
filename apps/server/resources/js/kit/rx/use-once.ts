@@ -19,6 +19,7 @@ export function useOnce() {
     const run = async <T>(
         url: string,
         body: Record<string, unknown>,
+        method: 'POST' | 'PATCH' = 'POST',
     ): Promise<OnceResult<T> | null> => {
         // A double tap.
         if (isRunning.current) {
@@ -34,6 +35,7 @@ export function useOnce() {
         isRunning.current = true;
         setBusy(true);
         const answer = await requestJson<T>(url, {
+            method,
             body,
             headers: { 'Idempotency-Key': press.current.key },
         });

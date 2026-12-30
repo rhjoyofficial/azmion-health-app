@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The medicines of other prescriptions of Dorodi that still run for a person (plan-WP-17 decision 17), in two halves that never meet:
  * what this doctor may read, and what the person hides from this doctor. Only HiddenConflicts, inside the signing, may ask for the second.
+ * A hidden medicine that the person has shown to this doctor counts to the first half, alone and without the number of its prescription.
  */
 final class RunningMedicines
 {
@@ -73,11 +74,13 @@ final class RunningMedicines
         if ($hidden && $kept === []) {
             return [];
         }
+        $shown = $kept === [] ? [] : self::shownTo($doctorUserId, $personId);
         $most = $this->settings->int('reminders.medicine_max_days');
         $prescriptions = Prescription::query()->where('person_id', $personId)->whereIn('status', ['signed', 'amended'])
             ->when($except !== null, fn (EloquentBuilder $q) => $q->where('id', '<>', $except))
-            ->when($hidden, fn (EloquentBuilder $q) => $q->whereIn('id', $kept), fn (EloquentBuilder $q) => $q->whereNotIn('id', $kept))
-            ->with(['currentVersion.items' => fn (Relation $items) => $items->orderBy('sort'), 'currentVersion.items.ingredients'])
+            ->when($hidden, fn (EloquentBuilder $q) => $q->whereIn('id', $kept), fn (EloquentBuilder $q) => $q->where(fn (EloquentBuilder $one) => $one->whereNotIn('id', $kept)
+                ->when($shown !== [], fn (EloquentBuilder $also) => $also->orWhereIn('current_version_id', DB::table('prescription_items')->select('version_id')->whereIn('id', $shown)))))
+            ->with(['currentVersion.start', 'currentVersion.items' => fn (Relation $items) => $items->orderBy('sort'), 'currentVersion.items.ingredients'])
             ->orderBy('id')->get();
         $lines = [];
         foreach ($prescriptions as $prescription) {
@@ -87,11 +90,16 @@ final class RunningMedicines
             }
             $signed = DhakaTime::date($version->signed_at);
             $visit = $version->follow_up_after_days === null ? null : self::plus($signed, $version->follow_up_after_days);
+            $isKept = in_array($prescription->id, $kept, true);
+            // Until the patient has said when it began, it is counted from the morning after the signature; a chain is one course.
+            $begins = $version->start?->starts_on->toDateString() ?? self::plus($signed, 1);
             foreach ($version->items as $item) {
-                // Until the patient has said when it began (17b), it is counted from the morning after the signature; a chain is one course.
-                $last = $this->lastDay($item, $version->items->all(), self::plus($signed, 1), $visit) ?? self::plus($signed, $most);
+                if ($isKept && in_array($item->id, $shown, true) === $hidden) {
+                    continue;
+                }
+                $last = $this->lastDay($item, $version->items->all(), $begins, $visit) ?? self::plus($signed, $most);
                 if ($last >= $today) {
-                    $lines[] = new RunningLine($item->id, $item->name_snapshot, $prescription->number, array_values($item->ingredients
+                    $lines[] = new RunningLine($item->id, $item->name_snapshot, $isKept ? '' : $prescription->number, array_values($item->ingredients
                         ->map(static fn (Ingredient $one): Content => new Content($one->id, $one->name, $one->never_remote))->all()));
                 }
             }
@@ -122,6 +130,14 @@ final class RunningMedicines
     private function hidden(string $doctorUserId, string $personId): array
     {
         return $this->privacy->hiddenFromDoctor($doctorUserId, $personId, HiddenItemType::Prescription);
+    }
+
+    /** @return list<string> lines of hidden prescriptions that the person has shown to this doctor (plan-WP-17 decision 17) */
+    private static function shownTo(string $doctorUserId, string $personId): array
+    {
+        return array_values(DB::table('prescription_private_conflicts as n')->join('prescription_items as i', 'i.id', '=', 'n.item_id')
+            ->join('prescription_versions as v', 'v.id', '=', 'i.version_id')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->join('doctors as d', 'd.id', '=', 'v.signed_by_doctor_id')
+            ->whereNotNull('n.shown_to_doctor_at')->where('p.person_id', $personId)->where('d.user_id', $doctorUserId)->distinct()->pluck('n.hidden_item_id')->map(strval(...))->all());
     }
 
     private static function plus(string $day, int $days): string

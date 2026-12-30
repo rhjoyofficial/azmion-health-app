@@ -30,10 +30,10 @@ final class PairCheck
             foreach ($case->running as $other) {
                 $values = ['other' => $other->name, 'number' => $other->number];
                 foreach (self::shared($line->contents, $other->contents) as $content) {
-                    $findings[] = Finding::say("double:{$content->id}:{$other->itemId}", 'duplicate', Level::Serious, $line->id, 'double_running', [...$values, 'content' => $content->name]);
+                    $findings[] = Finding::say("double:{$content->id}:{$other->itemId}", 'duplicate', Level::Serious, $line->id, $other->number === '' ? 'double_shown' : 'double_running', [...$values, 'content' => $content->name]);
                 }
                 foreach ($this->pairs($case, $line->contents, $other->contents) as $pair) {
-                    $findings[] = $this->pairFinding($pair, $line, $other->name, 'pair_running', $other);
+                    $findings[] = $this->pairFinding($pair, $line, $other->name, $other->number === '' ? 'pair_shown' : 'pair_running', $other);
                 }
             }
         }

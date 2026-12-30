@@ -15,6 +15,7 @@ use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Prescriptions\Actions\Paper\PaperToHand;
+use App\Modules\Prescriptions\Actions\Patient\MarkOpened;
 use App\Modules\Prescriptions\Http\Support\PatientPage;
 use App\Modules\Prescriptions\Http\Support\SignedInUser;
 use App\Modules\Prescriptions\Reads\ListPrescriptions;
@@ -60,13 +61,14 @@ final readonly class PrescriptionController
         ]);
     }
 
-    public function show(Request $request, ShowPrescription $show, string $prescription, ?string $version = null): Response
+    public function show(Request $request, ShowPrescription $show, MarkOpened $opened, string $prescription, ?string $version = null): Response
     {
         $shown = $show->handle(SignedInUser::of($request), $prescription, $version === null ? null : (int) $version);
         $this->page->logRead($shown->basis, $shown->prescription->person_id, $shown->prescription);
+        $opened->handle(SignedInUser::of($request), $shown);
 
         return AuthPages::render('patient/prescriptions/show', $this->page->of(
-            $shown, Person::query()->findOrFail($shown->prescription->person_id), UiPreferences::for($request)->locale()));
+            $shown, SignedInUser::of($request), Person::query()->findOrFail($shown->prescription->person_id), UiPreferences::for($request)->locale()));
     }
 
     /** The whole file before the first byte leaves, so nobody ever gets half a paper. Which file it is says PaperToHand. */

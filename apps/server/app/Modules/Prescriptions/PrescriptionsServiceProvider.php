@@ -76,6 +76,8 @@ final class PrescriptionsServiceProvider extends ServiceProvider
         foreach (['rx_draft' => 60, 'rx_write' => 10, 'rx_search' => 120, 'rx_pdf' => 30] as $name => $count) {
             RateLimiter::for($name, static fn (Request $request): Limit => Limit::perMinute($count)->by($name.':'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         }
+        // A medicine is shown to a doctor now and then, never ten times an hour (plan-WP-17, "Routes").
+        RateLimiter::for('rx_show', static fn (Request $request): Limit => Limit::perHour(10)->by('rx_show:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         if ($this->app->runningInConsole()) {
             $this->commands([ImportMedicines::class, PublishMedicines::class, ImportPairs::class, VerifySeals::class, DropDrafts::class]);
         }

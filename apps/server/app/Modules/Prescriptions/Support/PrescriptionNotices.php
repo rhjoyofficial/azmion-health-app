@@ -16,6 +16,7 @@ use App\Modules\Accounts\Support\HiddenItemType;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
@@ -57,6 +58,20 @@ final readonly class PrescriptionNotices
     public function visitDue(Prescription $prescription, PrescriptionVersion $version): void
     {
         $this->tell('prescription.visit_due', $prescription, $version, $this->readers($prescription), $version->signed_at);
+    }
+
+    /** The doctor who signed hears that there is something to look at; which medicine stands on the page alone (decision 17). */
+    public function shownToDoctor(Prescription $prescription, string $itemId): void
+    {
+        $version = PrescriptionVersion::query()->findOrFail((string) $prescription->current_version_id);
+        $doctor = User::query()->whereIn('id', Doctor::query()->select('user_id')->whereKey($version->signed_by_doctor_id))->first();
+        if ($doctor === null || $version->signed_at === null) {
+            return;
+        }
+        BesideTheChange::write(fn (): ?Notification => $this->notifier->notify(
+            $doctor, 'prescription.shown_to_doctor', ['date' => DateFormat::date(DhakaTime::toDhaka($version->signed_at))], new NotificationLink('consult_prescription', $prescription->consult_id),
+            once: implode(':', ['prescription.shown_to_doctor', $itemId, $doctor->id]), about: new MessageAbout(self::ABOUT, $version->id),
+        ));
     }
 
     /** @return list<User> the person, the managers of the family and the caregivers who may read this one */

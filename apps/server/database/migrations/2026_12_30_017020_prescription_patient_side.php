@@ -69,6 +69,9 @@ return new class extends Migration
         );
         CREATE INDEX prescription_starts_said_by_index ON prescription_starts (said_by);
 
+        -- Q: what was signed in the last months and still counts (the round for "until the next visit"), and what has no record yet.
+        CREATE INDEX prescription_versions_signed_at_index ON prescription_versions (signed_at) WHERE signed_at IS NOT NULL;
+
         CREATE UNIQUE INDEX doctor_chats_one_report_per_consult ON doctor_chats (consult_id) WHERE origin = 'report_followup';
         SQL;
 
@@ -233,7 +236,7 @@ return new class extends Migration
             ADD CONSTRAINT message_logs_circle_person_check CHECK (
                 circle NOT IN ('side','side_payments','critical') OR person_id IS NOT NULL OR status NOT IN ('queued','waiting'));
 
-        DROP INDEX doctor_chats_one_report_per_consult;
+        DROP INDEX prescription_versions_signed_at_index, doctor_chats_one_report_per_consult;
         DROP TABLE prescription_starts;
         DROP TABLE prescription_change_watch;
         SQL;

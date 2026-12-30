@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Prescriptions\Actions\Patient;
+
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Prescriptions\Models\PrescriptionChangeWatch;
+use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\ShownPrescription;
+
+/**
+ * Somebody of the patient's side has the newest paper before them, so a change or a cancel has arrived (plan-WP-17 decision 26). The first
+ * one who opens it is written down. A doctor never comes this way: their own look says nothing about the patient.
+ */
+final readonly class MarkOpened
+{
+    public function __construct(private Clock $clock) {}
+
+    public function handle(User $viewer, ShownPrescription $shown): void
+    {
+        if (count($shown->versions) < 2 && $shown->version->status === 'signed') {
+            return;
+        }
+        if (! $shown->isNewest()) {
+            return;
+        }
+        PrescriptionChangeWatch::query()->whereNull('opened_at')
+            ->whereIn('version_id', PrescriptionVersion::query()->select('id')->where('prescription_id', $shown->prescription->id))
+            ->update(['opened_at' => $this->clock->now(), 'opened_by' => $viewer->id, 'updated_at' => $this->clock->now()]);
+    }
+}

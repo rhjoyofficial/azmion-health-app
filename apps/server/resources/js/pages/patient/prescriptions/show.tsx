@@ -11,6 +11,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { DoseRow } from '@/kit/rx/dose-row';
+import { Bells, FirstDay, PrivateNotes } from '@/kit/rx/own-medicine';
 import type {
     RxPatientLine,
     RxPatientPaper,
@@ -69,6 +70,15 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                         )}
                     </Alert>
                 )}
+                <PrivateNotes
+                    notes={props.notes}
+                    phone={
+                        <CallOffice
+                            phone={props.officePhone}
+                            label={t('rx_my.note.call')}
+                        />
+                    }
+                />
                 <p
                     data-first-dose=""
                     className="rounded-md border-[1.5px] border-border-strong p-4 text-body-strong text-text-primary"
@@ -102,6 +112,18 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                     </Section>
                 )}
 
+                {props.startUrl === null || words.lines.length === 0 ? null : (
+                    <Section title={t('rx_my.start.title')}>
+                        <FirstDay
+                            // Said by somebody else in the meantime: begin from that day.
+                            key={props.firstDay}
+                            url={props.startUrl}
+                            from={props.firstDayFrom}
+                            day={props.firstDay}
+                        />
+                    </Section>
+                )}
+
                 <Section title={t('rx_my.medicines.title')}>
                     {words.lines.length === 0 ? (
                         <p className="text-body text-text-primary">
@@ -127,20 +149,23 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                     <p className="text-body text-text-primary">
                         {t('rx_my.missed.text')}
                     </p>
-                    {props.officePhone === '' ? null : (
-                        <Button
-                            asChild
-                            variant="secondary"
-                            className={`${wrapButton} self-start`}
-                        >
-                            <a
-                                href={`tel:${props.officePhone.replace(/[^\d+]/g, '')}`}
-                            >
-                                {t('rx_my.missed.call')}
-                            </a>
-                        </Button>
-                    )}
+                    <CallOffice
+                        phone={props.officePhone}
+                        label={t('rx_my.missed.call')}
+                    />
                 </Section>
+
+                {props.reminders.length === 0 ? null : (
+                    <Section title={t('rx_my.bells.title')}>
+                        <Bells
+                            key={props.reminders
+                                .map((one) => one.times.join())
+                                .join(';')}
+                            bells={props.reminders}
+                            names={words.lines.map(nameOf)}
+                        />
+                    </Section>
+                )}
 
                 {words.tests.length === 0 ? null : (
                     <Section title={t('rx_my.tests')}>
@@ -202,10 +227,7 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                     </p>
                 </Section>
 
-                <Disclosure
-                    title={t('rx_my.details.title')}
-                    headingLevel={2}
-                >
+                <Disclosure title={t('rx_my.details.title')} headingLevel={2}>
                     <dl className="flex flex-col gap-3 text-body wrap-anywhere text-text-primary">
                         <div>
                             <dt className="text-label text-text-secondary">
@@ -271,6 +293,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
             <h2 className="text-h3 text-text-primary">{title}</h2>
             {children}
         </AccountCard>
+    );
+}
+
+function CallOffice({ phone, label }: { phone: string; label: string }) {
+    return phone === '' ? null : (
+        <Button
+            asChild
+            variant="secondary"
+            className={`${wrapButton} self-start`}
+        >
+            <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{label}</a>
+        </Button>
     );
 }
 

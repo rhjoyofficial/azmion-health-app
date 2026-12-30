@@ -9,15 +9,23 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
+use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Prescriptions\Documents\RxDrawings;
+use App\Modules\Prescriptions\Models\MedicationReminder;
+use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Prescriptions\Support\CourseReminders;
 use App\Modules\Prescriptions\Support\DosePictures;
+use App\Modules\Prescriptions\Support\PatientPapers;
 use App\Modules\Prescriptions\Support\PictureCell;
+use App\Modules\Prescriptions\Support\PrivateNote;
+use App\Modules\Prescriptions\Support\PrivateNotes;
 use App\Modules\Prescriptions\Support\RxText;
 use App\Modules\Prescriptions\Support\ShownPrescription;
+use App\Modules\Prescriptions\Support\WaitingLines;
 use App\Modules\Prescriptions\Support\Words\WordsLine;
 use Illuminate\Database\Eloquent\Model;
 
@@ -27,7 +35,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class PatientPage
 {
-    public function __construct(private DosePictures $pictures, private SettingsService $settings, private AccessLogger $log, private FileStore $files) {}
+    public function __construct(private DosePictures $pictures, private SettingsService $settings, private AccessLogger $log, private FileStore $files,
+        private PrivateNotes $notes, private CourseReminders $reminders) {}
 
     /** The list of one person. */
     public static function listUrl(string $personId): string
@@ -56,7 +65,7 @@ final readonly class PatientPage
     }
 
     /** @return array<string, mixed> */
-    public function of(ShownPrescription $shown, Person $person, string $locale): array
+    public function of(ShownPrescription $shown, User $viewer, Person $person, string $locale): array
     {
         [$id, $version, $basis] = [$shown->prescription->id, $shown->version, $shown->basis];
         $endedAt = $version->endedAt();
@@ -84,6 +93,42 @@ final readonly class PatientPage
                 'url' => self::url($id, "/versions/{$one->version_no}"),
             ], $shown->versions),
             'officePhone' => $this->settings->string('brand.support_phone'),
+            ...$this->ownSide($shown, $viewer),
+        ];
+    }
+
+    /**
+     * What this reader may do with a paper that counts: say the first day, change a bell, answer a note about a private medicine. Whoever may
+     * not gets an empty list or null, and nothing says that there is something.
+     *
+     * @return array<string, mixed>
+     */
+    private function ownSide(ShownPrescription $shown, User $viewer): array
+    {
+        [$id, $version] = [$shown->prescription->id, $shown->version];
+        if ($version->status !== 'signed') {
+            return ['startUrl' => null, 'firstDayFrom' => null, 'reminders' => [], 'notes' => []];
+        }
+        $isOwnSide = PatientPapers::isOwnSide($shown->basis);
+        $places = array_flip(array_map(static fn (PrescriptionItem $item): string => $item->id, CourseReminders::items($version)));
+        $notes = $this->notes->of($viewer, $shown->prescription->person_id, $version->id);
+        // Only somebody who may see the note learns that a bell waits for it.
+        $waiting = $notes->contains(static fn (PrivateNote $note): bool => $note->isSerious && ! $note->isRead) ? WaitingLines::of($version->id) : [];
+
+        return [
+            'startUrl' => $isOwnSide ? self::url($id, '/start') : null,
+            'firstDayFrom' => $version->signed_at === null ? null : DhakaTime::date($version->signed_at),
+            'reminders' => $isOwnSide ? array_values($this->reminders->ofVersion($version->id)->sortBy(static fn (MedicationReminder $one): int => $places[$one->prescription_item_id])
+                ->map(static fn (MedicationReminder $one): array => [
+                    'index' => $places[$one->prescription_item_id], 'isOn' => $one->is_active, 'waits' => in_array($one->prescription_item_id, $waiting, true),
+                    'times' => array_map(static fn (string $time): string => substr($time, 0, 5), $one->times_local), 'minutesBefore' => $one->minutes_before,
+                    'url' => "/app/medicine-reminders/{$one->id}",
+                ])->all()) : [],
+            'notes' => array_values($notes->map(static fn (PrivateNote $note): array => [
+                'medicine' => $note->medicine, 'otherMedicine' => $note->hiddenMedicine, 'isSerious' => $note->isSerious, 'isRead' => $note->isRead, 'isShown' => $note->isShownToDoctor,
+                'readUrl' => $note->isRead || $shown->basis === PersonBasis::Shared ? null : "/app/private-conflicts/{$note->id}/read",
+                'showUrl' => $note->isShownToDoctor || ! $isOwnSide ? null : "/app/private-conflicts/{$note->id}/show",
+            ])->all()),
         ];
     }
 
