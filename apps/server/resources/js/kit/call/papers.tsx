@@ -158,7 +158,7 @@ function Opened({
                     src={paper.url ?? undefined}
                     alt={paper.title}
                     onError={() => setFailed(paper.id)}
-                    className="h-auto w-full rounded-md bg-white"
+                    className="h-auto w-full rounded-md"
                 />
             )}
         </Dialog>
