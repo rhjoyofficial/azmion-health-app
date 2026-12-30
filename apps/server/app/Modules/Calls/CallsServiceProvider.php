@@ -12,6 +12,8 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Calls\Events\ConsultCallEnded;
+use App\Modules\Calls\Listeners\SumUpEndedCall;
 use App\Modules\Calls\Support\CallTablePresence;
 use App\Modules\Calls\Support\DoctorOfConsult;
 use App\Modules\Calls\Support\DropStillOpen;
@@ -23,6 +25,7 @@ use App\Modules\Calls\Support\RingStillRings;
 use App\Modules\Calls\Support\RingStillShown;
 use App\Modules\Calls\Support\WayToCall;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -55,6 +58,7 @@ final class CallsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(ConsultCallEnded::class, SumUpEndedCall::class);
         if ($this->app->routesAreCached()) {
             return;
         }
