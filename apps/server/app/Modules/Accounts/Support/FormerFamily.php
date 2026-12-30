@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
  * RW8D1: H1 and M4): the managers of the group the person was removed from, who manage it today and managed it at that
  * moment (decision 49). Somebody who left and came back has a new row, and the older one still speaks for them; somebody
  * who came in afterwards gets nothing. They have no access to the record any more (PersonAccess says null past the restore
- * window). This one reader says who takes an export that operations opened, and who hears of a deletion of the record;
+ * window). This one reader says who takes an export that operations opened, who hears of a deletion of the record, and whom
+ * the doctor on duty calls about a dangerous value they typed (plan-WP-18 decision 38);
  * nothing else may ask it for access. PersonAccess and the lists add the window to the same rule (sql()): one rule, one place.
  */
 final class FormerFamily

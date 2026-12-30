@@ -15,7 +15,7 @@
     "vault_values.view.source.report": "Copied from a report",
     "vault_values.view.source.wellness": "Measured at home",
     "vault_values.view.source.partner_lab": "From the lab",
-    "vault_values.view.source.consult": "From a consultation",
+    "vault_values.view.source.doctor": "Written by a doctor",
     "vault_values.view.source.ocr": "Read from a paper",
     "vault_values.view.from_paper": "Values from this paper"
 }

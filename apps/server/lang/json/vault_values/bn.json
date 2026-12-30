@@ -15,7 +15,7 @@
     "vault_values.view.source.report": "রিপোর্ট দেখে লেখা",
     "vault_values.view.source.wellness": "বাড়িতে মাপা",
     "vault_values.view.source.partner_lab": "ল্যাব থেকে",
-    "vault_values.view.source.consult": "কনসালটেশন থেকে",
+    "vault_values.view.source.doctor": "একজন ডাক্তারের লেখা",
     "vault_values.view.source.ocr": "কাগজ থেকে পড়া",
     "vault_values.view.from_paper": "এই কাগজের মান"
 }
