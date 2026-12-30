@@ -2,6 +2,7 @@
     "admin_nav.home": "Home",
     "admin_nav.operations": "Operations",
     "admin_nav.bookings": "Bookings",
+    "admin_nav.consults_waiting": "Waits for an answer",
     "admin_nav.patients": "Patients",
     "admin_nav.patients_all": "All patients",
     "admin_nav.patients_duplicates": "Duplicate check",

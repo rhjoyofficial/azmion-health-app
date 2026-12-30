@@ -129,6 +129,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'auth_errors',
         'booking',
         'booking_office',
+        'call_office',
         'common',
         'content',
         'data',

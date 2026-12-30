@@ -47,6 +47,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/bookings',
                 permissions: ['booking.bookings.read_office'],
             },
+            // WP-16: the calls of a day, and the consults that wait for a word of the office.
+            {
+                key: 'consults',
+                labelKey: 'admin_nav.consults',
+                href: '/admin/consults',
+                permissions: ['calls.quality.read'],
+            },
+            {
+                key: 'consults-waiting',
+                labelKey: 'admin_nav.consults_waiting',
+                href: '/admin/consults/waiting',
+                permissions: ['booking.no_shows.override'],
+            },
             // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
             {
                 key: 'patient-lookup',
