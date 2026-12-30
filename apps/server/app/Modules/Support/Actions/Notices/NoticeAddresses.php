@@ -53,6 +53,7 @@ final class NoticeAddresses
         ],
         'doctor_application' => ['admin' => '/admin/doctor-applications/{id}'],
         'doctor' => ['admin' => '/admin/doctors/{id}'],
+        'staff_login' => ['admin' => '/admin/staff/{id}'],
         // To the payer, and to finance.
         'checkout' => ['app' => '/app/payments/{id}'],
         'payment' => ['admin' => '/admin/money/payments/{id}'],

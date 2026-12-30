@@ -318,6 +318,7 @@ All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` 
 | PassOfferLapseJob | every minute | a pending pass to a dearer doctor past `decision_due_at` becomes 'lapsed'; the booking goes to the original doctor's cancel / reschedule path and the patient is told (FR-PAY-11, ASSUMPTION) | 3 / [10,30,60], unique per intervention |
 | TranscodeHealthVideoJob | health video uploaded | probes length and type, refuses over `videos.max_minutes`, makes the standard and low-data HLS renditions in the `health-videos` bucket, then sets status in_review or published (FR-EDU-06, CR-11) | 3 / [60,300,900] (media queue) |
 | TwoStepRoleGuardJob | `two_step.roles_may_disable` changed | turns two-step back on for every user who had it off but now holds a role not on the list (FR-FND-04, CR-05) | 3 / [60,300,900] |
+| StaffWithoutNumberJob | daily 08:10 Dhaka | tells every admin of each active staff login that holds a staff role and has no phone number, with a link to its page: where two people are needed, one human with two logins is known by the number alone (added 30 Dec 2026) | 3 / [60,300,900] |
 | InviteRewardJob | invitee's first paid purchase | credits the inviter, refused when the device already earned a reward within `fraud.rewards_per_device_days` (FR-BNC-05, RT-16, RT-49) | 3 / [60,300,900], unique per invitee |
 | DailyStatsJob | nightly 01:30 Dhaka | fills `daily_metrics` and `doctor_daily_stats` (FR-ADM-01, FR-DPT-06) | 2 / [600,1800] |
 | QualitySampleJob | weekly | picks consults for quality review (FR-ADM-06) | 2 / [600,1800] |
