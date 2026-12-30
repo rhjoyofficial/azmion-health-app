@@ -6,6 +6,7 @@ use App\Core\Notify\SmsByNotice;
 use App\Models\User;
 use App\Modules\Support\Actions\Complaints\OwnComplaints;
 use App\Modules\Support\Support\ComplaintNews;
+use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\OpenComplaints;
 use App\Modules\Support\Support\StaffAlarm;
 use Illuminate\Support\Facades\DB;
@@ -110,6 +111,24 @@ it('holds the share of the doctor until our answer is out, and the recording unt
     expect($holds->holdsShareOf($booking->id))->toBeTrue();
     ComplaintFixtures::answered($this->office, $case);
     expect($holds->holdsShareOf($booking->id))->toBeFalse();
+});
+
+it('opens a recording for every open case of the one who handles it, or for the named one alone', function (): void {
+    [$booking] = ComplaintFixtures::visit($this->patient);
+    $consult = Consult::factory()->create(['booking_id' => $booking->id, 'person_id' => $booking->person_id, 'doctor_id' => $booking->doctor_id])->id;
+    $lead = SupportFixtures::staff(['ADM'], 'Ada Admin');
+    [$one, $two, $money, $foreign] = array_map(fn (string $topic): Complaint => ComplaintFixtures::filed($this->patient, $topic, visit: $booking->id), ['doctor_conduct', 'privacy', 'payment', 'other']);
+    foreach ([$one, $two, $money] as $case) {
+        ComplaintFixtures::taken($lead, $case);
+    }
+    $holds = app(OpenComplaints::class);
+
+    expect($holds->recordingBasis($lead->id, $consult))->toBe($one->id)
+        ->and($holds->recordingBasis($lead->id, $consult, $one->id))->toBe($one->id)
+        ->and($holds->recordingBasis($lead->id, $consult, $two->id))->toBe($two->id)
+        ->and($holds->recordingBasis($lead->id, $consult, $money->id))->toBeNull()
+        ->and($holds->recordingBasis($lead->id, $consult, $foreign->id))->toBeNull()
+        ->and($holds->recordingBasis($this->office->id, $consult))->toBeNull();
 });
 
 it('is not found by the Action either', function (): void {
