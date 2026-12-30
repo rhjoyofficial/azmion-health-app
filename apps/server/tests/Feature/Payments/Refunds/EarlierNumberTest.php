@@ -2,16 +2,22 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Http\Support\FinanceRows;
 use App\Modules\Payments\Jobs\CheckPaymentJob;
+use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\MoneyNotices;
+use App\Modules\Payments\Support\RefundQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
@@ -98,12 +104,34 @@ it('is not sent a second time when the bank has paid the first one meanwhile', f
 it('waits and is not sent while the first one is on its way after all, and finance is told once', function (): void {
     $this->says['BANK-1'] = 'processing';
     $before = count(Back::told($this->ann));
-    ($this->go)(4);
+    ($this->go)(5);
     expect(($this->sent)())->toBe(1)->and(($this->states)())->toBe(['failed', 'approved'])->and(Back::told($this->ann))->toHaveCount($before + 1);
 
+    // Asked less often from day to day, three days apart at most.
     $this->says['BANK-1'] = 'refunded';
-    ($this->go)(1);
+    ($this->go)(3);
     expect(($this->sent)())->toBe(1)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([]);
+});
+
+it('is not sent while the bank gives no clear word about the first one: we do not know is not a no', function (string $how): void {
+    $how === 'no answer' ? $this->bank->silent = ['refund_state'] : $this->says['BANK-1'] = 'a new word';
+    $before = count(Back::told($this->ann));
+    ($this->go)(5);
+    expect(($this->sent)())->toBe(1)->and(($this->states)())->toBe(['failed', 'approved'])->and(Back::told($this->ann))->toHaveCount($before + 1)
+        ->and(Pay::balances())->toBe([1100 => 500, 2210 => 500]);
+
+    $this->bank->silent = [];
+    $this->says['BANK-1'] = 'refunded';
+    ($this->go)(3);
+    expect(($this->sent)())->toBe(1)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([]);
+})->with(['no answer', 'a new word']);
+
+it('is sent by itself when the bank says no after all', function (): void {
+    $this->says['BANK-1'] = 'a new word';
+    ($this->go)(2);
+    $this->says = ['BANK-1' => 'cancelled', 'BANK-2' => 'refunded'];
+    ($this->go)(4);
+    expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([]);
 });
 
 it('is sent when the first one came to nothing, and ends when the bank pays either of them', function (string $paid): void {
@@ -134,7 +162,138 @@ it('is not sent by the button of finance either when an earlier number has been 
     ($this->notArrived)();
     $parked = Refund::query()->where('status', 'approved')->sole();
     $this->says['BANK-1'] = 'refunded';
-    app(RetryRefund::class)->again($this->ann, $parked->id);
+    expect(Pay::problem(fn () => app(RetryRefund::class)->again($this->ann, $parked->id))->problem)->toBe('bank_says_arrived');
 
     expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'failed', 'succeeded'])->and(Pay::balances())->toBe([]);
+});
+
+/*
+ * Every way out of a refund that is decided and not on its way. RefundWaysTest finds new ones.
+ */
+describe('every way out', function (): void {
+    beforeEach(function (): void {
+        Pay::set('refunds.retry_count', 1);
+        $this->says['BANK-2'] = 'cancelled';
+        ($this->go)(2);
+        ($this->notArrived)();
+        $this->parked = Refund::query()->where('status', 'approved')->sole();
+        expect(($this->states)())->toBe(['failed', 'failed', 'approved'])->and($this->parked->next_check_at)->toBeNull()->and(($this->sent)())->toBe(2);
+        $this->leave = [
+            'finance sends it again' => fn () => app(RetryRefund::class)->again($this->ann, $this->parked->id),
+            'finance puts it into the wallet' => fn () => app(RetryRefund::class)->intoWallet($this->ann, $this->parked->id, 'The patient said yes on the phone.'),
+            'the scheduler' => function (): void {
+                $this->parked->forceFill(['next_check_at' => $this->clock->now()])->save();
+                Back::due();
+            },
+        ];
+        $this->owed = [1100 => 500, 2210 => 500];
+    });
+
+    it('stays shut while the bank does not say no about every number', function (string $way, string $word, string $problem): void {
+        $this->says['BANK-1'] = $word;
+        app()->forgetScopedInstances();
+        $way === 'the scheduler' ? $this->leave[$way]() : expect(Pay::problem($this->leave[$way])->problem)->toBe($problem);
+
+        expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'failed', 'approved'])->and(Pay::balances())->toBe($this->owed);
+    })->with(['finance sends it again', 'finance puts it into the wallet', 'the scheduler'])
+        ->with(['on its way' => ['processing', 'bank_still_working'], 'nobody knows' => ['a new word', 'bank_gives_no_answer']]);
+
+    it('writes it down as arrived when the bank has paid any of them, also when it is silent about another', function (string $way): void {
+        $this->says = ['BANK-1' => 'refunded', 'BANK-2' => 'a new word'];
+        app()->forgetScopedInstances();
+        $way === 'the scheduler' ? $this->leave[$way]() : expect(Pay::problem($this->leave[$way])->problem)->toBe('bank_says_arrived');
+
+        expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'failed', 'succeeded'])->and(Pay::balances())->toBe([])
+            ->and(Refund::query()->where('status', 'succeeded')->sole()->only(['gateway_refund_ref', 'destination']))->toBe(['gateway_refund_ref' => 'BANK-1', 'destination' => 'original_method']);
+    })->with(['finance sends it again', 'finance puts it into the wallet', 'the scheduler']);
+
+    it('opens when the bank says no about every number', function (string $way): void {
+        app()->forgetScopedInstances();
+        $this->leave[$way]();
+        Pay::commitChecks();
+        $isWallet = $way === 'finance puts it into the wallet';
+
+        expect(($this->sent)())->toBe($isWallet ? 2 : 3)->and(Pay::balances())->toBe($isWallet ? [1100 => 500, 2200 => 500] : $this->owed);
+    })->with(['finance sends it again', 'finance puts it into the wallet', 'the scheduler']);
+
+    it('is never open to the payer, who chooses only before the first try', function (): void {
+        $this->says['BANK-1'] = 'processing';
+        expect(fn () => app(RetryRefund::class)->intoWalletByPayer($this->user, $this->parked->id))->toThrow(NotFoundHttpException::class)
+            ->and(app(RetryRefund::class)->mayTakeWallet($this->user, $this->parked))->toBeFalse()->and(Pay::balances())->toBe($this->owed);
+    });
+});
+
+/*
+ * The bank may not know a number after months. Then two people look into its panel, as for a refund on its way (TellPanel).
+ */
+describe('nobody knows, for a long time', function (): void {
+    beforeEach(function (): void {
+        $this->says['BANK-1'] = 'a new word';
+        ($this->go)(2);
+        $this->waits = Refund::query()->where('status', 'approved')->sole();
+        $this->ask = function (bool $arrived = false, ?User $by = null): MoneyApproval {
+            app()->forgetScopedInstances();
+
+            return app(TellPanel::class)->ask($by ?? $this->ann, $this->waits->id, $arrived, 'Not in the panel, picture 12 of today.');
+        };
+        $this->agree = function (MoneyApproval $row, User $by): void {
+            app()->forgetScopedInstances();
+            app(DecideApproval::class)->handle($by, $row->id, true);
+            Pay::commitChecks();
+        };
+        $this->row = fn (): array => app(FinanceRows::class)->refunds($this->ann, app(RefundQueue::class)->stuck()->get())[0] ?? [];
+    });
+
+    it('is let go by two people with the words of the panel, and leaves once', function (): void {
+        $number = Refund::query()->where('status', 'failed')->sole()->gateway_refund_no;
+        expect(($this->row)())->toMatchArray(['stuck' => 'unclear', 'bankNumber' => $number])->and(($this->row)()['panelUrl'])->toEndWith("refunds/{$this->waits->id}/panel");
+        $asked = ($this->ask)();
+        expect(($this->row)()['panelUrl'])->toBeNull()->and(Pay::problem(fn () => ($this->agree)($asked, $this->ann))->problem)->toBe('second_person_same')->and(($this->sent)())->toBe(1);
+
+        ($this->agree)($asked, $this->ben);
+        $this->says['BANK-2'] = 'refunded';
+        ($this->go)(1);
+        expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([])
+            ->and(json_decode((string) DB::table('audit_logs')->where('action', 'refund.earlier_released')->sole()->after, true)['earlier'])->toBe([$number])
+            ->and($asked->refresh()->only(['reason', 'requested_by', 'decided_by']))->toBe(['reason' => 'Not in the panel, picture 12 of today.', 'requested_by' => $this->ann->id, 'decided_by' => $this->ben->id]);
+    });
+
+    it('is not let go before the hours for a held payment are over', function (): void {
+        Pay::set('payments.held_hours', 72);
+        expect(($this->row)()['panelUrl'])->toBeNull()->and(Pay::problem(fn () => ($this->ask)())->problem)->toBe('panel_too_early')->and(MoneyApproval::query()->where('status', 'pending')->count())->toBe(0);
+        ($this->go)(2);
+        expect(($this->ask)()->status)->toBe('pending');
+    });
+
+    it('ends as arrived when the panel says so', function (): void {
+        ($this->agree)(($this->ask)(true), $this->ben);
+        expect(($this->sent)())->toBe(1)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([])
+            ->and(Refund::query()->where('status', 'succeeded')->sole()->gateway_refund_ref)->toBe('BANK-1');
+    });
+
+    it('believes the bank more than the panel, also after two people have let it go', function (string $word, string $problem): void {
+        $asked = ($this->ask)();
+        $this->says['BANK-1'] = $word;
+        expect(Pay::problem(fn () => ($this->agree)($asked, $this->ben))->problem)->toBe($problem)->and(($this->sent)())->toBe(1);
+
+        $this->says['BANK-1'] = 'a new word';
+        if ($word === 'processing') {
+            ($this->agree)($asked, $this->ben);
+            $this->says['BANK-1'] = 'refunded';
+            ($this->go)(1);
+        }
+        expect(($this->sent)())->toBe(1)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([]);
+    })->with([['processing', 'bank_still_working'], ['refunded', 'bank_says_arrived']]);
+
+    it('counts for the numbers that were looked at, and for no other', function (): void {
+        ($this->agree)(($this->ask)(), $this->ben);
+        $this->says['BANK-2'] = 'cancelled';
+        ($this->go)(1);
+        ($this->notArrived)();
+        // The second number was cancelled when two people looked, and says something new now. The first one is settled.
+        $this->says['BANK-2'] = 'a new word';
+        ($this->go)(3);
+        expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'failed', 'approved'])
+            ->and(($this->row)()['bankNumber'])->toBe(Refund::query()->where('gateway_refund_ref', 'BANK-2')->sole()->gateway_refund_no);
+    });
 });
