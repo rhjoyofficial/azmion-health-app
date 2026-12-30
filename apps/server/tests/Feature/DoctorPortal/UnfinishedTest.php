@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\Person;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\RxFixtures;
@@ -34,9 +35,7 @@ it('names the doctor and never the patient, and only after the time for it is ov
 
 it('has no line for a consult of the own side, whose close would be refused', function (): void {
     $supervisor = RxFixtures::supervisor();
-    // The supervisor is the patient.
-    DB::table('persons')->where('user_id', $supervisor->id)->update(['user_id' => null]);
-    DB::table('persons')->where('id', $this->consult->person_id)->update(['user_id' => $supervisor->id]);
+    RxFixtures::marry($supervisor, Person::query()->findOrFail($this->consult->person_id));
     $this->clock->advance('2 hours');
     RxFixtures::onConsole($supervisor);
 

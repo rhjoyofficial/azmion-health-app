@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\SettingsService;
+use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,9 @@ it('has all four parts after the call, and one line in the access log for the op
     RxFixtures::bootWithRoles();
     [$consult] = RxFixtures::treating();
     RosterFixtures::consent($consult->doctor_id);
+    // As it was sold: the page of the call names what comes back.
+    $sold = DB::table('bookings')->where('id', $consult->booking_id);
+    $sold->update(['rules' => json_encode(RuleSnapshot::now(app(SettingsService::class), (string) $sold->value('speciality_id'))->toArray())]);
     $props = workProps($consult->id);
 
     expect($props['consult']['status'])->toBe('ended')

@@ -37,6 +37,7 @@ it('keeps the medicines, the advice and the tests, and nothing of the patient', 
 });
 
 it('gives the lines with the names of the list and not the typed one, counts the use, and SaveDraft takes them as if typed', function (): void {
+    RxFixtures::rules(['paracetamol']);
     $id = ($this->keep)()->json('id');
     $brand = mb_strtoupper(Medicine::query()->sole()->brand_name);
     $taken = $this->postJson("/console/templates/{$id}/take")->assertOk()->json();

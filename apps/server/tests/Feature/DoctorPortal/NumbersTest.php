@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Modules\DoctorPortal\Actions\Numbers\ReadNumbers;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
@@ -10,6 +9,7 @@ use App\Modules\Doctors\Models\Doctor;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\RosterFixtures;
 use Tests\Support\RxFixtures;
@@ -38,13 +38,20 @@ function numbersClosed(string $consultId, string $endedAt): void
         'close_reason_enc' => 'x', 'closed_by' => DB::table('users')->value('id'), 'service_outcome' => 'enough',
     ]);
     DB::statement('ALTER TABLE consults ENABLE TRIGGER USER');
+    // The hour of a sold time never moves; the test needs it five minutes before the call.
+    DB::statement('ALTER TABLE bookings DISABLE TRIGGER USER');
     DB::table('bookings')->where('id', DB::table('consults')->where('id', $consultId)->value('booking_id'))->update(['scheduled_start' => $end->subMinutes(15)]);
+    DB::statement('ALTER TABLE bookings ENABLE TRIGGER USER');
 }
 
 function numbersStar(string $doctorId, int $stars, string $at): void
 {
     [$consult] = RxFixtures::treating();
-    DB::table('bookings')->where('id', $consult->booking_id)->update(['slot_id' => null, 'doctor_id' => $doctorId]);
+    foreach (['bookings' => ['id' => $consult->booking_id], 'consults' => ['id' => $consult->id]] as $table => $row) {
+        DB::statement("ALTER TABLE {$table} DISABLE TRIGGER USER");
+        DB::table($table)->where($row)->update(['doctor_id' => $doctorId]);
+        DB::statement("ALTER TABLE {$table} ENABLE TRIGGER USER");
+    }
     DB::table('reviews')->insert(['consult_id' => $consult->id, 'author_user_id' => DB::table('users')->value('id'), 'author_side' => 'patient', 'rating' => $stars, 'status' => 'approved', 'moderated_at' => $at]);
 }
 
@@ -81,7 +88,7 @@ it('counts a patient who did not come, unless the office said that it was none',
 
 it('shows stars only while patients may give them, and never from too few', function (): void {
     expect(($this->numbers)()['stars'])->toBeNull();
-    app(SettingsService::class)->set('reviews.ratings_enabled', true, SettingScope::global(), 'Patients may rate now');
+    MessageFixtures::setting('reviews.ratings_enabled', true);
     foreach ([5, 4, 5, 4] as $stars) {
         numbersStar($this->doctorId, $stars, '2027-01-15 05:00:00');
     }
@@ -97,7 +104,7 @@ it('gives a doctor the own numbers without money, and the office those of anybod
     expect((string) json_encode($page->viewData('page')['props']['numbers']))->not->toContain('taka')->not->toContain('earn');
     RosterFixtures::doctor(['DUT'], 'Kamal Uddin');
     $other = Doctor::query()->where('full_name', 'Kamal Uddin')->sole();
-    $this->get("/admin/doctors/{$other->id}/performance")->assertNotFound();
+    $this->get("/admin/doctors/{$other->id}/performance")->assertForbidden();
 
     OfficeFixtures::signIn(OfficeFixtures::office(['ADM']));
     $this->get("/admin/doctors/{$this->doctorId}/performance")->assertOk();

@@ -114,6 +114,13 @@ it('hides the prescription of a hidden consult as well', function (): void {
     test()->getJson("{$this->url}/prescriptions/{$this->olderPaper->id}")->assertNotFound();
 });
 
+it('shows a prescription in its own list and never a second time as a paper, so that a hidden consult hides it whole', function (): void {
+    $page = DB::table('vault_items')->where('person_id', $this->person->id)->whereNotNull('prescription_version_id')->sole();
+
+    expect(test()->getJson($this->url)->assertOk()->json('papers.data'))->toBe([]);
+    test()->getJson("{$this->url}/papers/{$page->id}")->assertNotFound();
+});
+
 it('writes one line in the access log for every opening, and one for each opened paper', function (): void {
     $lines = fn (): int => DB::table('access_logs')->where('person_id', $this->person->id)->where('user_id', $this->doctor->id)->where('basis', 'consult')->count();
     test()->getJson($this->url)->assertOk();
