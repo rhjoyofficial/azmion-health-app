@@ -19,7 +19,8 @@ const sitePages = import.meta.glob<PageModule>([
 
 async function loadPage(name: string): Promise<PageModule> {
     const file = `./pages/${name}.tsx`;
-    const load = sitePages[file] ?? (await loadOtherAreas()).workPages[file];
+    const load =
+        sitePages[file] ?? (await (await loadOtherAreas()).workPage(name));
 
     if (!load) {
         throw new Error(`Page not found: ${name}`);
