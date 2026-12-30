@@ -31,6 +31,8 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 
 - `Actions/Checkout/StartPayment`: a tap on "pay". `SettlePayment`: what the bank says becomes a state, an entry and a booking; the only way money comes in. `StopPayment`: the payer stops. `LetGoOfBasket`: the wallet part and the dues of a basket that is over are free again.
 - `Actions/Refunds/OpenRefund`: every new row in `refunds`. `SettleBookingDebts`: what a cancelled booking owes becomes refunds.
+- `Support/EarlierNumbers`: a refund that is tried again has one number at the bank for each try. The earlier ones are asked before the next one is sent, and when the newest came to nothing, so money that arrived late is neither sent twice nor left with finance.
+- `Jobs/TellLateHeldMoneyJob`: held money of another sum or currency has no clock. After `payments.held_hours` its difference stands open again and finance is told once more.
 - `Support/PriceLines`: how a price is made. `Support/RefundParts`: how a refund is divided. No page and no other class adds money up.
 - `Support/Postings`: the only class of this module that writes into the ledger. `Support/PaymentState::change()`: the only way a payment changes its state, with its audit line.
 - `Support/TwoPeople`: who asks, who agrees and who gets the money are three people. Never write a row that needs it past this class: the database knows logins and phone numbers, not families.

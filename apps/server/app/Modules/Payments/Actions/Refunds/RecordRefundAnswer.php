@@ -58,10 +58,29 @@ final class RecordRefundAnswer
     /** The money is with the patient (P7). $by and $note: a person read it in the panel, and a second one agreed. */
     public function arrived(string $refundId, ?User $by = null, ?string $note = null, ?string $bankRef = null): void
     {
+        $this->reached($refundId, $by, $note, static fn (Refund $refund): ?string => $refund->gateway_refund_ref ?? $bankRef);
+    }
+
+    /**
+     * The money is with the patient, under the number of an earlier try. That number stands on the row from now on, so the line of the bank
+     * finds it; if this try is paid as well, its own line finds nothing and stands in the list of differences.
+     */
+    public function arrivedEarlier(string $refundId, string $bankRef): void
+    {
+        $this->reached($refundId, null, null, function (Refund $refund) use ($bankRef): string {
+            $this->audit->audit('refund.arrived_earlier', $refund, ['gateway_refund_ref' => $refund->gateway_refund_ref], ['gateway_refund_ref' => $bankRef]);
+
+            return $bankRef;
+        });
+    }
+
+    /** @param Closure(Refund): (string|null) $bankRef */
+    private function reached(string $refundId, ?User $by, ?string $note, Closure $bankRef): void
+    {
         $this->onItsWay($refundId, function (Refund $refund, Payment $payment) use ($refundId, $by, $note, $bankRef): void {
             $entryId = $this->postings->refundSent($refund->id, $this->gateways->for($payment->gateway)->clearingAccount(), $refund->to_send_taka);
             $refund->forceFill(['to_send_taka' => 0, 'next_check_at' => null, 'completed_at' => $this->clock->now(), 'journal_entry_id' => $entryId,
-                'gateway_refund_ref' => $refund->gateway_refund_ref ?? $bankRef]);
+                'gateway_refund_ref' => $bankRef($refund)]);
             $this->end($refund, RefundStatus::Succeeded, $by, $note);
             $back = (int) Refund::query()->where('payment_id', $payment->id)->where('status', RefundStatus::Succeeded->value)->sum('cash_taka');
             $now = $back === $payment->amount_taka ? PaymentStatus::Refunded : PaymentStatus::PartiallyRefunded;
@@ -117,6 +136,21 @@ final class RecordRefundAnswer
                 $this->tellFinance($refund, $found->id);
             }
         });
+    }
+
+    /** Not sent, because an earlier try is on its way after all. It is looked at again tomorrow, and finance hears of it once. */
+    public function waitsForEarlier(string $refundId): void
+    {
+        DB::transaction(function () use ($refundId): void {
+            $basketId = (string) Refund::query()->whereKey($refundId)->value('checkout_id');
+            $this->baskets->lock([$basketId]);
+            $this->baskets->lockPayments([$basketId]);
+            $refund = $this->baskets->lockRefunds([$basketId])->get($refundId);
+            if ($refund?->status === RefundStatus::Approved->value) {
+                $refund->forceFill(['next_check_at' => $this->clock->now()->addDay()])->save();
+                $this->tellFinance($refund, $refund->id);
+            }
+        }, 3);
     }
 
     /** @param Closure(Refund, Payment): void $write */

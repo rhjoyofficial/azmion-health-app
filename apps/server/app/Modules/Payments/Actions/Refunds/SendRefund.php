@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Actions\Refunds;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Modules\Payments\Contracts\BankRefund;
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Contracts\RefundOrder;
 use App\Modules\Payments\Enums\RefundStatus;
@@ -13,6 +14,7 @@ use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\GatewayOff;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\Baskets;
+use App\Modules\Payments\Support\EarlierNumbers;
 use App\Modules\Payments\Support\RefundQueue;
 use App\Modules\Payments\Support\TranId;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,8 @@ use LogicException;
  *
  * So a worker that dies, before or after the call, leaves a row that says "it may have been sent": from there on the bank is asked
  * (AskBankAboutRefund), never told again.
+ *
+ * A next try asks about the earlier ones first (EarlierNumbers): what has arrived already is not sent once more.
  */
 final class SendRefund
 {
@@ -32,14 +36,27 @@ final class SendRefund
         private readonly Baskets $baskets,
         private readonly RefundQueue $queue,
         private readonly RecordRefundAnswer $record,
+        private readonly EarlierNumbers $earlier,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
 
     public function handle(string $refundId): void
     {
+        $before = $this->earlierOnes($refundId);
+        if ($before?->state === 'processing') {
+            $this->record->waitsForEarlier($refundId);
+
+            return;
+        }
         $sent = $this->claim($refundId);
         if ($sent === null) {
+            return;
+        }
+        if ($before !== null) {
+            // Claimed and not sent. A worker that dies here leaves a row that is asked about, and that question finds the same answer.
+            $this->record->arrivedEarlier($refundId, (string) $before->bankRef);
+
             return;
         }
         [$gateway, $order] = $sent;
@@ -50,6 +67,13 @@ final class SendRefund
         }
         // Whatever it calls this answer, it means "taken" and no more: only a later question tells the end.
         $answer->state === 'refused' ? $this->record->refused($refundId) : $this->record->taken($refundId, $answer->bankRef);
+    }
+
+    private function earlierOnes(string $refundId): ?BankRefund
+    {
+        $refund = Refund::query()->with('payment')->find($refundId);
+
+        return $refund !== null && $this->queue->mayLeaveNow($refund) ? $this->earlier->ask($refund) : null;
     }
 
     /** @return array{0: string, 1: RefundOrder}|null the company, and what it is told; null: not to be sent now, or not any more */

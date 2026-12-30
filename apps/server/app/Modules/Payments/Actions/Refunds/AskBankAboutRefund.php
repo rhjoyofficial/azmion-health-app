@@ -9,10 +9,12 @@ use App\Modules\Payments\Contracts\RefundOrder;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Support\EarlierNumbers;
 
 /**
  * Asks the bank what became of a refund that was sent (plan-WP-13 decision 24): six hours after it left, then every day, until the bank
- * gives a clear word or two people have looked into its panel. No row is held while it is asked.
+ * gives a clear word or two people have looked into its panel. When this number came to nothing, or the bank never gave it one of its own,
+ * the earlier numbers of the same money are asked too (EarlierNumbers). No row is held while it is asked.
  */
 final class AskBankAboutRefund
 {
@@ -21,7 +23,7 @@ final class AskBankAboutRefund
     /** The bank cancelled it, and does not say whether the patient has the money. */
     public const string CANCELLED = 'refund_cancelled';
 
-    public function __construct(private readonly GatewayBinding $gateways, private readonly RecordRefundAnswer $record) {}
+    public function __construct(private readonly GatewayBinding $gateways, private readonly RecordRefundAnswer $record, private readonly EarlierNumbers $earlier) {}
 
     public function handle(string $refundId): void
     {
@@ -33,14 +35,28 @@ final class AskBankAboutRefund
         try {
             $answer = $this->gateways->for($refund->payment->gateway)->refundState($order);
         } catch (GatewayFailed $e) {
-            $this->record->notDecided($refundId, isCancelled: $e->why === self::CANCELLED);
+            $isCancelled = $e->why === self::CANCELLED;
+            $before = $isCancelled || $refund->gateway_refund_ref === null ? $this->earlier->ask($refund) : null;
+            $before?->state === 'done' ? $this->record->arrivedEarlier($refundId, (string) $before->bankRef) : $this->record->notDecided($refundId, isCancelled: $isCancelled);
 
             return;
         }
         match ($answer->state) {
             'done' => $this->record->arrived($refundId, bankRef: $answer->bankRef),
-            'refused' => $this->record->refused($refundId),
+            'refused' => $this->refused($refund),
+            // On its way, so it is not ended by an earlier one: that would hide money that goes twice.
             'processing' => $this->record->notDecided($refundId, $answer->bankRef),
+        };
+    }
+
+    /** Before another try begins: did one of the earlier ones arrive, or is it on its way? */
+    private function refused(Refund $refund): void
+    {
+        $before = $this->earlier->ask($refund);
+        match ($before?->state) {
+            'done' => $this->record->arrivedEarlier($refund->id, (string) $before->bankRef),
+            'processing' => $this->record->notDecided($refund->id),
+            default => $this->record->refused($refund->id),
         };
     }
 }
