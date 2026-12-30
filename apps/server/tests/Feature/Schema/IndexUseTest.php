@@ -9,6 +9,7 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
 
@@ -29,6 +30,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     if ($index === 'payments_timeout_index') {
         // Since plan-WP-13 a second index has the same condition (one open attempt per basket). With rows the right one is cheaper.
         Payment::factory()->count(40)->create();
+    }
+    if ($index === 'service_orders_person_index') {
+        // Since plan-WP-22 a second index is sorted by the time alone. With rows the one of the person is cheaper.
+        ServiceOrder::factory()->count(40)->create();
     }
     $plan = IndexPlan::of($sql, $bindings);
 

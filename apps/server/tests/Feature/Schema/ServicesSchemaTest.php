@@ -180,8 +180,9 @@ describe('partner_users', function (): void {
 
     it('revokes the mirrored scoped role when the partner user is revoked, and nothing else (R17)', function (): void {
         $row = PartnerUser::factory()->create();
-        $second = PartnerUser::factory()->create(['user_id' => $row->user_id]);
-        $other = servicesMirrorRole($second->partner_id, $row->user_id);
+        // Since 022000 a login works at one place: the row that must stay is that of a colleague.
+        $second = PartnerUser::factory()->create(['partner_id' => $row->partner_id]);
+        $other = servicesMirrorRole($second->partner_id, $second->user_id);
         expect(servicesMirrorRole($row->partner_id, $row->user_id))->not->toBeNull();
 
         PartnerUser::query()->whereKey($row->id)->update(['revoked_at' => servicesNow()]);
@@ -525,7 +526,7 @@ describe('package_purchases', function (): void {
         schemaRefuses(fn () => PackagePurchase::factory()->create([...$base, 'checkout_id' => Checkout::factory()->create(['purpose_type' => 'package', 'purpose_id' => $id])->id]),
             'package_purchases_checkout_person_foreign');
         $purchase = PackagePurchase::factory()->create($base);
-        schemaRefuses(fn () => PackagePurchase::query()->whereKey($purchase->id)->update(['checkout_id' => Checkout::factory()->create(['person_id' => $person->id, 'purpose_type' => 'package', 'purpose_id' => $id])->id]),
+        schemaRefuses(fn () => PackagePurchase::query()->whereKey($purchase->id)->update(['checkout_id' => Checkout::factory()->create(['person_id' => $person->id, 'purpose_type' => 'package', 'purpose_id' => $id, 'status' => 'expired'])->id]),
             'never change');
         schemaRefuses(fn () => Package::query()->whereKey($purchase->package_id)->delete(), 'package_purchases_package_id_foreign');
     });
@@ -568,7 +569,7 @@ describe('plan_subscriptions', function (): void {
     it('never changes plan, holder, company, snapshot or period; the checkout is set once, for this subscription (R2)', function (): void {
         $sub = PlanSubscription::factory()->create();
         $holderPerson = Person::factory()->create(['user_id' => $sub->holder_user_id]);
-        $checkout = fn () => Checkout::factory()->create(['person_id' => $holderPerson->id, 'purpose_type' => 'plan', 'purpose_id' => $sub->id]);
+        $checkout = fn (string $status = 'open') => Checkout::factory()->create(['person_id' => $holderPerson->id, 'purpose_type' => 'plan', 'purpose_id' => $sub->id, 'status' => $status]);
 
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['plan_id' => Plan::factory()->create()->id]), 'never change');
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['holder_user_id' => User::factory()->create()->id]), 'never change');
@@ -576,7 +577,7 @@ describe('plan_subscriptions', function (): void {
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['benefits_snapshot' => DB::raw('\'{"gp_consult_count": 99}\'::jsonb')]), 'never change');
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => Checkout::factory()->create()->id]), 'plan_subscriptions_checkout_purpose_foreign');
         schemaAccepts(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => $checkout()->id]));
-        schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => $checkout()->id]), 'its checkout is set once');
+        schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => $checkout('expired')->id]), 'its checkout is set once');
         schemaRefuses(fn () => Plan::query()->whereKey($sub->plan_id)->delete(), 'plan_subscriptions_plan_id_foreign');
         $plain = PlanSubscription::factory()->create();
         schemaRefuses(fn () => User::query()->whereKey($plain->holder_user_id)->delete(), 'plan_subscriptions_holder_user_id_foreign');

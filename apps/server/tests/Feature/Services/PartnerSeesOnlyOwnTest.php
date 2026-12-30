@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Modules\Payments\Jobs\SettleSaleDebtsJob;
 use App\Modules\Services\Models\PartnerUser;
-use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

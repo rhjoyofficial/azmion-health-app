@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Admin\Models\Area;
 use App\Modules\Payments\Models\Checkout;
