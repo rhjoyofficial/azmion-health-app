@@ -1,5 +1,5 @@
-// What a finger can press on a page, for `pnpm test:browser`: names each target that is lower than 44 px. A radio button of the kit is
-// measured by its row, where dot and words stand; a link by the highest of itself and what lies in it, because a press on that is a
+// What a finger can press on a page, for `pnpm test:browser`: names each target that is lower than 44 px. A radio button and a
+// check box of the kit are measured by their row, where the mark and the words stand; a link by the highest of itself and what lies in it, because a press on that is a
 // press on the link.
 export function tooSmall(): string[] {
     const targets = document.querySelectorAll<HTMLElement>(
@@ -14,7 +14,7 @@ export function tooSmall(): string[] {
 
     return [...targets]
         .map((one) =>
-            one.getAttribute('role') === 'radio'
+            ['radio', 'checkbox'].includes(one.getAttribute('role') ?? '')
                 ? (one.parentElement ?? one)
                 : one,
         )
