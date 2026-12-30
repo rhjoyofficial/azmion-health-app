@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $assigned_doctor_id
  * @property string|null $checkout_id
  * @property CarbonImmutable|null $assigned_at
+ * @property string|null $claimed_shift_id
+ * @property string|null $release_reason
  * @property CarbonImmutable|null $answered_at
  * @property CarbonImmutable $sla_due_at
  * @property CarbonImmutable $created_at

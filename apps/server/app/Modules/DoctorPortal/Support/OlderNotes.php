@@ -33,9 +33,12 @@ final readonly class OlderNotes
         $page = $list->defaultSort('-signed_at')->cursor(ConsultNote::query()->fromSub($notes, 'consult_notes'));
         $names = $this->doctors->doctors(array_values(array_unique(array_map(static fn (ConsultNote $note): string => (string) $note->signed_by_doctor_id, $page->data))));
 
-        return $page->through(static fn (ConsultNote $note): array => [
-            'id' => $note->id, 'on' => $note->signed_at === null ? null : DhakaTime::date($note->signed_at),
-            'doctor' => $names[(string) $note->signed_by_doctor_id]['name'] ?? null, ...NoteWords::in($note)->toArray(),
-        ]);
+        return $page->through(static fn (ConsultNote $note): array => self::row($note, $names[(string) $note->signed_by_doctor_id]['name'] ?? null));
+    }
+
+    /** @return array<string, mixed> */
+    private static function row(ConsultNote $note, ?string $doctor): array
+    {
+        return ['id' => $note->id, 'on' => $note->signed_at === null ? null : DhakaTime::date($note->signed_at), 'doctor' => $doctor, ...NoteWords::in($note)->toArray()];
     }
 }

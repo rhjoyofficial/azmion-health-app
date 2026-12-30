@@ -45,11 +45,17 @@ final readonly class EarlierPrescriptions
             ->with(['currentVersion', 'currentVersion.items' => static fn ($items) => $items->orderBy('sort')]));
         $names = $this->doctors->doctors(array_values(array_unique(array_map(static fn (Prescription $one): string => $one->doctor_id, $page->data))));
 
-        return $page->through(static fn (Prescription $one): array => [
+        return $page->through(static fn (Prescription $one): array => self::row($one, $names[$one->doctor_id]['name'] ?? null));
+    }
+
+    /** @return array<string, mixed> */
+    private static function row(Prescription $one, ?string $doctor): array
+    {
+        return [
             'id' => $one->id, 'number' => $one->number, 'on' => DhakaTime::date($one->currentVersion->signed_at ?? $one->created_at),
-            'doctor' => $names[$one->doctor_id]['name'] ?? null, 'diagnosis' => $one->currentVersion?->diagnosis_enc,
+            'doctor' => $doctor, 'diagnosis' => $one->currentVersion?->diagnosis_enc,
             'medicines' => array_values($one->currentVersion?->items->map(static fn (PrescriptionItem $item): string => $item->name_snapshot)->all() ?? []),
-        ]);
+        ];
     }
 
     /** @return list<array{name: string, number: string}> the medicines of Dorodi that still run */

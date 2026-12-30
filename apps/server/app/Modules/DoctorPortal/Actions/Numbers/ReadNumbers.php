@@ -72,7 +72,11 @@ final readonly class ReadNumbers
         return array_sum(array_map(static fn (object $row): int => (int) $row->{$column}, $rows));
     }
 
-    /** Over the consults, not over the days. @param  list<object>  $rows */
+    /**
+     * Over the consults, not over the days.
+     *
+     * @param  list<object>  $rows
+     */
     private static function average(array $rows, string $column): ?int
     {
         $rows = array_filter($rows, static fn (object $row): bool => $row->{$column} !== null);

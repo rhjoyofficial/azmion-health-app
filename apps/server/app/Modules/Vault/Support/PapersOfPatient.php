@@ -41,7 +41,7 @@ final readonly class PapersOfPatient
      */
     public function open(User $doctor, string $personId, string $itemId): array
     {
-        $paper = VaultItem::query()->whereKey($itemId)->where('person_id', $personId)->first();
+        $paper = VaultItem::query()->whereKey($itemId)->where('person_id', $personId)->whereNull('prescription_version_id')->first();
         if ($paper === null || ! $this->policy->viewAsDoctor($doctor, $paper)->allowed()) {
             throw new NotFoundHttpException;
         }

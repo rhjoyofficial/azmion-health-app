@@ -36,7 +36,11 @@ return new class extends Migration
         DB::unprepared('ALTER TABLE consult_notes DROP CONSTRAINT consult_notes_one_end_check; ALTER TABLE consult_notes DROP COLUMN closed_unsigned_at;');
     }
 
-    /** The guard of 2026_12_14_001300, with the three lines about the closing or as it was. */
+    /**
+     * The guard of 2026_12_14_001300, with the three lines about the closing or as it was.
+     *
+     * @return literal-string
+     */
     private static function guard(bool $withClosing): string
     {
         $born = $withClosing ? ' OR NEW.closed_unsigned_at IS NOT NULL' : '';

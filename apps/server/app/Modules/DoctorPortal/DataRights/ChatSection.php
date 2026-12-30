@@ -26,7 +26,7 @@ final class ChatSection implements PersonDataSection
     /** The line "a visit is offered" of WP-17: a word for the page. */
     private const string VISIT_OFFERED = 'visit_offered';
 
-    private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-19';
+    private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-19 decision 24';
 
     public function key(): string
     {
