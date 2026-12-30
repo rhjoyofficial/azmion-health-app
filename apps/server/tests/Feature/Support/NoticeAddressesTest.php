@@ -44,6 +44,8 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['app', 'call_invite', '/app/calls/code'],
     ['admin', 'consult', '/admin/consults/waiting?consult='.NOTICE_THING],
     ['console', 'call_invite', null],
+    ['app', 'referral', '/app/people/'.NOTICE_PERSON.'/referrals/'.NOTICE_THING],
+    ['console', 'referral', null],
     ['app', 'family_member', '/app/family'],
     ['app', 'caregiver_link', '/app/caregivers'],
     ['app', 'vault_shares', '/app/people/'.NOTICE_THING.'/vault/shares'],

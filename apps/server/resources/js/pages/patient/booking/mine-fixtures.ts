@@ -167,6 +167,7 @@ export const list: BookingListViewPage = {
     } as unknown as BookingListViewPage['bookings'],
     bookUrl: '/app/people/p1/book',
     barName: null,
+    referrals: null,
 };
 
 /** A dearer doctor is offered at the same time: 1200 before, 1500 now, 100 of it in the wallet. */

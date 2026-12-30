@@ -220,7 +220,7 @@ Not HTTP: the app lock (FR-ACC-12) is local; switching between family accounts o
 | GET | /instant-queue/entries/{id} | owner side | FR-BKG-03, FR-BKG-04 | position, live wait; doctor name + BMDC no. once assigned; live by `private-bookings.{booking_id}` |
 | DELETE | /instant-queue/entries/{id} | owner side | FR-BKG-03 | leave the queue, refund by rules |
 | POST | /referrals | DOC (S), DUT (S) | FR-BKG-09 | to doctor or speciality; pending patient consent |
-| POST | /referrals/{id}/consent | PAT, FAD | FR-BKG-09 | creates the booking request |
+| POST | /referrals/{id}/consent | PAT, FAD | FR-BKG-09 | consent true with version and shown_locale, or false; the patient then books (plan-WP-12 decision 43) |
 | GET | /partner-clinics/{id}/slots | PAT, FAD, CG | FR-BKG-10 | C priority |
 | POST | /clinic-visits | PAT, FAD, CG (S) | FR-BKG-10 | to partner clinic queue; IDEM |
 | POST | /admin/bookings/{id}/no-show-override | OPS (R), FIN (R) | FR-BKG-12 | the no-show job applies rules; humans only override |

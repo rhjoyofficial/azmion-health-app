@@ -269,6 +269,14 @@ final class BookingAccess
             ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking));
     }
 
+    /** Is this consult the work of this doctor now? By the id of the booking, for a module that holds only that. */
+    public function doctorServesId(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->doctorMayRead($doctorId, $booking);
+    }
+
     /** A start that is still to come passes too. */
     private function insideWindow(CarbonImmutable $from): bool
     {

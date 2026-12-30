@@ -26,6 +26,7 @@ export default function ConsoleBooking({
     answers,
     voice,
     ai,
+    referral,
     patientCanWrite,
     listUrl,
     callUrl,
@@ -75,6 +76,25 @@ export default function ConsoleBooking({
                     )}
                 </AdminCard>
                 {ai === null ? null : <AiPart ai={ai} questions={questions} />}
+                {referral === null ? null : (
+                    <AdminCard
+                        title={t(
+                            `booking_office.own.referral.${referral.kind}`,
+                        )}
+                    >
+                        <p className="text-body wrap-anywhere whitespace-pre-line text-text-primary">
+                            {referral.reason}
+                        </p>
+                        <p className="text-body text-text-secondary">
+                            {t('booking_office.own.referral_from', {
+                                doctor:
+                                    referral.from ??
+                                    t('booking_office.own.referral_nameless'),
+                                date: format.date(referral.askedAt),
+                            })}
+                        </p>
+                    </AdminCard>
+                )}
                 <AdminCard title={t('booking_office.own.form')}>
                     {questions.length === 0 ? (
                         <p className="text-body text-text-secondary">

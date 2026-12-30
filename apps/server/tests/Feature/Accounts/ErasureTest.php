@@ -475,7 +475,7 @@ const ERASE_ELSEWHERE = [
     'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_diffs' => 'ai_drafts', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'complaint_statements' => 'complaints', 'consult_notes' => 'consults',
     'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'payments' => 'checkouts', 'prescription_tests' => 'prescriptions',
     'prescription_change_watch' => 'prescriptions', 'prescription_private_warnings' => 'prescriptions', 'prescription_starts' => 'prescriptions',
-    'prescription_versions' => 'prescriptions', 'prescription_warnings' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
+    'prescription_versions' => 'prescriptions', 'prescription_warnings' => 'prescriptions', 'quality_reviews' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
     'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null,
@@ -600,6 +600,8 @@ const ERASE_TYPED = [
     'refund_requests' => ['reason'],
     // WP-12: why the office changed a missed consult (BookingErasureTest).
     'no_show_records' => ['override_reason'],
+    // WP-12c: why a doctor sent the patient on; it stays with the health record, like the form (ReferralDataRightsTest).
+    'referrals' => ['reason_enc'],
     // What the office wrote about a payer (MoneyDataTest); the note of a refund lies inside its snapshot.
     'money_approvals' => ['reason'], 'money_differences' => ['note'], 'settlement_rows' => ['resolution_note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
     // WP-15 decisions 40 and 43: a complaint and a conversation must be provable, so the words stay for their years, under a login without a

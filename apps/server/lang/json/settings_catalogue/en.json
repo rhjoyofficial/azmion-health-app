@@ -12,6 +12,7 @@
     "settings_catalogue.group.booking": "Booking",
     "settings_catalogue.group.slots": "Slots",
     "settings_catalogue.group.queue": "Instant queue",
+    "settings_catalogue.group.referral": "Referrals",
     "settings_catalogue.group.followup": "Follow-ups",
     "settings_catalogue.group.access": "Record access",
     "settings_catalogue.group.reminders": "Reminders",
@@ -769,5 +770,7 @@
     "settings_catalogue.refunds.queue_leave_bp.label": "Refund for leaving the line",
     "settings_catalogue.refunds.queue_leave_bp.description": "Refund share when an instant patient leaves the line before a doctor said yes, in basis points.",
     "settings_catalogue.refunds.queue_leave_after_doctor_bp.label": "Refund for leaving after a doctor said yes",
-    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "Refund share when an instant patient leaves after a doctor said yes, in basis points."
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "Refund share when an instant patient leaves after a doctor said yes, in basis points.",
+    "settings_catalogue.referral.valid_days.label": "Days a referral stays open",
+    "settings_catalogue.referral.valid_days.description": "Days a patient has to answer and book a referral of a doctor before it ends."
 }

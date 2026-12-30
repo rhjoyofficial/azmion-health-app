@@ -24,6 +24,8 @@ const WP12A_PAGES = [
     'patient/booking/list' => 'BookingListViewPage',
     'patient/booking/show' => 'BookingShowPage',
     'patient/booking/new-doctor' => 'NewDoctorPage',
+    'patient/referrals/index' => 'ReferralListPage',
+    'patient/referrals/show' => 'ReferralPage',
     'console/bookings/index' => 'ConsoleBookingsPage',
     'console/bookings/show' => 'ConsoleBookingPage',
     'console/bookings/cannot-come' => 'CannotComePage',
@@ -160,7 +162,7 @@ const WP12A_FIELDS = [
         'days' => 'FreeDay[]',
         'times' => 'PricedTime[]',
         'holdMinutes' => 'number',
-        'ownDoctor' => 'string | null', 'bookUrl' => 'string | null',
+        'ownDoctor' => 'string | null', 'referral' => 'ReferralNote | null', 'bookUrl' => 'string | null',
         'dangerCheckId' => 'string | null',
         'bookingsUrl' => 'string',
         'startUrl' => 'string',
@@ -186,7 +188,7 @@ const WP12A_FIELDS = [
     ],
     'BookingRowOwn' => ['payBy' => 'string | null', 'checkedUntil' => 'string | null'],
     'BookingRow' => ['booking' => 'BookingFacts', 'doctorCannotCome' => 'boolean', 'url' => 'string', 'own?' => 'BookingRowOwn'],
-    'BookingListViewPage' => ['barName' => 'string | null', 'tab' => 'BookingTab', 'bookings' => 'BookingListPage<BookingRow>', 'bookUrl' => 'string | null'],
+    'BookingListViewPage' => ['barName' => 'string | null', 'tab' => 'BookingTab', 'bookings' => 'BookingListPage<BookingRow>', 'bookUrl' => 'string | null', 'referrals' => 'ReferralCount | null'],
     'BookingOwnPart' => [
         'version' => 'string',
         'bookedBy' => 'ActedBy',
@@ -286,6 +288,7 @@ const WP12A_FIELDS = [
         'answers' => 'IntakeAnswer[]',
         'voice' => 'VoiceNote | null',
         'ai' => 'VisitAi | null',
+        'referral' => 'ReferralReason | null',
         'patientCanWrite' => 'boolean',
         'listUrl' => 'string',
         'callUrl' => 'string | null',
@@ -456,6 +459,33 @@ const WP12A_FIELDS = [
         'voice_note' => 'ApiVoiceNote | null',
     ],
     'ApiVoiceNote' => ['id' => 'string', 'url' => 'string', 'seconds' => 'number', 'recorded_at' => 'string'],
+    // 12c.
+    'ReferralNote' => ['kind' => 'ReferralKind', 'from' => 'string | null'],
+    'ReferralCount' => ['waiting' => 'number', 'url' => 'string'],
+    'ReferralReason' => ['kind' => 'ReferralKind', 'from' => 'string | null', 'reason' => 'string', 'askedAt' => 'string'],
+    'ReferralFacts' => [
+        'kind' => 'ReferralKind',
+        'from' => 'string | null',
+        'toDoctor' => 'string | null',
+        'toSpeciality' => 'string | null',
+        'askedAt' => 'string',
+        'until' => 'string',
+        'state' => 'ReferralState',
+    ],
+    'ReferralRow' => ['referral' => 'ReferralFacts', 'url' => 'string'],
+    'ReferralListPage' => ['barName' => 'string | null', 'referrals' => 'BookingListPage<ReferralRow>', 'bookingsUrl' => 'string'],
+    'ReferralPage' => [
+        'barName' => 'string | null',
+        'referral' => 'ReferralFacts',
+        'reason' => 'string',
+        'text' => 'ConsentText | null',
+        'acceptUrl' => 'string | null',
+        'declineUrl' => 'string | null',
+        'bookUrl' => 'string | null',
+        'toGone' => 'boolean',
+        'bookingUrl' => 'string | null',
+        'listUrl' => 'string',
+    ],
 ];
 
 /** The lists of words in the file that a PHP enum owns. */
@@ -465,7 +495,7 @@ const WP12A_WORDS = ['BookingStatus' => BookingStatus::class, 'RefundReason' => 
 const WP12A_SIDE_ONLY = ['RefundLine', 'CancelRules', 'ActedBy', 'OtherReaders', 'BookingRowOwn', 'MoveOffer', 'CancelOffer', 'PayStep'];
 
 /** The types that hold what the patient wrote or said, or lead to it. */
-const WP12A_HEALTH = ['IntakeAnswer', 'EarlierWords', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'VisitAiLine', 'VisitAi', 'ConsoleBookingPage', 'DangerList'];
+const WP12A_HEALTH = ['IntakeAnswer', 'EarlierWords', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'VisitAiLine', 'VisitAi', 'ConsoleBookingPage', 'DangerList', 'ReferralReason', 'ReferralPage'];
 
 it('has the pages that were reviewed and no other', function (): void {
     expect(BookingPagesContract::components())->toBe(WP12A_PAGES);

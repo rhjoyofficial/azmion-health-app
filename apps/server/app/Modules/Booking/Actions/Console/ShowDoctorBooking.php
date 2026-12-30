@@ -16,8 +16,10 @@ use App\Modules\Booking\Actions\Intake\ReadIntake;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\Http\Support\DoctorBookingRows;
+use App\Modules\Booking\Http\Support\ReferralPages;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Doctors\Support\ApprovedDoctor;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -36,6 +38,7 @@ final class ShowDoctorBooking
         private readonly FileStore $files,
         private readonly OpenForm $form,
         private readonly CallDoor $call,
+        private readonly ReferralPages $referrals,
     ) {}
 
     /**
@@ -61,6 +64,7 @@ final class ShowDoctorBooking
             'voice' => $this->voice($intake['voice']),
             // Made here and not in the constructor: whatever is wrong with the AI, the doctor gets the form and the recording.
             'ai' => rescue(fn (): ?array => app(VisitBrief::class)->forDoctor($doctor, $booking->id)),
+            'referral' => $this->referrals->reason($booking, (string) ApprovedDoctor::idOf($doctor)),
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
             'callUrl' => $this->call->forDoctor($booking->id),

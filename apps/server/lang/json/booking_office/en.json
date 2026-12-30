@@ -146,5 +146,9 @@
     "booking_office.own.voice": "What the patient said",
     "booking_office.own.voice_length": "{length}, recorded on {at}",
     "booking_office.own.voice_empty": "There is no recording.",
-    "booking_office.own.voice_play": "The recording of the patient"
+    "booking_office.own.voice_play": "The recording of the patient",
+    "booking_office.own.referral.referral": "Sent by another doctor",
+    "booking_office.own.referral.second_opinion": "Comes for a second opinion",
+    "booking_office.own.referral_from": "{doctor}, {date}",
+    "booking_office.own.referral_nameless": "A former doctor of ours"
 }

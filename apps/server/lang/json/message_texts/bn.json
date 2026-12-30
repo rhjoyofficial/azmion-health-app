@@ -36,6 +36,7 @@
     "message_texts.area.support": "সাপোর্ট",
     "message_texts.area.system": "পরীক্ষামূলক",
     "message_texts.area.vault": "স্বাস্থ্য ফাইল",
+    "message_texts.area.referral": "আরেকজন ডাক্তারের কাছে পাঠানো",
     "message_texts.name.accounts.deletion_accepted": "অ্যাকাউন্ট বন্ধ, মোছা হবে",
     "message_texts.name.accounts.deletion_last_notice": "মোছার আগে শেষ বার্তা",
     "message_texts.name.accounts.account_deleted": "অ্যাকাউন্ট মুছে গেছে",

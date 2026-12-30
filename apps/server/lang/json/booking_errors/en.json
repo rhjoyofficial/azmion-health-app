@@ -44,5 +44,14 @@
     "booking_errors.doctor_not_free": "This doctor is not free now. Choose another one.",
     "booking_errors.not_their_doctor": "This doctor is close to the patient or to whoever paid, so they cannot take this patient.",
     "booking_errors.not_waiting_any_more": "This patient has moved on. Look at the line again.",
-    "booking_errors.no_show_settled": "The money is already settled. Ask for a refund instead."
+    "booking_errors.no_show_settled": "The money is already settled. Ask for a refund instead.",
+    "booking_errors.referral_closed": "This is no longer open. Look at the page again.",
+    "booking_errors.referral_booked": "A consult is booked for this. Cancel it first.",
+    "booking_errors.referral_other_doctor": "You did not agree to this doctor. Choose a time of the doctor you were asked to see.",
+    "booking_errors.referral_too_early": "You can do this after the consult.",
+    "booking_errors.referral_own_side": "You are this patient or act for them, so you cannot send them to another doctor.",
+    "booking_errors.referral_to_self": "You cannot send a patient to yourself. Choose another doctor.",
+    "booking_errors.referral_doctor_unknown": "This doctor cannot be booked now. Choose another one.",
+    "booking_errors.referral_speciality_unknown": "This speciality is not offered now. Choose another one.",
+    "booking_errors.referral_open_already": "The patient already has an open request of this kind from this consult."
 }

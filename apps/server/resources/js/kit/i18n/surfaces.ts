@@ -39,6 +39,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'nav',
         'notices',
+        'referrals',
         // WP-17: the prescriptions of a person.
         'rx_my',
         'rx_report',

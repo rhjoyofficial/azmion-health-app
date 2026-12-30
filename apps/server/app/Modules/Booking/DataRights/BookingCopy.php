@@ -13,6 +13,7 @@ use App\Modules\Accounts\Support\Sections\KnownToday;
 use App\Modules\Accounts\Support\Sections\SectionPart;
 use App\Modules\Booking\Actions\Intake\ReadIntake;
 use App\Modules\Booking\Enums\BookingStatus;
+use App\Modules\Booking\Enums\ReferralState;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Models\DangerSignCheck;
@@ -20,10 +21,13 @@ use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
 use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Models\QueueEntry;
+use App\Modules\Booking\Models\Referral;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Booking\Support\DoctorOutOrder;
 use App\Modules\Booking\Support\DoctorsMove;
+use App\Modules\Booking\Support\ReferralStates;
+use App\Modules\Calls\Support\ConsultFacts;
 use App\Modules\DoctorPortal\Support\Interventions;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
@@ -60,6 +64,8 @@ final class BookingCopy
         private readonly BookedWith $with,
         private readonly BookingRefunds $refunds,
         private readonly Interventions $interventions,
+        private readonly ConsultFacts $consults,
+        private readonly ReferralStates $states,
     ) {}
 
     public function write(string $key, string $personId, ExportBundle $bundle): void
@@ -129,6 +135,7 @@ final class BookingCopy
                 $part->line('booking_recording', self::time($recording['recordedAt']), (string) $recording['seconds'], SectionPart::word('booking_seconds'), SectionPart::word('booking_recording_on_page'));
             }
         }
+        $this->referrals($part, $personId, $locale);
         $this->checks($part, $personId, $locale);
 
         $bundle->put($key, $part->toArray());
@@ -205,6 +212,44 @@ final class BookingCopy
             $part->line('booking_form', $question[$label], $answer);
         }
         $part->resource(self::answers($personId, $form->id, CarbonImmutable::parse($form->submitted_at), $items, ['url' => 'urn:dorodi:booking', 'valueString' => $booking->number]));
+    }
+
+    /** What a doctor asked for after a consult, with the reason: the page of the person shows it too (plan-WP-12 decision 43). */
+    private function referrals(SectionPart $part, string $personId, string $locale): void
+    {
+        $referrals = array_values(Referral::query()->whereIn('from_consult_id', $this->consults->idsOf($personId))->orderByDesc('created_at')->orderByDesc('id')->get()->all());
+        if ($referrals === []) {
+            return;
+        }
+        $states = $this->states->ofMany($referrals);
+        $all = new Collection($referrals);
+        $doctors = $this->with->doctors(array_values(array_unique([...self::each($all, 'from_doctor_id'), ...self::each($all, 'to_doctor_id')])));
+        $fields = $this->with->specialities(self::each($all, 'to_speciality_id'), $locale);
+        $named = static fn (?string $id): ?string => ($doctors[$id]['name'] ?? null) === null ? null : trim("{$doctors[$id]['title']} {$doctors[$id]['name']}");
+        foreach ($referrals as $one) {
+            $state = $states[$one->id];
+            $from = $named($one->from_doctor_id);
+            $to = $one->to_doctor_id === null ? ($fields[$one->to_speciality_id] ?? null) : $named($one->to_doctor_id);
+            $part->line('booking_referral', self::time($one->created_at), $from, SectionPart::word("booking_referral.{$one->kind}"), $to, $one->reason_enc,
+                SectionPart::word("booking_referral_state.{$state->value}"), self::time($one->decided_at));
+            $part->resource(array_filter([
+                'resourceType' => 'ServiceRequest',
+                'id' => $one->id,
+                'extension' => [['url' => 'urn:dorodi:referral-kind', 'valueString' => $one->kind], ['url' => 'urn:dorodi:referral-state', 'valueString' => $state->value]],
+                'status' => match ($state) {
+                    ReferralState::Waiting => 'draft',
+                    ReferralState::Agreed, ReferralState::Booked => 'active',
+                    ReferralState::Declined, ReferralState::Expired => 'revoked',
+                },
+                'intent' => 'proposal',
+                'subject' => ['reference' => "Patient/{$personId}"],
+                'authoredOn' => SectionPart::moment($one->created_at),
+                'requester' => $from === null ? null : ['display' => $from],
+                'performer' => $one->to_doctor_id === null || $to === null ? null : [['display' => $to]],
+                'performerType' => $one->to_doctor_id !== null || $to === null ? null : ['text' => $to],
+                'reasonCode' => [['text' => $one->reason_enc]],
+            ], fn (mixed $value): bool => $value !== null));
+        }
     }
 
     private function checks(SectionPart $part, string $personId, string $locale): void

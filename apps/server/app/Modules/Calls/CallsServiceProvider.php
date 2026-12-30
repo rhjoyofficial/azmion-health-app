@@ -13,6 +13,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Calls\Contracts\ServesConsult;
 use App\Modules\Calls\DataRights\CallSection;
 use App\Modules\Calls\DataRights\OpenCallBlocker;
 use App\Modules\Calls\Events\ConsultCallEnded;
@@ -43,6 +44,8 @@ final class CallsServiceProvider extends ServiceProvider
         $this->app->bind(CallPresence::class, CallTablePresence::class);
         $this->app->bind(CallDoor::class, WayToCall::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
+        // The same class, so that "reads the person" and "serves the consult" are one rule.
+        $this->app->bind(ServesConsult::class, DoctorOfConsult::class);
         $this->app->tag(CallSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(OpenCallBlocker::class, PersonDataRegistry::BLOCKERS);
         // plan-WP-15 decision 13: asked again when the SMS of a ring leaves.

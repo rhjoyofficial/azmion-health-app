@@ -184,6 +184,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/prescriptions/report',
         'patient/prescriptions/report-new',
         'patient/prescriptions/show',
+        'patient/referrals/index',
+        'patient/referrals/show',
         'patient/settings/security',
         'patient/vault/add',
         'patient/vault/index',

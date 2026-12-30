@@ -104,6 +104,8 @@ final class ReadableNotices
                     self::SHARE_STARTED => $this->shares->started($reader, $notice->person_id),
                     default => false,
                 } ? true : null,
+                // It says that a doctor wants another doctor to look: only who may answer it.
+                'referral' => $notice->person_id !== null && $this->people->manages($reader, $notice->person_id) ? true : null,
                 // A conversation belongs to the login that wrote it.
                 'security', 'staff', 'support' => true,
                 'doctor', 'system' => $notice->person_id === null ? true : null,
@@ -123,6 +125,7 @@ final class ReadableNotices
         $type = $notice->data['type'] ?? null;
         $area = strstr($notice->template_key, '.', true);
         if (($type !== null && ! NoticeAddresses::knows($type)) || $area === false || ($area === 'booking' && $type !== 'booking') || ($type === 'booking' && ! in_array($area, ['booking', 'consult'], true))
+            || ($area === 'referral') !== ($type === 'referral')
             || ($type !== null && ! Str::isUuid($notice->data['id'] ?? null))) {
             return null;
         }

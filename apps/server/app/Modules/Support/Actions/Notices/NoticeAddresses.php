@@ -22,6 +22,8 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // plan-WP-12 decision 43: a doctor asks the patient to see another doctor.
+        'referral' => ['app' => '/app/people/{person}/referrals/{id}'],
         // The page where the doctor writes, signs and ends (WP-17).
         'consult_prescription' => ['console' => '/console/consults/{id}/prescription'],
         // The patient's page; for the doctor the one paper that doctor signed; for the medical lead the page that asks for a reason first.
