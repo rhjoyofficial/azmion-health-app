@@ -231,6 +231,23 @@ describe('what is done already', () => {
         expect(lastVisit()[1]?.data).toEqual(YES);
     });
 
+    it('says before a cancel whose money it is when somebody else paid', async () => {
+        renderKit(
+            <NewDoctor
+                {...movedByDoctor}
+                cancel={{
+                    ...movedByDoctor.cancel!,
+                    paidBy: { who: 'helper', name: 'Karim Uddin' },
+                }}
+            />,
+        );
+        await press(mine('cancel'));
+
+        expect(screen.getByRole('alertdialog')).toHaveTextContent(
+            'goes back to Karim Uddin',
+        );
+    });
+
     it('takes "this time fits me", and a refusal is said there', async () => {
         renderKit(<NewDoctor {...movedByDoctor} />);
         await press(mine('time.ok'));
