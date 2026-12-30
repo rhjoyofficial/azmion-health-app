@@ -9,11 +9,12 @@ declare(strict_types=1);
 use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Prescriptions\Http\Controllers\Web\OwnMedicineController;
 use App\Modules\Prescriptions\Http\Controllers\Web\PrescriptionController;
+use App\Modules\Prescriptions\Http\Controllers\Web\ReportController;
 use App\Modules\Prescriptions\Support\RxPermissions;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:'.RxPermissions::READ])
-    ->name('app.')->whereUuid(['person', 'prescription', 'reminder', 'conflict'])->where(['version' => '[1-9][0-9]{0,3}'])->group(function (): void {
+    ->name('app.')->whereUuid(['person', 'prescription', 'reminder', 'conflict', 'consult', 'chat'])->where(['version' => '[1-9][0-9]{0,3}'])->group(function (): void {
         Route::get('people/{person}/prescriptions', [PrescriptionController::class, 'index'])->middleware(['throttle:api', 'person:prescriptions'])->name('people.prescriptions.index');
         // What the patient's side does with it: each Action reads the person from the row and asks for the right itself.
         Route::middleware(Idempotency::class)->group(function (): void {
@@ -21,7 +22,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::patch('medicine-reminders/{reminder}', [OwnMedicineController::class, 'reminder'])->middleware('throttle:api')->name('medicine-reminders.update');
             Route::post('private-conflicts/{conflict}/read', [OwnMedicineController::class, 'read'])->middleware('throttle:api')->name('private-conflicts.read');
             Route::post('private-conflicts/{conflict}/show', [OwnMedicineController::class, 'show'])->middleware('throttle:rx_show')->name('private-conflicts.show');
+            Route::post('consults/{consult}/report', [ReportController::class, 'store'])->middleware('throttle:api')->name('consults.report.store');
         });
+        // A report after a consult: free, until the window of the consult ends (decision 39).
+        Route::get('consults/{consult}/report', [ReportController::class, 'create'])->middleware('throttle:api')->name('consults.report.create');
+        Route::get('reports/{chat}', [ReportController::class, 'show'])->middleware('throttle:api')->name('reports.show');
         Route::prefix('prescriptions')->name('prescriptions.')->group(function (): void {
             Route::get('/', [PrescriptionController::class, 'menu'])->middleware('throttle:api')->name('menu');
             Route::get('{prescription}', [PrescriptionController::class, 'show'])->middleware('throttle:api')->name('show');

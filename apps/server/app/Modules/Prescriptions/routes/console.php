@@ -6,6 +6,7 @@ use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Prescriptions\Http\Controllers\Admin\OfficePrescriptionController;
 use App\Modules\Prescriptions\Http\Controllers\Console\MedicineSearchController;
 use App\Modules\Prescriptions\Http\Controllers\Console\OwnPrescriptionController;
+use App\Modules\Prescriptions\Http\Controllers\Console\ReportController;
 use App\Modules\Prescriptions\Http\Controllers\Console\SignPrescriptionController;
 use App\Modules\Prescriptions\Http\Controllers\Console\WritePrescriptionController;
 use App\Modules\Prescriptions\Support\RxPermissions;
@@ -14,7 +15,13 @@ use Illuminate\Support\Facades\Route;
 // WP-17a: the doctor writes, signs, changes, cancels and closes (plan-WP-17, routes). The keys say what a doctor may do at all; whose
 // consult it is, RxAccess asks behind every one of them.
 Route::prefix('console')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page'])->name('console.')
-    ->whereUuid(['consult', 'prescription'])->group(function (): void {
+    ->whereUuid(['consult', 'prescription', 'chat'])->group(function (): void {
+        // Reports that patients sent after a consult (decision 39).
+        Route::prefix('reports')->middleware('can:'.RxPermissions::ANSWER_REPORT)->name('reports.')->group(function (): void {
+            Route::get('/', [ReportController::class, 'index'])->middleware('throttle:api')->name('index');
+            Route::get('{chat}', [ReportController::class, 'show'])->middleware('throttle:api')->name('show');
+            Route::post('{chat}/answer', [ReportController::class, 'answer'])->middleware(['throttle:rx_write', Idempotency::class])->name('answer');
+        });
         Route::prefix('consults/{consult}')->middleware('can:'.RxPermissions::WRITE)->name('consults.prescription.')->group(function (): void {
             Route::get('prescription', [WritePrescriptionController::class, 'show'])->middleware('throttle:api')->name('show');
             Route::put('prescription', [WritePrescriptionController::class, 'save'])->middleware('throttle:rx_draft')->name('save');

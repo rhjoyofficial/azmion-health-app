@@ -485,6 +485,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/bookings',
             permission: 'booking.intake.read',
         },
+        // WP-17: reports that patients sent after a consult.
+        {
+            key: 'reports',
+            labelKey: 'nav.console.reports',
+            icon: FileText,
+            href: '/console/reports',
+            permission: 'doctor_portal.chats.answer',
+        },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
             key: 'application',

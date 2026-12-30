@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Prescriptions\Documents\RxDrawings;
 use App\Modules\Prescriptions\Models\MedicationReminder;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
@@ -23,6 +24,7 @@ use App\Modules\Prescriptions\Support\PatientPapers;
 use App\Modules\Prescriptions\Support\PictureCell;
 use App\Modules\Prescriptions\Support\PrivateNote;
 use App\Modules\Prescriptions\Support\PrivateNotes;
+use App\Modules\Prescriptions\Support\ReportAccess;
 use App\Modules\Prescriptions\Support\RxText;
 use App\Modules\Prescriptions\Support\ShownPrescription;
 use App\Modules\Prescriptions\Support\WaitingLines;
@@ -36,7 +38,7 @@ use Illuminate\Database\Eloquent\Model;
 final readonly class PatientPage
 {
     public function __construct(private DosePictures $pictures, private SettingsService $settings, private AccessLogger $log, private FileStore $files,
-        private PrivateNotes $notes, private CourseReminders $reminders) {}
+        private PrivateNotes $notes, private CourseReminders $reminders, private ReportAccess $reports, private ConsultStates $consults) {}
 
     /** The list of one person. */
     public static function listUrl(string $personId): string
@@ -93,6 +95,7 @@ final readonly class PatientPage
                 'url' => self::url($id, "/versions/{$one->version_no}"),
             ], $shown->versions),
             'officePhone' => $this->settings->string('brand.support_phone'),
+            'reportUrl' => $this->reportUrl($shown, $viewer),
             ...$this->ownSide($shown, $viewer),
         ];
     }
@@ -130,6 +133,15 @@ final readonly class PatientPage
                 'showUrl' => $note->isShownToDoctor || ! $isOwnSide ? null : "/app/private-conflicts/{$note->id}/show",
             ])->all()),
         ];
+    }
+
+    /** Where a report for the doctor of this consult is sent (decision 39); null when this reader sends none or the free days are over. */
+    private function reportUrl(ShownPrescription $shown, User $viewer): ?string
+    {
+        $consultId = $shown->prescription->consult_id;
+        $mayAsk = PatientPapers::isOwnSide($shown->basis) && $this->reports->basis($viewer, $shown->prescription->person_id, $consultId) !== null;
+
+        return $mayAsk && $this->reports->isOpen($this->consults->get($consultId)) ? "/app/consults/{$consultId}/report" : null;
     }
 
     /** The same drawing as on the paper, as plain values. @return array<string, mixed> RxCell */
