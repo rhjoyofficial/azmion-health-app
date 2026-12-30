@@ -21,6 +21,9 @@ use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
+use App\Modules\Calls\Jobs\DecideOverdueJob;
+use App\Modules\Calls\Jobs\LookAtRoomsJob;
+use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -150,6 +153,10 @@ Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new WipePayoutAccountsJob)->dailyAt('04:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 
+// The video call (plan-WP-16): who is in each open room, the ring that goes on, and the ends nobody decided in time.
+Schedule::job(new LookAtRoomsJob)->everyFifteenSeconds()->withoutOverlapping(2);
+Schedule::job(new RingJob)->everyMinute()->withoutOverlapping(5);
+Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 

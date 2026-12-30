@@ -94,7 +94,7 @@ services:
     restart: unless-stopped
 
   livekit:
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.1
     command: ["--config", "/etc/livekit.yaml"]
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?run scripts/setup-local.ps1 first}: ${LIVEKIT_API_SECRET:?run scripts/setup-local.ps1 first}"
@@ -120,6 +120,8 @@ services:
       - films_in:/var/films/in:ro
       - films_out:/var/films/out:ro
       - films_signs:/var/films/signs:ro
+      # Read by TokenLifeTest: a token of ours must be dead before the call server forgets who was taken out.
+      - ./livekit:/var/infra/local/livekit:ro
     ports:
       - "127.0.0.1:${APP_PORT:-58000}:8000"
     healthcheck:

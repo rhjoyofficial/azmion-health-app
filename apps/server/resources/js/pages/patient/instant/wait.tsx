@@ -212,9 +212,10 @@ export default function InstantWait(page: InstantWaitPage) {
                                 </p>
                             ) : (
                                 <Button asChild block className={wrapButton}>
-                                    <Link href={page.callUrl}>
+                                    {/* A page of its own: only its own answer allows the camera. */}
+                                    <a href={page.callUrl}>
                                         {t('queue.wait.call')}
-                                    </Link>
+                                    </a>
                                 </Button>
                             )}
                         </>

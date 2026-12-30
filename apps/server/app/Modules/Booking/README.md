@@ -55,7 +55,7 @@ The seat stands before the booking, and only the place in the line says which se
 - `Support/DutyPost`: the shift behind a login that runs now, as a duty doctor or as its supervisor, and which duty doctor is free. A supervisor of no running shift gets a 404, also with the right to assign.
 - `Support/WholeLine`: the only query of the whole line, twenty rows after a cursor. Each half reads its own index.
 - `Support/LineReads`: the access log of the two pages of the line. They ask again every ten seconds, so one reader of one patient is one line in 15 minutes. The log itself decides that, never the browser.
-- `Calls/Actions/EndPracticeConsult`: the end of a consult on a machine of ours ("practice: end"). WP-16 replaces it with the end of the real call.
+- `Calls/Actions/EndPracticeConsult`: the end of a consult on a machine of ours ("practice: end"). It is there only while calls are switched off; otherwise the end of the real call does it, through `CallBooking::finish()`.
 - `Http/Support/BookingParts`: the parts of a page that more than one page shows.
 - `Accounts/Support/WhoToCall`: whose number the office calls about a person.
 

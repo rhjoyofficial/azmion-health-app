@@ -558,10 +558,10 @@ test('no file filters persons by erased_at itself except the named ones: the res
 });
 
 /*
- * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its two methods names
- * the files that may call it. Both lists are empty until WP-18 adds its classes.
+ * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its methods names
+ * the files that may call it. The lists of WP-18 are empty until it adds its classes; the page of a call (WP-16) shows a doctor age and sex.
  */
-const ARCH_FACTS_CALLERS = ['forDuty' => [], 'birthDate' => []];
+const ARCH_FACTS_CALLERS = ['forDuty' => [], 'birthDate' => [], 'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php']];
 
 test('PersonFacts is called only by the files named for each method', function (string $method, string $mark): void {
     $fixture = dirname(__DIR__).'/Fixtures/Architecture/PersonFactsCalls.php';
@@ -572,7 +572,7 @@ test('PersonFacts is called only by the files named for each method', function (
         ->and($lines)->toBe($planted)
         ->and(method_exists('App\Modules\Accounts\Support\PersonFacts', $method))->toBeTrue()
         ->and(array_values(array_diff(archHitFiles(SourceScan::methodCalls(SourceScan::appFiles(), [strtolower($method)])), ARCH_FACTS_CALLERS[$method])))->toBe([]);
-})->with([['forDuty', 'DUTY'], ['birthDate', 'BIRTH']]);
+})->with([['forDuty', 'DUTY'], ['birthDate', 'BIRTH'], ['forCall', 'CONSULT']]);
 
 // plan-WP-08 decision 33: a run that names a person may tombstone that person's login, so only EraseAccount makes one.
 /** @return list<string> "path:line person" for each `new ErasureRun(...)` with its fifth argument, written by place or by name */

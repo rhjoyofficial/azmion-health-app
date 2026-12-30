@@ -27,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - the text is published and written for patients (a doctor's text has its own writer, decision 25);
  * - the giver may give it: the person themself or a family manager of a dependant; a caregiver only by the method
  *   `caregiver_on_behalf`, for a consult, with a live `consult_on_behalf` grant. No yes is a 404, never a 403;
- * - a code consent carries its proof, a spoken one its consult and its place in the recording.
+ * - a code consent carries its proof, a spoken one its consult, its place in the recording and the doctor who heard it.
  * The row gets the app's own time with its microseconds (Clock, so a test can order two rows) and the device; the audit
  * row is `consent.given` or `consent.withdrawn` and never holds the proof.
  *
@@ -54,6 +54,7 @@ final class RecordConsent
      * @param  string  $context  one of `consent_records.context`
      * @param  string|null  $purpose  one purpose of the text alone (the AI listening switch); null for the whole text
      * @param  string|null  $deviceSessionId  the device when the request has none yet (sign-up); else the request's own
+     * @param  string|null  $heardByDoctorId  only for `doctor_verbal`: the doctor who heard the yes (plan-WP-16 decision 24)
      *
      * @throws AccountsProblem consent_text_changed (409), consent_document_refused (422)
      * @throws NotFoundHttpException the giver may not give this for the person
@@ -71,13 +72,14 @@ final class RecordConsent
         #[SensitiveParameter] ?string $proofRef = null,
         ?int $recordingOffsetMs = null,
         ?string $deviceSessionId = null,
+        ?string $heardByDoctorId = null,
     ): ConsentRecord {
-        $this->assertShape($action, $method, $context, $proofRef, $recordingOffsetMs);
+        $this->assertShape($action, $method, $context, $proofRef, $recordingOffsetMs, $heardByDoctorId);
         $this->assertDocument($document, $purpose);
         $this->assertGiver($givenBy, $personId, $method, $context);
 
         return $this->write($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs,
-            $deviceSessionId ?? $this->context->deviceSessionId());
+            $deviceSessionId ?? $this->context->deviceSessionId(), $heardByDoctorId);
     }
 
     /**
@@ -113,7 +115,7 @@ final class RecordConsent
             new ConsentTarget('caregiver_link', (string) $link->id), null, null, $given->device_session_id);
     }
 
-    private function assertShape(string $action, string $method, string $context, ?string $proofRef, ?int $recordingOffsetMs): void
+    private function assertShape(string $action, string $method, string $context, ?string $proofRef, ?int $recordingOffsetMs, ?string $heardByDoctorId): void
     {
         if (! in_array($action, self::ACTIONS, true) || ! in_array($method, self::METHODS, true)) {
             throw new InvalidArgumentException('a consent is given or withdrawn, by one of the four methods');
@@ -123,6 +125,9 @@ final class RecordConsent
         }
         if ($method === 'doctor_verbal' && ($context !== 'consult' || $recordingOffsetMs === null)) {
             throw new InvalidArgumentException('a spoken consent is for a consult and needs its place in the recording');
+        }
+        if (($method === 'doctor_verbal') !== ($heardByDoctorId !== null)) {
+            throw new InvalidArgumentException('a spoken consent names the doctor who heard it, and no other one does');
         }
     }
 
@@ -168,8 +173,9 @@ final class RecordConsent
         #[SensitiveParameter] ?string $proofRef,
         ?int $recordingOffsetMs,
         ?string $deviceSessionId,
+        ?string $heardByDoctorId = null,
     ): ConsentRecord {
-        return DB::transaction(function () use ($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs, $deviceSessionId): ConsentRecord {
+        return DB::transaction(function () use ($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs, $deviceSessionId, $heardByDoctorId): ConsentRecord {
             $record = new ConsentRecord;
             $record->forceFill([
                 'person_id' => $personId,
@@ -177,6 +183,7 @@ final class RecordConsent
                 'method' => $method,
                 'proof_ref' => $proofRef,
                 'recording_offset_ms' => $recordingOffsetMs,
+                'heard_by_doctor_id' => $heardByDoctorId,
                 'purpose' => $purpose,
                 'consent_document_id' => $document->getKey(),
                 'action' => $action,
