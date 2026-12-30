@@ -163,10 +163,16 @@ final class RxFixtures
         return test()->withHeaders(['Idempotency-Key' => $key ?? (string) Str::uuid()])->postJson($url, $data);
     }
 
-    /** One prescription signed through the routes. */
-    public static function signed(Consult $consult, string $contents = 'paracetamol'): Prescription
+    /** The change that is open is signed with this content alone. The doctor is signed in. */
+    public static function signedChange(Consult $consult, string $contents): Prescription
     {
-        $saved = self::save($consult, [self::lineInput($contents)])->assertOk();
+        return self::signed($consult, $contents, (string) test()->getJson("/console/consults/{$consult->id}/prescription")->assertOk()->json('draft.version'));
+    }
+
+    /** One prescription signed through the routes. */
+    public static function signed(Consult $consult, string $contents = 'paracetamol', ?string $version = null): Prescription
+    {
+        $saved = self::save($consult, [self::lineInput($contents)], $version)->assertOk();
         self::post("/console/prescriptions/{$saved->json('prescriptionId')}/sign", ['wordsHash' => self::hash($consult, $saved->json('version'))])->assertOk();
 
         return Prescription::query()->findOrFail($saved->json('prescriptionId'));

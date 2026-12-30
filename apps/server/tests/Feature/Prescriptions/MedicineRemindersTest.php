@@ -49,7 +49,7 @@ beforeEach(function (): void {
     /** The clock goes to this time of a day in Dhaka, and the round comes by. */
     $this->round = function (int $after, string $time): void {
         $this->clock->set(CarbonImmutable::parse(($this->day)($after)." {$time}", 'Asia/Dhaka')->utc()->format('Y-m-d H:i:s'));
-        dispatch_sync(new PlanMedicineTimesJob);
+        app()->call([new PlanMedicineTimesJob, 'handle']);
     };
     $this->planned = fn (): array => ScheduledNotification::query()->where('ref_type', 'medication_reminder')->where('status', 'pending')->orderBy('fire_at')->get()
         ->map(fn (ScheduledNotification $one): string => DhakaTime::toDhaka($one->fire_at)->format('H:i'))->all();
@@ -175,7 +175,7 @@ it('rings no more from the moment the paper is cancelled or replaced', function 
     } else {
         RxFixtures::post("/console/prescriptions/{$paper->id}/change", ['reason' => 'The dose was too high'])->assertCreated();
         expect(($this->rows)()->sole()->is_active)->toBeTrue();
-        RxFixtures::signed($this->consult, 'loratadine');
+        RxFixtures::signedChange($this->consult, 'loratadine');
     }
 
     expect($one->refresh()->is_active)->toBeFalse()->and(app(MedicineTimes::class)->stillWanted($one->id, $this->user->id))->toBeFalse()->and(($this->planned)())->toBe([])
@@ -209,7 +209,7 @@ it('says a week before "until the next visit" ends that the visit is due, once, 
     // No visit was agreed, so it ends after 90 days: from day 83 on.
     foreach ([82 => 0, 83 => 1, 84 => 1, 91 => 1] as $day => $times) {
         $this->clock->set(CarbonImmutable::parse(($this->day)($day).' 10:05', 'Asia/Dhaka')->utc()->format('Y-m-d H:i:s'));
-        dispatch_sync(new TellVisitDueJob);
+        app()->call([new TellVisitDueJob, 'handle']);
         expect($told())->toBe($isOpenEnd ? $times : 0, "day {$day}");
     }
 })->with(['until the next visit' => true, 'thirty days' => false]);

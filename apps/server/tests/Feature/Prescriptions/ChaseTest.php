@@ -78,7 +78,7 @@ it('stays when only somebody it was shared with has opened it, and goes for whoe
 it('does not count the old version of a changed paper as opened', function (): void {
     $paper = ($this->paper)();
     RxFixtures::post("/console/prescriptions/{$paper->id}/change", ['reason' => 'The dose was too high'])->assertCreated();
-    RxFixtures::signed($this->consult, 'loratadine');
+    RxFixtures::signedChange($this->consult, 'loratadine');
     PeopleFixtures::web($this->user);
     PeopleFixtures::visit("/app/prescriptions/{$paper->id}/versions/1")->assertOk();
     expect(($this->waiting)())->toHaveCount(1);
