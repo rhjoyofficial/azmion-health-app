@@ -12,7 +12,7 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 
 ## How a call runs (WP-16a)
 
-- **Who may come in** is one question in one place: `Support/MayEnter`. A controller asks `CallRequest::of()`. Every new token asks again, so whoever lost the right stays out at the next one (20 minutes at most).
+- **Who may come in** is one question in one place: `Support/MayEnter`. A controller asks `CallRequest::of()`. Every write asks a second time behind its lock, on the locked row, and goes by that role: the doctor may have changed in between. Every new token asks again, so whoever lost the right stays out at the next one (20 minutes at most).
 - **The browser is not believed.** `Jobs/LookAtRoomsJob` asks the call server every 15 seconds who is there (`Actions/Room/LookAtRoom`); its notices (`/webhooks/livekit`) and the word of a browser (`/published`, `/leave`) only start such a look earlier.
 - **Nobody hears the other before the gate is open** (`call_sessions.gate_opened_at`): both are there, the consent stands, the doctor pressed "Start". Rights in the room are given by `Support/RightsNow` alone.
 - **"A doctor now"** has no slot: the call begins with the yes of the doctor, and `CallBooking` locks and ends it through `PatientLine`. When the patient goes back into the line, `GiveConsultDoctor` takes the first doctor out of the room and their "Start" away.

@@ -23,6 +23,7 @@ use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\FinishConsult;
 use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
+use App\Modules\Calls\Support\MayEnter;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -41,6 +42,7 @@ final class EndCall
     private const array REGULAR = [EndReason::Normal, EndReason::TimeLimit];
 
     public function __construct(
+        private readonly MayEnter $mayEnter,
         private readonly ConsultRows $rows,
         private readonly CallStates $states,
         private readonly FinishConsult $finish,
@@ -83,6 +85,10 @@ final class EndCall
     {
         $ended = DB::transaction(function () use ($consultId, $reason, $doctor, $sessionId): ?CallSession {
             $consult = $this->rows->lockWithBooking($consultId);
+            if ($doctor !== null) {
+                // On the locked row: the open try may be that of the next doctor.
+                self::assertDoctor($this->mayEnter->assert($doctor, $consult));
+            }
             $session = $this->rows->openSession($consultId);
             if ($session === null || ($sessionId !== null && $session->id !== $sessionId)) {
                 // Nothing runs. "Interrupted" without a room is an open question, and "End" does not answer it.

@@ -60,15 +60,13 @@ final class AskToken
     public function handle(User $user, string $consultId, bool $takeOver = false): CallPlace
     {
         $this->door->assertOpen();
-        $consult = Consult::query()->findOrFail($consultId);
-        $role = $this->mayEnter->assert($user, $consult);
-        $facts = $this->bookings->facts($consult->booking_id);
-        $this->assertTime($consult, $facts);
-        $this->assertConsent($consult, $facts, $role);
+        // The quick no, without a lock.
+        $this->mayComeNow($user, Consult::query()->findOrFail($consultId));
 
-        [$session, $place, $people] = DB::transaction(function () use ($user, $consultId, $role, $takeOver): array {
+        [$consult, $session, $place, $people] = DB::transaction(function () use ($user, $consultId, $takeOver): array {
             $consult = $this->rows->lockForPresence($consultId);
-            $this->assertOpen($consult);
+            // Asked again on the locked row: the patient may have gone to another doctor while we waited. This role counts.
+            $role = $this->mayComeNow($user, $consult);
             $session = $this->sessions->handle($consult, $role);
             $people = $this->rows->participants($session->id);
             $this->assertAdult($consult, $role, $people);
@@ -79,7 +77,7 @@ final class AskToken
                     ->update(['answered_at' => $this->clock->now(), 'ended_at' => $this->clock->now(), 'updated_at' => $this->clock->now()]);
             }
 
-            return [$session, $place, $this->rows->participants($session->id)];
+            return [$consult, $session, $place, $this->rows->participants($session->id)];
         }, 3);
 
         $this->makeRoom($session, $place);
@@ -92,6 +90,16 @@ final class AskToken
             $place->id,
             $session->id,
         );
+    }
+
+    private function mayComeNow(User $user, Consult $consult): CallRole
+    {
+        $role = $this->mayEnter->assert($user, $consult);
+        $facts = $this->bookings->facts($consult->booking_id);
+        $this->assertTime($consult, $facts);
+        $this->assertConsent($consult, $facts, $role);
+
+        return $role;
     }
 
     private function assertOpen(Consult $consult): void

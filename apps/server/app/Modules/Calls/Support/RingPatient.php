@@ -7,6 +7,7 @@ namespace App\Modules\Calls\Support;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Events\ConsultRing;
 use App\Modules\Calls\Models\CallRing;
 use App\Modules\Calls\Models\Consult;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 final class RingPatient
 {
     public function __construct(
+        private readonly MayEnter $mayEnter,
         private readonly ConsultRows $rows,
         private readonly Sides $sides,
         private readonly CallNotices $notices,
@@ -32,6 +34,8 @@ final class RingPatient
     {
         $ring = DB::transaction(function () use ($consultId, $doctor): ?CallRing {
             $consult = $this->rows->lock($consultId);
+            // On the locked row: only the doctor of this moment rings.
+            EndCall::assertDoctor($this->mayEnter->assert($doctor, $consult));
             $session = $this->rows->openSession($consultId);
             if ($session === null || $this->sides->patient($this->rows->participants($session->id)->where('connected', true), $consult)->isNotEmpty()) {
                 return null;
