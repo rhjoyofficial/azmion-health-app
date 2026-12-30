@@ -14,6 +14,7 @@ use App\Modules\Doctors\Enums\SwapCloseReason;
 use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Payments\Contracts\DoctorPayouts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,7 +27,7 @@ use LogicException;
  *
  * "Mark as left" calls it as its last step, inside its transaction, after the status moved and the free times went. While a
  * patient with the same number is on hold nothing is removed (ErasureHold) and the doctor has left all the same; the night
- * job asks again. WP-13 adds the second thing that has to wait: a withdrawal of money that is still open.
+ * job asks again. The same while we owe the doctor money (WP-13): the account to pay to would be gone.
  */
 final class LeftDoctorData
 {
@@ -38,6 +39,7 @@ final class LeftDoctorData
     public function __construct(
         private readonly SecondStepLock $lock,
         private readonly ErasureHold $hold,
+        private readonly DoctorPayouts $payouts,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -71,7 +73,7 @@ final class LeftDoctorData
             if (! in_array($doctorId, self::waiting(), true)) {
                 return ErasureOutcome::NotDue;
             }
-            if ($this->hold->blocks($userId)) {
+            if ($this->hold->blocks($userId) || $this->payouts->isOwedMoney($doctorId)) {
                 return ErasureOutcome::Kept;
             }
             $now = $this->clock->now();

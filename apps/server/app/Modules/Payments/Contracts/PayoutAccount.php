@@ -36,9 +36,15 @@ final readonly class PayoutAccount
         return substr($this->number, -4);
     }
 
+    /** @return array{method: string, holder: string, provider: string, branch: string|null, number: string} */
+    public function facts(): array
+    {
+        return ['method' => $this->method, 'holder' => $this->holder, 'provider' => $this->provider, 'branch' => $this->branch, 'number' => $this->number];
+    }
+
     public function toText(): string
     {
-        return json_encode(['method' => $this->method, 'holder' => $this->holder, 'provider' => $this->provider, 'branch' => $this->branch, 'number' => $this->number], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        return json_encode($this->facts(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     }
 
     /** Null when the text is no account of this form: it was written before there was one, and nobody can be paid to it. */

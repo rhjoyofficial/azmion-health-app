@@ -10,6 +10,9 @@ interface DoctorPayouts
     /** A request that waits, that was agreed, or that lies in a batch the bank has not paid: the account is still needed. */
     public function isUnderWay(string $doctorId): bool;
 
+    /** Something under way, or money on the balance that was not asked for yet: whoever takes the account away takes the way to be paid away. */
+    public function isOwedMoney(string $doctorId): bool;
+
     /** The number and the second step of the login were both changed, and finance has not spoken to the doctor yet: no new account until then. */
     public function isStoppedAfterRecovery(string $doctorId): bool;
 }
