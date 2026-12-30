@@ -1,0 +1,58 @@
+# Verify: WP-17 Prescriptions
+
+- Change folder: `sdlc/0001-health-app-build/`. Reads plan-WP-17.md.
+- This file holds part 17a (writing, checks, signing, closing). Part 17b adds its own block.
+- Date: 30 Dec 2026. Branch `wp/17-prescriptions`, head e9ca9b8c5 (main b1ece9e42 merged in). The whole test set of this head runs on GitHub; its result is written in the pull request and not here.
+- Everything below ran on the developer PC, PostgreSQL 18.7, in databases of its own. Each number stands with the commit it was seen on.
+
+## On the head itself, e9ca9b8c5
+
+| What | Result |
+|---|---|
+| The files that main and the branch both touched, with signing and closing | 101 passed |
+| Races on two connections, both orders, READ COMMITTED and REPEATABLE READ | 44 passed |
+| Types of the front end, Larastan | no error |
+
+## On a795da72d, the last commit before the merge
+
+| What | Result |
+|---|---|
+| The module `tests/Feature/Prescriptions`, in two halves | 198 and 139 passed |
+| Architecture, list of routes, list of permissions | 135 passed |
+| Erasure and "my data" of accounts, booking, doctors, payments, health records | 134 passed; the one repaired erasure file 3 passed |
+| Sample data: `DoctorsSampleTest`, all 13 cases, each seen green, in several runs | passed |
+| Sample data: `SampleDataTest`, first three of six parts | 27 passed |
+
+## Before that
+
+| What | Commit | Result |
+|---|---|---|
+| Neighbours: booking, calls, core, notices, settings, support, pages | 98d543fd4 and later | green, after repairs that came out of them |
+| The way back of both migrations and up again: the dump of the schema is the same | 077df206c | same |
+| Browser journeys: written, a stop held, the line cut, signed once at 1440 px in English; the same at 390 px in Bangla; the supervisor reads on the console; the medical lead cancels; the doctor sees it | 6750a5464 | 5 of 5 ok |
+
+## Guards taken out one by one
+
+A guard is taken out of the code, its tests run, and they must turn red.
+
+| List | Red | Commit |
+|---|---|---|
+| Medicines that are never given from a distance | 13 of 13 | f0bf9fa1e, ccb6f5b36 |
+| Checks while writing and signing | all but one; that one ("the rules are not asked") had no test at first, has one since cbe87a838, and its red run is still to be read | ccb6f5b36, e9ca9b8c5 |
+| Signing | all; two had no test at first, both have one now and are red | ccb6f5b36, c27040993 |
+| Nightly check of the seals | 18 of 18 | ccb6f5b36 |
+| Who may close for a doctor and read in the office | 11 of 11 | 394975626 |
+
+## What the checks found and what became of it
+
+- The supervisor is a doctor's account and had no door at all to close for a doctor or to read. It has one on the console now.
+- Somebody of the office could have read a prescription of their own family. That is refused, also for former family and for people with a share that was not taken back.
+- A double tap could sign twice after a fast answer in the browser. Repaired; the server refused the second one before that too.
+- A time written through the query builder lost its microseconds, so two steps of the clean-up and of the list of unsigned prescriptions compared wrong times. Repaired.
+
+## Not checked here
+
+- `SampleDataTest` parts four to six and the other sample files: a time limit on this PC ended them, so they have no result. GitHub runs them.
+- Real phones, Safari and Firefox, a screen reader, a slow real line.
+- Real medicines. The lists hold 200 made-up brands, and no doctor has approved a rule yet. Signing is switched off for that reason.
+- The Bangla has not been read by a native reader.
