@@ -13,6 +13,9 @@ final class DoctorMoneyPagesContract
     /** What every page gets (App\Core\Ui\SharedUiProps, HandleInertiaRequests). */
     private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'pickedPerson', 'menuCounts', 'unreadNotices'];
 
+    /** And every page of the admin (AdminSurfacePrompts); a page of a doctor names them in its own type. */
+    private const array ADMIN = ['stepUp', 'problem'];
+
     private static ?PagesContract $reader = null;
 
     /**
@@ -27,6 +30,8 @@ final class DoctorMoneyPagesContract
 
         $pages = array_merge(...array_map(self::$reader->membersOf(...), array_keys(self::FILES)));
 
-        return self::$reader->mismatches($pages[$component][1], array_diff_key($props, array_flip(self::SHARED)));
+        $shared = str_starts_with($component, 'admin/') ? [...self::SHARED, ...self::ADMIN] : self::SHARED;
+
+        return self::$reader->mismatches($pages[$component][1], array_diff_key($props, array_flip($shared)));
     }
 }
