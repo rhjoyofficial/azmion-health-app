@@ -107,9 +107,9 @@ return [
         'bookings.cancel_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:cancel_reason', 'owner_wp' => 'WP-12', 'implemented' => true],
         // Text the office types about a missed consult, for the same reason. The columns that point at the staff are actor references.
         'no_show_records.override_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:override_reason', 'owner_wp' => 'WP-12', 'implemented' => true],
-        // The copy says it with the state of the booking (missed, in the line) and with what goes back.
-        'no_show_records.booking_id' => ['subject' => 'person', 'export' => 'none: the exported booking says that it was missed and what goes back', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
-        'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'none: the place in the line of that day; the booking itself is exported', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // The time in the line and a missed consult, with the booking.
+        'no_show_records.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
         'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // Why the doctor could not come is not in the copy: it is the doctor's own, and may be an illness (plan-WP-19 decision 19).

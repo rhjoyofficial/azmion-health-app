@@ -20,6 +20,7 @@ use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
+use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Booking\Support\OpenOffer;
 use App\Modules\Booking\Support\TimesOfBooking;
 use App\Modules\Booking\Support\UpcomingBookings;
@@ -50,6 +51,7 @@ final class MoveBooking
         private readonly BookablePerson $bookable,
         private readonly BookedWith $times,
         private readonly SlotDesk $slots,
+        private readonly DoctorOfOwnSide $ownSide,
         private readonly TimesOfBooking $bookingTimes,
         private readonly OpenOffer $offers,
         private readonly CannotCome $cannotCome,
@@ -63,7 +65,7 @@ final class MoveBooking
     /**
      * @return Booking at its new time
      *
-     * @throws BookingProblem not_open_any_more, too_late_to_move, no_moves_left, time_clash, slot_taken (409)
+     * @throws BookingProblem not_open_any_more, too_late_to_move, no_moves_left, own_doctor, time_clash, slot_taken (409)
      * @throws StaleWrite the page is older than the booking
      * @throws NotFoundHttpException this login does not act for the person, or sees no such booking
      */
@@ -87,6 +89,8 @@ final class MoveBooking
             ETag::check('bookings', $booking->id, $version);
 
             $cause = $this->cause($booking);
+            // Somebody may have been given the care of the patient since the booking.
+            $this->ownSide->assertNot((string) $booking->doctor_id, $personId, $mover);
             if ($this->upcoming->clashes($personId, $slotId, $booking->id)) {
                 throw BookingProblem::timeClash($basis, $person->display_name);
             }

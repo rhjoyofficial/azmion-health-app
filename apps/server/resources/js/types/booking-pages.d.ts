@@ -428,7 +428,7 @@ export type PayStep = {
 // ---------------------------------------------------------------- Move and cancel (group B)
 
 /**
- * POST `url` with { slot_id, version }; goes back (303). Refusals: errors.slot (`slot_taken`, `time_clash`), errors.form
+ * POST `url` with { slot_id, version }; goes back (303). Refusals: errors.slot (`slot_taken`, `time_clash`, `own_doctor`), errors.form
  * (`too_late_to_move`, `no_moves_left`, `not_open_any_more`, `stale_write`). Another day is a partial visit of the same
  * page with ?day=YYYY-MM-DD.
  */
@@ -643,7 +643,7 @@ export type PricedTime = {
 /**
  * patient/booking/times: one doctor, one day. POST `bookUrl` with { slot_id, mode, fee_shown_taka, danger_check_id }; goes to
  * the page of the new booking (303). Built by the lead. Another day is a partial visit with ?day=YYYY-MM-DD.
- * Refusals: errors.slot (`slot_taken`, `time_clash`; the partial visit after it brings the times of today again), errors.fee
+ * Refusals: errors.slot (`slot_taken`, `time_clash`, `own_doctor`; the partial visit after it brings the times of today again), errors.fee
  * (`price_changed`), errors.dangerCheck (`danger_check_due`), errors.area (`outside_coverage`), errors.form (`consent_due`,
  * `payments_not_open`), errors.unpaid (`too_many_unpaid`, both reasons: the way on is `bookingsUrl`).
  */
@@ -660,7 +660,9 @@ export type BookingTimesPage = {
     times: PricedTime[];
     /** Why: "we keep the time for 10 minutes". Who: side. Basis: D16. */
     holdMinutes: number;
-    /** Why: books; null while booking is not open, the area is not covered or the check is due. Who: side. Basis: D13. */
+    /** Why: why this person has no time with this doctor at all (the doctor is the patient or acts for them), in words; then no time is sent. Only the doctor reads the reason, everybody else a neutral sentence. Who: side. Basis: D50. */
+    ownDoctor: string | null;
+    /** Why: books; null while booking is not open, the area is not covered, the check is due or `ownDoctor` speaks. Who: side. Basis: D13. */
     bookUrl: string | null;
     /** Why: the clear check of THIS login that counts now (DangerGate::clearCheck()), sent with the booking; null without one, whatever the reason. Who: side. Basis: D8. */
     dangerCheckId: string | null;

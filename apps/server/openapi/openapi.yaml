@@ -503,7 +503,7 @@ paths:
         post:
             operationId: bookConsult
             summary: 'Hold a free time for a person until it is paid.'
-            description: 'Problems: payments_not_open, consent_due, too_many_unpaid (with reason and limit; reason lapsed also brings again_at, the moment from which this login may hold a time again), time_clash, slot_taken (with free_slots) and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422; help brings 999 and the helplines). Only a scheduled consult is sold here. A price of 0 is confirmed at once.'
+            description: 'Problems: payments_not_open, consent_due, too_many_unpaid (with reason and limit; reason lapsed also brings again_at, the moment from which this login may hold a time again), time_clash, slot_taken (with free_slots), own_doctor (the doctor is the patient or acts for them; another doctor is the way on) and price_changed (with fee_taka) (409); outside_coverage and danger_check_due (422; help brings 999 and the helplines). Only a scheduled consult is sold here. A price of 0 is confirmed at once.'
             tags: [Bookings]
             security:
                 - bearer: []
@@ -723,7 +723,7 @@ paths:
         post:
             operationId: moveBooking
             summary: 'Move a confirmed booking to another free time of the same doctor.'
-            description: 'Problems: too_late_to_move, no_moves_left, slot_taken, time_clash and not_open_any_more (409); stale_write (412).'
+            description: 'Problems: too_late_to_move, no_moves_left, slot_taken, time_clash, own_doctor and not_open_any_more (409); stale_write (412).'
             tags: [Bookings]
             security:
                 - bearer: []
@@ -1197,7 +1197,7 @@ paths:
         post:
             operationId: payBooking
             summary: 'Pay a held booking: open the page of the bank.'
-            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the booking is confirmed. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, consult_consent_due, own_doctor (the doctor acts for the patient since the time was held), nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
             tags: [Payments]
             security:
                 - bearer: []

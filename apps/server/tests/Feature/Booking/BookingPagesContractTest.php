@@ -160,7 +160,7 @@ const WP12A_FIELDS = [
         'days' => 'FreeDay[]',
         'times' => 'PricedTime[]',
         'holdMinutes' => 'number',
-        'bookUrl' => 'string | null',
+        'ownDoctor' => 'string | null', 'bookUrl' => 'string | null',
         'dangerCheckId' => 'string | null',
         'bookingsUrl' => 'string',
         'startUrl' => 'string',
