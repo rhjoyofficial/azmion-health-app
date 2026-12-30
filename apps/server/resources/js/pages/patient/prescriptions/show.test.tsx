@@ -87,6 +87,7 @@ const caregiver: RxPatientPaper = {
             url: '/app/prescriptions/r1/versions/1',
         },
     ],
+    reportUrl: null,
     officePhone: '+880 9600 000000',
     startUrl: null,
     firstDayFrom: '2027-01-15',
