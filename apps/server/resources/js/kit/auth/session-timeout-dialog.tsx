@@ -15,10 +15,14 @@ import {
     BellRing,
     CalendarDays,
     CalendarClock,
+    ChartColumn,
     Clapperboard,
+    ClipboardList,
+    ClipboardX,
     FileText,
     FolderHeart,
     House,
+    MessagesSquare,
     ShieldCheck,
     Stethoscope,
     TimerReset,
@@ -476,6 +480,37 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/bookings',
             permission: 'booking.intake.read',
         },
+        // WP-19: the questions of patients that wait for an answer in writing.
+        {
+            key: 'chats',
+            labelKey: 'nav.console.inbox',
+            icon: MessagesSquare,
+            href: '/console/chats',
+            permission: 'doctor_portal.chats.answer',
+        },
+        // WP-19: a supervisor ends what a doctor left open.
+        {
+            key: 'unfinished',
+            labelKey: 'nav.console.unfinished',
+            icon: ClipboardX,
+            href: '/console/office/unfinished',
+            permission: 'prescriptions.consults.close_for_doctor',
+        },
+        // WP-19: what a doctor writes often.
+        {
+            key: 'templates',
+            labelKey: 'nav.console.templates',
+            icon: ClipboardList,
+            href: '/console/templates',
+            permission: 'doctor_portal.templates.manage_own',
+        },
+        {
+            key: 'performance',
+            labelKey: 'nav.console.performance',
+            icon: ChartColumn,
+            href: '/console/performance',
+            permission: 'doctor_portal.performance.read',
+        },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
             key: 'application',
@@ -583,6 +618,10 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'chats'
+        | 'templates'
+        | 'performance'
+        | 'unfinished'
         | 'payments'
         | 'vault'
         | 'account'
