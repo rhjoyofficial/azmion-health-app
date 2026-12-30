@@ -81,7 +81,7 @@ final class DrawSample
         $chance = new Randomizer;
         $mixed = [];
         foreach ($chance->shuffleArray(array_keys($byDoctor)) as $doctor) {
-            $mixed[$doctor] = array_values($chance->shuffleArray($byDoctor[$doctor]));
+            $mixed[$doctor] = $chance->shuffleArray($byDoctor[$doctor]);
         }
 
         return $mixed;

@@ -1,6 +1,13 @@
 {
     "recording.title": "কলের রেকর্ড",
     "recording.films": "কলের ছবি ও শব্দ",
+    "recording.role.patient": "রোগী",
+    "recording.role.guardian": "পরিবারের দায়িত্বে",
+    "recording.role.caregiver": "দেখাশোনাকারী",
+    "recording.role.family_adult": "পরিবারের সদস্য",
+    "recording.role.health_worker": "স্বাস্থ্যকর্মী",
+    "recording.role.invitee": "অতিথি",
+    "recording.role.doctor": "ডাক্তার",
     "recording.watch": "রেকর্ড দেখুন",
     "recording.making": "রেকর্ড তৈরি হচ্ছে। এক-দুই মিনিট লাগতে পারে। পাতাটি খোলা রাখুন।",
     "recording.failed": "রেকর্ডটি তৈরি করা যায়নি। পরে আবার চেষ্টা করুন।",

@@ -1,6 +1,13 @@
 {
     "recording.title": "Recording of the call",
     "recording.films": "Picture and sound of the call",
+    "recording.role.patient": "Patient",
+    "recording.role.guardian": "Family manager",
+    "recording.role.caregiver": "Caregiver",
+    "recording.role.family_adult": "Family member",
+    "recording.role.health_worker": "Health worker",
+    "recording.role.invitee": "Guest",
+    "recording.role.doctor": "Doctor",
     "recording.watch": "Watch the recording",
     "recording.making": "The recording is being made ready. It may take a minute or two. Keep the page open.",
     "recording.failed": "The recording could not be made ready. Try again later.",

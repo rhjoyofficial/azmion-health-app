@@ -299,7 +299,7 @@ function Films({
                             )}
                         </div>
                         <figcaption className="mt-1 text-small text-text-secondary">
-                            {t(`call.role.${film.role}`)}
+                            {t(`recording.role.${film.role}`)}
                         </figcaption>
                     </figure>
                 ))}

@@ -47,7 +47,7 @@ final class ForgetWishes
             ->where('u.status', 'erased')->whereNotNull('w.reason_enc')->distinct()->limit(100)->get(['u.id as user_id', 'p.id as person_id']);
         foreach ($left as $one) {
             $gone += DB::transaction(function () use ($one): int {
-                $run = new ErasureRun(ErasureLog::TRIGGER, ErasureLog::RULE, 'legal hold ended', (string) Str::uuid7(), (string) $one->person_id);
+                $run = new ErasureRun(ErasureLog::TRIGGER, ErasureLog::RULE, 'legal hold ended', (string) Str::uuid7());
 
                 return $this->wordsOf((string) $one->user_id, new ErasureContext($run, (string) $one->person_id, (string) $one->user_id));
             }, 3);

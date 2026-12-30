@@ -30,12 +30,11 @@ final class RecordingRuleController
     public function index(Request $request, AuditActorLabels $labels, SettingsService $settings): Response
     {
         $page = ListQuery::from($request)->defaultSort('-is_active')->pages(RecordingModeRule::query());
-        $names = DB::table('specialities')->orderBy('sort_order')->orderBy('id')->get(['id', 'name_bn', 'name_en', 'is_active']);
+        $names = DB::table('specialities')->orderBy('sort')->orderBy('id')->get(['id', 'name_bn', 'name_en', 'is_active']);
         $byId = $names->keyBy('id');
         $people = array_values(array_unique(array_map(static fn (RecordingModeRule $rule): string => $rule->set_by, $page->data)));
         $staff = array_combine($people, $labels->labels(array_map(static fn (string $id): array => ['user_id' => $id, 'role' => null], $people)));
-        /** @var callable(?stdClass): (array{bn: string, en: string}|null) $name */
-        $name = static fn (?stdClass $row): ?array => $row === null ? null : ['bn' => $row->name_bn, 'en' => $row->name_en];
+        $name = static fn (?stdClass $row): ?array => $row === null ? null : ['bn' => (string) $row->name_bn, 'en' => (string) $row->name_en];
 
         return Inertia::render('admin/recording-rules', [
             'rules' => $page->through(static fn (RecordingModeRule $rule): array => [
