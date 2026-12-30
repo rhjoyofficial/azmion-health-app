@@ -96,6 +96,7 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'notice_keys', // PK key: a notice that may go out once has one key (plan-WP-15, 015005)
         'sms_day_pots', // PK (day, pot): the SMS parts of a day (plan-WP-15, 015005)
         'ai_usage_days', // PK (day, capability, vendor_id): what the AI did and cost on a day (plan-WP-20, 020000)
+        'call_look_state', // PK node: one row per call server (plan-WP-16, 016000)
     ];
     $problems = [];
 

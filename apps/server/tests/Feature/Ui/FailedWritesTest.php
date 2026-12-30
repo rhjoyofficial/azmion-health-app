@@ -83,7 +83,7 @@ it('finds the write routes of every surface', function (): void {
     expect($of('admin'))->toBeGreaterThan(80)->and($of('console'))->toBeGreaterThan(20)->and($of('app'))->toBeGreaterThan(50);
 });
 
-it('leaves out only what Inertia never calls: the API of the phone app, the pages of Horizon, the file store, the doors of the bank', function (): void {
+it('leaves out only what Inertia never calls: the API of the phone app, the pages of Horizon, the file store, the doors of the bank and of the call server', function (): void {
     $writes = array_filter(Route::getRoutes()->getRoutes(), fn (AppRoute $route): bool => array_intersect($route->methods(), ['POST', 'PUT', 'PATCH', 'DELETE']) !== []);
     $walked = array_map(spl_object_id(...), fwRoutes());
     $left = array_filter($writes, fn (AppRoute $route): bool => ! in_array(spl_object_id($route), $walked, true));
@@ -91,7 +91,7 @@ it('leaves out only what Inertia never calls: the API of the phone app, the page
     expect(count($left) + count($walked))->toBe(count($writes))
         ->and(array_values(array_filter(
             array_map(fn (AppRoute $route): string => $route->uri(), $left),
-            fn (string $uri): bool => preg_match('#^(api/v1/|horizon/api/|storage/\{path\}$|webhooks/sslcommerz/ipn$|payments/sslcommerz/return/\{result\}$)#', $uri) !== 1,
+            fn (string $uri): bool => preg_match('#^(api/v1/|horizon/api/|storage/\{path\}$|webhooks/sslcommerz/ipn$|webhooks/livekit$|payments/sslcommerz/return/\{result\}$)#', $uri) !== 1,
         )))->toBe([]);
 });
 

@@ -1,6 +1,7 @@
 // The page with the sum (plan-WP-13 decisions 4 to 9). What is on the button is what is sent, a changed price is shown and never paid by
 // itself, and every refusal has its words and one way on. What the browser itself does is in pay.browser.test.tsx.
-import { act, screen, within } from '@testing-library/react';
+import { router } from '@inertiajs/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -12,6 +13,7 @@ import {
 } from 'vite-plus/test';
 import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
+    anotherVisit,
     lastVisit,
     lineDies,
     sentAway,
@@ -55,6 +57,8 @@ function refuses(
 
 beforeEach(() => {
     visit.mockReset();
+    // oxlint-disable-next-line typescript/unbound-method
+    vi.mocked(router.on).mockClear();
     signedIn({}, PAY_AT);
 });
 afterEach(() => {
@@ -109,6 +113,42 @@ describe('the sum', () => {
         expect(lastVisit()[1]).toMatchObject({
             data: { use_wallet: true, total: 350, instead: false },
         });
+    });
+
+    // VERIFY-13a M2: back from the bank, the page had forgotten the choice and asked for the full sum.
+    it('stands with the wallet when the running payment has it, and keeps what the person then chooses', async () => {
+        const user = userEvent.setup();
+        const running = {
+            ...payPage,
+            running: 'this' as const,
+            runningUrl: '/app/payments/t1/wait',
+            usesWallet: true,
+        };
+        const view = renderKit(<Pay {...running} />);
+        const wallet = screen.getByRole('switch', { name: mine('wallet') });
+
+        expect(wallet).toBeChecked();
+        expect(button(mine('go_on', { taka: '350৳' }))).toBeEnabled();
+        await user.click(wallet);
+        view.rerender(<Pay {...running} />);
+        expect(wallet).not.toBeChecked();
+        expect(button(mine('go_on', { taka: '550৳' }))).toBeEnabled();
+        await user.click(wallet);
+        await user.click(button(mine('go_on', { taka: '350৳' })));
+        expect(lastVisit()[1]).toMatchObject({
+            data: { use_wallet: true, total: 350 },
+        });
+    });
+
+    it('is looked at first when the server switches the wallet', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Pay {...payPage} />);
+
+        view.rerender(<Pay {...payPage} usesWallet />);
+        expect(pay('350৳')).toBeDisabled();
+        await waitFor(() => expect(pay('350৳')).toBeEnabled());
+        await user.click(pay('350৳'));
+        expect(posted()).toHaveLength(1);
     });
 
     it('is zero when the wallet pays all, and says so', async () => {
@@ -257,12 +297,68 @@ describe('a press', () => {
     it('claims nothing when the page was too old to be read', async () => {
         const user = userEvent.setup();
 
-        renderKit(<Pay {...payPage} />);
+        const view = renderKit(<Pay {...payPage} />);
         await user.click(pay());
         serverRefuses({ expired: '' });
 
         expect(screen.queryByRole('alert')).toBeNull();
         expect(pay()).toBeEnabled();
+
+        // Nothing went out, so nothing is in doubt when the page is opened again.
+        view.unmount();
+        renderKit(<Pay {...payPage} />);
+        expect(screen.queryByText(step('pay.left'))).toBeNull();
+        expect(pay()).toBeEnabled();
+    });
+
+    it('is told to whoever wants to leave before its answer', async () => {
+        const user = userEvent.setup();
+
+        renderKit(<Pay {...payPage} />);
+        await user.click(pay());
+        anotherVisit('get', '/app');
+
+        expect(
+            screen.getByRole('alertdialog', { name: step('leave.title') }),
+        ).toHaveTextContent(step('leave.payment'));
+        expect(document.body).not.toHaveTextContent(/nothing was paid/i);
+    });
+
+    it('does not run out with the time: the answer comes to this page', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Pay {...payPage} />);
+        const late = <Pay {...payPage} serverNow="2027-01-15T06:10:00.000Z" />;
+
+        await user.click(pay());
+        view.rerender(late);
+        expect(screen.getByText(step('pay.paying'))).toBeVisible();
+        expect(screen.queryByText(mine('over'))).toBeNull();
+
+        // Nobody knows: "The time is over" would say that nothing was paid.
+        lineDies();
+        view.rerender(late);
+        expect(screen.getByText(step('doubt.payment'))).toBeVisible();
+        expect(screen.queryByText(mine('over'))).toBeNull();
+        expect(pay()).toBeDisabled();
+        expect(button(step('failed.look'))).toBeEnabled();
+    });
+
+    it('takes the answer to the press before it away', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Pay {...payPage} />);
+
+        await user.click(pay());
+        refuses(view, 'no_bank_page', 'The bank gave no page.');
+        // The button was shut meanwhile, and the browser took the focus off it.
+        expect(document.activeElement).toContainElement(
+            screen.getByText('The bank gave no page.'),
+        );
+
+        await user.click(pay());
+        expect(screen.queryByText('The bank gave no page.')).toBeNull();
+        lineDies();
+        expect(screen.getByText(step('doubt.payment'))).toBeVisible();
+        expect(screen.queryByText('The bank gave no page.')).toBeNull();
     });
 });
 
@@ -570,6 +666,47 @@ describe('what the page knows before a press', () => {
         await user.dblClick(button(mine('another.button', { taka: '550৳' })));
 
         expect(posted()).toHaveLength(0);
+        await expectNoAxeViolations();
+    });
+
+    // VERIFY-13a M1: the bank had taken the money once, and the page asked for it a second time.
+    it.each([
+        ['the time still runs', '2027-01-15T06:00:00.000Z'],
+        ['the time is over', '2027-01-15T06:10:00.000Z'],
+    ])(
+        'money for it is looked at, %s: says so and until when, and asks for none',
+        async (_name, serverNow) => {
+            renderKit(
+                <Pay
+                    {...payPage}
+                    serverNow={serverNow}
+                    checkedUntil="2027-01-16T06:00:00Z"
+                />,
+            );
+
+            expect(screen.getByText(step('checked.title'))).toBeVisible();
+            expect(screen.getByText(/by 16\/01\/2027 12:00/)).toHaveTextContent(
+                /Do not pay again/,
+            );
+            expect(screen.queryByRole('button', { name: /৳/ })).toBeNull();
+            expect(screen.queryByRole('switch')).toBeNull();
+            expect(screen.queryByRole('timer')).toBeNull();
+            expect(screen.queryByText(mine('over'))).toBeNull();
+            expect(
+                screen.getAllByRole('link', { name: mine('to_booking') }),
+            ).toHaveLength(1);
+            await expectNoAxeViolations();
+        },
+    );
+
+    it('a first payment did not count: says that it goes back and that this is a new one', async () => {
+        renderKit(<Pay {...payPage} firstGoesBack />);
+
+        expect(screen.getByText(mine('first.title'))).toBeVisible();
+        expect(screen.getByText(mine('first.body'))).toHaveTextContent(
+            /goes back by itself.*new payment/,
+        );
+        expect(pay()).toBeEnabled();
         await expectNoAxeViolations();
     });
 

@@ -183,7 +183,8 @@ describe('memory', () => {
         expect(Math.max(...held)).toBeLessThan(NEXT_TO_NOTHING);
         expect(workers).toHaveLength(1);
         expectAllGivenBack();
-    });
+        // Sixty pages in full size: over a second for each on the machines of GitHub. Cut off, it would draw on into the next tests.
+    }, 240_000);
 
     it('draws no page nobody has asked for', async () => {
         const pages = pdfPages(file({ pages: pagesOf(5) }), {

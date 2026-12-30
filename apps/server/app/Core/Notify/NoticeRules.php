@@ -32,14 +32,16 @@ final class NoticeRules
         'complaint_answer' => ['complaint.answered'],
         'payment' => [
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-            'money.request_answered',
+            'money.request_answered', 'money.wrong_sum',
         ],
         'support' => [self::SUPPORT_WORDS],
     ];
 
-    /** Their link opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
+    /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
     private const array HOLDS_A_KEY = [
         'accounts.phone_move_requested', 'accounts.phone_return_requested', 'accounts.phone_move_old_number', 'security.phone_change_not_me',
+        // The code of an invitation into a call.
+        'call.invited',
     ];
 
     /** They tell what has happened, and that stays true. Everything `security.` and `staff.` too. */
@@ -72,13 +74,17 @@ final class NoticeRules
             'complaint.answered' => new NoticeRule('complaint_answer', night: NoticeNight::Held, words: self::SUPPORT_WORDS),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-            'money.request_answered' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
+            'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
             // In the app alone, on purpose: "paid" has told of this payment already, and the others are work for the desk of finance.
             'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck' => null,
             // Work for the desk that looks after the AI: in the app alone.
             'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
+            // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.
+            'call.ringing' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Side),
+            // The code of an invitation into a call, for the login it was sent to: it counts for minutes only.
+            'call.invited' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Login),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
             default => null,
         };

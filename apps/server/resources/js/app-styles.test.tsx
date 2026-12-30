@@ -97,4 +97,8 @@ it('the whole stylesheet comes before the first page of another area, once, and 
     window.history.forward();
     await waitFor(() => expect(account()).not.toEqual([]), wait);
     expect(sheets()).toHaveLength(1);
+
+    // The app stays mounted here and loads its toasts a moment later. Ended before that, they would come into a window that is gone.
+    await import('./kit/feedback/toast');
+    await new Promise((next) => setTimeout(next, 200));
 }, 60_000);

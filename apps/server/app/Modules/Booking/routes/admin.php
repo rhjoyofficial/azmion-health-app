@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Http\Controllers\Admin\NoShowController;
 use App\Modules\Booking\Http\Controllers\Admin\OfficeBookingController;
 use App\Modules\Booking\Http\Middleware\LimitOfficeSearch;
 use App\Modules\Booking\Support\BookingPermissions;
@@ -15,4 +16,6 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
         Route::get('bookings/{booking}', [OfficeBookingController::class, 'show'])->name('show');
         Route::post('bookings/{booking}/cancel', [OfficeBookingController::class, 'cancel'])->middleware('can:'.BookingPermissions::CHANGE)->name('cancel');
         Route::post('bookings/{booking}/called', [OfficeBookingController::class, 'called'])->middleware('can:'.BookingPermissions::CHANGE)->name('called');
+        // WP-12b group H (decision 42): a person overrules a no-show.
+        Route::post('bookings/{booking}/no-show', NoShowController::class)->middleware('can:'.BookingPermissions::NO_SHOW_OVERRIDE)->name('no-show');
     });

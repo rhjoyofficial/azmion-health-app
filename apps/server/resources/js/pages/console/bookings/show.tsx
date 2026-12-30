@@ -5,6 +5,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Badge } from '@/kit/display/badge';
+import { Button } from '@/kit/actions/button';
 import { applyDigits } from '@/kit/i18n/format';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -27,6 +28,7 @@ export default function ConsoleBooking({
     ai,
     patientCanWrite,
     listUrl,
+    callUrl,
 }: ConsoleBookingPage) {
     const { t } = useI18n();
     const format = useFormat();
@@ -66,6 +68,11 @@ export default function ConsoleBooking({
                     <Badge tone="neutral" className="self-start">
                         {t(`booking.status.${booking.status}`)}
                     </Badge>
+                    {callUrl === null ? null : (
+                        <Button asChild className="self-start">
+                            <a href={callUrl}>{t('booking_office.own.call')}</a>
+                        </Button>
+                    )}
                 </AdminCard>
                 {ai === null ? null : <AiPart ai={ai} questions={questions} />}
                 <AdminCard title={t('booking_office.own.form')}>

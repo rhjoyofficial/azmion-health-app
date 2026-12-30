@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Modules\Booking;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Directory\DoctorNow;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
+use App\Modules\Booking\Console\QueueCloseCommand;
+use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
 use App\Modules\Booking\Defaults\NoVisitBrief;
+use App\Modules\Booking\Defaults\NoCall;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
+use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
@@ -24,10 +29,13 @@ use App\Modules\Booking\Support\BookingMoney;
 use App\Modules\Booking\Support\BookingPurpose;
 use App\Modules\Booking\Support\BookingStillSays;
 use App\Modules\Booking\Support\BookingStillShown;
+use App\Modules\Booking\Support\DoctorNowOffer;
 use App\Modules\Doctors\Events\DoctorScheduleClashFound;
+use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Payments\Contracts\BookingDebts;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\RefundDoor;
+use App\Modules\Payments\Gateway\GatewayBinding;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
@@ -38,7 +46,9 @@ use Illuminate\Support\ServiceProvider;
 /** The Booking module: its route files (one per group of WP-12), its Policy and the door a later package takes over. */
 final class BookingServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-book.php', 'web-bookings.php', 'console.php', 'admin.php'];
+    private const array WEB = ['web-book.php', 'web-bookings.php', 'web-queue.php', 'console.php', 'console-duty.php', 'admin.php'];
+
+    private const array API = ['api.php', 'api-queue.php', 'api-duty.php'];
 
     public function register(): void
     {
@@ -46,11 +56,14 @@ final class BookingServiceProvider extends ServiceProvider
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);
         // The AI module binds its own (plan-WP-20).
         $this->app->bindIf(VisitBrief::class, NoVisitBrief::class);
+        $this->app->bindIf(CallDoor::class, NoCall::class);
         // plan-WP-15 decisions 9 and 13: asked again when a message about a booking leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('booking', fn (): StillTrue => new BookingStillSays);
             $ask->shownTo('booking', fn (): MayStillHear => new BookingStillShown($app->make(BookingAccess::class)));
         });
+        // The website and the menu ask whether "a doctor now" is sold.
+        $this->app->bind(DoctorNow::class, DoctorNowOffer::class);
         // What the Payments module asks a booking (plan-WP-13, "Interfaces").
         $this->app->bind(BookingDebts::class, BookingMoney::class);
         $this->app->bind(RefundDoor::class, BookingMoney::class);
@@ -65,6 +78,11 @@ final class BookingServiceProvider extends ServiceProvider
         Gate::policy(Booking::class, BookingPolicy::class);
         Event::listen(RequestHandled::class, HelpWithARefusal::class);
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
+        Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([QueueCloseCommand::class]);
+        }
 
         if ($this->app->routesAreCached()) {
             return;
@@ -72,6 +90,11 @@ final class BookingServiceProvider extends ServiceProvider
         foreach (self::WEB as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
-        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        foreach (self::API as $file) {
+            Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/'.$file);
+        }
+        if ($this->app->environment(GatewayBinding::PRACTICE_ENVIRONMENTS)) {
+            Route::middleware('web')->group(__DIR__.'/routes/console-duty-practice.php');
+        }
     }
 }

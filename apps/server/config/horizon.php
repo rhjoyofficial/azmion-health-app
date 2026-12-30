@@ -313,6 +313,20 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // The video call (plan-WP-16): looks at rooms, rings, and ends that nobody decided. One look asks the call server once.
+        'supervisor-calls' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Calls->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 30,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -327,6 +341,7 @@ return [
             'supervisor-payments' => [
                 'maxProcesses' => 4,
             ],
+            'supervisor-calls' => ['maxProcesses' => 4],
         ],
 
         'local' => [

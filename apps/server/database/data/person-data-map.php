@@ -105,6 +105,11 @@ return [
         'danger_sign_checks.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // Text the office types about the patient when it cancels: a name may stand in it.
         'bookings.cancel_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:cancel_reason', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // Text the office types about a missed consult, for the same reason. The columns that point at the staff are actor references.
+        'no_show_records.override_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:override_reason', 'owner_wp' => 'WP-12', 'implemented' => true],
+        // The copy says it with the state of the booking (missed, in the line) and with what goes back.
+        'no_show_records.booking_id' => ['subject' => 'person', 'export' => 'none: the exported booking says that it was missed and what goes back', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
+        'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'none: the place in the line of that day; the booking itself is exported', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
         'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'intake_forms.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
@@ -184,7 +189,7 @@ return [
 
     'actor_reference' => [
         'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
-        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by',
+        'booking_moves.moved_by', 'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'bookings.doctor_out_called_by', 'call_invites.invited_by', 'call_rings.rung_by', 'call_sessions.decided_by',
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
         'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'coupons.created_by',
@@ -203,11 +208,11 @@ return [
         'health_videos.uploaded_by', 'incident_events.by_user_id', 'incidents.investigator_id', 'incidents.reported_by',
         'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
         'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'money_approvals.decided_by',
-        'money_approvals.requested_by', 'money_differences.solved_by', 'notification_templates.edited_by',
+        'money_approvals.requested_by', 'money_differences.solved_by', 'no_show_records.overridden_by', 'notification_templates.edited_by',
         'observations.entered_by', 'patient_dues.waived_by', 'payout_runs.approved_by', 'payout_runs.created_by',
         'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
-        'prescription_shares.shared_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',
+        'prescription_shares.shared_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',
         'recording_requests.approved_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
         'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
         'rule_sets.reviewed_by', 'schedule_exceptions.created_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
@@ -224,7 +229,7 @@ return [
         'auth_events.phone_hash', 'family_groups.name', 'notifications.title', 'notifications.body_enc',
         'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked', 'message_logs.to_enc',
-        'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason',
+        'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason', 'no_show_records.override_reason',
         'refund_requests.reason', 'refund_requests.answer',
         'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note',
     ],

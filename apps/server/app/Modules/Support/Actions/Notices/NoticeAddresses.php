@@ -22,6 +22,17 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
+        'consult' => [
+            'app' => '/app/people/{person}/consults/{id}/call',
+            'console' => '/console/consults/{id}/call',
+            'admin' => '/admin/consults/waiting?consult={id}',
+        ],
+        // The code of the SMS is typed there; the page asks whose invitation it is.
+        'call_invite' => ['app' => '/app/calls/code'],
+        // The line of "a doctor now": to the supervisor of the shift and to the office. {id} is the shift, or the booking of one patient.
+        'duty_queue' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings'],
+        'duty_patient' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings/{id}'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [
