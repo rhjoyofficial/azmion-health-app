@@ -18,7 +18,9 @@ use App\Modules\Calls\DataRights\CallSection;
 use App\Modules\Calls\DataRights\OpenCallBlocker;
 use App\Modules\Calls\Events\ConsultCallEnded;
 use App\Modules\Calls\Listeners\SumUpEndedCall;
+use App\Modules\Calls\Contracts\WindowIsOver;
 use App\Modules\Calls\Support\CallTablePresence;
+use App\Modules\Calls\Support\RecordingsPast;
 use App\Modules\Calls\Support\DoctorOfConsult;
 use App\Modules\Calls\Support\DropStillOpen;
 use App\Modules\Calls\Support\InviteStillOpen;
@@ -38,13 +40,14 @@ use Illuminate\Support\ServiceProvider;
 /** The Calls module (plan-WP-16): the call server behind one door, its routes, and what it answers for the other modules. */
 final class CallsServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-room.php', 'web-beside.php', 'console-room.php', 'console-beside.php', 'admin.php', 'web-recordings.php'];
+    private const array WEB = ['web-room.php', 'web-beside.php', 'console-room.php', 'console-beside.php', 'admin.php', 'web-recordings.php', 'web-recording-rules.php'];
 
     public function register(): void
     {
         // Who was there, for the no-show rule of Booking; whose doctor reads a person, for every policy (RL-01).
         $this->app->bind(CallPresence::class, CallTablePresence::class);
         $this->app->bind(CallDoor::class, WayToCall::class);
+        $this->app->bind(WindowIsOver::class, RecordingsPast::class);
         $this->app->bind(ConsultAccessResolver::class, DoctorOfConsult::class);
         // The same class, so that "reads the person" and "serves the consult" are one rule.
         $this->app->bind(ServesConsult::class, DoctorOfConsult::class);

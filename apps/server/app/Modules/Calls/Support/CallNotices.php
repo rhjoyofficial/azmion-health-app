@@ -23,6 +23,7 @@ use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Calls\Models\CallRing;
 use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,6 +36,8 @@ final class CallNotices
     public const string RINGING = 'call.ringing';
 
     public const string DOCTOR_GONE = 'call.doctor_gone';
+
+    public const string RECORDING_READY = 'recording.ready';
 
     public const string OFFICE_WAITS = 'staff.consult_waits';
 
@@ -66,6 +69,15 @@ final class CallNotices
         $this->tellSide($consult, self::DOCTOR_GONE, ['time' => DateFormat::time($until)], $dropId, new MessageAbout('call_drop', $dropId), $until);
     }
 
+    /** "Your recording is ready": to whoever may watch it, once, also when a late piece changes its word again. In the app alone. */
+    public function recordingReady(Consult $consult, CarbonImmutable $until): void
+    {
+        foreach ($this->sideOf($consult, Scope::Recordings) as $one) {
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($one, self::RECORDING_READY, ['date' => DateFormat::date($until)], new NotificationLink('recording', $consult->id),
+                $consult->person_id, once: implode(':', [self::RECORDING_READY, $consult->id, $one->id]), validUntil: $until));
+        }
+    }
+
     /** To those who may answer for a consult that ended without an answer. In the app alone. */
     public function office(Consult $consult): void
     {
@@ -89,11 +101,17 @@ final class CallNotices
         }
     }
 
+    /** @return Collection<int, User> everybody on the patient's side with this right, but nobody from whom the consult is hidden */
+    private function sideOf(Consult $consult, Scope $scope): Collection
+    {
+        return User::query()->whereIn('id', $this->side->userIds($consult->person_id, $scope))->orderBy('id')->get()
+            ->reject(fn (User $one): bool => $this->hidden->hides($one, $consult->person_id, HiddenItemType::Consult->value, $consult->id));
+    }
+
     /** @param  array<string, string>  $values */
     private function tellSide(Consult $consult, string $key, array $values, string $state, MessageAbout $about, CarbonImmutable $validUntil, ?CarbonImmutable $notBefore = null): void
     {
-        $users = User::query()->whereIn('id', $this->side->userIds($consult->person_id, Scope::Consults))->orderBy('id')->get()
-            ->reject(fn (User $one): bool => $this->hidden->hides($one, $consult->person_id, HiddenItemType::Consult->value, $consult->id));
+        $users = $this->sideOf($consult, Scope::Consults);
         $texted = BookingNotices::whoIsTexted(DB::table('persons')->where('id', $consult->person_id)->value('user_id'), $this->booking->facts($consult->booking_id)->bookedBy, array_values($users->map(fn (User $one): string => $one->id)->all()));
         foreach ($users as $one) {
             BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($one, $key, $values, new NotificationLink('consult', $consult->id), $consult->person_id,

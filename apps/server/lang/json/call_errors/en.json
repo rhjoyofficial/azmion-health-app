@@ -38,5 +38,7 @@
     "call_errors.message_empty": "Write something, then send it.",
     "call_errors.message_long": "This is too long. Write {max} characters at most, and send the rest after it.",
     "call_errors.message_unknown": "The messages cannot be continued from here. Load the page again.",
-    "call_errors.paper_missing": "Choose a photo or a PDF first."
+    "call_errors.paper_missing": "Choose a photo or a PDF first.",
+    "call_errors.case_unknown": "The recording cannot be opened for this case.",
+    "call_errors.rule_the_same": "This rule is there already."
 }

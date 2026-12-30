@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Admin\Actions\Recordings;
+
+use App\Core\Audit\AuditLogger;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Admin\Models\RecordingRequest;
+use App\Modules\Admin\Support\RequestNotices;
+use App\Modules\Admin\Support\ReviewRefused;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A recording that can no longer be watched is asked for (FR-ADM-05, plan-WP-16 decision 36): the patient's side writes why, a medical
+ * lead or an admin decides, operations deliver. Delivered means a new window on the same page, never a file; it closes by itself. One
+ * request for a recording at a time, and never the same person twice in it.
+ */
+final class RecordingRequests
+{
+    public function __construct(
+        private readonly RequestNotices $notices,
+        private readonly SettingsService $settings,
+        private readonly AuditLogger $audit,
+        private readonly Clock $clock,
+    ) {}
+
+    /** The caller has asked MayWatch that this person stands on the patient's side and that the window is over. */
+    public function ask(User $user, string $recordingId, string $why): RecordingRequest
+    {
+        try {
+            return DB::transaction(function () use ($user, $recordingId, $why): RecordingRequest {
+                $request = RecordingRequest::query()->create(['recording_id' => $recordingId, 'requested_by' => $user->id, 'requester_kind' => 'patient', 'reason_enc' => $why, 'status' => 'requested']);
+                $this->audit->audit('recording_request.made', $request, after: ['status' => 'requested']);
+
+                return $request;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new ReviewRefused('request_open');
+        }
+    }
+
+    public function decide(User $staff, string $requestId, bool $isYes, string $reason): RecordingRequest
+    {
+        return $this->change($staff, $requestId, function (RecordingRequest $request) use ($staff, $isYes, $reason): void {
+            $this->assertIs($request, 'requested');
+            $request->forceFill(['status' => $isYes ? 'approved' : 'rejected', 'approved_by' => $isYes ? $staff->id : null, 'decision_reason' => $reason])->save();
+            $this->audit->audit($isYes ? 'recording_request.approved' : 'recording_request.rejected', $request, ['status' => 'requested'], ['status' => $request->status], $reason);
+            if (! $isYes) {
+                $this->notices->answered($request, null);
+            }
+        });
+    }
+
+    public function deliver(User $staff, string $requestId): RecordingRequest
+    {
+        return $this->change($staff, $requestId, function (RecordingRequest $request): void {
+            $this->assertIs($request, 'approved');
+            $now = $this->clock->now();
+            $request->forceFill(['status' => 'delivered', 'delivery_method' => 'stream_link', 'delivered_at' => $now])->save();
+            $this->audit->audit('recording_request.delivered', $request, ['status' => 'approved'], ['status' => 'delivered']);
+            $this->notices->answered($request, $now->addDays($this->settings->int('recordings.request_days')));
+        });
+    }
+
+    /** Windows that are over, every hour. */
+    public function closeOld(): int
+    {
+        $now = $this->clock->now();
+
+        return RecordingRequest::query()->where('status', 'delivered')->where('delivered_at', '<=', $now->subDays($this->settings->int('recordings.request_days')))
+            ->update(['status' => 'closed', 'closed_at' => $now, 'updated_at' => $now]);
+    }
+
+    /** @param  callable(RecordingRequest): void  $change */
+    private function change(User $staff, string $requestId, callable $change): RecordingRequest
+    {
+        return DB::transaction(function () use ($staff, $requestId, $change): RecordingRequest {
+            $request = RecordingRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
+            if ($request->requested_by === $staff->id) {
+                throw new ReviewRefused('own_request', 403);
+            }
+            $change($request);
+
+            return $request;
+        }, 3);
+    }
+
+    /** @param  'requested'|'approved'  $status */
+    private function assertIs(RecordingRequest $request, string $status): void
+    {
+        if ($request->status !== $status) {
+            throw new ReviewRefused('already_decided');
+        }
+    }
+}

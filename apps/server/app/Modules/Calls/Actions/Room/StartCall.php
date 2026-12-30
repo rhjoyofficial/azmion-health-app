@@ -7,6 +7,7 @@ namespace App\Modules\Calls\Actions\Room;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Booking\Support\ConsentHolds;
+use App\Modules\Calls\Actions\Rules\StricterMode;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\Consult;
@@ -35,6 +36,7 @@ final class StartCall
         private readonly OpenSession $sessions,
         private readonly LookAtRoom $look,
         private readonly RingPatient $ring,
+        private readonly StricterMode $stricter,
         private readonly Clock $clock,
     ) {}
 
@@ -59,6 +61,9 @@ final class StartCall
             }
             if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id) && ! $this->talk->isPossible($consult)) {
                 throw new CallProblem('consent_due');
+            }
+            if ($consult->started_at === null) {
+                $this->stricter->apply($consult);
             }
             $session = $this->sessions->handle($consult, CallRole::Doctor);
             if ($session->started_at === null) {

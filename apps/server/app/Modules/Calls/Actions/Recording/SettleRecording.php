@@ -15,6 +15,7 @@ use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\CallNotices;
 use App\Modules\Calls\Support\ConsultRows;
+use App\Modules\Calls\Support\OpenPiece;
 use App\Modules\Calls\Support\RecordingClocks;
 use App\Modules\Calls\Support\RecordingGap;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,10 @@ final class SettleRecording
         $this->audit->audit('recording.settled', $recording, ['status' => $before], ['status' => $status, 'gap_ms' => $gap]);
         if ($status !== 'ready') {
             $this->notices->officeNotRecorded($consult);
+        }
+        $until = $recording->patient_replay_until;
+        if ($status !== 'failed' && $until?->greaterThan($this->clock->now()) === true && ! OpenPiece::isShutByPatient($consult->id)) {
+            $this->notices->recordingReady($consult, $until);
         }
         $event = new RecordingFinished($consult->id, $recording->id, $status);
         DB::afterCommit(static fn () => event($event));

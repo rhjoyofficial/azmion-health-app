@@ -8,6 +8,7 @@ use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
+use App\Modules\Calls\Support\NoticedRecordings;
 use App\Modules\Prescriptions\Support\NoticedConsults;
 use App\Modules\Prescriptions\Support\NoticedPrescriptions;
 use App\Modules\Prescriptions\Support\NoticedReports;
@@ -22,6 +23,7 @@ use Illuminate\Support\Str;
  *
  * - `booking.*`, and `consult.*` that leads to a booking: NoticedBookings; `consult.*` that leads to the consult: its doctor (NoticedConsults);
  * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
+ * - `recording.*`: whoever may see the recordings of the person, and not a consult that was hidden from them (NoticedRecordings);
  * - the two notices about shared papers: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
  * - `support.*`: the login that wrote to us;
@@ -50,6 +52,7 @@ final class ReadableNotices
         private readonly LoginThatPaid $payer,
         private readonly NoticedShares $shares,
         private readonly NoticedConsults $consults,
+        private readonly NoticedRecordings $recordings,
         private readonly NoticedPrescriptions $prescriptions,
         private readonly NoticedReports $reports,
     ) {}
@@ -65,9 +68,12 @@ final class ReadableNotices
         $family = [];
         $shared = [];
         $asked = [];
+        $recorded = [];
         foreach ($notices as $notice) {
             if (str_starts_with($notice->template_key, self::FOR_FINANCE)) {
                 $asked[$notice->data['type'] ?? ''] = true;
+            } elseif (self::area($notice) === 'recording') {
+                $recorded[$notice->data['id'] ?? ''] = $notice->person_id;
             } elseif (self::isAboutBooking($notice)) {
                 $booked[$notice->data['id'] ?? ''] = $notice->person_id;
             } elseif ($notice->person_id !== null && $notice->template_key === self::SHARE_RECEIVED) {
@@ -80,6 +86,7 @@ final class ReadableNotices
         $written = $this->consults->of($reader, self::consults($notices));
         $papers = $this->prescriptions->of($reader, self::idsOf($notices, 'prescription'));
         $reports = $this->reports->of($reader, self::idsOf($notices, 'report'));
+        $recorded = $this->recordings->of($reader, $recorded);
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
@@ -94,6 +101,7 @@ final class ReadableNotices
                 'prescription' => in_array($notice->data['id'] ?? null, match ($notice->data['type'] ?? null) {
                     'report' => $reports, 'consult_prescription' => $written, default => $papers,
                 }, true) ? true : null,
+                'recording' => in_array($notice->data['id'] ?? null, $recorded, true) ? true : null,
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])
                     : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,

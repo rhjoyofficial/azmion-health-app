@@ -25,8 +25,11 @@ use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
+use App\Modules\Admin\Actions\Recordings\RecordingRequests;
+use App\Modules\Admin\Jobs\DrawSampleJob;
 use App\Modules\Calls\Jobs\BringBackupInJob;
 use App\Modules\Calls\Jobs\ClearReplaysJob;
+use App\Modules\Calls\Jobs\DeleteOldRecordingsJob;
 use App\Modules\Calls\Jobs\DecideOverdueJob;
 use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
@@ -182,6 +185,11 @@ Schedule::job(new LookAtRoomsJob)->everyFifteenSeconds()->withoutOverlapping(2);
 Schedule::job(new BringBackupInJob)->everyMinute()->withoutOverlapping(10);
 // Copies for watching that nobody plays any more, and viewings without an end (plan-WP-16 decisions 31 and 35).
 Schedule::job(new ClearReplaysJob)->everyMinute()->withoutOverlapping();
+// Old recordings and pictures go, unless somebody still needs them (plan-WP-16 decision 29); after the nightly backup.
+Schedule::job(new DeleteOldRecordingsJob)->dailyAt('04:10')->timezone('Asia/Dhaka')->withoutOverlapping();
+// One recorded call in so many is given to a medical lead (decision 38); requests whose days are over are closed (decision 36).
+Schedule::job(new DrawSampleJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::call(static fn (): int => app(RecordingRequests::class)->closeOld())->hourly()->name('recording-requests:close')->withoutOverlapping();
 Schedule::job(new RingJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
 // Numbers of invited guests, some days after the consult was closed (plan-WP-16, beside the call 18).
