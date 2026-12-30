@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\User;
-use App\Modules\Calls\Broadcasting\ConsultChannel;
 use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Calls\Broadcasting\ConsultChannel;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use Illuminate\Support\Facades\Broadcast;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
