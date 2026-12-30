@@ -46,6 +46,7 @@ final class BookingAccess
         private readonly PrivacyFilter $hidden,
         private readonly CaregiverAgreement $agreement,
         private readonly ConsultFacts $consults,
+        private readonly ConsentHolds $consent,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -215,7 +216,8 @@ final class BookingAccess
     }
 
     /**
-     * What was confirmed at least once. Only a booking that ended without a consult needs its history read.
+     * What was confirmed at least once; an instant consult never is, it stood in the line. Only a booking that ended without a
+     * consult needs its history read.
      *
      * @param  Builder<Booking>  $bookings
      * @return Builder<Booking>
@@ -224,7 +226,7 @@ final class BookingAccess
     {
         return $bookings->where(fn (Builder $either) => $either->whereNotIn('bookings.status', ['pending_payment', 'expired', 'cancelled'])
             ->orWhereExists(fn ($step) => $step->selectRaw('1')->from('booking_status_history as step')
-                ->whereColumn('step.booking_id', 'bookings.id')->where('step.to_status', BookingStatus::Confirmed->value)));
+                ->whereColumn('step.booking_id', 'bookings.id')->whereIn('step.to_status', [BookingStatus::Confirmed->value, BookingStatus::InQueue->value])));
     }
 
     private function byId(string $bookingId): Booking
@@ -251,6 +253,19 @@ final class BookingAccess
             BookingStatus::Completed => $this->insideWindow($this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at),
             default => false,
         };
+    }
+
+    /**
+     * Has this doctor a consult with this person that opens the record now (RL-01 a)? The same rule for every booking of the two, the
+     * newest first. After a pass the new doctor waits for the consent like everybody else (ConsentHolds).
+     */
+    public function doctorReadsPerson(string $doctorId, string $personId): bool
+    {
+        return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)
+            ->whereIn('status', [BookingStatus::InCall->value, BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::Completed->value])
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking)
+                && ! $this->consent->mustBeAskedAgain($booking->id, $this->consults->of($booking->id)['consentRecordId'] ?? null));
     }
 
     /** A start that is still to come passes too. */

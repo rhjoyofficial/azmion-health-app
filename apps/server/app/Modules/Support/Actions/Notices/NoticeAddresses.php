@@ -23,10 +23,21 @@ final class NoticeAddresses
             'admin' => '/admin/bookings/{id}',
         ],
         // The page where the doctor writes, signs and ends (WP-17).
-        'consult' => ['console' => '/console/consults/{id}/prescription'],
+        'consult_prescription' => ['console' => '/console/consults/{id}/prescription'],
         // The patient's page; for the doctor the one paper that doctor signed.
         'prescription' => ['app' => '/app/prescriptions/{id}', 'console' => '/console/prescriptions/{id}'],
         'report' => ['app' => '/app/reports/{id}', 'console' => '/console/reports/{id}'],
+        // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
+        'consult' => [
+            'app' => '/app/people/{person}/consults/{id}/call',
+            'console' => '/console/consults/{id}/call',
+            'admin' => '/admin/consults/waiting?consult={id}',
+        ],
+        // The code of the SMS is typed there; the page asks whose invitation it is.
+        'call_invite' => ['app' => '/app/calls/code'],
+        // The line of "a doctor now": to the supervisor of the shift and to the office. {id} is the shift, or the booking of one patient.
+        'duty_queue' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings'],
+        'duty_patient' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings/{id}'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [

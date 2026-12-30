@@ -12,7 +12,7 @@ final readonly class BookingDebt
      * @param  int|null  $refundBp  null: nothing is owed
      * @param  int|null  $ruleBp  what the rules alone would give, when the office gave more; else the same as $refundBp
      * @param  string|null  $refundTo  original_method, wallet, or null: nobody was asked
-     * @param  string|null  $decidedBy  the login that cancelled, null for the system
+     * @param  string|null  $decidedBy  the login that cancelled, or that overruled a no-show; null for the system
      * @param  bool  $personIsBookable  false: removed or on the way to deletion, so money goes back the way it came
      * @param  bool  $isOver  the consult is over or was cancelled: a refund by hand may take the doctor's part back too
      */

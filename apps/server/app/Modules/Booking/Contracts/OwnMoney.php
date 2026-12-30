@@ -13,4 +13,11 @@ use App\Models\User;
 interface OwnMoney
 {
     public function isOwn(User $user, string $bookingId): bool;
+
+    /**
+     * Every login that paid for this booking or for a due of it. "A doctor now" is never offered to a doctor on their side.
+     *
+     * @return list<string>
+     */
+    public function payersOf(string $bookingId): array;
 }

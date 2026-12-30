@@ -7,10 +7,14 @@ namespace App\Modules\Booking\Actions\Office;
 use App\Core\Http\ETag;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Http\Support\OfficeRows;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use Carbon\CarbonImmutable;
@@ -27,6 +31,8 @@ final class ShowOfficeBooking
         private readonly BookingPolicy $policy,
         private readonly Clock $clock,
         private readonly RefundRequestDoor $askRefund,
+        private readonly CallPresence $presence,
+        private readonly OwnMoney $ownMoney,
     ) {}
 
     /**
@@ -59,19 +65,44 @@ final class ShowOfficeBooking
             // Only the words of the office: what the patient's side wrote is not for it.
             'cancelReason' => $byOffice ? $booking->cancel_reason : null,
             'cancel' => $this->cancel($viewer, $booking),
+            'noShow' => $this->noShow($viewer, $booking),
             'askRefundUrl' => $this->askRefund->of($viewer, $booking->id),
             'listUrl' => '/admin/bookings',
+        ];
+    }
+
+    /** @return array<string, string|bool|null>|null NoShowBlock */
+    private function noShow(User $viewer, Booking $booking): ?array
+    {
+        $record = NoShowRecord::query()->where('booking_id', $booking->id)->orderByDesc('detected_at')->first();
+        if ($record === null) {
+            return null;
+        }
+        $mayOverrule = $booking->refund_settled_at === null && $viewer->can(BookingPermissions::NO_SHOW_OVERRIDE) && ! $this->ownMoney->isOwn($viewer, $booking->id);
+
+        return [
+            'party' => $record->party,
+            'detectedAt' => $record->detected_at->toIso8601ZuluString(),
+            'overriddenAt' => $record->overridden_at?->toIso8601ZuluString(),
+            'overriddenBy' => OfficeRows::staffNames([$record->overridden_by])[$record->overridden_by] ?? null,
+            'overrideReason' => $record->override_reason,
+            'overrideUrl' => $mayOverrule ? "/admin/bookings/{$booking->id}/no-show" : null,
+            'isSettled' => $booking->refund_settled_at !== null,
+            'refundUrl' => $booking->refund_settled_at === null ? null : $this->askRefund->byHand($viewer, $booking->id),
         ];
     }
 
     /** @return array{url: string, ruleBp: int|null, ruleTaka: int|null}|null OfficeCancel; also after the start (decision 30) */
     private function cancel(User $viewer, Booking $booking): ?array
     {
-        if (! in_array($booking->status, ['pending_payment', 'confirmed'], true) || ! $this->policy->changeAsOffice($viewer, $booking)->allowed()) {
+        if (! in_array($booking->status, ['pending_payment', 'confirmed', 'in_queue', 'assigned'], true) || ! $this->policy->changeAsOffice($viewer, $booking)->allowed()) {
             return null;
         }
-        $share = $booking->status === 'confirmed' && $booking->scheduled_start !== null
-            ? RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $this->parts->doctorCannotCome($booking)) : null;
+        $share = match (true) {
+            in_array($booking->status, ['in_queue', 'assigned'], true) => RefundRule::leavesQueue($booking, $booking->queueEntry, $this->clock->now(), $this->presence->of($booking->id)),
+            $booking->status === 'confirmed' && $booking->scheduled_start !== null => RefundRule::patientCancels($booking, $booking->moves()->get(), $this->clock->now(), $this->parts->doctorCannotCome($booking)),
+            default => null,
+        };
 
         return ['url' => "/admin/bookings/{$booking->id}/cancel", 'ruleBp' => $share?->bp, 'ruleTaka' => $this->parts->offeredBack($booking, $share)['backTaka']];
     }

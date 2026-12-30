@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $label
  * @property string|null $assisted_by_user_id
  * @property string|null $duty_shift_id
+ * @property CarbonImmutable|null $doctor_changed_at
  * @property string|null $consent_record_id
  * @property string $status
  * @property int $video_seconds
@@ -71,6 +72,7 @@ final class Consult extends Model
             'video_seconds' => 'integer',
             'ai_listening_allowed' => 'boolean',
             'quality_summary' => 'array',
+            'doctor_changed_at' => 'immutable_datetime',
             'started_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
