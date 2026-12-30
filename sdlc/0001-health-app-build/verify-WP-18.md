@@ -370,9 +370,9 @@ A reader who had not written the code read it twice (`d0621a792`, `24f3d7f7f`). 
 | Values, alerts and roster without their code | 126 red, 8 green | this PC, 07557b995 |
 | The points of the first privacy reading without their code | 19 red (some by faults of the tests, repaired in 2d394f547), 60 green | this PC, 767c600c5 |
 | The low points without their code | 8 red, 119 green | this PC, 8f98a87ea |
-| The five tests of a hidden value on its paper, with the question taken out of `ofPaper()` and `ofPaperForDoctor()` | 5 red; the sixth, about the doctor on duty, green as it should be | GitHub, run 52802474041, 568ce446d (a commit for this run only) |
+| The tests of a hidden value on its paper, with the question taken out of `ofPaper()` and `ofPaperForDoctor()` | NOT YET PROVEN. Five cases red, but four of them are red with the question in place too, because they expect English names on a Bangla page. Only "says to nobody that something is missing" is red for the right reason. To be repaired and seen red again | GitHub, runs 52802474041 (568ce446d) and 52798609927 (762ad26d5) |
 | Page tests of the values and alerts, Pint, Larastan, lint, format, types | green | GitHub, run 52798609927, 762ad26d5 |
 | The neighbours: architecture, core, accounts, doctors, notices, health, foundation | 8126 passed, 10 red; nine repaired after it and not yet run again, the tenth (`PayerWordsTest`) is not touched by this branch | GitHub, run 52798587304, 762ad26d5 |
-| STILL OPEN: all PHP tests of the module in one place | no result yet | GitHub, run 52798609927 |
+| All PHP tests of the module, with prescriptions, support, schema, settings | 8218 passed, 4 skipped, 26 red; STILL OPEN, the list stands in the progress notes | GitHub, run 52798609927, 762ad26d5 |
 
 Not checked: a browser journey, a real phone, a real SMS, a native reader of the Bangla words, and the limits of the danger list, which are samples until the medical lead has signed them.
