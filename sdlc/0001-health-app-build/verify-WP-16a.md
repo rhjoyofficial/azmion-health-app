@@ -88,17 +88,27 @@ All steps passed in one run on `8bac903a7` (log `journey20`, exit 0), with the c
 | A page that lies | rights in the token, names from our server, numbers without an effect on money | `TokenTest`, `GateTest` |
 | A real patient before the recording exists | two locks: never under `APP_ENV=production`, never without sample mode; `calls.enabled` is off | `PracticeLockTest` |
 | "Not there" because our side stood still | unknown is an answer of its own; nobody loses money on it | `PresenceTest`, `EveryEndTest` |
-| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13 |
-| A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13 (the no-show written by hand after `CheckNoShows::end` until both stand in one tree) |
+| Two do one thing at the same time | the rows are locked in one order; the loser gets a clean answer | `Wp16RaceTest` C1 to C13, `Wp16LineRaceTest` |
+| A no-show beside a call | seen, token and "I could not get in" take the booking first; the no-show of WP-12b judges under the same lock | `Wp16RaceTest` C13, with the real `CheckNoShows` |
+| The doctor changes in the same second (found by the security check of `3c2161dd1`, it was real): doctor A is asked for the right, the patient goes back to the line, then A's write goes through | every write asks again behind its lock, on the locked row, and goes by the role found there | `LineCallTest` (one test for each write, the change put between question and lock), `Wp16LineRaceTest` ("Start" and "a place" against "taken back") |
+| The first doctor leaves something behind: their "Start", their place, a token given a moment before | `GiveConsultDoctor` clears the start and the place, also when another doctor takes over directly; the look right after it, and every later look, makes the token worthless at the call server. While the gate is open or the call is held the doctor cannot change, neither by our code nor in the table | `LineCallTest`, `RemovedTest` (real server: a token that was given and never used) |
 | A booking held by an empty room | only a call that really runs counts as "still busy", and never past grace + `noshow.doctor_busy_extra_minutes` | `PresenceTest`. Each part of the rule was taken out once in a copy (log `rule-out`): never busy, 3 tests red; no time limit, 3 red; a room without a patient counts, 1 red. The whole rule: green in `calls7` |
 | The doctor of a consult reads the record of the patient | the right comes from the consult and goes with it: after a pass the new doctor reads nothing before a new yes; an item the patient hid stays hidden | `DoctorReadsVaultTest` |
 | The camera on another page | `Permissions-Policy` gives the camera to the call pages alone; no other page of the app asks for it (checked by hand with git grep: only the microphone for the voice form, no `capture` field) | `CallPageTest` |
 | Names on a locked screen | the SMS of a ring names nobody | `RingTest` |
 | The secret of the call server | one class signs, in `Core/Crypto`; never in a page or a log | `tests/Architecture` |
 
+### Which writes ask a second time
+
+Asked on the locked row since the repair: "Start" (`StartCall`), a place and a token (`AskToken`), "End" (`EndCall::byDoctor`), the checklist (`TickPoint`), "Call again" (`CallAgain`), "was it enough" (`AnswerEnough`), "I could not get in" (`TellTried`), the bell and its repeat (`RingPatient`), the patient's answer to the bell (`AnswerRing`).
+
+Did so before: messages (`WriteMessage`), papers (`KeepPaper`), invitations and taking them back (`InviteToCall`, `TakeBackInvitation`).
+
+Need no second question: "Leave" touches only one's own place; "I send now" only starts a look at the call server; a guest's code locks the consult and asks for no role; pages, messages and papers that are only read ask at each request.
+
 ## Not checked
 
-- The two stand-ins in the races (closing for the doctor of WP-17, the no-show of WP-12b) against the real actions: to be done where the trees meet.
+- One stand-in in the races is left: closing for the doctor (C12), until WP-17 stands in the same tree.
 - For the doctor of the consult there is no page yet with a LIST of the papers of the patient, and an emergency access is still refused by `PrivacyFilter` (both WP-19).
 
 - Real phones, mobile networks, TURN, battery, a phone turned round, an ordinary call in the middle (list in the plan, "What only two real phones can show"). See FOR JOY.
@@ -112,9 +122,10 @@ All steps passed in one run on `8bac903a7` (log `journey20`, exit 0), with the c
 
 | With | What | Where |
 |---|---|---|
-| WP-12b | the end of "a doctor now": `PatientLine::end()` and `backInLine()`; the no-show job asks `CallPresence` | `Booking\Support\CallBooking::finish()`, `callOff()` |
+| WP-17a | the real closing for the doctor in race C12 | `Wp16RaceTest` |
 | WP-14 | the credit after a final consult | `Calls\Support\FinishConsult` |
 | WP-19 | is the yes still good after a pass, is an offer open | `Booking\Support\ConsentHolds`, asked by the gate, "Start" and the token |
+| WP-19 | a pass to another doctor MUST go through `GiveConsultDoctor`. `consults.doctor_id` follows the booking by itself, so a pass that writes the booking alone leaves the "Start" and the place of the first doctor standing | `Calls\Actions\GiveConsultDoctor` |
 | WP-16b | the condition of the recorder in `OpenGate`; the two locks of `PracticeLock` go; consent by voice | |
 | WP-24 | the way in of the health worker | `Calls\Support\MayEnter` |
 
