@@ -17,6 +17,8 @@ export type LeftShareRow = {
     id: string;
     doctorName: string;
     leftTaka: number;
+    /** We paid a part of the consult: of what goes back, that part comes to us and not to the patient. */
+    hasDiscount: boolean;
     since: string;
     paymentUrl: string | null;
     askUrl: string | null;
@@ -42,6 +44,19 @@ export type LastPayoutProblem =
     | 'last_payout_open'
     | 'last_payout_too_small';
 
+/**
+ * Consults of the last days of which our own discounts paid a large part, and by how many people. A signal, not a verdict:
+ * nothing stops by it. Red: more than the numbers of the setting.
+ */
+export type DiscountSignal = {
+    consults: number;
+    ofConsults: number;
+    taka: number;
+    payers: number;
+    days: number;
+    isRed: boolean;
+};
+
 export type OfficeWithdrawalRow = {
     id: string;
     doctorName: string;
@@ -52,6 +67,8 @@ export type OfficeWithdrawalRow = {
     problem: PayoutProblem | null;
     /** The own money, or that of the family: another person does it. */
     isOwnSide: boolean;
+    /** Null: no consult like that. */
+    signal: DiscountSignal | null;
     decideUrl: string | null;
     stopUrl: string | null;
 };

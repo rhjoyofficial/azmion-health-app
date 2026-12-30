@@ -182,13 +182,17 @@ final class SettleBookingDebts
 
     private function order(BookingDebt $debt, ConsultMoney $money, int $bp, ?string $approvedBy = null, bool $needsSecond = false): ConsultRefund
     {
-        $rule = RefundParts::ofRule($money->priceTaka, $bp, $money->paidNetTaka(), $money->owedTaka());
+        $rule = RefundParts::ofRule($money->patientPriceTaka(), $bp, $money->paidNetTaka(), $money->owedTaka());
+
+        // The doctor's part runs on the list price: our discounts are ours, not the doctor's.
+        $base = RefundParts::share($money->priceTaka, $bp, 10000);
 
         return new ConsultRefund(
             bookingId: $debt->bookingId, sourceType: 'booking', sourceId: $debt->bookingId, reason: $debt->reason ?? throw new LogicException('a debt has a reason'),
-            causeRef: $debt->bookingId, backTaka: $rule['back'], ownBaseTaka: $rule['base'], baseTaka: max($rule['base'], $money->earning->base_taka ?? 0),
+            causeRef: $debt->bookingId, backTaka: $rule['back'], ownBaseTaka: $rule['base'], baseTaka: max($base, $money->earning->base_taka ?? 0),
             weAlone: false, bp: $bp, toCard: $this->goesToCard($debt), requestedBy: $needsSecond ? $debt->decidedBy : null, approvedBy: $approvedBy,
             needsSecond: $needsSecond, snapshot: ['refund_bp' => $debt->refundBp, 'rule_bp' => $debt->ruleBp, 'price_taka' => $money->priceTaka],
+            discounts: $money->discountsOfRule($bp),
         );
     }
 

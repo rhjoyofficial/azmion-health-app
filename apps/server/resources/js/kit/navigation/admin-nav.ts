@@ -198,7 +198,15 @@ export const adminNav: NavNode[] = [
         key: 'services',
         labelKey: 'admin_nav.services',
         icon: Gift,
-        children: [],
+        children: [
+            // WP-14a: discount codes, loyalty steps and the tiers of the shop.
+            {
+                key: 'perks',
+                labelKey: 'admin_nav.perks',
+                href: '/admin/perks/coupons',
+                permissions: ['perks.settings.manage'],
+            },
+        ],
     },
     {
         key: 'content',

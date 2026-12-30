@@ -123,6 +123,38 @@ final class RateLimits
     }
 
     /**
+     * A limiter that counts only what turned out wrong, for the class that finds it out: may this login, from this address, try once more?
+     *
+     * @return int|null the seconds to wait; null: go on
+     */
+    public static function waitAfterWrong(string $limiter, Request $request, string $userId): ?int
+    {
+        foreach (self::wrongPairs($limiter, $request, $userId) as $key => [$count]) {
+            if (RateLimiter::tooManyAttempts($key, $count)) {
+                return max(1, RateLimiter::availableIn($key));
+            }
+        }
+
+        return null;
+    }
+
+    /** One more was wrong: counted for the login and for the address. */
+    public static function hitWrong(string $limiter, Request $request, string $userId): void
+    {
+        foreach (self::wrongPairs($limiter, $request, $userId) as $key => [, $minutes]) {
+            RateLimiter::hit($key, $minutes * 60);
+        }
+    }
+
+    /** @return array<string, array{0: int, 1: int}> */
+    private static function wrongPairs(string $limiter, Request $request, string $userId): array
+    {
+        $value = self::setting($limiter);
+
+        return ["{$limiter}:wrong:user:{$userId}" => self::countAndMinutes(self::part($value, 'per_account')), "{$limiter}:wrong:ip:".self::ip($request) => self::countAndMinutes(self::perIp($value))];
+    }
+
+    /**
      * The [count, minutes] of a limiter for one phone, for a caller that counts its own rows (InvitationTexts).
      *
      * @return array{0: int, 1: int}

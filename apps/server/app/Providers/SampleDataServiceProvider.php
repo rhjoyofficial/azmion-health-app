@@ -25,12 +25,13 @@ final class SampleDataServiceProvider extends ServiceProvider
      * bookings, so it comes after them and goes before them, plan-WP-13; a complaint names a booking and a conversation names
      * a login, so support goes before both, plan-WP-15; the vault part is last: a
      * paper can name a consult (vault_items.consult_id, ON DELETE RESTRICT), so a reset empties the vaults before the
-     * bookings go, plan-WP-18 decision 55).
+     * bookings go, plan-WP-18 decision 55). The perks need two logins, and the baskets that used a code go before the code, plan-WP-14.
      */
     private const array PARTS = [
         'Database\Sample\CatalogueSample',
         'Database\Sample\PartnerSample',
         'Database\Sample\LoginsSample',
+        'Database\Sample\PerksSample',
         'Database\Sample\PeopleSample',
         'Database\Sample\DoctorsSample',
         'Database\Sample\MedicineSample',

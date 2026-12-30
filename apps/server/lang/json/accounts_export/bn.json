@@ -251,5 +251,15 @@
     "accounts_export.value.money_wallet_out.returned": "ফেরত এসেছে, টাকা আবার ওয়ালেটে",
     "accounts_export.value.money_wallet_out_to.card": "যে কার্ড বা বিকাশ থেকে এসেছিল সেখানে",
     "accounts_export.value.money_wallet_out_to.account": "অ্যাকাউন্টে",
-    "accounts_export.section.payments_money": "পেমেন্ট ও ওয়ালেট"
+    "accounts_export.section.payments_money": "পেমেন্ট ও ওয়ালেট",
+    "accounts_export.section.perks_perks": "টোকেন ও ছাড়ের কোড",
+    "accounts_export.label.perk_tokens": "পাওয়া টোকেন",
+    "accounts_export.label.perk_code": "ব্যবহার করা ছাড়ের কোড",
+    "accounts_export.label.perk_credit": "টোকেন পাওয়ার পরামর্শ",
+    "accounts_export.value.perk_tokens.left": "এখন বাকি:",
+    "accounts_export.value.perk_tokens.until": "মেয়াদ",
+    "accounts_export.value.perk_code.returned": "ফেরত দেওয়া হয়েছে, কোডটি আবার ব্যবহার করা যাবে",
+    "accounts_export.value.perk_credit.waiting": "এখনও অপেক্ষায়",
+    "accounts_export.value.perk_credit.counted": "গোনা হয়েছে",
+    "accounts_export.value.perk_credit.dropped": "গোনা হয়নি"
 }

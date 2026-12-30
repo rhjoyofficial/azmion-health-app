@@ -67,3 +67,11 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 - `Actions/Bank/ImportBankFile`: a file as a whole or not at all, once, and one entry for it. `Core/Sheets/SheetReader` reads CSV and XLSX as text: no formula, no entity, no file that grows while it is unpacked. `Support/MatchBankRows` finds the payment or the refund of a line. A file never changes a payment; it asks the bank again.
 - `Support/KnownBankLines`: the same report saved in another way is another file and the same money. So the lines are compared (number, sum, fee, day), and a file with a line that an earlier file had is refused as a whole and names it. The last wall is `settlement_rows_once_unique`; `repeat_no` counts equal lines inside one file.
 - `Actions/Bank/SolveDifference`: a sentence ends a difference. No money moves by it, and the same numbers are not shown again.
+
+## Discounts (WP-14a)
+
+- `Contracts/Discounts`: what comes off a price, put aside, taken and given back. The Perks module binds it; without it nothing comes off (`Support/NoDiscounts`). `Support/BasketDiscounts` is the one place that calls it, inside the transaction of the basket.
+- We bear every discount ourselves: the share of a doctor is always counted on the list price (`checkouts.subtotal_taka`). Accounts: 5100 step and tier, 5105 code, 5130 tokens. A due is never paid with a discount.
+- `Contracts/PerkTerms`: what the office wants to switch on, for the page where a second person agrees.
+- `Contracts/ConsultFinal`: told by the Calls module when a consult has its outcome.
+- `Support/DoctorSignal`: many consults with a discount at one doctor, for the person who approves a withdrawal. It decides nothing.

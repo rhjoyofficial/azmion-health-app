@@ -174,6 +174,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'papers',
+        'perks_admin',
         'roster',
         'roster_swaps',
         // WP-17: the contents of medicines, and a prescription read by the office.

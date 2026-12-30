@@ -26,7 +26,7 @@ final class PayController
         if ($purposes->of('booking')->facts($booking)->personId !== $personId) {
             throw new NotFoundHttpException;
         }
-        $started = $start->handle(AccountPages::user($request), 'booking', $booking, $request->useWallet(), $request->totalTaka(), $request->instead());
+        $started = $start->handle(AccountPages::user($request), 'booking', $booking, $request->useWallet(), $request->totalTaka(), $request->instead(), $request->wish());
         if ($started->address !== null) {
             return Inertia::location($started->address);
         }

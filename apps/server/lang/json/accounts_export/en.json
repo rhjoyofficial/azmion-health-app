@@ -251,5 +251,15 @@
     "accounts_export.value.money_wallet_out.returned": "sent back to us, it is in the wallet again",
     "accounts_export.value.money_wallet_out_to.card": "to the card or bKash it came from",
     "accounts_export.value.money_wallet_out_to.account": "to the account",
-    "accounts_export.section.payments_money": "Payments and wallet"
+    "accounts_export.section.payments_money": "Payments and wallet",
+    "accounts_export.section.perks_perks": "Tokens and discount codes",
+    "accounts_export.label.perk_tokens": "Tokens received",
+    "accounts_export.label.perk_code": "Discount code used",
+    "accounts_export.label.perk_credit": "Consult that earns tokens",
+    "accounts_export.value.perk_tokens.left": "left now:",
+    "accounts_export.value.perk_tokens.until": "valid until",
+    "accounts_export.value.perk_code.returned": "given back, the code can be used again",
+    "accounts_export.value.perk_credit.waiting": "still waiting",
+    "accounts_export.value.perk_credit.counted": "counted",
+    "accounts_export.value.perk_credit.dropped": "did not count"
 }
