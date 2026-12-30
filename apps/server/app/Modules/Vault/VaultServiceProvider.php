@@ -15,8 +15,10 @@ use App\Modules\Vault\Listeners\EndSharesOfHiddenItem;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Policies\VaultItemPolicy;
 use App\Modules\Vault\RuleData\CriticalValueEntries;
+use App\Modules\Vault\Settings\FoldWithinAcknowledge;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
+use App\Modules\Vault\Settings\ValuesOpenNeedsSms;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -30,7 +32,7 @@ final class VaultServiceProvider extends ServiceProvider
         $this->app->singleton(CriticalValueEntries::class);
         $this->app->tag([CriticalValueEntries::class], RuleSetService::ENTRY_HANDLERS);
 
-        $this->app->tag([ShareCustomMaxCoversPresets::class, UploadTargetReadable::class], SettingsService::CROSS_CHECKS);
+        $this->app->tag([ShareCustomMaxCoversPresets::class, UploadTargetReadable::class, FoldWithinAcknowledge::class, ValuesOpenNeedsSms::class], SettingsService::CROSS_CHECKS);
 
         $this->app->tag([VaultSection::class], PersonDataRegistry::SECTIONS);
 
