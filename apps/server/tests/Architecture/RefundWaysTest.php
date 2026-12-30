@@ -24,9 +24,8 @@ function filesOfAppWith(string $pattern): array
 }
 
 it('knows every way out of a refund that is decided', function (): void {
-    // A follower is made by the bank's no, and by the three presses. The bank is told by two jobs; the second one carries wallet money.
-    expect(filesOfAppWith('/refunds->follow\(/'))->toBe(['RecordRefundAnswer', 'RetryRefund'])
-        ->and(filesOfAppWith('/OpenRefund \$/'))->toBe(['DecideHeldPayment', 'RecordRefundAnswer', 'RetryRefund'])
+    // A follower is made by the bank's no, and by the two presses for the wallet. The bank is told by two jobs; the second one carries wallet money.
+    expect(filesOfAppWith('/OpenRefund \$[\s\S]*->follow\(/'))->toBe(['RecordRefundAnswer', 'RetryRefund'])
         ->and(filesOfAppWith('/->refund\(\$order\)/'))->toBe(['SendRefund', 'SendWalletPayout'])
         ->and(filesOfAppWith('/SendRefundJob::dispatch/'))->toBe(['DueRefundsJob', 'RetryRefund']);
 });

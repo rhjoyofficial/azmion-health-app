@@ -254,7 +254,8 @@ describe('nobody knows, for a long time', function (): void {
         $this->says['BANK-2'] = 'refunded';
         ($this->go)(1);
         expect(($this->sent)())->toBe(2)->and(($this->states)())->toBe(['failed', 'succeeded'])->and(Pay::balances())->toBe([])
-            ->and(json_decode((string) DB::table('audit_logs')->where('action', 'refund.earlier_released')->sole()->after, true)['earlier'])->toBe([$number])
+            // Which numbers were looked for stands in the row of the two people; the audit log has the event.
+            ->and($asked->refresh()->payload['earlier'])->toBe([$number])->and(DB::table('audit_logs')->where('action', 'refund.earlier_released')->where('subject_id', $this->waits->id)->count())->toBe(1)
             ->and($asked->refresh()->only(['reason', 'requested_by', 'decided_by']))->toBe(['reason' => 'Not in the panel, picture 12 of today.', 'requested_by' => $this->ann->id, 'decided_by' => $this->ben->id]);
     });
 
