@@ -645,5 +645,8 @@
     "money_office.reason.partner_declined": "ল্যাব বা ফার্মেসি কাজটি করতে পারেনি",
     "money_office.reason.partner_silent": "ল্যাব বা ফার্মেসি সময়মতো উত্তর দেয়নি",
     "money_office.reason.order_cancelled": "অর্ডারটি বাতিল হয়েছে",
-    "money_office.reason.prescription_stopped": "প্রেসক্রিপশনটি আর চালু নেই"
+    "money_office.reason.prescription_stopped": "প্রেসক্রিপশনটি আর চালু নেই",
+    "money_office.asks.partner_share": "একজন পার্টনারের অর্ডারে আমাদের ভাগ বদলানো",
+    "money_office.partner_share.of": "আমাদের ভাগ: {percent} %",
+    "money_office.partner_share.of_all": "আমাদের ভাগ: সব পার্টনারের জন্য যা ঠিক করা আছে"
 }

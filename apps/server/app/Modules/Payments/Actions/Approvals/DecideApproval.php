@@ -41,6 +41,7 @@ final readonly class DecideApproval
         private DecideWalletPayout $payout,
         private AdjustWallet $adjust,
         private WaiveDue $waive,
+        private PartnerShare $partnerShare,
     ) {}
 
     /**
@@ -68,6 +69,7 @@ final readonly class DecideApproval
             LeftShare::KIND => $this->share->decide($by, $row, $agrees),
             LastPayout::KIND => $this->last->decide($by, $row, $agrees),
             LeftAccount::KIND => $this->account->decide($by, $row, $agrees),
+            PartnerShare::KIND => $this->partnerShare->decide($by, $row, $agrees),
             default => throw new NotFoundHttpException,
         };
     }

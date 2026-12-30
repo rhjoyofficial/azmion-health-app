@@ -362,6 +362,7 @@ export type WaitingAsk =
     | 'wallet_up'
     | 'wallet_down'
     | 'waive'
+    | 'partner_share'
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */
@@ -377,9 +378,9 @@ export type WaitingRow = {
     asks: WaitingAsk;
     /** Null for a setting: no money moves. */
     amountTaka: number | null;
-    /** The setting and its new value, in words; null for everything else. */
+    /** The setting and its new value, or our new share of a partner, in words; null for everything else. */
     setting: string | null;
-    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. */
+    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. Or the partner whose share changes. */
     whose: string | null;
     /** The account that a doctor who has left is to get, for whoever may answer; null for everybody and everything else. */
     account: OfficePayoutAccount | null;

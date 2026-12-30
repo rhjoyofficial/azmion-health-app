@@ -219,6 +219,117 @@ export type PartnerOrderPage = {
     listUrl: string;
 };
 
+export type PartnerKind =
+    | 'lab'
+    | 'pharmacy'
+    | 'nursing'
+    | 'physio'
+    | 'clinic'
+    | 'hospital'
+    | 'insurer';
+
+export type PartnerStatus = 'active' | 'paused' | 'ended';
+
+export type OfficePartnerRow = {
+    id: string;
+    name: string;
+    kind: PartnerKind;
+    status: PartnerStatus;
+    isSample: boolean;
+    /** Upazila and district; null: not written down yet. */
+    place: string | null;
+    openOrders: number;
+    logins: number;
+    url: string;
+};
+
+/** AD-47. */
+export type OfficePartnersPage = {
+    partners: MoreList<OfficePartnerRow>;
+    /** What a new partner can be in this version. */
+    kinds: PartnerKind[];
+    createUrl: string;
+};
+
+export type OfficePartner = {
+    id: string;
+    name: string;
+    kind: PartnerKind;
+    status: PartnerStatus;
+    isSample: boolean;
+    place: string | null;
+    openOrders: number;
+    logins: number;
+    url: string;
+    upazilaId: string | null;
+    areasServed: string[];
+    phone: string | null;
+    address: string | null;
+    /** Sent with every change of the partner and of its price list. */
+    version: string;
+};
+
+export type PriceLine = {
+    id: string;
+    code: string;
+    nameEn: string;
+    nameBn: string;
+    taka: number;
+    isActive: boolean;
+    saveUrl: string | null;
+};
+
+export type PartnerLogin = {
+    name: string | null;
+    phoneMasked: string | null;
+    since: string;
+    removeUrl: string | null;
+};
+
+/** A question about our share that waits for its second person. */
+export type WaitingShare = {
+    /** In hundredths of a percent; null: the share that holds for all. */
+    shareBp: number | null;
+    askedBy: string | null;
+    note: string;
+    askedAt: string;
+    endsAt: string;
+    approveUrl: string | null;
+    refuseUrl: string | null;
+    /** Why this reader has no button. */
+    whyNot: 'own_side' | 'asked_yourself' | null;
+};
+
+export type PartnerShareFacts = {
+    /** Agreed with this partner; null: the one that holds for all. */
+    ownBp: number | null;
+    forAllBp: number;
+    /** The reader works or worked there, under the same number or as the same person. */
+    isOwnSide: boolean;
+    waiting: WaitingShare | null;
+};
+
+/** AD-48. */
+export type OfficePartnerPage = {
+    partner: OfficePartner;
+    areas: AreaChoices;
+    /** Null: only a lab has a price list. */
+    prices: MoreList<PriceLine> | null;
+    logins: PartnerLogin[];
+    share: PartnerShareFacts;
+    /** Where each tap goes; null: it means nothing now. */
+    actions: {
+        save: string | null;
+        pause: string | null;
+        resume: string | null;
+        end: string | null;
+        addPrice: string | null;
+        addLogin: string | null;
+        askShare: string | null;
+    };
+    listUrl: string;
+};
+
 export type ServicePageComponents = {
     'patient/services/start': ServicesStartPage;
     'patient/services/lab': LabOrderPage;
@@ -227,4 +338,6 @@ export type ServicePageComponents = {
     'admin/partner/index': PartnerOrdersPage;
     'admin/partner/show': PartnerOrderPage;
     'admin/partner/report': PartnerReportPage;
+    'admin/partners/index': OfficePartnersPage;
+    'admin/partners/show': OfficePartnerPage;
 };

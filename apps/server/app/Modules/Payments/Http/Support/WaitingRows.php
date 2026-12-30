@@ -7,6 +7,7 @@ namespace App\Modules\Payments\Http\Support;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Payments\Actions\Approvals\PartnerShare;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
@@ -18,6 +19,7 @@ use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Contracts\DoctorPayees;
+use App\Modules\Payments\Contracts\PartnerShares;
 use App\Modules\Payments\Contracts\PayoutAccount;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
@@ -49,9 +51,9 @@ final class WaitingRows
     public const int AT_ONCE = 50;
 
     /** Kinds about money that waits. A change of a setting is shown only to whoever may change settings. */
-    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, LeftAccount::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND];
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, LeftAccount::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND, PartnerShare::KIND];
 
-    public function __construct(private readonly OwnSide $ownSide, private readonly DoctorPayees $payees, private readonly TwoPeople $people, private readonly Clock $clock) {}
+    public function __construct(private readonly OwnSide $ownSide, private readonly DoctorPayees $payees, private readonly PartnerShares $partners, private readonly PartnerShare $shares, private readonly TwoPeople $people, private readonly Clock $clock) {}
 
     public function count(User $viewer): int
     {
@@ -119,14 +121,17 @@ final class WaitingRows
         foreach ($first as $refund) {
             $said = $refund->rule_snapshot;
             $rows[] = ['id' => $refund->id, 'asks' => self::asksRefund($refund->reason_code),
-                'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null, 'whose' => null, 'approval' => null, 'isRecovered' => false,
+                'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null, 'whose' => null, 'approval' => null, 'isRecovered' => false, 'isOwnPartner' => false,
                 'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
         }
         [$doctors, $recovered] = $this->doctors($viewer, $approvals);
+        $partnerIds = array_values($approvals->where('kind', PartnerShare::KIND)->pluck('subject_id')->unique()->all());
+        $partners = $partnerIds === [] ? [] : $this->partners->names($partnerIds);
+        $ownPartners = $partnerIds === [] ? [] : $this->shares->ownSide($viewer, $partnerIds);
         foreach ($approvals as $row) {
             $about = $payments->get($row->subject_id) ?? $onTheirWay->get($row->subject_id);
-            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND, LeftAccount::KIND], true) ? null : $row->amount_taka, 'setting' => self::setting($row), 'whose' => $doctors[$row->id] ?? null, 'approval' => $row->kind === LeftAccount::KIND ? $row : null, 'isRecovered' => isset($recovered[$row->id]),
+            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND, LeftAccount::KIND, PartnerShare::KIND], true) ? null : $row->amount_taka, 'setting' => self::setting($row), 'whose' => $doctors[$row->id] ?? $partners[$row->subject_id] ?? null, 'approval' => $row->kind === LeftAccount::KIND ? $row : null, 'isRecovered' => isset($recovered[$row->id]), 'isOwnPartner' => $ownPartners[$row->subject_id] ?? false,
                 'weAlone' => null, 'by' => $row->requested_by, 'note' => $row->reason, 'at' => $row->created_at, 'endsAt' => $row->expires_at,
                 'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id,
                 // A wallet and a due have no basket of their own: the request names who gets the money.
@@ -179,7 +184,7 @@ final class WaitingRows
             $side = $row['side'];
             $whyNot = match (true) {
                 ! $holds[$row['key']] => 'no_right',
-                $side !== null && $own[OwnSide::key(...$side)] => 'own_side',
+                $row['isOwnPartner'], $side !== null && $own[OwnSide::key(...$side)] => 'own_side',
                 $row['isRecovered'] => 'recovered',
                 $mine->contains($row['by']) => 'asked_yourself',
                 default => null,
@@ -226,6 +231,7 @@ final class WaitingRows
             },
             AdjustWallet::KIND => ($row->payload['direction'] ?? null) === 'down' ? 'wallet_down' : 'wallet_up',
             WaiveDue::KIND => 'waive',
+            PartnerShare::KIND => 'partner_share',
             default => 'setting',
         };
     }
@@ -261,9 +267,14 @@ final class WaitingRows
         return [$names, $recovered];
     }
 
-    /** "Second person from: 5000" */
+    /** "Second person from: 5000", or "Our share: 12.5 %" */
     private static function setting(MoneyApproval $row): ?string
     {
+        if ($row->kind === PartnerShare::KIND) {
+            $share = $row->payload['bp'] ?? null;
+
+            return $share === null ? Words::get('money_office.partner_share.of_all') : Words::get('money_office.partner_share.of', ['percent' => (string) ($share / 100)]);
+        }
         if ($row->kind !== SettingSecondPerson::KIND) {
             return null;
         }

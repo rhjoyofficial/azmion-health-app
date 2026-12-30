@@ -10,4 +10,6 @@ final class ServicePermissions
     public const string PLACE = 'services.orders.place';
 
     public const string PARTNER_ORDERS = 'services.partner_orders.manage';
+
+    public const string PARTNERS = 'services.partners.manage';
 }

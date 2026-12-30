@@ -20,6 +20,7 @@ use App\Modules\Services\Support\LabOrder;
 use App\Modules\Services\Support\Labs;
 use App\Modules\Services\Support\OrderAccess;
 use App\Modules\Services\Support\OrderNumber;
+use App\Modules\Services\Support\PartnerBook;
 use App\Modules\Services\Support\ServiceProblem;
 use App\Modules\Services\Support\VisitTimes;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,7 +31,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Orders tests at a lab (plan-WP-22 decisions 1 and 2): the lines are copied from the price list of now, the price is fixed, and the
- * order waits for its payment. The lab hears nothing of it before that. One transaction, in the order of the plan: person, login, order.
+ * order waits for its payment. The lab hears nothing of it before that. One transaction, in the order of the plan: person, login, partner, order.
  */
 final class PlaceLabOrder
 {
@@ -41,6 +42,7 @@ final class PlaceLabOrder
         private readonly BookablePerson $bookable,
         private readonly ConsentStatus $consent,
         private readonly Labs $labs,
+        private readonly PartnerBook $partners,
         private readonly VisitTimes $times,
         private readonly OrderNumber $numbers,
         private readonly SettingsService $settings,
@@ -73,6 +75,8 @@ final class PlaceLabOrder
             if (! $this->labs->isOpen($wish->kind)) {
                 throw new ServiceProblem('kind_closed');
             }
+            // Under the lock of the partner: an end or a pause of the same moment is seen here, and this order is seen by it.
+            $this->partners->hold($wish->partnerId);
             $lab = $this->labs->find($wish) ?? throw new ServiceProblem('lab_gone', field: 'partner');
             $tests = $this->tests($wish);
             $total = (int) $tests->sum('price_taka');
@@ -106,7 +110,7 @@ final class PlaceLabOrder
      */
     private function tests(LabOrder $wish): Collection
     {
-        $tests = PartnerService::query()->where('partner_id', $wish->partnerId)->where('is_active', true)->whereKey($wish->serviceIds)->orderBy('id')->get();
+        $tests = PartnerService::query()->where('partner_id', $wish->partnerId)->where('kind', Labs::TEST)->where('is_active', true)->whereKey($wish->serviceIds)->orderBy('id')->get();
 
         return $tests->count() === count($wish->serviceIds) && $tests->isNotEmpty() ? $tests : throw new ServiceProblem('tests_gone', field: 'tests');
     }

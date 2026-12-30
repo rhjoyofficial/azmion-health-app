@@ -645,5 +645,8 @@
     "money_office.reason.partner_declined": "The lab or pharmacy could not do it",
     "money_office.reason.partner_silent": "The lab or pharmacy did not answer in time",
     "money_office.reason.order_cancelled": "The order was cancelled",
-    "money_office.reason.prescription_stopped": "The prescription is no longer valid"
+    "money_office.reason.prescription_stopped": "The prescription is no longer valid",
+    "money_office.asks.partner_share": "Another share of the orders of a partner",
+    "money_office.partner_share.of": "Our share: {percent} %",
+    "money_office.partner_share.of_all": "Our share: the one that holds for all partners"
 }

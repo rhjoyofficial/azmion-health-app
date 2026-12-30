@@ -11,5 +11,11 @@
     "service_errors.price_first": "Name the price first.",
     "service_errors.no_visit": "Nobody goes to the house for this order.",
     "service_errors.no_sample": "No sample is taken for this order.",
-    "service_errors.phone_invalid": "Write a Bangladeshi mobile number."
+    "service_errors.phone_invalid": "Write a Bangladeshi mobile number.",
+    "service_errors.partner_ended": "This partner has ended. Nothing can be changed any more.",
+    "service_errors.orders_open": "{open} orders are still open. Finish or stop them first.",
+    "service_errors.works_already": "This number already works for a partner. Take it off there first.",
+    "service_errors.no_price_list": "Only a lab has a price list.",
+    "service_errors.code_taken": "This code is already on the list.",
+    "service_errors.area_unknown": "One of these places is not known. Choose it again."
 }

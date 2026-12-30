@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Services\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
@@ -33,7 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(PartnerFactory::class)]
-final class Partner extends Model
+final class Partner extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<PartnerFactory> */
     use HasFactory, ModuleRecord;
@@ -52,6 +54,12 @@ final class Partner extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /** A business, not a person: its name and the places it goes to may stand in the audit log. */
+    public function auditFields(): array
+    {
+        return ['name' => AuditField::Clear, 'kind' => AuditField::Clear, 'areas_served' => AuditField::Clear, 'commission_bp' => AuditField::Clear];
     }
 
     /** @return HasMany<PartnerUser, $this> */

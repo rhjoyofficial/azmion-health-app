@@ -251,6 +251,29 @@ return new class extends Migration
         ALTER TABLE partners
             ADD COLUMN commission_bp integer NULL,
             ADD CONSTRAINT partners_commission_bp_check CHECK (commission_bp BETWEEN 0 AND 10000);
+        ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
+        ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout',
+                'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value',
+                'partner_share'));
+
+        CREATE FUNCTION partners_share_guard() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            IF TG_OP = 'INSERT' THEN
+                RAISE EXCEPTION 'a partner starts with the share that holds for all' USING ERRCODE = 'check_violation';
+            END IF;
+            -- As for a setting (013010): decided_at is the time of the transaction that decided, so an old agreement opens nothing.
+            IF NOT EXISTS (SELECT 1 FROM money_approvals a WHERE a.kind = 'partner_share' AND a.subject_id = NEW.id AND a.status = 'approved'
+                AND a.payload -> 'bp' = coalesce(to_jsonb(NEW.commission_bp), 'null'::jsonb) AND a.decided_at = now()) THEN
+                RAISE EXCEPTION 'the share of partner % needs the agreement of a second person in the same transaction', NEW.id USING ERRCODE = 'check_violation';
+            END IF;
+            RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER partners_share_guard BEFORE UPDATE OF commission_bp ON partners
+            FOR EACH ROW WHEN (NEW.commission_bp IS DISTINCT FROM OLD.commission_bp) EXECUTE FUNCTION partners_share_guard();
+        CREATE TRIGGER partners_share_born_guard BEFORE INSERT ON partners
+            FOR EACH ROW WHEN (NEW.commission_bp IS NOT NULL) EXECUTE FUNCTION partners_share_guard();
 
         ALTER TABLE partner_users DROP CONSTRAINT partner_users_partner_user_unique;
         CREATE INDEX partner_users_partner_user_index ON partner_users (partner_id, user_id);
@@ -326,9 +349,10 @@ return new class extends Migration
     public function down(): void
     {
         $kept = DB::table('service_orders')->where(static fn ($order) => $order->whereNotNull('priced_at')->orWhereNotNull('sent_at'))->count()
-            + DB::table('vault_items')->whereNotNull('withdrawn_at')->count();
+            + DB::table('vault_items')->whereNotNull('withdrawn_at')->count()
+            + DB::table('money_approvals')->where('kind', 'partner_share')->count();
         if ($kept > 0) {
-            throw new RuntimeException("022000: {$kept} order(s) were sent or have a fixed price, or a report was withdrawn; this rollback would lose that. "
+            throw new RuntimeException("022000: {$kept} order(s) were sent or have a fixed price, or a report was withdrawn, or the share of a partner was asked about; this rollback would lose that. "
                 .'Switch the module off instead (setting services.enabled_kinds = none) and finish the open orders.');
         }
 
@@ -345,7 +369,13 @@ return new class extends Migration
             ALTER TABLE upload_sessions DROP CONSTRAINT upload_sessions_service_order_person_foreign, DROP COLUMN service_order_id;
             DROP INDEX partner_users_one_place_unique, partner_users_partner_user_index;
             ALTER TABLE partner_users ADD CONSTRAINT partner_users_partner_user_unique UNIQUE (partner_id, user_id);
+            DROP TRIGGER partners_share_born_guard ON partners;
+            DROP TRIGGER partners_share_guard ON partners;
+            DROP FUNCTION partners_share_guard();
             ALTER TABLE partners DROP CONSTRAINT partners_commission_bp_check, DROP COLUMN commission_bp;
+            ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
+            ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout',
+                'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value'));
 
             DROP TRIGGER service_order_items_prescription_guard ON service_order_items;
             DROP TRIGGER service_order_items_frozen ON service_order_items;

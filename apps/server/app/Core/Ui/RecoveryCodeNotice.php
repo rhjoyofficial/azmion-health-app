@@ -116,6 +116,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/partner/index',
         'admin/partner/report',
         'admin/partner/show',
+        'admin/partners/index',
+        'admin/partners/show',
         'console/application/form',
         'console/application/status',
         'console/bookings/cannot-come',

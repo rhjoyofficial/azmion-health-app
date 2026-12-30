@@ -47,6 +47,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/partner/orders',
                 permissions: ['services.partner_orders.manage'],
             },
+            // WP-22: the partners themselves (AD-47).
+            {
+                key: 'partners',
+                labelKey: 'admin_nav.partners',
+                href: '/admin/partners',
+                permissions: ['services.partners.manage'],
+            },
             // WP-12: the bookings (AD-15).
             {
                 key: 'bookings',

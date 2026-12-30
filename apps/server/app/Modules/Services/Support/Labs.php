@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Collection;
 /** The labs a patient can order at, and their price lists (plan-WP-22 decision 1). A lab that is paused gets no new order. */
 final class Labs
 {
+    /** `partner_services.kind` of what stands on the price list of a lab. */
+    public const string TEST = 'lab_test';
+
     /** One page of labs in one upazila. More than this many in one place is a list with a search of its own. */
     private const int MOST = 50;
 
@@ -45,6 +48,6 @@ final class Labs
     /** @return Collection<int, PartnerService> what this lab does, by name */
     public function prices(string $partnerId): Collection
     {
-        return PartnerService::query()->where('partner_id', $partnerId)->where('is_active', true)->orderBy('name_en')->orderBy('id')->get();
+        return PartnerService::query()->where('partner_id', $partnerId)->where('kind', self::TEST)->where('is_active', true)->orderBy('name_en')->orderBy('id')->get();
     }
 }
