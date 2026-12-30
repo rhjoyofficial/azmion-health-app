@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\CallsInstead;
@@ -14,6 +15,8 @@ use App\Core\Notify\FollowUps;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
 use App\Modules\Foundation\Events\AccountFrozenByOwner;
+use App\Modules\Support\DataRights\OpenComplaintWarning;
+use App\Modules\Support\DataRights\SupportSection;
 use App\Modules\Support\Listeners\ForgetAlarmPhones;
 use App\Modules\Support\Listeners\OpenTaskForLockedOut;
 use App\Modules\Support\Messages\CallAboutBooking;
@@ -67,5 +70,8 @@ final class SupportServiceProvider extends ServiceProvider
         // Decision 7: a booking whose news reached nobody is called about.
         $this->app->afterResolving(FollowUps::class, fn (FollowUps $followUps, Application $app) => $followUps->call('booking', fn (): CallsInstead => $app->make(CallAboutBooking::class)));
         $this->app->singleton(DangerWords::class);
+        // Decision 43.
+        $this->app->tag([SupportSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([OpenComplaintWarning::class], PersonDataRegistry::WARNINGS);
     }
 }

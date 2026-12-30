@@ -45,6 +45,7 @@ use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
 use App\Modules\Support\Jobs\ComplaintClockJob;
+use App\Modules\Support\Jobs\EndContactMessagesJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -161,6 +162,8 @@ Schedule::job(new AlarmClockJob)->everyMinute()->withoutOverlapping();
 Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
 // Decision 27: the dates of the complaints.
 Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
+// Decision 40: what came through the contact page and is no complaint.
+Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

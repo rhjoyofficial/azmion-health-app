@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The one class that ends a chat, a complaint or a message of the contact page after its years, with its lines (plan-WP-15 decision 40).
  * It opens `dorodi.support_retention` for one case at a time. WP-25 calls it, with the years of `retention.support.years` and
- * `retention.complaints.years`; the short life of the other messages of the contact page is EndContactMessages.
+ * `retention.complaints.years`; the short life of the other messages of the contact page is EndContactMessagesJob.
  *
  * LegalHolds is asked first, for the person of the case, of the login that filed it and of whoever has the number of the sender. The
  * database asks again, and also whether the case ended more than a year ago: `support_case_may_go()` (015020).
