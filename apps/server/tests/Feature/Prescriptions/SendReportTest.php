@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Core\Http\ListQuery;
 use App\Core\Notify\Models\Notification;
-use App\Core\Settings\SettingScope;
-use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\PrivacyRule;
@@ -17,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\ActingFor;
+use Tests\Support\MessageFixtures;
 use Tests\Support\PagesContract;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RxFixtures;
@@ -156,7 +155,7 @@ it('ends with the window of the consult, to the second', function (): void {
 
 it('does not move a window that has begun when the setting changes', function (): void {
     $until = $this->consult->followup_window_until;
-    app(SettingsService::class)->set('followup.report_window_days', 3, SettingScope::global(), 'test');
+    MessageFixtures::setting('followup.report_window_days', 3);
     $this->clock->advance('5 days');
     ($this->send)($this->user, [$this->report->id])->assertCreated();
 
@@ -187,22 +186,25 @@ it('is there for a manager of the family, and a 404 for everybody else', functio
         ->and(PeopleFixtures::visit('/app/reports/'.fake()->uuid())->status())->toBe(404);
 })->with([['own', true], ['caregiver', false], ['shared', false], ['stranger', false]]);
 
-it('hides the report of a hidden consult from a manager, on every way, and tells them nothing of the answer', function (): void {
+it('lets a manager of the family send for a child, read it and hear of the answer, and nobody who only helps', function (): void {
     $child = PeopleFixtures::dependant(PeopleFixtures::group($this->person));
+    $caregiver = ActingFor::asCaregiver($child, ['prescriptions', 'consults', 'vault_all']);
     [$consult, $doctor] = RxFixtures::writing(person: $child);
     $paper = RxFixtures::signed($consult);
-    [$this->address, $item] = ["/app/consults/{$consult->id}/report", VaultFixtures::item($child)];
-    ($this->send)($this->user, [$item->id])->assertCreated();
+    $this->address = "/app/consults/{$consult->id}/report";
+    // A manager sees what is hidden as well, with a mark (plan-WP-08): hiding the consult from them changes nothing here.
+    PrivacyRule::factory()->create(['person_id' => $child->id, 'item_type' => 'consult', 'item_id' => $consult->id, 'hidden_from_user_id' => $this->user->id]);
     PeopleFixtures::web($this->user);
     expect(PeopleFixtures::page("/app/prescriptions/{$paper->id}")[1]['reportUrl'])->toBe($this->address);
+    ($this->send)($this->user, [VaultFixtures::item($child)->id])->assertCreated();
+    $report = '/app/reports/'.DoctorChat::query()->sole()->id;
+    expect(PeopleFixtures::visit($report)->status())->toBe(200);
 
-    PrivacyRule::factory()->create(['person_id' => $child->id, 'item_type' => 'consult', 'item_id' => $consult->id, 'hidden_from_user_id' => $this->user->id]);
-    app()->forgetScopedInstances();
-    expect(PeopleFixtures::visit($this->address)->status())->toBe(404)
-        ->and(PeopleFixtures::visit('/app/reports/'.DoctorChat::query()->sole()->id)->status())->toBe(404)
-        ->and(($this->send)($this->user, [$item->id])->status())->toBe(404);
+    PeopleFixtures::web($caregiver);
+    expect(PeopleFixtures::page("/app/prescriptions/{$paper->id}")[1]['reportUrl'])->toBeNull()
+        ->and(PeopleFixtures::visit($report)->status())->toBe(404);
     ($this->answer)($doctor, ['text' => 'Fine', 'offersVisit' => false])->assertNoContent();
-    expect(($this->told)('prescription.report_answered'))->toBe([]);
+    expect(($this->told)('prescription.report_answered'))->toBe([$this->user->id]);
 });
 
 it('is for the doctor of the consult alone, until the answer and as long as this patient may be read', function (): void {
@@ -212,7 +214,8 @@ it('is for the doctor of the consult alone, until the answer and as long as this
     expect([($this->desk)($other, "/{$id}")->status(), ($this->answer)($other, ['text' => 'Mine', 'offersVisit' => false])->status()])->toBe([404, 404])
         ->and(json_decode((string) json_encode(($this->desk)($other)->assertOk()->viewData('page')), true)['props']['reports']['data'])->toBe([]);
 
-    $this->clock->advance('200 days');
+    // Behind the fourteen days of reading.
+    $this->clock->advance('20 days');
     ($this->desk)($this->doctor, "/{$id}")->assertOk();
     ($this->answer)($this->doctor, ['text' => 'Late, but here', 'offersVisit' => false])->assertNoContent();
     ($this->desk)($this->doctor, "/{$id}")->assertNotFound();
