@@ -134,13 +134,21 @@ export const doctorPage: CallPage = {
     state: { ...waitingState, waitsFor: 'patient', doctor: forDoctor },
 };
 
-/** What the chat and the papers of a page are answered: nothing stands there yet. Null: the address is not theirs. */
+/** What the panels beside a call are answered: nothing stands there yet. Null: the address is not theirs. */
 export function besideAnswer(url: string) {
     if (url.split('?')[0].endsWith('/messages')) {
         return {
             ok: true,
             status: 200,
             data: { messages: [], isOpen: true, hasMore: false },
+        };
+    }
+
+    if (url.endsWith('/invitations')) {
+        return {
+            ok: true,
+            status: 200,
+            data: { invitations: [], codeMinutes: 30 },
         };
     }
 

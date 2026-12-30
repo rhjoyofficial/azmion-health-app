@@ -38,7 +38,7 @@ final class OpenPaper
         $fileId = strtolower($fileId);
 
         return $this->pages->serve($request, $fileId, function (Model $item, bool $isOriginal) use ($reader, $fileId, $isDoctorsDoor): void {
-            $consult = $isOriginal ? null : Consult::query()->find($item->getAttribute('consult_id'));
+            $consult = $isOriginal ? null : Consult::query()->whereKey($item->getAttribute('consult_id'))->first();
             $role = $consult === null ? null : $this->mayEnter->role($reader, $consult);
             if ($consult === null || $role === null || ($role === CallRole::Doctor) !== $isDoctorsDoor
                 || ($this->papers->handle($reader, $consult, $role, $fileId)[0]->item ?? null)?->id !== $item->getKey()) {

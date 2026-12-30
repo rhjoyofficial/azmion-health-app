@@ -202,3 +202,25 @@ describe('beside the call', () => {
         expect(asked(patientPage.urls.papers)).toHaveLength(1);
     });
 });
+
+describe('asking somebody into the call', () => {
+    const invitations = '/app/people/p1/consults/c1/call/invitations';
+    const mayInvite = { urls: { ...patientPage.urls, invitations } };
+    const title = w('en', 'call.invite.title');
+
+    it('is there for whoever may invite, and asks for the list', async () => {
+        show({}, mayInvite);
+
+        expect(screen.getByRole('region', { name: title })).toBeInTheDocument();
+        await waitFor(() => expect(asked(invitations)).toHaveLength(1));
+    });
+
+    it('is not there for anybody else, nor when the call is over', () => {
+        const { unmount } = show();
+        expect(screen.queryByRole('region', { name: title })).toBeNull();
+        unmount();
+
+        show({ status: 'ended', isOver: true, waitsFor: null }, mayInvite);
+        expect(screen.queryByRole('region', { name: title })).toBeNull();
+    });
+});
