@@ -29,8 +29,12 @@ final class PaymentPages
 
     public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly MoneyBeingChecked $checked, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
-    /** @return array<string, mixed> PayPage */
-    public function pay(CheckoutOffer $offer, PersonBasis $basis, string $bookingId): array
+    /**
+     * @param  PersonBasis|null  $basis  null: whoever pays an own due of before may have no way to the person any more
+     * @param  string|null  $dueId  an open amount that is paid alone
+     * @return array<string, mixed> PayPage
+     */
+    public function pay(CheckoutOffer $offer, ?PersonBasis $basis, string $bookingId, ?string $dueId = null): array
     {
         $running = $offer->runs;
         $personId = $offer->facts->personId;
@@ -50,12 +54,13 @@ final class PaymentPages
             'runningUrl' => match (true) {
                 $running === null => null,
                 $offer->attemptId !== null => PayAddress::wait($offer->attemptId),
-                default => PayAddress::pay($running->person_id, $running->purpose_id),
+                default => $this->purposes->payAddress($running),
             },
             'stopUrl' => $running === null ? null : self::address($running->id).'/stop',
             'isPractice' => $offer->isPractice,
-            'payUrl' => $offer->isOpen ? PayAddress::pay($personId, $bookingId) : null,
-            'bookingUrl' => self::booking($personId, $bookingId),
+            'payUrl' => $offer->isOpen ? ($dueId === null ? PayAddress::pay($personId, $bookingId) : PayAddress::due($dueId)) : null,
+            'bookingUrl' => $dueId === null ? self::booking($personId, $bookingId) : WalletPages::WALLET,
+            'isDueAlone' => $dueId !== null,
         ];
     }
 
@@ -65,12 +70,13 @@ final class PaymentPages
         $basket = $payment->checkout;
         $end = PaymentEnd::of($payment);
         $sees = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id);
+        $bookingId = $sees ? $this->purposes->bookingOf($basket) : null;
 
         return [
             'state' => self::state($payment),
             'stateUrl' => self::address($payment->id).'/state',
-            'bookingUrl' => $sees ? self::booking($basket->person_id, $basket->purpose_id) : null,
-            'payAgainUrl' => $sees && in_array($end, ['failed', 'over', 'wrong_sum'], true) && $this->mayStart($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
+            'bookingUrl' => $bookingId === null ? null : self::booking($basket->person_id, $bookingId),
+            'payAgainUrl' => $sees && in_array($end, ['failed', 'over', 'wrong_sum'], true) && $this->mayStart($payment) ? $this->purposes->payAddress($basket) : null,
             'paymentUrl' => self::address($basket->id),
         ];
     }
@@ -100,6 +106,7 @@ final class PaymentPages
         $basket = $payment->basket;
         $asked = $this->payments->lastRequest($basket->id);
         $isAsked = $asked?->status === 'open';
+        $bookingId = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? $this->purposes->bookingOf($basket) : null;
 
         return [
             'payment' => self::row($payment),
@@ -107,7 +114,7 @@ final class PaymentPages
             'refunds' => $this->refunds($payer, $payment),
             'papers' => $this->papers->forPayer($basket->id),
             'isPaperBeingMade' => $this->papers->isBeingMade($basket->id),
-            'bookingUrl' => $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? self::booking($basket->person_id, $basket->purpose_id) : null,
+            'bookingUrl' => $bookingId === null ? null : self::booking($basket->person_id, $bookingId),
             'askRefundUrl' => $payment->mayAsk() && ! $isAsked ? self::address($basket->id).'/refund-request' : null,
             'isRefundAsked' => $isAsked,
             'refundAnswer' => $asked?->answer,

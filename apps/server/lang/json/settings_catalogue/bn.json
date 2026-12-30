@@ -638,6 +638,8 @@
     "settings_catalogue.retention.doctor_applications.rejected_days.description": "বাতিল হওয়া ডাক্তার নিবন্ধনের আবেদন ও তার নথি কত দিন রাখা হয়। এরপর মুছে ফেলা হয়।",
     "settings_catalogue.retention.doctor_applications.max_keep_years.label": "বাতিল হওয়া আবেদন রাখার সর্বোচ্চ সময়",
     "settings_catalogue.retention.doctor_applications.max_keep_years.description": "একজন অ্যাডমিন বাতিল হওয়া একটি ডাক্তার আবেদন সবচেয়ে বেশি কত বছর রাখতে পারবেন।",
+    "settings_catalogue.retention.payout_accounts.days.label": "টাকা পাঠানোর ব্যাংক হিসাব রাখার সময়",
+    "settings_catalogue.retention.payout_accounts.days.description": "টাকা পাঠানো শেষ হওয়ার পর সেই ব্যাংক হিসাবের তথ্য কত দিন রাখা হয়। শেষ চারটি সংখ্যা টাকার হিসাবের সঙ্গে থেকে যায়।",
     "settings_catalogue.payments.fee.min_taka.label": "সর্বনিম্ন পরামর্শ ফি",
     "settings_catalogue.payments.fee.min_taka.description": "পরামর্শ ফি সবচেয়ে কম কত হতে পারে, পূর্ণ টাকায়। সর্বোচ্চ ফির বেশি হতে পারে না। বদলাতে স্টেপ-আপ লাগে।",
     "settings_catalogue.payments.fee.max_taka.label": "সর্বোচ্চ পরামর্শ ফি",

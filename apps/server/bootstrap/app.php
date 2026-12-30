@@ -114,6 +114,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'title', 'occurred_on', 'kind', 'search',
             // The form before a consult and the ticked danger signs (plan-WP-12, privacy reading L8).
             'answers', 'signs',
+            // The bank account that money of a wallet goes to (plan-WP-13 decision 29): the name, the bank, the branch and the number.
+            'account',
         ]);
 
         $exceptions->shouldRenderJsonWhen(

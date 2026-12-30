@@ -29,7 +29,7 @@ use LogicException;
 final class IssuePaper
 {
     /** The word of each kind of line, `papers.line.*`. A new kind has none until somebody decides how a paper names it. */
-    private const array WORDS = ['doctor_service' => 'consult', 'platform_fee' => 'service_charge', 'due' => 'due'];
+    private const array WORDS = ['doctor_service' => 'consult', 'platform_fee' => 'service_charge', 'due' => 'due', 'fee_difference' => 'fee_difference'];
 
     /** A way to pay, not a thing that was bought. */
     private const string WALLET = 'wallet';

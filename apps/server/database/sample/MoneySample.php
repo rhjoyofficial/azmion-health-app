@@ -13,10 +13,13 @@ use App\Core\Sample\SampleTally;
 use App\Models\User;
 use App\Modules\Payments\Actions\Refunds\AskRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
+use App\Modules\Payments\Actions\Wallet\AskWalletPayout;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\PayoutAccount;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -26,14 +29,17 @@ use RuntimeException;
  * at the same till; here comes what the office wants to try.
  *
  * - What the cancelled bookings give back, a payment that is held as risky, one with a wrong sum, one that came twice, and a patient who
- *   asks for money back. An amount still to pay comes with the consult that goes to a dearer doctor (WP-13b).
+ *   asks for money back.
+ * - Money in the wallet of the sample patient, and a part of it that they want on a bank account: it waits for finance. An amount still to
+ *   pay comes with the consult that goes to a dearer doctor, so with the doctor of WP-19.
  * - A second seed adds nothing: a person who has a booking gets no more.
- * - A reset takes the money of every sample PERSON, also what was paid on the pages since. The books are never emptied: each entry is
+ * - A reset takes the money of every sample PERSON and login, also what was paid on the pages since, and a hold on the money of a sample
+ *   doctor. The books are never emptied: each entry is
  *   reversed, the newest first, so every balance is what it was. Money that did not come from the practice bank stops the reset.
  */
 final class MoneySample extends SamplePart
 {
-    private const array TABLES = ['checkouts', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings'];
+    private const array TABLES = ['checkouts', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings', 'wallet_adjustments', 'wallet_payouts'];
 
     /** Sample patients of PeopleSample without an office booking => what the bank does with their payment. */
     private const array AT_THE_BANK = [30 => PracticeButton::Risky, 31 => PracticeButton::WrongAmount, 32 => PracticeButton::Twice];
@@ -48,6 +54,7 @@ final class MoneySample extends SamplePart
             }
             $this->giveBack();
             $this->askForMoneyBack();
+            $this->wallet();
         }
         foreach (self::counts() as $table => $count) {
             if ($count > $before[$table]) {
@@ -84,6 +91,17 @@ final class MoneySample extends SamplePart
         }
     }
 
+    /** Finance puts something in, and the patient asks for a part of it to an account. */
+    private function wallet(): void
+    {
+        [$patient, $finance] = array_map(static fn (string $code): User => User::query()->where('email', LoginsSample::email($code))->where('is_sample', true)->sole(), ['PAT', 'FIN']);
+        if (DB::table('wallet_adjustments')->where('user_id', $patient->id)->exists()) {
+            return;
+        }
+        app(AdjustWallet::class)->handle($finance, $patient->id, 'up', 300, 'নমুনা: অপেক্ষার জন্য দুঃখ প্রকাশ। এটি পরীক্ষার লেখা।');
+        app(AskWalletPayout::class)->handle($patient, 200, new PayoutAccount('নমুনা রোগী', 'Sample Bank', 'Sample Branch', '0000000000000'));
+    }
+
     protected function remove(SampleTally $tally): void
     {
         $people = DB::table('persons')->select('id')->where('is_sample', true);
@@ -99,14 +117,19 @@ final class MoneySample extends SamplePart
         $earnings = $ids('doctor_earnings', 'booking_id', $bookings);
         $approvals = $ids('money_approvals', 'beneficiary_user_id', $logins);
         $papers = $ids('invoices', 'checkout_id', $baskets);
+        $payouts = $ids('wallet_payouts', 'user_id', $logins);
+        $byHand = $ids('wallet_adjustments', 'user_id', $logins);
 
         // A refund by hand books under the id of its request, which stands on the refund.
         $causes = array_values(DB::table('refunds')->whereIn('id', $refunds)->pluck('cause_ref')->map(strval(...))->all());
         $interventions = $ids('booking_interventions', 'booking_id', $bookings);
-        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions]);
+        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand]);
 
         $files = DB::table('invoices')->whereIn('id', $papers)->whereNotNull('pdf_file_id')->pluck('pdf_file_id')->all();
-        $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers));
+        $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers)->orWhereIn('wallet_payout_id', $payouts));
+        $this->delete($tally, 'wallet_payouts', static fn (Builder $q) => $q->whereIn('id', $payouts));
+        $this->delete($tally, 'wallet_adjustments', static fn (Builder $q) => $q->whereIn('id', $byHand));
+        $this->delete($tally, 'payout_holds', static fn (Builder $q) => $q->whereIn('doctor_id', DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->select('d.id')));
         $this->delete($tally, 'refund_requests', static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
         $this->delete($tally, 'invoices', static fn (Builder $q) => $q->whereIn('id', $papers));
         foreach (StoredFile::query()->whereIn('id', $files)->orderBy('id')->get() as $file) {
