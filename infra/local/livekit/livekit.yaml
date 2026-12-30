@@ -10,7 +10,7 @@ rtc:
     # A weak line keeps the sound: the pictures pause first (decision 15).
     allow_pause: true
 redis:
-  address: valkey:6379
+  address: livekit-valkey:6379
 room:
   # Only our server makes a room: a token never brings a deleted one back (decision 2).
   auto_create: false
