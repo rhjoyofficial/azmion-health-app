@@ -492,3 +492,111 @@ it('keeps a marked video closed: it takes no film, also not the same one, and it
     VideoFixtures::send('POST', "/admin/videos/{$video->id}/review", VideoVisits::approval($video))->assertStatus(409);
     expect($video->refresh()->status)->toBe('unpublished');
 });
+
+/** A live video of the doctor that a patient has reported, and that its doctor took off alone a minute later. */
+function knownFilmReportedAndWithdrawn(): HealthVideo
+{
+    $video = VideoFixtures::withoutFilm(test()->doctor);
+    knownFilmSent($video, KNOWN_FILM);
+    knownFilmApproved($video);
+    knownFilmReported($video);
+    VideoFixtures::onConsole(test()->doctor);
+    knownFilmStep("/console/videos/{$video->id}/withdraw", ['reason' => 'Not up to date']);
+    SiteFixtures::setting('videos.doctor_needs_approval', false);
+
+    return $video->refresh();
+}
+
+function knownFilmReported(HealthVideo $video): void
+{
+    VideoFixtures::onApp();
+    test()->clock->advance('1 minute');
+    VideoFixtures::send('POST', "/app/videos/{$video->id}/reports", ['reason' => 'unsafe_advice'])->assertStatus(204);
+}
+
+/** @return array<string, mixed> the line of the page of the reports */
+function knownFilmReportRow(): array
+{
+    VideoFixtures::onAdmin('ML');
+
+    return VideoVisits::open('/admin/videos/reports', 'admin/videos/reports')['videos']['data'][0];
+}
+
+function knownFilmAnswered(HealthVideo $video, ?string $reason): void
+{
+    $row = knownFilmReportRow();
+    knownFilmStep("/admin/videos/{$video->id}/reports/answer", ['answer' => $reason === null ? 'dismissed' : 'actioned', 'reason' => $reason, 'person_shown' => false, 'version' => $row['version']]);
+    expect(DB::table('health_video_reports')->where('status', 'open')->count())->toBe(0);
+}
+
+/** The doctor opens it again with the film it has, and sends it. */
+function knownFilmSentAgain(HealthVideo $video): string
+{
+    VideoFixtures::onConsole(test()->doctor);
+    knownFilmSaved($video->refresh());
+    knownFilmStep("/console/videos/{$video->id}/submit", VideoVisits::promises($video->refresh()));
+
+    return $video->refresh()->status;
+}
+
+it('remembers a reported film also when its doctor was faster than the office, and the doctor hears why', function (): void {
+    $video = knownFilmReportedAndWithdrawn();
+    knownFilmAnswered($video, 'Dangerous advice');
+
+    expect($video->refresh()->unpublish_reason)->toBe('Not up to date')
+        ->and(VideoFixtures::notices(VideoFixtures::login($this->doctor), 'doctor.video_taken_off'))->toBe(1);
+    VideoFixtures::onConsole($this->doctor);
+    expect(VideoVisits::open("/console/videos/{$video->id}", 'console/videos/edit')['officeSaid']['reason'])->toBe('Dangerous advice')
+        ->and(knownFilmSentAgain($video))->toBe('in_review')
+        ->and(knownFilmSent(VideoFixtures::withoutFilm($this->doctor), KNOWN_FILM))->toBe('in_review');
+});
+
+it('remembers nothing of a film whose reports were dismissed', function (): void {
+    $video = knownFilmReportedAndWithdrawn();
+    knownFilmAnswered($video, null);
+
+    expect(DB::table('health_video_statements')->whereNotNull('taken_off_at')->count())->toBe(0)
+        ->and(VideoFixtures::notices(VideoFixtures::login($this->doctor), 'doctor.video_taken_off'))->toBe(0)
+        ->and(knownFilmSentAgain($video))->toBe('published');
+});
+
+it('remembers the film that was reported and not the one that came after it', function (bool $isSentBefore): void {
+    $video = knownFilmReportedAndWithdrawn();
+    if ($isSentBefore) {
+        SiteFixtures::setting('videos.doctor_needs_approval', true);
+        expect(knownFilmChanged($video, OTHER_FILM))->toBe('in_review');
+        SiteFixtures::setting('videos.doctor_needs_approval', false);
+        knownFilmAnswered($video, 'Dangerous advice');
+    } else {
+        knownFilmStep("/console/videos/{$video->id}/another-film", ['version' => VideoFixtures::version($video)]);
+        // There is no film in it at this moment.
+        expect($video->refresh()->source_file_id)->toBeNull();
+        knownFilmAnswered($video, 'Dangerous advice');
+        expect(knownFilmSent($video->refresh(), OTHER_FILM))->toBe('published');
+    }
+
+    expect(knownFilmSent(VideoFixtures::withoutFilm($this->doctor), OTHER_FILM))->toBe('published')
+        ->and(knownFilmSent(VideoFixtures::withoutFilm($this->doctor), KNOWN_FILM))->toBe('in_review');
+})->with(['the new film was sent' => [true], 'no film yet' => [false]]);
+
+it('refuses an answer to a page that is old: the state or the film has changed since', function (): void {
+    $video = VideoFixtures::withoutFilm($this->doctor);
+    knownFilmSent($video, KNOWN_FILM);
+    knownFilmApproved($video);
+    knownFilmReported($video);
+    $answer = function (string $version) use ($video): int {
+        VideoFixtures::onAdmin('ML');
+
+        return VideoFixtures::send('POST', "/admin/videos/{$video->id}/reports/answer", ['answer' => 'actioned', 'reason' => 'Dangerous advice', 'person_shown' => false, 'version' => $version])->getStatusCode();
+    };
+
+    $live = knownFilmReportRow()['version'];
+    VideoFixtures::onConsole($this->doctor);
+    knownFilmStep("/console/videos/{$video->id}/withdraw", ['reason' => 'Not up to date']);
+    expect($answer($live))->toBe(409);
+
+    $off = knownFilmReportRow()['version'];
+    VideoFixtures::onConsole($this->doctor);
+    knownFilmStep("/console/videos/{$video->id}/another-film", ['version' => VideoFixtures::version($video->refresh())]);
+    expect($answer($off))->toBe(409)->and($answer(knownFilmReportRow()['version']))->toBe(303);
+});

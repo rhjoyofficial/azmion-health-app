@@ -76,7 +76,7 @@ it('sends a list with exactly what its cards show', function (): void {
     ]])->and($props['topics'])->toBe([['key' => 'heart', 'name' => 'বিষয় heart']])
         ->and($props['filters'])->toBe(['q' => null, 'topic' => null])
         ->and([$props['listHref'], $props['olderCursor'], $props['laterPage'], $props['empty']])->toBe(['/bn/videos', null, false, false])
-        ->and([$props['otherLanguageHref'], $props['blogHref'], $props['signedInHref']])->toBe([null, '/bn/blog', null])
+        ->and([$props['otherLanguageHref'], $props['blogHref'], $props['signedInHref']])->toBe([null, '/bn/blog', '/app/videos'])
         ->and($props['healthNote'])->toBe('এটি সাধারণ স্বাস্থ্য তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।');
 });
 

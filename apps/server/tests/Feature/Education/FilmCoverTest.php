@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Core\Audit\SystemActor;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Ids\SystemActor;
 use App\Modules\Education\Actions\StoreVideoCover;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Models\HealthVideo;

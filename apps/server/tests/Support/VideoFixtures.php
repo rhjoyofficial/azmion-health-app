@@ -128,7 +128,7 @@ final class VideoFixtures
     public static function onApp(?User $user = null): User
     {
         $user ??= FlowsFixtures::patient();
-        test()->actingAs($user)->withSession(FlowsFixtures::webSession($user, Surface::App));
+        test()->actingAs($user)->withSession(FlowsFixtures::webSession($user, Surface::PatientWeb));
 
         return $user;
     }
