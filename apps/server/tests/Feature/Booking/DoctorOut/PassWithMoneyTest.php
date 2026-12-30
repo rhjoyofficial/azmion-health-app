@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\Booking\Actions\DoctorOut\AnswerPass;
+use App\Modules\Booking\Jobs\PassOfferLapseJob;
 use App\Modules\Booking\Support\ShownConsent;
 use App\Modules\DoctorPortal\Support\Intervention;
+use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Events\RefundDecided;
@@ -22,6 +24,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DoctorOutFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 
 uses(RefreshDatabase::class);
@@ -157,6 +160,27 @@ it('takes no money for a doctor who has come to the side of the patient, and sen
         ->and(array_map(static fn (array $one): array => [$one[1], $one[2]], Pay::refunds()))->toBe($isAtBank ? [['approved', 200]] : [])
         ->and(Pay::balances())->toBe($isAtBank ? [1100 => 700, 2100 => 400, 2210 => 200, 4110 => 100] : WP19B_SOLD)->and(($this->shares)())->toBe([[false, 400, false]]);
 })->with(['before the bank page' => false, 'at the bank' => true]);
+
+it('ends cleanly when the care is given to the new doctor between the offer and the confirmed payment: the patient chooses again and sees no error', function (): void {
+    $started = ($this->payNow)(($this->pass)(700), 200);
+    DoctorOutFixtures::isAlso($this->other, BookingFixtures::caregiver($this->person, ['bookings']));
+    ($this->arrives)($started);
+    // The bank tells it twice.
+    Pay::check((string) $started->paymentId);
+    app()->forgetScopedInstances();
+    app()->call([new PassOfferLapseJob, 'handle']);
+    Pay::commitChecks();
+
+    expect(($this->state)())->toBe([false, false, 500, 'lapsed', null])->and(array_map(static fn (array $one): array => [$one[1], $one[2]], Pay::refunds()))->toBe([['approved', 200]])
+        ->and(CalendarFixtures::state(DoctorOutFixtures::slotOf($this->other))[0])->toBe('open')->and(($this->shares)())->toBe([[false, 400, false]]);
+
+    OfficeFixtures::signIn($this->user, Surface::PatientWeb);
+    $url = "/app/people/{$this->person->id}/bookings/{$this->booking->id}";
+    $page = OfficeFixtures::props($url);
+    expect($page['doctorCannotCome'])->toBeTrue()->and($page['own']['cancel']['shareBp'])->toBe(10000);
+    OfficeFixtures::visit("{$url}/new-doctor")->assertRedirect($url);
+    OfficeFixtures::visit('/app/payments/'.Payment::query()->findOrFail($started->paymentId)->checkout_id)->assertOk();
+});
 
 it('gives back all that was paid, the difference too, when the patient does not want the new doctor after all', function (): void {
     ($this->arrives)(($this->payNow)(($this->pass)(700), 200));

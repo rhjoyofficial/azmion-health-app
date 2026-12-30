@@ -12,6 +12,7 @@ use App\Modules\DoctorPortal\Support\Intervention;
 use App\Modules\Foundation\Models\UserRole;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /** A paid consult at 09:00 on 18 January 2027 and other doctors of the same field who are free then (WP-19b). */
 final class DoctorOutFixtures
