@@ -165,4 +165,5 @@ export const list: BookingListViewPage = {
     } as unknown as BookingListViewPage['bookings'],
     bookUrl: '/app/people/p1/book',
     barName: null,
+    referrals: null,
 };

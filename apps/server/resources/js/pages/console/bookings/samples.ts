@@ -93,6 +93,7 @@ export const onePatient: ConsoleBookingPage = {
         seconds: 65,
         recordedAt: '2027-01-16T12:00:00Z',
     },
+    referral: null,
     patientCanWrite: true,
     listUrl: '/console/bookings?day=2027-01-17',
     callUrl: '/console/consults/c1/call',

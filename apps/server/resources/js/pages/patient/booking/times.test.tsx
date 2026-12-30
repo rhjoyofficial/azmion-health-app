@@ -66,6 +66,7 @@ const page: BookingTimesPage = {
     bookUrl: '/app/people/p1/bookings',
     dangerCheckId: 'c1',
     ownDoctor: null,
+    referral: null,
     bookingsUrl: '/app/people/p2/bookings',
     startUrl: '/app/people/p1/book',
     doctorsUrl: '/app/people/p1/book/doctors',
@@ -307,4 +308,14 @@ describe('the window that says the session ends', () => {
 
         expect(numbers).toEqual(['tel:999']);
     });
+});
+
+it('says whose referral this booking will be', () => {
+    renderKit(
+        view({ referral: { kind: 'referral', from: 'Dr. Farhana Haque' } }),
+    );
+
+    expect(
+        screen.getByText(/Dr\. Farhana Haque asked you to see this doctor/),
+    ).toBeVisible();
 });

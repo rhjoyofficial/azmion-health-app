@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
@@ -20,7 +21,7 @@ final class ReferralFixtures
     /** A consult of this person with this doctor that is over, past the call. Its id. */
     public static function over(User $user, Person $person, string $doctorId, string $start = '2027-01-14 09:00', string $status = 'closed'): string
     {
-        $at = CalendarFixtures::at($start);
+        $at = DhakaTime::fromDhaka($start);
         $booking = OfficeFixtures::row($person->id, $user->id, $doctorId, 'completed', $start);
         $consent = ConsentRecord::factory()->create(['person_id' => $person->id, 'given_by_user_id' => $user->id]);
 
