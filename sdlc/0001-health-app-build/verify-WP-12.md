@@ -647,7 +647,7 @@ Plan decision 43. The tests were committed first (267c9ff08, 74dc88984) and seen
 | The copy of the data and a deletion | `ReferralDataRightsTest`, `ErasureTest` |
 | Two clicks on yes, yes against the end, two clicks of the doctor, both isolation levels | `Wp12ReferralRaceTest` |
 
-**What ran on 120902e1c, 30 Dec:** the three races, both levels, 8 passed (`W12C-race1`); the referral tests, the doors, the pages contract and the legal page 87 passed and 1 failed (`W12C-g3`): that test compared an address with escaped slashes, it is corrected after the run and has not run again; the type check of both projects, no error (`W12C-tsc`). **Not finished here:** the lists and the architecture tests, erasure and copy of the data, the front tests, Larastan after the merge.
+**What ran on this PC, 30 Dec.** Before the merge of WP-17 (120902e1c): the three races, both levels, 8 passed (`W12C-race1`); the front tests 982 passed (`W12C-v1`, 749cc10c7). After it: Larastan and the type check without an error (`W12C-stan3`, `W12C-tsc2`); green as files: the own doctor, the staff number, erasure, the two of the booking's copy and deletion, the export files, the architecture rules, the statements of a booking, `ServesConsultTest`. **After the merge the referral tests failed 60 times** for one cause: WP-17 asks who closed a consult and why, and the fixture did not say it. Repaired in 8e2e0bb35; the green run after it is the one named in the PR.
 
 ### Open in 12c
 
