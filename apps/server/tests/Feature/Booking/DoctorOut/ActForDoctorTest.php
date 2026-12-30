@@ -5,11 +5,13 @@ declare(strict_types=1);
 use App\Core\Http\StaleWrite;
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Support\BookingNotices;
 use App\Modules\Booking\Support\BookingProblem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -139,6 +141,17 @@ it('gives the patient at once to a doctor who costs the same or less, and calls 
     // One second later the first doctor may do nothing with it, not even learn that it exists.
     expect(wp19b_refused(fn () => DoctorOutFixtures::cancel($this->login, $booking)))->toBe('404');
 })->with(['the same' => [500], 'less' => [300]]);
+
+it('says once that the booking has moved when another doctor has it, and nothing while the patient is only asked', function (int $taka, int $times): void {
+    // What was prepared for the first doctor is thrown away on this event (WP-20), so a pass without it would show it to the second one.
+    Event::fake([BookingMoved::class]);
+    DoctorOutFixtures::pass($this->login, $this->booking, DoctorOutFixtures::colleague($this->doctor, $taka), $taka);
+
+    Event::assertDispatchedTimes(BookingMoved::class, $times);
+    if ($times === 1) {
+        Event::assertDispatched(BookingMoved::class, fn (BookingMoved $event): bool => $event->bookingId === $this->booking->id);
+    }
+})->with(['passed at once' => [500, 1], 'only offered' => [800, 0]]);
 
 it('moves nothing for a dearer doctor: the time is held, and the patient is asked', function (): void {
     $other = DoctorOutFixtures::colleague($this->doctor, 800);
