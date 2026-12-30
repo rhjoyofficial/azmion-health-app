@@ -31,7 +31,7 @@ final readonly class LeftShareRows
         $doctors = $this->doctors->of(array_values($earnings->pluck('doctor_id')->unique()->map(strval(...))->all()));
         $baskets = Checkout::query()->with('payments')->where('purpose_type', 'booking')->whereIn('purpose_id', $earnings->pluck('booking_id'))
             ->whereIn('status', CheckoutStatus::BOUGHT)->get()->keyBy('purpose_id');
-        $asked = MoneyApproval::query()->where('kind', LeftShare::KIND)->whereIn('subject_id', $earnings->modelKeys())->where('status', 'pending')->pluck('subject_id');
+        $asked = MoneyApproval::query()->where('kind', LeftShare::KIND)->whereIn('subject_id', $earnings->pluck('id'))->where('status', 'pending')->pluck('subject_id');
         $sides = $earnings->mapWithKeys(static fn (DoctorEarning $one): array => [$one->id => [
             [$doctors[$one->doctor_id]->userId, null],
             ...(($basket = $baskets->get($one->booking_id)) === null ? [] : [[$basket->payer_user_id, $basket->person_id]]),

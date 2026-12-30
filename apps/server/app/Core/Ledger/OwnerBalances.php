@@ -47,7 +47,7 @@ final class OwnerBalances
         return DB::table('ledger_accounts')->join('ledger_balances', 'ledger_balances.account_id', '=', 'ledger_accounts.id')
             ->where('ledger_accounts.book', ChartOfAccounts::book($code)->value)->where('ledger_accounts.code', $code)
             ->where('ledger_accounts.owner_type', ChartOfAccounts::ownerType($code))->whereIn('ledger_accounts.owner_id', $ownerIds)
-            ->pluck('ledger_balances.balance', 'ledger_accounts.owner_id')->map(intval(...))->all();
+            ->pluck('ledger_balances.balance', 'ledger_accounts.owner_id')->map(static fn (mixed $balance): int => (int) $balance)->all();
     }
 
     /** @return list<string> the ids of the accounts this owner has, in every book */
