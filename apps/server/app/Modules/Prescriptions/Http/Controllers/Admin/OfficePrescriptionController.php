@@ -99,6 +99,9 @@ final readonly class OfficePrescriptionController
 
     public function cancel(ReasonRequest $request, string $prescription, CancelPrescription $cancel): JsonResponse
     {
+        // The key alone is not enough: every doctor holds it, for the own ones.
+        $this->assertOffice($request);
+
         return new JsonResponse(['status' => $cancel->byOffice(SignedInUser::of($request), strtolower($prescription), $request->reason())->status]);
     }
 }
