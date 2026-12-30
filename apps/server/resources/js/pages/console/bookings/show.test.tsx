@@ -53,6 +53,26 @@ describe('one patient', () => {
         },
     );
 
+    it.each(['bn', 'en'] as const)(
+        'leads to the call when there is one, in %s',
+        (locale) => {
+            const link = () =>
+                screen.queryByRole('link', {
+                    name: w(locale, 'booking_office.own.call'),
+                });
+            const { unmount } = renderKit(<ConsoleBooking {...onePatient} />, {
+                locale,
+            });
+            expect(link()).toHaveAttribute('href', '/console/consults/c1/call');
+            unmount();
+
+            renderKit(<ConsoleBooking {...onePatient} callUrl={null} />, {
+                locale,
+            });
+            expect(link()).not.toBeInTheDocument();
+        },
+    );
+
     it('keeps the name of the patient out of the title', () => {
         renderKit(<ConsoleBooking {...onePatient} />);
 

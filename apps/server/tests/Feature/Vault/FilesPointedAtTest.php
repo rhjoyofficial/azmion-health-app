@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredentialFile;
 use App\Modules\Services\Models\InsuranceClaim;
@@ -57,6 +58,15 @@ it('names a file that only a page of a doctor\'s document, or only a photo waiti
 
     expect($this->files->among([$sheet, $orphan]))->toBe([$sheet])
         ->and($this->files->among([$photo, $orphan]))->toBe([$photo]);
+});
+
+it('knows the line of a call that names a paper, and does not let it hold the file: the record decides', function (): void {
+    $file = VaultItemFactory::sampleFileId();
+    CallMessage::factory()->create(['body_enc' => null, 'file_id' => $file]);
+    expect($this->files->among([$file]))->toBe([]);
+    VaultFixtures::item($this->person, ['file_id' => $file]);
+
+    expect($this->files->among([$file]))->toBe([$file]);
 });
 
 it('does not count the rows that go together with the file', function (): void {

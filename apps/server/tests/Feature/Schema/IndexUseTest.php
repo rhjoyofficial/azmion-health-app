@@ -37,6 +37,25 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     expect(collect((array) $index)->contains(fn (string $name): bool => str_contains($plan, $name)))
         ->toBeTrue("no expected index in the plan:\n{$plan}");
 })->with([
+    // plan-WP-16, "Every real query and its index" (the video call).
+    'WP-16: rooms ended by us that the call server still holds' => [
+        'SELECT id FROM call_sessions WHERE ended_at IS NOT NULL AND closed_at IS NULL ORDER BY ended_at LIMIT 200', [], 'call_sessions_unclosed_index',
+    ],
+    'WP-16: open questions whose clock has run out' => [
+        'SELECT consult_id FROM call_sessions WHERE decide_until <= now() AND decided_at IS NULL ORDER BY decide_until LIMIT 200', [], 'call_sessions_decide_index',
+    ],
+    'WP-16: consults that wait for the office, the oldest first' => [
+        'SELECT id FROM consults WHERE ended_at IS NOT NULL AND service_outcome IS NULL ORDER BY ended_at LIMIT 51', [], 'consults_no_outcome_index',
+    ],
+    'WP-16: a hole in our look inside a judged time' => [
+        'SELECT 1 FROM call_look_gaps WHERE call_session_id = ? AND started_at < now()', [INDEX_USE_ID], 'call_look_gaps_session_started_index',
+    ],
+    'WP-16: the chat of a consult' => [
+        'SELECT id FROM call_messages WHERE consult_id = ? ORDER BY sent_at, id LIMIT 51', [INDEX_USE_ID], 'call_messages_consult_sent_index',
+    ],
+    'WP-16: invitations that wait for a number' => [
+        "SELECT id FROM call_invites WHERE phone_hash = '\\x00'::bytea AND accepted_at IS NULL AND revoked_at IS NULL", [], 'call_invites_phone_open_index',
+    ],
     // plan-WP-12, "Every real query and its index".
     'WP-12 Q2: my consults, newest first' => [
         'SELECT * FROM bookings WHERE person_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'bookings_newest_index',

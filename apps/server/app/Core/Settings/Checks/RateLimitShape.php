@@ -32,6 +32,7 @@ final class RateLimitShape implements CrossSettingCheck
         // plan-WP-23 decision 25: pieces of a film sent, plays and pieces watched, reports; all three per person.
         'video_upload', 'video_play', 'video_reports',
         'otp_number_day', // plan-WP-15 decision 6: codes to one number in 24 hours, counted beside otp_send
+        'call_token', 'call_write', 'call_numbers', 'call_code', 'webhook_calls', // plan-WP-16: per user; the code also per IP; the call server per IP
     ];
 
     private const int MAX_MINUTES = 1440;
