@@ -1,5 +1,5 @@
 // The pages of complaints as the server gives them, for the tests of this folder.
-import { pageOf } from '@/kit/test/admin-fixtures';
+import type { Paginated } from '@/kit/data/list-query';
 import type {
     ComplaintPage,
     ComplaintRow,
@@ -8,6 +8,14 @@ import type {
     OwnComplaintsPage,
     QuestionPage,
 } from '@/types/complaint-pages';
+
+function pageOf<T>(data: T[]): Paginated<T> {
+    return {
+        data,
+        meta: { page: 1, limit: 20, total: data.length, last_page: 1 },
+        links: { first: null, last: null, prev: null, next: null },
+    };
+}
 
 export const AT = '2027-01-15T06:00:00Z';
 const DUE = '2027-01-22T17:59:59Z';

@@ -1,5 +1,5 @@
 // The pages of the support desk as the server gives them, for the tests of this folder.
-import { pageOf } from '@/kit/test/admin-fixtures';
+import type { Paginated } from '@/kit/data/list-query';
 import type {
     AlarmPhonesPage,
     ContactCase,
@@ -12,6 +12,14 @@ import type {
     SupportThreadPage,
     SupportThreadRow,
 } from '@/types/support-pages';
+
+function pageOf<T>(data: T[]): Paginated<T> {
+    return {
+        data,
+        meta: { page: 1, limit: 20, total: data.length, last_page: 1 },
+        links: { first: null, last: null, prev: null, next: null },
+    };
+}
 
 const AT = '2027-01-15T06:00:00Z';
 export const THREAD_URL = '/admin/support/threads/t-1';
