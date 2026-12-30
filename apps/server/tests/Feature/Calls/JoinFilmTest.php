@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Core\Files\FileStore;
-use App\Core\Files\FilmBoxes;
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Calls\Actions\Recording\SealPiece;
 use App\Modules\Calls\Actions\Watching\ComposeFilm;
@@ -70,13 +69,26 @@ function join16_copy(string $kind = 'full'): RecordingReplay
     return $copy;
 }
 
-function join16_film(RecordingReplayFile $film): FilmBoxes
+/**
+ * What the head of the film says. Not with FilmBoxes: that one asks for the pictures of our own encoder, and here the pictures of a phone
+ * are taken over as they came (decision 31).
+ *
+ * @return array{ms: int, shortSide: int, hasSound: bool}
+ */
+function join16_film(RecordingReplayFile $film): array
 {
-    $stream = fopen('php://temp', 'w+b');
-    fwrite($stream, app(FileStore::class)->read(StoredFile::query()->findOrFail($film->file_id)));
-    rewind($stream);
+    $bytes = app(FileStore::class)->read(StoredFile::query()->findOrFail($film->file_id));
+    $head = substr($bytes, (int) strpos($bytes, 'moov'));
+    $number = static fn (int $at): int => (int) unpack('N', substr($head, $at, 4))[1];
+    $film = (int) strpos($head, 'mvhd') + 4;
+    // Version 0: four bytes of version, two times of four bytes, then the units of a second and the length.
+    expect(ord($head[$film]))->toBe(0);
+    $sizes = [];
+    for ($at = strpos($head, 'tkhd'); $at !== false; $at = strpos($head, 'tkhd', $at + 4)) {
+        $sizes[] = min($number($at + 80) >> 16, $number($at + 84) >> 16);
+    }
 
-    return FilmBoxes::read($stream);
+    return ['ms' => intdiv($number($film + 16) * 1000, $number($film + 12)), 'shortSide' => max($sizes), 'hasSound' => str_contains($head, 'soun')];
 }
 
 it('puts three pieces of each person together to one minute, with nothing twice and nothing missing', function (): void {
@@ -85,11 +97,13 @@ it('puts three pieces of each person together to one minute, with nothing twice 
     $copy = join16_copy();
     expect($copy->status)->toBe('ready')->and(RecordingReplayFile::query()->count())->toBe(2);
 
-    foreach ([[$doctor, 540], [$patient, 360]] as [$person, $lines]) {
+    // The pictures of the doctor are taken over as they came. Those of the patient (VP8, 640 x 360) are made anew in one box of 960, so that a
+    // phone that sends smaller ones for a while does not change the size in the middle of the film.
+    foreach ([[$doctor, 540], [$patient, 540]] as [$person, $lines]) {
         $row = RecordingReplayFile::query()->where('call_participant_id', $person->id)->sole();
         $film = join16_film($row);
         expect($row->offset_ms)->toBe(2000)->and(abs($row->duration_ms - 60_000))->toBeLessThan(200)
-            ->and(abs($film->milliseconds - 60_000))->toBeLessThan(200)->and($film->hasSound)->toBeTrue()->and($film->shortSide())->toBe($lines);
+            ->and(abs($film['ms'] - 60_000))->toBeLessThan(200)->and($film['hasSound'])->toBeTrue()->and($film['shortSide'])->toBe($lines);
     }
     expect(glob(getenv('FILM_JOINER_FOLDER').'/{in,out}/*', GLOB_BRACE))->toBe([]);
 });
