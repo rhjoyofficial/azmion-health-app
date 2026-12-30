@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Models\Slot;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Support\Models\Review;
@@ -51,10 +52,18 @@ final class RatingFixtures
     public static function published(User $office, string $doctorId, array $stars, ?string $words = null): array
     {
         return array_map(function (int $rating) use ($office, $doctorId, $words): Review {
-            $consult = Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create(['doctor_id' => $doctorId])->id]);
+            $consult = Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create(['slot_id' => self::slot($doctorId)])->id]);
 
             return Review::factory()->approvedBy($office)->create(['consult_id' => $consult->id, 'rating' => $rating, 'comment_enc' => $words])->refresh();
         }, $stars);
+    }
+
+    /** A quarter hour of this doctor that no other call of a test has: live slots of one doctor may not overlap. */
+    private static function slot(string $doctorId): string
+    {
+        static $made = 0;
+
+        return Slot::factory()->at(now()->startOfHour()->addDays(20)->addMinutes(15 * $made++))->create(['doctor_id' => $doctorId])->id;
     }
 
     /** What $moderator would write when they publish it. @return array<string, mixed> */

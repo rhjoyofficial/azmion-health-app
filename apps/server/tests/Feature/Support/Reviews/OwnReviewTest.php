@@ -10,6 +10,7 @@ use App\Modules\Support\Support\ReviewSide;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
+use Tests\Support\FlowsFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RatingFixtures;
@@ -114,6 +115,24 @@ it('takes one back for good, at any time, with its words', function (): void {
         ->and(AccessFixtures::audits('support.review_taken_back'))->toHaveCount(1)
         ->and(SupportFixtures::page($this->patient, $this->url)['consult']['review'])->toMatchArray(['state' => 'taken_back', 'words' => null, 'offersComplaint' => false]);
     SupportFixtures::post($this->patient, $this->url, ['stars' => 1])->assertSessionHasErrors('form');
+});
+
+it('lets nobody but its author take it back, also not another manager of the same child', function (): void {
+    $group = PeopleFixtures::group(wp15cPerson($this->patient));
+    $child = PeopleFixtures::dependant($group);
+    $other = SupportFixtures::patient('Selim Reza');
+    PeopleFixtures::adult($group, wp15cPerson($other));
+    [$consult] = RatingFixtures::consult($this->patient, personId: $child->id);
+    $url = "/app/consults/{$consult->id}/review";
+    SupportFixtures::post($this->patient, $url, ['stars' => 4, 'words' => 'Kind to my daughter.'])->assertSessionHasNoErrors();
+    $kept = Review::query()->sole()->getAttributes();
+
+    SupportFixtures::get($other, $url)->assertOk();
+    test()->flushHeaders()->delete($url, [], ['X-Inertia' => 'true'])->assertNotFound();
+    $token = FlowsFixtures::bareToken($other, ['app:patient']);
+    PeopleFixtures::api('DELETE', "/api/v1/consults/{$consult->id}/reviews", [], ['Authorization' => "Bearer {$token}"])->assertNotFound();
+
+    expect(Review::query()->sole()->getAttributes())->toBe($kept)->and(AccessFixtures::audits('support.review_taken_back'))->toBe([]);
 });
 
 it('lets whoever wrote it take it back after they may not act for the person any more', function (): void {

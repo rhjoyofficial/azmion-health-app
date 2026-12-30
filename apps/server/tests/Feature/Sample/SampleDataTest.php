@@ -89,17 +89,17 @@ const SAMPLE_DATA_MENUS = [
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
-        'home', 'bookings', 'support', 'complaints', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'bookings', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     'FIN' => ['home', 'bookings', 'money', 'money-papers', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
-        'home', 'complaints', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
+        'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
-        'home', 'support', 'complaints', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
         'message-texts', 'settings-all', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',

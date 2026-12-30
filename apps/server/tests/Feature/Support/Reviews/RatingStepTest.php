@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Support\Actions\Reviews\PublicReviews;
 use App\Modules\Support\Jobs\CountReviewsJob;
 use App\Modules\Support\Models\Review;
-use App\Modules\Support\Support\PublicReviews;
 use App\Modules\Support\Support\RatingOf;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\CalendarFixtures;

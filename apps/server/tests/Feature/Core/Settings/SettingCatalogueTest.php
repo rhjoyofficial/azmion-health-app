@@ -682,7 +682,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // All joined, counted from the file.
         // plan-WP-15 15b: eight more of class none (support, complaints, contact page, alarm phones).
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
-        ->toBe(['brand' => 5, 'money' => 62, 'none' => 233, 'role' => 44, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 62, 'none' => 235, 'role' => 44, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
