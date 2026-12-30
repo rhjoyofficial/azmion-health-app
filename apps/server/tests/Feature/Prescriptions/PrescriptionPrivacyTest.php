@@ -59,9 +59,10 @@ it('leaves no word about health in a log line, a job, a notice or a table where 
     foreach (['Zqxdiagnosis', 'Zqxanswer', 'Zqxnote', 'Zqxreply'] as $word) {
         expect(wp17_tables_with($word))->toBe([], $word);
     }
-    // Advice and medicines stand readable in the version (spec/02), the reason of a cancel also in the audit log, and both nowhere else.
-    expect(wp17_tables_with('Zqxadvice'))->toBe(['prescription_versions'])
-        ->and(array_values(array_filter(wp17_tables_with('Zqxcancel'), static fn (string $table): bool => ! str_starts_with($table, 'audit_logs'))))->toBe(['prescription_versions']);
+    // Advice, medicines and the reason of a cancel stand readable in the version (spec/02), and nowhere else: not in the audit log either.
+    foreach (['Zqxadvice', 'Zqxcancel'] as $word) {
+        expect(wp17_tables_with($word))->toBe(['prescription_versions'], $word);
+    }
     expect(implode("\n", $lines))->not->toContain('Zqx')->not->toContain('aspirin');
     foreach (Queue::pushedJobs() as $jobs) {
         foreach ($jobs as $job) {
@@ -80,4 +81,25 @@ it('leaves no word about health in a log line, a job, a notice or a table where 
     foreach ([$page, $bundle->sections()] as $what) {
         expect((string) json_encode($what))->toContain('Zqxdiagnosis')->not->toContain('Zqxanswer')->not->toMatch('/pregnan|warning|facts/i');
     }
+});
+
+it('writes into the audit log that a reason was given for a change or a cancel, for which version, and not a word of it', function (): void {
+    RxFixtures::bootWithRoles();
+    Queue::fake();
+    RxFixtures::rules(['paracetamol']);
+    IngredientFactory::named('paracetamol');
+    [$consult] = RxFixtures::writing();
+    $paper = RxFixtures::signed($consult);
+    $line = static fn (string $action): object => DB::table('audit_logs')->where('action', $action)->sole();
+
+    RxFixtures::post("/console/prescriptions/{$paper->id}/change", ['reason' => 'Zqxchange, she became ill'])->assertCreated();
+    $draft = DB::table('prescription_versions')->where('prescription_id', $paper->id)->where('version_no', 2)->sole();
+    expect($line('prescription.change_started')->subject_id)->toBe($draft->id)->and($draft->amend_reason)->toBe('Zqxchange, she became ill')
+        ->and(json_decode($line('prescription.change_started')->after, true))->toMatchArray(['reason_given' => true])
+        ->and(wp17_tables_with('Zqxchange'))->toBe(['prescription_versions']);
+
+    RxFixtures::post("/console/prescriptions/{$paper->id}/cancel", ['reason' => 'Zqxcancel, she became ill'])->assertOk();
+    expect($line('prescription.cancelled')->subject_id)->toBe($paper->current_version_id)
+        ->and(json_decode($line('prescription.cancelled')->after, true))->toMatchArray(['status' => 'cancelled', 'reason_given' => true])
+        ->and(wp17_tables_with('Zqxcancel'))->toBe(['prescription_versions']);
 });
