@@ -98,7 +98,7 @@ final class ListTasks
         $contacts = $this->contacts->of($tasks);
         $people = LoginNames::of(array_merge([], ...array_map(fn (SupportTask $task): array => [$task->assigned_to, $task->done_by], $tasks)));
         $own = $this->sides->among($staff, array_map(OwnSide::loginOf(...), $tasks));
-        $isNobodyElse = $own !== [] && $this->sides->isNobodyElse($staff);
+        $alone = $this->sides->withNobodyElse($staff, array_keys($own));
         $seesBookings = $staff->can(BookingPermissions::READ_OFFICE);
         $now = $this->clock->now();
 
@@ -108,6 +108,7 @@ final class ListTasks
             $isOpen = in_array($task->status, ['open', 'in_progress'], true);
             $contact = $contacts[$task->id] ?? null;
             $isOwnSide = isset($own[OwnSide::loginOf($task) ?? '']);
+            $isNobodyElse = $isOwnSide && isset($alone[OwnSide::loginOf($task) ?? '']);
             if ($isOpen && $contact !== null && $task->person_id !== null) {
                 $reads[] = ['person' => $task->person_id, 'subject' => $task];
             }
@@ -128,7 +129,7 @@ final class ListTasks
                 'endedAt' => $task->done_at?->toIso8601ZuluString(),
                 'caseUrl' => $isOwnSide ? null : self::caseUrl($task),
                 'isOwnSide' => $isOwnSide,
-                'isNobodyElse' => $isOwnSide && $isNobodyElse,
+                'isNobodyElse' => $isNobodyElse,
                 'bookingUrl' => $task->booking_id !== null && $seesBookings ? "/admin/bookings/{$task->booking_id}" : null,
             ];
         }

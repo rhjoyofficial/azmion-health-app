@@ -16,14 +16,16 @@ final class StaffWho
         return array_values(User::query()->where('account_kind', 'staff')->where('status', 'active')->orderBy('id')->get()->all());
     }
 
-    /** Somebody other than this one works today and holds the permission now. */
-    public static function isAnotherWith(string $permission, User $staff): bool
+    /** Everybody other than this one who works today and holds the permission now. @return list<User> */
+    public static function othersWith(string $permission, User $staff): array
     {
-        return DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')->where('u.id', '<>', $staff->id)
+        $ids = DB::table('users as u')->where('u.account_kind', 'staff')->where('u.status', 'active')->where('u.id', '<>', $staff->id)
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('user_roles as ur')
                 ->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')->join('permissions as p', 'p.id', '=', 'rp.permission_id')
                 ->whereColumn('ur.user_id', 'u.id')->whereNull('ur.revoked_at')->where('p.key', $permission))
-            ->exists();
+            ->pluck('u.id')->all();
+
+        return array_values(User::query()->whereIn('id', $ids)->orderBy('id')->get()->all());
     }
 
     /** @return list<User> */

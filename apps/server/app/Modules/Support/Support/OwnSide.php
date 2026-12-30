@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Two exceptions. Because a life goes before privacy: a danger word nobody has seen yet may be opened by anybody on duty, with the
  * number to call. Its opening has a word of its own in the audit log, next to the line in the access log. And a wish for a call is not
- * left alone: when nobody else who works today holds the right to call, the own side may do it, each step with a line of its own. The
- * conversation stays closed to them also then.
+ * left alone: when everybody who works today and holds the right to call is near that person, the own side may do it, each step with a
+ * line of its own. The conversation stays closed to them also then.
  */
 final readonly class OwnSide
 {
@@ -66,16 +66,30 @@ final readonly class OwnSide
         return $task->kind === TaskKind::CallBack->value && $task->source_type === 'support_thread' ? $task->user_id : null;
     }
 
-    /** Nobody else who works today may call. */
-    public function isNobodyElse(User $staff): bool
+    /**
+     * Of these logins, which are the own side of this one: those that everybody else who works today and may call is near as well. The
+     * first colleague who is near nobody of them ends the search, so it is short except where the whole office is one family.
+     *
+     * @param  list<string>  $ownLogins
+     * @return array<string, true> by login
+     */
+    public function withNobodyElse(User $staff, array $ownLogins): array
     {
-        return ! StaffWho::isAnotherWith(SupportPermissions::TASKS_WORK, $staff);
+        $left = array_fill_keys($ownLogins, true);
+        foreach ($left === [] ? [] : StaffWho::othersWith(SupportPermissions::TASKS_WORK, $staff) as $other) {
+            $left = $this->among($other, array_keys($left));
+            if ($left === []) {
+                break;
+            }
+        }
+
+        return $left;
     }
 
     /**
      * Before the transaction of the Action, so that the refusal does not take its own line away.
      *
-     * @return bool it is their own side, and nobody else is there who may call: the Action writes calledAlone()
+     * @return bool it is their own side, and nobody from outside it is there who may call: the Action writes calledAlone()
      *
      * @throws SupportProblem colleague_does
      */
@@ -86,7 +100,7 @@ final readonly class OwnSide
         if ($login === null || ! $this->isOwn($staff, $login)) {
             return false;
         }
-        if (! $this->isNobodyElse($staff)) {
+        if ($this->withNobodyElse($staff, [$login]) === []) {
             $this->refuse($task);
         }
 

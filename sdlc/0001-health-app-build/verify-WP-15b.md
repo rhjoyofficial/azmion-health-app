@@ -79,7 +79,7 @@ Races, each on two connections, at READ COMMITTED and at REPEATABLE READ:
 
 ## Where we depart from the plan
 
-- One rule more, decision 21: nobody of the office reads or answers a conversation of themselves or of somebody near them, nor makes that call. Two exceptions, each with a line of its own in the audit log: an unseen danger word is open to anybody on duty, and somebody who is alone in the office may make the call.
+- One rule more, decision 21: nobody of the office reads or answers a conversation of themselves or of somebody near them, nor makes that call. Two exceptions, each with a line of its own in the audit log: an unseen danger word is open to anybody on duty, and the own side may make the call when everybody who works that day and may call is near that person.
 - The five years of complaints and conversations are not run yet. The door that ends them stands and is tested; the nightly run that calls it is WP-25's, as the plan says. The end of contact messages after a year runs.
 
 ## Open
@@ -87,7 +87,6 @@ Races, each on two connections, at READ COMMITTED and at REPEATABLE READ:
 | What | Who closes it |
 |---|---|
 | A complaint about the only admin has no reader, and the health page is red then | The owner: a second admin before we open |
-| Two people of the office near the same person and nobody else there: neither may make the call | Known. The call stays on the list until a third person is there |
 | The list of danger phrases is a sample | The medical lead signs it |
 | The new Bangla was not read by a native reader | A person |
 | No walk through the pages by somebody who built nothing here | The lead |

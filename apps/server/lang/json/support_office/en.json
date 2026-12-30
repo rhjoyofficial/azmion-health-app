@@ -116,6 +116,6 @@
     "support_office.older": "Older messages",
     "support_office.newest": "Newest messages",
     "support_office.colleague_does": "A colleague does this one",
-    "support_office.nobody_else": "This is about you or somebody near you. Nobody else is there, so you may call.",
+    "support_office.nobody_else": "This is about you or somebody near you. No other colleague can do it now, so you may call.",
     "support_office.danger.own_side": "You or somebody near you wrote this. The page is open for the danger word only. After \"I have seen it\" a colleague goes on."
 }
