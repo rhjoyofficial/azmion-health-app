@@ -55,7 +55,7 @@ final class CloseNightPart
             WHERE p.compared_at IS NULL AND p.session_key IS NOT NULL AND p.status IN ('paid','partially_refunded','refunded')
               AND p.paid_at <= x.now - make_interval(days => ?)
               AND NOT EXISTS (SELECT 1 FROM money_differences d WHERE d.payment_id = p.id AND d.kind = 'ours_only' AND d.status = 'solved')
-            ON CONFLICT (kind, payment_id, refund_id, settlement_row_id, ledger_account_id, invoice_id) WHERE status = 'open' DO NOTHING
+            ON CONFLICT (kind, payment_id, refund_id, settlement_row_id, ledger_account_id, invoice_id, wallet_payout_id) WHERE status = 'open' DO NOTHING
             SQL, [$now, self::NOT_CONFIRMED_DAYS]);
     }
 

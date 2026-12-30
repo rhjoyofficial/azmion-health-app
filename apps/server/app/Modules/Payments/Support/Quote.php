@@ -11,6 +11,7 @@ final readonly class Quote
      * @param  int  $chargeTaka  our service charge on top of the fee; only with `pass_through` (decision 18)
      * @param  list<DueLine>  $dues
      * @param  int  $walletTaka  what the wallet pays of it
+     * @param  bool  $isDifference  the fee is the difference to a dearer doctor; 0: only a due is paid
      */
     public function __construct(
         public string $moneyModel,
@@ -18,6 +19,7 @@ final readonly class Quote
         public int $chargeTaka,
         public array $dues,
         public int $walletTaka,
+        public bool $isDifference = false,
     ) {}
 
     /** The price of what is bought, without dues. */
@@ -44,8 +46,8 @@ final readonly class Quote
      */
     public function lines(?string $doctorId): array
     {
-        $lines = [['kind' => 'doctor_service', 'description' => 'consult', 'amount_taka' => $this->feeTaka, 'vat_class' => 'exempt',
-            'payee_type' => $doctorId === null ? 'platform' : 'doctor', 'payee_id' => $doctorId]];
+        $lines = $this->isDueAlone() ? [] : [['kind' => $this->feeKind(), 'description' => $this->isDifference ? 'fee difference' : 'consult', 'amount_taka' => $this->feeTaka,
+            'vat_class' => 'exempt', 'payee_type' => $doctorId === null ? 'platform' : 'doctor', 'payee_id' => $doctorId]];
         if ($this->chargeTaka > 0) {
             $lines[] = ['kind' => 'platform_fee', 'description' => 'service charge', 'amount_taka' => $this->chargeTaka, 'vat_class' => 'taxable', 'payee_type' => 'platform'];
         }
@@ -62,7 +64,7 @@ final readonly class Quote
     /** @return array{lines: list<array{kind: string, taka: int}>, to_pay_taka: int} */
     public function toArray(): array
     {
-        $lines = [['kind' => 'doctor_service', 'taka' => $this->feeTaka]];
+        $lines = $this->isDueAlone() ? [] : [['kind' => $this->feeKind(), 'taka' => $this->feeTaka]];
         if ($this->chargeTaka > 0) {
             $lines[] = ['kind' => 'platform_fee', 'taka' => $this->chargeTaka];
         }
@@ -74,5 +76,15 @@ final readonly class Quote
         }
 
         return ['lines' => $lines, 'to_pay_taka' => $this->toPayTaka()];
+    }
+
+    private function feeKind(): string
+    {
+        return $this->isDifference ? 'fee_difference' : 'doctor_service';
+    }
+
+    private function isDueAlone(): bool
+    {
+        return $this->isDifference && $this->feeTaka === 0;
     }
 }

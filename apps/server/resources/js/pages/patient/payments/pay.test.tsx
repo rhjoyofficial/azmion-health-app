@@ -23,7 +23,12 @@ import {
     visit,
     visitEnds,
 } from '@/kit/booking/visits';
-import { BOOKING_AT, PAY_AT, payPage } from '@/kit/money/test-fixtures';
+import {
+    BOOKING_AT,
+    PAY_AT,
+    dueAlone,
+    payPage,
+} from '@/kit/money/test-fixtures';
 import { signedIn } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -694,6 +699,30 @@ describe('what the page knows before a press', () => {
             expect(screen.queryByText(mine('over'))).toBeNull();
             expect(
                 screen.getAllByRole('link', { name: mine('to_booking') }),
+            ).toHaveLength(1);
+            await expectNoAxeViolations();
+        },
+    );
+
+    it.each(['en', 'bn'] as const)(
+        'an open amount alone is looked at: no word of a consult or of its time, %s',
+        async (locale) => {
+            renderKit(
+                <Pay {...dueAlone} checkedUntil="2027-01-16T06:00:00Z" />,
+                { locale },
+            );
+
+            expect(
+                screen.getByText(w(locale, 'payments.pay.checked_due.title')),
+            ).toBeVisible();
+            expect(
+                screen.queryByText(w(locale, 'booking_steps.checked.title')),
+            ).toBeNull();
+            expect(screen.queryByRole('button', { name: /৳/ })).toBeNull();
+            expect(
+                screen.getAllByRole('link', {
+                    name: w(locale, 'payments.pay.to_wallet'),
+                }),
             ).toHaveLength(1);
             await expectNoAxeViolations();
         },
