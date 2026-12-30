@@ -11,7 +11,9 @@ use App\Core\Time\Clock;
 use App\Modules\Calls\Enums\PieceStatus;
 use App\Modules\Calls\Models\RecordingTrack;
 use App\Modules\Calls\Support\PieceName;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Takes pieces of a recording away for good: the sealed file and whatever lies in clear, and it looks that they are gone (plan-WP-16
@@ -45,6 +47,36 @@ final class DropPieces
             }
             $piece->forceFill(['status' => PieceStatus::Deleted->value, 'clear_deleted_at' => $piece->clear_deleted_at ?? $this->clock->now()])->save();
         }, 3);
+    }
+
+    /**
+     * What lies in clear beside a sealed piece goes when it is no larger than what was sealed. A larger one may be the whole film: it stays
+     * until the recording itself is deleted, the health page is red meanwhile, and somebody is called once a day.
+     */
+    public function besideSealed(string $pieceId): void
+    {
+        $piece = RecordingTrack::query()->findOrFail($pieceId);
+        if ($piece->status === PieceStatus::Deleted->value) {
+            $this->clear($pieceId);
+
+            return;
+        }
+        $larger = [];
+        foreach (array_keys($this->intake->keys(PieceName::folder($pieceId))) as $key) {
+            $size = $this->intake->size($key);
+            if ($piece->size_bytes === null || $size > $piece->size_bytes) {
+                $larger[] = $size;
+
+                continue;
+            }
+            if ($size < $piece->size_bytes) {
+                Log::critical('beside a sealed piece of a recording lay a smaller file, and it was deleted', ['piece' => $pieceId, 'sealed_bytes' => $piece->size_bytes, 'other_bytes' => $size]);
+            }
+            $this->intake->delete($key);
+        }
+        if ($larger !== [] && Cache::add("calls:larger-piece:{$pieceId}", true, 86400)) {
+            Log::critical('beside a sealed piece of a recording lies a larger file in clear, and it is kept', ['piece' => $pieceId, 'sealed_bytes' => $piece->size_bytes, 'other_bytes' => $larger]);
+        }
     }
 
     public function clear(string $pieceId): void

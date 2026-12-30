@@ -19,7 +19,6 @@ use App\Modules\Calls\Support\PieceName;
 use App\Modules\Calls\Support\PieceTold;
 use App\Modules\Calls\Support\RefusedFiles;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
@@ -43,9 +42,8 @@ final class SealPiece
     {
         $piece = RecordingTrack::query()->find($pieceId);
         if ($piece?->status === PieceStatus::Complete->value) {
-            // The same file was brought once more after the first one was sealed: a clear one never stays.
-            $this->tellOthers($pieceId);
-            $this->drop->clear($pieceId);
+            // The same file was brought once more after the first one was sealed: a clear copy never stays.
+            $this->drop->besideSealed($pieceId);
 
             return true;
         }
@@ -57,8 +55,7 @@ final class SealPiece
                 return false;
             }
         }
-        $this->tellOthers($pieceId);
-        $this->drop->clear($pieceId);
+        $this->drop->besideSealed($pieceId);
         $isComplete = DB::transaction(function () use ($pieceId): bool {
             $row = RecordingTrack::query()->whereKey($pieceId)->lockForUpdate()->firstOrFail();
             if ($row->status !== PieceStatus::Sealing->value || $row->file_id === null) {
@@ -95,7 +92,8 @@ final class SealPiece
     }
 
     /**
-     * Every file of the piece is tried, the oldest first: a broken upload must not hide the good copy of the backup folder.
+     * Every file of the piece is tried, the largest first: a cut one that opens must not win over the whole one, and a broken one must not
+     * hide the good copy of the backup folder.
      *
      * @return bool false: nothing has come yet
      *
@@ -104,7 +102,11 @@ final class SealPiece
     private function sealOne(RecordingTrack $piece): bool
     {
         $lies = $this->intake->keys(PieceName::folder($piece->id));
-        uksort($lies, static fn (string $a, string $b): int => [$lies[$a], $a] <=> [$lies[$b], $b]);
+        $sizes = [];
+        foreach (array_keys($lies) as $key) {
+            $sizes[$key] = $this->intake->size($key);
+        }
+        uksort($lies, static fn (string $a, string $b): int => [$sizes[$b], $a] <=> [$sizes[$a], $b]);
         $why = null;
         foreach (array_keys($lies) as $key) {
             try {
@@ -125,17 +127,6 @@ final class SealPiece
         }
 
         return false;
-    }
-
-    /** What lies there is deleted next. A file of another size is no copy of what was sealed: somebody has to hear of that. */
-    private function tellOthers(string $pieceId): void
-    {
-        $sealed = RecordingTrack::query()->whereKey($pieceId)->value('size_bytes');
-        foreach (array_keys($this->intake->keys(PieceName::folder($pieceId))) as $key) {
-            if ($sealed !== null && ($size = $this->intake->size($key)) !== $sealed) {
-                Log::critical('beside a sealed piece of a recording lay another file of another size, and it was deleted', ['piece' => $pieceId, 'sealed_bytes' => $sealed, 'other_bytes' => $size]);
-            }
-        }
     }
 
     /** What was written must open again, before the clear one goes. */

@@ -5,8 +5,8 @@ $ErrorActionPreference = 'Stop'
 $compose = Join-Path (Split-Path $PSScriptRoot) 'infra/local/compose.yaml'
 
 function Test-Reach([string]$from, [string]$target, [int]$port) {
-    # bash's own /dev/tcp: no tool has to be in the image.
-    docker compose -f $compose --profile recorder exec -T $from bash -c "exec 3<>/dev/tcp/$target/$port" 2>$null | Out-Null
+    # bash's own /dev/tcp: no tool has to be in the image. A packet that is dropped gives no answer: three seconds are enough.
+    docker compose -f $compose --profile recorder exec -T $from timeout 3 bash -c "exec 3<>/dev/tcp/$target/$port" 2>$null | Out-Null
     $LASTEXITCODE -eq 0
 }
 

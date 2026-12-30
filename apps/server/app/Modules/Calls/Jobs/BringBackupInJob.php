@@ -7,6 +7,7 @@ namespace App\Modules\Calls\Jobs;
 use App\Core\Files\Intake;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
+use App\Modules\Calls\Actions\Recording\DropPieces;
 use App\Modules\Calls\Actions\Recording\FollowPieces;
 use App\Modules\Calls\Actions\Recording\SettleRecording;
 use App\Modules\Calls\Enums\PieceStatus;
@@ -52,7 +53,7 @@ final class BringBackupInJob implements ShouldQueue
         return [new WithoutOverlapping('bring-backup-in')->dontRelease()->expireAfter($this->timeout)];
     }
 
-    public function handle(FollowPieces $follow, SettleRecording $settle, Intake $intake, RefusedFiles $refused, Clock $clock): void
+    public function handle(FollowPieces $follow, SettleRecording $settle, Intake $intake, RefusedFiles $refused, DropPieces $drop, Clock $clock): void
     {
         CallSession::query()->whereNotNull('ended_at')->whereIn('id', RecordingTrack::query()->select('call_session_id')->whereNull('clear_deleted_at')->whereIn('status', PieceStatus::unfinished()))
             ->orderBy('id')->each($follow->handle(...));
@@ -64,7 +65,7 @@ final class BringBackupInJob implements ShouldQueue
             ->whereIn('consult_id', DB::table('consults')->select('id')->whereIn('status', ['ended', 'closed', 'cancelled']))->orderBy('id')->pluck('consult_id')->each($settle->handle(...));
         // Last: the store is asked here, and when it does not answer the rest is done.
         $this->closeOld($intake, $clock);
-        $this->lateFiles($intake, $refused, $clock);
+        $this->lateFiles($intake, $refused, $drop, $clock);
     }
 
     private function giveUp(Clock $clock): void
@@ -91,22 +92,25 @@ final class BringBackupInJob implements ShouldQueue
         }
     }
 
-    private function lateFiles(Intake $intake, RefusedFiles $refused, Clock $clock): void
+    private function lateFiles(Intake $intake, RefusedFiles $refused, DropPieces $drop, Clock $clock): void
     {
         $old = $clock->now()->subMinutes(self::MINUTES);
-        $failed = [];
+        $failed = $sealed = [];
         foreach ($intake->keys(PieceName::FOLDER) as $key => $writtenAt) {
             $id = PieceName::idIn($key);
             $piece = $id === null ? null : RecordingTrack::query()->find($id);
             if ($piece !== null && $piece->status === PieceStatus::Failed->value) {
                 $failed[$piece->id] = min($failed[$piece->id] ?? $writtenAt, $writtenAt);
+            } elseif ($piece?->status === PieceStatus::Complete->value) {
+                $sealed[$piece->id] = true;
             } elseif ($piece === null ? $writtenAt->lessThan($old) : ! in_array($piece->status, PieceStatus::unfinished(), true)) {
-                // Sent twice by the backup, or deleted while the recorder still wrote, or no piece of ours at all.
-                $isCopy = $piece?->status !== PieceStatus::Complete->value || $piece->size_bytes === $intake->size($key);
-                Log::log($isCopy ? 'warning' : 'critical', 'a clear file nobody waits for was deleted', ['piece' => $id, 'status' => $piece?->status, 'is_copy' => $isCopy]);
+                // Deleted while the recorder still wrote, or no piece of ours at all.
+                Log::warning('a clear file nobody waits for was deleted', ['piece' => $id, 'status' => $piece?->status]);
                 $intake->delete($key);
             }
         }
+        // Sent twice by the backup.
+        array_map($drop->besideSealed(...), array_keys($sealed));
         foreach ($failed as $id => $oldest) {
             // Something lies in clear, also when the piece was closed before.
             RecordingTrack::query()->whereKey($id)->where('status', PieceStatus::Failed->value)->whereNotNull('clear_deleted_at')->update(['clear_deleted_at' => null]);
