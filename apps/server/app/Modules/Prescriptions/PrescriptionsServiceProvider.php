@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\MayStillHear;
@@ -20,6 +21,7 @@ use App\Modules\Prescriptions\Console\PublishMedicines;
 use App\Modules\Prescriptions\Console\VerifySeals;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Contracts\LockNotes;
+use App\Modules\Prescriptions\DataRights\PrescriptionsSection;
 use App\Modules\Prescriptions\Defaults\CallRowFacts;
 use App\Modules\Prescriptions\Defaults\NoNotesYet;
 use App\Modules\Prescriptions\Events\PrescriptionReplaced;
@@ -59,6 +61,7 @@ final class PrescriptionsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->app->tag(PrescriptionsSection::class, PersonDataRegistry::SECTIONS);
         $this->app->afterResolving(AskAgain::class, static function (AskAgain $ask, Application $app): void {
             // What happened to a consult stays true.
             $ask->about('consult', static fn (): StillTrue => new NothingToAsk);
