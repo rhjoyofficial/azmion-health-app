@@ -228,5 +228,16 @@
     "accounts_export.value.prescription_status.amended": "নতুন সংস্করণ এসেছে",
     "accounts_export.value.prescription_status.cancelled": "বাতিল",
     "accounts_export.value.prescription_unreadable": "এই সংস্করণটি দেখানো যাচ্ছে না। আমাদের ফোন করুন।",
-    "accounts_export.value.prescription_notes": "ডাক্তাররা রেকর্ডের জন্য নোটও রাখেন। দেখতে চাইলে আমাদের জানান।"
+    "accounts_export.value.prescription_notes": "ডাক্তাররা রেকর্ডের জন্য নোটও রাখেন। দেখতে চাইলে আমাদের জানান।",
+    "accounts_export.label.money_wallet_out": "ওয়ালেট থেকে তোলা",
+    "accounts_export.value.money_wallet_out.requested": "চাওয়া হয়েছে",
+    "accounts_export.value.money_wallet_out.approved": "অনুমোদন হয়েছে",
+    "accounts_export.value.money_wallet_out.initiated": "পাঠানো হয়েছে, পৌঁছায়নি",
+    "accounts_export.value.money_wallet_out.paid": "পরিশোধ হয়েছে",
+    "accounts_export.value.money_wallet_out.refused": "অনুমোদন হয়নি, টাকা ওয়ালেটেই আছে",
+    "accounts_export.value.money_wallet_out.failed": "পৌঁছায়নি, টাকা আবার ওয়ালেটে",
+    "accounts_export.value.money_wallet_out.returned": "ফেরত এসেছে, টাকা আবার ওয়ালেটে",
+    "accounts_export.value.money_wallet_out_to.card": "যে কার্ড বা বিকাশ থেকে এসেছিল সেখানে",
+    "accounts_export.value.money_wallet_out_to.account": "অ্যাকাউন্টে",
+    "accounts_export.section.payments_money": "পেমেন্ট ও ওয়ালেট"
 }

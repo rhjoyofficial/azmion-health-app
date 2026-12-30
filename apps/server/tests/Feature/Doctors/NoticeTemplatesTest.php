@@ -35,6 +35,8 @@ const WP11W12_NOTICES = [
     'staff.duty_seat_empty' => ['date', 'time'],
     'staff.doctor_application_not_erased' => [], 'staff.doctor_expiry_failed' => [],
     'security.doctor_approved' => [], 'security.doctor_recovery_paired' => [], 'security.own_second_step_reset' => [],
+    // Of WP-13b: money of the wallet to an account.
+    'security.wallet_payout_asked' => [],
     // Of WP-07, sent by the change of a number and the reset of a PIN too. The link is the one that locks the account.
     'security.phone_changed' => [], 'security.second_step_reset' => [], 'security.phone_change_not_me' => ['brand', 'link'],
 ];

@@ -46,6 +46,7 @@ use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
+use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
@@ -149,6 +150,8 @@ Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dha
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 48: the account that wallet money went to, when its days are over.
+Schedule::job(new WipePayoutAccountsJob)->dailyAt('04:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The video call (plan-WP-16): who is in each open room, the ring that goes on, and the ends nobody decided in time.

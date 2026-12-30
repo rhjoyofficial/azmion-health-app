@@ -228,5 +228,16 @@
     "accounts_export.value.prescription_status.amended": "replaced by a newer version",
     "accounts_export.value.prescription_status.cancelled": "cancelled",
     "accounts_export.value.prescription_unreadable": "This version cannot be shown. Please call us.",
-    "accounts_export.value.prescription_notes": "Doctors also keep notes for the record. Ask us if you want to see them."
+    "accounts_export.value.prescription_notes": "Doctors also keep notes for the record. Ask us if you want to see them.",
+    "accounts_export.label.money_wallet_out": "Taken out of the wallet",
+    "accounts_export.value.money_wallet_out.requested": "asked for",
+    "accounts_export.value.money_wallet_out.approved": "agreed",
+    "accounts_export.value.money_wallet_out.initiated": "on its way",
+    "accounts_export.value.money_wallet_out.paid": "paid",
+    "accounts_export.value.money_wallet_out.refused": "not agreed, it stayed in the wallet",
+    "accounts_export.value.money_wallet_out.failed": "did not arrive, it is in the wallet again",
+    "accounts_export.value.money_wallet_out.returned": "sent back to us, it is in the wallet again",
+    "accounts_export.value.money_wallet_out_to.card": "to the card or bKash it came from",
+    "accounts_export.value.money_wallet_out_to.account": "to the account",
+    "accounts_export.section.payments_money": "Payments and wallet"
 }

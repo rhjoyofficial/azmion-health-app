@@ -93,6 +93,7 @@ const CATALOGUE_DEPARTURES = [
     'doctors.account_recovery.second_admin_hours' => 'plan-WP-11 decision 53: the window of the two-admin rule on a doctor login (decision 50), class role',
     'retention.doctor_applications.rejected_days' => 'plan-WP-11 decision 53: how long a rejected application is kept (decision 11)',
     'retention.doctor_applications.max_keep_years' => 'plan-WP-11 decision 53: the longest an admin may keep one (decision 11)',
+    'retention.payout_accounts.days' => 'plan-WP-13 decision 48: how long the account of a payout is kept',
     'payments.fee.min_taka' => 'plan-WP-11 decision 53: the smallest fee (decision 28), class money',
     'payments.fee.max_taka' => 'plan-WP-11 decision 53: the largest fee (decision 28), class money',
     'shifts.max_hours' => 'plan-WP-11 decision 53: the longest duty shift',
@@ -475,7 +476,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 336 definitions with unique keys and every field', function (): void {
+it('holds 337 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -494,8 +495,8 @@ it('holds 336 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(336)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(336)
+    expect($rows)->toHaveCount(337)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(337)
         ->and($problems)->toBe([]);
 });
 
@@ -622,7 +623,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(336)
+        ->and(count(catalogueRows()))->toBe(337)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -635,10 +636,11 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-18 decision 48 and the review of the uploads, finding 2: eight new rows of class none (172 to 180).
         // plan-WP-12 decision 47: five rows, all of class none. plan-WP-23 decision 25: ten, all of class none.
         // plan-WP-13 decision 47: eleven, all of class money (44 to 55), and the days a refund may be on its way (56).
+        // WP-13b: how long the account of a payout is kept, class none.
         // plan-WP-16 decisions 11 and 42: seventeen new rows, calls.enough_minutes and noshow.doctor_busy_extra_minutes of class money, the others none.
         // All joined, counted from the file.
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
-        ->toBe(['brand' => 5, 'money' => 62, 'none' => 224, 'role' => 44, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 62, 'none' => 225, 'role' => 44, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -820,7 +822,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 323 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 337 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -869,7 +871,7 @@ it('seeds exactly the 323 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(336)
+    expect($stored)->toHaveCount(337)
         ->and($problems)->toBe([]);
 });
 

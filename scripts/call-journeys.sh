@@ -34,7 +34,8 @@ docker compose -p dorodi -f "$root/infra/local/compose.yaml" $override --env-fil
   app sh -c 'mkdir -p /tmp/site/framework/cache/data /tmp/site/framework/sessions /tmp/site/framework/views /tmp/site/logs && cd public && exec timeout 1800 php -d opcache.enable_cli=1 -d opcache.validate_timestamps=0 -d opcache.max_accelerated_files=30000 -d realpath_cache_size=16M -d realpath_cache_ttl=3600 -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php' >/dev/null || exit 1
 
 tries=0
-until curl -s -o /dev/null -f "$origin/up"; do
+# Not "-o /dev/null": with MSYS_NO_PATHCONV that path fails on another drive than C:.
+until curl -s -f "$origin/up" >/dev/null; do
   tries=$((tries + 1)); [ "$tries" -lt 60 ] || { docker logs --tail 40 "$name"; echo "the server did not answer" >&2; exit 1; }
   sleep 1
 done

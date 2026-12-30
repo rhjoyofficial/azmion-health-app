@@ -27,6 +27,7 @@ import {
 } from './parts';
 import type { Decide } from './parts';
 import { OpenRequest } from './request';
+import { AdjustWallet } from './wallet';
 
 export default function FinancePayment({
     payment,
@@ -39,6 +40,7 @@ export default function FinancePayment({
     request,
     held,
     handRefund,
+    wallet,
     listUrl,
 }: FinancePaymentPage) {
     const { t } = useI18n();
@@ -153,6 +155,14 @@ export default function FinancePayment({
                 <HandRefund
                     key={handRefund.leftTaka}
                     form={handRefund}
+                    decide={decide}
+                />
+            )}
+            {wallet.adjustUrl === null ? null : (
+                <AdjustWallet
+                    key={`wallet-${wallet.freeTaka}`}
+                    url={wallet.adjustUrl}
+                    wallet={wallet}
                     decide={decide}
                 />
             )}
