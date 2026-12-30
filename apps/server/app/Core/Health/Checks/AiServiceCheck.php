@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace App\Core\Health\Checks;
 
-use App\Core\Crypto\AiSignature;
 use App\Core\Health\HealthCheck;
 use App\Core\Time\Clock;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
- * Proves that the AI service answers and that both sides hold the same secrets (plan-WP-20): it signs its "I do not know this task".
- * For a few seconds after its start it says no to everybody.
+ * Does the AI service answer (plan-WP-20)? Only the workers stand in its network, the web server that runs this check has no way to it. So
+ * a worker asks it at every minute (AI module, AiWatchman) and leaves the time of a rightly signed answer; here only that time is read.
  */
 final class AiServiceCheck implements HealthCheck
 {
+    /** The cache key: a Unix time. */
+    public const string ANSWERED_AT = 'ai:answered-at';
+
+    /** Three minutes: one missed look is no alarm. */
+    private const int BELIEVED_SECONDS = 180;
+
     public function __construct(private readonly Clock $clock) {}
 
     public function name(): string
@@ -26,18 +30,15 @@ final class AiServiceCheck implements HealthCheck
 
     public function run(): void
     {
-        $nobody = (string) Str::uuid7();
-        $path = "/v1/jobs/{$nobody}";
-        $at = $this->clock->now()->getTimestamp();
-        $contentHash = hash('sha256', '');
-        $signature = AiSignature::call('GET', $path, $at, $contentHash);
-        $answer = Http::timeout(config()->integer('health.timeout_seconds'))->withoutRedirecting()
-            ->withHeaders(['X-Timestamp' => (string) $at, 'X-Content-SHA256' => $contentHash, 'X-Signature' => $signature])
-            ->get(config()->string('core.ai.url').$path);
-        $expected = AiSignature::answer($signature, $nobody, 404, $answer->header('X-Timestamp'), hash('sha256', $answer->body()));
-
-        if ($answer->status() !== 404 || ! hash_equals($expected, $answer->header('X-Signature'))) {
-            throw new RuntimeException('the AI service does not answer as agreed');
+        if (! $this->hasAnswered()) {
+            throw new RuntimeException('the AI service has not answered a worker for three minutes');
         }
+    }
+
+    public function hasAnswered(): bool
+    {
+        $at = Cache::get(self::ANSWERED_AT);
+
+        return is_numeric($at) && $this->clock->now()->getTimestamp() - (int) $at <= self::BELIEVED_SECONDS;
     }
 }

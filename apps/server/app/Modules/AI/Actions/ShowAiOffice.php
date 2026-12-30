@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AI\Actions;
 
+use App\Core\Health\Checks\AiServiceCheck;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -14,7 +15,6 @@ use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Support\AiUsage;
 use App\Modules\AI\Support\Breaker;
 use App\Modules\AI\Support\MayAnswer;
-use App\Modules\AI\Support\ServiceState;
 use App\Modules\AI\Work\BriefWork;
 use App\Modules\AI\Work\VoiceNoteWork;
 use Carbon\CarbonImmutable;
@@ -37,7 +37,7 @@ final class ShowAiOffice
     public function __construct(
         private readonly SettingsService $settings,
         private readonly AiUsage $usage,
-        private readonly ServiceState $service,
+        private readonly AiServiceCheck $service,
         private readonly Breaker $breaker,
         private readonly MayAnswer $answer,
         private readonly Clock $clock,
@@ -70,7 +70,7 @@ final class ShowAiOffice
         $last = AiJob::query()->whereNull('consult_id')->where('kind', AiKind::Evaluation->value)->where('subject_type', 'ai_vendor')->orderByDesc('id')->first(['id', 'status', 'error', 'finished_at', 'created_at']);
 
         return [
-            'isThere' => $this->service->isThere(),
+            'isThere' => $this->service->hasAnswered(),
             'isPractice' => $vendor->kind === 'fake',
             'mayAnswer' => $no === null,
             'stopped' => array_values(array_filter(self::CAPABILITIES, $this->breaker->isStopped(...))),
