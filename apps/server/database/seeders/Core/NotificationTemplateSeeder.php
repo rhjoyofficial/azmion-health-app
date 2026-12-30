@@ -375,6 +375,7 @@ final class NotificationTemplateSeeder extends Seeder
     public const array CALLS = [
         'call.ringing' => ['আপনার ডাক্তার অপেক্ষা করছেন', 'এখনই ভিডিও কলে আসুন।', 'Your doctor is waiting', 'Join the video call now.'],
         'call.doctor_gone' => ['ডাক্তারের সংযোগ কেটে গেছে', 'আপনার সময় ধরে রাখা আছে {{time}} পর্যন্ত। কলের পাতা খুলে রাখুন।', 'The connection to the doctor broke', 'We hold your time until {{time}}. Keep the page of the call open.'],
+        'call.invited' => ['একটি ভিডিও কলে আপনাকে ডাকা হয়েছে', 'এসএমএসে পাওয়া কোডটি {{minutes}} মিনিটের মধ্যে লিখুন।', 'You are invited into a video call', 'Type the code from the SMS within {{minutes}} minutes.'],
         'staff.consult_waits' => ['একটি পরামর্শের সিদ্ধান্ত দরকার', 'পরামর্শটি শেষ হয়েছে, কিন্তু যথেষ্ট ছিল কি না জানা নেই।', 'A consult waits for a decision', 'It has ended, and nobody has said whether it was enough.'],
     ];
 
@@ -387,6 +388,7 @@ final class NotificationTemplateSeeder extends Seeder
      */
     public const array NOTICE_SMS = [
         'call.ringing' => ['{{brand}}: পরামর্শে আপনার জন্য অপেক্ষা চলছে। অ্যাপ খুলে কলে আসুন।', '{{brand}}: your consult is waiting for you. Open the app and join the call.'],
+        'call.invited' => ['{{brand}}: ভিডিও কলের কোড {{code}}। {{minutes}} মিনিট চলবে।', '{{brand}}: {{code}} is your code for the video call. Open the app and type it within {{minutes}} minutes.'],
         'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
         'booking.moved' => ['{{brand}}: পরামর্শের নতুন সময় {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult has a new time: {{date}} at {{time}}. Open the app to see it.'],
         'booking.cancelled' => ['{{brand}}: {{date}}, {{time}}-এর পরামর্শ বাতিল। অ্যাপে দেখুন।', '{{brand}}: your consult on {{date}} at {{time}} is cancelled. Open the app to see more.'],

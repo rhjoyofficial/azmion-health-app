@@ -52,6 +52,11 @@ final class ConsentDocumentSeeder extends Seeder
                 'bn' => ['ডাক্তারদের জন্য শর্ত', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি দরদীতে ডাক্তার হিসেবে কাজ করার শর্ত পড়েছি এবং মেনে নিচ্ছি। আমার দেওয়া তথ্য ও কাগজপত্র সঠিক।\n\nআমি জানি পরামর্শের কল রেকর্ড করা হতে পারে, এবং আমাকে সাহায্য করতে এআই কল শুনতে পারে। রোগীর চিকিৎসার সব সিদ্ধান্ত আমার নিজের।"],
                 'en' => ['Terms for doctors', "{$mark} Legal draft, not final.\n\nI have read and accept the terms for working as a doctor on Dorodi. The information and documents I gave are correct.\n\nI know a consultation call may be recorded, and an AI assistant may listen to help me. Every decision about a patient's treatment is my own."],
             ]],
+            // plan-WP-16 decision 6: whoever comes into the call of somebody else with a code ticks this first.
+            ['invitee_call', 'patient', 1, true, null, '{terms}', [
+                'bn' => ['অন্যের কলে যোগ দেওয়া', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি অন্য একজনের পরামর্শের কলে যোগ দিচ্ছি। কলে যা শুনি, দেখি বা পড়ি, তা কাউকে বলব না, আর কিছু রেকর্ড করব না বা ছবি তুলব না।\n\nকলের সবাই আমার নাম দেখবেন, আমি বললে আমার কথা শুনবেন। কলটি রেকর্ড হতে পারে।\n\nরোগী যেকোনো সময় আমার আসা বন্ধ করতে পারেন।"],
+                'en' => ['Joining the call of somebody else', "{$mark} Legal draft, not final.\n\nI am joining the consult of another person. I tell nobody what I hear, see or read in it, and I do not record it or take pictures.\n\nEverybody in the call sees my name and hears me when I speak. The call may be recorded.\n\nThe patient can end my part at any time."],
+            ]],
             // plan-WP-12 decision 25: asked for each consult, never at sign-up. A caregiver with the scope may say it for the patient.
             ['consult_consent', 'patient', 1, true, null, '{consult}', [
                 'bn' => ['এই পরামর্শের সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি এই ডাক্তারের সাথে ভিডিও বা অডিও কলে পরামর্শ নিতে রাজি। আমি জানি, কলে শরীর পরীক্ষা করা যায় না, তাই ডাক্তার আমাকে সরাসরি হাসপাতালে যেতে বলতে পারেন।\n\nডাক্তার আমার দেওয়া ফর্ম ও আমার স্বাস্থ্যের তথ্য দেখবেন, শুধু এই পরামর্শের জন্য।\n\nজরুরি অবস্থায় আমি অপেক্ষা করব না। ৯৯৯ নম্বরে ফোন করব বা কাছের হাসপাতালে যাব।"],

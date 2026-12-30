@@ -15,6 +15,7 @@ use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Calls\Support\CallTablePresence;
 use App\Modules\Calls\Support\DoctorOfConsult;
 use App\Modules\Calls\Support\DropStillOpen;
+use App\Modules\Calls\Support\InviteStillOpen;
 use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallToken;
 use App\Modules\Calls\Support\LiveKit\LiveKitServer;
@@ -40,6 +41,7 @@ final class CallsServiceProvider extends ServiceProvider
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('ring', fn (): StillTrue => $app->make(RingStillRings::class));
             $ask->about('call_drop', fn (): StillTrue => new DropStillOpen);
+            $ask->about('call_invite', fn (): StillTrue => $app->make(InviteStillOpen::class));
             $ask->shownTo('ring', fn (): MayStillHear => $app->make(RingStillShown::class));
         });
         $this->app->singleton(CallToken::class, fn (Application $app): CallToken => new CallToken(
