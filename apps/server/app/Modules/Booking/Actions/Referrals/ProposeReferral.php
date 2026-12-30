@@ -22,6 +22,7 @@ use App\Modules\Booking\Enums\ReferralStatus;
 use App\Modules\Booking\Models\Referral;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\DoctorOfOwnSide;
+use App\Modules\Booking\Support\ReferralOffer;
 use App\Modules\Booking\Support\ReferralStates;
 use App\Modules\Booking\Support\ReferralTargets;
 use App\Modules\Booking\Support\ReferralWish;
@@ -40,9 +41,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class ProposeReferral
 {
     public const string NOTICE = 'referral.waits';
-
-    /** The call is over; the papers may still be open. */
-    private const array OVER = ['ended', 'closed'];
 
     public function __construct(
         private readonly ServesConsult $serves,
@@ -77,7 +75,7 @@ final class ProposeReferral
             if ($doctorId === null || $consult === null || ! $this->bookable->is($personId)) {
                 throw new NotFoundHttpException;
             }
-            if (! in_array($consult['status'], self::OVER, true)) {
+            if (! in_array($consult['status'], ReferralOffer::OVER, true)) {
                 throw new BookingProblem('referral_too_early');
             }
             if ($this->ownSide->is($doctorId, $personId)) {
