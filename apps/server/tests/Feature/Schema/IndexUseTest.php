@@ -280,7 +280,7 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         "SELECT * FROM settlement_rows WHERE match_status <> 'matched'", [], 'settlement_rows_queue_index',
     ],
     'settlement row by tran_id' => [
-        "SELECT * FROM settlement_rows WHERE tran_id = 'BH-0001'", [], 'settlement_rows_tran_id_index',
+        "SELECT * FROM settlement_rows WHERE tran_id = 'BH-0001'", [], ['settlement_rows_tran_id_index', 'settlement_rows_once_unique'],
     ],
 
     // Section 10 (M09 Notifications, trust and support).
