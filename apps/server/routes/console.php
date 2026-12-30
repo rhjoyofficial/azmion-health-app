@@ -163,6 +163,10 @@ Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
+// The critical value alerts no doctor has answered (plan-WP-18 decision 35). In the scheduler itself, so no queue stands between an alert and
+// its escalation; the lock ends after two minutes, because a run that crashed must not silence the next ones for a day.
+Schedule::command('vault:escalate-alerts')->everyMinute()->withoutOverlapping(2);
+
 // The vault (plan-WP-18 decisions 9 and 19): uploads whose day is over, the files of deleted papers, and files no row names. The
 // sweep looks at the files of the last week; at night after Friday it looks at all of them.
 Schedule::job(new ExpireUploadSessionsJob)->hourlyAt(10)->withoutOverlapping();

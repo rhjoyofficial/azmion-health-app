@@ -44,6 +44,8 @@ final class NoticeAddresses
             'app' => '/app/people/{id}/vault/shares',
             'console' => '/console/shared-records/{id}',
         ],
+        // A dangerous value: what no doctor has answered yet, and to the doctors on duty the alert itself.
+        'critical_alert' => ['app' => '/app/people/{person}/vault/alerts/{id}', 'console' => '/console/critical-alerts/{id}'],
         'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
         'doctor_document_type' => ['console' => '/console/credentials'],
         'doctor_fee_offer' => [

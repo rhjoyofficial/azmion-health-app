@@ -14,6 +14,7 @@ use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
 use App\Modules\Payments\Support\NightCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
+use App\Modules\Vault\Support\OverdueAlertsCheck;
 
 return [
 
@@ -28,6 +29,7 @@ return [
         RealtimeCheck::class,
         CallServerCheck::class,
         FileReferencesCheck::class,
+        OverdueAlertsCheck::class,
         StorageRoomCheck::class,
         FilmCutterCheck::class,
         NightCheck::class,

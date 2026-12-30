@@ -10,6 +10,7 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\VaultItem;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -83,6 +84,32 @@ final class VaultAccess
         }
 
         return $items->withoutHiddenFor($viewer, $personId);
+    }
+
+    /**
+     * The values of this person the viewer may read (decision 20): whoever is not the own side does not see the value of a paper they may
+     * not see, and none of a paper that is gone. Add conditions with where(), as with items().
+     *
+     * @return Builder<Observation>
+     */
+    public function values(User $viewer, string $personId): Builder
+    {
+        $values = Observation::query()->whereNull('observations.deleted_at');
+        $basis = $this->basis($viewer, $personId, VaultRight::Read);
+        if ($basis === null) {
+            return $values->whereRaw('false');
+        }
+        if (! VaultRight::isOwnSide($basis)) {
+            $values->where(fn (Builder $seen) => $seen->whereNull('observations.vault_item_id')
+                ->orWhereIn('observations.vault_item_id', $this->items($viewer, $personId)->select('vault_items.id')));
+        }
+
+        return $values->withoutHiddenFor($viewer, $personId);
+    }
+
+    public function seesValue(User $viewer, Observation $value): bool
+    {
+        return $this->values($viewer, $value->person_id)->whereKey($value->id)->exists();
     }
 
     private static function showsSource(PersonBasis $basis, VaultItem $item): bool

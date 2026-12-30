@@ -16,4 +16,11 @@ final class VaultPermissions
     public const string SHARE = 'vault.shares.create';
 
     public const string STOP_SHARE = 'vault.shares.revoke';
+
+    public const string LOG_VALUE = 'vault.wellness.log';
+
+    public const string CONFIRM_VALUE = 'vault.report_values.confirm';
+
+    /** Of the doctors on duty and the supervisors. */
+    public const string ANSWER_ALERT = 'vault.critical_alerts.acknowledge';
 }
