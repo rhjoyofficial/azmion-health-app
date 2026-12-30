@@ -248,6 +248,7 @@ export default function BookingEmergency({
     areasUrl,
     leftUrl,
     homeUrl,
+    doctorNowUrl,
 }: BookingEmergencyPage) {
     const { t, locale } = useI18n();
 
@@ -278,6 +279,24 @@ export default function BookingEmergency({
                 <AccountCard>
                     <PlacePicker areasUrl={areasUrl} />
                 </AccountCard>
+                {doctorNowUrl === null ? null : (
+                    <AccountCard
+                        title={t('booking_find.emergency.doctor_now_title')}
+                    >
+                        <p className="text-body text-text-primary">
+                            {t('booking_find.emergency.doctor_now_body')}
+                        </p>
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={cn(wrapButton, 'self-start')}
+                        >
+                            <Link href={doctorNowUrl}>
+                                {t('booking_find.emergency.doctor_now')}
+                            </Link>
+                        </Button>
+                    </AccountCard>
+                )}
                 <GoHome leftUrl={leftUrl} homeUrl={homeUrl} />
             </div>
         </AuthWorkArea>

@@ -52,6 +52,11 @@ function lineBreaks() {
 
 afterEach(() => on.mockClear());
 
+const twoFrames = () =>
+    new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+
 const asking = (
     <AdminPage title="Doctors">
         <ConfirmDialog
@@ -108,6 +113,9 @@ describe.each([360, 1440])('%i px wide', (width) => {
         const { top, bottom } = alert.getBoundingClientRect();
         expect(bottom).toBeGreaterThan(0);
         expect(top).toBeLessThan(800);
+        // The words push the text of a full window together. It measures itself one frame later and can then be reached by the keyboard.
+        await document.fonts.ready;
+        await twoFrames();
         expectFits(width);
         await expectNoAxeViolationsAll();
         await shoot(`failed-${name}-${width}-${locale}.png`, width, 'wp-18');

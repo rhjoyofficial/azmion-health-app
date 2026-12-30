@@ -17,6 +17,7 @@ use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\DueLine;
 use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\PriceLines;
 use App\Modules\Payments\Support\Purposes;
@@ -35,6 +36,7 @@ final class QuoteCheckout
         private readonly Purposes $purposes,
         private readonly PriceLines $prices,
         private readonly WalletBalance $wallet,
+        private readonly MoneyBeingChecked $checked,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -73,6 +75,9 @@ final class QuoteCheckout
             running: $running,
             runs: $runs,
             attemptId: $running === CheckoutOffer::THIS ? $attempt->id : null,
+            usesWallet: $running === CheckoutOffer::THIS && $own->wallet_used_taka > 0,
+            checkedUntil: $this->checked->untilOf($purposeType, [$purposeId])[$purposeId] ?? null,
+            firstGoesBack: $this->checked->firstGoesBack($purposeType, $purposeId),
         );
     }
 

@@ -24,5 +24,16 @@ final class BookingPermissions
 
     public const string CONSENT = 'calls.consult_consent.give';
 
+    /** "A doctor now": join the line, see the place in it, leave it. */
+    public const string QUEUE_JOIN = 'booking.queue.join';
+
+    /** The duty doctor: the own offer and the own patient. */
+    public const string QUEUE_READ_OWN = 'doctor_portal.queue.read_own';
+
+    public const string OFFER_ANSWER = 'doctor_portal.offers.respond';
+
+    /** The supervisor of the shift: the whole line and its three buttons, each with a reason. */
+    public const string QUEUE_ASSIGN = 'doctor_portal.queue.assign';
+
     public const string NO_SHOW_OVERRIDE = 'booking.no_shows.override';
 }

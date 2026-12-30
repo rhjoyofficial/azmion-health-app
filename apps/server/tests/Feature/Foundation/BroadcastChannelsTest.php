@@ -17,10 +17,12 @@ const BROADCAST_EVENTS = [
     // plan-WP-16: in a call, "ask again": a state, a bell, a word. No name, no text.
     'app/Modules/Calls/Events/ConsultMoved.php', 'app/Modules/Calls/Events/ConsultRing.php', 'app/Modules/Calls/Events/ConsultRingDeclined.php',
     'app/Modules/Calls/Events/ConsultMessageCreated.php', 'app/Modules/Calls/Events/ConsultFileShared.php',
+    // plan-WP-12b: the line of "a doctor now": something moved, an offer came or went.
+    'app/Modules/Booking/Events/QueueMoved.php', 'app/Modules/Booking/Events/OfferChanged.php',
 ];
 
-it('registers the channel of the notice centre, the one of a call and no other', function (): void {
-    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}']);
+it('registers the channel of the notice centre, the two of "a doctor now", the one of a call and no other', function (): void {
+    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}', 'bookings.{id}', 'doctors.{id}']);
 });
 
 it('has one route for the live line, and none that names a login to the live server (user-auth)', function (): void {
@@ -50,25 +52,35 @@ it('nothing else on the server broadcasts: no event or notice implements a broad
     expect($hits)->toBe([]);
 });
 
-// lib/echo.ts configures the Echo client for the modules that will need live updates and hands useEcho on. It is the one file that
-// may name it, and it subscribes to nothing itself; whoever takes useEcho from it is found here.
-it('only the notice centre and the page of a call listen, each on its own line, and nothing else names a channel in resources/js', function (): void {
-    $hits = [];
+// lib/echo.ts configures the Echo client for the modules that need live updates and hands useEcho on. It is the one file that may name
+// it, and it subscribes to nothing itself; whoever takes useEcho from it stands in this list with the one line it listens on.
+const BROADCAST_LISTENERS = [
+    // WP-15a: loaded by the notice centre when it stands (plan-WP-15 decision 16).
+    'js/kit/notices/live.tsx' => ['useEcho(`users.${userId}`, \'.notification.created\''],
+    // WP-12b: the waiting page of the patient and the page of the duty doctor (plan-WP-12 decision 44).
+    'js/kit/queue/live.tsx' => ['useEcho(`bookings.${bookingId}`, \'.queue.moved\'', 'useEcho(`doctors.${doctorId}`, \'.offer.changed\''],
+    // WP-16a: the page of a call on the channel the server names to those who may enter (plan-WP-16, step 1); three kinds of news, no content.
+    'js/kit/call/live.tsx' => ['useEcho(channel, EVENTS.state, ', 'useEcho(channel, EVENTS.messages, ', 'useEcho(channel, EVENTS.papers, '],
+];
+
+it('only the files of this list listen, each on its own line, and nothing else names a channel in resources/js', function (): void {
     $client = resource_path('js/lib/echo.ts');
     expect((string) file_get_contents($client))->toContain('export { useEcho };')->not->toMatch('/useEcho\s*\(|\becho\(\)|\.private\(|\.listen\(/');
-    // WP-15a: this file alone, loaded by the notice centre when it stands (plan-WP-15 decision 16).
-    $centre = resource_path('js/kit/notices/live.tsx');
-    expect((string) file_get_contents($centre))->toContain('useEcho(`users.${userId}`, \'.notification.created\'')
-        ->and(substr_count((string) file_get_contents($centre), 'useEcho('))->toBe(1);
-    // WP-16a: the page of a call on the channel the server names to those who may enter (plan-WP-16, step 1); three kinds of news, no content.
-    $call = resource_path('js/kit/call/live.tsx');
-    expect(preg_match_all('/useEcho\(channel, EVENTS\.(state|messages|papers), /', (string) file_get_contents($call)))->toBe(3)
-        ->and(substr_count((string) file_get_contents($call), 'useEcho('))->toBe(3);
+    $known = [str_replace('\\', '/', $client)];
+    foreach (BROADCAST_LISTENERS as $file => $lines) {
+        $code = (string) file_get_contents(resource_path($file));
+        $known[] = str_replace('\\', '/', resource_path($file));
+        foreach ($lines as $line) {
+            expect($code)->toContain($line);
+        }
+        expect(substr_count($code, 'useEcho('))->toBe(count($lines));
+    }
+    $hits = [];
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('js'), FilesystemIterator::SKIP_DOTS));
     /** @var SplFileInfo $file */
     foreach ($iterator as $file) {
         // A test stands in for the line; it opens none.
-        if (! in_array(str_replace('\\', '/', $file->getPathname()), array_map(static fn (string $one): string => str_replace('\\', '/', $one), [$client, $centre, $call]), true)
+        if (! in_array(str_replace('\\', '/', $file->getPathname()), $known, true)
             && in_array($file->getExtension(), ['ts', 'tsx', 'js', 'jsx'], true) && ! str_contains($file->getFilename(), '.test.')
             && preg_match('/useEcho|\becho\(\)|new Echo\b|window\.Echo|App\.Models\.User|\.private\(|\.listen\(/', (string) file_get_contents($file->getPathname())) === 1) {
             $hits[] = $file->getPathname();

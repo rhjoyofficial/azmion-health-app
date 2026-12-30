@@ -706,5 +706,11 @@
     "settings_catalogue.rate_limits.call_code.label": "কলের কোড লেখার চেষ্টা",
     "settings_catalogue.rate_limits.call_code.description": "কলের আমন্ত্রণের কোড লেখার সীমা, প্রতি ব্যবহারকারী ও প্রতি আইপি: [সংখ্যা, মিনিট]।",
     "settings_catalogue.rate_limits.webhook_calls.label": "কল সার্ভারের বার্তা",
-    "settings_catalogue.rate_limits.webhook_calls.description": "কল সার্ভারের বার্তার সীমা, প্রতি আইপি: [সংখ্যা, মিনিট]।"
+    "settings_catalogue.rate_limits.webhook_calls.description": "কল সার্ভারের বার্তার সীমা, প্রতি আইপি: [সংখ্যা, মিনিট]।",
+    "settings_catalogue.queue.instant.typical_minutes.label": "একটি তাৎক্ষণিক পরামর্শের সময়",
+    "settings_catalogue.queue.instant.typical_minutes.description": "একটি তাৎক্ষণিক পরামর্শে কত মিনিট লাগে বলে ধরা হয়, ৫০টি শেষ না হওয়া পর্যন্ত। এ দিয়ে অপেক্ষার সময় হিসাব হয়।",
+    "settings_catalogue.refunds.queue_leave_bp.label": "ডাক্তার পাওয়ার আগে সারি ছাড়লে ফেরত",
+    "settings_catalogue.refunds.queue_leave_bp.description": "কোনো ডাক্তার হ্যাঁ বলার আগে রোগী সারি ছাড়লে ফেরতের অংশ, বেসিস পয়েন্টে।",
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.label": "ডাক্তার পাওয়ার পরে ছাড়লে ফেরত",
+    "settings_catalogue.refunds.queue_leave_after_doctor_bp.description": "ডাক্তার হ্যাঁ বলার পরে রোগী চলে গেলে ফেরতের অংশ, বেসিস পয়েন্টে।"
 }

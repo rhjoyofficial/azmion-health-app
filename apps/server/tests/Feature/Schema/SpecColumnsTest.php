@@ -102,6 +102,10 @@ const SPEC_COLUMN_DEPARTURES = [
         'refund_bp' => 'WP-12 29', 'refund_reason' => 'WP-12 29', 'refund_decided_at' => 'WP-12 29', 'refund_settled_at' => 'WP-12 29',
         'refund_to' => 'WP-12 29',
     ],
+    // plan-WP-12, 012030 and 012040: the end of a consult, the supervisor behind an offer, when somebody was told about a patient; and
+    // who overruled a no-show, when and why.
+    'queue_entries' => ['ended_at' => 'WP-12 38', 'offered_by' => 'WP-12 40', 'attention_at' => 'WP-12 38'],
+    'no_show_records' => ['overridden_at' => 'WP-12 42', 'overridden_by' => 'WP-12 42', 'override_reason' => 'WP-12 42'],
     'schedule_exceptions' => ['created_by' => 'WP-11 32', 'slot_minutes' => 'WP-11 32', 'modes' => 'WP-11 32', 'speciality_id' => 'WP-11 32'],
     'slots' => ['release_to' => 'WP-11 34', 'speciality_id' => 'WP-11 34'],
     'duty_shifts' => [

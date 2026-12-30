@@ -113,12 +113,17 @@ function xfiEntries(ExportJob $job): array
     return $entries;
 }
 
-/** The temp files this process holds open. The folder itself is no measure: the tests of other processes write there too. @return list<string> */
+/**
+ * The temp files this process holds open. The folder itself is no measure: the tests of other processes write there too. In a parallel run
+ * the runner (ParaTest) keeps three files of its own open in the folder paratest_*: they are not ours.
+ *
+ * @return list<string>
+ */
 function xfiTempFiles(): array
 {
     $open = array_map(fn (string $link): string => (string) @readlink($link), glob('/proc/self/fd/*') ?: []);
 
-    return array_values(array_filter($open, fn (string $path): bool => str_starts_with($path, sys_get_temp_dir())));
+    return array_values(array_filter($open, fn (string $path): bool => str_starts_with($path, sys_get_temp_dir()) && ! str_starts_with($path, sys_get_temp_dir().'/paratest_')));
 }
 
 function xfiExportFiles(): int

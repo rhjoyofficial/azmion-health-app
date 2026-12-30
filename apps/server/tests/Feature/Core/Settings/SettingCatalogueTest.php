@@ -100,6 +100,9 @@ const CATALOGUE_DEPARTURES = [
     'booking.max_lapsed_per_day' => 'plan-WP-12 decisions 17 and 47: bookings one login may let run out in 24 hours',
     'booking.danger_check_minutes' => 'plan-WP-12 decisions 8 and 47: how long a clear danger check counts',
     'intake.voice_note.max_mb' => 'plan-WP-12 decisions 24 and 47: the size cap of a voice note',
+    'queue.instant.typical_minutes' => 'plan-WP-12 decisions 35 and 47: minutes of one instant consult until 50 have ended',
+    'refunds.queue_leave_bp' => 'plan-WP-12 decisions 29 and 47: the share of whoever leaves the instant line before a yes, class money',
+    'refunds.queue_leave_after_doctor_bp' => 'plan-WP-12 decisions 29 and 47: the share after the yes of a doctor, class money',
     'videos.upload_hours' => 'plan-WP-23 decision 25: how long an upload may go on after a break (decision 1)',
     'videos.unfinished_per_person' => 'plan-WP-23 decision 25: videos of one person that are not sent yet (decision 4)',
     'videos.uploads_per_month' => 'plan-WP-23 decision 25: uploads of one doctor in a month (decision 4)',
@@ -260,6 +263,8 @@ const CATALOGUE_ALLOWED_LISTS = [
  * unless it is named in CATALOGUE_NOT_MONEY_OR_ROLE with its reason.
  */
 const CATALOGUE_STEP_UP_MONEY = [
+    // plan-WP-12 decision 47: what somebody who leaves the instant line gets back.
+    'refunds.queue_leave_bp', 'refunds.queue_leave_after_doctor_bp',
     'payments.money_model', 'payments.platform_fee_bp', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
     'payments.sslcommerz_ipn_ips', // which senders may tell us a payment is paid
     'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
@@ -449,7 +454,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 320 definitions with unique keys and every field', function (): void {
+it('holds 323 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -468,8 +473,8 @@ it('holds 320 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(320)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(320)
+    expect($rows)->toHaveCount(323)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(323)
         ->and($problems)->toBe([]);
 });
 
@@ -596,7 +601,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(320)
+        ->and(count(catalogueRows()))->toBe(323)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -611,7 +616,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-13 decision 47: eleven, all of class money (44 to 55), and the days a refund may be on its way (56).
         // plan-WP-16 decisions 11 and 42: seventeen new rows, calls.enough_minutes and noshow.doctor_busy_extra_minutes of class money, the others none.
         // All joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 60, 'none' => 212, 'role' => 42, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 62, 'none' => 213, 'role' => 42, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -643,7 +648,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(108); // plan-WP-16 decision 11: noshow.doctor_busy_extra_minutes; plan-WP-15 decision 41: SMS for each notice, SMS parts per day, codes to one number a day; plan-WP-13 decision 24: refunds.on_its_way_days, decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(110); // plan-WP-12 decision 47: two shares of the instant line; plan-WP-16 decision 11: noshow.doctor_busy_extra_minutes; plan-WP-15 decision 41: SMS for each notice, SMS parts per day, codes to one number a day; plan-WP-13 decision 24: refunds.on_its_way_days, decision 47: eleven; plan-WP-11 decision 53: four; plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -793,7 +798,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 320 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 323 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -842,7 +847,7 @@ it('seeds exactly the 320 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(320)
+    expect($stored)->toHaveCount(323)
         ->and($problems)->toBe([]);
 });
 

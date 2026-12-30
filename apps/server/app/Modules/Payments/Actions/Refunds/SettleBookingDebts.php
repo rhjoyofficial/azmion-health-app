@@ -29,7 +29,7 @@ use LogicException;
  * share read under that lock, then the money rows, the entry, and the stamp `refund_settled_at`. Called again it finds the stamp.
  *
  * It waits, and says so with false, while a due of the booking lies in a basket at the bank, and while a second person has to agree
- * (the office gave back more than the rule, and with what people of ours gave to the same payer in 24 hours that is above the threshold).
+ * (the office gave back more than the rule, by a cancel or by overruling a no-show, and with what people of ours gave to the same payer in 24 hours that is above the threshold).
  * That person says yes or no with decide(); a no gives the share of the rule, never less. Whoever cancelled for the own side gives the
  * share of the rule too, whatever the sum: CancelBooking refuses it, and here it is asked again, because a family can begin in between.
  *
@@ -119,7 +119,7 @@ final class SettleBookingDebts
                 }
             }
             if ($agrees) {
-                $this->people->assertAskerMayStill((string) $debt->decidedBy, ...MoneyRights::OFFICE_CANCEL);
+                $this->people->assertAskerMayStill((string) $debt->decidedBy, ...(MoneyRights::OF_GIFT[$debt->reason] ?? throw new LogicException("nobody gives more than the rule for {$debt->reason}")));
                 $order = $this->order($debt, $money, $debt->refundBp, $by->id, needsSecond: true);
                 $leaving = $money->leavingTaka($order->backTaka);
                 if ($leaving > $askedTaka) {

@@ -32,6 +32,7 @@ function menu(
 }
 
 const shifts = w('en', 'roster.my.title');
+const duty = w('en', 'duty_desk.menu');
 const security = w('en', 'auth.security.title');
 const consults = w('en', 'nav.console.consults');
 const videos = w('en', 'nav.console.videos');
@@ -41,10 +42,14 @@ it('shows an applicant the security page, and no duty shifts', () => {
 
     expect(entries).toContain(security);
     expect(entries).not.toContain(shifts);
+    expect(entries).not.toContain(duty);
 });
 
-it('shows the shifts to a doctor with a duty role', () => {
-    expect(menu(['doctors.duty_status.set_own'])).toContain(shifts);
+it('shows the shifts and the duty desk to a doctor with a duty role', () => {
+    const entries = menu(['doctors.duty_status.set_own']);
+
+    expect(entries).toContain(shifts);
+    expect(entries).toContain(duty);
 });
 
 it('shows the booked consults to a doctor who may read them, and to nobody else', () => {
