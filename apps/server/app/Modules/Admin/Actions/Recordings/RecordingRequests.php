@@ -10,6 +10,7 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\SensitiveAction;
 use App\Modules\Admin\Models\RecordingRequest;
+use App\Modules\Admin\Support\PatientOfConsult;
 use App\Modules\Admin\Support\RequestNotices;
 use App\Modules\Admin\Support\ReviewRefused;
 use App\Modules\Calls\Contracts\OwnConsults;
@@ -38,6 +39,9 @@ final class RecordingRequests
     {
         try {
             return DB::transaction(function () use ($user, $recordingId, $why): RecordingRequest {
+                if (PatientOfConsult::isErased((string) DB::table('recordings')->where('id', $recordingId)->value('consult_id'))) {
+                    throw new ReviewRefused('already_decided');
+                }
                 $request = RecordingRequest::query()->create(['recording_id' => $recordingId, 'requested_by' => $user->id, 'requester_kind' => 'patient', 'reason_enc' => $why, 'status' => 'requested']);
                 $this->audit->audit('recording_request.made', $request, after: ['status' => 'requested']);
 
@@ -89,15 +93,37 @@ final class RecordingRequests
     {
         $this->sensitive->check($staff);
 
-        return DB::transaction(function () use ($staff, $requestId, $change): RecordingRequest {
+        $changed = DB::transaction(function () use ($staff, $requestId, $change): ?RecordingRequest {
+            $consultId = (string) DB::table('recordings')->where('id', RecordingRequest::query()->whereKey($requestId)->valueOrFail('recording_id'))->value('consult_id');
+            $isErased = PatientOfConsult::isErased($consultId);
             $request = RecordingRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
-            if ($request->requested_by === $staff->id || $this->own->isOwn($staff, (string) DB::table('recordings')->where('id', $request->recording_id)->value('consult_id'))) {
+            if ($request->requested_by === $staff->id || $this->own->isOwn($staff, $consultId)) {
                 throw new ReviewRefused('own_request', 403);
+            }
+            if ($isErased) {
+                $this->closeForErased($request);
+
+                return null;
             }
             $change($request);
 
             return $request;
         }, 3);
+
+        // It is closed by now, and that stays.
+        return $changed ?? throw new ReviewRefused('already_decided');
+    }
+
+    /** The patient's data is deleted: no word is written, and the recording is not kept for a request that nobody can use. */
+    private function closeForErased(RecordingRequest $request): void
+    {
+        $before = $request->status;
+        $isAsked = $before === 'requested';
+        if (! $isAsked && ! in_array($before, ['approved', 'delivered'], true)) {
+            return;
+        }
+        $request->forceFill(['reason_enc' => null, 'decision_reason' => null, 'status' => $isAsked ? 'rejected' : 'closed', 'closed_at' => $isAsked ? null : $this->clock->now()])->save();
+        $this->audit->audit('recording_request.closed', $request, ['status' => $before], ['status' => $request->status]);
     }
 
     /** @param  'requested'|'approved'  $status */

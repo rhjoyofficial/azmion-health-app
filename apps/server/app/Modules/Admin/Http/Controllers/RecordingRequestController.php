@@ -60,7 +60,7 @@ final class RecordingRequestController
                 'isOwn' => $isOwn($one),
                 'patient' => $isOwn($one) ? '' : (string) ($consults->get($one->recording_id)->display_name ?? ''),
                 'consultAt' => $isOwn($one) || ($at = $consults->get($one->recording_id)?->started_at) === null ? null : CarbonImmutable::parse($at)->toIso8601String(),
-                'reason' => $isOwn($one) ? '' : $one->reason_enc,
+                'reason' => $isOwn($one) ? '' : (string) $one->reason_enc,
                 'status' => $one->status,
                 'askedAt' => $one->created_at->toIso8601String(),
                 'answer' => $isOwn($one) ? null : $one->decision_reason,

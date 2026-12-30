@@ -170,9 +170,7 @@ final class CallCopy
     /** Null when a deletion has taken the words (CallSection). */
     private static function words(stdClass $request): ?string
     {
-        $words = Crypt::decryptString((string) $request->reason_enc);
-
-        return $words === CallSection::ERASED ? null : $words;
+        return is_string($request->reason_enc) ? Crypt::decryptString($request->reason_enc) : null;
     }
 
     /** @return list<array{word: string}|string|null> what there is, and until when we keep it; the film itself is never in the copy (decision 36) */

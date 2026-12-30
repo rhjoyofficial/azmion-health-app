@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Models\QualityReview;
+use App\Modules\Admin\Support\PatientOfConsult;
 use App\Modules\Admin\Support\ReviewRefused;
 use App\Modules\Calls\Contracts\OwnConsults;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -34,6 +35,7 @@ final class FinishReview
     public function handle(User $reviewer, string $reviewId, array $scores, ?string $remark): QualityReview
     {
         $done = DB::transaction(function () use ($reviewer, $reviewId, $scores, $remark): ?QualityReview {
+            $isErased = PatientOfConsult::isErased((string) QualityReview::query()->whereKey($reviewId)->where('reviewer_id', $reviewer->id)->valueOrFail('consult_id'));
             $review = QualityReview::query()->whereKey($reviewId)->where('reviewer_id', $reviewer->id)->lockForUpdate()->firstOrFail();
             if ($review->status === 'done') {
                 throw new ReviewRefused('already_done', 409);
@@ -50,7 +52,7 @@ final class FinishReview
             }
             $reached = array_sum(array_map(static fn (string $answer): int => self::ANSWERS[$answer], $answers));
             $review->forceFill([
-                'scores' => $answers, 'total_score' => intdiv(200 * $reached + 2 * count($answers), 4 * count($answers)), 'comments_enc' => $remark, 'status' => 'done', 'done_at' => $this->clock->now(),
+                'scores' => $answers, 'total_score' => intdiv(200 * $reached + 2 * count($answers), 4 * count($answers)), 'comments_enc' => $isErased ? null : $remark, 'status' => 'done', 'done_at' => $this->clock->now(),
             ])->save();
             $this->audit->audit('quality_review.done', $review, [], ['total_score' => $review->total_score]);
 

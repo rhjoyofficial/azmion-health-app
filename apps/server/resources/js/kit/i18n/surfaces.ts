@@ -40,6 +40,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'referrals',
+        // WP-16b.
+        'recording',
         // WP-17: the prescriptions of a person.
         'rx_my',
         'rx_report',
@@ -138,6 +140,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'questions',
+        // WP-16b.
+        'recording',
         'roster',
         'roster_swaps',
         // WP-17: the prescription of a consult, and one that a supervisor reads for the office.
@@ -188,6 +192,9 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'papers',
+        // WP-16b.
+        'recording',
+        'recording_office',
         'roster',
         'roster_swaps',
         // WP-17: the contents of medicines, and a prescription read by the office.

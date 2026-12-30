@@ -160,6 +160,8 @@ return new class extends Migration
             CREATE INDEX recording_access_logs_open_index ON recording_access_logs (started_at) WHERE ended_at IS NULL;
 
             ALTER TABLE recording_requests RENAME COLUMN reason TO reason_enc;
+            -- Empty when a deletion has taken the words (ForgetWishes).
+            ALTER TABLE recording_requests ALTER COLUMN reason_enc DROP NOT NULL;
             -- Three people: who asks, who approves, who delivers.
             ALTER TABLE recording_requests
                 ADD COLUMN delivered_by uuid NULL,
@@ -242,6 +244,8 @@ return new class extends Migration
 
             DROP INDEX recording_requests_one_open_unique;
             ALTER TABLE recording_requests DROP COLUMN delivered_by;
+            UPDATE recording_requests SET reason_enc = '' WHERE reason_enc IS NULL;
+            ALTER TABLE recording_requests ALTER COLUMN reason_enc SET NOT NULL;
             ALTER TABLE recording_requests RENAME COLUMN reason_enc TO reason;
 
             DROP TABLE recording_replay_files;

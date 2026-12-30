@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $recording_id
  * @property string $requested_by
  * @property string $requester_kind
- * @property string $reason_enc what the patient wrote
+ * @property string|null $reason_enc what the patient wrote; null after a deletion (ForgetWishes)
  * @property string $status
  * @property string|null $approved_by
  * @property string|null $delivered_by never the one who approved
