@@ -56,6 +56,20 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'WP-16: invitations that wait for a number' => [
         "SELECT id FROM call_invites WHERE phone_hash = '\\x00'::bytea AND accepted_at IS NULL AND revoked_at IS NULL", [], 'call_invites_phone_open_index',
     ],
+    'WP-16: the numbers of the line of a consult' => [
+        'SELECT * FROM call_quality_stats WHERE consult_id = ? ORDER BY minute, id', [INDEX_USE_ID], 'consult_id_minute_idx',
+    ],
+    'WP-16: the calls of a day, for the office' => [
+        "SELECT * FROM bookings WHERE scheduled_start IS NOT NULL AND status NOT IN ('pending_payment', 'expired') AND scheduled_start >= '2027-01-14 18:00+00' AND scheduled_start < '2027-01-15 18:00+00' ORDER BY scheduled_start, id LIMIT 21",
+        [], ['bookings_office_index', 'bookings_doctor_queue_index'],
+    ],
+    'WP-16: has this doctor been written down as a reader in this quarter of an hour' => [
+        "SELECT 1 FROM access_logs WHERE person_id = ? AND occurred_at > now() - interval '15 minutes' AND user_id = ? AND basis = 'consult' AND subject_type = 'consults' AND subject_id = ?",
+        [INDEX_USE_ID, INDEX_USE_ID, INDEX_USE_ID], 'person_id_occurred_at_idx',
+    ],
+    'WP-16: the papers of a consult in the record of its person' => [
+        'SELECT * FROM vault_items WHERE consult_id = ? AND person_id = ? AND file_id IN (?)', [INDEX_USE_ID, INDEX_USE_ID, INDEX_USE_ID], ['vault_items_person_index', 'vault_items_file_id'],
+    ],
     // plan-WP-12, "Every real query and its index".
     'WP-12 Q2: my consults, newest first' => [
         'SELECT * FROM bookings WHERE person_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'bookings_newest_index',
