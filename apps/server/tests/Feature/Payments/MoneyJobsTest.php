@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +22,7 @@ use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\MyBookingFixtures;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 
 uses(RefreshDatabase::class);
@@ -67,6 +71,30 @@ it('settles the debt of a cancelled booking right after it, and of all others ev
     expect(Pay::refunds())->toHaveCount(1);
     ($this->run)(new SettleBookingDebtsJob);
     expect(Pay::refunds())->toHaveCount(2)->and(Booking::query()->whereNull('refund_settled_at')->count())->toBe(0);
+});
+
+it('makes the refund of a held payment that was let go too late with the next run, five minutes later at most', function (): void {
+    $id = (string) Pay::start($this->user, ($this->book)('2027-01-17 09:00')->id)->paymentId;
+    Pay::press($id, PracticeButton::Risky);
+    Pay::check($id);
+    $this->clock->advance('3 days');
+    app()->forgetScopedInstances();
+    app(DecideHeldPayment::class)->release(OfficeFixtures::office(['FIN'], 'Ann Office'), $id, 'The bank said it is fine.');
+
+    // The consult is over: the money is owed in the books and on the booking, and nobody has pressed anything for a refund.
+    expect(Payment::query()->sole())->status->toBe('paid')->unused_reason->toBe('too_late')
+        ->and(Booking::query()->sole())->refund_decided_at->not->toBeNull()->refund_settled_at->toBeNull()
+        ->and([Pay::balances()[2210], Pay::refunds()])->toBe([500, []]);
+
+    ($this->run)(new SettleBookingDebtsJob);
+    Pay::commitChecks();
+    expect(Pay::refunds())->toBe([['hold_expired_paid', 'approved', 500, 0, 500]])->and(Pay::balances()[2210])->toBe(500)
+        ->and(Booking::query()->sole()->refund_settled_at)->not->toBeNull();
+    ($this->run)(new SettleBookingDebtsJob);
+    expect(Pay::refunds())->toHaveCount(1);
+
+    $runs = collect(app(Schedule::class)->events())->filter(fn ($event): bool => $event->description === SettleBookingDebtsJob::class);
+    expect($runs)->toHaveCount(1)->and($runs->first()->expression)->toBe('*/5 * * * *');
 });
 
 it('goes on with the next debt when one cannot be settled', function (): void {

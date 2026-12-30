@@ -44,6 +44,14 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 - `Support/PaperPage`: what stands on a paper. No patient, no doctor, no speciality and no reason. A new purpose needs its word `papers.purpose.*`, a new kind of basket line its word in `IssuePaper::WORDS`; without it no paper is made and the job says so.
 - `Support/PaperLinks`: the addresses of papers for a page that has asked the right already. The door behind them (`Http/Support/PaperFile`) asks it again.
 
+## The wallet, dues and a pass (WP-13b)
+
+- `Contracts/PassMoney`: the money of a consult that goes to another doctor. WP-19 calls it and binds `Contracts/PassDeals`; which call belongs in which transaction stands in the table of the contract. `Support/PassBooks` moves the share. A consult that cost nothing has no share and can be passed on; a consult with a price and no share (a doctor paid by the hour) cannot.
+- `Support/FeeDifferencePurpose`: one purpose for two things. The id of a basket names either an open due that is paid alone, or a pass whose difference is paid now.
+- `Actions/Wallet/AskWalletPayout`: the only way money leaves a wallet for the outside. First the open dues, then back to the cards and bKash numbers the money came from (`Support/WalletOut`), and only the rest to an account. What goes to an account stays in the wallet until two people have agreed, and is paid by hand after `payouts.bank_change_cooloff_hours`. The owner can stop it without the PIN.
+- `Actions/Wallet/AdjustWallet` and `Actions/Dues/WaiveDue`: goodwill, a mistake taken out again, a due that is let go. They count in one sum of 24 hours with the refunds by hand (`TwoPeople::needsSecond`). The reason stands in the row, never in the audit log.
+- `Jobs/WipePayoutAccountsJob`: the account of a payout goes `retention.payout_accounts.days` after its end; the last four digits stay.
+
 ## The money of a doctor and the files of the bank (WP-13c)
 
 - `Actions/Earnings/PlanReleases`: writes when a share becomes ready, or that it needs a decision. `ReleaseEarning`: the only way from "waiting" to "ready", once a night by `Jobs/ReleaseEarningsJob`. `LeftShare`: the doctor did not come and the rule left something; two people say who gets it (`Support/LeftShares` is the list).

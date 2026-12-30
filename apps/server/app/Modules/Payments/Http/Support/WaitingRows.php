@@ -8,16 +8,20 @@ use App\Core\Time\Clock;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
+use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\Refund;
@@ -41,7 +45,7 @@ final class WaitingRows
     public const int AT_ONCE = 50;
 
     /** Kinds about money that waits. A change of a setting is shown only to whoever may change settings. */
-    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND];
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND];
 
     public function __construct(private readonly OwnSide $ownSide, private readonly DoctorPayees $payees, private readonly Clock $clock) {}
 
@@ -105,11 +109,12 @@ final class WaitingRows
         $payments = Payment::query()->with('checkout')->whereKey($approvals->where('kind', DecideHeldPayment::KIND)->pluck('subject_id'))->get()->keyBy('id');
         $onTheirWay = Refund::query()->with('checkout')->whereKey($approvals->where('kind', TellPanel::KIND)->pluck('subject_id'))->get()->keyBy('id');
 
+        $persons = PatientDue::query()->whereKey($approvals->where('kind', WaiveDue::KIND)->pluck('subject_id'))->pluck('person_id', 'id');
         /** @var list<array<string, mixed>> $rows */
         $rows = [];
         foreach ($first as $refund) {
             $said = $refund->rule_snapshot;
-            $rows[] = ['id' => $refund->id, 'asks' => $refund->reason_code === 'office_cancel' ? 'office_cancel' : 'refund',
+            $rows[] = ['id' => $refund->id, 'asks' => self::asksRefund($refund->reason_code),
                 'amountTaka' => (int) ($sums->get("{$refund->booking_id}|{$refund->reason_code}|{$refund->cause_ref}") ?? throw new LogicException("refund {$refund->id} waits without a sum")), 'setting' => null, 'whose' => null,
                 'weAlone' => isset($said['we_alone']) ? (bool) $said['we_alone'] : null, 'by' => $refund->requested_by, 'note' => isset($said['note']) ? (string) $said['note'] : null,
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
@@ -120,10 +125,20 @@ final class WaitingRows
             $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND], true) ? null : $row->amount_taka, 'setting' => self::setting($row), 'whose' => $doctors[$row->id] ?? null,
                 'weAlone' => null, 'by' => $row->requested_by, 'note' => $row->reason, 'at' => $row->created_at, 'endsAt' => $row->expires_at,
                 'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id,
-                'side' => $about?->checkout === null ? ($row->beneficiary_user_id === null ? null : [$row->beneficiary_user_id, null]) : self::side($about->checkout), 'key' => MoneyRights::toAgree($row->kind), 'isRefund' => false];
+                // A wallet and a due have no basket of their own: the request names who gets the money.
+                'side' => self::side($about?->checkout) ?? ($row->beneficiary_user_id === null ? null : [$row->beneficiary_user_id, $persons->get($row->subject_id)]), 'key' => MoneyRights::toAgree($row->kind), 'isRefund' => false];
         }
 
         return $this->finish($viewer, self::oldestFirst($rows));
+    }
+
+    private static function asksRefund(string $reason): string
+    {
+        return match (true) {
+            ! isset(MoneyRights::OF_GIFT[$reason]) => 'refund',
+            $reason === 'office_cancel' => 'office_cancel',
+            default => 'no_show',
+        };
     }
 
     /**
@@ -179,10 +194,10 @@ final class WaitingRows
         return $row['isRefund'] ? MoneyAddress::refund($row['id'], $what) : MoneyAddress::approval($row['id'], $what);
     }
 
-    /** @return array{0: string, 1: string|null} who gets the money, and the patient it was for */
-    private static function side(Checkout $basket): array
+    /** @return array{0: string, 1: string}|null who gets the money, and the patient it was for */
+    private static function side(?Checkout $basket): ?array
     {
-        return [$basket->payer_user_id, $basket->person_id];
+        return $basket === null ? null : [$basket->payer_user_id, $basket->person_id];
     }
 
     private static function asks(MoneyApproval $row): string
@@ -194,6 +209,13 @@ final class WaitingRows
             LiftPayoutHold::KIND => 'payout_hold_lift',
             LeftShare::KIND => ($row->payload['to'] ?? null) === LeftShare::TO_DOCTOR ? 'share_to_doctor' : 'share_to_patient',
             LastPayout::KIND => 'last_payout',
+            DecideWalletPayout::KIND => match ($row->payload['what'] ?? null) {
+                'failed' => 'payout_failed',
+                'returned' => 'payout_returned',
+                default => 'payout',
+            },
+            AdjustWallet::KIND => ($row->payload['direction'] ?? null) === 'down' ? 'wallet_down' : 'wallet_up',
+            WaiveDue::KIND => 'waive',
             default => 'setting',
         };
     }

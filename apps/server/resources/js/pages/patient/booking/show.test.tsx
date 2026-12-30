@@ -81,6 +81,50 @@ describe('cancelling', () => {
         ]);
     });
 
+    // VERIFY-13a M3: a mother read "your wallet" about the wallet of her son.
+    it.each([
+        [
+            { who: 'helper', name: 'Karim Uddin' },
+            'If you cancel now, 600৳ of 1,200৳ goes back to Karim Uddin.',
+            [
+                'Back the way it was paid. It can take 5 to 7 working days.',
+                'Into the wallet of Karim Uddin, at once.',
+            ],
+        ],
+        [
+            { who: 'helper', name: null },
+            'If you cancel now, 600৳ of 1,200৳ goes back to whoever paid.',
+            [
+                'Back the way it was paid. It can take 5 to 7 working days.',
+                'Into the wallet of whoever paid, at once.',
+            ],
+        ],
+    ] as const)(
+        'says whose money it is when somebody else paid: %o',
+        async (paidBy, words, ways) => {
+            const user = userEvent.setup();
+            renderKit(
+                <BookingShow
+                    {...show}
+                    own={{ ...own, cancel: { ...own.cancel!, paidBy } }}
+                />,
+            );
+
+            expect(screen.getByText(words)).toBeInTheDocument();
+            await user.click(cancelButton());
+            const dialog = screen.getByRole('alertdialog');
+            expect(within(dialog).getAllByRole('radio')).toHaveLength(2);
+            for (const name of ways) {
+                expect(
+                    within(dialog).getByRole('radio', { name }),
+                ).toBeVisible();
+            }
+            expect(dialog).not.toHaveTextContent(
+                /your wallet|you paid|you get/,
+            );
+        },
+    );
+
     it('sends nothing twice while the first is on its way', async () => {
         const user = userEvent.setup();
         renderKit(<BookingShow {...show} />);
@@ -470,6 +514,33 @@ describe('a doctor who cannot come', () => {
         expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     });
 
+    it('promises the fee to the one who paid it, not to whoever reads', () => {
+        renderKit(
+            <BookingShow
+                {...doctorOut}
+                own={{
+                    ...doctorOut.own!,
+                    cancel: {
+                        ...doctorOut.own!.cancel!,
+                        paidBy: { who: 'helper', name: 'Karim Uddin' },
+                    },
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                /When it is cancelled, all of the fee goes back to whoever paid/,
+            ),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'If you cancel now, all of the fee goes back to Karim Uddin: 1,200৳.',
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/you get/)).not.toBeInTheDocument();
+    });
+
     it('tells a reader the plain fact, without money or a button', () => {
         renderKit(<BookingShow {...shared} doctorCannotCome />);
 
@@ -479,6 +550,25 @@ describe('a doctor who cannot come', () => {
         expect(screen.queryByText(/fee back/)).not.toBeInTheDocument();
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
+});
+
+it('goes on saying that money for it is looked at when the kept time is over', () => {
+    renderKit(
+        <BookingShow
+            {...show}
+            booking={{ ...show.booking, status: 'expired' }}
+            own={{
+                ...own,
+                cancel: null,
+                move: null,
+                checkedUntil: '2027-01-16T06:00:00Z',
+            }}
+        />,
+    );
+
+    expect(screen.getByText(/by 16\/01\/2027 12:00/)).toHaveTextContent(
+        /Do not pay again/,
+    );
 });
 
 it('a reader sees when and with whom, and nothing to change', () => {
@@ -549,4 +639,18 @@ it('shows the rules of this booking and who did what', () => {
     expect(screen.getByText('Karim booked it.')).toBeVisible();
     expect(screen.getByText('Our office changed the time.')).toBeVisible();
     expect(screen.getByText(/The doctor could not come/)).toBeVisible();
+});
+
+it('leads whoever stands in the line for a doctor to the waiting page', () => {
+    const queue = '/app/people/p1/bookings/b1/queue';
+    const open = () =>
+        screen.queryByRole('link', {
+            name: w('en', 'booking_mine.wait.open'),
+        });
+    const { unmount } = renderKit(<BookingShow {...show} />);
+
+    expect(open()).toBeNull();
+    unmount();
+    renderKit(<BookingShow {...show} own={{ ...own, waitUrl: queue }} />);
+    expect(open()).toHaveAttribute('href', queue);
 });

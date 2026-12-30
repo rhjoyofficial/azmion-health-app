@@ -238,6 +238,7 @@ it('knows the texts that may name no thing, one by one', function (): void {
         'accounts.removed_deletion_in_progress',
         'doctor.last_payout_agreed', 'doctor.last_payout_failed', 'doctor.last_payout_paid',
         'security.new_sign_in', 'security.own_second_step_reset', 'security.payout_account_changed', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
+        'security.wallet_payout_asked',
         'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
     ]);
 });

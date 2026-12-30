@@ -117,6 +117,21 @@ it('says that somebody else is paying now, and never who', function (): void {
         ->and($text)->not->toContain($this->user->id)->not->toContain(Payment::query()->sole()->id)->not->toContain(Checkout::query()->sole()->id);
 });
 
+it('keeps "use my wallet" as the running payment has it, for its own payer only', function (bool $useWallet, int $toPay): void {
+    Pay::wallet($this->user->id, 300);
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
+    Pay::wallet($caregiver->id, 100);
+    expect(($this->page)()['usesWallet'])->toBeFalse();
+    $started = Pay::start($this->user, $this->booking->id, useWallet: $useWallet, shown: $toPay);
+
+    expect(($this->page)()['usesWallet'])->toBe($useWallet)
+        ->and(($this->mobile)()->assertOk()->json('data.uses_wallet'))->toBe($useWallet)
+        ->and(($this->page)($caregiver)['usesWallet'])->toBeFalse();
+    PeopleFixtures::web($this->user);
+    PeopleFixtures::form('post', "/app/payments/{$started->checkoutId}/stop", from: ($this->address)())->assertStatus(303);
+    expect(($this->page)()['usesWallet'])->toBeFalse();
+})->with(['with the wallet' => [true, 200], 'without it' => [false, 500]]);
+
 it('leads back to the own payment that runs, or stops it', function (): void {
     $started = Pay::start($this->user, $this->booking->id);
     $page = ($this->page)();

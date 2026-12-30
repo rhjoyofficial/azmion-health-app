@@ -12,6 +12,7 @@ import type { PendingVisit } from '@inertiajs/core';
 import {
     BadgeCheck,
     Banknote,
+    BellRing,
     CalendarDays,
     CalendarClock,
     Clapperboard,
@@ -23,6 +24,7 @@ import {
     TimerReset,
     UserRound,
     Wallet,
+    Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -393,7 +395,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/app',
         },
-        // WP-12: both addresses send on to the person who is picked.
+        // WP-12: the three addresses send on to the person who is picked. This one is there only while it is sold (patientMenu below).
+        {
+            key: 'now',
+            labelKey: 'nav.patient.now',
+            icon: Zap,
+            href: '/app/instant',
+            permission: 'booking.queue.join',
+        },
         {
             key: 'book',
             labelKey: 'nav.patient.book',
@@ -449,6 +458,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             labelKey: 'roster.my.title',
             icon: CalendarClock,
             href: '/console/shifts',
+            permission: 'doctors.duty_status.set_own',
+        },
+        // WP-12b: the page a duty doctor works on.
+        {
+            key: 'duty',
+            labelKey: 'duty_desk.menu',
+            icon: BellRing,
+            href: '/console/duty',
             permission: 'doctors.duty_status.set_own',
         },
         // WP-12: the own booked consults of a doctor.
@@ -532,8 +549,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
  * "Health records" opens the records of the person picked on the home page, so a paper never lands with
  * somebody else. Without the right there is no entry: it would end on "not found".
  */
-function patientMenu(picked: SharedPickedPerson): NavNode[] {
+function patientMenu(
+    picked: SharedPickedPerson,
+    isDoctorNowSold: boolean,
+): NavNode[] {
     return menus.patient_web.flatMap((item) => {
+        if (item.key === 'now' && !isDoctorNowSold) {
+            return [];
+        }
         if (item.key !== 'vault' || !picked) {
             return [item];
         }
@@ -572,6 +595,7 @@ export function AuthWorkArea({
         | 'vault'
         | 'account'
         | 'shifts'
+        | 'duty'
         | 'application'
         | 'schedule'
         | 'shared-records'
@@ -618,7 +642,10 @@ export function AuthWorkArea({
     };
     const common = {
         title,
-        nav: surface === 'patient_web' ? patientMenu(picked) : menus[surface],
+        nav:
+            surface === 'patient_web'
+                ? patientMenu(picked, props.doctorNow === true)
+                : menus[surface],
         activeKey,
         user,
         signOutHref: session?.signOutUrl,

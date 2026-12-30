@@ -72,7 +72,8 @@ return new class extends Migration
                     AND (status IN ('paid','failed','refused')) = (ended_at IS NOT NULL)),
                 CONSTRAINT wallet_payouts_sent_check CHECK (coalesce(char_length(gateway_refund_no), 0) <= 30
                     AND (gateway_refund_no IS NULL) = (sent_at IS NULL) AND (status <> 'initiated' OR gateway_refund_no IS NOT NULL)
-                    AND (next_check_at IS NULL OR status = 'initiated')),
+                    -- Also after two people said that it did not arrive: the bank is asked for some days more.
+                    AND (next_check_at IS NULL OR status IN ('initiated','failed'))),
                 CONSTRAINT wallet_payouts_paid_check CHECK (payment_id IS NOT NULL OR status <> 'paid'
                     OR (coalesce(char_length(btrim(reference)), 0) >= 3 AND ended_at >= pay_after)),
                 CONSTRAINT wallet_payouts_returned_check CHECK ((returned_at IS NULL) = (return_entry_id IS NULL)

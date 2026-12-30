@@ -1,11 +1,15 @@
 // Invented rows for the tests and pictures of the finance pages. No real person stands here.
 import type {
+    FinanceDueRow,
+    FinanceDuesPage,
     LeftShareRow,
     FinancePaymentPage,
     FinancePaymentRow,
     FinancePaymentsPage,
     FinanceRefundRow,
     FinanceRefundsPage,
+    FinanceWalletPayoutRow,
+    FinanceWalletPayoutsPage,
     MoneyHomePage,
     NightCheck,
     RefundRequestOpen,
@@ -271,6 +275,7 @@ export const onePayment: FinancePaymentPage = {
         canBeShared: true,
         aloneUpToTaka: 2000,
     },
+    wallet: { freeTaka: 0, aloneUpToTaka: 2000, adjustUrl: null },
     listUrl: `${HOME}/payments`,
 };
 
@@ -301,5 +306,117 @@ export const wrongAmount: FinancePaymentPage = {
         releaseNeedsSecond: true,
         refuseNeedsSecond: true,
         whyNot: null,
+    },
+};
+
+export const openDue: FinanceDueRow = {
+    id: 'd-1',
+    status: 'open',
+    taka: 200,
+    nettedTaka: 50,
+    payerName: 'মোছাম্মৎ আনোয়ারা বেগম চৌধুরী',
+    at: '2027-01-14T05:10:00Z',
+    isAtBank: false,
+    isAsked: false,
+    waiveUrl: `${HOME}/dues/d-1/waive`,
+    whyNot: null,
+};
+
+export const dues: FinanceDuesPage = {
+    dues: {
+        data: [
+            openDue,
+            { ...openDue, id: 'd-2', isAtBank: true, waiveUrl: null },
+            { ...openDue, id: 'd-3', isAsked: true, waiveUrl: null },
+            { ...openDue, id: 'd-4', whyNot: 'own_side', waiveUrl: null },
+        ],
+        meta: { limit: 20, has_more: true, next_cursor: 'next' },
+    },
+    aloneUpToTaka: 2000,
+};
+
+/** Asked for by a patient: a second person has to agree before anything is paid. */
+export const askedOut: FinanceWalletPayoutRow = {
+    id: 'w-1',
+    status: 'requested',
+    taka: 1200,
+    payerName: 'মোছাম্মৎ আনোয়ারা বেগম চৌধুরী',
+    isToCard: false,
+    accountName: 'Anwara Begum Chowdhury',
+    lastFour: '0123',
+    accountUrl: null,
+    bankNumber: null,
+    reference: null,
+    at: '2027-01-14T05:10:00Z',
+    payAfter: '2027-01-16T05:10:00Z',
+    endedAt: null,
+    isReturned: false,
+    isUnclear: false,
+    isAsked: false,
+    whyNot: null,
+    paymentUrl: null,
+    askUrl: `${HOME}/wallet-payouts/w-1/ask`,
+    asks: 'pay',
+    refuseUrl: `${HOME}/wallet-payouts/w-1/refuse`,
+    paidUrl: null,
+    panelUrl: null,
+};
+
+/** Agreed, and the 48 hours are over. */
+export const toPayOut: FinanceWalletPayoutRow = {
+    ...askedOut,
+    id: 'w-2',
+    status: 'approved',
+    accountUrl: `${HOME}/wallet-payouts/w-2/account`,
+    askUrl: `${HOME}/wallet-payouts/w-2/ask`,
+    asks: 'failed',
+    refuseUrl: null,
+    paidUrl: `${HOME}/wallet-payouts/w-2/paid`,
+};
+
+/** Back to a card, and the bank says nothing clear. */
+export const unclearOut: FinanceWalletPayoutRow = {
+    ...askedOut,
+    id: 'w-3',
+    status: 'initiated',
+    isToCard: true,
+    accountName: null,
+    lastFour: null,
+    bankNumber: 'R7K2M9QX4T7K2M9QX4T7K2M9QX4T7K',
+    payAfter: null,
+    isUnclear: true,
+    paymentUrl: `${HOME}/payments/p-1`,
+    askUrl: null,
+    asks: null,
+    refuseUrl: null,
+    panelUrl: `${HOME}/wallet-payouts/w-3/panel`,
+};
+
+export const paidOut: FinanceWalletPayoutRow = {
+    ...askedOut,
+    id: 'w-4',
+    status: 'paid',
+    reference: 'BEFTN 4711',
+    payAfter: null,
+    endedAt: '2027-01-16T06:10:00Z',
+    askUrl: `${HOME}/wallet-payouts/w-4/ask`,
+    asks: 'returned',
+    refuseUrl: null,
+};
+
+export const payouts: FinanceWalletPayoutsPage = {
+    open: { rows: [askedOut, toPayOut, unclearOut], hasMore: true },
+    payouts: {
+        data: [
+            paidOut,
+            {
+                ...paidOut,
+                id: 'w-5',
+                isReturned: true,
+                askUrl: null,
+                asks: null,
+            },
+        ],
+        meta: { limit: 20, has_more: true, next_cursor: 'next' },
     },
 };

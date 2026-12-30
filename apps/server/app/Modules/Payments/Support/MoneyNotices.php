@@ -25,8 +25,11 @@ final class MoneyNotices
 {
     public const string PAID = 'money.paid';
 
-    /** The payment is held, or the bank gives no clear answer. */
+    /** The bank calls the payment risky, or gives no clear answer. The text says: do not pay again. */
     public const string CHECKING = 'money.checking';
+
+    /** Another sum or currency came than ours. It buys nothing and goes back, so the text says that paying again is right. */
+    public const string WRONG_SUM = 'money.wrong_sum';
 
     public const string REFUND_ON_ITS_WAY = 'money.refund_on_its_way';
 
@@ -41,6 +44,26 @@ final class MoneyNotices
     public const string REQUEST_ANSWERED = 'money.request_answered';
 
     public const string RECEIPT_READY = 'money.receipt_ready';
+
+    /** Wallet money was sent back to the card or bKash number it came from. Money for an account is told as `security.wallet_payout_asked`. */
+    public const string PAYOUT_SENT = 'money.wallet_payout_sent';
+
+    public const string PAYOUT_PAID = 'money.wallet_payout_paid';
+
+    public const string PAYOUT_REFUSED = 'money.wallet_payout_refused';
+
+    /** It did not arrive, or came back: the money is in the wallet again. */
+    public const string PAYOUT_BACK = 'money.wallet_payout_back';
+
+    /** A colleague put something in, or took a mistake out. */
+    public const string WALLET_CHANGED = 'money.wallet_changed';
+
+    public const string DUE_ADDED = 'money.due_added';
+
+    /** Paid by somebody else of the family. Whoever pays an own due has the notice of that payment. */
+    public const string DUE_PAID = 'money.due_paid';
+
+    public const string DUE_WAIVED = 'money.due_waived';
 
     public const string FOR_FINANCE_HELD = 'money.finance_held';
 
@@ -90,6 +113,17 @@ final class MoneyNotices
             // "Your earnings are ready" helps nobody who cannot ask for them.
             $key === null || $this->send([$doctor->userId], $key, new NotificationLink('doctor_earnings', $doctorId), $event);
         }
+    }
+
+    /**
+     * To the owner of a wallet or of a due, in the app alone.
+     *
+     * @param  string  $event  the id of the payout, the change or the due; the page behind the link is the wallet
+     * @param  'wallet_payout'|'wallet_adjustment'|'patient_due'  $type
+     */
+    public function wallet(string $userId, string $key, string $event, string $type = 'wallet_payout'): void
+    {
+        $this->send([$userId], $key, new NotificationLink($type, $event), $event);
     }
 
     /**

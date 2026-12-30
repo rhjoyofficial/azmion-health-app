@@ -22,6 +22,9 @@ final class NoticeAddresses
             'console' => '/console/bookings/{id}',
             'admin' => '/admin/bookings/{id}',
         ],
+        // The line of "a doctor now": to the supervisor of the shift and to the office. {id} is the shift, or the booking of one patient.
+        'duty_queue' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings'],
+        'duty_patient' => ['console' => '/console/duty/queue', 'admin' => '/admin/bookings/{id}'],
         'family_member' => ['app' => '/app/family'],
         'caregiver_link' => ['app' => '/app/caregivers'],
         'vault_shares' => [
@@ -40,13 +43,16 @@ final class NoticeAddresses
         ],
         'doctor_application' => ['admin' => '/admin/doctor-applications/{id}'],
         'doctor' => ['admin' => '/admin/doctors/{id}'],
-        // To the payer, and to finance. The page of what is still to pay comes with WP-13b.
+        // To the payer, and to finance.
         'checkout' => ['app' => '/app/payments/{id}'],
         'payment' => ['admin' => '/admin/money/payments/{id}'],
         'refund_request' => ['admin' => '/admin/money/refunds?request={id}'],
         // What the night found. The first page of finance counts it; the list with this one in it comes with WP-13b.
         'money_difference' => ['admin' => '/admin/money'],
-        'patient_due' => [],
+        // One page for all three: the wallet shows the dues of its owner too, also of somebody they may not see any more.
+        'patient_due' => ['app' => '/app/wallet'],
+        'wallet_adjustment' => ['app' => '/app/wallet'],
+        'wallet_payout' => ['app' => '/app/wallet', 'admin' => '/admin/money/wallet-payouts'],
         // To the doctor whose money it is; the page shows the own earnings only.
         'doctor_earnings' => ['console' => '/console/earnings'],
         'withdrawal_request' => ['admin' => '/admin/money/withdrawals'],

@@ -18,6 +18,7 @@ use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\CheckoutLine;
 use App\Modules\Payments\Models\PatientDue;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use LogicException;
 
@@ -34,7 +35,9 @@ final class PassMoneyDesk implements PassMoney
         private readonly Baskets $baskets,
         private readonly LetGoOfBasket $letGo,
         private readonly WalletBalance $wallet,
+        private readonly MoneyBeingChecked $checked,
         private readonly SettingsService $settings,
+        private readonly MoneyNotices $notices,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -46,7 +49,8 @@ final class PassMoneyDesk implements PassMoney
         $wallet = min($more, $this->wallet->free($payer->id));
 
         return ['old_taka' => $pass->oldTaka, 'new_taka' => $pass->newTaka, 'difference_taka' => $pass->differenceTaka(), 'wallet_taka' => $wallet, 'due_taka' => $more - $wallet,
-            'due_allowed' => $this->mayOwe($pass->personId, $more - $wallet)];
+            'due_allowed' => $this->mayOwe($pass->personId, $more - $wallet), 'why_not' => PassBooks::whyNot($pass),
+            'checked_until' => $this->checked->untilOf(FeeDifferencePurpose::TYPE, [$pass->id])[$pass->id] ?? null];
     }
 
     public function pay(string $interventionId, User $payer, bool $useWallet, int $shownTaka, bool $insteadOfAnother = false): StartedPayment
@@ -80,6 +84,8 @@ final class PassMoneyDesk implements PassMoney
             'booking_intervention_id' => $pass->id, 'amount_taka' => $owed, 'status' => 'open', 'raised_entry_id' => $entryId]);
         if ($due !== null) {
             $this->audit->audit('due.raised', $due, after: ['amount_taka' => $owed, 'booking_id' => $pass->bookingId, 'status' => 'open']);
+            [$userId, $id] = [$payer->id, $due->id];
+            DB::afterCommit(fn () => $this->notices->wallet($userId, MoneyNotices::DUE_ADDED, $id, 'patient_due'));
         }
         $this->passes->settled($pass->id, match (true) {
             $due === null => 'wallet',

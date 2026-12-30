@@ -25,6 +25,7 @@ use App\Modules\Payments\Support\Baskets;
 use App\Modules\Payments\Support\BuyBasket;
 use App\Modules\Payments\Support\DueLine;
 use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Postings;
@@ -61,6 +62,7 @@ final class StartPayment
         private readonly BuyBasket $buy,
         private readonly PriceLines $prices,
         private readonly WalletBalance $wallet,
+        private readonly MoneyBeingChecked $checked,
         private readonly Postings $postings,
         private readonly PaymentState $state,
         private readonly SettingsService $settings,
@@ -72,7 +74,7 @@ final class StartPayment
      * @param  int  $shownTaka  what the page said is left to pay by card or bKash; another sum starts nothing
      * @param  bool  $insteadOfAnother  the patient was told that somebody else is paying this now, and pressed "pay instead"
      *
-     * @throws PaymentProblem payments_not_open, nothing_to_pay, too_little_time, price_changed, attempt_replaced, being_paid_by_another,
+     * @throws PaymentProblem payments_not_open, nothing_to_pay, being_checked, too_little_time, price_changed, attempt_replaced, being_paid_by_another,
      *                        due_in_other_payment (409); below_minimum
      *                        (422); no_bank_page (503)
      */
@@ -96,7 +98,7 @@ final class StartPayment
         $purpose->lock($purposeId, $payer);
         $purpose->assertPayable($payer, $purposeId);
         $facts = $purpose->facts($purposeId);
-        $this->assertStillPayable($facts);
+        $this->assertStillPayable($facts, $purpose->type(), $purposeId);
 
         $baskets = $this->baskets->lockFor($purpose->type(), $purposeId, $this->holdersOfDues($facts));
         [$ofThis, $others] = $baskets->partition(static fn (Checkout $one): bool => $one->purpose_type === $purpose->type() && $one->purpose_id === $purposeId);
@@ -129,11 +131,17 @@ final class StartPayment
             : $this->attempt($basket, $gateway, $quote, $dues->fresh());
     }
 
-    /** A payment that starts in the last minutes would only bring its money back. */
-    private function assertStillPayable(PurposeFacts $facts): void
+    /**
+     * Money for it that is still looked at may buy it yet, so a second payment would only come back. SettlePayment puts money on hold under
+     * the same lock of the purpose, so none slips in between. And a payment that starts in the last minutes would only bring its money back.
+     */
+    private function assertStillPayable(PurposeFacts $facts, string $purposeType, string $purposeId): void
     {
         if (! $facts->wanted) {
             throw new PaymentProblem('nothing_to_pay');
+        }
+        if ($this->checked->untilOf($purposeType, [$purposeId]) !== []) {
+            throw new PaymentProblem('being_checked');
         }
         if ($facts->payBy !== null && $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->greaterThan($facts->payBy)) {
             throw new PaymentProblem('too_little_time');

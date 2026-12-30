@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Files\Bucket;
 use App\Core\Files\FileStore;
@@ -19,6 +20,7 @@ use App\Modules\Foundation\Models\ExportJob;
 use App\Modules\Vault\DataRights\VaultSection;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -113,12 +115,17 @@ function xfiEntries(ExportJob $job): array
     return $entries;
 }
 
-/** The temp files this process holds open. The folder itself is no measure: the tests of other processes write there too. @return list<string> */
+/**
+ * The temp files this process holds open. The folder itself is no measure: the tests of other processes write there too. In a parallel run
+ * the runner (ParaTest) keeps three files of its own open in the folder paratest_*: they are not ours.
+ *
+ * @return list<string>
+ */
 function xfiTempFiles(): array
 {
     $open = array_map(fn (string $link): string => (string) @readlink($link), glob('/proc/self/fd/*') ?: []);
 
-    return array_values(array_filter($open, fn (string $path): bool => str_starts_with($path, sys_get_temp_dir())));
+    return array_values(array_filter($open, fn (string $path): bool => str_starts_with($path, sys_get_temp_dir()) && ! str_starts_with($path, sys_get_temp_dir().'/paratest_')));
 }
 
 function xfiExportFiles(): int
@@ -164,6 +171,13 @@ it('has the words of the health records in both languages', function (string $lo
         expect(__("accounts_export.value.vault_source.{$word}", [], $locale))->not->toContain('accounts_export');
     }
 })->with([['bn', 'স্বাস্থ্য রেকর্ড', 'কাগজের প্রেসক্রিপশন'], ['en', 'Health records', 'paper prescription']]);
+
+it('has a heading in both languages for every part of the copy, whichever module gives it', function (string $locale): void {
+    $keys = array_map(static fn (PersonDataSection $section): string => 'accounts_export.section.'.str_replace('.', '_', $section->key()), app(PersonDataRegistry::class)->sections());
+
+    // Without its word the page shows a piece of the English key instead.
+    expect(array_values(array_filter($keys, static fn (string $key): bool => ! Lang::has($key, $locale, false))))->toBe([])->and(count($keys))->toBeGreaterThan(7);
+})->with(['en', 'bn']);
 
 it('fails the whole export for a file that may not go in, and leaves none out in silence', function (Closure $file, string $says): void {
     $good = xfiPage($this->person, 'a good page');

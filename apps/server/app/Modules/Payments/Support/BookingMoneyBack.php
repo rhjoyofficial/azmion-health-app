@@ -51,12 +51,16 @@ final class BookingMoneyBack implements MoneyBack
         }
         $ids = array_keys($shares);
         $baskets = DB::table('checkouts')->where('purpose_type', 'booking')->whereIn('purpose_id', $ids)->whereIn('status', CheckoutStatus::BOUGHT)
-            ->orderBy('id')->get(['id', 'purpose_id', 'subtotal_taka'])->groupBy('purpose_id');
+            ->orderBy('id')->get(['id', 'purpose_id', 'payer_user_id', 'subtotal_taka'])->groupBy('purpose_id');
+        // The difference of a pass, also when another login paid it than the one that paid the consult.
         $passed = DB::table('checkouts as c')->join('booking_interventions as i', 'i.id', '=', 'c.purpose_id')->where('c.purpose_type', FeeDifferencePurpose::TYPE)
-            ->whereIn('i.booking_id', $ids)->whereIn('c.status', CheckoutStatus::BOUGHT)->groupBy('i.booking_id')->selectRaw('i.booking_id, sum(c.subtotal_taka) AS taka')->pluck('taka', 'booking_id');
+            ->whereIn('i.booking_id', $ids)->whereIn('c.status', CheckoutStatus::BOUGHT)->groupBy('i.booking_id', 'c.payer_user_id')
+            ->selectRaw('i.booking_id, c.payer_user_id, sum(c.subtotal_taka) AS taka')->get()->groupBy('booking_id');
         $charges = DB::table('checkout_lines')->whereIn('checkout_id', $baskets->map(static fn (Collection $own) => $own->first()->id)->values()->all())
             ->where('kind', 'platform_fee')->groupBy('checkout_id')->selectRaw('checkout_id, sum(amount_taka) AS taka')->pluck('taka', 'checkout_id');
-        $dues = PatientDue::query()->whereIn('booking_id', $ids)->whereIn('status', ['open', 'paid'])->get(['booking_id', 'status', 'owed_taka'])->groupBy('booking_id');
+        $dues = PatientDue::query()->whereIn('booking_id', $ids)->whereIn('status', ['open', 'paid'])->get(['booking_id', 'status', 'owed_taka', 'paid_checkout_id'])->groupBy('booking_id');
+        // A due may have been paid in the basket of another booking, by another login.
+        $duePayers = DB::table('checkouts')->whereIn('id', $dues->flatten(1)->pluck('paid_checkout_id')->filter()->unique()->values()->all())->pluck('payer_user_id', 'id');
         // Money that bought nothing goes back by itself and is no part of what was paid for the booking.
         $given = Refund::query()->from('refunds as r')->leftJoin('payments as p', 'p.id', '=', 'r.payment_id')->whereIn('r.booking_id', $ids)
             ->whereIn('r.status', RefundStatus::LIVE)->whereRaw('p.late_after_hold IS NOT TRUE')
@@ -66,10 +70,12 @@ final class BookingMoneyBack implements MoneyBack
         foreach ($shares as $id => ['feeTaka' => $fee, 'bp' => $bp]) {
             $own = $baskets->get($id) ?? new Collection;
             $ofBooking = $dues->get($id) ?? new Collection;
+            $differences = $passed->get($id) ?? new Collection;
             $owed = (int) $ofBooking->where('status', 'open')->sum('owed_taka');
-            $paid = (int) $own->sum('subtotal_taka') + (int) ($passed[$id] ?? 0) + (int) $ofBooking->where('status', 'paid')->sum('owed_taka') - (int) ($given[$id] ?? 0);
+            $paid = (int) $own->sum('subtotal_taka') + (int) $differences->sum('taka') + (int) $ofBooking->where('status', 'paid')->sum('owed_taka') - (int) ($given[$id] ?? 0);
             $back = RefundParts::ofRule($fee + (int) ($charges[$own->first()?->id] ?? 0), $bp, $paid, $owed)['back'];
-            $offers[$id] = ['backTaka' => $back - min($back, $owed), 'dueTaka' => min($back, $owed)];
+            $payers = $own->pluck('payer_user_id')->merge($differences->pluck('payer_user_id'))->merge($ofBooking->where('status', 'paid')->map(static fn (PatientDue $due): ?string => $duePayers[$due->paid_checkout_id] ?? null));
+            $offers[$id] = ['backTaka' => $back - min($back, $owed), 'dueTaka' => min($back, $owed), 'payerIds' => array_values($payers->filter()->unique()->all())];
         }
 
         return $offers;

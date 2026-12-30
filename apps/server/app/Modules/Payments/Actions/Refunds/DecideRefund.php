@@ -19,8 +19,8 @@ use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * The second person answers a refund that waits (plan-WP-13 decisions 26 and 44): one by hand here, one of an office cancel in
- * SettleBookingDebts. All rows of one request are decided together, whichever of them was pressed. The money is read again under the locks.
+ * The second person answers a refund that waits (plan-WP-13 decisions 26 and 44): one by hand here, one of an office cancel or
+ * of an overruled no-show in SettleBookingDebts. All rows of one request are decided together, whichever of them was pressed. The money is read again under the locks.
  */
 final class DecideRefund
 {
@@ -33,7 +33,7 @@ final class DecideRefund
 
     /**
      * @throws PaymentProblem nothing_waits, own_money, second_person_same, asker_may_not, due_in_basket (409), refund_changed (409, with the
-     *                        `taka` of now): only for an office cancel, whose rule gives more when a due was paid meanwhile
+     *                        `taka` of now): only for the debt of a booking, whose rule gives more when a due was paid meanwhile
      * @throws AuthorizationException
      * @throws NotFoundHttpException
      */
@@ -45,7 +45,7 @@ final class DecideRefund
             throw new PaymentProblem('nothing_waits');
         }
         $bookingId = $seen->booking_id;
-        if ($seen->reason_code === 'office_cancel') {
+        if (isset(MoneyRights::OF_GIFT[$seen->reason_code])) {
             // It opens its own transaction and commits the new rows before it says refund_changed: never call this inside another one.
             $this->debts->decide($bookingId, $by, $agrees, $seen->id);
 

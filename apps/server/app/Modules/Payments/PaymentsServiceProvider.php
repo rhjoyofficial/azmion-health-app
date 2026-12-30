@@ -8,6 +8,8 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Settings\Contracts\SecondPerson;
+use App\Core\Ui\WaitingWork;
+use App\Modules\Booking\Contracts\HeldMoney;
 use App\Modules\Booking\Contracts\MoneyBack;
 use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Contracts\PaymentDoor;
@@ -48,6 +50,8 @@ use App\Modules\Payments\Support\BookingMoneyBack;
 use App\Modules\Payments\Support\DatabaseFeeLookup;
 use App\Modules\Payments\Support\FeeDifferencePurpose;
 use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Payments\Support\HeldMoneyWaits;
+use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\NoEarningHolds;
 use App\Modules\Payments\Support\NoPasses;
 use App\Modules\Payments\Support\OwnBookingMoney;
@@ -68,6 +72,7 @@ final class PaymentsServiceProvider extends ServiceProvider
     public array $bindings = [
         OwnMoney::class => OwnBookingMoney::class,
         MoneyBack::class => BookingMoneyBack::class,
+        HeldMoney::class => MoneyBeingChecked::class,
         PaymentDoor::class => GatewayDoor::class,
         RefundRequestDoor::class => AskForPayerDoor::class,
         FeeLookup::class => DatabaseFeeLookup::class,
@@ -77,6 +82,7 @@ final class PaymentsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
         $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);
         $this->app->bind(PassMoney::class, PassMoneyDesk::class);
         // WP-19 binds the real one.
@@ -109,6 +115,7 @@ final class PaymentsServiceProvider extends ServiceProvider
             return;
         }
         Route::middleware('web')->group(__DIR__.'/routes/web-pay.php');
+        Route::middleware('web')->group(__DIR__.'/routes/web-wallet.php');
         Route::middleware('web')->group(__DIR__.'/routes/admin-money.php');
         Route::group([], __DIR__.'/routes/console-earnings.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');

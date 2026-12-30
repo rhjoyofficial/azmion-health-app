@@ -16,6 +16,12 @@ final class PayAddress
         return "/app/people/{$personId}/bookings/{$bookingId}/pay";
     }
 
+    /** The same page for an open amount, paid alone. */
+    public static function due(string $dueId): string
+    {
+        return "/app/dues/{$dueId}/pay";
+    }
+
     /** "We are asking the bank": where a payer lands after the page of the bank. */
     public static function wait(string $paymentId): string
     {

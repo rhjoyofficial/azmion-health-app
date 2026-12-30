@@ -21,6 +21,10 @@ final class MoneyAddress
 
     public const string BATCHES = '/admin/money/batches';
 
+    public const string DUES = '/admin/money/dues';
+
+    public const string PAYOUTS = '/admin/money/wallet-payouts';
+
     public static function payment(string $id): string
     {
         return self::PAYMENTS."/{$id}";
@@ -83,5 +87,21 @@ final class MoneyAddress
     public static function answerRequest(string $id): string
     {
         return self::HOME."/refund-requests/{$id}/answer";
+    }
+
+    public static function waiveDue(string $id): string
+    {
+        return self::DUES."/{$id}/waive";
+    }
+
+    public static function adjustWallet(string $userId): string
+    {
+        return self::HOME."/wallets/{$userId}/adjust";
+    }
+
+    /** @param 'ask'|'refuse'|'account'|'paid'|'panel' $what */
+    public static function payout(string $id, string $what): string
+    {
+        return self::PAYOUTS."/{$id}/{$what}";
     }
 }

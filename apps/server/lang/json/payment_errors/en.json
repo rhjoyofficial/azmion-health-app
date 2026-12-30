@@ -1,6 +1,7 @@
 {
     "payment_errors.payments_not_open": "Paying is paused for a moment. No money was taken.",
     "payment_errors.nothing_to_pay": "This does not have to be paid any more. Open the booking to see how it stands.",
+    "payment_errors.being_checked": "We are looking at a payment for this already. Do not pay again: we tell you what became of it, or all the money goes back.",
     "payment_errors.too_little_time": "Too little of the kept time is left to pay. Please choose the time again.",
     "payment_errors.price_changed": "The amount has changed. Look at the new amount and pay again.",
     "payment_errors.below_minimum": "The smallest payment by card or bKash is {minimum} taka.",
@@ -47,5 +48,14 @@
     "payment_errors.last_payout_open": "{doctor}: a withdrawal is still open. Finish that one first.",
     "payment_errors.last_payout_too_small": "Less is left than the smallest payout. Please speak to the accountant.",
     "payment_errors.statement_not_made": "The statement cannot be made right now. Try again in a few minutes.",
-    "payment_errors.batch_account_changed": "{doctor}: the account was changed after this batch was made. Cancel the batch and make it again."
+    "payment_errors.batch_account_changed": "{doctor}: the account was changed after this batch was made. Cancel the batch and make it again.",
+    "payment_errors.by_the_hour": "This consult belongs to the queue, so it cannot go to another doctor. Bring the patient back into the line instead.",
+    "payment_errors.payout_runs": "Money that was asked for before is still on its way. Wait until that is finished.",
+    "payment_errors.dues_first": "What is still to pay is as much as there is in the wallet, or more. Pay that first.",
+    "payment_errors.account_needed": "{taka} taka of it cannot go back to a card. Give a bank account for it.",
+    "payment_errors.wallet_too_low": "There is less in the wallet by now. Look at the page again.",
+    "payment_errors.bank_says_arrived": "The bank says now that the money has arrived. It is written down as arrived, and nothing went into the wallet.",
+    "payment_errors.bank_still_working": "The bank says that the money is still on its way. Nothing has changed. Try again later.",
+    "payment_errors.bank_gives_no_answer": "The bank gives no answer now, so nothing has changed. Try again in a while.",
+    "payment_errors.payout_too_early": "The time in which the owner can stop it is not over yet. Pay it after that."
 }

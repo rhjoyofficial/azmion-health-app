@@ -13,6 +13,7 @@ use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Support\CheckoutOffer;
+use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\OwnPayment;
 use App\Modules\Payments\Support\OwnPayments;
 use App\Modules\Payments\Support\PaperLinks;
@@ -26,10 +27,14 @@ final class PaymentPages
 {
     private const string LIST = '/app/payments';
 
-    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
+    public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly MoneyBeingChecked $checked, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
-    /** @return array<string, mixed> PayPage */
-    public function pay(CheckoutOffer $offer, PersonBasis $basis, string $bookingId): array
+    /**
+     * @param  PersonBasis|null  $basis  null: whoever pays an own due of before may have no way to the person any more
+     * @param  string|null  $dueId  an open amount that is paid alone
+     * @return array<string, mixed> PayPage
+     */
+    public function pay(CheckoutOffer $offer, ?PersonBasis $basis, string $bookingId, ?string $dueId = null): array
     {
         $running = $offer->runs;
         $personId = $offer->facts->personId;
@@ -37,8 +42,11 @@ final class PaymentPages
         return [
             'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null,
             'payBy' => self::moment($offer->facts->payBy),
+            'checkedUntil' => self::moment($offer->checkedUntil),
+            'firstGoesBack' => $offer->firstGoesBack,
             'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
             'walletTaka' => $offer->walletTaka,
+            'usesWallet' => $offer->usesWallet,
             'withWallet' => $offer->withWallet?->toArray(),
             'withoutWallet' => $offer->withoutWallet->toArray(),
             'isPaidByAnother' => $offer->isPaidByAnother,
@@ -46,12 +54,13 @@ final class PaymentPages
             'runningUrl' => match (true) {
                 $running === null => null,
                 $offer->attemptId !== null => PayAddress::wait($offer->attemptId),
-                default => PayAddress::pay($running->person_id, $running->purpose_id),
+                default => $this->purposes->payAddress($running),
             },
             'stopUrl' => $running === null ? null : self::address($running->id).'/stop',
             'isPractice' => $offer->isPractice,
-            'payUrl' => $offer->isOpen ? PayAddress::pay($personId, $bookingId) : null,
-            'bookingUrl' => self::booking($personId, $bookingId),
+            'payUrl' => $offer->isOpen ? ($dueId === null ? PayAddress::pay($personId, $bookingId) : PayAddress::due($dueId)) : null,
+            'bookingUrl' => $dueId === null ? self::booking($personId, $bookingId) : WalletPages::WALLET,
+            'isDueAlone' => $dueId !== null,
         ];
     }
 
@@ -61,12 +70,13 @@ final class PaymentPages
         $basket = $payment->checkout;
         $end = PaymentEnd::of($payment);
         $sees = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id);
+        $bookingId = $sees ? $this->purposes->bookingOf($basket) : null;
 
         return [
             'state' => self::state($payment),
             'stateUrl' => self::address($payment->id).'/state',
-            'bookingUrl' => $sees ? self::booking($basket->person_id, $basket->purpose_id) : null,
-            'payAgainUrl' => $sees && in_array($end, ['failed', 'over'], true) && $this->isInTime($payment) ? PayAddress::pay($basket->person_id, $basket->purpose_id) : null,
+            'bookingUrl' => $bookingId === null ? null : self::booking($basket->person_id, $bookingId),
+            'payAgainUrl' => $sees && in_array($end, ['failed', 'over', 'wrong_sum'], true) && $this->mayStart($payment) ? $this->purposes->payAddress($basket) : null,
             'paymentUrl' => self::address($basket->id),
         ];
     }
@@ -96,6 +106,7 @@ final class PaymentPages
         $basket = $payment->basket;
         $asked = $this->payments->lastRequest($basket->id);
         $isAsked = $asked?->status === 'open';
+        $bookingId = $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? $this->purposes->bookingOf($basket) : null;
 
         return [
             'payment' => self::row($payment),
@@ -103,7 +114,7 @@ final class PaymentPages
             'refunds' => $this->refunds($payer, $payment),
             'papers' => $this->papers->forPayer($basket->id),
             'isPaperBeingMade' => $this->papers->isBeingMade($basket->id),
-            'bookingUrl' => $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? self::booking($basket->person_id, $basket->purpose_id) : null,
+            'bookingUrl' => $bookingId === null ? null : self::booking($basket->person_id, $bookingId),
             'askRefundUrl' => $payment->mayAsk() && ! $isAsked ? self::address($basket->id).'/refund-request' : null,
             'isRefundAsked' => $isAsked,
             'refundAnswer' => $asked?->answer,
@@ -163,12 +174,14 @@ final class PaymentPages
         ];
     }
 
-    /** Is there still time to begin a payment (StartPayment asks the same under its locks)? */
-    private function isInTime(Payment $payment): bool
+    /** May a payment begin: is there still time, and no other money for it being looked at (StartPayment asks the same under its locks)? */
+    private function mayStart(Payment $payment): bool
     {
-        $facts = $this->purposes->of($payment->checkout->purpose_type)->facts($payment->checkout->purpose_id);
+        $basket = $payment->checkout;
+        $facts = $this->purposes->of($basket->purpose_type)->facts($basket->purpose_id);
 
-        return $facts->wanted && ($facts->payBy === null || $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->lessThanOrEqualTo($facts->payBy));
+        return $facts->wanted && $this->checked->untilOf($basket->purpose_type, [$basket->purpose_id]) === []
+            && ($facts->payBy === null || $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->lessThanOrEqualTo($facts->payBy));
     }
 
     private static function address(string $id): string

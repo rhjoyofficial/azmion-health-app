@@ -34,7 +34,7 @@ final class NoticeRules
         'complaint_answer' => ['complaint.answered'],
         'payment' => [
             self::PAYMENT_WORDS, 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-            'money.request_answered',
+            'money.request_answered', 'money.wrong_sum',
         ],
         'support' => [self::SUPPORT_WORDS],
     ];
@@ -76,9 +76,12 @@ final class NoticeRules
             'doctor.last_payout_agreed', 'doctor.last_payout_paid', 'doctor.last_payout_failed' => new NoticeRule(null, night: NoticeNight::Held),
             // Paid, decided, given back, needs you.
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
-            'money.request_answered' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
+            'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
             // In the app alone, on purpose: "paid" has told of this payment already, and the others are work for the desk of finance.
-            'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck' => null,
+            'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck',
+            // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.
+            'money.wallet_payout_sent', 'money.wallet_payout_paid', 'money.wallet_payout_refused', 'money.wallet_payout_back', 'money.wallet_changed',
+            'money.due_added', 'money.due_paid', 'money.due_waived' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),

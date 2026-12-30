@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Core\Directory\DoctorNow;
 use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\PublicDoctorDirectory;
-use App\Modules\Web\Support\SiteLinks;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
 use Tests\Support\SiteFixtures;
@@ -189,11 +188,16 @@ it('links a store only for an address the rule accepts, and never says why one i
     expect(SiteFixturesCms::props('/bn')['apps'])->toBe(['android' => 'https://play.google.com/store/apps/details?id=com.azmion.dorodi', 'ios' => null]);
 });
 
-it('offers "see a doctor now" only once the instant queue exists (lead decision K6)', function (): void {
+it('offers "see a doctor now" only while it is sold (lead decision K6; DoctorNowOfferTest)', function (): void {
     expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBeNull();
 
-    Route::get('/app/instant', fn (): string => '')->name(SiteLinks::INSTANT_ROUTE);
-    Route::getRoutes()->refreshNameLookups();
+    app()->instance(DoctorNow::class, new class implements DoctorNow
+    {
+        public function isOffered(): bool
+        {
+            return true;
+        }
+    });
 
     expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBe('/app/instant');
 });

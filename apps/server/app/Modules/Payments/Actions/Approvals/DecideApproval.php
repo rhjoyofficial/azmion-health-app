@@ -6,12 +6,17 @@ namespace App\Modules\Payments\Actions\Approvals;
 
 use App\Models\User;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Dues\WaiveDue;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\LiftPayoutHold;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
+use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
+use App\Modules\Payments\Actions\Wallet\TellPayoutPanel;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\SettingSecondPerson;
@@ -30,6 +35,10 @@ final readonly class DecideApproval
         private LiftPayoutHold $hold,
         private LeftShare $share,
         private LastPayout $last,
+        private TellPayoutPanel $payoutPanel,
+        private DecideWalletPayout $payout,
+        private AdjustWallet $adjust,
+        private WaiveDue $waive,
     ) {}
 
     /**
@@ -46,7 +55,11 @@ final readonly class DecideApproval
         }
         match ($row->kind) {
             DecideHeldPayment::KIND => $this->held->decide($by, $row, $agrees),
-            TellPanel::KIND => $this->panel->decide($by, $row, $agrees),
+            // One kind, two things that the bank carries: a refund, or wallet money.
+            TellPanel::KIND => WalletPayout::query()->whereKey($row->subject_id)->exists() ? $this->payoutPanel->decide($by, $row, $agrees) : $this->panel->decide($by, $row, $agrees),
+            DecideWalletPayout::KIND => $this->payout->decide($by, $row, $agrees),
+            AdjustWallet::KIND => $this->adjust->decide($by, $row, $agrees),
+            WaiveDue::KIND => $this->waive->decide($by, $row, $agrees),
             SettingSecondPerson::KIND => $this->setting->handle($by, $row->id, $agrees),
             ItemFailed::KIND => $this->item->decide($by, $row, $agrees),
             LiftPayoutHold::KIND => $this->hold->decide($by, $row, $agrees),

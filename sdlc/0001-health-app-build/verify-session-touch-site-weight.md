@@ -150,3 +150,33 @@ Packed bytes on c1f32768. No ceiling was changed.
 - Two of the ten files never finished with the savepoints open, so for them there is no "before" to compare the result with. Of the 249 files, 57 ran both ways, with the same tests and results.
 - The time on 4G is still not measured.
 - Choices, switches and lists that are switched off during a write still lose the focus (noted in the README of the kit).
+
+# Repairs of the payment path, taken over on 29 December 2026 (411c68cfc)
+
+The payments (WP-13a) found four faults that were on this branch too. They were repaired there, and the commits were picked onto this branch one by one:
+
+1. **A second press behind a window that has just closed.** For half a second a finger or the mouse reaches nothing where the window stood (`kit/feedback/nothing-behind.ts`). A key and a screen reader are never held back.
+2. **A press on a button that waits.** It is no press: it ends no wish and starts none.
+3. **A second answer to a question that fades away.** "Send it, then pay" and a moment later "Pay without it" would have paid without the recording. Now nothing is paid.
+4. **An answer that got lost was called a failure.** The page now says in orange that nobody knows whether it arrived. This holds for the payment, the time let go, the recording, the form, the consent, a booking and the office.
+
+What differs from WP-13a: the practice payment is still on this branch, so its button and its words stay. The news beside "Pay" stands in the steps page itself, so the line about the recording was written there (3fc846ca1).
+
+## Checked
+
+| What | Result | Commit |
+|---|---|---|
+| Unit, all files | 5,806 passed | 417d7154c |
+| Browser, all 99 files without the weights | 2,549 cases: 2,519 passed, 30 red in three files | 417d7154c |
+| The three files again after their repair | 41 passed | 411c68cfc |
+| Weights, 2 files, no ceiling changed | 7 passed | 417d7154c |
+| The PHP tests that read the word files | 161 passed | 3fc846ca1 |
+| Build | clean | 417d7154c |
+| Types, lint, format | clean | 411c68cfc |
+
+After 417d7154c only tests changed. The 30 red cases were faults of the tests: two files pressed again within half a second after a window had closed, and one looked for a button that only WP-13a has. Eleven unit tests before that looked for a red box where an orange one stands now, or for words of WP-13a.
+
+## Not proven
+
+- The whole PHP suite did not run on this branch. No PHP file changed by these repairs. The whole suite was green on `wp/join-5`, which holds this branch as it was at 9737d1ce, with the same repairs in the form of WP-13a.
+- Only Chromium was used.

@@ -42,6 +42,15 @@ final class MoneyRights
     /** The office cancelled a booking and gave more than the rule (SettleBookingDebts). A patient holds the second key, the office both. */
     public const array OFFICE_CANCEL = [BookingPermissions::READ_OFFICE, BookingPermissions::CHANGE];
 
+    /** Somebody overruled a no-show and gave more than the rule (plan-WP-12 decision 42). Finance may, and holds no key to cancel. */
+    public const array NO_SHOW = [BookingPermissions::READ_OFFICE, BookingPermissions::NO_SHOW_OVERRIDE];
+
+    /**
+     * `refunds.reason_code` of a debt of which a person may have given more than the rule => what that person has to hold. Such a refund
+     * waits for its second person in SettleBookingDebts; what waits with another reason was asked for by hand.
+     */
+    public const array OF_GIFT = ['office_cancel' => self::OFFICE_CANCEL, 'doctor_no_show' => self::NO_SHOW, 'patient_no_show' => self::NO_SHOW];
+
     /** The key of the second person; null: nobody may answer this kind. */
     public static function toAgree(string $kind): ?string
     {

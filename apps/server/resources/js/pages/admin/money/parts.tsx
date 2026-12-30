@@ -1,4 +1,4 @@
-// What the finance pages share (plan-WP-13 decisions 15, 24 to 27 and 44): the three tabs, one write
+// What the finance pages share (plan-WP-13 decisions 15, 24 to 27 and 44): the tabs, one write
 // with its refusals, the dialog that asks why, the cards of what waits for a second person, and the
 // card of one refund. Every state is words with a badge, never a colour alone.
 import { Link, usePage } from '@inertiajs/react';
@@ -26,6 +26,8 @@ import type {
 
 export const PAYMENTS = '/admin/money/payments';
 export const REFUNDS = '/admin/money/refunds';
+export const DUES = '/admin/money/dues';
+export const PAYOUTS = '/admin/money/wallet-payouts';
 
 export const cardClass =
     'flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4';
@@ -43,6 +45,12 @@ const tabs = [
         key: 'batches',
         href: '/admin/money/batches',
         anyOf: ['payments.payout_runs.create', 'payments.payout_runs.approve'],
+    },
+    { key: 'dues', href: DUES, anyOf: ['payments.dues.read'] },
+    {
+        key: 'payouts',
+        href: PAYOUTS,
+        anyOf: ['payments.balances.adjust'],
     },
 ] as const;
 
@@ -153,6 +161,8 @@ export type Decide = {
     problem: string | undefined;
     /** Before a dialog opens: what the last one said is over. */
     reset: () => void;
+    /** The PIN first, for a call that answers JSON; null where the page has no PIN box. */
+    confirmFirst: ReturnType<typeof useAdminRun>['confirmFirst'];
     dialog: ReactNode;
     /** A dialog of a decision is open: it says what went wrong, and the page does not. */
     isAsking: boolean;
@@ -160,7 +170,7 @@ export type Decide = {
 };
 
 export function useDecide(): Decide {
-    const { run, dialog } = useAdminRun();
+    const { run, confirmFirst, dialog } = useAdminRun();
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<Failure | null>(null);
     const [isAsking, setAsking] = useState(false);
@@ -197,6 +207,7 @@ export function useDecide(): Decide {
             setFailure(null);
             setSeen(errors);
         },
+        confirmFirst,
         dialog,
         isAsking,
         setAsking,
@@ -363,7 +374,9 @@ export function WaitingCards({
                         ? 'money_office.waiting.agree_body'
                         : open.row.asks === 'office_cancel'
                           ? 'money_office.waiting.refuse_cancel_body'
-                          : 'money_office.waiting.refuse_body',
+                          : open.row.asks === 'no_show'
+                            ? 'money_office.waiting.refuse_no_show_body'
+                            : 'money_office.waiting.refuse_body',
                 )}
                 confirmLabel={t(
                     open?.agrees === false

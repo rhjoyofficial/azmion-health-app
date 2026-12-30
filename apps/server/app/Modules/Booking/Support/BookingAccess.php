@@ -209,7 +209,8 @@ final class BookingAccess
     }
 
     /**
-     * What was confirmed at least once. Only a booking that ended without a consult needs its history read.
+     * What was confirmed at least once; an instant consult never is, it stood in the line. Only a booking that ended without a
+     * consult needs its history read.
      *
      * @param  Builder<Booking>  $bookings
      * @return Builder<Booking>
@@ -218,7 +219,7 @@ final class BookingAccess
     {
         return $bookings->where(fn (Builder $either) => $either->whereNotIn('bookings.status', ['pending_payment', 'expired', 'cancelled'])
             ->orWhereExists(fn ($step) => $step->selectRaw('1')->from('booking_status_history as step')
-                ->whereColumn('step.booking_id', 'bookings.id')->where('step.to_status', BookingStatus::Confirmed->value)));
+                ->whereColumn('step.booking_id', 'bookings.id')->whereIn('step.to_status', [BookingStatus::Confirmed->value, BookingStatus::InQueue->value])));
     }
 
     private function byId(string $bookingId): Booking

@@ -7,12 +7,13 @@ use App\Modules\Payments\Http\Controllers\Api\PapersController;
 use App\Modules\Payments\Http\Controllers\Api\PayController;
 use App\Modules\Payments\Http\Controllers\Api\PaymentsController;
 use App\Modules\Payments\Http\Controllers\Api\RefundsController;
+use App\Modules\Payments\Http\Controllers\Api\WalletController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 // WP-13a below `api/v1`. What was bought is named by its checkout, not by a payment as in spec/05: one that the wallet paid has no payment.
 Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current', 'auth-page'])
-    ->name('api.')->whereUuid(['booking', 'checkout', 'payment', 'invoice', 'refund'])->group(function (): void {
+    ->name('api.')->whereUuid(['booking', 'checkout', 'payment', 'invoice', 'refund', 'due'])->group(function (): void {
         $pay = 'can:payments.checkout.pay';
         $read = 'can:payments.payments.read_own';
         $ask = 'can:payments.refunds.request';
@@ -26,4 +27,11 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::post('me/payments/{checkout}/refund-requests', [RefundsController::class, 'ask'])->middleware([$ask, 'throttle:booking_write', Idempotency::class])->name('me.payments.refund-requests');
         Route::get('me/papers/{invoice}', [PapersController::class, 'show'])->middleware([$read, 'throttle:api'])->name('me.papers.show');
         Route::post('me/refunds/{refund}/to-wallet', [RefundsController::class, 'toWallet'])->middleware([$ask, 'throttle:api', Idempotency::class])->name('me.refunds.to-wallet');
+
+        // WP-13b.
+        $dues = 'can:payments.dues.pay_own';
+        Route::get('me/wallet', [WalletController::class, 'show'])->middleware([$read, 'throttle:api'])->name('me.wallet.show');
+        Route::get('me/wallet/entries', [WalletController::class, 'entries'])->middleware([$read, 'throttle:api'])->name('me.wallet.entries');
+        Route::get('me/dues', [WalletController::class, 'dues'])->middleware([$dues, 'throttle:api'])->name('me.dues.index');
+        Route::post('me/dues/{due}/pay', [WalletController::class, 'pay'])->middleware([$dues, 'throttle:booking_write', Idempotency::class])->name('me.dues.pay');
     });

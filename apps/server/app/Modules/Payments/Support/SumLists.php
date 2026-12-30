@@ -57,7 +57,8 @@ final class SumLists
     }
 
     /**
-     * What we owe back: refunds that were not sent whole, payments held for their risk, and unused money that has no refund row yet.
+     * What we owe back: refunds that were not sent whole, payments held for their risk, unused money that has no refund row yet, and wallet
+     * money that is agreed and has not arrived.
      *
      * @return list<Wrong>
      */
@@ -68,6 +69,7 @@ final class SumLists
             + (SELECT coalesce(sum(p.amount_taka), 0) FROM payments p WHERE p.status = 'on_hold' AND p.hold_reason = 'risk')
             + (SELECT coalesce(sum(p.amount_taka), 0) FROM payments p WHERE p.unused_entry_id IS NOT NULL AND p.status = 'paid'
                 AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id))
+            + (SELECT coalesce(sum(w.amount_taka), 0) FROM wallet_payouts w WHERE w.status IN ('approved','initiated'))
             SQL);
     }
 

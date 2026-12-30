@@ -34,8 +34,10 @@ use App\Core\DataRights\Defaults\NoBlockers;
 use App\Core\DataRights\Defaults\NothingLive;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Directory\DoctorIdentityCheck;
+use App\Core\Directory\DoctorNow;
 use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\EverybodyIsTheDoctor;
+use App\Core\Directory\NoDoctorNow;
 use App\Core\Directory\NoVideoDoctors;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Directory\VideoDoctors;
@@ -208,6 +210,7 @@ final class CoreServiceProvider extends ServiceProvider
         // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
         // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.
         $this->app->bindIf(PublicDoctorDirectory::class, EmptyDoctorDirectory::class);
+        $this->app->bindIf(DoctorNow::class, NoDoctorNow::class);
         // The two questions of the health videos about doctors (plan-WP-23 decisions 15 and 19), closed in the same way: no
         // doctor's video is shown, and nobody may decide about one.
         $this->app->bindIf(VideoDoctors::class, NoVideoDoctors::class);

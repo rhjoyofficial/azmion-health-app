@@ -114,6 +114,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'answers', 'signs',
             // Where the earnings of a doctor go (plan-WP-13 decision 39).
             'holder', 'provider', 'branch', 'number',
+            // The bank account that money of a wallet goes to (plan-WP-13 decision 29): the name, the bank, the branch and the number.
+            'account',
         ]);
 
         $exceptions->shouldRenderJsonWhen(

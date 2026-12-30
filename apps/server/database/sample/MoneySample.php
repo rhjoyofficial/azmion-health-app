@@ -13,10 +13,13 @@ use App\Core\Sample\SampleTally;
 use App\Models\User;
 use App\Modules\Payments\Actions\Refunds\AskRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Actions\Wallet\AdjustWallet;
+use App\Modules\Payments\Actions\Wallet\AskWalletPayout;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\PayoutAccount;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -26,7 +29,9 @@ use RuntimeException;
  * at the same till; here comes what the office wants to try.
  *
  * - What the cancelled bookings give back, a payment that is held as risky, one with a wrong sum, one that came twice, and a patient who
- *   asks for money back. An amount still to pay comes with the consult that goes to a dearer doctor (WP-13b).
+ *   asks for money back.
+ * - Money in the wallet of the sample patient, and a part of it that they want on a bank account: it waits for finance. An amount still to
+ *   pay comes with the consult that goes to a dearer doctor, so with the doctor of WP-19.
  * - A second seed adds nothing: a person who has a booking gets no more.
  * - A reset takes the money of every sample PERSON and login, also what was paid on the pages since, and a hold on the money of a sample
  *   doctor. The books are never emptied: each entry is
@@ -34,7 +39,7 @@ use RuntimeException;
  */
 final class MoneySample extends SamplePart
 {
-    private const array TABLES = ['checkouts', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings'];
+    private const array TABLES = ['checkouts', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings', 'wallet_adjustments', 'wallet_payouts'];
 
     /** Sample patients of PeopleSample without an office booking => what the bank does with their payment. */
     private const array AT_THE_BANK = [30 => PracticeButton::Risky, 31 => PracticeButton::WrongAmount, 32 => PracticeButton::Twice];
@@ -49,6 +54,7 @@ final class MoneySample extends SamplePart
             }
             $this->giveBack();
             $this->askForMoneyBack();
+            $this->wallet();
         }
         foreach (self::counts() as $table => $count) {
             if ($count > $before[$table]) {
@@ -83,6 +89,17 @@ final class MoneySample extends SamplePart
             app(AuditContext::class)->setActingForPersonId(null);
             app(AskRefund::class)->byPayer($caregiver, $basket->id, 'নমুনা অনুরোধ: ভুল করে দুইবার বুক করেছি। এটি পরীক্ষার লেখা।');
         }
+    }
+
+    /** Finance puts something in, and the patient asks for a part of it to an account. */
+    private function wallet(): void
+    {
+        [$patient, $finance] = array_map(static fn (string $code): User => User::query()->where('email', LoginsSample::email($code))->where('is_sample', true)->sole(), ['PAT', 'FIN']);
+        if (DB::table('wallet_adjustments')->where('user_id', $patient->id)->exists()) {
+            return;
+        }
+        app(AdjustWallet::class)->handle($finance, $patient->id, 'up', 300, 'নমুনা: অপেক্ষার জন্য দুঃখ প্রকাশ। এটি পরীক্ষার লেখা।');
+        app(AskWalletPayout::class)->handle($patient, 200, new PayoutAccount('নমুনা রোগী', 'Sample Bank', 'Sample Branch', '0000000000000'));
     }
 
     protected function remove(SampleTally $tally): void

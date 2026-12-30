@@ -29,9 +29,10 @@ final class SecurityNotices
      * the time the move has committed; the old number gets the freeze link from ConfirmPhoneChange). And the reset of a
      * doctor's PIN by an admin (plan-WP-11 decision 50): it signs every device out, so the app alone would tell nobody. And
      * a new account for the earnings of a doctor (plan-WP-13 decision 39): whoever sits in the login could hide the notice.
+     * And money of the wallet that is asked for to an account (plan-WP-13 decision 29): whoever holds a stolen login must not get it unseen.
      * Their text is a row of the Outbox, written with the change itself (plan-WP-15): never through the Notifier's log channel.
      */
-    public const array BY_SMS = ['security.pin_locked', 'security.new_sign_in', 'security.phone_changed', 'security.own_second_step_reset', 'security.payout_account_changed'];
+    public const array BY_SMS = ['security.pin_locked', 'security.new_sign_in', 'security.phone_changed', 'security.own_second_step_reset', 'security.payout_account_changed', 'security.wallet_payout_asked'];
 
     /** The words `security.phone_change_not_me`, with a link that locks the account without a sign-in. */
     private const string NOT_ME = 'security.phone_change_not_me';

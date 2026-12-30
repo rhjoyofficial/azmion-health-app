@@ -69,6 +69,7 @@ final class NotificationTemplateSeeder extends Seeder
         'security.staff_approval_refused' => ['অনুরোধ প্রত্যাখ্যাত', 'আপনার পাঠানো একটি অ্যাডমিন অ্যাকাউন্ট পরিবর্তনের অনুরোধ অন্য একজন অ্যাডমিন প্রত্যাখ্যান করেছেন।', 'Request refused', 'Another admin refused your request to change an admin account.'],
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
         'security.doctor_approved' => ['একজন ডাক্তার অনুমোদিত হয়েছেন', 'একজন যাচাইকারী একজন ডাক্তারের আবেদন অনুমোদন করেছেন। ডাক্তার তালিকায় দেখুন।', 'A doctor was approved', 'A reviewer approved the application of a doctor. See the doctors list.'],
+        'security.wallet_payout_asked' => ['ওয়ালেটের টাকা তোলার অনুরোধ', 'আপনার ওয়ালেট থেকে একটি ব্যাংক হিসাবে টাকা চাওয়া হয়েছে। আপনি না চেয়ে থাকলে এখনই ওয়ালেট খুলে অনুরোধটি থামান।', 'Wallet money was asked for', 'Somebody asked for money from your wallet to a bank account. If it was not you, open your wallet now and stop it.'],
         'security.own_second_step_reset' => ['আপনার পিন রিসেট করা হয়েছে', 'একজন অ্যাডমিন আপনার পিন ও দ্বিতীয় ধাপ রিসেট করেছেন, আর সব ডিভাইস সাইন আউট করা হয়েছে। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।', 'Your PIN was reset', 'An admin reset your PIN and second step, and every device was signed out. If you did not ask for this, contact support now.'],
         'security.doctor_recovery_paired' => ['একজন ডাক্তারের নম্বর ও পিন দুটোই বদলেছে', 'অল্প সময়ের মধ্যে একজন ডাক্তারের সাইন ইনের নম্বর বদলানো ও পিন রিসেট করা হয়েছে, দুজন আলাদা অ্যাডমিন করেছেন। অডিট লগে দেখুন, ঠিক না হলে অ্যাকাউন্টটি বন্ধ করুন।', 'Number and PIN of a doctor both changed', 'Within a short time the sign-in number of a doctor was changed and the PIN was reset, by two different admins. See the audit log, and lock the account if this is not right.'],
     ];
@@ -348,6 +349,28 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * "A doctor now" (plan-WP-12 decision 49), in the app only: the patient is looking at the page. No health word, no speciality, no
+     * reason. The `staff.` ones go to the supervisor of the shift and to the office, without a name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array QUEUE = [
+        'booking.queue_in_line' => ['আপনি সারিতে আছেন', 'একজন ডাক্তার খোঁজা হচ্ছে। পাতাটি খোলা রাখুন।', 'You are in the line', 'We are looking for a doctor. Keep the page open.'],
+        'booking.queue_paid_too_late' => ['সারিতে দাঁড়ানো যায়নি', 'টাকা আসার আগেই বুকিংটি শেষ হয়ে গেছে। পুরো টাকা ফেরত পাবেন। চাইলে আবার চেষ্টা করুন।', 'You are not in the line', 'The booking had ended before the payment came. You get all of it back. You can try again.'],
+        'booking.queue_doctor_found' => ['ডাক্তার পাওয়া গেছে', '{{doctor}} আপনাকে দেখবেন। এখনই পাতাটি খুলুন।', 'A doctor is ready', '{{doctor}} will see you. Open the page now.'],
+        'booking.queue_nobody' => ['এখন কোনো ডাক্তার পাওয়া যায়নি', 'সময়মতো কোনো ডাক্তার খালি হননি। আপনার টাকা ফেরত যাবে। অন্য সময়ের জন্য বুক করতে পারেন।', 'No doctor was free', 'No doctor became free in time. Your money goes back. You can book a time instead.'],
+        'booking.queue_back_in_line' => ['আবার সারির শুরুতে', 'ডাক্তার আসতে পারেননি। আপনি আবার সারিতে আছেন, আগের অপেক্ষার সময় হিসাবে আছে।', 'Back in the line', 'The doctor could not come. You are in the line again and keep the time you have waited.'],
+        'booking.queue_ended' => ['পরামর্শটি বাতিল হয়েছে', 'ডাক্তারের জন্য অপেক্ষা শেষ করা হয়েছে। বিস্তারিত বুকিংয়ে দেখুন।', 'The consult is cancelled', 'The wait for a doctor was ended. Open the booking to see more.'],
+        'booking.no_show_patient' => ['আপনাকে পাওয়া যায়নি', 'ডাক্তার অপেক্ষা করেছিলেন, আপনি আসেননি। ভুল মনে হলে আমাদের জানান।', 'You were not there', 'The doctor waited and you did not come. Tell us if this is wrong.'],
+        'booking.no_show_doctor' => ['ডাক্তার আসেননি', 'আমরা দুঃখিত। বিস্তারিত বুকিংয়ে দেখুন, আর চাইলে আবার বুক করুন।', 'The doctor did not come', 'We are sorry. Open the booking to see more. You can book again.'],
+        'staff.queue_nobody_there' => ['রোগী অপেক্ষায়, ডাক্তার নেই', '{{count}} জন রোগী সারিতে, কোনো ডিউটি ডাক্তার চালু নেই।', 'Patients wait and no doctor is there', '{{count}} patients are in the line and no duty doctor is switched on.'],
+        'staff.queue_nobody_left' => ['একজন রোগীকে কেউ নিচ্ছেন না', 'চালু থাকা কোনো ডাক্তার এই রোগীকে নিতে পারছেন না। সারি দেখুন।', 'Nobody takes a patient', 'None of the doctors who are there can take this patient. Look at the line.'],
+        'staff.queue_urgent_nobody_left' => ['জরুরি: একজন রোগীকে কেউ নিচ্ছেন না', 'এই রোগী জরুরি বলে সারির শুরুতে আছেন। এখনই সারি দেখুন।', 'Urgent: nobody takes a patient', 'This patient stands first because it is urgent. Look at the line now.'],
+        'staff.queue_silent_doctor' => ['ডাক্তার হ্যাঁ বলেছেন, কিছু শুরু হয়নি', 'একজন ডাক্তার রোগী নিয়েছেন, কিন্তু সময় পেরিয়ে গেছে। সারি দেখে ঠিক করুন।', 'A doctor said yes and nothing happened', 'A doctor took a patient and the minutes for it are over. Look at the line and decide.'],
+        'staff.doctor_no_shows' => ['একজন ডাক্তার বারবার আসেননি', '৩০ দিনে {{count}} বার একজন ডাক্তার পরামর্শে আসেননি।', 'A doctor did not come several times', 'In 30 days one doctor did not come to {{count}} consults.'],
+    ];
+
+    /**
      * The clock before a consult (plan-WP-15 decisions 12 and 14), in the app: a day, an hour and ten minutes. {{hours}} is the
      * time before the start in which a cancelled booking gives no money back.
      *
@@ -428,12 +451,21 @@ final class NotificationTemplateSeeder extends Seeder
     public const array MONEY = [
         'money.paid' => ['পেমেন্ট হয়ে গেছে', 'আপনার পেমেন্ট পেয়েছি। বিস্তারিত দেখতে পেমেন্টটি খুলুন।', 'Payment received', 'We have your payment. Open it to see the details.'],
         'money.checking' => ['আমরা একটি পেমেন্ট যাচাই করছি', 'আপনার একটি পেমেন্ট আমাদের একজন কর্মী দেখছেন। আবার টাকা দেবেন না, শেষ হলে আমরা জানাব।', 'We are checking a payment', 'One of our staff is looking at your payment. Do not pay again: we tell you when it is done.'],
+        'money.wrong_sum' => ['একটি পেমেন্টের টাকা মেলেনি', 'ব্যাংক যে টাকার কথা জানিয়েছে, তা আপনার পেমেন্টের সঙ্গে মেলে না। এই টাকা নিজে থেকেই আপনার কাছে ফেরত যাবে। এখনো পেমেন্ট না হয়ে থাকলে আর আপনার সময়টি রাখা থাকলে আবার টাকা দিতে পারেন।', 'The sum of a payment did not match', 'The sum the bank reports does not match your payment. That money goes back to you by itself. If it is not paid yet and your time is still kept, you may pay again.'],
         'money.refund_on_its_way' => ['টাকা ফেরত আসছে', 'আপনার টাকা ফেরত দেওয়ার সিদ্ধান্ত হয়েছে, টাকা রওনা হচ্ছে। কত এবং কোথায়, তা পেমেন্টটি খুলে দেখুন।', 'Money is coming back', 'A refund was decided and is on its way. Open the payment to see how much and where to.'],
         'money.refund_arrived' => ['টাকা ফেরত দেওয়া হয়েছে', 'ব্যাংক জানিয়েছে, আপনার টাকা ফেরত পাঠানো হয়েছে। হিসাবে দেখাতে কয়েক দিন লাগতে পারে।', 'Money was sent back', 'The bank says your refund was sent. It can take some days until your account shows it.'],
         'money.refund_in_wallet' => ['টাকা আপনার ওয়ালেটে এসেছে', 'ফেরতের টাকা এখন আপনার দরদী ওয়ালেটে আছে।', 'Money is in your wallet', 'Your refund is in your Dorodi wallet now.'],
         'money.refund_delayed' => ['টাকা ফেরত দিতে দেরি হচ্ছে', 'ব্যাংক এখনো টাকা ফেরত নেয়নি। আমরা কাজটি করছি, আপনাকে কিছু করতে হবে না।', 'A refund takes longer', 'The bank has not taken your refund yet. We are on it, there is nothing you need to do.'],
         'money.request_answered' => ['আপনার অনুরোধের উত্তর এসেছে', 'টাকা ফেরতের অনুরোধের উত্তর দেওয়া হয়েছে। পেমেন্টটি খুলে দেখুন।', 'Your request was answered', 'There is an answer to your refund request. Open the payment to read it.'],
         'money.receipt_ready' => ['রসিদ তৈরি', 'আপনার পেমেন্টের রসিদ তৈরি হয়েছে। পেমেন্টটি খুলে নামিয়ে নিন।', 'Your receipt is ready', 'The receipt of your payment is ready. Open the payment to download it.'],
+        'money.wallet_payout_sent' => ['ওয়ালেটের টাকা রওনা হয়েছে', 'যে কার্ড বা বিকাশ থেকে টাকা এসেছিল, সেখানেই ফেরত যাচ্ছে। পৌঁছাতে কয়েক দিন লাগতে পারে।', 'Wallet money is on its way', 'It goes back to the card or bKash number it came from. This can take some days.'],
+        'money.wallet_payout_paid' => ['ওয়ালেটের টাকা পাঠানো হয়েছে', 'আপনার চাওয়া টাকা পাঠানো হয়েছে। হিসাবে দেখাতে কয়েক দিন লাগতে পারে।', 'Wallet money was sent', 'The money you asked for was sent. It can take some days until your account shows it.'],
+        'money.wallet_payout_refused' => ['টাকা তোলার অনুরোধ মানা যায়নি', 'টাকা আপনার ওয়ালেটেই আছে। কারণ জানতে সহায়তায় কথা বলুন।', 'Your request for wallet money was not accepted', 'The money is still in your wallet. Ask our support for the reason.'],
+        'money.wallet_payout_back' => ['টাকা আবার আপনার ওয়ালেটে', 'পাঠানো টাকা পৌঁছায়নি, তাই আবার আপনার ওয়ালেটে রাখা হয়েছে। চাইলে অন্য হিসাব দিন।', 'The money is in your wallet again', 'The money we sent did not arrive, so it is in your wallet again. You can give another account.'],
+        'money.wallet_changed' => ['আপনার ওয়ালেট বদলেছে', 'আমাদের একজন কর্মী আপনার ওয়ালেটের হিসাব বদলেছেন। ওয়ালেট খুলে দেখুন।', 'Your wallet has changed', 'One of our staff changed the balance of your wallet. Open the wallet to see it.'],
+        'money.due_added' => ['কিছু টাকা বাকি আছে', 'একটি পার্থক্য পরে দেওয়ার জন্য রাখা হয়েছে। ওয়ালেট খুলে দেখুন বা দিয়ে দিন।', 'An amount is still to pay', 'A difference was kept to be paid later. Open your wallet to see it or to pay it.'],
+        'money.due_paid' => ['বাকি টাকা দেওয়া হয়েছে', 'পরিবারের একজন আপনার বাকি টাকা দিয়ে দিয়েছেন। আপনার আর কিছু করতে হবে না।', 'An open amount was paid', 'Somebody of your family paid the amount you still owed. There is nothing left to do.'],
+        'money.due_waived' => ['বাকি টাকা মাফ করা হয়েছে', 'যে টাকা বাকি ছিল, তা আর দিতে হবে না।', 'An open amount was let go', 'You do not have to pay the amount that was still open.'],
         'money.finance_held' => ['একটি পেমেন্ট আটকে আছে', 'একটি পেমেন্ট আপনার সিদ্ধান্তের অপেক্ষায় আছে। টাকার পাতায় দেখুন।', 'A payment is held', 'A payment waits for your decision. See the money pages.'],
         'money.finance_difference' => ['হিসাবে একটি গরমিল', 'আমাদের হিসাব আর ব্যাংকের হিসাব মিলছে না। টাকার পাতায় দেখুন।', 'A difference in the books', 'Our books and those of the bank do not agree. See the money pages.'],
         'money.finance_request' => ['একটি অনুরোধ অপেক্ষায়', 'টাকার একটি বিষয়ে আপনার উত্তর দরকার। টাকার পাতায় দেখুন।', 'A request is waiting', 'A request about money needs an answer. See the money pages.'],
@@ -511,6 +543,11 @@ final class NotificationTemplateSeeder extends Seeder
             'দরদী: আপনার আয়ের টাকা নেওয়ার অ্যাকাউন্ট বদলানো হয়েছে। আপনি না বদলালে এখনই সাপোর্টে যোগাযোগ করুন।',
             'Dorodi: the account your earnings go to was changed. If you did not change it, contact support now.',
         ],
+        // plan-WP-13 decision 29: money of the wallet was asked for to an account. No sum and no end of the account: families share a phone.
+        'security.wallet_payout_asked' => [
+            'দরদী: আপনার ওয়ালেট থেকে একটি ব্যাংক হিসাবে টাকা চাওয়া হয়েছে। আপনি না চেয়ে থাকলে এখনই সাইন ইন করে ওয়ালেটে গিয়ে তা থামান।',
+            'Dorodi: money from your wallet was asked for to a bank account. If this was not you, sign in now and stop it in your wallet.',
+        ],
         // plan-WP-11 decision 50: an admin reset the PIN of a doctor. No name, no reason, no link.
         'security.own_second_step_reset' => [
             'দরদী: একজন অ্যাডমিন আপনার পিন রিসেট করেছেন। {{hours}} ঘণ্টার মধ্যে সাইন ইন করে নতুন পিন দিন। আপনি এটি চেয়ে না থাকলে এখনই সাপোর্টে যোগাযোগ করুন।',
@@ -540,7 +577,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::REMINDERS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REMINDERS, ...self::SMS_POTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
