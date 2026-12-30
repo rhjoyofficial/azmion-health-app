@@ -45,7 +45,7 @@ export type RequestStatus =
 
 export type RecordingMode = 'off' | 'audio_only' | 'audio_video';
 
-type BothNames = { bn: string; en: string };
+export type BothNames = { bn: string; en: string };
 
 export type RecordingRuleRow = {
     ruleId: string;
