@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Vault\Support;
 
+use App\Core\Audit\AuditContext;
 use App\Models\User;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Foundation\Support\PermissionSet;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class AlertDesk
 {
-    public function __construct(private DutyRoster $roster, private PermissionSet $permissions) {}
+    public function __construct(private DutyRoster $roster, private PermissionSet $permissions, private AuditContext $audit) {}
 
     /** Null: neither on duty now nor a supervisor. */
     public function seat(User $user): ?DeskSeat
@@ -62,19 +63,21 @@ final readonly class AlertDesk
         return CriticalAlert::query()->where('critical_alerts.duty_shift_id', $seat->shiftId)->whereNotNull('critical_alerts.outcome')->where('critical_alerts.outcome', '<>', AlertOutcome::NotReached->value);
     }
 
-    /** One alert for this login, or 404. */
+    /** One alert for this login, or 404. Whoever gets it reads and acts from here on as what they are at this desk, on the console and in the app: both logs say so. */
     public function find(User $user, string $alertId): CriticalAlert
     {
         $alert = Str::isUuid($alertId) && Gate::forUser($user)->allows(VaultPermissions::ANSWER_ALERT) ? CriticalAlert::query()->find($alertId) : null;
         if ($alert === null) {
             throw new NotFoundHttpException;
         }
-        if (self::isTheirs($alert, ApprovedDoctor::idOf($user))) {
-            return $alert;
+        $seat = $this->seat($user);
+        if (! self::isTheirs($alert, ApprovedDoctor::idOf($user)) && ($seat === null
+            || (! $this->openFor($seat)->whereKey($alert->id)->exists() && ! $this->closedFor($seat)->whereKey($alert->id)->exists()))) {
+            throw new NotFoundHttpException;
         }
-        $seat = $this->seatOrFail($user);
+        $this->audit->setActorRole($seat?->isSupervisor === true ? 'SUP' : 'DUT');
 
-        return $this->openFor($seat)->whereKey($alert->id)->exists() || $this->closedFor($seat)->whereKey($alert->id)->exists() ? $alert : throw new NotFoundHttpException;
+        return $alert;
     }
 
     /** The doctor who took it, or took it over, until it is finished. */

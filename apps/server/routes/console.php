@@ -164,8 +164,9 @@ Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
 // The critical value alerts no doctor has answered (plan-WP-18 decision 35). In the scheduler itself, so no queue stands between an alert and
-// its escalation; the lock ends after two minutes, because a run that crashed must not silence the next ones for a day.
-Schedule::command('vault:escalate-alerts')->everyMinute()->withoutOverlapping(2);
+// its escalation; the lock ends after two minutes, because a run that crashed must not silence the next ones for a day. In maintenance mode too:
+// nobody can open the desk or the app then, and a dangerous value waits for no release.
+Schedule::command('vault:escalate-alerts')->everyMinute()->withoutOverlapping(2)->evenInMaintenanceMode();
 
 // The vault (plan-WP-18 decisions 9 and 19): uploads whose day is over, the files of deleted papers, and files no row names. The
 // sweep looks at the files of the last week; at night after Friday it looks at all of them.
