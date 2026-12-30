@@ -12,6 +12,7 @@ export type WordSurface =
     | 'patient_money'
     | 'patient_call'
     | 'patient_now'
+    | 'patient_videos'
     | 'console'
     | 'console_call'
     | 'admin'
@@ -76,6 +77,20 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'queue',
+    ],
+    // The health videos: the player and the cards have the words of the website.
+    patient_videos: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'site_videos',
+        'videos',
     ],
     // The page of a call: the first thing it needs is the line, so it carries few words (`forms` came with the papers), and no other page carries its own.
     patient_call: [
@@ -165,6 +180,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_settings',
         'admin_staff',
         'admin_videos',
+        'video_reports',
         'auth',
         'auth_errors',
         'booking',

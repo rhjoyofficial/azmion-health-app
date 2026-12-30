@@ -81,6 +81,10 @@ export default function EditVideo(page: MyVideoPageProps) {
                             <VideoFilesCard
                                 coverUrl={actions.cover}
                                 captionsUrl={actions.captions}
+                                filmCoverUrl={actions.filmCover}
+                                removeCaptionsUrl={actions.removeCaptions}
+                                // A doctor changes nothing while people can watch it.
+                                isPublic={false}
                                 version={version}
                                 hasCaptions={
                                     page.preview === null
@@ -137,7 +141,7 @@ function Standing({
 }) {
     const { t } = useI18n();
     const format = useFormat();
-    const { state, sentBack, takenOff, personShown } = page;
+    const { state, sentBack, takenOff, personShown, officeSaid } = page;
     const isGone = page.film.state === 'gone';
     // The page is not told that the work is paused; a video that could be changed and cannot is the sign of it.
     const isPaused =
@@ -200,6 +204,16 @@ function Standing({
             {sentBack === null ? null : (
                 <Alert tone="warning" title={t('console_videos.sent_back')}>
                     <Said>{sentBack.note}</Said>
+                </Alert>
+            )}
+            {officeSaid === null ? null : (
+                <Alert
+                    tone="warning"
+                    title={t('console_videos.office_said', {
+                        date: format.date(officeSaid.at),
+                    })}
+                >
+                    <Said>{officeSaid.reason}</Said>
                 </Alert>
             )}
             {takenOff === null ? null : (

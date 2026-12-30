@@ -444,6 +444,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/app/prescriptions',
             permission: 'prescriptions.prescriptions.read',
         },
+        // WP-23b: the health videos, for the login itself.
+        {
+            key: 'videos',
+            labelKey: 'nav.patient.videos',
+            icon: Clapperboard,
+            href: '/app/videos',
+            permission: 'education.videos.watch',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',

@@ -32,6 +32,7 @@ export const workPages: Record<string, () => Promise<PageModule>> = {
         '!./pages/admin/specialities/entry-sheet.tsx',
         '!./pages/console/shifts/{swap-answer,swap-request}.tsx',
         '!./pages/console/videos/website-card.tsx',
+        '!./pages/patient/videos/report-video.tsx',
         '!./pages/dev/ui-kit.tsx',
         '!./pages/dev/ui-kit/**',
     ]),
