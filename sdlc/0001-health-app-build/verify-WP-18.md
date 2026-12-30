@@ -370,9 +370,19 @@ A reader who had not written the code read it twice (`d0621a792`, `24f3d7f7f`). 
 | Values, alerts and roster without their code | 126 red, 8 green | this PC, 07557b995 |
 | The points of the first privacy reading without their code | 19 red (some by faults of the tests, repaired in 2d394f547), 60 green | this PC, 767c600c5 |
 | The low points without their code | 8 red, 119 green | this PC, 8f98a87ea |
-| The tests of a hidden value on its paper, with the question taken out of `ofPaper()` and `ofPaperForDoctor()` | NOT YET PROVEN. Five cases red, but four of them are red with the question in place too, because they expect English names on a Bangla page. Only "says to nobody that something is missing" is red for the right reason. To be repaired and seen red again | GitHub, runs 52802474041 (568ce446d) and 52798609927 (762ad26d5) |
+| The five cases of a hidden value on its paper, with the question taken out of `ofPaper()` and `ofPaperForDoctor()` | 5 red, each because the hidden potassium stays on the page of the paper; green with the question. A first red run (52802474041) had proved one of five only: the others failed on English names on a Bangla page | GitHub, run 52820808089, 50a5bce37 (a commit for this run only); green in run 52820696542, d04b6716b |
 | Page tests of the values and alerts, Pint, Larastan, lint, format, types | green | GitHub, run 52798609927, 762ad26d5 |
-| The neighbours: architecture, core, accounts, doctors, notices, health, foundation | 8126 passed, 10 red; nine repaired after it and not yet run again, the tenth (`PayerWordsTest`) is not touched by this branch | GitHub, run 52798587304, 762ad26d5 |
-| All PHP tests of the module, with prescriptions, support, schema, settings | 8218 passed, 4 skipped, 26 red; STILL OPEN, the list stands in the progress notes | GitHub, run 52798609927, 762ad26d5 |
+| The neighbours: architecture, core, accounts, doctors, notices, health, foundation | 8126 passed, 10 red, all ten repaired | GitHub, run 52798587304, 762ad26d5 |
+| Rule sets, settings, admin, samples, schema | 6448 passed, 3 red (faults of the tests), repaired | GitHub, run 52803857294, e56d58c58 |
+| All PHP tests of the module, with prescriptions, support, schema, settings | 8218 passed, 4 skipped, 26 red: two real faults, see below; the rest faults of the tests. All repaired | GitHub, run 52798609927, 762ad26d5 |
+| The two real faults without their repair | red for the right reason: error 500 in the app; no escalation and no worker in maintenance mode | GitHub, run 52821350671, 8d5a74417 (a commit for this run only) |
+| After the repairs: vault, prescriptions, support, the page tests, Pint, Larastan, lint, format, types | 2324 passed, 4 skipped, 1 red: the test of the two logs expected one line too few, repaired in 303d0abcf; the checks without an error | GitHub, run 52821962957, eeae8f41e |
+| STILL GOING: architecture, core, notices, health, foundation, schema, samples, and the repaired test | page tests of the kit green, no PHP result yet | GitHub, run 52822384744, 303d0abcf |
 
 Not checked: a browser journey, a real phone, a real SMS, a native reader of the Bangla words, and the limits of the danger list, which are samples until the medical lead has signed them.
+
+### What the first whole run found
+
+- **The doctor app got an error 500 for every alert it opened.** A look into a record is written down with the role of the reader. On the console a middleware names the role, in the app nobody did. `AlertDesk::find()` names it now for both, by the seat of the doctor: `DUT` on duty, `SUP` for the supervisor. The test "writes into both logs as whom each doctor acted" covers show, take, take over, phone and outcome in the app.
+- **In maintenance mode nothing was escalated.** The command runs then too now, and the workers of the queue `critical` go on (`force` in `config/horizon.php`); without the second the SMS would have waited for the end of the maintenance. The whole queue goes on, so sign-in codes, rings and the ticks of the waiting line too.
+- Two alarms were false. "No worker for `critical` on a local machine": Horizon puts `defaults` under every environment, and the test had not. "Nobody on duty, and the alert was not escalated": the test typed potassium as measured at home; that is a value of a laboratory, so it was refused. With a blood pressure the alert is escalated in the same moment.
