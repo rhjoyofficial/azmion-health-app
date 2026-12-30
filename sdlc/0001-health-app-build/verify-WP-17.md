@@ -116,3 +116,35 @@ The guards of 17b were not taken out one by one as those of 17a were.
 - Browser journeys of 17b, real phones, a real printer, a real camera on the code of a paper.
 - The Bangla has not been read by a native reader.
 - The parts of the sample data with 17b: GitHub runs them.
+
+## The second push of 17b (30 Dec 2026)
+
+What it brings: the office's cancel asks for the role, the own side at that cancel is marked and told, a report that comes after the notice keeps its share, and the 15 red tests of round 52741682295.
+
+| What | Result | Where and on which commit |
+|---|---|---|
+| All tests of the prescriptions, and the files that were red in the round | 1089 passed, 4 skipped, 7 red; the seven repaired, see below | GitHub, run 52794978849, 508d598b6 (main 3de7be01a is inside) |
+| Style, Larastan, lint, format, types of the pages and of the browser tests | no error | the same run |
+| The files with the seven, and every user of the changed test helper | 425 passed, none red; word files 8 of 8; the checks without an error | GitHub, run 52797055143, b5da4e66a |
+
+**Seen red without the code.** The role check at the cancel and the readable audit line: 13 red, 3 green, on a4a5231d9 with the check taken out (`out/w17-red-role2.txt`).
+
+**What the runs found.**
+
+- A real fault: the marks in the audit line of a cancel (`own_side` and the others) were stored as a hash, so nobody could have read them. `PrescriptionVersion::auditFields()` names them now (f441eb79b).
+- A real gap: the page of message texts had no name for the area of the prescriptions. It has one now (b5da4e66a).
+- Five of the seven were faults of the tests: a login with the hash of a number and no number, an address without a sample for its language, and a refusal by the web server that does not run in tests.
+
+**Seals.** Every read of a seal and of its two hashes goes through the cast `Bytea` of `PrescriptionVersion`, which reads with `Bytea::bytes()` since ae3026fc4 is inside. No other place of the module reads these columns raw.
+
+**The other doors of the office, asked the same two questions (role, own side).**
+
+| Door | Role | Own side |
+|---|---|---|
+| Look at a prescription (admin and console) | asked | not asked: number and state only |
+| Read it (admin and console) | asked | refused, and the refusal is logged |
+| Private warnings (admin) | medical lead only | refused, and the refusal is logged |
+| Close for the doctor (admin and console) | asked | asked under the lock of the person |
+| Cancel (admin) | medical lead only | allowed by decision 26, marked, and the other medical leads and the admins are told |
+| Medicine contents and their questions | the key of the medicine rules | no data of a patient |
+| Reports that wait, papers nobody opened, unsigned prescriptions of the office | no route yet; WP-24 must ask both | the same |
