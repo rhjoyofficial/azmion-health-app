@@ -73,6 +73,11 @@ it('counts what is taken back in the same moment once and lets it go once', func
     $take = fn () => app(TakeBackReview::class)->handle($this->patient, $this->consult->id);
     $answer = $countFirst ? $this->pair->raceThenAgain($level, $count, $take) : $this->pair->raceThenAgain($level, $take, $count);
     $sum = fn (): array => $this->pair->on(fn (): array => (array) DB::table('doctor_ratings')->where('doctor_id', $this->consult->doctor_id)->first(['reviews', 'stars']));
+    if (! $countFirst && $level === 'REPEATABLE READ') {
+        // Inside the transaction of the pair the count cannot begin again by itself, as it does in the queue: it left nothing half done, and does its work once more.
+        expect($sum())->toBe([]);
+        $this->pair->on($count);
+    }
     expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull()->and($sum())->toBe($countFirst ? ['reviews' => 4, 'stars' => 17] : ['reviews' => 3, 'stars' => 12]);
 
     // A month later two more have come: with the one that went that makes three, without it there is no step.

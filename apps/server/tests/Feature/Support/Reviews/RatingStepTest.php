@@ -31,6 +31,12 @@ function wp15cCount(): void
     app()->call([new CountReviewsJob, 'handle']);
 }
 
+/** @return list<string> the reviews that are in a public number now */
+function wp15cCounted(): array
+{
+    return array_values(Review::query()->whereNotNull('counted_at')->orderBy('id')->pluck('id')->all());
+}
+
 /** @return array{reviews: int, stars: int}|null */
 function wp15cSum(string $doctor): ?array
 {
@@ -60,16 +66,20 @@ it('teaches a doctor who reads it every day for 60 days only sums of three or mo
         }
         $this->clock->advance('1 day');
         // As the schedule does on the first, and as somebody would who starts it by hand on any other day.
+        $before = wp15cCounted();
         wp15cCount();
+        $after = wp15cCounted();
         $now = wp15cSum($this->doctor) ?? ['reviews' => 0, 'stars' => 0];
         if ($now !== $last) {
-            $seen[] = [$this->clock->now()->format('Y-m'), abs($now['reviews'] - $last['reviews'])];
+            $seen[] = [$this->clock->now()->format('Y-m'), count(array_diff($after, $before)) + count(array_diff($before, $after))];
             $last = $now;
         }
     }
 
+    // One that was taken back after the last step stays in the number until the next one: else the doctor would see it go.
     expect($seen)->not->toBe([])->and(array_unique(array_column($seen, 0)))->toHaveCount(count($seen))
-        ->and($last['reviews'])->toBe(Review::query()->where('status', 'approved')->whereNotNull('counted_at')->count());
+        ->and(min(array_column($seen, 1)))->toBeGreaterThanOrEqual(3)
+        ->and($last['reviews'])->toBe(count(wp15cCounted()));
 });
 
 it('waits until three have come, and shows the number and the words with the same step', function (): void {
@@ -129,10 +139,10 @@ it('drops the words at once when their author takes them back or their account i
     $reviews = RatingFixtures::published($this->office, $this->doctor, [5, 5, 5, 5, 5], 'Clear advice.');
     wp15cCount();
     $reviews[0]->update(['status' => 'withdrawn', 'comment' => null, 'comment_enc' => null]);
-    DB::table('users')->where('id', $reviews[1]->author_user_id)->update(['status' => 'pending_deletion']);
+    DB::table('users')->where('id', $reviews[1]->author_user_id)->update(['status' => 'closed', 'closed_at' => now()]);
     expect(wp15cShown($this->doctor))->toMatchArray(['reviews' => 5])->and(wp15cShown($this->doctor)['words'])->toHaveCount(3);
 
-    DB::table('users')->where('id', $reviews[1]->author_user_id)->update(['status' => 'active']);
+    DB::table('users')->where('id', $reviews[1]->author_user_id)->update(['status' => 'active', 'closed_at' => null]);
     expect(wp15cShown($this->doctor)['words'])->toHaveCount(4);
 });
 

@@ -8,9 +8,9 @@ use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
-use App\Modules\Booking\Models\Slot;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Slot;
 use App\Modules\Support\Models\Review;
 use Illuminate\Support\Facades\DB;
 
