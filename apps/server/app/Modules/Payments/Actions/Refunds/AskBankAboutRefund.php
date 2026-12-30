@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Actions\Refunds;
 
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Contracts\RefundOrder;
+use App\Modules\Payments\Enums\EarlierSays;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Models\Refund;
@@ -20,9 +21,6 @@ final class AskBankAboutRefund
 {
     public const int FIRST_AFTER_HOURS = 6;
 
-    /** The bank cancelled it, and does not say whether the patient has the money. */
-    public const string CANCELLED = 'refund_cancelled';
-
     public function __construct(private readonly GatewayBinding $gateways, private readonly RecordRefundAnswer $record, private readonly EarlierNumbers $earlier) {}
 
     public function handle(string $refundId): void
@@ -35,9 +33,10 @@ final class AskBankAboutRefund
         try {
             $answer = $this->gateways->for($refund->payment->gateway)->refundState($order);
         } catch (GatewayFailed $e) {
-            $isCancelled = $e->why === self::CANCELLED;
+            // Cancelled: the bank does not say whether the patient has the money.
+            $isCancelled = $e->isCancelledRefund();
             $before = $isCancelled || $refund->gateway_refund_ref === null ? $this->earlier->ask($refund) : null;
-            $before?->state === 'done' ? $this->record->arrivedEarlier($refundId, (string) $before->bankRef) : $this->record->notDecided($refundId, isCancelled: $isCancelled);
+            $before?->says === EarlierSays::Arrived ? $this->record->arrivedEarlier($refundId, (string) $before->bankRef) : $this->record->notDecided($refundId, isCancelled: $isCancelled);
 
             return;
         }
@@ -53,10 +52,11 @@ final class AskBankAboutRefund
     private function refused(Refund $refund): void
     {
         $before = $this->earlier->ask($refund);
-        match ($before?->state) {
-            'done' => $this->record->arrivedEarlier($refund->id, (string) $before->bankRef),
-            'processing' => $this->record->notDecided($refund->id),
-            default => $this->record->refused($refund->id),
+        match ($before->says) {
+            EarlierSays::Arrived => $this->record->arrivedEarlier($refund->id, (string) $before->bankRef),
+            EarlierSays::OnItsWay => $this->record->notDecided($refund->id),
+            // This one came to nothing for sure. Its follower asks about the earlier ones again before it leaves (AskBeforeItLeaves).
+            EarlierSays::Unknown, EarlierSays::Nothing => $this->record->refused($refund->id),
         };
     }
 }

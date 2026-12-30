@@ -14,7 +14,6 @@ use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Gateway\GatewayBinding;
-use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
@@ -23,6 +22,8 @@ use App\Modules\Payments\Support\MoneyNotices;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Postings;
+use App\Modules\Payments\Support\RefundQueue;
+use App\Modules\Payments\Support\TranId;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,9 @@ use LogicException;
  */
 final class RecordRefundAnswer
 {
+    /** An earlier number is asked about after a day, then after two, then no less often than this. */
+    private const int EARLIER_APART_DAYS = 3;
+
     public function __construct(
         private readonly GatewayBinding $gateways,
         private readonly Baskets $baskets,
@@ -63,21 +67,25 @@ final class RecordRefundAnswer
 
     /**
      * The money is with the patient, under the number of an earlier try. That number stands on the row from now on, so the line of the bank
-     * finds it; if this try is paid as well, its own line finds nothing and stands in the list of differences.
+     * finds it; if this try is paid as well, its own line finds nothing and stands in the list of differences. A row that was not sent yet
+     * ends here too: its own number is made for the row only, and the bank never hears it.
      */
-    public function arrivedEarlier(string $refundId, string $bankRef): void
+    public function arrivedEarlier(string $refundId, string $bankRef, ?User $by = null, ?string $note = null): void
     {
-        $this->reached($refundId, null, null, function (Refund $refund) use ($bankRef): string {
+        $this->reached($refundId, $by, $note, function (Refund $refund) use ($bankRef): string {
             $this->audit->audit('refund.arrived_earlier', $refund, ['gateway_refund_ref' => $refund->gateway_refund_ref], ['gateway_refund_ref' => $bankRef]);
 
             return $bankRef;
-        });
+        }, orDecided: true);
     }
 
     /** @param Closure(Refund): (string|null) $bankRef */
-    private function reached(string $refundId, ?User $by, ?string $note, Closure $bankRef): void
+    private function reached(string $refundId, ?User $by, ?string $note, Closure $bankRef, bool $orDecided = false): void
     {
         $this->onItsWay($refundId, function (Refund $refund, Payment $payment) use ($refundId, $by, $note, $bankRef): void {
+            if ($refund->status === RefundStatus::Approved->value) {
+                $refund->forceFill(['status' => RefundStatus::Initiated->value, 'gateway_refund_no' => $refund->gateway_refund_no ?? TranId::next('R')])->save();
+            }
             $entryId = $this->postings->refundSent($refund->id, $this->gateways->for($payment->gateway)->clearingAccount(), $refund->to_send_taka);
             $refund->forceFill(['to_send_taka' => 0, 'next_check_at' => null, 'completed_at' => $this->clock->now(), 'journal_entry_id' => $entryId,
                 'gateway_refund_ref' => $bankRef($refund)]);
@@ -88,7 +96,7 @@ final class RecordRefundAnswer
                 $this->payments->change($payment, $now);
             }
             DB::afterCommit(static fn () => RefundDone::dispatch($refundId));
-        });
+        }, $orDecided);
     }
 
     /**
@@ -138,31 +146,60 @@ final class RecordRefundAnswer
         });
     }
 
-    /** Not sent, because an earlier try is on its way after all. It is looked at again tomorrow, and finance hears of it once. */
-    public function waitsForEarlier(string $refundId): void
+    /**
+     * It does not leave: an earlier try is on its way after all, or nobody knows. Finance hears of it once. Looked at again after a day, then
+     * two, then every three; one that only a person sends goes on waiting for that person.
+     *
+     * @param  list<string>  $numbers  our numbers that it waits for; finance looks for them in the panel
+     */
+    public function waitsForEarlier(string $refundId, array $numbers): void
     {
-        DB::transaction(function () use ($refundId): void {
-            $basketId = (string) Refund::query()->whereKey($refundId)->value('checkout_id');
-            $this->baskets->lock([$basketId]);
-            $this->baskets->lockPayments([$basketId]);
-            $refund = $this->baskets->lockRefunds([$basketId])->get($refundId);
-            if ($refund?->status === RefundStatus::Approved->value) {
-                $refund->forceFill(['next_check_at' => $this->clock->now()->addDay()])->save();
-                $this->tellFinance($refund, $refund->id);
+        $this->underLocks($refundId, function (Refund $refund) use ($numbers): void {
+            if ($refund->status !== RefundStatus::Approved->value) {
+                return;
             }
-        }, 3);
+            $now = $this->clock->now();
+            $checks = $refund->checks + 1;
+            $refund->forceFill(['checks' => $checks, 'rule_snapshot' => [...$refund->rule_snapshot, RefundQueue::WAITS_FOR => $numbers],
+                // A press before its time does not put it off.
+                ...($refund->next_check_at?->lessThanOrEqualTo($now) ? ['next_check_at' => $now->addDays(min($checks, self::EARLIER_APART_DAYS))] : [])])->save();
+            $this->tellFinance($refund, $refund->id);
+        });
+    }
+
+    /**
+     * Two people have looked for these numbers in the panel, and none is there: they hold the refund back no longer. It leaves now, or the
+     * person it waits for chooses the way. The caller holds the rows.
+     *
+     * @param  list<string>  $numbers
+     */
+    public function letGo(Refund $refund, array $numbers): void
+    {
+        $isParked = RefundQueue::isParked($refund);
+        $refund->forceFill(['checks' => 0, 'next_check_at' => $isParked ? null : $this->clock->now()])->save();
+        $this->audit->audit('refund.earlier_released', $refund, after: ['earlier' => $numbers]);
     }
 
     /** @param Closure(Refund, Payment): void $write */
-    private function onItsWay(string $refundId, Closure $write): void
+    private function onItsWay(string $refundId, Closure $write, bool $orDecided = false): void
+    {
+        $this->underLocks($refundId, static function (Refund $refund, ?Payment $payment) use ($write, $orDecided): void {
+            if ($refund->status === RefundStatus::Initiated->value || ($orDecided && $refund->status === RefundStatus::Approved->value && $refund->to_send_taka > 0)) {
+                $write($refund, $payment ?? throw new LogicException("refund {$refund->id} has no payment"));
+            }
+        });
+    }
+
+    /** @param Closure(Refund, Payment|null): void $write */
+    private function underLocks(string $refundId, Closure $write): void
     {
         DB::transaction(function () use ($refundId, $write): void {
             $basketId = (string) Refund::query()->whereKey($refundId)->value('checkout_id');
             $this->baskets->lock([$basketId]);
             $payments = $this->baskets->lockPayments([$basketId]);
             $refund = $this->baskets->lockRefunds([$basketId])->get($refundId);
-            if ($refund !== null && $refund->status === RefundStatus::Initiated->value) {
-                $write($refund, $payments->get((string) $refund->payment_id) ?? throw new LogicException("refund {$refund->id} has no payment"));
+            if ($refund !== null) {
+                $write($refund, $payments->get((string) $refund->payment_id));
             }
         }, 3);
     }
@@ -174,7 +211,7 @@ final class RecordRefundAnswer
         $this->audit->audit('refund.'.$status->value, $refund, ['status' => RefundStatus::Initiated->value], ['status' => $status->value, 'cash_taka' => $refund->cash_taka]);
         MoneyDifference::query()->where('refund_id', $refund->id)->where('kind', DifferenceKind::RefundUnknown->value)->where('status', 'open')
             ->update($by === null ? ['status' => 'gone'] : ['status' => 'solved', 'solved_by' => $by->id, 'solved_at' => $this->clock->now(), 'note' => $note]);
-        MoneyApproval::query()->where('kind', TellPanel::KIND)->where('subject_id', $refund->id)->where('status', 'pending')->update(['status' => 'expired']);
+        TellPanel::isOver($refund->id);
     }
 
     /** @param string $event the refund that failed, or the difference that was opened: a refund can come back to finance after somebody closed it */
