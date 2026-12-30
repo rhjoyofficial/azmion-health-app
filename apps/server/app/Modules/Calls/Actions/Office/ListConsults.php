@@ -34,6 +34,7 @@ final class ListConsults
         $breaks = CallDrop::query()->whereIn('call_session_id', $ids)->selectRaw('call_session_id, count(*) AS breaks')->groupBy('call_session_id')->pluck('breaks', 'call_session_id');
         $tried = CallParticipant::query()->whereIn('call_session_id', $ids)->whereNotNull('tried_at')->pluck('call_session_id')->flip();
 
+        /** @var list<array<string, mixed>> $rows */
         $rows = [];
         foreach ($page->data as $head) {
             $consult = $consults->get($head['bookingId']);
