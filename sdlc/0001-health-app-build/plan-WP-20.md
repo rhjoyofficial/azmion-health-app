@@ -167,8 +167,8 @@ DR-10 says so too: the draft after the call first, the live text after it.
 | POST `.../ai/items/{item}/decision` | `ai.drafts.edit`, own consult, not signed | `kept`, `edited`, `removed`; item version | 120 a minute | row |
 | POST `.../ai/drafts/{kind}/again` | same | idempotency key | 3 for a consult | audit |
 | GET `/admin/ai` (AD-31) | `ai.switches.change` or `ai.usage.read` | month | `api` | nothing |
-| PATCH `/admin/ai/switches/{key}` | `ai.switches.change`; medical lead: clinical keys only; vendor and money: admin with a fresh second step; through `SettingsService` | value, reason, version | `api` | history of settings, audit |
-| POST `/admin/ai/test` | same, admin | capability | 6 an hour | job, no person's data: a fixed sentence |
+| (none) a switch of the AI | Changed while building (30 Dec 2026): there is no second way to write a setting. The page `/admin/ai` leads to `/admin/settings/{key}` (WP-09), whose PUT already asks for the right of that very key (medical lead: clinical keys only; vendor and money: admin), the reason, the version and the fresh second step | there | there | history of settings, audit |
+| POST `/admin/ai/test` | `ai.switches.change` and `settings.edit` (admin) | nothing | 6 an hour | job, audit; no person's data: a fixed sentence of ours |
 | GET `/admin/ai/changes` (20b) | `ai.draft_diffs.read` | month, doctor | `api` | audit |
 | GET `/admin/consults/{consult}/ai` (20b) | `ai.consult_aids.read`, medical lead | written reason, 10 letters | 30 an hour | access log with the reason |
 | POST `/admin/ai/evaluations`, GET `.../{id}` (20c) | `ai.evaluation.run` | set version | 6 a day | audit |
