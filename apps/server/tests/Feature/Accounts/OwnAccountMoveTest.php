@@ -248,11 +248,12 @@ describe('the consent of the young person', function (): void {
         [$holder, , , $child] = OwnMoveFixtures::family();
         [$young] = OwnMoveFixtures::young();
         $message = ContactMessage::factory()->create(['phone_enc' => $young->phone_enc]);
-        $before = (array) DB::table('contact_messages')->where('id', $message->id)->first();
+        $row = fn (): string => (string) DB::scalar('SELECT to_jsonb(m)::text FROM contact_messages m WHERE id = ?', [$message->id]);
+        $before = $row();
 
         OwnMoveFixtures::accept($young, OwnMoveFixtures::started($holder, $child, $young))->assertSessionHasNoErrors();
 
-        expect($child->refresh()->user_id)->toBe($young->id)->and((array) DB::table('contact_messages')->where('id', $message->id)->first())->toBe($before);
+        expect($child->refresh()->user_id)->toBe($young->id)->and($row())->toBe($before)->toContain($message->id);
     });
 
     it('carries the own yes to offers when it is ticked', function (): void {
