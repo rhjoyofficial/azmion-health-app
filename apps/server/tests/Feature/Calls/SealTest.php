@@ -6,6 +6,7 @@ use App\Core\Files\BucketDisks;
 use App\Core\Files\FileStore;
 use App\Core\Files\Intake;
 use App\Core\Files\Models\StoredFile;
+use App\Modules\Calls\Actions\Recording\DropPieces;
 use App\Modules\Calls\Actions\Recording\SealPiece;
 use App\Modules\Calls\Actions\Recording\SettleRecording;
 use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
@@ -415,6 +416,52 @@ it('seals the good one of two files, whichever comes first, and says that the ot
         ->and(app(FileStore::class)->read(StoredFile::query()->findOrFail($piece->file_id)))->toBe(ClearTracks::sound());
     Log::shouldHaveReceived('critical')->once();
 })->with(['before it by name' => '-again', 'after it by name' => '.second']);
+
+/** A longer recording of the same voice: more bytes than ClearTracks::sound(). */
+function seal16_longer(): string
+{
+    return ClearTracks::sound(600_000, 'the same voice says something, and goes on to the end');
+}
+
+it('seals the largest of two readable files, also when the shorter one came first', function (): void {
+    Log::spy();
+    [, $piece] = seal16_failed(0);
+    ClearTracks::arrive($piece);
+    seal16_second($piece, seal16_longer());
+    app(SealPiece::class)->handle($piece->id);
+
+    expect($piece->refresh()->status)->toBe('complete')->and($piece->size_bytes)->toBe(strlen(seal16_longer()))->and(seal16_clear())->toBe([])
+        ->and(app(FileStore::class)->read(StoredFile::query()->findOrFail($piece->file_id)))->toBe(seal16_longer());
+});
+
+it('never deletes a file larger than the sealed one: it stays, the health page is red, somebody is called once a day, and it goes with the recording', function (): void {
+    Log::spy();
+    [$scene, $piece] = seal16_failed(0);
+    ClearTracks::arrive($piece);
+    app(SealPiece::class)->handle($piece->id);
+    $sealed = $piece->refresh()->file_id;
+    $larger = seal16_second($piece, seal16_longer());
+    seal16_second($piece, 'a cut one', '-cut');
+    seal16_second($piece, ClearTracks::sound(), '-same');
+    seal16_minute($scene);
+    seal16_minute($scene);
+    expect(app(SealPiece::class)->handle($piece->id))->toBeTrue()->and(seal16_clear())->toBe([$larger])
+        ->and($piece->refresh()->only(['status', 'file_id']))->toBe(['status' => 'complete', 'file_id' => $sealed]);
+    Log::shouldHaveReceived('critical')->withArgs(fn (string $line): bool => str_contains($line, 'larger'))->once();
+    FakeRecorder::free(500);
+    expect(fn () => app(RecordingsCheck::class)->run())->toThrow(RuntimeException::class, 'lies in clear');
+
+    app(DropPieces::class)->handle($piece->recording_id, 'the time of the recording is over');
+    expect(seal16_clear())->toBe([]);
+});
+
+it('keeps a larger file that cannot be read beside the shorter one that was sealed', function (): void {
+    [, $piece] = seal16_failed(0);
+    $broken = ClearTracks::arrive($piece, str_repeat('no sound at all ', 5_000));
+    seal16_second($piece, ClearTracks::sound());
+    app(SealPiece::class)->handle($piece->id);
+    expect($piece->refresh()->status)->toBe('complete')->and($piece->size_bytes)->toBe(strlen(ClearTracks::sound()))->and(seal16_clear())->toBe([$broken]);
+});
 
 it('says nothing about a second file that is the same', function (): void {
     Log::spy();
