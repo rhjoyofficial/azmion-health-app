@@ -39,10 +39,14 @@ export default function OfficeConsults({
             key: 'time',
             header: t('call_office.time'),
             priority: 1,
-            cell: (row) =>
-                row.startsAt === null
-                    ? t('call_office.none')
-                    : format.time(row.startsAt),
+            // The table makes this cell the link of the row: as high as a finger.
+            cell: (row) => (
+                <span className="inline-flex min-h-touch items-center">
+                    {row.startsAt === null
+                        ? t('call_office.none')
+                        : format.time(row.startsAt)}
+                </span>
+            ),
         },
         {
             key: 'number',
@@ -105,7 +109,7 @@ export default function OfficeConsults({
             {waitingUrl === null ? null : (
                 <Link
                     href={waitingUrl}
-                    className="self-start text-label text-text-link underline underline-offset-4"
+                    className="inline-flex min-h-touch items-center self-start text-label text-text-link underline underline-offset-4"
                 >
                     {t('call_office.waiting.title')}
                 </Link>

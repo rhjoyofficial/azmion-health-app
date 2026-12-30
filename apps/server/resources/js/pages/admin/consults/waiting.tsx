@@ -20,7 +20,8 @@ import type {
 import { useLength } from './parts';
 
 const REASON = { minLength: 10, maxLength: 500 };
-const link = 'text-label text-text-link underline underline-offset-4';
+const link =
+    'inline-flex min-h-touch items-center text-label text-text-link underline underline-offset-4';
 
 export default function OfficeWaiting({
     waiting,
