@@ -112,6 +112,10 @@ it('puts a danger above everything, gives it the focus, and asks no more', async
     const alert = screen.getByRole('alert');
     expect(alert).toHaveFocus();
     expect(within(alert).getByText('Shasthyo Batayon')).toBeInTheDocument();
+    // No hospital is known: the button leads to the page where a place can be chosen.
+    expect(
+        within(alert).queryByText('Hospitals nearby'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Your question/)).not.toBeInTheDocument();
     expect(
         screen.queryByRole('button', { name: 'Napa 500 mg' }),
