@@ -94,5 +94,14 @@
     "office_orders.owed.empty": "We owe nobody anything yet",
     "office_orders.owed.all": "All partners together",
     "office_orders.toast.stopped": "The order is stopped.",
-    "office_orders.toast.withdrawn": "The report is out of the record."
+    "office_orders.toast.withdrawn": "The report is out of the record.",
+    "office_orders.event.sent": "Paid and sent to the partner",
+    "office_orders.event.sent_to_pharmacy": "Sent to the pharmacy",
+    "office_orders.event.priced": "The pharmacy named the price",
+    "office_orders.event.declined_no_time": "The partner said no: no time",
+    "office_orders.event.declined_too_far": "The partner said no: too far",
+    "office_orders.event.declined_cannot_do": "The partner said no: cannot do it now",
+    "office_orders.event.declined_other": "The partner said no",
+    "office_orders.event.partner_silent": "The partner did not answer in time, so the order ended",
+    "office_orders.event.partner_reminded": "The partner was reminded"
 }

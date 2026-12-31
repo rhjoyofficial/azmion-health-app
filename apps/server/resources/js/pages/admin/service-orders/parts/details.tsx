@@ -17,6 +17,23 @@ import type {
 } from '@/types/service-pages';
 import { Fact, Facts } from './facts';
 
+/** What the history says to the partner with "you" has words of its own here. */
+const ABOUT_PARTNER = [
+    'sent',
+    'sent_to_pharmacy',
+    'priced',
+    'declined_no_time',
+    'declined_too_far',
+    'declined_cannot_do',
+    'declined_other',
+    'partner_silent',
+    'partner_reminded',
+];
+const eventWord = (note: string) =>
+    ABOUT_PARTNER.includes(note)
+        ? `office_orders.event.${note}`
+        : `partner_desk.event.${note}`;
+
 export function Details({
     details,
     kind,
@@ -90,7 +107,7 @@ export function Details({
                                         ? t(
                                               `office_orders.status.${event.status}`,
                                           )
-                                        : t(`partner_desk.event.${event.note}`)
+                                        : t(eventWord(event.note))
                                 }
                                 meta={format.dateTime(event.at)}
                             />
@@ -190,6 +207,7 @@ function PatientPhone({ url }: { url: string }) {
             <Button
                 variant="secondary"
                 loading={busy}
+                className="h-auto min-h-touch max-w-full py-2 whitespace-normal"
                 onClick={() => void ask()}
             >
                 {t('office_orders.phone')}

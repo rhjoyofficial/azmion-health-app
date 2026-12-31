@@ -120,7 +120,7 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                             ) : (
                                 <a
                                     href={`tel:${contact.phone}`}
-                                    className="underline"
+                                    className="inline-flex min-h-touch items-center underline"
                                 >
                                     {contact.phone}
                                 </a>

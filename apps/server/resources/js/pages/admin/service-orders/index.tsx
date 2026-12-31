@@ -106,7 +106,10 @@ export default function ServiceOrders(props: OfficeOrdersPage) {
                     })}
                 >
                     <p>{t('office_orders.call_text')}</p>
-                    <Link href={CALL_URL} className="underline">
+                    <Link
+                        href={CALL_URL}
+                        className="inline-flex min-h-touch items-center underline"
+                    >
                         {t('office_orders.late_show')}
                     </Link>
                 </Alert>
@@ -117,7 +120,10 @@ export default function ServiceOrders(props: OfficeOrdersPage) {
                     title={t('office_orders.late_title', { count: props.late })}
                 >
                     <p>{t('office_orders.late_text')}</p>
-                    <Link href={LATE_URL} className="underline">
+                    <Link
+                        href={LATE_URL}
+                        className="inline-flex min-h-touch items-center underline"
+                    >
                         {t('office_orders.late_show')}
                     </Link>
                 </Alert>

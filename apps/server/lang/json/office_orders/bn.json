@@ -94,5 +94,14 @@
     "office_orders.owed.empty": "এখনও কারও পাওনা নেই",
     "office_orders.owed.all": "সব পার্টনার মিলে",
     "office_orders.toast.stopped": "অর্ডারটি থামানো হয়েছে।",
-    "office_orders.toast.withdrawn": "রিপোর্টটি রেকর্ড থেকে সরানো হয়েছে।"
+    "office_orders.toast.withdrawn": "রিপোর্টটি রেকর্ড থেকে সরানো হয়েছে।",
+    "office_orders.event.sent": "টাকা দেওয়া হয়েছে, পার্টনারের কাছে গেছে",
+    "office_orders.event.sent_to_pharmacy": "ফার্মেসির কাছে গেছে",
+    "office_orders.event.priced": "ফার্মেসি দাম জানিয়েছে",
+    "office_orders.event.declined_no_time": "পার্টনার রাজি হয়নি: সময় নেই",
+    "office_orders.event.declined_too_far": "পার্টনার রাজি হয়নি: অনেক দূরে",
+    "office_orders.event.declined_cannot_do": "পার্টনার রাজি হয়নি: এখন করা যাচ্ছে না",
+    "office_orders.event.declined_other": "পার্টনার রাজি হয়নি",
+    "office_orders.event.partner_silent": "পার্টনার সময়মতো উত্তর দেয়নি, তাই অর্ডারটি শেষ হয়েছে",
+    "office_orders.event.partner_reminded": "পার্টনারকে মনে করিয়ে দেওয়া হয়েছে"
 }
