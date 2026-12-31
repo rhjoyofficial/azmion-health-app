@@ -243,7 +243,7 @@ it('leads from an open review to the form of that booking, for whoever may read 
     expect($form())->toBeNull();
     $booker->forceFill(['phone_enc' => null, 'phone_hash' => null])->save();
     expect($form())->not->toBeNull();
-    $review->update(['status' => 'done', 'done_at' => now()]);
+    $review->update(['status' => 'done', 'done_at' => now(), 'scores' => ['history taken' => 'yes', 'advice clear' => 'partly'], 'total_score' => 75]);
     expect($form())->toBeNull();
 });
 
