@@ -7,6 +7,7 @@ use App\Core\Auth\Contracts\EmergencyAccessResolver;
 use App\Core\Http\ListQuery;
 use App\Models\User;
 use App\Modules\Accounts\Models\PrivacyRule;
+use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\DoctorPortal\Actions\Emergency\OpenEmergencyAccess;
 use App\Modules\DoctorPortal\Actions\Emergency\ReadInEmergency;
 use App\Modules\DoctorPortal\Models\DoctorChat;
@@ -30,6 +31,7 @@ use Tests\Support\MessageFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures;
 use Tests\Support\RosterFixtures;
+use Tests\Support\RxFixtures;
 use Tests\Support\VaultFixtures;
 
 /*
@@ -219,6 +221,45 @@ it('ends by itself, the page and every link to a paper with it', function (): vo
 
     expect(($this->read)($this->doctor))->toBe('not found')->and(app(VaultItemPolicy::class)->viewAsDoctor($this->doctor, $this->paper)->allowed())->toBeFalse()
         ->and(app(EmergencyAccessResolver::class)->hasOpenWindow($this->doctor, $this->person->id))->toBeFalse();
+});
+
+it('closes at once when the doctor may not work any more, on every door to the record', function (Closure $stop): void {
+    $old = RxFixtures::signedFor($this->person->id, 'paracetamol');
+    ($this->open)($this->doctor);
+    $doors = function (): array {
+        ($this->as)($this->doctor, false);
+        $read = app(ReadInEmergency::class);
+        $list = ListQuery::from(Request::create('/'));
+
+        return [
+            'all' => ($this->try)(fn () => $read->handle($this->doctor, $this->access, $list)),
+            'more' => ($this->try)(fn () => $read->more($this->doctor, $this->access, 'papers', $list)),
+            'prescription' => ($this->try)(fn () => $read->prescription($this->doctor, $this->access, $old->id)),
+            'paper' => ($this->try)(fn () => $read->paper($this->doctor, $this->access, $this->paper->id)),
+            'filter' => app(PrivacyFilter::class)->hides($this->doctor, $this->person->id, 'vault_item', $this->paper->id) ? 'not found' : 'ok',
+            'window' => app(EmergencyAccessResolver::class)->hasOpenWindow($this->doctor, $this->person->id) ? 'ok' : 'not found',
+        ];
+    };
+    expect(array_unique(array_values($doors())))->toBe(['ok']);
+
+    $stop->call($this);
+    $this->doctor->refresh();
+    $lines = DB::table('access_logs')->count();
+
+    expect(array_filter($doors(), static fn (string $one): bool => $one !== 'not found'))->toBe([])->and(DB::table('access_logs')->count())->toBe($lines);
+})->with([
+    'suspended' => [fn () => DB::table('doctors')->where('user_id', $this->doctor->id)->update(['status' => 'suspended', 'is_bookable' => false])],
+    'without the duty role' => [fn () => DB::table('user_roles')->where('user_id', $this->doctor->id)->whereNull('revoked_at')->update(['revoked_at' => now()])],
+    'with a blocked login' => [fn () => DB::table('users')->where('id', $this->doctor->id)->update(['status' => 'locked'])],
+]);
+
+it('stays open to its last minute when the shift ends, and no new one opens', function (): void {
+    ($this->open)($this->doctor);
+    AlertFixtures::endShift($this->shift);
+    expect(($this->read)($this->doctor))->toBe('ok');
+
+    $this->clock->advance('PT30M');
+    expect(($this->read)($this->doctor))->toBe('not found')->and(($this->open)($this->doctor))->toBe('not found');
 });
 
 it('does not grow: a second press finds the same window, and after its end a new one needs its own reason', function (): void {

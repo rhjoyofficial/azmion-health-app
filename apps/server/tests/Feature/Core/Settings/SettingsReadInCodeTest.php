@@ -91,7 +91,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 const SETTINGS_NOT_READ_YET_MAX = 105;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.emergency_minutes', 'access.emergency_notify_patient',
+    'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
@@ -147,6 +147,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
     // plan-WP-22: read at run time by name, like the others.
     'rate_limits.service_orders', 'rate_limits.partner_actions',
+    // plan-WP-19: read at run time by name too.
+    'rate_limits.emergency_access',
     // plan-WP-14: earning (14b) reads the first one.
     'rate_limits.coupon_check',
 ];
