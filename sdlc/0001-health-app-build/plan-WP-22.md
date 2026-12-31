@@ -319,6 +319,20 @@ All four are settings or stand in one place, and can be changed without a rebuil
 
 **Not checked:** the law; the wishes of real labs; no test of the application was run for this plan, only the SQL named above. Library facts were not needed.
 
+## Departures of WP-22a
+
+Written on 31 December 2026, when 22a was finished. The numbers go on from the decisions above. Where the owner or a professional has to agree, the line says so.
+
+34. **At the end of an account the money stays and the health words go** (the rule stands under "Security", here is how). Address, area, visitor and phone are emptied; each line of an ended order loses its name and its link to the price list, the medicine and the prescription. The order, its sums and its steps stay for `retention.finance.years`. An order that a partner still works on, or whose money is still on its way back, makes the deletion wait (`live_order`), and also the removal of a dependant.
+35. **No coupon, tokens or discount step on an order of a partner.** Nobody has decided who would pay for the discount, the partner or we. **The owner decides.**
+36. **Our share of one partner** stands on the partner (`commission_bp`) and changes only with a second person.
+37. **Money that comes back goes the way it was paid:** the wallet part to the wallet, the rest to the card. Open dues of a consult are not put on the bill of a partner.
+38. **A withdrawn report** counts as deleted. The patient, and the doctor who had opened it, see a line about it for 30 days and get a notice in the app, without a word about the content. Values typed from it stay, each with a mark. The wording is **for the medical lead**.
+39. **A report for the wrong person** is written down as an incident each time. The desk that works on incidents comes with WP-24.
+40. **The end of a partner** needs that no order is open. Moving open orders to another partner is not built.
+41. **Caregivers do not see the papers of a lab order**, and a full record does not refuse a report that was paid for.
+42. **Not yet emptied by a deletion:** packages, plans, claims and links to a partner's computer. Nothing writes these tables yet; the package that first writes one builds its eraser, and until then a row there stops the deletion.
+
 ## Review as an attacker
 
 | # | Finding | Weight | Answer |
