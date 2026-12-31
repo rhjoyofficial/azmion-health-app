@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Sheets\SheetWriter;
 use App\Modules\Payments\Actions\Payouts\LeftAccount;
 use App\Modules\Payments\Http\Controllers\Admin\ApprovalsController;
 use App\Modules\Payments\Http\Controllers\Admin\BankFilesController;
@@ -72,6 +73,9 @@ Route::prefix('admin/money')->middleware(['auth', 'device-session', 'surface:adm
         // The whole account number, one line at a time: the PIN, the limit for whoever looks up people, and an audit line for each.
         Route::post('batches/{run}/items/{item}/account', [BatchesController::class, 'account'])->middleware(['can:payments.payout_items.mark_paid', 'can:doctors.bank_details.read', 'step_up', 'throttle:patient_lookup'])
             ->defaults('surface', 'admin')->name('batches.items.account');
+        // plan-WP-24 decision 14: all open lines of a batch as a file for the bank.
+        Route::post('batches/{run}/bank-list/{format}', [BatchesController::class, 'bankList'])->whereIn('format', array_keys(SheetWriter::MIME))
+            ->middleware(['can:payments.payout_items.mark_paid', 'can:doctors.bank_details.read', 'step_up', 'throttle:exports'])->defaults('surface', 'admin')->name('batches.bank-list');
         // WP-13c: the files of the bank, what does not agree, and the books. Only an answer to a difference asks for the PIN.
         $compares = 'can:payments.reconciliation.run';
         Route::get('bank-files', [BankFilesController::class, 'index'])->middleware([$compares, 'throttle:api'])->name('bank-files.index');
