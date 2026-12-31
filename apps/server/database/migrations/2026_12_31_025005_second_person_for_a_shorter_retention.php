@@ -7,9 +7,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /*
- * A second person for what makes the nightly deletion take more (plan-WP-25 decision 9): a shorter time in a retention setting, a higher
- * number in its brake. The body of 022000 with one more question in front (App\Core\Settings\Checks\KeepsLess asks the same in the app).
- * The system actor is let through: only the console writes as it, never a request.
+ * What makes the nightly deletion take more needs a second person (plan-WP-25 decision 9): a shorter time in a `retention.*` setting, a
+ * higher number in its brake (App\Core\Settings\Checks\KeepsLess asks the same in the app). The system actor is let through there: only
+ * the console writes as it, never a request. The rest of the function is the body of 022000.
+ *
+ * Whoever writes it: such a setting has one value for the whole house and is never planned for later, in neither direction. Then the value
+ * in force is all there is to compare with. A plan that stands already stops this migration; it takes none away by itself.
  */
 return new class extends Migration
 {
@@ -17,53 +20,68 @@ return new class extends Migration
 
     public function up(): void
     {
+        $planned = DB::table('setting_changes as c')->where('c.key', 'like', 'retention.%')->where('c.action', '<>', 'cancel')->whereRaw('c.effective_from > now()')
+            ->whereNotExists(fn ($cancel) => $cancel->selectRaw('1')->from('setting_changes as x')->whereColumn('x.cancels_change_id', 'c.id'))->distinct()->orderBy('c.key')->pluck('c.key')->all();
+        if ($planned !== []) {
+            throw new RuntimeException('025005: a change is planned for later in '.implode(', ', $planned).'. A retention setting counts at once from now on: '
+                .'cancel the plan on the page of the setting, then run the migration again.');
+        }
+
         $system = SystemActor::ID;
         DB::unprepared(<<<SQL
             CREATE OR REPLACE FUNCTION setting_change_keeps_less(change setting_changes) RETURNS boolean
             LANGUAGE plpgsql STABLE AS \$\$
             DECLARE
-                least numeric;
-                most numeric;
+                in_force jsonb;
             BEGIN
-                IF change.key NOT LIKE 'retention.%' OR change.action <> 'set' OR change.changed_by = '{$system}'
-                   OR jsonb_typeof(change.new_value) <> 'number' THEN
+                IF change.key NOT LIKE 'retention.%' OR change.changed_by = '{$system}' OR jsonb_typeof(change.new_value) <> 'number' THEN
                     RETURN false;
                 END IF;
-                WITH live AS (
-                    SELECT c.new_value, c.effective_from, c.version FROM setting_changes c
-                    WHERE c.key = change.key AND c.scope_type = change.scope_type AND c.action = 'set'
-                      AND NOT EXISTS (SELECT 1 FROM setting_changes x WHERE x.cancels_change_id = c.id)
-                ), standing AS (
-                    SELECT new_value FROM live WHERE effective_from > change.changed_at
-                    UNION ALL
-                    SELECT coalesce(
-                        (SELECT new_value FROM live WHERE effective_from <= change.changed_at ORDER BY effective_from DESC, version DESC LIMIT 1),
-                        (SELECT d.default_value FROM setting_definitions d WHERE d.key = change.key))
-                )
-                SELECT min(new_value::text::numeric), max(new_value::text::numeric) INTO least, most FROM standing WHERE jsonb_typeof(new_value) = 'number';
+                SELECT coalesce(
+                    (SELECT c.new_value FROM setting_changes c WHERE c.key = change.key AND c.scope_type = 'global' AND c.action = 'set'
+                        AND NOT EXISTS (SELECT 1 FROM setting_changes x WHERE x.cancels_change_id = c.id)
+                        ORDER BY c.effective_from DESC, c.version DESC LIMIT 1),
+                    (SELECT d.default_value FROM setting_definitions d WHERE d.key = change.key)) INTO in_force;
+                IF in_force IS NULL OR jsonb_typeof(in_force) <> 'number' THEN
+                    RETURN false;
+                END IF;
 
-                RETURN coalesce(CASE WHEN change.key LIKE 'retention.brake\_%' THEN change.new_value::text::numeric > least
-                    ELSE change.new_value::text::numeric < most END, false);
+                RETURN CASE WHEN change.key LIKE 'retention.brake\_%' THEN change.new_value::text::numeric > in_force::text::numeric
+                    ELSE change.new_value::text::numeric < in_force::text::numeric END;
             END;
             \$\$;
             SQL);
-        $this->guard('NEW.key <> ALL (ARRAY['.self::KEYS.']) AND NOT setting_change_keeps_less(NEW)');
+        $this->guard(' AND NOT setting_change_keeps_less(NEW)', <<<'SQL'
+                IF NEW.key LIKE 'retention.%' AND (NEW.action <> 'set' OR NEW.scope_type <> 'global') THEN
+                    RAISE EXCEPTION 'setting % has one value for the whole house: it is set, never cleared or set for a part', NEW.key
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                IF NEW.key LIKE 'retention.%' AND NEW.effective_from > NEW.changed_at THEN
+                    RAISE EXCEPTION 'setting % counts at once and is never planned for later', NEW.key
+                        USING ERRCODE = 'check_violation';
+                END IF;
+            SQL);
     }
 
     public function down(): void
     {
-        $this->guard('NEW.key <> ALL (ARRAY['.self::KEYS.'])');
+        $this->guard('', '');
         DB::unprepared('DROP FUNCTION setting_change_keeps_less(setting_changes)');
     }
 
-    /** @param  literal-string  $free  what one person may change alone */
-    private function guard(string $free): void
+    /**
+     * @param  literal-string  $free  more of what one person may change alone
+     * @param  literal-string  $first  what is refused before that is asked
+     */
+    private function guard(string $free, string $first): void
     {
+        $keys = self::KEYS;
         DB::unprepared(<<<SQL
             CREATE OR REPLACE FUNCTION setting_changes_second_person() RETURNS trigger
             LANGUAGE plpgsql AS \$\$
             BEGIN
-                IF {$free} THEN
+                {$first}
+                IF NEW.key <> ALL (ARRAY[{$keys}]){$free} THEN
                     RETURN NEW;
                 END IF;
                 IF NEW.effective_from > NEW.changed_at THEN

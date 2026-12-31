@@ -20,15 +20,14 @@ final class NotScheduled
     /** The step-up classes that are never scheduled. */
     public const array CLASSES = ['brand', 'spec'];
 
-    public const string PROBLEM = 'cannot be scheduled: it takes effect now only';
-
     public static function problem(SettingDefinition $definition, CarbonImmutable $effectiveFrom, CarbonImmutable $now): ?string
     {
-        $onlyNow = in_array($definition->step_up_class, self::CLASSES, true) || in_array($definition->key, SettingsService::SECOND_PERSON_KEYS, true);
+        $onlyNow = in_array($definition->step_up_class, self::CLASSES, true) || in_array($definition->key, SettingsService::SECOND_PERSON_KEYS, true)
+            || str_starts_with($definition->key, KeepsLess::TIMES);
         if (! $onlyNow || ! $effectiveFrom->greaterThan($now)) {
             return null;
         }
 
-        return self::PROBLEM;
+        return 'cannot be scheduled: it takes effect now only';
     }
 }

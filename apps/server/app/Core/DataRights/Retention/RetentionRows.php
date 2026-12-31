@@ -63,7 +63,7 @@ final readonly class RetentionRows
             if ($found === []) {
                 return new RetentionSwept(0, 0, null);
             }
-            $ids = array_map(static fn (object $row): string => (string) $row->id, $found);
+            $ids = self::ids($found);
             $this->lockPeople($ids);
             $this->openDoor(true);
             $gone = DB::select("DELETE FROM {$this->table} old WHERE old.id = ANY (?::uuid[]) AND {$this->moment} < ? AND {$which} AND NOT {$this->held()}
@@ -112,12 +112,21 @@ final readonly class RetentionRows
         if ($this->person === null && $this->login === null) {
             return;
         }
-        $people = array_map(static fn (object $row): string => (string) $row->id, DB::select("SELECT p.id FROM persons p WHERE p.id IN (
+        $people = self::ids(DB::select("SELECT p.id FROM persons p WHERE p.id IN (
                 SELECT {$this->person()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[]))
             OR p.user_id IN (SELECT {$this->login()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[])) ORDER BY p.id FOR UPDATE", [PgArray::literal($ids), PgArray::literal($ids)]));
         if ($people !== []) {
             DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ANY (?::uuid[])', [PgArray::literal($people)]);
         }
+    }
+
+    /**
+     * @param  array<mixed>  $rows
+     * @return list<string>
+     */
+    private static function ids(array $rows): array
+    {
+        return array_values(array_map(static fn (mixed $row): string => (string) data_get($row, 'id'), $rows));
     }
 
     private function openDoor(bool $isOpen): void

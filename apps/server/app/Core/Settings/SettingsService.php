@@ -261,10 +261,7 @@ final class SettingsService
         if ($problem !== null) {
             throw InvalidSettingValue::because($key, $problem);
         }
-        $isLess = ! $this->asSystem && KeepsLess::than($key, $value, array_column($this->valuesFrom($key, $now), 'value'));
-        if ($isLess && $effectiveFrom->greaterThan($now)) {
-            throw InvalidSettingValue::because($key, NotScheduled::PROBLEM);
-        }
+        $isLess = ! $this->asSystem && str_starts_with($key, KeepsLess::TIMES) && KeepsLess::than($key, $value, $this->fresh($key));
         if (! $this->agreedByTwo && ($isLess || in_array($key, self::SECOND_PERSON_KEYS, true))) {
             throw InvalidSettingValue::secondPerson($key, $this->app->make(SecondPerson::class)->ask($key, $value, $actorId, $reason));
         }

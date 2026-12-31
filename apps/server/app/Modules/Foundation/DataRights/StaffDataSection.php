@@ -10,7 +10,9 @@ use App\Core\DataRights\UserDataSection;
 use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Models\StaffProfile;
+use App\Modules\Foundation\Support\StaffApprovals;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -27,7 +29,7 @@ final readonly class StaffDataSection implements UserDataSection
 
     public const string FORMER = 'Former member of staff';
 
-    public function __construct(private Clock $clock) {}
+    public function __construct(private StaffApprovals $approvals, private Clock $clock) {}
 
     public function key(): string
     {
@@ -64,7 +66,11 @@ final readonly class StaffDataSection implements UserDataSection
             $now = $this->clock->now();
             $profiles = DB::table('staff_profiles')->where('user_id', $userId)->where('display_name', '<>', self::FORMER)
                 ->update(['display_name' => self::FORMER, 'title' => null, 'bmdc_number' => null, 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
-            $approvals = DB::select("UPDATE staff_approvals SET new_phone_enc = NULL WHERE target_user_id = ? AND status <> 'pending' AND new_phone_enc IS NOT NULL RETURNING id", [$userId]);
+            // Nobody decides a change of somebody who is gone, and an open one keeps its number: closed first, with its line in the audit log.
+            foreach (StaffApproval::query()->where('target_user_id', $userId)->where('status', 'pending')->orderBy('id')->lockForUpdate()->get() as $waiting) {
+                $this->approvals->close($waiting, 'expired', null, $now);
+            }
+            $approvals = DB::select('UPDATE staff_approvals SET new_phone_enc = NULL WHERE target_user_id = ? AND new_phone_enc IS NOT NULL RETURNING id', [$userId]);
 
             DeletionLines::write($run, 'staff_profiles', $profiles === 0 ? [] : [$userId => null], $now, 'anonymised');
             DeletionLines::write($run, 'staff_approvals', array_fill_keys(array_map(static fn (object $row): string => (string) data_get($row, 'id'), $approvals), null), $now, 'anonymised');
