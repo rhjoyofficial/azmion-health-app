@@ -16,6 +16,7 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Actions\Recordings\RecordingRequests;
+use App\Modules\Admin\Jobs\DailyMetricsJob;
 use App\Modules\Admin\Jobs\DrawSampleJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
@@ -303,3 +304,6 @@ Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')-
 Schedule::job(new GiveBackChatsJob)->everyMinute()->withoutOverlapping();
 // The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
 Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The numbers of the first page of the admin panel (plan-WP-24 decision 4): the last three days anew.
+Schedule::job(new DailyMetricsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping(15);

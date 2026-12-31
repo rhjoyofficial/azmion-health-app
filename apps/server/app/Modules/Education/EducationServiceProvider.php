@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Education;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Doctors\Events\DoctorStatusChanged;
@@ -14,6 +15,7 @@ use App\Modules\Education\Policies\HealthVideoPolicy;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
 use App\Modules\Education\Support\VideoDataSection;
+use App\Modules\Education\Support\VideosDesk;
 use App\Modules\Education\Support\VideosThatWait;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +30,9 @@ final class EducationServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(VideosDesk::class, DeskWork::TAG);
+
         $this->app->tag([LowDataBelowStandard::class, VersionsFitTheFolder::class], SettingsService::CROSS_CHECKS);
         $this->app->tag([VideosThatWait::class], WaitingWork::TAG);
         $this->app->tag([VideoDataSection::class], PersonDataRegistry::USER_SECTIONS);

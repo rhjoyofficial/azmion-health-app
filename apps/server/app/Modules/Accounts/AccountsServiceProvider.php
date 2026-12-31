@@ -11,6 +11,7 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\MayStillHear;
@@ -37,6 +38,7 @@ use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
+use App\Modules\Accounts\Support\AccountsDesk;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\AccountWayBack;
 use App\Modules\Accounts\Support\Erasure\DeletionText;
@@ -76,6 +78,9 @@ final class AccountsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(AccountsDesk::class, DeskWork::TAG);
+
         $this->app->scoped(SignInGates::class, AccountsSignInGates::class);
         // plan-WP-08 decision 3: one class decides who may touch whose data, memoised for the request only. scoped(),
         // never singleton(), for PersonAccess and the two Core resolvers it answers, so no answer outlives its request

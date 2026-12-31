@@ -14,11 +14,13 @@ import { adminNav } from '@/kit/navigation/admin-nav';
 import { visibleNodes } from '@/kit/navigation/nav-tree';
 import type { NavNode } from '@/kit/navigation/nav-tree';
 import type { AdminHomePageProps } from '@/types/auth-pages';
+import { HomeWork } from './home-work';
 
 export default function AdminHome({
     roles,
     activeRole,
     actions,
+    work,
 }: AdminHomePageProps) {
     const { t } = useI18n();
     const [role, setRole] = useState<string | undefined>(
@@ -34,8 +36,9 @@ export default function AdminHome({
             activeKey="home"
         >
             <Head title={t('auth.home.title')} />
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
                 <RoleWelcome roleName={(active ?? roles[0])?.name ?? null} />
+                {work ? <HomeWork work={work} /> : null}
                 {roles.length === 0 ? (
                     <StateBlock
                         kind="empty"

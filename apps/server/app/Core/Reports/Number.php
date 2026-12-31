@@ -6,7 +6,7 @@ namespace App\Core\Reports;
 
 /**
  * What one number means, written once (plan-WP-24 decision 1): the tile, the report and the nightly count ask the same class, so two pages
- * cannot disagree. Its name and the sentence that explains it are the words `numbers.<key>.name` and `numbers.<key>.what`.
+ * cannot disagree. Its name and the sentence that explains it are the words `staff_home.number.<key>.name` and `.what`.
  */
 interface Number
 {
@@ -16,6 +16,9 @@ interface Number
     public function key(): string;
 
     public function unit(): Unit;
+
+    /** False: it speaks only of now (what is still to come), so the night writes nothing of it down. */
+    public function isKept(): bool;
 
     /**
      * @param  list<Part>  $by  without one there is always exactly one answer, 0 when there is nothing

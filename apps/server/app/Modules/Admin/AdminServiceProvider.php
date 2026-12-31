@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Admin;
 
 use App\Core\Areas\AreaTree;
+use App\Core\Desk\DeskWork;
 use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\StaffHome;
 use App\Modules\Admin\Console\MakeCmsImageVariants;
+use App\Modules\Admin\Metrics\ReadStaffHome;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Admin\Support\AdminDesk;
 use App\Modules\Admin\Support\AreaScopeTargets;
 use App\Modules\Admin\Support\CachedAreaTree;
 use App\Modules\Admin\Support\CasesOfRecordings;
@@ -30,6 +34,10 @@ final class AdminServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(AdminDesk::class, DeskWork::TAG);
+        $this->app->bind(StaffHome::class, ReadStaffHome::class);
+
         // Group D: CachedAreaTree bound to Core's AreaTree (decision 24): one instance, so the writers and the readers
         // of a process share its pending count. The single-key check of brand.logo_file (decision 25).
         $this->app->singleton(CachedAreaTree::class);

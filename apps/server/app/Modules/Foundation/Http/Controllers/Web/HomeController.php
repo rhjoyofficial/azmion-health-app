@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Http\Controllers\Web;
 use App\Core\Auth\Contracts\DoctorsDay;
 use App\Core\Auth\Contracts\PickedPerson;
 use App\Core\Ui\SharedUiProps;
+use App\Core\Ui\StaffHome;
 use App\Models\User;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Support\PermissionSet;
@@ -50,6 +51,8 @@ final class HomeController
             'roles' => array_map(fn (string $code): array => ['code' => $code, 'name' => (string) ($names[$code] ?? $code)], $held),
             'activeRole' => is_string($active) && in_array($active, $held, true) ? $active : null,
             'actions' => ['setActiveRole' => '/admin/active-role'],
+            // Bound by Admin (plan-WP-24), which this module may not name.
+            'work' => $user instanceof User && app()->bound(StaffHome::class) ? app(StaffHome::class)->for($user) : null,
         ]);
     }
 }
