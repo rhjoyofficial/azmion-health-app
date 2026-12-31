@@ -266,7 +266,7 @@ describe('a rule for earning', () => {
 it('tokens and invites are numbers, with what is still open', () => {
     renderKit(<Tokens {...numbers} />);
 
-    for (const text of ['1,234,567', '10,288\u09f3', '25']) {
+    for (const text of ['12,34,567', '10,288\u09f3', '25']) {
         expect(screen.getByText(text)).toBeInTheDocument();
     }
 });

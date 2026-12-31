@@ -53,15 +53,16 @@ describe.each(Object.entries(pages))('%s', (_name, { url, node }) => {
 });
 
 const forms = [
-    ['bn', 'coupons', <Coupons {...page} />, COUPONS],
-    ['en', 'coupons', <Coupons {...page} />, COUPONS],
-    ['bn', 'rules', <EarnRules {...rules} />, RULES],
-    ['en', 'rules', <EarnRules {...rules} />, RULES],
+    ['bn', 'coupons', 'codes'],
+    ['en', 'coupons', 'codes'],
+    ['bn', 'rules', 'rules'],
+    ['en', 'rules', 'rules'],
 ] as const;
 
 it.each(forms)(
     'the form for a new one fits a phone, %s, %s',
-    async (locale, name, node, url) => {
+    async (locale, name, which) => {
+        const { node, url } = pages[which];
         await browser.viewport(360, 800);
         await renderKitPage(node, {
             locale,
