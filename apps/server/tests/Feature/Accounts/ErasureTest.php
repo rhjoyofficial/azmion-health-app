@@ -616,6 +616,8 @@ const ERASE_TYPED = [
     'doctor_chat_messages' => ['body_enc'], 'doctor_chats' => ['release_reason'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
+    // WP-22: where they live and who came to them (OrdersAtDeletionTest).
+    'service_orders' => ['address_enc', 'visitor_name_enc', 'visitor_phone_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).
     'ai_drafts' => ['content_enc'],
     // WP-16: what was written beside a call, and what the doctor said about how it ended: they stay sealed with the health record, and the
@@ -640,6 +642,8 @@ const ERASE_NOBODY_WROTE = [
     'call_participants' => ['removed_reason', 'tried_reason'],
     // WP-15c: why a review is not shown, a word of the list of the desk (ReviewReasons).
     'reviews' => ['reject_reason'],
+    // WP-22: why money goes back, a step of the history and why a lab took a report back, each a word of a list.
+    'service_orders' => ['refund_reason'], 'service_order_events' => ['note'], 'vault_items' => ['withdrawn_reason'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {

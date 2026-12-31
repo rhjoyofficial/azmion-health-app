@@ -9,6 +9,7 @@ use Illuminate\Routing\Route as RouteOf;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
+use Tests\Support\OpenApiAnswer;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PaymentPagesContract;
 use Tests\Support\PeopleFixtures;
@@ -110,7 +111,7 @@ it('goes from the menu to the lab, its tests and times, the payment and the list
     $row = ($this->page)('/orders', 'patient/orders/index')['orders']['data'][0];
     expect([$row['order']['number'], $row['order']['partner'], $row['order']['totalTaka'], $row['order']['payBy']])->toBe([$order->number, 'Popular Lab', 400, '2027-01-15T06:30:00Z']);
     $show = ($this->page)("/orders/{$order->id}", 'patient/orders/show');
-    expect([$show['address'], $show['payUrl'], $show['cancelUrl'], array_column($show['history'], 'note')])
+    expect([$show['address'], $show['payPageUrl'], $show['cancelUrl'], array_column($show['history'], 'note')])
         ->toBe(['House 7, Road 3', "{$this->base}/orders/{$order->id}/pay", "{$this->base}/orders/{$order->id}/cancel", ['placed']]);
 });
 
@@ -134,7 +135,7 @@ it('pays, and cancels with all of the money going back', function (): void {
     PeopleFixtures::form('post', "{$this->base}/orders/{$order->id}/cancel")->assertStatus(303)->assertRedirect("{$this->base}/orders/{$order->id}");
 
     $page = ($this->page)("/orders/{$order->id}", 'patient/orders/show');
-    expect([$page['order']['status'], $page['order']['moneyBack'], $page['payUrl'], $page['cancelUrl']])->toBe(['cancelled', 'on_its_way', null, null]);
+    expect([$page['order']['status'], $page['order']['moneyBack'], $page['payPageUrl'], $page['cancelUrl']])->toBe(['cancelled', 'on_its_way', null, null]);
 });
 
 it('is a 404 for an order of somebody else on every address', function (): void {
@@ -157,7 +158,9 @@ it('is a 404 for an order of somebody else on every address', function (): void 
 it('does the same for the app', function (): void {
     $headers = PeopleFixtures::app($this->user);
     $key = ['Idempotency-Key' => (string) Str::uuid()];
-    $first = PeopleFixtures::api('post', '/api/v1/lab-orders', ($this->sent)(), [...$headers, ...$key])->assertCreated()->json('data');
+    $placed = PeopleFixtures::api('post', '/api/v1/lab-orders', ($this->sent)(), [...$headers, ...$key])->assertCreated();
+    OpenApiAnswer::assertMatches('/lab-orders', 'post', $placed);
+    $first = $placed->json('data');
     $again = PeopleFixtures::api('post', '/api/v1/lab-orders', ($this->sent)(), [...$headers, ...$key])->assertCreated()->json('data');
     expect($again['id'])->toBe($first['id'])->and(ServiceOrder::query()->count())->toBe(1)->and([$first['total_taka'], $first['status']])->toBe([400, 'requested']);
 
@@ -165,7 +168,11 @@ it('does the same for the app', function (): void {
         ->and(PeopleFixtures::api('get', "/api/v1/lab-orders/{$first['id']}", [], $headers)->assertOk()->json('data.lines.0.taka'))->toBe(400)
         ->and(PeopleFixtures::api('get', "/api/v1/service-orders/{$first['id']}/pay", [], $headers)->assertOk()->json('data.without_wallet.to_pay_taka'))->toBe(400);
 
+    OpenApiAnswer::assertMatches('/lab-orders', 'get', PeopleFixtures::api('get', '/api/v1/lab-orders', [], $headers));
+    OpenApiAnswer::assertMatches('/lab-orders/{order}', 'get', PeopleFixtures::api('get', "/api/v1/lab-orders/{$first['id']}", [], $headers));
+
     PeopleFixtures::api('post', '/api/v1/lab-orders', ($this->sent)(['total_taka' => 1]), [...$headers, 'Idempotency-Key' => (string) Str::uuid()])
         ->assertStatus(409)->assertJson(['code' => 'price_changed', 'total_taka' => 400]);
-    PeopleFixtures::api('post', "/api/v1/orders/lab/{$first['id']}/cancel", [], [...$headers, 'Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('data.status', 'cancelled');
+    $cancelled = PeopleFixtures::api('post', "/api/v1/orders/lab/{$first['id']}/cancel", [], [...$headers, 'Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('data.status', 'cancelled');
+    OpenApiAnswer::assertMatches('/orders/lab/{order}/cancel', 'post', $cancelled);
 });

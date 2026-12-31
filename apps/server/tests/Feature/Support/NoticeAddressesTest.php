@@ -54,6 +54,10 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['app', 'critical_alert', '/app/people/'.NOTICE_PERSON.'/vault/alerts/'.NOTICE_THING],
     ['console', 'critical_alert', '/console/critical-alerts/'.NOTICE_THING],
     ['admin', 'critical_alert', null],
+    // plan-WP-22: a lab took a report back; the values that were typed from it, and the line of the doctor who had read it.
+    ['app', 'withdrawn_report', '/app/people/'.NOTICE_PERSON.'/vault/values'],
+    ['console', 'withdrawn_report', '/console/shared-records'],
+    ['admin', 'withdrawn_report', null],
     ['admin', 'phone_move', '/admin/phone-moves/'.NOTICE_THING],
     ['console', 'doctor_document_type', '/console/credentials'],
     ['console', 'doctor_fee_offer', '/console/fee-offers'],

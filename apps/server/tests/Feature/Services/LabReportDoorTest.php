@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Foundation\SignIn\Surface;
@@ -16,12 +17,14 @@ use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ShownValue;
 use App\Modules\Vault\Support\WithdrawnReports;
+use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\BookingFixtures;
 use Tests\Support\ContentFixtures;
+use Tests\Support\NoticeFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PeopleFixtures;
@@ -308,6 +311,27 @@ it('keeps the values that were typed from it, and says beside each that its repo
         // For the app, and for the doctor on duty who sees such a value.
         ->and($marks->map(fn (ShownValue $one): bool => ObservationResource::api($one)['is_report_withdrawn'])->all())->toBe([true, false])
         ->and($marks->map(fn (ShownValue $one): bool => ObservationResource::duty($one)['is_report_withdrawn'])->all())->toBe([true, false]);
+});
+
+it('tells the patient and the doctor who had read it, in the app, with a way to the values and no word about what it was', function (): void {
+    $this->seed(NotificationTemplateSeeder::class);
+    $item = rep22_sent();
+    [$doctor] = rep22_readByDoctor($item);
+    VaultFixtures::doctor();
+    OfficeFixtures::signIn($this->desk);
+    foreach (['wrong_file', 'unreadable'] as $reason) {
+        // The second press changes nothing and tells nobody.
+        rep22_press("report/{$item->id}/withdraw", ['reason' => $reason])->assertSessionHasNoErrors();
+    }
+
+    $told = Notification::query()->where('template_key', 'like', 'vault.report_withdrawn%')->get()->keyBy('user_id');
+    expect($told->map->template_key->all())->toEqual([$this->user->id => 'vault.report_withdrawn', $doctor->id => 'vault.report_withdrawn.doctor'])
+        ->and($told->map->person_id->unique()->values()->all())->toBe([$this->person->id])
+        ->and(DB::table('message_logs')->whereIn('template_key', ['vault.report_withdrawn', 'vault.report_withdrawn.doctor'])->count())->toBe(0);
+    $body = (string) $told[$this->user->id]->body_enc;
+    expect($body)->not->toContain($item->title)->not->toContain($this->lab->name)->not->toContain('Rahima');
+    expect(NoticeFixtures::shown($this->user, 'vault.report_withdrawn'))->toMatchArray(['body' => $body, 'href' => "/app/people/{$this->person->id}/vault/values"])
+        ->and(NoticeFixtures::shown($doctor, 'vault.report_withdrawn.doctor')['href'])->toBe('/console/shared-records');
 });
 
 it('says nothing of it to a doctor who may not read records any more', function (): void {
