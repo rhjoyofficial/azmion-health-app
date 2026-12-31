@@ -22,6 +22,8 @@ const requestJson = vi.hoisted(() => vi.fn());
 vi.mock('@/kit/admin/request-json', () => ({ requestJson }));
 vi.mock('@/kit/helper/live', () => ({ default: () => null }));
 
+// oxlint-disable-next-line typescript/unbound-method
+const visit = vi.mocked(router.visit);
 const ok = (data: unknown) => ({ ok: true, status: 200, data });
 const no = (message: string | null = null) => ({
     ok: false,
@@ -208,9 +210,7 @@ it('shows the lines that go to a doctor and leaves out what is not ticked', asyn
         body: { lines: ['q1'] },
     });
     await waitFor(() =>
-        expect(vi.mocked(router).visit).toHaveBeenCalledWith(
-            '/app/doctor-chats/c1',
-        ),
+        expect(visit).toHaveBeenCalledWith('/app/doctor-chats/c1'),
     );
 });
 
