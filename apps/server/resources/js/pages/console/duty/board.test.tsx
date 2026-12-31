@@ -93,7 +93,7 @@ it('shows a duty doctor numbers and no patient', () => {
         ).getByText('3'),
     ).toBeInTheDocument();
     expect(screen.queryByText(word('board.members'))).toBeNull();
-    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText(word('board.patients'))).toBeNull();
 });
 
 it('gives the supervisor the form only after a reason, and forgets it when it is closed', async () => {

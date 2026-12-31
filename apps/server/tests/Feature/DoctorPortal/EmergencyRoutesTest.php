@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Booking\Models\BookingIntervention;
+use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\EmergencyAccess;
@@ -10,7 +10,7 @@ use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AlertFixtures;
-use Tests\Support\CalendarFixtures;
+use Tests\Support\DutyFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
@@ -43,7 +43,7 @@ beforeEach(function (): void {
 it('asks for the reason, and shows the record to the one who opened it, never kept in a browser', function (): void {
     ($this->in)();
     $page = $this->get($this->ask)->assertOk()->viewData('page');
-    $contract = new PagesContract(['types/work-pages.d.ts'], strict: true);
+    $contract = new PagesContract(['types/work-pages.d.ts', 'types/accounts-pages.d.ts', 'types/auth-pages.d.ts', 'kit/data/list-query.ts'], strict: true);
     expect($page['component'])->toBe('console/emergency/ask')
         ->and($page['props'])->toMatchArray(['place' => 'critical_alert', 'placeId' => $this->alert->id, 'minutes' => 30, 'reasonMin' => 20, 'openUrl' => EMERGENCY_DOOR])
         ->and($contract->mismatches('EmergencyAskPage', array_intersect_key($page['props'], $contract->membersOf('EmergencyAskPage'))))->toBe([])
@@ -107,7 +107,7 @@ it('takes no unknown place and no id that is none', function (array $wrong): voi
 })->with([[['place' => 'booking']], [['place_id' => '1']], [['place_id' => null]]]);
 
 it('stops a login that tries one after the other', function (): void {
-    MessageFixtures::setting('rate_limits.emergency_access', ['max' => 2, 'per_minutes' => 60, 'by' => 'user']);
+    MessageFixtures::setting('rate_limits.emergency_access', [2, 60]);
     ($this->in)();
     $try = fn (): int => $this->postJson(EMERGENCY_DOOR, [...$this->fields, 'place_id' => (string) Str::uuid7()])->status();
 
@@ -150,10 +150,8 @@ it('leads there from a consult whose record is not open, and from no other', fun
 });
 
 it('leads the supervisor there from each patient of the line', function (): void {
-    $head = RosterFixtures::doctor(['SUP'], 'Head of the shift');
-    CalendarFixtures::seat($this->shift->id, $head->id, 'supervisor');
     $entry = QueueFixtures::entry(QueueFixtures::inLine());
-    $this->doctor = RosterFixtures::login($head);
+    $this->doctor = DutyFixtures::leader($this->shift);
     ($this->in)();
     $rows = $this->get('/console/duty/queue')->assertOk()->viewData('page')['props']['rows'];
 

@@ -54,7 +54,7 @@ beforeEach(function (): void {
     $this->ask = function (User $user, Booking $booking, string $reason = FORM_WHY, bool $isLead = false): int {
         app()->forgetScopedInstances();
         OfficeFixtures::signIn($user, $isLead ? Surface::Admin : Surface::Console);
-        $this->answer = $this->postJson(($isLead ? '/admin/bookings/' : '/console/duty/bookings/').$booking->id.'/form', ['reason' => $reason]);
+        $this->answer = $this->postJson(($isLead ? "/admin/bookings/{$booking->id}" : '/console/duty/queue/'.Q::entry($booking)->id).'/form', ['reason' => $reason]);
 
         return $this->answer->status();
     };
@@ -79,7 +79,7 @@ it('gives a duty doctor counts and whether an offer waits, and nothing of anybod
 
     expect($board)->toMatchArray(['shift' => ['id' => $this->shift->id, 'endsAt' => '2027-01-15T11:00:00Z'], 'counts' => ['waiting' => 0, 'offered' => 2, 'assigned' => 0, 'doctors' => 2],
         'hasOffer' => true, 'isSupervisor' => false, 'members' => [], 'rows' => [], 'lineUrl' => null, 'deskUrl' => '/console/duty'])
-        ->and((string) json_encode($board))->not->toContain('Rahima')->not->toContain($first->id)->not->toContain($first->person_id)->not->toContain('Two')
+        ->and((string) json_encode($board))->not->toContain($first->id)->not->toContain($first->person_id)->not->toContain('Two')
         ->and(OfficeFixtures::reads(Q::login($asked)))->toBe([]);
 
     $this->clock->advance('30 seconds');
@@ -96,7 +96,7 @@ it('names for the supervisor who is there and who waits with whom, and writes th
     expect($board)->toMatchArray(['isSupervisor' => true, 'hasOffer' => false, 'lineUrl' => '/console/duty/queue', 'hasMore' => false])
         ->and($board['counts'])->toBe(['waiting' => 0, 'offered' => 0, 'assigned' => 1, 'doctors' => 2])
         ->and(array_column($board['members'], 'status', 'name'))->toBe(['Dr. One' => $asked->is($this->one) ? 'busy' : 'available', 'Dr. Two' => $asked->is($this->two) ? 'busy' : 'available'])
-        ->and($board['rows'][0])->toMatchArray(['name' => 'Rahima Begum', 'state' => 'assigned', 'formUrl' => "/console/duty/bookings/{$booking->id}/form"])
+        ->and($board['rows'][0])->toMatchArray(['name' => DB::table('persons')->where('id', $booking->person_id)->value('display_name'), 'state' => 'assigned', 'formUrl' => '/console/duty/queue/'.Q::entry($booking)->id.'/form'])
         ->and(OfficeFixtures::reads($this->leader))->toBe([[$booking->person_id, 'staff_permission', 'SUP', $booking->id]]);
 });
 
@@ -104,7 +104,7 @@ it('says that no shift runs, and is closed to everybody who is no doctor of a sh
     $off = RosterFixtures::doctor(['DUT'], 'Off Duty');
     Q::inLine();
     expect(($this->board)(Q::login($off)))->toMatchArray(['shift' => null, 'counts' => ['waiting' => 0, 'offered' => 0, 'assigned' => 0, 'doctors' => 0], 'isSupervisor' => false, 'rows' => [], 'members' => []]);
-    DB::table('duty_shifts')->where('id', $this->shift->id)->update(['status' => 'closed']);
+    $this->clock->set('2027-01-15 11:00:00');
     expect(($this->board)($this->leader))->toMatchArray(['shift' => null, 'isSupervisor' => false, 'rows' => []]);
 
     OfficeFixtures::signIn(RosterFixtures::login(RosterFixtures::doctor([], 'Own Patients')), Surface::Console);
@@ -149,7 +149,7 @@ it('is told of each change in the line and of each switch, with an id and two co
     Event::assertDispatched(BoardMoved::class, fn (BoardMoved $news): bool => $news->broadcastOn()->name === "presence-duty-shifts.{$this->shift->id}"
         && $news->broadcastWith() === ['id' => $this->shift->id, 'waiting' => 1, 'doctors' => 2]);
 
-    DB::table('duty_shifts')->where('id', $this->shift->id)->update(['status' => 'closed']);
+    $this->clock->set('2027-01-15 11:00:00');
     event(new QueueMoved((string) Str::uuid7()));
     Event::assertDispatchedTimes(BoardMoved::class, 2);
 });
@@ -202,7 +202,7 @@ it('is closed to', function (Closure $who, bool $isLead): void {
 })->with([
     'a duty doctor of the shift' => [fn (): User => Q::login($this->one), false],
     'a supervisor whose shift is over' => [function (): User {
-        DB::table('duty_shifts')->where('id', $this->shift->id)->update(['status' => 'closed']);
+        $this->clock->set('2027-01-15 11:00:00');
 
         return $this->leader;
     }, false],

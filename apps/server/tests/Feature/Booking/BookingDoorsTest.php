@@ -67,6 +67,8 @@ it('has a key and a limiter before every route of the module, and the person whe
     ksort($table);
 
     expect($table)->toBe([
+        'admin.booking-forms.show' => 'can:booking.intake.read throttle:api',
+        'admin.booking-forms.voice-note' => 'can:booking.intake.read throttle:api signed',
         'admin.bookings.called' => 'can:booking.bookings.read_office throttle:api can:booking.bookings.change',
         'admin.bookings.cancel' => 'can:booking.bookings.read_office throttle:api can:booking.bookings.change',
         'admin.bookings.doctor-out' => 'can:booking.bookings.read_office throttle:api can:booking.doctor_emergency.act',

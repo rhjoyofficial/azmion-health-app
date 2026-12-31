@@ -24,7 +24,7 @@ beforeEach(function (): void {
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     [$this->shift, $this->doctor] = AlertFixtures::duty();
     $doctorId = AlertFixtures::doctorId($this->doctor);
-    $this->consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id, 'doctor_id' => $doctorId])->id, 'person_id' => $this->person->id, 'doctor_id' => $doctorId]);
+    $this->consult = Consult::factory()->create(['booking_id' => Booking::factory()->instant()->create(['person_id' => $this->person->id, 'doctor_id' => $doctorId])->id, 'person_id' => $this->person->id, 'doctor_id' => $doctorId]);
     $this->in = function (User $who, Surface $surface): void {
         app()->forgetScopedInstances();
         OfficeFixtures::signIn($who, $surface);
@@ -51,7 +51,7 @@ it('takes no other kind, no other weight, no short text and no consult of somebo
     foreach ([['kind' => 'blame'], ['severity' => 'terrible'], ['words' => 'too short'], ['kind' => null], ['consult_id' => 'x']] as $wrong) {
         $this->postJson('/console/incidents', [...$this->said, ...$wrong])->assertStatus(422);
     }
-    $other = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id])->id, 'person_id' => $this->person->id, 'doctor_id' => null]);
+    $other = Consult::factory()->create(['booking_id' => Booking::factory()->instant()->create(['person_id' => $this->person->id])->id, 'person_id' => $this->person->id, 'doctor_id' => null]);
     foreach ([$other->id, (string) Str::uuid7(), 'x'] as $unknown) {
         expect(OfficeFixtures::visit("/console/incidents/new?consult={$unknown}")->status())->toBe(404);
     }

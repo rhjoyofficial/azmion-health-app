@@ -177,7 +177,9 @@ it('tells what is late every day once, never the human who opened it, and shows 
     ($this->run)(LateEmergencyReviewsJob::class);
     expect(($this->told)('staff.emergency_access_late'))->toHaveCount(4);
 
-    PayFixtures::samePhone($admin, $this->doctor);
+    [$atHome] = PeopleFixtures::patient('At Home');
+    PayFixtures::samePhone($admin, $atHome);
+    PayFixtures::samePhone($this->doctor, $atHome);
     $this->clock->advance('P1D');
     ($this->run)(LateEmergencyReviewsJob::class);
     expect(($this->told)('staff.emergency_access_late'))->toHaveCount(5);
