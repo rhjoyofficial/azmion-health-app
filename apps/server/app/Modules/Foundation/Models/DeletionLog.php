@@ -14,9 +14,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * One deletion, anonymisation or tombstone (spec/02 deletion_logs). APPEND-ONLY: the database refuses UPDATE and DELETE.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable $deleted_at
  */
 #[UseFactory(DeletionLogFactory::class)]
-/** @property CarbonImmutable $deleted_at */
 final class DeletionLog extends Model
 {
     /** @use HasFactory<DeletionLogFactory> */
