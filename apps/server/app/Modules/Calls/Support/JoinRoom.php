@@ -8,6 +8,7 @@ use App\Core\Time\Clock;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
 /**
@@ -26,6 +27,9 @@ final class JoinRoom
 
     /** The joiner writes `idle` anew twice a second. */
     private const int IDLE_IS_FRESH_SECONDS = 15;
+
+    /** So often it is asked, four times a second, before it counts as away. */
+    private const int LOOKS = 20;
 
     public function __construct(private readonly Clock $clock) {}
 
@@ -50,7 +54,20 @@ final class JoinRoom
         }
     }
 
-    public function isIdle(): bool
+    /** Can it take a film now? After each one its sign is gone until it looks again, so the next film comes a moment too early. */
+    public function isReady(): bool
+    {
+        for ($look = 0; $look < self::LOOKS; $look++) {
+            if ($this->isIdle()) {
+                return true;
+            }
+            Sleep::for(250)->milliseconds();
+        }
+
+        return false;
+    }
+
+    private function isIdle(): bool
     {
         $sign = $this->path('signs/idle');
         clearstatcache(true, $sign);
