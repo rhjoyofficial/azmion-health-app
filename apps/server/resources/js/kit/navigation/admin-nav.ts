@@ -197,6 +197,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/rule-data/critical-values',
                 permissions: ['admin.clinical_rules.read'],
             },
+            // WP-21: the approved texts of the patient helper.
+            {
+                key: 'helper-topics',
+                labelKey: 'admin_nav.helper_topics',
+                href: '/admin/rule-data/helper-topics',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'medicine-explanations',
+                labelKey: 'admin_nav.medicine_explanations',
+                href: '/admin/rule-data/medicine-explanations',
+                permissions: ['admin.clinical_rules.read'],
+            },
         ],
     },
     {

@@ -91,7 +91,9 @@ final class MedicineSample extends SamplePart
             ->whereNotExists(fn (Builder $r) => $r->from('medicine_rules')->whereColumn('medicine_rules.medicine_id', 'medicines.id')));
         $this->delete($tally, 'ingredients', fn (Builder $q) => $q->where('is_sample', true)
             ->whereNotExists(fn (Builder $m) => $m->from('medicine_ingredients')->whereColumn('medicine_ingredients.ingredient_id', 'ingredients.id'))
-            ->whereNotExists(fn (Builder $l) => $l->from('prescription_item_ingredients')->whereColumn('prescription_item_ingredients.ingredient_id', 'ingredients.id')));
+            ->whereNotExists(fn (Builder $l) => $l->from('prescription_item_ingredients')->whereColumn('prescription_item_ingredients.ingredient_id', 'ingredients.id'))
+            // A version of the explanations that was published is never deleted.
+            ->whereNotExists(fn (Builder $e) => $e->from('medicine_explanations')->whereColumn('medicine_explanations.ingredient_id', 'ingredients.id')));
         $this->delete($tally, 'medicine_import_batches', fn (Builder $q) => $q->where('source', 'sample')
             ->whereNotExists(fn (Builder $m) => $m->from('medicines')->whereColumn('medicines.import_batch_id', 'medicine_import_batches.id')));
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Sample;
 
+use App\Core\Database\Casts\PgArray;
 use App\Core\RuleSets\RuleSetKind;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleTally;
@@ -32,7 +33,7 @@ final class RuleDataSample extends SamplePart
 {
     public const string FINGERPRINT_PREFIX = 'Sample data fingerprint ';
 
-    private const array ENTRY_TABLES = ['medicine_rules', 'danger_signs', 'helplines', 'hospitals', 'critical_value_rules'];
+    private const array ENTRY_TABLES = ['medicine_rules', 'danger_signs', 'helplines', 'hospitals', 'critical_value_rules', 'helper_topics', 'medicine_explanations'];
 
     protected function write(SampleTally $tally): void
     {
@@ -92,6 +93,8 @@ final class RuleDataSample extends SamplePart
             RuleSetKind::CriticalValues => self::criticalValues(),
             RuleSetKind::Helplines => self::helplines(),
             RuleSetKind::Hospitals => self::hospitals(),
+            RuleSetKind::HelperTopics => self::helperTopics(),
+            RuleSetKind::MedicineExplanations => self::medicineExplanations(),
         };
     }
 
@@ -233,5 +236,54 @@ final class RuleDataSample extends SamplePart
         }
 
         return ['table' => 'hospitals', 'rows' => $rows, 'fingerprint' => $rows];
+    }
+
+    /**
+     * The topics of the patient helper. No sentence here is medical advice: the texts say that they are samples, the medical lead writes the real ones.
+     *
+     * @return array{table: string, rows: list<array<string, mixed>>, fingerprint: array<mixed>}
+     */
+    private static function helperTopics(): array
+    {
+        $topics = [
+            ['fever', 'জ্বর', 'Fever', 'জ্বর|গা গরম', 'fever|jor|temperature', 'general-practice'],
+            ['cough_cold', 'কাশি ও সর্দি', 'Cough and cold', 'কাশি|সর্দি', 'cough|cold|kashi|sordi', 'general-practice'],
+            ['stomach', 'পেটের সমস্যা', 'Stomach trouble', 'পেট ব্যথা|গ্যাস', 'stomach|gastric|pet betha', 'internal-medicine'],
+            ['skin', 'চামড়ার সমস্যা', 'Skin trouble', 'চুলকানি|চামড়া', 'itching|skin|chulkani', 'dermatology'],
+            ['blood_pressure', 'রক্তচাপ', 'Blood pressure', 'প্রেশার|রক্তচাপ', 'blood pressure|pressure', 'internal-medicine'],
+            ['child_food', 'শিশুর খাবার', 'Food for a child', 'শিশুর খাবার|বাচ্চার খাবার', 'child food|baby food|bacchar khabar', 'paediatrics'],
+        ];
+        $rows = [];
+        foreach ($topics as $index => [$code, $bn, $en, $phrasesBn, $phrasesEn, $doctor]) {
+            $rows[] = [
+                'code' => $code, 'title_bn' => "নমুনা: {$bn}", 'title_en' => "Sample: {$en}",
+                'body_bn' => 'এটি একটি নমুনা লেখা, চিকিৎসার পরামর্শ নয়। আসল লেখা প্রধান চিকিৎসক লিখবেন।', 'body_en' => 'This is a sample text and no medical advice. The medical lead writes the real one.',
+                'phrases_bn' => PgArray::literal(explode('|', $phrasesBn)), 'phrases_en' => PgArray::literal(explode('|', $phrasesEn)),
+                'speciality_id' => DB::table('specialities')->where('slug', $doctor)->value('id'), 'source' => 'Sample data', 'sort' => $index + 1,
+            ];
+        }
+
+        return ['table' => 'helper_topics', 'rows' => $rows, 'fingerprint' => $topics];
+    }
+
+    /**
+     * One line for the contents of the sample medicines but the last one by name, so that the page shows both: a text, and that there is none.
+     *
+     * @return array{table: string, rows: list<array<string, mixed>>, fingerprint: array<mixed>}
+     */
+    private static function medicineExplanations(): array
+    {
+        $contents = DB::table('ingredients')->whereIn('id', fn (Builder $q) => $q->from('medicine_ingredients')->select('ingredient_id'))->orderBy('name')->pluck('name', 'id')->slice(0, -1)->all();
+        $rows = [];
+        foreach (array_keys($contents) as $id) {
+            $rows[] = [
+                'ingredient_id' => $id,
+                'used_for_bn' => 'নমুনা: এই ওষুধ কিসের জন্য, তা এখানে লেখা থাকবে।', 'used_for_en' => 'Sample: here stands what this medicine is for.',
+                'cautions_bn' => 'নমুনা: কী খেয়াল রাখতে হবে, তা এখানে লেখা থাকবে।', 'cautions_en' => 'Sample: here stands what to be careful about.',
+                'source' => 'Sample data',
+            ];
+        }
+
+        return ['table' => 'medicine_explanations', 'rows' => $rows, 'fingerprint' => array_values($contents)];
     }
 }

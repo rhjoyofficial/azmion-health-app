@@ -27,6 +27,8 @@ final class RuleDataPages
         'critical_values' => 'critical-values',
         'helplines' => 'helplines',
         'hospitals' => 'hospitals',
+        'helper_topics' => 'helper-topics',
+        'medicine_explanations' => 'medicine-explanations',
     ];
 
     public function __construct(private readonly AuditActorLabels $labels) {}

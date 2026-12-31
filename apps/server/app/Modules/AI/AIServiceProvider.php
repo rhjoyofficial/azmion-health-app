@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\AI;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Events\AiListeningChanged;
 use App\Modules\AI\Actions\Brief\ShowBrief;
 use App\Modules\AI\Contracts\AiWork;
 use App\Modules\AI\DataRights\AiDraftsSection;
 use App\Modules\AI\Listeners\FollowTheVisit;
+use App\Modules\AI\RuleData\HelperTopicEntries;
+use App\Modules\AI\RuleData\MedicineExplanationEntries;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\AI\Settings\VendorModeIsTheCeiling;
 use App\Modules\AI\Work\BriefWork;
@@ -34,6 +37,9 @@ final class AIServiceProvider extends ServiceProvider
         $this->app->tag([AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class], SettingsService::CROSS_CHECKS);
         $this->app->bind(VisitBrief::class, ShowBrief::class);
         $this->app->tag(AiDraftsSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->singleton(HelperTopicEntries::class);
+        $this->app->singleton(MedicineExplanationEntries::class);
+        $this->app->tag([HelperTopicEntries::class, MedicineExplanationEntries::class], RuleSetService::ENTRY_HANDLERS);
         $this->app->tag([VoiceNoteWork::class, BriefWork::class, EvaluationWork::class], AiWork::TAG);
     }
 
