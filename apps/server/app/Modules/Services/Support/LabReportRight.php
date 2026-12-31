@@ -29,6 +29,7 @@ final class LabReportRight implements PartnerOrderRight
         private readonly PatientOfOrder $patients,
         private readonly AccessLogger $accessLog,
         private readonly SettingsService $settings,
+        private readonly OrderNotices $notices,
         private readonly Clock $clock,
     ) {}
 
@@ -52,6 +53,11 @@ final class LabReportRight implements PartnerOrderRight
 
     public function toWithdraw(User $user, string $orderId, CarbonImmutable $keptAt): ?bool
     {
+        if (OfficeOfOrders::holds($user)) {
+            // The office knows every order that was sent, and is never too late.
+            return $this->heldByOffice($user, $orderId) ? true : null;
+        }
+
         return $this->held($user, $orderId) === null ? null : $this->withdrawUntil($keptAt)->greaterThan($this->clock->now());
     }
 
@@ -79,6 +85,10 @@ final class LabReportRight implements PartnerOrderRight
     {
         $order = ServiceOrder::query()->findOrFail($orderId);
         $this->moves->change($order, $word, [], $word, $by->id);
+        // A lab can add more than one; that one was taken back is told by the record itself.
+        if ($word === 'report_added') {
+            $this->notices->patient($order, OrderNotices::REPORT, "{$order->id}:".$this->clock->now()->format('U.u'));
+        }
     }
 
     public function partnerNames(array $orderIds): array
@@ -103,6 +113,14 @@ final class LabReportRight implements PartnerOrderRight
         $this->signedIn->assert($user->id);
 
         return $this->own($user, $orderId);
+    }
+
+    private function heldByOffice(User $user, string $orderId): bool
+    {
+        $order = $this->moves->hold($orderId);
+        $this->signedIn->assert($user->id);
+
+        return $order?->sent_at !== null;
     }
 
     private function own(User $user, string $orderId): ?ServiceOrder

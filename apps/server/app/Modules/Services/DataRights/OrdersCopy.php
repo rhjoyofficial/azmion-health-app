@@ -26,9 +26,15 @@ final class OrdersCopy
         $orders = ServiceOrder::query()->where('person_id', $personId)->with(['partner', 'items'])->orderByDesc('created_at')->orderByDesc('id')->get();
         foreach ($orders as $order) {
             $part->line('service_order', $order->number, SectionPart::day($order->created_at), SectionPart::word("service_kind.{$order->kind}"), $order->partner?->name,
-                SectionPart::word("service_status.{$order->status}"), self::taka($order->total_taka));
+                SectionPart::word("service_status.{$order->status}"), $order->priced_at === null ? null : self::taka($order->total_taka));
             foreach ($order->items as $line) {
-                $part->line('service_line', "{$line->name_snapshot} x {$line->quantity}", self::taka($line->line_total_taka));
+                // A pharmacy counts tablets, and what it did not have or has not priced yet has no price.
+                $part->line('service_line', $line->name_snapshot.' x '.($line->pieces ?? $line->quantity),
+                    match (true) {
+                        $line->is_available === false => SectionPart::word('service_missing'),
+                        $order->priced_at === null => null,
+                        default => self::taka($line->line_total_taka),
+                    });
             }
             if ($order->wanted_from !== null) {
                 $part->line('service_visit', self::time($order->wanted_from));

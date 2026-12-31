@@ -37,11 +37,16 @@ const SMS_TODAY = [
     'money.refund_in_wallet' => false, 'money.refund_delayed' => false, 'money.request_answered' => false,
     'money.wrong_sum' => false,
     'support.news' => false, 'support.answered' => false,
+    // plan-WP-22 decision 14.
+    'order.ended' => true, 'order.waiting' => true,
+    // Decision 24: the price of a pharmacy stands for some hours only.
+    'order.priced' => true,
 ];
 
 const SMS_ALL_OFF = [
     'booking_confirmed' => false, 'booking_changed' => false, 'reminder_minutes' => [], 'payment' => false,
     'complaint_answer' => false, 'support' => false, 'doctor_booking' => false, 'consult_without_prescription' => false,
+    'order_ended' => false, 'partner_waiting' => false, 'order_priced' => false,
 ];
 
 beforeEach(function (): void {
@@ -96,6 +101,9 @@ it('switches each notice for itself', function (string $name, mixed $off, mixed 
     ['doctor_booking', false, true, ['booking.doctor_new', 'booking.doctor_moved', 'booking.doctor_cancelled', 'booking.doctor_moved_by_us']],
     ['complaint_answer', false, true, ['complaint.answered']],
     ['consult_without_prescription', false, true, ['consult.closed_for_doctor']],
+    ['order_ended', false, true, ['order.ended']],
+    ['partner_waiting', false, true, ['order.waiting']],
+    ['order_priced', false, true, ['order.priced']],
     ['payment', false, true, [
         'payment.news', 'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
         'money.request_answered', 'money.wrong_sum',

@@ -53,8 +53,10 @@ final class ComposeFilm
                 return;
             }
             $this->room->clear();
-            if (! $this->room->isIdle()) {
-                // Nobody is there to do it. The copy keeps its place; ClearReplaysJob sends it again every minute.
+            if (! $this->room->isReady()) {
+                // Nobody is there to do it. The copy keeps its place; ClearReplaysJob sends what is `queued` again every minute.
+                $this->move($copy, ['status' => 'queued', 'updated_at' => $copy->updated_at]);
+
                 return;
             }
             if (! $this->move($copy, ['status' => 'composing', 'updated_at' => $this->clock->now()])) {

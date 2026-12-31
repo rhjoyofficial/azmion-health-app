@@ -33,6 +33,8 @@ const ADMIN_NAV_LEAVES = [
     'partner-orders' => ['operations > partner-orders', '/admin/partner/orders', ['services.partner_orders.manage']],
     // WP-22: the partners themselves (AD-47).
     'partners' => ['operations > partners', '/admin/partners', ['services.partners.manage']],
+    // WP-22b: all orders at the partners (AD-49).
+    'service-orders' => ['operations > service-orders', '/admin/service-orders', ['services.orders.track']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
     // WP-16: the calls of a day, and what waits for the office.

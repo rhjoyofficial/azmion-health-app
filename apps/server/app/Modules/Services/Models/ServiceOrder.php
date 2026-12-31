@@ -52,6 +52,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $visitor_name_enc
  * @property string|null $visitor_phone_enc
  * @property CarbonImmutable|null $contact_hidden_at
+ * @property CarbonImmutable|null $call_due_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -86,6 +87,7 @@ final class ServiceOrder extends Model
             'visitor_name_enc' => 'encrypted',
             'visitor_phone_enc' => 'encrypted',
             'contact_hidden_at' => 'immutable_datetime',
+            'call_due_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
