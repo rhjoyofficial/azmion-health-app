@@ -13,6 +13,7 @@ import type { OfficeOrderRow, OfficeOrdersPage } from '@/types/service-pages';
 import { ORDER_TONE } from './parts/tones';
 
 const KINDS = ['lab_home_collection', 'lab_walk_in', 'medicine'] as const;
+const CALL_URL = '/admin/service-orders?filter[state]=call';
 const LATE_URL = '/admin/service-orders?filter[state]=late';
 
 export default function ServiceOrders(props: OfficeOrdersPage) {
@@ -62,6 +63,9 @@ export default function ServiceOrders(props: OfficeOrdersPage) {
                     {row.isLate ? (
                         <Badge tone="danger">{t('office_orders.late')}</Badge>
                     ) : null}
+                    {row.isCallDue ? (
+                        <Badge tone="danger">{t('office_orders.call')}</Badge>
+                    ) : null}
                     {row.isPaid ? null : (
                         <Badge tone="neutral">
                             {t('office_orders.unpaid')}
@@ -94,6 +98,19 @@ export default function ServiceOrders(props: OfficeOrdersPage) {
                 </Button>
             }
         >
+            {props.toCall === 0 ? null : (
+                <Alert
+                    tone="danger"
+                    title={t('office_orders.call_title', {
+                        count: props.toCall,
+                    })}
+                >
+                    <p>{t('office_orders.call_text')}</p>
+                    <Link href={CALL_URL} className="underline">
+                        {t('office_orders.late_show')}
+                    </Link>
+                </Alert>
+            )}
             {props.late === 0 ? null : (
                 <Alert
                     tone="warning"
@@ -132,12 +149,12 @@ export default function ServiceOrders(props: OfficeOrdersPage) {
                         kind: 'select',
                         name: 'state',
                         label: t('office_orders.state'),
-                        options: (['late', 'open', 'over'] as const).map(
-                            (state) => ({
-                                value: state,
-                                label: t(`office_orders.state.${state}`),
-                            }),
-                        ),
+                        options: (
+                            ['late', 'call', 'open', 'over'] as const
+                        ).map((state) => ({
+                            value: state,
+                            label: t(`office_orders.state.${state}`),
+                        })),
                     },
                     ...(props.seesOrders ? kinds : []),
                     {

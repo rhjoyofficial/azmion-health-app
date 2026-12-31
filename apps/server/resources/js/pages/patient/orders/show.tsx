@@ -174,8 +174,22 @@ export default function OrderShow(props: OrderShowPage) {
                             >
                                 <span className="min-w-0 break-words">
                                     {line.name}
+                                    {line.pieces === null ? null : (
+                                        <span className="block text-text-secondary">
+                                            {t('services.show.pieces', {
+                                                count: line.pieces,
+                                            })}
+                                        </span>
+                                    )}
+                                    {line.isAvailable === false ? (
+                                        <span className="block text-text-secondary">
+                                            {t('services.show.missing')}
+                                        </span>
+                                    ) : null}
                                 </span>
-                                <MoneyText taka={line.taka} />
+                                {line.taka === null ? null : (
+                                    <MoneyText taka={line.taka} />
+                                )}
                             </li>
                         ))}
                     </ul>

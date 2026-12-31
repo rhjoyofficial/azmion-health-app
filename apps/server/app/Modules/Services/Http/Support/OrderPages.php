@@ -78,7 +78,8 @@ final class OrderPages
     public function more(ServiceOrder $order): array
     {
         return [
-            'lines' => array_values($order->items->map(static fn (ServiceOrderItem $line): array => ['name' => $line->name_snapshot, 'quantity' => $line->quantity, 'taka' => $line->line_total_taka])->all()),
+            'lines' => array_values($order->items->map(static fn (ServiceOrderItem $line): array => ['name' => $line->name_snapshot, 'quantity' => $line->quantity, 'pieces' => $line->pieces,
+                'isAvailable' => $line->is_available, 'taka' => $order->priced_at === null || $line->is_available === false ? null : $line->line_total_taka])->all()),
             'history' => array_values($order->events->map(static fn (ServiceOrderEvent $event): array => ['at' => self::at($event->at), 'status' => $event->to_status, 'step' => $event->step, 'note' => $event->note])->all()),
             'address' => $order->address_enc,
             'visitor' => $order->visitor_name_enc === null ? null : ['name' => $order->visitor_name_enc, 'phone' => $order->visitor_phone_enc],

@@ -12,10 +12,13 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\PartnerShares;
 use App\Modules\Payments\Contracts\SaleDebts;
+use App\Modules\Prescriptions\Events\PrescriptionCancelled;
+use App\Modules\Prescriptions\Events\PrescriptionReplaced;
 use App\Modules\Services\DataRights\LiveOrderBlocker;
 use App\Modules\Services\DataRights\LiveOrderRemoval;
 use App\Modules\Services\DataRights\OrdersSection;
 use App\Modules\Services\DataRights\PartnerUsersSection;
+use App\Modules\Services\Listeners\HearOfEndedPaper;
 use App\Modules\Services\Settings\AnswerHoursInOrder;
 use App\Modules\Services\Settings\ReportsWaitForAlarms;
 use App\Modules\Services\Settings\VisitWindows;
@@ -28,6 +31,7 @@ use App\Modules\Services\Support\OrderStillSays;
 use App\Modules\Services\Support\PartnerBook;
 use App\Modules\Vault\Contracts\PartnerOrderRight;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -58,6 +62,7 @@ final class ServicesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen([PrescriptionReplaced::class, PrescriptionCancelled::class], HearOfEndedPaper::class);
         if ($this->app->routesAreCached()) {
             return;
         }

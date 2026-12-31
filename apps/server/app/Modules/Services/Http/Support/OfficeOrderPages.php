@@ -54,9 +54,10 @@ final class OfficeOrderPages
         $filters = [
             'state' => fn (Builder $query, string $state) => match ($state) {
                 'late' => $query->whereIn('id', $this->answer->late()->select('id')),
+                'call' => $query->whereNotNull('call_due_at'),
                 'open' => $query->whereIn('status', SetPartnerStatus::OPEN),
                 'over' => $query->whereIn('status', self::OVER),
-                default => throw InvalidListQuery::field('filter.state', 'The state is late, open or over.'),
+                default => throw InvalidListQuery::field('filter.state', 'The state is late, call, open or over.'),
             },
             'partner' => static fn (Builder $query, string $word) => $query->whereIn('partner_id',
                 Partner::query()->select('id')->whereRaw("name ILIKE ? ESCAPE '\\'", ['%'.addcslashes($word, '%_\\').'%'])),
@@ -70,6 +71,7 @@ final class OfficeOrderPages
             'orders' => ListQuery::from($request)->filters($filters)->defaultSort('-created_at')->cursor(ServiceOrder::query()->with('partner'))
                 ->through(fn (ServiceOrder $order): array => [...$this->row($order, $sees), 'url' => self::LIST."/{$order->id}"])->toArray(),
             'late' => $this->answer->late()->count(),
+            'toCall' => ServiceOrder::query()->whereNotNull('call_due_at')->count(),
             'seesOrders' => $sees,
             'owedUrl' => OwedPage::URL,
         ];
@@ -111,7 +113,7 @@ final class OfficeOrderPages
     {
         return [
             'id' => $order->id, 'number' => $order->number, 'kind' => $sees ? $order->kind : null, 'partner' => (string) $order->partner?->name, 'status' => $order->status,
-            'isPaid' => $order->checkout_id !== null, 'isLate' => $this->answer->isLate($order), 'answerBy' => self::at($this->answer->endsAt($order)),
+            'isPaid' => $order->checkout_id !== null, 'isCallDue' => $order->call_due_at !== null, 'isLate' => $this->answer->isLate($order), 'answerBy' => self::at($this->answer->endsAt($order)),
             'orderedAt' => self::at($order->created_at), 'totalTaka' => $order->priced_at === null ? null : $order->total_taka,
             'moneyBack' => $order->refund_bp === null || $order->refund_bp === 0 ? null : ($order->refund_settled_at === null ? 'on_its_way' : 'sent'),
         ];
@@ -140,6 +142,7 @@ final class OfficeOrderPages
                 'withdrawUrl' => $report['withdrawnAt'] === null ? "{$url}/report/{$report['id']}/withdraw" : null], LabReports::ofOrder($order->id)),
             'withdrawReasons' => WithdrawLabReport::REASONS,
             'phoneUrl' => "{$url}/phone",
+            'handledUrl' => $order->call_due_at === null ? null : "{$url}/handled",
         ];
     }
 

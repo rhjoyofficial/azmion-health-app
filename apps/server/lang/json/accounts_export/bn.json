@@ -347,6 +347,7 @@
     "accounts_export.value.perk_credit.dropped": "গোনা হয়নি",
     "accounts_export.section.services_orders": "ল্যাব ও ফার্মেসির অর্ডার",
     "accounts_export.label.service_order": "অর্ডার",
+    "accounts_export.value.service_missing": "ফার্মেসিতে ছিল না",
     "accounts_export.label.service_line": "যা অর্ডার করা হয়েছে",
     "accounts_export.label.service_address": "যে ঠিকানায় আসবেন",
     "accounts_export.label.service_visit": "আসার সময়",

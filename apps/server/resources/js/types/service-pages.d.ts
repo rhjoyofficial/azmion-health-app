@@ -2,7 +2,7 @@
 // contract ServicePagesContract (in the page tests) holds both sides together.
 import type { UploadRules } from '@/types/vault-pages';
 import type { CursorMeta } from '@/kit/data/list-query';
-import type { AreaChoices } from './accounts-pages';
+import type { AccountConsentText, AreaChoices } from './accounts-pages';
 
 export type LabKind = 'lab_home_collection' | 'lab_walk_in';
 
@@ -57,6 +57,29 @@ export type LabOrderPage = {
     formId: string;
 };
 
+/** PA-62: medicines of one prescription for a pharmacy. The place stands in the address (`upazila`); the order is a POST to `url`. */
+export type PharmacyOrderPage = {
+    barName: string | null;
+    paperUrl: string;
+    /** Why nothing can be sent now; null: it can. */
+    whyNot: 'paper_ended' | 'already_sent' | 'no_medicine' | 'closed' | null;
+    /** The order that is under way for this prescription. */
+    orderUrl: string | null;
+    versionId: string;
+    medicines: { id: string; name: string; contents: string; dose: string }[];
+    /** When medicines of this prescription were delivered before. */
+    deliveredOn: string | null;
+    upazilaId: string | null;
+    places: AreaChoices;
+    /** Null: no place is chosen yet, or nothing can be sent. */
+    pharmacies: LabRow[] | null;
+    /** The yes that goes with the order; null: there is no released text. */
+    text: AccountConsentText | null;
+    url: string;
+    /** Sent with the order: a second tap on the same page finds the order of the first. */
+    formId: string;
+};
+
 export type OrderKind =
     | LabKind
     | 'medicine'
@@ -99,7 +122,16 @@ export type OrderListPage = {
     orderUrl: string;
 };
 
-export type OrderLine = { name: string; quantity: number; taka: number };
+export type OrderLine = {
+    name: string;
+    quantity: number;
+    /** Tablets or capsules of a pharmacy; null: they are not counted. */
+    pieces: number | null;
+    /** Null: no pharmacy has answered, or this is no medicine. */
+    isAvailable: boolean | null;
+    /** Null: there is no price (yet). */
+    taka: number | null;
+};
 
 export type OrderEvent = {
     at: string;
@@ -195,16 +227,53 @@ export type PartnerReportPage = {
     backUrl: string;
 };
 
+/** One medicine of an order, as the prescription says it, and what the pharmacy answered. */
+export type PartnerMedicineLine = {
+    id: string;
+    name: string;
+    contents: string;
+    dose: string;
+    /** Tablets or capsules for the whole course; null: they cannot be counted. */
+    most: number | null;
+    /** Null: not answered yet. */
+    isAvailable: boolean | null;
+    pieces: number | null;
+    taka: number | null;
+};
+
+/** What a pharmacy reads of a prescription: the medicines of this order and who wrote them. */
+export type PartnerMedicine = {
+    doctor: string;
+    bmdc: string;
+    date: string;
+    /** False: the doctor has changed or cancelled it, so nothing may be sent. */
+    isValid: boolean;
+    /** When medicines of this prescription were delivered before. */
+    deliveredOn: string | null;
+    totalTaka: number | null;
+    /** Until when the patient can pay. */
+    payBy: string | null;
+    lines: PartnerMedicineLine[];
+};
+
 /** AD-63. */
 export type PartnerOrderPage = {
     order: PartnerOrderFacts;
-    patient: { name: string | null; age: number | null; sex: string | null };
+    /** Null: the order of a pharmacy is over. */
+    patient: {
+        name: string | null;
+        age: number | null;
+        sex: string | null;
+    } | null;
     /** Null: the order is over, and the phone and the address are not the partner's business any more. */
     contact: {
         phone: string | null;
         address: string | null;
         area: string | null;
     } | null;
+    /** Null: a lab, or the order is over. */
+    medicine: PartnerMedicine | null;
+    /** Of a lab. */
     lines: { name: string; quantity: number }[];
     shareTaka: number | null;
     history: OrderEvent[];
@@ -220,6 +289,10 @@ export type PartnerOrderPage = {
         sample: string | null;
         /** The page that adds a report. */
         report: string | null;
+        /** A pharmacy says what it has and for how much. */
+        offer: string | null;
+        packed: string | null;
+        onTheWay: string | null;
         complete: string | null;
     };
     listUrl: string;
@@ -345,6 +418,8 @@ export type OfficeOrderFacts = {
     partner: string;
     status: OrderStatus;
     isPaid: boolean;
+    /** Somebody has to phone: the prescription changed while the parcel was on its way. */
+    isCallDue: boolean;
     /** The partner has let it wait for too long. */
     isLate: boolean;
     /** Then the order ends by itself; null: nobody waits for an answer. */
@@ -362,6 +437,7 @@ export type OfficeOrderRow = {
     partner: string;
     status: OrderStatus;
     isPaid: boolean;
+    isCallDue: boolean;
     isLate: boolean;
     answerBy: string | null;
     orderedAt: string;
@@ -375,6 +451,8 @@ export type OfficeOrdersPage = {
     orders: MoreList<OfficeOrderRow>;
     /** How many wait too long for their partner. */
     late: number;
+    /** How many parcels somebody has to phone about. */
+    toCall: number;
     /** False: this reader sees the money and not what was ordered. */
     seesOrders: boolean;
     owedUrl: string;
@@ -403,6 +481,8 @@ export type OfficeOrderDetails = {
     withdrawReasons: WithdrawReason[];
     /** A POST that answers with an OrderPhone and is written down. */
     phoneUrl: string;
+    /** Null: nobody has to phone. */
+    handledUrl: string | null;
 };
 
 /** Whom to call about an order. */
@@ -457,6 +537,7 @@ export type OfficeOwedPage = {
 export type ServicePageComponents = {
     'patient/services/start': ServicesStartPage;
     'patient/services/lab': LabOrderPage;
+    'patient/services/pharmacy': PharmacyOrderPage;
     'patient/orders/index': OrderListPage;
     'patient/orders/show': OrderShowPage;
     'admin/partner/index': PartnerOrdersPage;

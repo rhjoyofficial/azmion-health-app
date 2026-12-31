@@ -32,6 +32,9 @@ final class OrderNotices
 
     public const string REPORT = 'order.report_added';
 
+    /** A pharmacy has named its price and waits for the payment. */
+    public const string PRICED = 'order.priced';
+
     /** To the partner. */
     public const string CAME_IN = 'order.came_in';
 
@@ -39,7 +42,10 @@ final class OrderNotices
 
     public const string STOPPED = 'order.stopped';
 
-    /** The type of the thing for the patient's side, and for the partner. */
+    /** The price of the pharmacy is paid: it can pack. */
+    public const string PAID = 'order.paid';
+
+    /** The type of the thing for the patient's side, and for the partner. The notices write the words themselves, so that a test can read them. */
     public const string ORDER = 'service_order';
 
     public const string PARTNER_ORDER = 'partner_order';
@@ -61,8 +67,8 @@ final class OrderNotices
         // A visit of this morning is worth waking somebody for; a time that has gone by is no reason to hold the SMS back.
         $visit = $order->wanted_from?->greaterThan($this->clock->now()) === true ? $order->wanted_from : null;
         foreach (User::query()->whereIn('id', $side)->orderBy('id')->get() as $user) {
-            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, $key, link: new NotificationLink(self::ORDER, $order->id), personId: $order->person_id,
-                once: implode(':', [$key, $event ?? $order->id, $user->id]), validUntil: $visit, about: new MessageAbout(self::ORDER, $order->id), withSms: $user->id === $texted));
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, $key, link: new NotificationLink('service_order', $order->id), personId: $order->person_id,
+                once: implode(':', [$key, $event ?? $order->id, $user->id]), validUntil: $visit, about: new MessageAbout('service_order', $order->id), withSms: $user->id === $texted));
         }
     }
 
@@ -71,8 +77,8 @@ final class OrderNotices
     {
         $logins = PartnerUser::query()->select('user_id')->where('partner_id', $order->partner_id)->whereNull('revoked_at');
         foreach (User::query()->whereIn('id', $logins)->where('status', 'active')->orderBy('id')->get() as $user) {
-            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, $key, link: new NotificationLink(self::PARTNER_ORDER, $order->id),
-                once: "{$key}:{$order->id}:{$user->id}", validUntil: $validUntil, about: new MessageAbout(self::PARTNER_ORDER, $order->id)));
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, $key, link: new NotificationLink('partner_order', $order->id),
+                once: "{$key}:{$order->id}:{$user->id}", validUntil: $validUntil, about: new MessageAbout('partner_order', $order->id)));
         }
     }
 }

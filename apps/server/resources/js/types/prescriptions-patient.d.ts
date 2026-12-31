@@ -98,6 +98,8 @@ export type RxPatientPaper = {
     officePhone: string;
     /** Null: this reader sends no report, or the free days of the consult are over. */
     reportUrl: string | null;
+    /** Sending medicines to a pharmacy; null: not this reader, not this paper, or no pharmacy works with us yet. */
+    pharmacyUrl: string | null;
     /** Booking the next visit with this doctor; null without a date for it, or when this reader books nothing. */
     bookUrl: string | null;
     /** Null: this reader does not say when the medicine began. */

@@ -29,7 +29,7 @@ final class SilentPartnersJob implements ShouldQueue
 
     private const string REMINDED = 'partner_reminded';
 
-    public int $timeout = 240;
+    public int $timeout = 55;
 
     public function handle(AnswerTime $answer, OrderMoves $moves, EndOrder $end, OrderNotices $notices): void
     {
@@ -47,6 +47,7 @@ final class SilentPartnersJob implements ShouldQueue
         });
     }
 
+    /** @return Builder<ServiceOrderEvent> */
     private static function reminders(): Builder
     {
         return ServiceOrderEvent::query()->whereColumn('order_id', 'service_orders.id')->where('note', self::REMINDED);

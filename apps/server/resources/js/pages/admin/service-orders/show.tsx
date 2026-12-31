@@ -54,6 +54,19 @@ export default function ServiceOrder(props: OfficeOrderPage) {
         );
     };
 
+    /** The call about a parcel is made. */
+    const press = (url: string | null) => {
+        if (url === null || busy) {
+            return;
+        }
+
+        setBusy(true);
+        run(
+            { method: 'post', url, data: {} },
+            { onFinish: () => setBusy(false) },
+        );
+    };
+
     return (
         <AdminPage
             title={t('office_orders.order', { number: order.number })}
@@ -73,6 +86,20 @@ export default function ServiceOrder(props: OfficeOrderPage) {
                         <Badge tone="danger">{t('office_orders.late')}</Badge>
                     ) : null}
                 </div>
+                {order.isCallDue ? (
+                    <Alert tone="danger" title={t('office_orders.call')}>
+                        <p>{t('office_orders.call_text')}</p>
+                    </Alert>
+                ) : null}
+                {details === null || details.handledUrl === null ? null : (
+                    <Button
+                        className="self-start max-sm:self-stretch"
+                        loading={busy}
+                        onClick={() => press(details.handledUrl)}
+                    >
+                        {t('office_orders.call_done')}
+                    </Button>
+                )}
                 {order.answerBy === null ? null : (
                     <p className="text-body text-text-primary">
                         {t('office_orders.answer_by', {

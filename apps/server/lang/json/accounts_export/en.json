@@ -347,6 +347,7 @@
     "accounts_export.value.perk_credit.dropped": "did not count",
     "accounts_export.section.services_orders": "Orders at labs and pharmacies",
     "accounts_export.label.service_order": "Order",
+    "accounts_export.value.service_missing": "the pharmacy did not have it",
     "accounts_export.label.service_line": "Ordered",
     "accounts_export.label.service_address": "Address of the visit",
     "accounts_export.label.service_visit": "Time of the visit",

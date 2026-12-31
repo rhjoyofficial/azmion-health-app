@@ -59,7 +59,12 @@ export default function PartnerOrders(props: PartnerOrdersPage) {
                         </div>
                         <div className="flex flex-col gap-1 text-body text-text-primary">
                             <p>
-                                {t('partner_desk.tests', { count: row.tests })}
+                                {t(
+                                    row.kind === 'medicine'
+                                        ? 'partner_desk.medicines'
+                                        : 'partner_desk.tests',
+                                    { count: row.tests },
+                                )}
                             </p>
                             {row.visitFrom === null ? null : (
                                 <p>

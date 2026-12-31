@@ -1,6 +1,13 @@
 {
     "office_orders.title": "Orders at partners",
     "office_orders.description": "Every order at a lab or a pharmacy. The newest come first.",
+    "office_orders.call_title.one": "{count} parcel needs a phone call",
+    "office_orders.call_title.other": "{count} parcels need a phone call",
+    "office_orders.call_text": "The doctor changed or cancelled the prescription while the parcel was on its way. Call the patient and the pharmacy.",
+    "office_orders.call": "Call the patient",
+    "office_orders.call_done": "I have called",
+    "office_orders.state.call": "Needs a call",
+    "office_orders.toast.handled": "Saved: the call is made.",
     "office_orders.late_title.one": "{count} order waits too long for its partner",
     "office_orders.late_title.other": "{count} orders wait too long for their partner",
     "office_orders.late_text": "Call the partner. Without an answer the order ends by itself and the money goes back.",

@@ -210,6 +210,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'patient/referrals/index',
         'patient/referrals/show',
         'patient/services/lab',
+        'patient/services/pharmacy',
         'patient/services/start',
         'patient/reviews/one',
         'patient/settings/security',

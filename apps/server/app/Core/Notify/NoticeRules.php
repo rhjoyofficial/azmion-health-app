@@ -43,6 +43,7 @@ final class NoticeRules
         'support' => [self::SUPPORT_WORDS, 'support.answered'],
         'order_ended' => ['order.ended'],
         'partner_waiting' => ['order.waiting'],
+        'order_priced' => ['order.priced'],
     ];
 
     /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
@@ -132,7 +133,9 @@ final class NoticeRules
             // plan-WP-22 decision 14: somebody may be at home for a visit that does not come, and a lab that does not look is woken.
             'order.ended' => new NoticeRule('order_ended', circle: Circle::Side, night: NoticeNight::GoesForTheMorning),
             'order.waiting' => new NoticeRule('partner_waiting', night: NoticeNight::Held),
-            'order.accepted', 'order.report_added', 'order.came_in', 'order.stopped' => null,
+            // The price of a pharmacy stands for some hours only.
+            'order.priced' => new NoticeRule('order_priced', circle: Circle::Side, night: NoticeNight::Held),
+            'order.accepted', 'order.report_added', 'order.came_in', 'order.stopped', 'order.paid' => null,
             default => null,
         };
     }

@@ -7,6 +7,7 @@ namespace App\Modules\Services\Http\Controllers\Admin;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Http\Support\AuthPages;
+use App\Modules\Services\Actions\Office\MarkPhoned;
 use App\Modules\Services\Actions\Office\StopOrder;
 use App\Modules\Services\Http\Requests\OfficeWithdrawRequest;
 use App\Modules\Services\Http\Requests\StopOrderRequest;
@@ -50,6 +51,14 @@ final class OfficeOrderController
         $withdraw->handle($user, $order, $item, $request->reason());
 
         return self::back($order, 'withdrawn');
+    }
+
+    /** Somebody of ours has phoned about a parcel whose prescription does not count any more. */
+    public function handled(string $order, #[CurrentUser] User $user, MarkPhoned $phoned): RedirectResponse
+    {
+        $phoned->handle($user, $order);
+
+        return self::back($order, 'handled');
     }
 
     /** The number is only ever in this answer, never in the props of the page. */

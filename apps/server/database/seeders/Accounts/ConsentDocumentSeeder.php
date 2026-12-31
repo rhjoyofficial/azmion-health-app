@@ -66,6 +66,11 @@ final class ConsentDocumentSeeder extends Seeder
                 'bn' => ['আরেকজন ডাক্তারের কাছে যাওয়ার সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমার ডাক্তার আমাকে আরেকজন ডাক্তার দেখাতে বলেছেন। আমি এতে রাজি।\n\nআমি বুকিং করলে সেই ডাক্তার জানবেন কে আমাকে পাঠিয়েছেন আর কেন। অন্য রোগীর ডাক্তারের মতোই তিনি আমার ফর্ম ও আমার স্বাস্থ্যের তথ্য দেখবেন, শুধু সেই পরামর্শের জন্য।\n\nআমি না-ও বলতে পারি। বুকিং না করা পর্যন্ত আমি মত বদলাতে পারি।"],
                 'en' => ['Consent to go to another doctor', "{$mark} Legal draft, not final.\n\nMy doctor asks me to see another doctor. I agree to it.\n\nWhen I book, that doctor learns who sent me and why. Like the doctor of any consult, they see the form I filled in and my health information, for that consult only.\n\nI can say no. Until I book I can change my mind."],
             ]],
+            // plan-WP-22 decision 3: asked for each order at a pharmacy.
+            ['pharmacy_send', 'patient', 1, true, null, '{sharing}', [
+                'bn' => ['ফার্মেসিতে প্রেসক্রিপশন পাঠানোর সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি যে ওষুধগুলো বেছে নিয়েছি, সেগুলো এই ফার্মেসিতে পাঠাতে রাজি। ফার্মেসি দেখবে ওষুধের নাম, পরিমাণ ও খাওয়ার নিয়ম, ডাক্তারের নাম, আর আমার নাম, বয়স, ফোন ও ঠিকানা।\n\nফার্মেসি আমার রোগের নাম, অন্য ওষুধ বা ডাক্তারের অন্য কথা দেখবে না। অর্ডার শেষ হলে ফার্মেসি এগুলো আর দেখতে পাবে না।\n\nফার্মেসি কাজ শুরু করার আগে আমি অর্ডারটি বাতিল করতে পারি।"],
+                'en' => ['Consent to send a prescription to a pharmacy', "{$mark} Legal draft, not final.\n\nI agree to send the medicines I chose to this pharmacy. The pharmacy sees the names, the amounts and how they are taken, the name of the doctor, and my name, age, phone and address.\n\nThe pharmacy does not see my illness, my other medicines or anything else the doctor wrote. When the order is over, the pharmacy sees none of it any more.\n\nI can cancel the order until the pharmacy has begun."],
+            ]],
         ];
 
         $rows = [];

@@ -13,9 +13,10 @@ Route::prefix('admin/partner/orders')->middleware(['auth', 'device-session', 'su
     ->name('admin.partner.orders.')->whereUuid('order')->group(function (): void {
         Route::get('/', [PartnerOrderController::class, 'index'])->middleware('throttle:api')->name('index');
         Route::get('{order}', [PartnerOrderController::class, 'show'])->middleware('throttle:api')->name('show');
-        foreach (['accept', 'decline', 'visitor', 'sample', 'complete'] as $step) {
+        foreach (['accept', 'decline', 'visitor', 'sample', 'offer', 'packed', 'complete'] as $step) {
             Route::post("{order}/{$step}", [PartnerOrderController::class, $step])->middleware('throttle:partner_actions')->name($step);
         }
+        Route::post('{order}/on-the-way', [PartnerOrderController::class, 'onTheWay'])->middleware('throttle:partner_actions')->name('on-the-way');
     });
 
 // WP-22a, the partners in the hands of the office (AD-47, AD-48). The PIN is asked again for a login, for the end and for our share.
@@ -45,6 +46,7 @@ Route::prefix('admin/service-orders')->middleware(['auth', 'device-session', 'su
         Route::get('{order}', [OfficeOrderController::class, 'show'])->name('show');
         Route::middleware('can:'.ServicePermissions::PARTNERS)->group(function (): void {
             Route::post('{order}/phone', [OfficeOrderController::class, 'phone'])->name('phone');
+            Route::post('{order}/handled', [OfficeOrderController::class, 'handled'])->name('handled');
             Route::post('{order}/stop', [OfficeOrderController::class, 'stop'])->middleware('step_up')->defaults('surface', 'admin')->name('stop');
             Route::post('{order}/report/{item}/withdraw', [OfficeOrderController::class, 'withdraw'])->middleware('step_up')->defaults('surface', 'admin')->name('report.withdraw');
         });

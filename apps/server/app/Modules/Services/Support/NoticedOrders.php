@@ -53,9 +53,12 @@ final class NoticedOrders implements MayStillHear
 
     public function mayStillHear(string $userId, ?string $personId, ?MessageAbout $about): bool
     {
-        $user = $about === null ? null : User::query()->find($userId);
+        if ($about === null) {
+            return false;
+        }
+        $user = User::query()->find($userId);
 
-        return $user !== null && $about !== null
+        return $user !== null
             && ($about->type === OrderNotices::PARTNER_ORDER ? $this->ofPartner($user, [$about->id]) : $this->ofSide($user, [$about->id])) !== [];
     }
 

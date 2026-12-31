@@ -12,6 +12,7 @@ use App\Core\Http\ListQuery;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\WhoToCall;
+use App\Modules\Prescriptions\Support\PharmacyPapers;
 use App\Modules\Services\Actions\Partner\AnswerOrder;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
@@ -22,6 +23,7 @@ use App\Modules\Services\Support\LabReportRight;
 use App\Modules\Services\Support\OrderAccess;
 use App\Modules\Services\Support\PartnerSide;
 use App\Modules\Services\Support\PatientOfOrder;
+use App\Modules\Services\Support\Pharmacies;
 use App\Modules\Vault\Actions\Reports\WithdrawLabReport;
 use App\Modules\Vault\Support\LabReports;
 use Carbon\CarbonImmutable;
@@ -47,6 +49,8 @@ final class PartnerPages
         private readonly WhoToCall $calls,
         private readonly AreaTree $areas,
         private readonly AnswerTime $answer,
+        private readonly PharmacyPapers $papers,
+        private readonly Pharmacies $pharmacies,
         private readonly AccessLogger $accessLog,
         private readonly Clock $clock,
     ) {}
@@ -80,12 +84,17 @@ final class PartnerPages
         $url = self::LIST."/{$order->id}";
         $isLab = in_array($order->kind, [LabOrder::HOME, LabOrder::WALK_IN], true);
         $hasBegun = in_array($order->status, ['accepted', 'scheduled'], true);
+        $isMedicine = $order->kind === OrderAccess::MEDICINE;
+        // The right of a pharmacy to the medicines and to the patient ends with the order.
+        $isGone = $isMedicine && in_array($order->status, self::TABS['over'], true);
+        $mayPrice = $isMedicine && $order->status === 'requested' && $order->priced_at === null;
 
         return [
             'order' => $this->row($order),
-            'patient' => $this->patients->of($order->person_id),
+            'patient' => $isGone ? null : $this->patients->of($order->person_id),
             'contact' => $this->contact($order),
-            'lines' => array_values($order->items->map(static fn (ServiceOrderItem $line): array => ['name' => $line->name_snapshot, 'quantity' => $line->quantity])->all()),
+            'medicine' => $isMedicine && ! $isGone ? $this->medicine($order) : null,
+            'lines' => $isMedicine ? [] : array_values($order->items->map(static fn (ServiceOrderItem $line): array => ['name' => $line->name_snapshot, 'quantity' => $line->quantity])->all()),
             'shareTaka' => $order->checkout_id === null ? null : $order->partner_share_taka - $order->partner_back_taka,
             'history' => array_values($order->events->where('note', '<>', 'placed')->map(static fn (ServiceOrderEvent $event): array => ['at' => self::at($event->at), 'status' => $event->to_status, 'step' => $event->step, 'note' => $event->note])->all()),
             'visitor' => $order->visitor_name_enc === null || $order->contact_hidden_at !== null ? null : ['name' => $order->visitor_name_enc, 'phone' => $order->visitor_phone_enc],
@@ -98,9 +107,39 @@ final class PartnerPages
                 'visitor' => $hasBegun && $order->kind === LabOrder::HOME ? "{$url}/visitor" : null,
                 'sample' => $hasBegun && $isLab ? "{$url}/sample" : null,
                 'report' => $this->reports->takes($order) ? "{$url}/report" : null,
-                'complete' => $order->status === 'in_progress' ? "{$url}/complete" : null,
+                'offer' => $mayPrice ? "{$url}/offer" : null,
+                'packed' => $isMedicine && $order->status === 'accepted' ? "{$url}/packed" : null,
+                'onTheWay' => $isMedicine && $order->step === 'packed' && $order->status === 'in_progress' ? "{$url}/on-the-way" : null,
+                'complete' => $order->status === 'in_progress' && (! $isMedicine || $order->step === 'on_the_way') ? "{$url}/complete" : null,
             ],
             'listUrl' => self::LIST,
+        ];
+    }
+
+    /**
+     * The medicines of this order as the paper says them, and what the pharmacy answered. That the paper holds more is not said here.
+     *
+     * @return array<string, mixed>|null PartnerMedicine
+     */
+    private function medicine(ServiceOrder $order): ?array
+    {
+        if ($order->prescription_version_id === null) {
+            return null;
+        }
+        $paper = $this->papers->ofVersion($order->prescription_version_id);
+        $lines = array_column($paper->lines, null, 'itemId');
+        $isBangla = App::getLocale() !== 'en';
+
+        return [
+            'doctor' => $isBangla ? $paper->doctorNameBn : $paper->doctorNameEn, 'bmdc' => $paper->bmdcNumber, 'date' => $paper->date, 'isValid' => $paper->isValid,
+            'deliveredOn' => self::at($this->pharmacies->deliveredOn($paper->versionId, $order->id)),
+            'totalTaka' => $order->priced_at === null ? null : $order->total_taka, 'payBy' => $order->status === 'requested' ? self::at($order->pay_by) : null,
+            'lines' => array_values($order->items->sortBy('id')->map(static function (ServiceOrderItem $item) use ($lines, $isBangla): array {
+                $line = $lines[(string) $item->prescription_item_id] ?? null;
+
+                return ['id' => $item->id, 'name' => $item->name_snapshot, 'contents' => $line->contents ?? '', 'dose' => $line === null ? '' : ($isBangla ? $line->sentenceBn : $line->sentenceEn),
+                    'most' => $line?->pieces, 'isAvailable' => $item->is_available, 'pieces' => $item->pieces, 'taka' => $item->is_available === true ? $item->line_total_taka : null];
+            })->all()),
         ];
     }
 

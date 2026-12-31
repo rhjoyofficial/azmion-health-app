@@ -2693,7 +2693,7 @@ return [
         'default' => [
             'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false,
             'complaint_answer' => true, 'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
-            'order_ended' => true, 'partner_waiting' => true,
+            'order_ended' => true, 'partner_waiting' => true, 'order_priced' => true,
         ],
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
@@ -3080,6 +3080,22 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a patient has to pay an order at a lab before it ends.',
+    ],
+    [
+        'key' => 'services.pay_minutes_medicine', 'spec_row' => null, 'type' => 'int',
+        'default' => 720,
+        'min' => 30, 'max' => 2880, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes in which the price that a pharmacy named for medicines can be paid.',
+    ],
+    [
+        'key' => 'services.medicine_orders_open_max', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Medicine orders that one person may have open at the same time.',
     ],
     [
         'key' => 'services.answer_hours', 'spec_row' => null, 'type' => 'int',

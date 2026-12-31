@@ -1,6 +1,13 @@
 {
     "office_orders.title": "পার্টনারের অর্ডার",
     "office_orders.description": "ল্যাব ও ফার্মেসির সব অর্ডার। নতুনগুলো আগে।",
+    "office_orders.call_title.one": "{count}টি প্যাকেট নিয়ে ফোন করা দরকার",
+    "office_orders.call_title.other": "{count}টি প্যাকেট নিয়ে ফোন করা দরকার",
+    "office_orders.call_text": "প্যাকেট পথে থাকতে ডাক্তার প্রেসক্রিপশন বদলেছেন বা বাতিল করেছেন। রোগী ও ফার্মেসিকে ফোন করুন।",
+    "office_orders.call": "রোগীকে ফোন করুন",
+    "office_orders.call_done": "ফোন করেছি",
+    "office_orders.state.call": "ফোন করা দরকার",
+    "office_orders.toast.handled": "সেভ হয়েছে: ফোন করা হয়েছে।",
     "office_orders.late_title.one": "{count}টি অর্ডার অনেকক্ষণ পার্টনারের অপেক্ষায়",
     "office_orders.late_title.other": "{count}টি অর্ডার অনেকক্ষণ পার্টনারের অপেক্ষায়",
     "office_orders.late_text": "পার্টনারকে ফোন করুন। উত্তর না এলে অর্ডার নিজে থেকে শেষ হয় এবং টাকা ফেরত যায়।",

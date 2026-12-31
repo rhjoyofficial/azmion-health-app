@@ -68,6 +68,7 @@ use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
 use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
 use App\Modules\Services\Jobs\SilentPartnersJob;
+use App\Modules\Services\Jobs\StopOrdersOfEndedPapersJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\AskForReviewsJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
@@ -170,6 +171,8 @@ Schedule::job(new SettleSaleDebtsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new EndUnpaidOrdersJob)->everyMinute()->withoutOverlapping();
 // Decision 14: a partner that does not answer is reminded, and then its order ends with the money back.
 Schedule::job(new SilentPartnersJob)->everyFiveMinutes()->withoutOverlapping();
+// plan-WP-22 decision 6: an order at a pharmacy whose prescription was replaced or cancelled.
+Schedule::job(new StopOrdersOfEndedPapersJob)->everyTenMinutes()->withoutOverlapping();
 // Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
 Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
