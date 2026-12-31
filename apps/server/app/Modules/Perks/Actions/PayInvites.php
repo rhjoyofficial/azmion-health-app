@@ -80,7 +80,8 @@ final readonly class PayInvites
     {
         $least = $this->settings->int('tokens.per_taka');
         $reward = $this->reward();
-        $credits = PerkCredit::query()->whereIn('user_id', $friendIds)->where('state', 'counted')->where('base_taka', '>', 0)->where('counted_at', '<', $month)
+        // The month is a midnight in Dhaka, and a moment is sent to the database without its zone: it must be UTC.
+        $credits = PerkCredit::query()->whereIn('user_id', $friendIds)->where('state', 'counted')->where('base_taka', '>', 0)->where('counted_at', '<', $month->utc())
             ->whereRaw('base_taka * ? >= ?', [$least, $reward])->orderBy('consult_ended_at')->orderBy('id')->get(['checkout_id', 'user_id']);
         $isEnough = fn (?KeptMoney $money): bool => $money !== null && $money->taka > 0 && $money->taka * $least >= $reward && ! $this->isHeld((string) $money->bookingId);
         $found = [];

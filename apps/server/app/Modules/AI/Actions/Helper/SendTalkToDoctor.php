@@ -102,10 +102,10 @@ final readonly class SendTalkToDoctor
     /** Of this login, since midnight in Dhaka, without the talks with a danger. Two talks sent in the same moment may both pass: one too many harms nobody. */
     private function sentToday(User $user): int
     {
-        $midnight = DhakaTime::toDhaka($this->clock->now())->startOfDay();
+        $midnight = DhakaTime::dayStart($this->clock->now());
         $talks = AiChatSession::query()->where('user_id', $user->id)->where('highest_triage', '<>', Talks::DANGER)->where('last_message_at', '>=', $midnight)->pluck('id')->all();
 
-        return $this->chats->sentSince(array_values($talks), $midnight->utc());
+        return $this->chats->sentSince(array_values($talks), $midnight);
     }
 
     /**
