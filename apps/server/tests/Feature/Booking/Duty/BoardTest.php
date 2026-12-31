@@ -12,6 +12,7 @@ use App\Modules\Booking\Events\QueueMoved;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
+use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Doctors\Events\DutyStatusChanged;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Support\Facades\Broadcast;
@@ -190,6 +191,10 @@ it('gives the medical lead the form of any booking, also when it is over', funct
         ->and(OfficeFixtures::reads($this->lead))->toBe([[$booking->person_id, 'staff_permission', 'ML', $booking->id]])
         ->and(OfficeFixtures::visit($this->answer->json('voice.url'))->getStatusCode())->toBe(200)
         ->and(($this->ask)($this->leader, $booking))->toBe(404);
+    // The key alone, which every supervisor has, does not make a medical lead.
+    app()->forgetScopedInstances();
+    expect(app(BookingPolicy::class)->readFormAsLead($this->leader->refresh(), $booking)->allowed())->toBeFalse()
+        ->and(app(BookingPolicy::class)->readFormAsLead($this->lead->refresh(), $booking)->allowed())->toBeTrue();
 });
 
 it('asks for a reason of twenty letters', function (string $reason): void {
