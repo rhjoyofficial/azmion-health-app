@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Support;
 
+use App\Modules\Payments\Contracts\DiscountParts;
+
 /** What OpenRefund is told about a refund of a consult: how much, why, who bears it, where it goes. */
 final readonly class ConsultRefund
 {
@@ -19,6 +21,7 @@ final readonly class ConsultRefund
      * @param  bool  $toCard  the way it was paid; false: into the wallet
      * @param  string|null  $approvedBy  null: the system, by a rule
      * @param  array<string, mixed>  $snapshot  the rule as it was, for the row
+     * @param  DiscountParts  $discounts  what goes back of our discounts with it (ConsultMoney)
      */
     public function __construct(
         public string $bookingId,
@@ -36,5 +39,6 @@ final readonly class ConsultRefund
         public ?string $approvedBy = null,
         public bool $needsSecond = false,
         public array $snapshot = [],
+        public DiscountParts $discounts = new DiscountParts,
     ) {}
 }

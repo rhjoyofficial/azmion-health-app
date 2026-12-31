@@ -6,6 +6,7 @@ namespace App\Modules\Perks\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Perks\TokenLotFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * expiry stamps what it held (expired_tokens, expired_at). Never deleted. earned_entry_id points at the Core ledger,
  * source_checkout_id at Payments: uuid attributes. No taka value is stored: it is read at redeem (CR-09).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property int $amount
+ * @property string|null $earn_rule_id
+ * @property string $earned_entry_id
+ * @property CarbonImmutable $expires_at
+ * @property int $remaining
+ * @property string|null $shop_order_ref
+ * @property string $source
+ * @property string|null $source_checkout_id
+ * @property string $user_id
  */
 #[UseFactory(TokenLotFactory::class)]
 final class TokenLot extends Model

@@ -7,7 +7,7 @@ namespace Tests\Support;
 /**
  * The page props contract of the vault pages, `resources/js/types/vault-pages.d.ts` (plan-WP-18 decision 60, the
  * arbiter), with the files it imports types from (`AccountStepUp` in types/accounts-pages.d.ts, `AuthProblem` in
- * types/auth-pages.d.ts, `CursorMeta` in kit/data/list-query.ts). `VaultPageComponents` maps each Inertia component name
+ * types/auth-pages.d.ts, `HelpNow` in types/booking-pages.d.ts, `CursorMeta` in kit/data/list-query.ts). `VaultPageComponents` maps each Inertia component name
  * to its page type.
  *
  * The page tests of the vault call mismatchesFor(), which knows the viewer: the group `own` must be there for the own
@@ -20,7 +20,7 @@ final class VaultPagesContract
     public const string FILE = 'types/vault-pages.d.ts';
 
     /** @var list<string> the files the reader reads, under resources/js: the page types first, then what they import */
-    public const array FILES = [self::FILE, 'types/accounts-pages.d.ts', 'types/auth-pages.d.ts', 'kit/data/list-query.ts'];
+    public const array FILES = [self::FILE, 'types/accounts-pages.d.ts', 'types/auth-pages.d.ts', 'types/booking-pages.d.ts', 'kit/data/list-query.ts'];
 
     /** Pages that exist for the own side only: every other reader gets a 404 and no props. */
     public const array OWN_SIDE_PAGES = ['patient/vault/shares', 'patient/vault/share-new'];
@@ -34,6 +34,7 @@ final class VaultPagesContract
         'patient/vault/index' => '-occurred_on',
         'patient/vault/timeline' => '-occurred_at',
         'patient/vault/share-new' => '-occurred_on',
+        'patient/vault/value-history' => '-observed_at',
         'console/shared-records/index' => 'ends_at',
         'console/shared-records/person' => '-occurred_on',
     ];
@@ -72,7 +73,8 @@ final class VaultPagesContract
 
     /**
      * The same for one named type: a JSON answer of a vault route. Any text that looks like a phone number, masked or not,
-     * is a mismatch: a name that falls back to the masked phone must not reach a page.
+     * is a mismatch: a name that falls back to the masked phone must not reach a page. One field of one answer is there to
+     * hold a number: the one the doctor who has an alert asked for (plan-WP-18 decision 38).
      *
      * @param  array<string, mixed>  $props
      * @return list<string>
@@ -83,7 +85,7 @@ final class VaultPagesContract
         array_walk_recursive($props, function (mixed $value, int|string $key) use (&$problems, $typeName): void {
             // The random parts of an address can look like anything.
             $text = is_string($value) ? (string) preg_replace('/signature=\w+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i', '', $value) : '';
-            if (preg_match('/\*{3,}\d|(?<!\d)(?:\+?88)?01[3-9]\d{8}(?!\d)/', $text) === 1) {
+            if (preg_match('/\*{3,}\d|(?<!\d)(?:\+?88)?01[3-9]\d{8}(?!\d)/', $text) === 1 && [$typeName, $key] !== ['DutyAlertNumber', 'number']) {
                 $problems[] = "{$typeName}: {$key} holds a phone number";
             }
         });

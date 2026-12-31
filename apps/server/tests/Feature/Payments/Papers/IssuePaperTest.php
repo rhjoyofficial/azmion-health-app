@@ -111,7 +111,7 @@ it('makes no paper when the lines do not add up, and the number is not lost', fu
     'too little' => [[['doctor_service', 450, 'exempt']], 'add up to 450 taka, not to 500'],
     'too much' => [[['doctor_service', 500, 'exempt'], ['platform_fee', 1, 'taxable']], 'add up to 501 taka, not to 500'],
     'no lines' => [[], 'add up to 0 taka, not to 500'],
-    'a line without words' => [[['doctor_service', 600, 'exempt'], ['coupon_discount', -100, 'none']], 'no words for a line of the kind coupon_discount'],
+    'a line without words' => [[['doctor_service', 400, 'exempt'], ['package', 100, 'none']], 'no words for a line of the kind package'],
 ]);
 
 it('makes no paper about a basket that nobody paid', function (): void {

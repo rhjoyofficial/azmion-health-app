@@ -153,12 +153,23 @@ export function LeaveGuard({
     }, []);
     const isFree = useRef(false);
     const latest = useRef(unsaved);
+    /** How many parts of the page say so: the notes and the prescription of one consult are both words. */
+    const parts = useRef<Record<keyof Unsaved, number>>({
+        words: 0,
+        recording: 0,
+        payment: 0,
+        press: 0,
+    });
     const isUnsaved = isAny(unsaved);
 
     // The same functions for as long as the page lives: useUnsaved() would start again with every new one.
     const note = useCallback(
         (what: keyof Unsaved, is: boolean, isDone = false) => {
-            latest.current = { ...latest.current, [what]: is };
+            parts.current[what] += is ? 1 : -1;
+            latest.current = {
+                ...latest.current,
+                [what]: parts.current[what] > 0,
+            };
             setUnsaved(latest.current);
             const { current: open } = wished;
 

@@ -42,6 +42,7 @@ afterEach(function (): void {
     $this->pair->committed(function (): void {
         DB::table('sms_day_pots')->delete();
         DB::table('notice_keys')->delete();
+        DB::table('alarm_phones')->delete();
     });
     $this->pair->down();
 });

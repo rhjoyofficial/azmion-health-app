@@ -33,5 +33,6 @@
     "papers.page.empty": "No receipts yet",
     "papers.page.empty_text": "When somebody pays, the receipt comes here.",
     "papers.line.fee_difference": "Fee difference",
-    "papers.purpose.fee_difference": "Fee difference of a health consultation"
+    "papers.purpose.fee_difference": "Fee difference of a health consultation",
+    "papers.line.discount": "Discount"
 }

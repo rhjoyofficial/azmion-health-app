@@ -10,6 +10,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 import type { Plugin } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 import { browserCommands } from './resources/js/kit/test/browser-commands';
+import { wordFilesOfArea } from './resources/js/kit/i18n/surfaces';
 import { answersOfOurServer } from './resources/js/kit/test/browser-server';
 
 // WAYFINDER_COMMAND (environment, or the git-ignored apps/server/.env) overrides how Wayfinder
@@ -101,32 +102,27 @@ const chunkGroups = [
         test: ours('kit/forms/(?:money-input|date-input)'),
         priority: 20,
     },
-    // The website: its frame and the parts its pages are made of.
+    // The website: its frame and the parts its pages are made of. Not what our people write in blocks (content-blocks.tsx): five pages
+    // show that, and it comes with them.
     {
         name: 'site',
         test: ours(
-            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|emergency-strip|doctor-strip|list-focus|language-label)',
+            'site/(?:site-shell|content-page|section|more-link|site-photo|post-card|question-list|emergency-strip|doctor-strip|list-focus|language-label)',
         ),
         priority: 10,
-    },
-    // What our people write in blocks, and the questions with their answers: not for the pages of the doctors and the videos.
-    {
-        name: 'content',
-        test: ours('kit/content/content-blocks|site/question-list'),
-        priority: 5,
     },
 ];
 
 /**
- * kit/i18n/site-words.json is the one list of the word files of the website (the server reads it too), and a glob takes only
- * text that stands in the file: the names are written into it here.
+ * kit/i18n/site-words.json is the one list of the word files of the website (the server reads it too), kit/i18n/surfaces.ts that of
+ * the other areas, and a glob takes only text that stands in the file: the names are written into it here.
  */
-const siteWordFiles = (): Plugin => ({
-    name: 'site-word-files',
+const wordFilesInGlobs = (): Plugin => ({
+    name: 'word-files-in-globs',
     enforce: 'pre',
     transform(code, id) {
         if (
-            !/\/(?:kit\/i18n\/messages|work-areas)\.ts$/.test(id.split('?')[0]!)
+            !/\/(?:kit\/i18n\/messages|areas\/\w+)\.ts$/.test(id.split('?')[0]!)
         ) {
             return null;
         }
@@ -136,10 +132,16 @@ const siteWordFiles = (): Plugin => ({
         ) as string[];
 
         return {
-            code: code.replaceAll(
-                'json/{site-words.json}/',
-                `json/{${names.join(',')}}/`,
-            ),
+            code: code
+                .replaceAll(
+                    'json/{site-words.json}/',
+                    `json/{${names.join(',')}}/`,
+                )
+                .replace(
+                    /json\/\{(\w+)\.words\}\//g,
+                    (_, area: string) =>
+                        `json/{${wordFilesOfArea(area).join(',')}}/`,
+                ),
             map: null,
         };
     },
@@ -151,7 +153,7 @@ const testing = process.env.VITEST !== undefined;
 export default defineConfig({
     plugins: lazyPlugins(() =>
         testing
-            ? [siteWordFiles(), react({ compiler: true })]
+            ? [wordFilesInGlobs(), react({ compiler: true })]
             : [
                   laravel({
                       input: [
@@ -162,7 +164,7 @@ export default defineConfig({
                       ],
                       refresh: true,
                   }),
-                  siteWordFiles(),
+                  wordFilesInGlobs(),
                   inertia(),
                   react({ compiler: true }),
                   tailwindcss(),

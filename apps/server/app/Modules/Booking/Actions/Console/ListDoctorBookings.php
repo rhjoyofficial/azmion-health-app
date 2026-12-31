@@ -35,9 +35,7 @@ final class ListDoctorBookings
     public function handle(User $doctor, Request $request): array
     {
         $day = $this->day($request->query('day'));
-        $bookings = Booking::query()->whereIn('doctor_id', ApprovedDoctor::ids($doctor))
-            ->where('scheduled_start', '>=', DhakaTime::dayStart($day))->where('scheduled_start', '<', DhakaTime::dayEnd($day));
-        $page = ListQuery::from($request)->defaultSort('scheduled_start')->cursor($this->readable($bookings));
+        $page = ListQuery::from($request)->defaultSort('scheduled_start')->cursor($this->on($doctor, $day));
 
         $isApproved = ApprovedDoctor::idOf($doctor) !== null;
 
@@ -48,6 +46,26 @@ final class ListDoctorBookings
             'officePhone' => $isApproved ? null : (string) $this->settings->get('brand.support_phone'),
             'bookings' => new Paginated($this->rows->of($page->data), $page->meta, $page->links),
         ];
+    }
+
+    /**
+     * The beginning of a day for the home page of the console (plan-WP-19 decision 1).
+     *
+     * @return array{rows: array<string, array<string, mixed>>, hasMore: bool} ConsoleBookingRow by booking
+     */
+    public function ofDay(User $doctor, string $day, int $most): array
+    {
+        $found = $this->on($doctor, $day)->orderBy('scheduled_start')->orderBy('id')->limit($most + 1)->get()->all();
+        $shown = array_slice(array_values($found), 0, $most);
+
+        return ['rows' => array_combine(array_column($shown, 'id'), $this->rows->of($shown)), 'hasMore' => count($found) > $most];
+    }
+
+    /** @return Builder<Booking> */
+    private function on(User $doctor, string $day): Builder
+    {
+        return $this->readable(Booking::query()->whereIn('doctor_id', ApprovedDoctor::ids($doctor))
+            ->where('scheduled_start', '>=', DhakaTime::dayStart($day))->where('scheduled_start', '<', DhakaTime::dayEnd($day)));
     }
 
     /**

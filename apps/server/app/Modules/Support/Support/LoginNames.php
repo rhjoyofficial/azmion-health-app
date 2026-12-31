@@ -28,6 +28,15 @@ final class LoginNames
     }
 
     /**
+     * @param  array<array-key, string|null>  $doctorIds
+     * @return array<string, string> by doctor; no entry = none, or they are erased
+     */
+    public static function ofDoctors(array $doctorIds): array
+    {
+        return DB::table('doctors')->whereIn('id', array_values(array_unique(array_filter($doctorIds))))->whereNull('erased_at')->pluck('full_name', 'id')->all();
+    }
+
+    /**
      * Our doctors by a piece of the name or the number of the register.
      *
      * @return list<array{id: string, name: string, register: string}>

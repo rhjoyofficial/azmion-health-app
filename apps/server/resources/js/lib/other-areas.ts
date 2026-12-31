@@ -1,4 +1,4 @@
-// The list of the pages and words of the areas behind the website (work-areas.ts) is no part of the first script.
+// The lists of the pages and words of the areas behind the website (work-areas.ts) are no part of the first script.
 import { router } from '@inertiajs/react';
 
 /** Nothing is kept here when it fails: the page before stays, the message says so, and the next press asks again. */
@@ -13,7 +13,11 @@ export function loadOtherAreasOnTheWay(): void {
         // A switch of the website (language, low data) saves with a POST and stays where it is.
         if (visit.method === 'get' && !WEBSITE.test(visit.url.pathname)) {
             // The visit asks for it too, and that one tells when it fails.
-            loadOtherAreas().catch(() => undefined);
+            loadOtherAreas()
+                .then(({ loadListOfAddress }) =>
+                    loadListOfAddress(visit.url.pathname),
+                )
+                .catch(() => undefined);
         }
     });
 }

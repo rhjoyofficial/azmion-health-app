@@ -4,19 +4,14 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { DoctorNote } from '@/kit/booking/doctor-note';
 import { Badge } from '@/kit/display/badge';
 import { Button } from '@/kit/actions/button';
-import { applyDigits } from '@/kit/i18n/format';
+import { Answers, Recording } from '@/kit/booking/intake-answers';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
-import { VoicePlayer } from '@/kit/media/voice-player';
-import type {
-    ConsoleBookingPage,
-    IntakeAnswer,
-    IntakeQuestion,
-    VoiceNote,
-} from '@/types/booking-pages';
+import type { ConsoleBookingPage, VoiceNote } from '@/types/booking-pages';
 import { AiPart } from './parts/ai-part';
 import { useVisitWords } from './parts';
 
@@ -30,6 +25,7 @@ export default function ConsoleBooking({
     patientCanWrite,
     listUrl,
     callUrl,
+    note,
 }: ConsoleBookingPage) {
     const { t } = useI18n();
     const format = useFormat();
@@ -114,74 +110,12 @@ export default function ConsoleBooking({
                             {t('booking_office.own.voice_empty')}
                         </p>
                     ) : (
-                        <Recording voice={voice} />
+                        <Recording voice={voice} renew={freshUrl} />
                     )}
                 </AdminCard>
+                {note === null ? null : <DoctorNote note={note} />}
             </div>
         </AuthWorkArea>
-    );
-}
-
-function Answers({
-    questions,
-    answers,
-}: {
-    questions: IntakeQuestion[];
-    answers: IntakeAnswer[];
-}) {
-    const { t, locale } = useI18n();
-    const isBangla = locale === 'bn';
-    const given = new Map(answers.map((one) => [one.question, one.answer]));
-    const answerOf = (question: IntakeQuestion): string => {
-        const answer = given.get(question.id) ?? '';
-        const option = question.options.find((one) => one.id === answer);
-
-        if (option !== undefined) {
-            return isBangla ? option.labelBn : option.labelEn;
-        }
-
-        return answer === '' ? t('booking_office.own.not_answered') : answer;
-    };
-
-    return (
-        <dl className="flex flex-col gap-4">
-            {questions.map((question) => (
-                <div key={question.id} className="flex flex-col gap-1">
-                    <dt className="text-label text-text-secondary">
-                        {isBangla ? question.labelBn : question.labelEn}
-                    </dt>
-                    <dd className="text-body wrap-anywhere whitespace-pre-line text-text-primary">
-                        {answerOf(question)}
-                    </dd>
-                </div>
-            ))}
-        </dl>
-    );
-}
-
-function Recording({ voice }: { voice: VoiceNote }) {
-    const { t, digits } = useI18n();
-    const format = useFormat();
-    const length = applyDigits(
-        `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`,
-        digits,
-    );
-
-    return (
-        <div className="flex flex-col gap-3">
-            <p className="text-body text-text-primary">
-                {t('booking_office.own.voice_length', {
-                    length,
-                    at: format.dateTime(voice.recordedAt),
-                })}
-            </p>
-            <VoicePlayer
-                url={voice.url}
-                recordedAt={voice.recordedAt}
-                label={t('booking_office.own.voice_play')}
-                renew={freshUrl}
-            />
-        </div>
     );
 }
 

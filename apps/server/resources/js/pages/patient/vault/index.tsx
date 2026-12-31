@@ -3,7 +3,14 @@
 // sends it as a header and keeps it in memory. What only the own side may know (the shares) comes
 // in `own`, which is absent for a caregiver and a family adult.
 import { Link } from '@inertiajs/react';
-import { FilePlus2, FolderHeart, History, SearchX, Share2 } from 'lucide-react';
+import {
+    Activity,
+    FilePlus2,
+    FolderHeart,
+    History,
+    SearchX,
+    Share2,
+} from 'lucide-react';
 import { wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { FilterBar } from '@/kit/data/filter-bar';
@@ -20,6 +27,7 @@ import type {
     VaultIndexPageProps,
     VaultItemRow,
 } from '@/types/vault-pages';
+import { AlertBanner } from './parts/alert-banner';
 import { PaperIcon, uploadKinds, usePaperLine } from './parts/paper';
 
 const ALLOWED = { filters: ['kind', 'from', 'to'], sorts: [] };
@@ -217,6 +225,7 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                     : 'vault_pages.list.intro',
             )}
         >
+            <AlertBanner alertUrl={props.alertUrl} />
             <div className="flex flex-wrap items-center gap-3">
                 {props.addUrl ? (
                     <Button asChild className={wrapButton}>
@@ -230,6 +239,12 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                     <Link href={props.timelineUrl}>
                         <Icon icon={History} />
                         {t('vault_pages.list.timeline')}
+                    </Link>
+                </Button>
+                <Button asChild variant="secondary" className={wrapButton}>
+                    <Link href={props.valuesUrl}>
+                        <Icon icon={Activity} />
+                        {t('vault_pages.values.title')}
                     </Link>
                 </Button>
                 {props.own ? (

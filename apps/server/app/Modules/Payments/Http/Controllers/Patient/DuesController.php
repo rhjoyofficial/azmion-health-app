@@ -54,7 +54,7 @@ final class DuesController
             return redirect()->route('app.wallet.show', status: 303);
         }
 
-        return AuthPages::render('patient/payments/pay', $pages->pay($offer, $access->basis($payer, $row->person_id, Scope::Payments), $row->booking_id, $row->id));
+        return AuthPages::render('patient/payments/pay', $pages->pay($payer, $offer, $access->basis($payer, $row->person_id, Scope::Payments), $row->booking_id, $row->id));
     }
 
     public function store(PayRequest $request, string $due, StartPayment $start): Response

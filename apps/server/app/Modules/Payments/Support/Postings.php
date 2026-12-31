@@ -10,6 +10,7 @@ use App\Core\Ledger\EntryKind;
 use App\Core\Ledger\JournalLine;
 use App\Core\Ledger\LedgerAccounts;
 use App\Core\Ledger\LedgerPoster;
+use App\Modules\Payments\Contracts\DiscountParts;
 use LogicException;
 
 /**
@@ -51,6 +52,12 @@ final class Postings
 
     private const string GOODWILL = '5150-goodwill';
 
+    private const string TIERS = '5100-perk-discount-expense';
+
+    private const string COUPONS = '5105-coupon-promo-expense';
+
+    private const string TOKENS = '5130-token-reward-expense';
+
     public function __construct(private readonly LedgerPoster $ledger, private readonly LedgerAccounts $accounts) {}
 
     /** P1: a payment starts, its wallet part is put aside. */
@@ -70,17 +77,19 @@ final class Postings
      *
      * With `pass_through` the money goes to the doctor and our charge at once, in one entry (decision 18).
      *
+     * @param  int  $listTaka  the price before our discounts
+     * @param  DiscountParts  $ours  what we pay of it (plan-WP-14 decision 3); the purse holds the rest
      * @return string the entry in which the doctor's share stands; without a share, that of the payment
      */
-    public function consultPaid(string $checkoutId, int $priceTaka, Purse $purse, ConsultShare $share): string
+    public function consultPaid(string $checkoutId, int $listTaka, Purse $purse, ConsultShare $share, DiscountParts $ours = new DiscountParts): string
     {
-        $debit = $this->fromPurse($purse, $priceTaka);
+        $debit = [...$this->fromPurse($purse, $listTaka - $ours->total()), ...$this->discounts($ours)];
         if ($share->passThrough) {
             return $this->post(EntryKind::CheckoutSettled, 'checkout', $checkoutId, $debit, [
-                [self::DOCTOR_WAITING, $share->doctorId, $share->taka], [self::OUR_CHARGE, null, $priceTaka - $share->taka],
+                [self::DOCTOR_WAITING, $share->doctorId, $share->taka], [self::OUR_CHARGE, null, $listTaka - $share->taka],
             ]);
         }
-        $paid = $this->post(EntryKind::CheckoutSettled, 'checkout', $checkoutId, $debit, [[self::OUR_REVENUE, null, $priceTaka]]);
+        $paid = $this->post(EntryKind::CheckoutSettled, 'checkout', $checkoutId, $debit, [[self::OUR_REVENUE, null, $listTaka]]);
 
         return $share->taka === 0 ? $paid
             : $this->move(EntryKind::FeeSplit, 'checkout', $checkoutId, [self::OUR_REVENUE, null], [self::DOCTOR_WAITING, $share->doctorId], $share->taka);
@@ -269,7 +278,13 @@ final class Postings
             $lines[] = [self::WALLET, $userId, $taka];
         }
 
-        return $lines;
+        return [...$lines, ...$this->discounts($back->discounts)];
+    }
+
+    /** @return list<array{string, string|null, int}> */
+    private function discounts(DiscountParts $parts): array
+    {
+        return [[self::TIERS, null, $parts->tierTaka], [self::COUPONS, null, $parts->couponTaka], [self::TOKENS, null, $parts->tokenTaka]];
     }
 
     /** @return list<array{string, string|null, int}> */

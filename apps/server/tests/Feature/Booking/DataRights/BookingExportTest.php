@@ -220,7 +220,8 @@ it('asks the same number of questions for one booking and for forty', function (
     $one = $asked();
     $book(39);
 
-    expect($asked())->toBe($one)->and($one)->toBeLessThan(25);
+    // 25 different questions: the doctor who could not come and the referrals each brought one of their own.
+    expect($asked())->toBe($one)->and($one)->toBeLessThan(26);
 });
 
 it('has a word in both languages for every state, reason and kind it can meet', function (): void {

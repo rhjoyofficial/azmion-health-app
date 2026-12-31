@@ -92,6 +92,16 @@ function wp15bWantedRoutes(): array
     $desk('admin/support/contact', [...$admin, 'can_any:support.chat.answer,support.complaints.handle'], ['GET ' => [], 'GET {message}' => [], 'POST {message}/take' => [], 'POST {message}/seen' => [],
         'POST {message}/hand-over' => [], 'POST {message}/number' => $number, 'POST {message}/complaint' => $once, 'POST {message}/done' => $once, 'POST {message}/spam' => $once]);
     $desk('admin/support/alarm-phones', [...$admin, 'can:settings.edit'], ['GET ' => [], 'POST ' => ['step_up'], 'POST confirm' => ['step_up'], 'DELETE {place}' => ['step_up']]);
+    // Reviews (15c): the patient's side on the website and in the app, the doctor's own note, our people, and the public number.
+    $rate = 'can:support.ratings.give';
+    $desk('app/consults/{consult}/review', [...array_slice(MESSAGE_APP, 0, -2), $rate], ['GET ' => ['throttle:api'], 'POST ' => $write, 'DELETE ' => ['throttle:support_write']]);
+    $appDoor = array_replace(array_slice(MESSAGE_API, 0, -2), [3 => CheckForAnyAbility::class.':app:patient']);
+    $desk('api/v1/consults/{consult}/reviews', [...$appDoor, $rate], ['GET ' => ['throttle:api'], 'POST ' => $write, 'DELETE ' => ['throttle:support_write']]);
+    $routes['POST console/consults/{consult}/feedback'] = [...array_slice(MESSAGE_CONSOLE, 0, -2), $rate, ...$write];
+    $routes['GET admin/consult-notes'] = [...MESSAGE_ADMIN, ...$handle];
+    $desk('admin/reviews', [...MESSAGE_ADMIN, 'can:support.reviews.moderate', 'throttle:api'], ['GET ' => [], 'POST {review}/publish' => [], 'POST {review}/publish-stars' => [],
+        'POST {review}/refuse' => [], 'POST {review}/take-down' => []]);
+    $routes['GET api/v1/doctors/{id}/reviews'] = ['api', 'throttle:public'];
     // The emergency numbers, for everybody (WP-05).
     $routes['GET api/v1/emergency-info'] = ['api', 'cache.headers:public;max_age=3600;stale_if_error=604800;etag', 'throttle:public'];
 

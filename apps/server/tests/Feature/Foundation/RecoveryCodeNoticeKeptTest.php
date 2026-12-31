@@ -109,7 +109,8 @@ function n8BannerInTheSource(array $files): array
             if (preg_match_all($mounts, $source, $found, PREG_OFFSET_CAPTURE) === 0) {
                 continue;
             }
-            if (str_starts_with($name, 'pages/')) {
+            // A page is what a file under pages/ gives as its default; a file without one holds parts of the pages beside it.
+            if (str_starts_with($name, 'pages/') && preg_match('/^export default\b/m', $source) === 1) {
                 $pages[substr($name, strlen('pages/'), -strlen('.tsx'))] = true;
 
                 continue;
@@ -243,9 +244,11 @@ it('the source reader follows a frame inside a frame and a page that mounts the 
         'pages/x/direct.tsx' => "export default function Two() {\n    return <RecoveryCodeBanner\n        securityHref=\"/x\"\n    />;\n}\n",
         'pages/x/without.tsx' => "export default function Three() {\n    return <Quiet />;\n}\n",
         'pages/x/handed-over.tsx' => "export default function Five() {\n    return <Desk Frame={Outer} page={props} />;\n}\n",
+        'pages/x/parts.tsx' => "export function Part() {\n    return <Outer />;\n}\n",
+        'pages/x/through-parts.tsx' => "export default function Six() {\n    return <Part />;\n}\n",
         'pages/x/near-name.tsx' => "export default function Four() {\n    return <FrameLike />;\n}\n",
     ]);
 
-    expect($found['pages'])->toBe(['x/direct', 'x/handed-over', 'x/through-two-frames'])
-        ->and($found['carriers'])->toBe(['RecoveryCodeBanner', 'Frame', 'Outer']);
+    expect($found['pages'])->toBe(['x/direct', 'x/handed-over', 'x/through-parts', 'x/through-two-frames'])
+        ->and($found['carriers'])->toBe(['RecoveryCodeBanner', 'Frame', 'Outer', 'Part']);
 });

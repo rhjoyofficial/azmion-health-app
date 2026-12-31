@@ -27,5 +27,7 @@ final class DatabaseSeeder extends Seeder
         $this->call(Accounts\ConsentDocumentSeeder::class);
         // The general form before a consult (plan-WP-12 decision 27).
         $this->call(Booking\IntakeTemplateSeeder::class);
+        // The values a person may type, each with its one unit (plan-WP-18, migration 018010).
+        $this->call(Vault\ObservationTypeSeeder::class);
     }
 }

@@ -79,13 +79,14 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // and five of before, five of its own wait: the same number, counted from the list.
 // 15b and 17a joined, counted from the list.
 // WP-13c: how long a share is held, and the smallest withdrawal: two less.
+// plan-WP-14 14a: the price step reads five (steps, tokens); of the five new ones three are read, and the limiter is read by its name: three less.
 // plan-WP-20a: the ceiling of the AI vendors, its budget and the count of its faults are read now; `ai.adapter.*` and the switches of
 // the AI (`doctor.*`, `helper.*`, `vault.ocr`) are read by the name that stands in the task (AskAi), so this scan does not see them:
 // three less.
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 125;
+const SETTINGS_NOT_READ_YET_MAX = 122;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -93,7 +94,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
     'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
-    'ai.prompt_min_gap_seconds', 'alerts.critical_ack_minutes',
+    'ai.prompt_min_gap_seconds',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
@@ -102,11 +103,10 @@ const SETTINGS_NOT_READ_YET = [
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'low_data.video_off_by_default', 'loyalty.enabled',
-    'loyalty.stack_with_perk', 'loyalty.window_days',
+    'low_data.video_off_by_default', 'loyalty.window_days',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
-    'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
+    'payouts.run_weekday', 'payouts.schedule',
     'quality.review_criteria', 'quality.sample_bp',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
@@ -124,14 +124,13 @@ const SETTINGS_NOT_READ_YET = [
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
-    'reviews.ask_after_minutes', 'reviews.ratings_enabled',
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
-    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
+    'tokens.expiry_days',
     'vault.ocr',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-18 decision 48: new definitions, by CR.
-    'rate_limits.upload_pages', 'rate_limits.vault_files',
+    'rate_limits.upload_pages', 'rate_limits.vault_files', 'rate_limits.vault_values',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
@@ -146,6 +145,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.qr_check_number',
     // plan-WP-15 15b.
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    // plan-WP-14: earning (14b) reads the first one.
+    'tokens.max_earn_bp', 'rate_limits.coupon_check',
 ];
 
 /**

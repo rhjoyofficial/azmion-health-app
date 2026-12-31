@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\DoctorPortal;
+
+use App\Core\Auth\Contracts\DoctorsDay;
+use App\Core\DataRights\PersonDataRegistry;
+use App\Modules\DoctorPortal\Actions\Day\ReadMyDay;
+use App\Modules\DoctorPortal\Actions\Notes\SignNotes;
+use App\Modules\DoctorPortal\DataRights\ChatSection;
+use App\Modules\Prescriptions\Contracts\LockNotes;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/** The working place of a doctor (plan-WP-19). */
+final class DoctorPortalServiceProvider extends ServiceProvider
+{
+    /** Files of routes/. */
+    private const array ROUTES = ['console-work.php'];
+
+    public function register(): void
+    {
+        // Whoever closes a consult signs its notes (plan-WP-19 decision 9).
+        $this->app->bind(LockNotes::class, SignNotes::class);
+        $this->app->bind(DoctorsDay::class, ReadMyDay::class);
+        $this->app->tag(ChatSection::class, PersonDataRegistry::SECTIONS);
+    }
+
+    public function boot(): void
+    {
+        // A technical limit per account, no business value: the page saves two seconds after the last key.
+        RateLimiter::for('work_write', static fn (Request $request): Limit => Limit::perMinute(120)->by('work_write:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+        foreach (self::ROUTES as $file) {
+            Route::middleware('web')->group(__DIR__.'/routes/'.$file);
+        }
+    }
+}

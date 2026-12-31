@@ -31,13 +31,7 @@ final class WritePrescriptionController
         if ($late !== null) {
             return new RedirectResponse("/console/prescriptions/{$late}");
         }
-        $page = $show->handle($doctor, strtolower($consult), app()->getLocale());
-        $page = [...$page, ...$addresses->page($doctor, $access->ownConsult($doctor, strtolower($consult)))];
-        foreach (['draft', 'signed'] as $part) {
-            if ($page[$part] !== null) {
-                $page[$part]['actions'] = RxAddresses::of($page[$part]['prescriptionId']);
-            }
-        }
+        $page = $addresses->added($show->handle($doctor, strtolower($consult), app()->getLocale()), $doctor, $access->ownConsult($doctor, strtolower($consult)));
 
         // After an answer that got lost the page asks for the same data, until it knows (decision 25).
         return $request->wantsJson() && ! $request->hasHeader('X-Inertia') ? new JsonResponse($page) : Inertia::render('console/consults/prescription', $page);

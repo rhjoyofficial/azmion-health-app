@@ -132,6 +132,7 @@ describe('who acted, once, and between which times (019005)', function (): void 
     });
 
     it('finds who is free at exactly this time, and how often a doctor acted, by an index', function (): void {
+        IndexPlan::clean('slots');
         $id = (string) Str::uuid7();
 
         expect(IndexPlan::of("SELECT id FROM slots WHERE speciality_id = ? AND starts_at = '2027-01-18 03:00+00' AND status = 'open'", [$id]))->toContain('slots_open_at_index')

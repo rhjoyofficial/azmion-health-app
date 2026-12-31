@@ -11,6 +11,7 @@ import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
+import { ValuesOfPaper } from '@/kit/vault/value-view';
 import type { SharedItemPageProps } from '@/types/vault-pages';
 import { CONSOLE, SharedColumn, SharingOver } from './parts/frame';
 import { PaperKind } from './parts/paper-kind';
@@ -36,6 +37,7 @@ export default function SharedItem({
     title,
     occurredOn,
     pages,
+    values,
     linkMinutes,
     secondsLeft,
     backUrl,
@@ -144,6 +146,17 @@ export default function SharedItem({
                         )}
                     </div>
                 </div>
+                {values.length > 0 ? (
+                    <section
+                        aria-label={t('vault_values.view.from_paper')}
+                        className="flex min-w-0 flex-col gap-3 rounded-md border border-border-default bg-surface-card p-4"
+                    >
+                        <h2 className="text-h2 text-text-primary">
+                            {t('vault_values.view.from_paper')}
+                        </h2>
+                        <ValuesOfPaper values={values} />
+                    </section>
+                ) : null}
             </SharedColumn>
         </AuthWorkArea>
     );

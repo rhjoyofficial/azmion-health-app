@@ -12,11 +12,13 @@ use App\Core\Notify\Contracts\StillTrue;
 use App\Modules\Booking\Console\QueueCloseCommand;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
+use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
 use App\Modules\Booking\Defaults\NoCall;
+use App\Modules\Booking\Defaults\NoReview;
 use App\Modules\Booking\Defaults\NoVisitBrief;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
@@ -61,6 +63,7 @@ final class BookingServiceProvider extends ServiceProvider
         // The AI module binds its own (plan-WP-20).
         $this->app->bindIf(VisitBrief::class, NoVisitBrief::class);
         $this->app->bindIf(CallDoor::class, NoCall::class);
+        $this->app->bindIf(ReviewDoor::class, NoReview::class);
         // plan-WP-15 decisions 9 and 13: asked again when a message about a booking leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('booking', fn (): StillTrue => $app->make(BookingStillSays::class));

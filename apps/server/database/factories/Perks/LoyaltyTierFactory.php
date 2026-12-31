@@ -9,12 +9,16 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Default: an active sample tier: 5% off bookings, at most 100 taka, reached by a spend over the window.
+ * Default: an active sample tier: 5% off bookings, at most 100 taka, reached by a spend over the window,
+ * with the second person who agreed to it.
  *
  * @extends Factory<LoyaltyTier>
  */
 final class LoyaltyTierFactory extends Factory
 {
+    /** @use AgreedByTwo<LoyaltyTier> */
+    use AgreedByTwo;
+
     protected $model = LoyaltyTier::class;
 
     /** @return array<string, mixed> */

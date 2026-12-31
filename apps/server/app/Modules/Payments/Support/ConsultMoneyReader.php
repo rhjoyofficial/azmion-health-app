@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Support;
 
 use App\Modules\Payments\Contracts\BookingDebt;
+use App\Modules\Payments\Contracts\DiscountParts;
+use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 /** Locks the money rows of one booking (9 to 13 of the lock order) and reads what it stands at. The booking itself is locked before. */
 final class ConsultMoneyReader
 {
-    public function __construct(private readonly Baskets $baskets) {}
+    public function __construct(private readonly Baskets $baskets, private readonly Discounts $discounts) {}
 
     /**
      * The logins that paid for this booking, or for a due of it: read without a lock, so that they can be held before the booking is.
@@ -57,10 +59,10 @@ final class ConsultMoneyReader
         return $this->money($booking, $baskets, $dues, []);
     }
 
-    /** Takes the baskets of read() together with those of another thing that is paid now: row 9 in one order. */
+    /** Takes the baskets of read() together with those of another thing that is paid now: rows 9 to 9c in one order. */
     public function hold(string $bookingId, string $purposeType, string $purposeId): void
     {
-        $this->baskets->lockFor($purposeType, $purposeId, $this->basketsOf($bookingId));
+        $this->discounts->lock($this->baskets->lockFor($purposeType, $purposeId, $this->basketsOf($bookingId))->modelKeys());
     }
 
     /** What paid for this booking itself: its own basket, and those of a difference that was paid at a pass. */
@@ -83,7 +85,10 @@ final class ConsultMoneyReader
     /** @return array{0: Collection<string, Checkout>, 1: Collection<string, PatientDue>} */
     private function rows(string $bookingId): array
     {
-        return [$this->baskets->lock($this->basketsOf($bookingId)), PatientDue::query()->where('booking_id', $bookingId)->orderBy('id')->lockForUpdate()->get()->keyBy('id')];
+        $baskets = $this->baskets->lock($this->basketsOf($bookingId));
+        $this->discounts->lock($baskets->modelKeys());
+
+        return [$baskets, PatientDue::query()->where('booking_id', $bookingId)->orderBy('id')->lockForUpdate()->get()->keyBy('id')];
     }
 
     /**
@@ -101,6 +106,9 @@ final class ConsultMoneyReader
         $first = $baskets->first(static fn (Checkout $basket): bool => $basket->purpose_type === 'booking' && $basket->purpose_id === $booking->bookingId);
         $charge = $first === null ? 0 : (int) DB::table('checkout_lines')->where('checkout_id', $first->id)->where('kind', 'platform_fee')->sum('amount_taka');
 
+        $back = $first === null ? null : $this->discounts->givenBack([$first->id])[$first->id] ?? null;
+        $discounts = $first === null ? new DiscountParts : BasketDiscounts::of($first);
+
         return new ConsultMoney(
             $booking->feeTaka + $charge,
             $first?->money_model === PriceLines::PASS_THROUGH,
@@ -108,6 +116,10 @@ final class ConsultMoneyReader
             $dues->where('status', 'open'),
             $earning,
             $charge,
+            $back === null ? $discounts : $discounts->minus($back['shrunk']),
+            $back['returned'] ?? new DiscountParts,
+            $first?->discount_borne_by === PriceLines::SHARED && $first->money_model !== PriceLines::PASS_THROUGH,
+            $first?->id,
         );
     }
 
@@ -125,7 +137,7 @@ final class ConsultMoneyReader
 
         // The basket of another booking paid for this one only by a due. A basket of a difference has a price only when a pass was paid now.
         $isOwn = $basket->purpose_type === 'booking' ? $basket->purpose_id === $bookingId : $basket->purpose_type === FeeDifferencePurpose::TYPE;
-        $paid = ($isOwn ? $basket->subtotal_taka : 0)
+        $paid = ($isOwn ? $basket->subtotal_taka - BasketDiscounts::of($basket)->total() : 0)
             + (int) $dues->where('paid_checkout_id', $basket->id)->sum('owed_taka');
 
         return new PaidBasket($basket->id, $basket->payer_user_id, $paid - (int) $ofBasket->where('booking_id', $bookingId)->sum('amount_taka'),

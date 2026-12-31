@@ -5,6 +5,7 @@
 @import './app.css' source(none);
 
 @source '../js/app.tsx';
+@source '../js/areas/{admin,console,dev,patient}.ts';
 @source '../js/components/ui/{sheet,sonner}.tsx';
 @source '../js/hooks/{use-appearance,use-mobile}.tsx';
 @source '../js/hooks/{server-words,use-failed-answer-toast,use-flash-toast,use-limit-toast,use-toast-top}.ts';
@@ -14,6 +15,7 @@
 @source '../js/kit/booking/news-focus.ts';
 @source '../js/kit/content/content-blocks.tsx';
 @source '../js/kit/content/safe-href.ts';
+@source '../js/kit/content/spans.tsx';
 @source '../js/kit/content/src-set.ts';
 @source '../js/kit/display/{avatar,badge,disclosure,doctor-card,draft-mark,text}.tsx';
 @source '../js/kit/feedback/{alert,banner,emergency,overlay-parts,skeleton,spinner,state-block,toast,toast-region}.tsx';

@@ -1014,6 +1014,7 @@
     "accounts.sharing.hidden.type.prescription": "Prescription",
     "accounts.sharing.hidden.type.consult": "Consult",
     "accounts.sharing.hidden.type.observation": "Measurement",
+    "accounts.sharing.hidden.picture": "If this number is on a paper, the picture of the paper still shows it. Hide the paper too if they should not see it.",
     "accounts.sharing.hidden.from": "Hidden from {name}",
     "accounts.sharing.hidden.from_all": "Hidden from everyone else",
     "accounts.sharing.hidden.since": "Hidden on {date}",

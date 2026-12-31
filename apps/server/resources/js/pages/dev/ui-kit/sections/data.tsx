@@ -22,6 +22,7 @@ import type { DoctorCardData } from '@/kit/display/doctor-card';
 import { DraftMark } from '@/kit/display/draft-mark';
 import { ListItem } from '@/kit/display/list-item';
 import { StatTile } from '@/kit/display/stat-tile';
+import { Stars } from '@/kit/reviews/stars';
 import { StatusBadge } from '@/kit/display/status-badge';
 import { DateText, MoneyText, NumberText } from '@/kit/display/text';
 import { Timeline, TimelineItem } from '@/kit/display/timeline';
@@ -539,6 +540,16 @@ export default function DataSection() {
                         last
                     />
                 </Timeline>
+            </Row>
+            <Row title="Stars: a picture beside a number in words">
+                <div className="flex flex-col gap-2">
+                    {[5, 3, 1].map((count) => (
+                        <span key={count} className="flex items-center gap-3">
+                            <Stars count={count} />
+                            {count} of 5
+                        </span>
+                    ))}
+                </div>
             </Row>
             <Row title="StatTile: up, down, flat">
                 <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
