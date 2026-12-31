@@ -146,12 +146,13 @@ final readonly class ShowDrafts
             ->orderBy('start_ms')->get(['id', 'speaker_side', 'start_ms', 'text_enc']);
         $hits = $this->medicines->of(array_values(array_filter($items->map(static fn (AiDraftItem $item): ?string => $item->structured_enc['medicine']['medicine_id'] ?? null)->all())));
         $versions = ETag::ofMany('ai_draft_items', array_values($items->pluck('id')->all()));
+        $sure = $this->sure->words($items->pluck('confidence_bp', 'id')->all());
         $lines = [];
         foreach ($items as $item) {
             $medicine = $item->structured_enc['medicine'] ?? null;
             $lines[$item->id] = [
                 'id' => $item->id, 'version' => $versions[$item->id] ?? null, 'section' => $item->section, 'text' => $item->text_enc,
-                'sure' => $this->sure->word($item->confidence_bp), 'flags' => $item->flags, 'decision' => $item->decision,
+                'sure' => $sure[$item->id], 'flags' => $item->flags, 'decision' => $item->decision,
                 'medicine' => $medicine === null ? null : [
                     'heardName' => $medicine['heard_name'], 'strength' => $medicine['strength'], 'dose' => $medicine['dose'], 'times' => $medicine['times'], 'days' => $medicine['days'],
                     'byDoctor' => $medicine['by_doctor'], 'unclear' => $medicine['unclear'], 'says' => $medicine['says'],

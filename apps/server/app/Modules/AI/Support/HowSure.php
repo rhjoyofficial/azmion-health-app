@@ -14,12 +14,25 @@ final readonly class HowSure
     /** @return 'high'|'medium'|'low' */
     public function word(int $basisPoints): string
     {
+        return $this->words([$basisPoints])[0];
+    }
+
+    /**
+     * The words of many lines; the setting is read once, however many there are.
+     *
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, int>  $basisPoints
+     * @return array<TKey, 'high'|'medium'|'low'>
+     */
+    public function words(array $basisPoints): array
+    {
         $bands = $this->settings->json('ai.confidence_bands');
 
-        return match (true) {
-            $basisPoints >= $bands['high'] => 'high',
-            $basisPoints >= $bands['medium'] => 'medium',
+        return array_map(static fn (int $points): string => match (true) {
+            $points >= $bands['high'] => 'high',
+            $points >= $bands['medium'] => 'medium',
             default => 'low',
-        };
+        }, $basisPoints);
     }
 }
