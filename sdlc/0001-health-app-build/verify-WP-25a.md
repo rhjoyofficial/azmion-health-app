@@ -34,3 +34,17 @@
 | A deletion that was accepted in the copy already could still be kept or taken back, though the person had read that it was done | It gets the same origin, with its days as they were, once and only when an admin opens the app | "takes the way back also from a deletion that was already accepted in the copy, once, and keeps its days", with a login and as a child |
 
 One text goes out with the new last day, also when the replay runs twice: the same whole-way test.
+
+## What ran
+
+| What | On commit | Result |
+|---|---|---|
+| Schema and races, on GitHub | 3466457f0 | 5801 passed |
+| Unit, Architecture, Accounts, Foundation, on GitHub | 3466457f0 | 6410 passed, 1 red: a test of the sign-in table that closed a login without a deletion, which the database never lets stand. Put right in 4aeb78c07 |
+| AI, Admin, Booking, Calls, Core, Dev, DoctorPortal, Doctors and the sign-in table, on GitHub | 4aeb78c07 | 6625 passed |
+| All other tests of `tests/Feature`, the backups, types, lint, Larastan, on GitHub | 4aeb78c07 | 8140 passed, 1 red: `PayInvitesTest`, not of this package (see below) |
+| `infra/local/backup/try.sh`, a real copy, loss and restore in containers of its own | the script of 5e014e49f, the app of 3466457f0 | 0 not ok |
+| Counter-tests: one protection taken out after the other | 3466457f0 and before | each turned its test red |
+
+`PayInvitesTest` is red on the first day of a month before 06:00 Dhaka: `PayInvites::stillPaid()` hands the start of the month to the database without
+its time zone, so what was counted between 00:00 and 06:00 on the 1st is chosen, and the database refuses it. Nothing here touches it.
