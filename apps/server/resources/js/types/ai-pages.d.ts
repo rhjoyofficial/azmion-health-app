@@ -52,6 +52,33 @@ export type AdminAiPage = {
     /** Null without `ai.switches.change`: finance sees the cost alone. */
     state: AiState | null;
     switches: AiSwitch[] | null;
+    /** What doctors changed; null without `ai.draft_diffs.read`. */
+    changesUrl: string | null;
     /** Null for who may not send a test. */
     testUrl: string | null;
 };
+
+/** What one doctor made of one kind of draft in a month. */
+export type AiChangesRow = {
+    doctorName: string;
+    kind: 'soap' | 'prescription' | 'care_plan';
+    drafts: number;
+    kept: number;
+    edited: number;
+    removed: number;
+    /** What the doctor wrote besides. */
+    added: number;
+};
+
+/** admin/ai/changes: numbers only. */
+export type AdminAiChangesPage = {
+    month: string;
+    previousUrl: string;
+    nextUrl: string | null;
+    rows: AiChangesRow[];
+    /** The next doctors. */
+    moreUrl: string | null;
+};
+
+/** admin/ai/consult: it asks for a reason and holds nothing of the consult. */
+export type AdminAiConsultPage = { openUrl: string; reasonMinChars: number };

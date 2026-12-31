@@ -39,6 +39,7 @@ export default function AiOffice({
     usage,
     state,
     switches,
+    changesUrl,
     testUrl,
 }: AdminAiPage) {
     const { t } = useI18n();
@@ -59,6 +60,11 @@ export default function AiOffice({
                         run({ method: 'post', url: testUrl }, { onFinish })
                     }
                 />
+            )}
+            {changesUrl === null ? null : (
+                <Link href={changesUrl} className={linkLook}>
+                    {t('admin_ai.changes.title')}
+                </Link>
             )}
             {switches === null ? null : <Switches switches={switches} />}
             {usage === null ? null : (

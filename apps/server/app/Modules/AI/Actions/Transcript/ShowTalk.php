@@ -24,12 +24,24 @@ final readonly class ShowTalk
     public function handle(User $doctor, string $consultId, ListQuery $list): array
     {
         $this->access->record($doctor, $consultId);
+        $talk = $this->of($consultId, $list);
+        if ($talk['data'] !== []) {
+            $this->consults->wasRead($consultId);
+        }
+
+        return $talk;
+    }
+
+    /**
+     * Without a door and without a line in the access log: whoever calls this has done both.
+     *
+     * @return array{practice: bool, data: list<array<string, mixed>>, nextCursor: string|null}
+     */
+    public function of(string $consultId, ListQuery $list): array
+    {
         $page = $list->defaultLimit(self::LINES)->defaultSort('start_ms')
             ->cursor(TranscriptSegment::query()->where('consult_id', $consultId)->where('origin', TalkText::AFTER_CALL))
             ->through(static fn (TranscriptSegment $line): array => ['id' => $line->id, 'speaker' => $line->speaker_side, 'atMs' => $line->start_ms, 'text' => $line->text_enc]);
-        if ($page->data !== []) {
-            $this->consults->wasRead($consultId);
-        }
         $next = $page->meta['next_cursor'];
 
         return [

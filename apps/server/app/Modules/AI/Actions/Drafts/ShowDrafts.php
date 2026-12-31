@@ -57,7 +57,23 @@ final readonly class ShowDrafts
     public function handle(User $doctor, string $consultId): array
     {
         $consult = $this->access->record($doctor, $consultId);
-        $isOver = in_array($consult->status, ConsultFacts::OVER, true);
+        $page = $this->of($consult, in_array($consult->status, ConsultFacts::OVER, true));
+        if (array_filter(array_column($page['drafts'], 'items')) !== []) {
+            // Only an answer with words of the talk is an opening of the record: the page asks again while the AI writes.
+            $this->consults->wasRead($consultId);
+        }
+
+        return $page;
+    }
+
+    /**
+     * Without a door and without a line in the access log: whoever calls this has done both.
+     *
+     * @return array{state: string, drafts: array<string, array<string, mixed>>, ...<string, mixed>} WorkAi
+     */
+    public function of(ConsultState $consult, bool $isOver): array
+    {
+        $consultId = $consult->id;
         $drafts = AiDraft::query()->with(['items' => fn ($items) => $items->orderBy('sort'), 'job.vendor'])->where('consult_id', $consultId)
             ->whereIn('kind', array_map(ConsultDraftWork::draftKind(...), AiKind::drafts()))->whereIn('status', ['ready', 'accepted'])->orderBy('id')->get()->keyBy('kind');
         $jobs = AiJob::query()->where('consult_id', $consultId)->whereIn('kind', array_column(AiKind::drafts(), 'value'))->orderBy('id')->get(['id', 'kind', 'status', 'runs'])->groupBy('kind');
@@ -75,10 +91,6 @@ final readonly class ShowDrafts
                 'againLeft' => $isOver ? 0 : max(0, $this->settings->int('ai.max_new_drafts') + 1 - max(1, $tasks->where('runs', '>', 0)->count())),
                 'items' => $draft === null ? [] : array_map(static fn (AiDraftItem $item): array => $lines[$item->id], array_values($draft->items->all())),
             ];
-        }
-        if ($lines !== []) {
-            // Only an answer with words of the talk is an opening of the record: the page asks again while the AI writes.
-            $this->consults->wasRead($consultId);
         }
         $said = $drafts->map(static fn (AiDraft $draft): array => (array) json_decode((string) $draft->content_enc, true));
         $missing = (int) $said->max('missing_ms');

@@ -214,6 +214,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
         'accounts',
+        // The medical lead reads the drafts of a consult (WP-20).
+        'ai',
         'admin_ai',
         'admin_areas',
         'admin_brand',

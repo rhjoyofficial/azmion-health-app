@@ -21,6 +21,7 @@ use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
 use App\Modules\AI\Jobs\DueDraftsJob;
+use App\Modules\AI\Jobs\EndOldAiWordsJob;
 use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
 use App\Modules\Booking\Jobs\PassOfferLapseJob;
@@ -255,6 +256,9 @@ Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
 Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
 // Decision 15: the drafts after a call that nobody has begun.
 Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
+
+// Decision 23: old words of calls and drafts, and old tasks.
+Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

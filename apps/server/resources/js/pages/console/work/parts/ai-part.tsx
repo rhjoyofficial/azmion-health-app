@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { AiMark } from '@/kit/ai/ai-mark';
-import { Proposals, clock } from '@/kit/ai/proposals';
+import { Proposals, TalkLines } from '@/kit/ai/proposals';
 import { Alert } from '@/kit/feedback/alert';
 import { Sheet } from '@/kit/feedback/sheet';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -283,7 +283,6 @@ function Talk({ url, recording }: { url: string; recording: string }) {
                         </p>
                     ) : (
                         <>
-                            <AiMark isPractice={talk.practice} />
                             <a
                                 href={recording}
                                 target="_blank"
@@ -292,24 +291,7 @@ function Talk({ url, recording }: { url: string; recording: string }) {
                             >
                                 {t('ai.work.talk.recording')}
                             </a>
-                            <ol className="flex flex-col gap-3">
-                                {talk.data.map((line) => (
-                                    <li
-                                        key={line.id}
-                                        className="text-body wrap-anywhere text-text-primary"
-                                    >
-                                        <strong>
-                                            {t(
-                                                `ai.work.speaker.${line.speaker}`,
-                                            )}
-                                        </strong>{' '}
-                                        <span className="text-text-secondary">
-                                            {clock(line.atMs)}
-                                        </span>{' '}
-                                        {line.text}
-                                    </li>
-                                ))}
-                            </ol>
+                            <TalkLines talk={talk} />
                             {hasFailed ? (
                                 <Alert
                                     tone="danger"

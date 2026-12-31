@@ -29,10 +29,10 @@ final readonly class ConsultStates
         return $this->find($consultId) ?? throw (new ModelNotFoundException)->setModel(Consult::class, [$consultId]);
     }
 
-    /** A doctor has read the patient in this consult: one row in the access log. */
-    public function wasRead(string $consultId): void
+    /** Somebody has read the patient in this consult: one row in the access log. */
+    public function wasRead(string $consultId, AccessBasis $basis = AccessBasis::Consult): void
     {
         $consult = Consult::query()->findOrFail($consultId);
-        $this->access->log($consult->person_id, $consult, AccessBasis::Consult);
+        $this->access->log($consult->person_id, $consult, $basis);
     }
 }

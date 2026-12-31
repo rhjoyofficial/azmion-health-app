@@ -29,6 +29,7 @@ use App\Modules\Booking\Events\VisitWordsPurged;
 use App\Modules\Calls\Events\ConsentTakenBack;
 use App\Modules\Calls\Events\RecordingFinished;
 use App\Modules\Calls\Events\RecordingPieceSealed;
+use App\Modules\Prescriptions\Events\ConsultClosed;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -58,6 +59,7 @@ final class AIServiceProvider extends ServiceProvider
         Event::listen(RecordingPieceSealed::class, [FollowTheCall::class, 'piece']);
         Event::listen(RecordingFinished::class, [FollowTheCall::class, 'finished']);
         Event::listen(ConsentTakenBack::class, [FollowTheCall::class, 'takenBack']);
+        Event::listen(ConsultClosed::class, [FollowTheCall::class, 'closed']);
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/admin.php');
             Route::middleware('web')->group(__DIR__.'/routes/console-ai.php');

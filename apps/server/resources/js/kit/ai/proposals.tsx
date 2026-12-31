@@ -10,7 +10,12 @@ import { FormField } from '@/kit/forms/form-field';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { WorkAi, WorkAiDraft, WorkAiItem } from '@/types/work-pages';
+import type {
+    WorkAi,
+    WorkAiDraft,
+    WorkAiItem,
+    WorkTalk,
+} from '@/types/work-pages';
 
 export type ProposalActions = {
     /** Null: this line can not be taken, the doctor writes it by hand. `words`: as the doctor wants them. */
@@ -371,8 +376,33 @@ function Said({ lines }: { lines: WorkAiItem['lines'] }) {
     );
 }
 
+/** Who said what, and when in the call. */
+export function TalkLines({ talk }: { talk: WorkTalk }) {
+    const { t } = useI18n();
+
+    return (
+        <>
+            <AiMark isPractice={talk.practice} />
+            <ol className="flex flex-col gap-3">
+                {talk.data.map((line) => (
+                    <li
+                        key={line.id}
+                        className="text-body wrap-anywhere text-text-primary"
+                    >
+                        <strong>{t(`ai.work.speaker.${line.speaker}`)}</strong>{' '}
+                        <span className="text-text-secondary">
+                            {clock(line.atMs)}
+                        </span>{' '}
+                        {line.text}
+                    </li>
+                ))}
+            </ol>
+        </>
+    );
+}
+
 /** 754,000 ms is 12:34 in the call. */
-export function clock(ms: number): string {
+function clock(ms: number): string {
     const seconds = Math.floor(ms / 1000);
 
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
