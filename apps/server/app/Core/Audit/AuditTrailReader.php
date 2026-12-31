@@ -110,7 +110,14 @@ final class AuditTrailReader
                 ->when($asked->subjectTypes !== null, fn ($query) => $query->whereIn('subject_type', $asked->subjectTypes ?? []))
                 ->when($asked->withoutIds !== [], fn ($query) => $query->whereRaw('subject_id <> ALL (?::uuid[])', [$without])
                     ->whereRaw('(actor_user_id IS NULL OR actor_user_id <> ALL (?::uuid[]))', [$without])
-                    ->whereRaw('(acting_for_person_id IS NULL OR acting_for_person_id <> ALL (?::uuid[]))', [$without])),
+                    ->whereRaw('(acting_for_person_id IS NULL OR acting_for_person_id <> ALL (?::uuid[]))', [$without])
+                    // However deep it stands: a search of the log says there what was looked for.
+                    ->whereRaw(<<<'SQL'
+                        NOT EXISTS (
+                            SELECT 1 FROM (VALUES (before), (after)) AS kept (fields), jsonb_path_query(kept.fields, 'strict $.**') AS one (value)
+                            WHERE jsonb_typeof(one.value) = 'string' AND lower(one.value #>> '{}') = ANY (?::text[])
+                        )
+                        SQL, [$without])),
         );
 
         $data = [];

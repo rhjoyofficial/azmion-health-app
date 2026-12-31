@@ -26,6 +26,7 @@
     "admin_audit.list.title": "যা যা করা হয়েছে",
     "admin_audit.list.empty.title": "কিছু পাওয়া যায়নি",
     "admin_audit.list.empty.message": "অন্য সময় দিন, অথবা কম শর্ত দিন।",
+    "admin_audit.list.reason_kept": "লেখা হয়েছে, তবে কথাগুলো এখানে দেখানো হয় না।",
     "admin_audit.list.patient": "একজন রোগী",
     "admin_audit.list.actor_filter": "শুধু {name} যা করেছেন",
     "admin_audit.list.action_filter": "শুধু এই কাজ: {action}",

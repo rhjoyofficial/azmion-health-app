@@ -26,6 +26,7 @@
     "admin_audit.list.title": "What was done",
     "admin_audit.list.empty.title": "Nothing found",
     "admin_audit.list.empty.message": "Try another time or fewer filters.",
+    "admin_audit.list.reason_kept": "It was written, but its words are not shown here.",
     "admin_audit.list.patient": "A patient",
     "admin_audit.list.actor_filter": "Only what {name} did",
     "admin_audit.list.action_filter": "Only the action {action}",

@@ -24,7 +24,7 @@ use App\Modules\Admin\Support\Audit\AuditThings;
  * @phpstan-import-type AuditTrailChange from AuditTrailReader
  * @phpstan-import-type AuditAsked from AuditSearches
  *
- * @phpstan-type AuditRow array{id: string, occurredAt: string, action: string, actor: array{kind: 'user'|'patient'|'system', id: string|null, label: string|null, role: string|null}, thing: array{kind: string, id: string|null}, reason: string|null, changes: list<AuditTrailChange>}
+ * @phpstan-type AuditRow array{id: string, occurredAt: string, action: string, actor: array{kind: 'user'|'patient'|'system', id: string|null, label: string|null, role: string|null}, thing: array{kind: string, id: string|null}, reason: string|null, hasReason: bool, changes: list<AuditTrailChange>}
  */
 final class SearchAudit
 {
@@ -92,7 +92,8 @@ final class SearchAudit
                 default => ['kind' => 'patient', 'id' => null, 'label' => null, 'role' => null],
             },
             'thing' => ['kind' => $kind, 'id' => $isNamed ? $row['subject_id'] : null],
-            'reason' => $isOpen && ! self::names([$row['reason']], $hidden) ? $row['reason'] : null,
+            'reason' => $isOpen && AuditThings::showsReason($kind, $row['action']) && ! self::names([$row['reason']], $hidden) ? $row['reason'] : null,
+            'hasReason' => $isOpen && $row['reason'] !== null,
             'changes' => $isOpen ? array_map(static fn (array $change): array => self::names([$change['before'], $change['after']], $hidden)
                 ? ['field' => $change['field'], 'kind' => 'hidden', 'before' => null, 'after' => null] : $change, $row['changes']) : [],
         ];

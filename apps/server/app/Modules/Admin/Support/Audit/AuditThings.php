@@ -6,8 +6,11 @@ namespace App\Modules\Admin\Support\Audit;
 
 /**
  * What the audit log shows of each kind of thing (plan-WP-24 decision 18). Open: a thing of the office that no patient stands behind; its
- * open values and the reason are shown. Every other kind, also one nobody has listed, shows its kind and its id alone. AuditThingsTest
- * asks the tables themselves whether a patient stands behind one that is open here.
+ * open values are shown. Every other kind, also one nobody has listed, shows its kind and its id alone. AuditThingsTest asks the tables
+ * themselves whether a patient stands behind one that is open here.
+ *
+ * A reason is free text, so it is shown only for a few kinds that nobody changes because of a patient. For the others the page says that
+ * there is one.
  */
 final class AuditThings
 {
@@ -18,6 +21,14 @@ final class AuditThings
 
     /** What is done to a login itself. The rest of its rows are looks at patients, and their reasons can name one. */
     private const array ACTIONS_OF_LOGINS = ['account.', 'audit_log.', 'auth.', 'device_session.', 'partner_login.', 'staff.', 'user.'];
+
+    /** The logins of the office only. Why one was locked, or why somebody searched, can name a patient or an illness. */
+    private const string REASONED_LOGINS = 'staff.';
+
+    private const array REASONED = [
+        'areas', 'consent_documents', 'coupons', 'departments', 'doctor_document_types', 'duty_shift_members', 'duty_shift_swap_requests', 'duty_shifts',
+        'roles', 'setting_changes', 'settings', 'specialities', 'staff_approvals', 'staff_profiles',
+    ];
 
     public const array OPEN = [
         'ai_vendors', 'alarm_phones', 'app_versions', 'areas', 'cms_entries', 'cms_topics', 'consent_documents', 'coupons', 'departments',
@@ -52,7 +63,13 @@ final class AuditThings
         return $kinds;
     }
 
-    /** May the values and the reason of a row about this kind be shown? For a login only when it is known to be one of the office. */
+    /** May the free words of the reason be shown too? Asked only about an open row. */
+    public static function showsReason(string $kind, string $action): bool
+    {
+        return in_array($kind, self::REASONED, true) || ($kind === self::LOGIN && str_starts_with($action, self::REASONED_LOGINS));
+    }
+
+    /** May the values of a row about this kind be shown? For a login only when it is known to be one of the office. */
     public static function isOpen(string $kind, string $action): bool
     {
         return in_array($kind, self::OPEN, true)

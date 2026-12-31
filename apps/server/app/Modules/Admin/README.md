@@ -11,7 +11,7 @@ Areas, CMS entries and versions, incidents with their events, quality reviews, r
 
 ## The audit log (WP-24b)
 
-- `Support/Audit/AuditThings` lists the kinds of things. Open: values and reason are shown. Every other kind, also one that nobody has listed, shows its kind and id alone. A new table whose changes the office should read goes into `OPEN`; `AuditThingsTest` refuses it when a patient stands behind it.
+- `Support/Audit/AuditThings` lists the kinds of things. Open: the values are shown. A reason is free text and can name a patient, so only the kinds in `REASONED` show it; for the rest the page says that there is one. Every other kind, also one that nobody has listed, shows its kind and id alone. A new table whose changes the office should read goes into `OPEN`; `AuditThingsTest` refuses it when a patient stands behind it.
 - A search goes by POST and leaves one row `audit_log.searched`; its filter stays in the session, so no reason and no typed id stands in an address.
 - An id of a person or of a patient's login finds nothing, exactly as an unknown id does. Rows about the reader's own side are left out in the SQL.
 

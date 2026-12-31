@@ -16,6 +16,8 @@ export type AuditRow = {
     /** The id is null for a person. */
     thing: { kind: string; id: string | null };
     reason: string | null;
+    /** Also when its words are not shown here, because they can name a patient. */
+    hasReason: boolean;
     /** Empty for a thing of a patient. */
     changes: AuditChange[];
 };

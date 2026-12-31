@@ -410,7 +410,7 @@ function Rows({
 }
 
 function Row({
-    row: { action, actor, thing, occurredAt, reason, changes },
+    row: { action, actor, thing, occurredAt, reason, hasReason, changes },
     isKnown,
     narrow,
 }: {
@@ -491,14 +491,14 @@ function Row({
                 </Pick>
             )}
             <AuditChanges changes={changes} />
-            {reason === null ? null : (
+            {hasReason ? (
                 <p className="text-body break-words text-text-primary">
                     <span className="text-text-secondary">
                         {t('data.audit.reason')}:{' '}
                     </span>
-                    {reason}
+                    {reason ?? t('admin_audit.list.reason_kept')}
                 </p>
-            )}
+            ) : null}
         </li>
     );
 }

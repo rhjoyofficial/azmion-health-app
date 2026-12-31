@@ -12,7 +12,7 @@ final readonly class AuditSearch
     /**
      * @param  DateTimeInterface  $until  exclusive
      * @param  list<string>|null  $subjectTypes  the only kinds of things the reader may see; null = every kind, an empty list = nothing
-     * @param  list<string>  $withoutIds  what the reader may not see: things and people with these ids, what these logins did, what was done for them
+     * @param  list<string>  $withoutIds  what the reader may not see: things and people with these ids, what these logins did, what was done for them, and rows that name one of them
      */
     public function __construct(
         public DateTimeInterface $from,
