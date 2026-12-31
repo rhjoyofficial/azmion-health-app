@@ -32,6 +32,7 @@ use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\PerksSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\ServiceSample;
 use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
@@ -72,6 +73,7 @@ const SAMPLE_DATA_TABLES = [
     'health_videos', 'health_video_renditions',
     'bookings', 'booking_status_history', 'booking_moves', 'consults', 'intake_forms', 'danger_sign_checks', 'schedule_exceptions', 'slots',
     'checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings',
+    'service_orders', 'service_order_items', 'service_order_events',
     'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
@@ -556,7 +558,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -572,8 +574,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the fifteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class];
+    it('registers every part in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])
