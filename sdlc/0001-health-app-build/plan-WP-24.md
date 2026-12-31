@@ -274,7 +274,7 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 
 | # | What the plan said | What was built, and why |
 |---|---|---|
-| D1 | 024005 makes an index on `consults (ended_at)` | It stands since 2026_12_30 (`consults_ended_index`). 024005 makes the other three. Files are `2026_12_31_024005` and `_024010` |
+| D1 | 024005 makes an index on `consults (ended_at)` | It stands since 2026_12_30 (`consults_ended_index`). The complaints got none either: the planner took it for their lists, which are read newest first, and those became slower. 024005 makes the other two. Files are `2026_12_31_024005` and `_024010` |
 | D2 | The shapes live in `Admin/Metrics` and `Admin/Reports` | `App\Core\Reports`: the build forbids Admin to use Support, Vault and Prescriptions, and each module must be able to give a report of its own (decision 12) |
 | D3 | Money has four numbers | Two more, because the books know them by now: the part of the **partners** (WP-22), and what patients **newly owe**. "Paid" is only money that was really paid; a difference kept as a due is not. For every day: paid + owed = back + doctors + partners + ours. Beside them, in no sum: the fee of the payment company and what the bank paid to doctors |
 | D4 | `MoneyFigures` reads ledger lines | The build lets only `Core/Ledger` name its tables: new reader `MovesInTime` there, one query for any time. A correction counts as the entry it takes back, with the other sign |
@@ -284,6 +284,15 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 | D8 | `admin.reports.run` opens page and file | NEW right `admin.reports.export` for the file, with the same roles; it needs `admin.reports.run` too. Main's word of 31 Dec: an export is a right of its own |
 | D9 | 024010: a CHECK for person, format and hash | Also: `failed_reason` is a short code and only stands on a failed one; who asked and what was asked never change (trigger) |
 | D10 | Five new settings | Three here: `reports.max_rows`, `reports.max_days`, `desk.late_hours`. The other two belong to 24b and 24c |
+| D11 | `daily_metrics` holds numbers by role and part | Only the total of each day. The reports ask the real tables, so a report and its list can never say two things, and a mistake in the night count changes no report |
+| D12 | The medical lead sees reports with small cells hidden | The same sight as the approver: sums of whole months that are over. A day with six consults and a day with seven tell one person. On the first page the medical lead still sees today, without small numbers |
+| D13 | Sums can be narrowed like rows | By speciality (complaints: by topic) only. The same table once for all and once for video would tell what is hidden for audio |
+| D14 | Four reports | Seven pages: refunds by reason is one of its own (`refunds`), and the doctors stand twice, with money (`doctors`) and without (`doctors_work`, medical lead). Each says on its own who sees it |
+| D15 | Money open now (dues, wallets, tokens) in the money report | On the page as "open at this moment", in no file: it belongs to no days, so a file of January would hold the number of today |
+| D16 | Payout report from the ledger | The batches hold what finance agreed to, by the day of the batch. What the bank paid, on the day it paid, stands in the money report from the books |
+| D17 | Work desk: about 15 lines | 22 kinds, each from the module that owns the work, each with its way to the list. Consults a doctor has not finished have no page in the admin panel: the line says to phone the doctor |
+| D18 | The file is made on a normal queue and opened by one address | Queue `report-files` with a worker of its own, so a year of money never stands before the own data of a patient. The button asks again whether the right still holds and leads to a signed address of some minutes; that address asks too |
+| D19 | A tile opens the list or the report behind it | The complaints tile opens none: that report shows only what the own list shows, and the number counts all. The approver gets no way to a day |
 
 ## Gate
 
