@@ -12,7 +12,6 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
-use App\Core\Settings\Checks\DoctorChatIsFree;
 use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
@@ -116,8 +115,6 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, AlarmPhones::class, SemanticVersions::class,
         DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, DoctorSignalNumbers::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
-        // plan-WP-21 decision 17: a chat with a doctor cannot be paid yet.
-        DoctorChatIsFree::class,
         // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
         SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
@@ -271,6 +268,7 @@ it('keeps triage on while any other helper is on, now or scheduled (check 8)', f
     crossCheckSave('helper.triage', false, from: '2027-03-02 00:00:00');
     crossCheckRefused('helper.report_reader', true, 'cannot be on while helper.triage is off (against helper.triage at global, from 2027-03-02T00:00:00Z)');
     crossCheckSave('helper.report_reader', false);
+    crossCheckRefused('helper.rewording', true, 'cannot be on while helper.triage is off');
 
     expect($this->settings->bool('helper.triage'))->toBeTrue();
 });

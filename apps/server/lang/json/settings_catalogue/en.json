@@ -332,6 +332,8 @@
     "settings_catalogue.helper.own_condition_to_duty_doctor.description": "The patient helper may forward a patient's own condition to the duty doctor.",
     "settings_catalogue.helper.report_reader.label": "Helper: report reader",
     "settings_catalogue.helper.report_reader.description": "The patient helper may read and explain reports.",
+    "settings_catalogue.helper.rewording.label": "Helper: approved texts in simpler words",
+    "settings_catalogue.helper.rewording.description": "The AI may say an approved text in simpler words. Turn it on only after the test phrases were passed: a \"not\" that the AI turns round is not always found. Off, the patient reads the approved text itself, and the AI is not asked for other words.",
     "settings_catalogue.helper.medicine_explainer.label": "Helper: medicine explainer",
     "settings_catalogue.helper.medicine_explainer.description": "The patient helper may explain medicines.",
     "settings_catalogue.helper.triage.label": "Helper: triage",

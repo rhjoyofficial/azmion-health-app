@@ -45,8 +45,10 @@ final readonly class SendTalkToDoctor
 
         return DB::transaction(function () use ($user, $talk, $lineIds): string {
             $talk = $this->talks->hold($talk->id);
+            $isDanger = $talk->highest_triage === Talks::DANGER;
             $waiting = $this->chats->waiting($talk->id);
-            if ($waiting !== null) {
+            // A danger never waits for money (RT-47): a free case takes the place of the one that nobody has paid yet.
+            if ($waiting !== null && ! ($isDanger && $this->chats->endUnpaid($waiting, 'danger'))) {
                 return $waiting;
             }
             $this->mustBePossible($user, $talk);
@@ -55,13 +57,19 @@ final readonly class SendTalkToDoctor
                 throw new HelperProblem('helper_no_lines', 422);
             }
             $now = $this->clock->now();
-            $due = $talk->highest_triage === Talks::DANGER ? $now->addMinutes($this->settings->int('doctor_chat.danger_answer_minutes')) : $now->addHours($this->settings->int('doctor_chat.answer_hours'));
-            $chat = $this->chats->open($talk->person_id, $talk->id, $user->id, $talk->highest_triage, $words, $now, $due);
+            $due = $isDanger ? $now->addMinutes($this->settings->int('doctor_chat.danger_answer_minutes')) : $now->addHours($this->settings->int('doctor_chat.answer_hours'));
+            $chat = $this->chats->open($talk->person_id, $talk->id, $user->id, $talk->highest_triage, $words, $now, $due, $this->feeTaka($talk), $now->addMinutes($this->settings->int('booking.hold_minutes')));
             $this->replies->sent($talk, $chat->id);
-            $this->audit->audit('doctor_chat.sent', $chat, after: ['origin' => HelperChats::ORIGIN, 'lines' => count($words), 'level' => $talk->highest_triage]);
+            $this->audit->audit('doctor_chat.sent', $chat, after: ['origin' => HelperChats::ORIGIN, 'lines' => count($words), 'level' => $talk->highest_triage, 'fee_taka' => $chat->fee_taka]);
 
             return $chat->id;
         }, 3);
+    }
+
+    /** What it costs to send this talk now. */
+    public function feeTaka(AiChatSession $talk): int
+    {
+        return $talk->highest_triage === Talks::DANGER ? 0 : $this->settings->int('doctor_chat.fee_taka');
     }
 
     public function isOn(): bool

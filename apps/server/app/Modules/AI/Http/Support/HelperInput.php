@@ -23,11 +23,11 @@ final readonly class HelperInput
      *
      * @return array<string, mixed>
      */
-    public function send(User $user, string $talkId, mixed $key, mixed $text, mixed $topic, mixed $medicine): array
+    public function send(User $user, string $talkId, mixed $key, mixed $text, mixed $topic, mixed $medicine, mixed $value): array
     {
-        [$key, $text, $topic, $medicine] = array_map(static fn (mixed $value): ?string => is_string($value) && $value !== '' ? $value : null, [$key, $text, $topic, $medicine]);
+        [$key, $text, $topic, $medicine, $value] = array_map(static fn (mixed $one): ?string => is_string($one) && $one !== '' ? $one : null, [$key, $text, $topic, $medicine, $value]);
         $sent = $this->send->handle($user, $talkId, Str::isUuid($key) ? strtolower($key) : (string) Str::uuid7(), $text ?? '',
-            $topic === null && $medicine === null ? null : new Pressed($topic, $medicine));
+            $topic === null && $medicine === null && $value === null ? null : new Pressed($topic, $medicine, $value));
 
         return ['talk' => $this->after($user, $sent), 'isDanger' => $sent->isDanger, 'isKept' => $sent->isKept];
     }

@@ -1395,6 +1395,14 @@ return [
         'description' => 'The patient helper may read and explain reports.',
     ],
     [
+        'key' => 'helper.rewording', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The AI may say an approved text in simpler words. Only after the test phrases were passed.',
+    ],
+    [
         'key' => 'helper.medicine_explainer', 'spec_row' => 'helper.medicine_explainer', 'type' => 'bool',
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,

@@ -7,6 +7,7 @@ import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { Alert } from '@/kit/feedback/alert';
 import { Checkbox } from '@/kit/forms/checkbox';
+import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { HelperLine, HelperTalk } from '@/types/helper-pages';
 
@@ -21,12 +22,13 @@ export function ToDoctor({
     sendUrl: string;
     doctorsUrl: string;
 }) {
-    const { t } = useI18n();
+    const { t, digits, grouping } = useI18n();
+    const money = (taka: number) => formatMoney(taka, { digits, grouping });
     const [isOpen, setIsOpen] = useState(false);
     const [left, setLeft] = useState<string[]>([]);
     const [problem, setProblem] = useState<string | null>(null);
     const [isBusy, setIsBusy] = useState(false);
-    const { canSend, isOnDuty, chatId } = talk.doctor;
+    const { canSend, isOnDuty, feeTaka, chatId } = talk.doctor;
     const own = lines.filter(({ isMe }) => isMe);
 
     if (chatId !== null) {
@@ -98,7 +100,10 @@ export function ToDoctor({
                 {t('helper_page.send.title')}
             </h2>
             <p className="text-body text-text-secondary">
-                {t('helper_page.send.hint')}
+                {t('helper_page.send.hint')}{' '}
+                {feeTaka === 0
+                    ? t('helper_page.send.free')
+                    : t('helper_page.send.fee', { taka: money(feeTaka) })}
             </p>
             {talk.level === 'danger' ? (
                 <p className="text-body-strong text-text-danger">

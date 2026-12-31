@@ -42,7 +42,7 @@ export const helperTalk = (over: Partial<HelperTalk> = {}): HelperTalk => ({
         }),
     ],
     hasMore: false,
-    doctor: { canSend: true, isOnDuty: true, chatId: null },
+    doctor: { canSend: true, isOnDuty: true, feeTaka: 0, chatId: null },
     help: null,
     ...over,
 });
@@ -59,6 +59,7 @@ export const helperPage = (over: Partial<HelperPage> = {}): HelperPage => ({
         { code: 'dry_throat', titleBn: 'শুকনো গলা', titleEn: 'A dry throat' },
     ],
     medicines: [{ id: 'm1', name: 'Napa 500 mg' }],
+    values: [],
     longest: 1000,
     talk: null,
     talksUrl: '/app/helper/talks',
@@ -88,6 +89,7 @@ export const doctorAnswer = (
     chat: {
         id: 'c1',
         state: 'waiting',
+        fee: null,
         lines: [
             {
                 id: 'x1',

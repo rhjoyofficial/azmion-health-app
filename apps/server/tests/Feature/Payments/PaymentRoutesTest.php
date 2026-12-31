@@ -34,6 +34,10 @@ const PAY_PATIENT_ROUTES = [
     // An order at a partner (WP-22).
     'GET app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:bookings', 'person:payments'],
     'POST app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:bookings', 'person:payments'],
+    // A talk for a doctor on duty (WP-21): the leave to act in the place of the bookings.
+    'GET app/people/{person}/doctor-chats/{chat}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:act_for', 'person:payments'],
+    'POST app/people/{person}/doctor-chats/{chat}/pay/quote' => ['can:payments.checkout.pay', 'can:perks.rewards.use', 'throttle:api', 'person:act_for', 'person:payments'],
+    'POST app/people/{person}/doctor-chats/{chat}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:act_for', 'person:payments'],
     'GET app/payments' => ['can:payments.payments.read_own', 'throttle:api'],
     'GET app/payments/{checkout}' => ['can:payments.payments.read_own', 'throttle:api'],
     // Never `booking_write`: whoever has used up that hour can still stop.
@@ -110,6 +114,8 @@ const PAY_APP_ROUTES = [
     'POST api/v1/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
     'GET api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api'],
     'POST api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
+    'GET api/v1/doctor-chats/{chat}/checkout' => ['can:payments.checkout.pay', 'throttle:api'],
+    'POST api/v1/doctor-chats/{chat}/checkout' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
     'GET api/v1/payments/{payment}' => ['can:payments.checkout.pay', 'throttle:api'],
     'GET api/v1/me/payments' => ['can:payments.payments.read_own', 'throttle:api'],
     'GET api/v1/me/payments/{checkout}' => ['can:payments.payments.read_own', 'throttle:api'],

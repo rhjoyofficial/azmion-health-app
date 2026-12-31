@@ -156,7 +156,9 @@ function PayDeskPage(props: PayPage) {
             ? 'payments.pay.to_wallet'
             : props.isOrder
               ? 'payments.pay.to_order'
-              : 'payments.pay.to_booking',
+              : props.isChat
+                ? 'payments.pay.to_chat'
+                : 'payments.pay.to_booking',
     );
     const toBooking = (
         <Button asChild variant="secondary" className={wrapButton}>
@@ -301,7 +303,9 @@ function PayDeskPage(props: PayPage) {
                                                     ? 'payments.pay.over_due_body'
                                                     : props.isOrder
                                                       ? 'payments.pay.over_order_body'
-                                                      : 'payments.pay.over_body',
+                                                      : props.isChat
+                                                        ? 'payments.pay.over_chat_body'
+                                                        : 'payments.pay.over_body',
                                             )}
                                         </p>
                                         {toBooking}

@@ -46,7 +46,7 @@ final class BuyBasket
         }
         $entryId = match (true) {
             $facts->sale !== null => $this->sale($basket, $facts->sale, $purse),
-            $basket->purpose_type === 'booking' => $this->consult($basket, $facts, $purse),
+            in_array($basket->purpose_type, ['booking', 'doctor_chat'], true) => $this->consult($basket, $facts, $purse),
             // A due that is paid alone is all there is to it.
             $basket->purpose_type === FeeDifferencePurpose::TYPE => $basket->subtotal_taka === 0 ? $ofDue : $this->difference($basket, $purse),
             default => throw new LogicException("no entry is known for the purpose {$basket->purpose_type}"),

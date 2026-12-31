@@ -8,6 +8,7 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { EmergencyLine } from '@/kit/feedback/emergency';
+import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useFresh } from '@/kit/support/use-fresh';
 import type { DoctorAnswerPage } from '@/types/helper-pages';
@@ -21,7 +22,11 @@ export default function DoctorAnswer({
     bookUrl,
     helperUrl,
 }: DoctorAnswerPage) {
-    const { t } = useI18n();
+    const { t, digits, grouping } = useI18n();
+    const taka =
+        chat.fee === null
+            ? ''
+            : formatMoney(chat.fee.taka, { digits, grouping });
     const { url } = usePage();
     const [path = ''] = url.split('?');
     const isOlder = url.includes('before=');
@@ -41,6 +46,38 @@ export default function DoctorAnswer({
             <Head title={t('helper_page.answer.head')} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4">
                 <EmergencyLine />
+                {chat.fee === null ? null : (
+                    <Alert
+                        tone="warning"
+                        title={t('helper_page.answer.unpaid', { taka })}
+                    >
+                        <div className="flex flex-col items-start gap-3">
+                            <p>{t('helper_page.answer.unpaid_text')}</p>
+                            {chat.fee.payBy === null ? null : (
+                                <p>
+                                    {t('helper_page.answer.pay_by')}{' '}
+                                    <DateText
+                                        value={chat.fee.payBy}
+                                        mode="datetime"
+                                    />
+                                </p>
+                            )}
+                            <Button asChild className={wrapButton}>
+                                <Link href={chat.fee.payUrl}>
+                                    {t('helper_page.answer.pay', { taka })}
+                                </Link>
+                            </Button>
+                        </div>
+                    </Alert>
+                )}
+                {chat.state === 'unpaid_ended' ? (
+                    <Alert
+                        tone="info"
+                        title={t('helper_page.answer.unpaid_ended')}
+                    >
+                        {t('helper_page.answer.unpaid_ended_text')}
+                    </Alert>
+                ) : null}
                 {chat.state === 'waiting' ? (
                     <Alert tone="info" title={t('helper_page.answer.waiting')}>
                         {t('helper_page.answer.waiting_text')}

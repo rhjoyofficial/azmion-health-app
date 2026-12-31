@@ -10,6 +10,7 @@ use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
 use App\Modules\Payments\Http\Requests\PriceRequest;
 use App\Modules\Payments\Http\Support\PaymentPages;
+use App\Modules\Payments\Support\PayAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ final class PayPageController
             throw new NotFoundHttpException;
         }
 
-        return new JsonResponse($pages->price(AccountPages::user($request), $offer, $booking), headers: ['Cache-Control' => 'no-store, private']);
+        return new JsonResponse($pages->price(AccountPages::user($request), $offer, PayAddress::pay($offer->facts->personId, $booking)), headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function show(Request $request, string $person, string $booking, QuoteCheckout $quote, PaymentPages $pages): Response|RedirectResponse

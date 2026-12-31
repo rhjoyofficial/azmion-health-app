@@ -66,7 +66,9 @@ export default function Wait(props: WaitPage) {
                             {t(
                                 says === 'paid' && props.isOrder
                                     ? 'payments.wait.paid_order_body'
-                                    : `payments.wait.${says}_body`,
+                                    : says === 'paid' && props.isChat
+                                      ? 'payments.wait.paid_chat_body'
+                                      : `payments.wait.${says}_body`,
                             )}
                         </p>
                     </div>
@@ -96,7 +98,9 @@ export default function Wait(props: WaitPage) {
                                     {t(
                                         props.isOrder
                                             ? 'payments.open_order'
-                                            : 'payments.open_booking',
+                                            : props.isChat
+                                              ? 'payments.open_chat'
+                                              : 'payments.open_booking',
                                     )}
                                 </Link>
                             </Button>
