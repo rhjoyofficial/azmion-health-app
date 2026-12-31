@@ -5,6 +5,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { CalendarClock, Volume2 } from 'lucide-react';
 import { Suspense, lazy, useState } from 'react';
 import { Button } from '@/kit/actions/button';
+import { wrapButton } from '@/kit/accounts/account-page';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { unlessExpired } from '@/kit/data/stale-write';
 import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
@@ -209,7 +210,11 @@ function Now({
                 ) : null}
                 {boardUrl === null ? null : (
                     <div>
-                        <Button asChild variant="secondary">
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
                             <Link href={boardUrl}>
                                 {t('duty_desk.board.open')}
                             </Link>
@@ -218,7 +223,11 @@ function Now({
                 )}
                 {lineUrl === null ? null : (
                     <div>
-                        <Button asChild variant="secondary">
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
                             <Link href={lineUrl}>
                                 {t('duty_desk.now.line')}
                             </Link>

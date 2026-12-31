@@ -1,14 +1,12 @@
 // The numbers of the own work and the desk (AD-04, AD-05; plan-WP-24 decisions 4, 5 and 9). What stands here is
 // decided on the server: a small number never arrives, and a line without an address is done elsewhere.
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { Disclosure } from '@/kit/display/disclosure';
 import { StatTile } from '@/kit/display/stat-tile';
-import { DateInput } from '@/kit/forms/date-input';
-import { FormField } from '@/kit/forms/form-field';
+import { StateBlock } from '@/kit/feedback/state-block';
 import {
     applyDigits,
     formatDateTime,
@@ -22,6 +20,7 @@ import type {
     StaffHomeWork,
     StaffTile,
 } from '@/types/auth-pages';
+import type { CountAgainForm } from './parts/count-again';
 
 export function HomeWork({ work }: { work: StaffHomeWork }) {
     if (work.tiles.length === 0 && work.desk.length === 0) {
@@ -264,58 +263,43 @@ function DeskRow({ line }: { line: StaffDeskLine }) {
     );
 }
 
+type AgainForm = typeof CountAgainForm;
+
+/** The form has a calendar, 9 kB that nearly nobody needs here: it comes when this is opened. */
 function CountAgain({ url }: { url: string }) {
     const { t } = useI18n();
-    const [day, setDay] = useState<string | null>(null);
-    const [error, setError] = useState<string>();
-    const [busy, setBusy] = useState(false);
+    const [loaded, setLoaded] = useState<{ Form: AgainForm } | null>(null);
+    const [tries, setTries] = useState(0);
+    const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+    const load = () => {
+        setState('loading');
+        setTries((before) => before + 1);
+        import('./parts/count-again')
+            .then((file) => setLoaded({ Form: file.CountAgainForm }))
+            .catch(() => setState('failed'));
+    };
 
     return (
-        <Disclosure title={t('staff_home.again.title')}>
-            <form
-                noValidate
-                className="flex max-w-sm flex-col gap-4"
-                onSubmit={(event) => {
-                    event.preventDefault();
-
-                    if (day === null) {
-                        setError(t('staff_home.again.wrong_day'));
-
-                        return;
-                    }
-
-                    router.post(
-                        `${url}/${day}/again`,
-                        {},
-                        {
-                            preserveScroll: true,
-                            onStart: () => {
-                                setBusy(true);
-                                setError(undefined);
-                            },
-                            onError: (errors) => setError(errors.day),
-                            onFinish: () => setBusy(false),
-                        },
-                    );
-                }}
-            >
-                <FormField
-                    label={t('staff_home.again.day')}
-                    hint={t('staff_home.again.hint')}
-                    error={error}
-                    required
-                >
-                    {(control) => (
-                        <DateInput
-                            {...control}
-                            onValueChange={(result) => setDay(result.value)}
-                        />
-                    )}
-                </FormField>
-                <Button type="submit" className="self-start" loading={busy}>
-                    {t('staff_home.again.go')}
-                </Button>
-            </form>
+        <Disclosure
+            title={t('staff_home.again.title')}
+            onOpenChange={(open) => {
+                if (open && state === 'idle') {
+                    load();
+                }
+            }}
+        >
+            {loaded ? (
+                <loaded.Form url={url} takesFocus={tries > 1} />
+            ) : tries > 1 || state === 'failed' ? (
+                // The button that is pressed stays until the form is there: the keyboard is on it.
+                <StateBlock
+                    kind="error"
+                    onRetry={load}
+                    retrying={state === 'loading'}
+                />
+            ) : state === 'loading' ? (
+                <StateBlock kind="loading" rows={1} />
+            ) : null}
         </Disclosure>
     );
 }
