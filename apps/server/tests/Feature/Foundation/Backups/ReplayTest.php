@@ -197,7 +197,7 @@ it('shuts the app by itself when the database is behind the log, and only then',
     expect(Artisan::call('restore:door'))->toBe(0)->and(w25p_isOpen())->toBeTrue();
 
     w25p_outside([]);
-    expect(app(RestoreDoor::class)->isShut())->toBeTrue()->and(Artisan::call('restore:door'))->toBe(1)->and(w25p_isOpen())->toBeFalse();
+    expect(app(RestoreDoor::class)->look()->isShut())->toBeTrue()->and(Artisan::call('restore:door'))->toBe(1)->and(w25p_isOpen())->toBeFalse();
 });
 
 it('shuts for one deletion that is unknown here, and sends nothing out before the replay', function (): void {
