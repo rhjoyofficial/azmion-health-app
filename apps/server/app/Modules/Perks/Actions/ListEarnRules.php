@@ -11,8 +11,8 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
-use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\BookedWith;
+use App\Modules\Doctors\Support\DoctorChoices;
 use App\Modules\Payments\Contracts\PerkTerms;
 use App\Modules\Payments\Support\TwoPeople;
 use App\Modules\Perks\Http\Support\PerkOffice;
@@ -43,7 +43,7 @@ final readonly class ListEarnRules
         return ['rules' => ['data' => $this->rows(new Collection($page->data), $mayChange), 'meta' => $page->meta],
             'makeUrl' => $mayChange ? PerkOffice::RULES : null, 'today' => DhakaTime::date($this->clock->now()),
             'defaultPerTaka' => $this->settings->int('tokens.default_earn_per_taka'), 'mostBp' => $this->settings->int('tokens.max_earn_bp'),
-            'specialities' => $mayChange ? $this->choices() : []];
+            'specialities' => $mayChange ? DoctorChoices::specialities() : []];
     }
 
     /**
@@ -56,7 +56,7 @@ final readonly class ListEarnRules
         $waits = $this->people->waiting(PerkTerms::RULE, $ids);
         $versions = ETag::ofMany('token_earn_rules', $ids);
         $doctors = $this->doctors->doctors(array_values($rules->pluck('doctor_id')->filter()->unique()->all()));
-        $specialities = Speciality::query()->whereKey($rules->pluck('speciality_id')->filter()->unique())->pluck(self::nameColumn(), 'id');
+        $specialities = DoctorChoices::specialityNames(array_values($rules->pluck('speciality_id')->filter()->unique()->all()));
         $now = $this->clock->now();
 
         return array_values($rules->map(function (TokenEarnRule $rule) use ($waits, $versions, $doctors, $specialities, $mayChange, $now): array {
@@ -73,19 +73,5 @@ final readonly class ListEarnRules
                 'priority' => $rule->priority, 'from' => DhakaTime::date($rule->valid_from), 'until' => $rule->valid_to === null ? null : DhakaTime::date($rule->valid_to->subMicrosecond()),
                 'onUrl' => $url(! $rule->is_active && ! $isOver && ! $isWaiting, 'on'), 'offUrl' => $url($rule->is_active, 'off')];
         })->all());
-    }
-
-    /** @return list<array{id: string, name: string}> */
-    private function choices(): array
-    {
-        $name = self::nameColumn();
-
-        return array_values(Speciality::query()->where('is_active', true)->orderBy('sort')->orderBy('id')->get(['id', $name])
-            ->map(static fn (Speciality $row): array => ['id' => $row->id, 'name' => (string) $row->getAttribute($name)])->all());
-    }
-
-    private static function nameColumn(): string
-    {
-        return app()->getLocale() === 'bn' ? 'name_bn' : 'name_en';
     }
 }

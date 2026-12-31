@@ -27,8 +27,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class SaveEarnRule
 {
-    private const string TABLE = 'token_earn_rules';
-
     public function __construct(private TwoPeople $people, private Clock $clock, private AuditLogger $audit) {}
 
     /**
@@ -62,7 +60,7 @@ final readonly class SaveEarnRule
             $rule = TokenEarnRule::query()->find($ruleId) ?? throw new NotFoundHttpException;
             $this->assertCanGoOn($rule);
             $this->people->ask(PerkTerms::RULE, $rule->id, 0, $by, $reason, payload: self::payload($rule));
-            ETag::check(self::TABLE, $rule->id, $version);
+            ETag::check('token_earn_rules', $rule->id, $version);
         }, 3);
     }
 
@@ -78,7 +76,7 @@ final readonly class SaveEarnRule
         DB::transaction(function () use ($ruleId, $reason, $version): void {
             $rule = self::locked($ruleId);
             if ($rule->is_active) {
-                ETag::check(self::TABLE, $rule->id, $version);
+                ETag::check('token_earn_rules', $rule->id, $version);
                 $this->save($rule, false, $reason);
             }
         }, 3);
@@ -123,7 +121,7 @@ final readonly class SaveEarnRule
     private function save(TokenEarnRule $rule, bool $isOn, string $reason, ?string $agreedBy = null): void
     {
         $rule->update(['is_active' => $isOn]);
-        ETag::touch(self::TABLE, $rule->id);
+        ETag::touch('token_earn_rules', $rule->id);
         $this->audit->audit('earn_rule.changed', $rule, ['is_active' => ! $isOn], ['is_active' => $isOn, ...($agreedBy === null ? [] : ['agreed_by' => $agreedBy])], $reason);
     }
 

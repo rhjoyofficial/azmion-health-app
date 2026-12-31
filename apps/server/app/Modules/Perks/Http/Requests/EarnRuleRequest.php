@@ -7,8 +7,7 @@ namespace App\Modules\Perks\Http\Requests;
 use App\Core\Http\ProblemValidation;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
-use App\Modules\Doctors\Models\Doctor;
-use App\Modules\Doctors\Support\BmdcNumber;
+use App\Modules\Doctors\Support\DoctorChoices;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Perks\Support\EarnRules;
 use Illuminate\Foundation\Http\FormRequest;
@@ -65,12 +64,8 @@ final class EarnRuleRequest extends FormRequest
 
     private function doctorId(): ?string
     {
-        if (! $this->filled('doctor_bmdc')) {
-            return null;
-        }
-        $number = BmdcNumber::tryFrom((string) preg_replace('/\s+/u', '', $this->string('doctor_bmdc')->value()));
-
-        return ($number === null ? null : Doctor::query()->where('bmdc_number_key', $number->key())->whereNull('erased_at')->first())->id
-            ?? throw new PaymentProblem('doctor_unknown', 422, 'doctor_bmdc');
+        return $this->filled('doctor_bmdc')
+            ? DoctorChoices::byBmdc($this->string('doctor_bmdc')->value()) ?? throw new PaymentProblem('doctor_unknown', 422, 'doctor_bmdc')
+            : null;
     }
 }
