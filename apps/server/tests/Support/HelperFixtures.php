@@ -10,6 +10,8 @@ use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\AssistSession;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /** A health worker and the patient they help (plan-WP-24, part 24c). A class, so no two files declare the same function. */
 final class HelperFixtures
@@ -24,6 +26,33 @@ final class HelperFixtures
     public static function session(User $worker, Person $person, array $values = []): AssistSession
     {
         return AssistSession::factory()->create(['health_worker_user_id' => $worker->id, 'person_id' => $person->id, ...$values]);
+    }
+
+    /** What the page of the worker sends, as the browser does. @param  array<string, mixed>  $data  @return TestResponse<Response> */
+    public static function send(string $path, array $data = []): TestResponse
+    {
+        $response = test()->withHeaders(SettingsFixtures::inertia('http://localhost/hw'))->post('/hw/'.$path, $data);
+        test()->flushHeaders();
+
+        return $response;
+    }
+
+    /** @return array<string, mixed> the props of the page of the worker */
+    public static function page(): array
+    {
+        $response = test()->withHeaders(SettingsFixtures::inertia())->get('/hw');
+        test()->flushHeaders();
+
+        return $response->assertOk()->json('props');
+    }
+
+    /** Looks the number up, asks for the code and reads it as the patient would. */
+    public static function code(string $phone): string
+    {
+        self::send('lookup', ['phone' => $phone])->assertStatus(303);
+        self::send('sessions')->assertStatus(303)->assertSessionMissing('problem');
+
+        return (string) FlowsFixtures::code($phone);
     }
 
     /** The answer of a new request. */
