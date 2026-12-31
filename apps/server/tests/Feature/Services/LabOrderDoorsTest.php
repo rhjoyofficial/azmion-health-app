@@ -95,8 +95,8 @@ it('has a key and a limiter before every route of the module', function (): void
         'app.people.services' => 'can:services.orders.place throttle:api person:bookings',
         'app.people.services.lab' => 'can:services.orders.place throttle:api person:bookings',
         'app.people.services.lab.store' => 'can:services.orders.place throttle:service_orders person:bookings',
-        'app.prescriptions.pharmacy' => 'can:prescriptions.prescriptions.send_to_pharmacy throttle:api',
-        'app.prescriptions.pharmacy.store' => 'can:prescriptions.prescriptions.send_to_pharmacy throttle:service_orders',
+        'app.prescriptions.pharmacy' => 'can:services.orders.place can:prescriptions.prescriptions.send_to_pharmacy throttle:api',
+        'app.prescriptions.pharmacy.store' => 'can:services.orders.place can:prescriptions.prescriptions.send_to_pharmacy throttle:service_orders',
         'app.services' => 'can:services.orders.place throttle:api',
     ]);
 });

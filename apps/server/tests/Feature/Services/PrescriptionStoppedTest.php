@@ -100,13 +100,14 @@ it('asks the office to phone about a parcel that is on its way, once', function 
     // It is not asked for again, and the pharmacy can still finish the order.
     app()->call([new StopOrdersOfEndedPapersJob, 'handle']);
     expect($order->refresh()->call_due_at)->toBeNull();
+    app()->forgetScopedInstances();
     app(WorkOnOrder::class)->complete($this->desk, $order->id);
     expect($order->refresh()->status)->toBe('completed');
 });
 
 it('finds with the round what was not heard, and lets nothing go out before that', function (): void {
     $priced = Rx::sent($this->user, $this->paper, $this->pharmacy);
-    [$second, $doctor] = Rx::paper($this->person);
+    [$second, $doctor] = Rx::paper($this->person, isSecond: true);
     $paid = Rx::paid($this->user, $this->desk, $second, $this->pharmacy);
     // The job is lost on its way.
     Queue::fake([StopOrdersOfEndedPapersJob::class]);
@@ -137,7 +138,7 @@ it('takes no payment for a prescription that has ended', function (): void {
 });
 
 it('leaves the orders of other prescriptions alone', function (): void {
-    [$second] = Rx::paper($this->person);
+    [$second] = Rx::paper($this->person, isSecond: true);
     $order = Rx::paid($this->user, $this->desk, $second, $this->pharmacy);
     Rx::cancelled($this->doctor, $this->paper);
     app()->call([new StopOrdersOfEndedPapersJob, 'handle']);

@@ -115,7 +115,7 @@ describe('who', function (): void {
             ->and(OfficeFixtures::reads($finance))->toBe([])
             ->and(office22_page()['orders']['data'][0]['kind'])->toBeNull();
         // Not even by asking the list for a kind.
-        PeopleFixtures::visit(OFFICE22_ORDERS.'?filter[kind]=medicine')->assertStatus(422);
+        test()->get(OFFICE22_ORDERS.'?filter[kind]=medicine', ['Accept' => 'application/json'])->assertStatus(422);
         foreach (['phone', 'stop', 'report/'.Str::uuid7().'/withdraw'] as $path) {
             office22_press($path, ['reason' => 'other'])->assertForbidden();
         }
@@ -152,8 +152,8 @@ describe('the list', function (): void {
             ->and(office22_numbers('?filter[number]='.mb_strtolower($this->order->number)))->toBe([$this->order->number])
             ->and(office22_numbers('?filter[day]=2027-01-15'))->toHaveCount(2)
             ->and(office22_numbers('?filter[day]=2027-01-14'))->toBe([]);
-        PeopleFixtures::visit(OFFICE22_ORDERS.'?filter[day]=yesterday')->assertStatus(422);
-        PeopleFixtures::visit(OFFICE22_ORDERS.'?filter[state]=lost')->assertStatus(422);
+        test()->get(OFFICE22_ORDERS.'?filter[day]=yesterday', ['Accept' => 'application/json'])->assertStatus(422);
+        test()->get(OFFICE22_ORDERS.'?filter[state]=lost', ['Accept' => 'application/json'])->assertStatus(422);
     });
 });
 

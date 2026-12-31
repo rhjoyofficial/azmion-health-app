@@ -40,8 +40,8 @@ const WP14A_MIGRATIONS = [
     '2026_12_30_014015_create_perk_credits',
 ];
 
-/** 22a stands on top: it adds its own words to the same two lists, so it goes first and comes back last. */
-const WP14A_ON_TOP = ['2026_12_30_022000_extend_service_orders'];
+/** 22a stands on top: it adds its own words to the same two lists, so it goes first and comes back last, and 22b stands on 22a. */
+const WP14A_ON_TOP = ['2026_12_30_022000_extend_service_orders', '2026_12_31_022010_answer_of_a_pharmacy', '2026_12_31_022015_add_sample_door_to_service_orders'];
 
 beforeEach(fn () => $this->seed(SettingDefinitionSeeder::class));
 

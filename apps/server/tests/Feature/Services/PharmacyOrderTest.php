@@ -200,7 +200,7 @@ it('sends nothing when it may not', function (Closure $before, string $why, arra
 it('keeps the number of open medicine orders of one person small', function (): void {
     Svc::setting('services.medicine_orders_open_max', 1);
     Rx::sent($this->user, $this->paper, $this->pharmacy);
-    [$second] = Rx::paper($this->person);
+    [$second] = Rx::paper($this->person, isSecond: true);
 
     expect(pharm22_try(fn () => Rx::sent($this->user, $second, $this->pharmacy)))->toBe('too_many_open');
 });
@@ -261,7 +261,8 @@ it('ends an offer that nobody pays, and an order that no pharmacy answers', func
     app()->call([new SilentPartnersJob, 'handle']);
     app()->call([new EndUnpaidOrdersJob, 'handle']);
     expect($order->refresh()->status)->toBe('requested');
-    $this->clock->advance('1 hour');
+    // The clock of this test has parts of a second, and a query knows whole ones.
+    $this->clock->advance('1 hour 1 second');
     app()->call([new EndUnpaidOrdersJob, 'handle']);
     expect($order->refresh()->status)->toBe('cancelled')->and($order->refund_bp)->toBeNull();
 

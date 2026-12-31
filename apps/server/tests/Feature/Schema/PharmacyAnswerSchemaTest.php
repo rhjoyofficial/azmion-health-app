@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Prescriptions\Models\Medicine;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderItem;
 use Carbon\CarbonImmutable;
@@ -13,7 +14,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->order = ServiceOrder::factory()->medicine()->create(['total_taka' => 0]);
-    $this->line = ServiceOrderItem::factory()->create(['order_id' => $this->order->id, 'partner_service_id' => null, 'unit_price_taka' => 0]);
+    $this->line = ServiceOrderItem::factory()->create(['order_id' => $this->order->id, 'partner_service_id' => null, 'medicine_id' => Medicine::factory(), 'unit_price_taka' => 0]);
 });
 
 it('takes the answers of a pharmacy', function (array $values): void {

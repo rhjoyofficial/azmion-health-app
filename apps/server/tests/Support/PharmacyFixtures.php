@@ -22,13 +22,18 @@ final class PharmacyFixtures
 {
     public const string ADDRESS = 'House 7, Road 3';
 
+    private const array FIRST = ['paracetamol', 'amoxicillin', 'salbutamol'];
+
+    /** For a second paper of the same person: a medicine that runs already is not signed again without a reason (WP-17). */
+    private const array SECOND = ['cetirizine', 'omeprazole', 'ambroxol'];
+
     /** The clock stands at the real time, because the database looks at its own one when a doctor signs. */
     public static function boot(): TestClock
     {
         ServiceFixtures::boot();
         $clock = TestClock::install(RxFixtures::databaseNow());
-        RxFixtures::rules(['paracetamol', 'amoxicillin', 'salbutamol']);
-        IngredientFactory::named('paracetamol, amoxicillin, salbutamol');
+        RxFixtures::rules([...self::FIRST, ...self::SECOND]);
+        IngredientFactory::named(implode(', ', [...self::FIRST, ...self::SECOND]));
         ServiceFixtures::setting('services.enabled_kinds', ['lab_home_collection', 'lab_walk_in', 'medicine']);
 
         return $clock;
@@ -41,15 +46,16 @@ final class PharmacyFixtures
     }
 
     /**
-     * A signed paper of this person: ten tablets of paracetamol, ten of amoxicillin, and a syrup that nobody can count. The doctor is signed in.
+     * A signed paper of this person: ten tablets of each of two medicines, and a syrup that nobody can count. The doctor is signed in.
      *
      * @return array{0: Prescription, 1: User} with the login of the doctor
      */
-    public static function paper(Person $person): array
+    public static function paper(Person $person, bool $isSecond = false): array
     {
+        [$one, $two, $syrup] = $isSecond ? self::SECOND : self::FIRST;
         [$consult, $doctor] = RxFixtures::writing([], $person);
-        $saved = RxFixtures::save($consult, [RxFixtures::lineInput(), RxFixtures::lineInput('amoxicillin'),
-            RxFixtures::lineInput('salbutamol', ['unit' => 'ml', 'morning' => '5', 'night' => '5'])])->assertOk();
+        $saved = RxFixtures::save($consult, [RxFixtures::lineInput($one), RxFixtures::lineInput($two),
+            RxFixtures::lineInput($syrup, ['unit' => 'ml', 'morning' => '5', 'night' => '5'])])->assertOk();
         RxFixtures::post("/console/prescriptions/{$saved->json('prescriptionId')}/sign", ['wordsHash' => RxFixtures::hash($consult, $saved->json('version'))])->assertOk();
 
         return [Prescription::query()->findOrFail($saved->json('prescriptionId')), $doctor];

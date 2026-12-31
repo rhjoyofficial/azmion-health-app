@@ -304,11 +304,17 @@ describe('the migration', function (): void {
         ];
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $up = $shape();
-        (require database_path(WP22A_MIGRATION))->down();
+        // 22b stands on top: it goes first and comes back last.
+        $all = [WP22A_MIGRATION, 'migrations/2026_12_31_022010_answer_of_a_pharmacy.php', 'migrations/2026_12_31_022015_add_sample_door_to_service_orders.php'];
+        foreach (array_reverse($all) as $file) {
+            (require database_path($file))->down();
+        }
 
         expect(Schema::hasColumn('service_orders', 'priced_at'))->toBeFalse()
             ->and(DB::table('pg_indexes')->where('indexname', 'service_orders_partner_queue_index')->value('indexdef'))->toContain('(partner_id, status, created_at DESC)');
-        (require database_path(WP22A_MIGRATION))->up();
+        foreach ($all as $file) {
+            (require database_path($file))->up();
+        }
         expect($shape())->toBe($up);
     });
 
