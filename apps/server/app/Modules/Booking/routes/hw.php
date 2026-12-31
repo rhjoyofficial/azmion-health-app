@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Http\Controllers\Admin\BesideBookingController;
+use App\Modules\Booking\Http\Controllers\Admin\BookBesideController;
 use App\Modules\Booking\Http\Controllers\Admin\HelpController;
 use App\Modules\Booking\Http\Controllers\Admin\RegisterController;
 use App\Modules\Booking\Support\BookingPermissions;
@@ -25,4 +27,20 @@ Route::prefix('hw')->middleware(['auth', 'device-session', 'surface:admin', 'idl
             Route::post('family', [RegisterController::class, 'family'])->middleware('throttle:booking_write')->defaults('surface', 'admin')->name('family');
         });
         Route::post('sessions/{session}/end', [HelpController::class, 'end'])->middleware('throttle:api')->defaults('surface', 'admin')->name('sessions.end');
+        // Inside a session (decisions 23 to 27): each of these proves the open session first (HelpSessions), and all of it belongs to the login of
+        // the patient. Paying is in the Payments module (routes/hw-pay.php), the call in the Calls module (routes/hw-call.php).
+        Route::prefix('sessions/{session}')->name('sessions.')->whereUuid(['doctor', 'check', 'booking'])->group(function (): void {
+            Route::get('/', [BookBesideController::class, 'home'])->middleware('throttle:api')->defaults('surface', 'admin')->name('show');
+            Route::get('book', [BookBesideController::class, 'start'])->middleware(['can:'.BookingPermissions::BOOK, 'throttle:api'])->defaults('surface', 'admin')->name('book');
+            Route::get('book/doctors', [BookBesideController::class, 'doctors'])->middleware(['can:'.BookingPermissions::SEARCH, 'throttle:api'])->defaults('surface', 'admin')->name('book.doctors');
+            Route::get('book/doctors/{doctor}', [BookBesideController::class, 'times'])->middleware(['can:'.BookingPermissions::SEARCH, 'throttle:api'])->defaults('surface', 'admin')->name('book.times');
+            Route::get('emergency', [BookBesideController::class, 'emergency'])->middleware(['can:'.BookingPermissions::DANGER_CHECK, 'throttle:api'])->defaults('surface', 'admin')->name('emergency');
+            Route::post('danger-checks', [BookBesideController::class, 'check'])->middleware(['can:'.BookingPermissions::DANGER_CHECK, 'throttle:danger_check'])->defaults('surface', 'admin')->name('danger-checks.store');
+            Route::post('danger-checks/{check}/left', [BookBesideController::class, 'left'])->middleware(['can:'.BookingPermissions::DANGER_CHECK, 'throttle:api'])->defaults('surface', 'admin')->name('danger-checks.left');
+            Route::post('bookings', [BookBesideController::class, 'store'])->middleware(['can:'.BookingPermissions::BOOK, 'throttle:booking_write'])->defaults('surface', 'admin')->name('bookings.store');
+            Route::get('bookings/{booking}', [BesideBookingController::class, 'show'])->middleware(['can:'.BookingPermissions::BOOK, 'throttle:api'])->defaults('surface', 'admin')->name('bookings.show');
+            Route::put('bookings/{booking}/intake', [BesideBookingController::class, 'intake'])->middleware(['can:'.BookingPermissions::INTAKE_FILL, 'throttle:api'])->defaults('surface', 'admin')->name('bookings.intake');
+            Route::post('bookings/{booking}/consent/code', [BesideBookingController::class, 'sendCode'])->middleware(['can:'.BookingPermissions::CONSENT, 'throttle:otp_send'])->defaults('surface', 'admin')->name('bookings.consent.code');
+            Route::post('bookings/{booking}/consent', [BesideBookingController::class, 'consent'])->middleware(['can:'.BookingPermissions::CONSENT, 'throttle:otp_verify'])->defaults('surface', 'admin')->name('bookings.consent');
+        });
     });

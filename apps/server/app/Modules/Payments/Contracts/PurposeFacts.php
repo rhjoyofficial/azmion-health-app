@@ -19,6 +19,7 @@ final readonly class PurposeFacts
      *                              the booking
      * @param  list<string>|null  $onlyDues  the open dues that are paid with it; null: every one of the person (decision 31)
      * @param  SaleFacts|null  $sale  a partner delivers it: then no doctor has a part, and $feeTaka is the whole price
+     * @param  bool  $isHelped  a health worker made it with the patient, so either of the two may come back from the bank
      */
     public function __construct(
         public string $personId,
@@ -31,6 +32,7 @@ final readonly class PurposeFacts
         public bool $isDifference = false,
         public ?array $onlyDues = null,
         public ?SaleFacts $sale = null,
+        public bool $isHelped = false,
     ) {}
 
     /** An order at a partner (plan-WP-22 decision 19). A due of a consult is not dragged into it: it is paid with the next consult, or alone. */

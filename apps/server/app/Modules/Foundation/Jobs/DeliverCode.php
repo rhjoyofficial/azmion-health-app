@@ -103,6 +103,12 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         'bn' => '{brand}: {name} আপনার পরিবারে একজনকে যোগ করতে চান। আগে শর্ত পড়ুন। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
     ];
 
+    /** plan-WP-24 decision 25: reading this code out is the yes to the consult. */
+    private const array CONSENT_TEXT = [
+        'en' => '{name} of {brand} asks for your yes to the consult. Hear the text first, then tell code {code} only to {name} next to you, not by phone. {m} minutes.',
+        'bn' => '{brand}: ডাক্তারের পরামর্শে আপনার সম্মতি চান {name}। আগে লেখাটি শুনুন। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
+    ];
+
     public function __construct(
         public readonly string $phone,
         public readonly CodePurpose $purpose,
@@ -114,6 +120,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         public readonly ?bool $isKnownDevice = null,
         // The health worker who asks for somebody beside them (plan-WP-24 decision 20). Unset in a job that an older version queued.
         public readonly ?string $askedByUserId = null,
+        // The consult and the text a consent_proof is a yes to (plan-WP-24 decision 25). Unset in an older job as well.
+        public readonly ?string $asksFor = null,
     ) {
         $this->onQueue(QueueName::Critical);
     }
@@ -134,7 +142,11 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
 
         $minutes = $settings->int('otp.valid_minutes');
         $code = $hasher->generate();
-        $asksFor = $stored !== CodePurpose::SignUp || $this->askedBy() === null ? null : ($this->isOfActivePatient($phoneHash) ? 'family' : 'register');
+        $asksFor = match (true) {
+            $stored === CodePurpose::ConsentProof => $this->asksFor ?? null,
+            $stored === CodePurpose::SignUp && $this->askedBy() !== null => $this->isOfActivePatient($phoneHash) ? 'family' : 'register',
+            default => null,
+        };
         $text = $this->text($asksFor, $code, $minutes);
         $pot = $this->pot($stored, $phoneHash);
         $template = 'otp.'.$stored->value;
@@ -282,6 +294,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             // plan-WP-24 decision 20: a health worker asks on the surface of our people for the number of a patient beside them. Whether
             // an account holds it and in what state, the next step does not tell.
             CodePurpose::AssistSession => [CodePurpose::AssistSession, null, ! $this->isOfActivePatient($phoneHash)],
+            // plan-WP-24 decision 25: the yes to a consult, read out to the health worker who asked for it.
+            CodePurpose::ConsentProof => [CodePurpose::ConsentProof, null, ! $this->isOfActivePatient($phoneHash)],
             // plan-WP-24 decision 27: the health worker registers somebody. Which of the two happens, and that neither can, only the holder of
             // the phone learns. A sign-up on one's own phone is asked for as a sign-in.
             CodePurpose::SignUp => $this->askedBy() === null ? [null, null, false]
@@ -310,11 +324,12 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     private function text(?string $asksFor, string $code, int $minutes): string
     {
         $brand = BrandTheme::for(Request::create('/'))->name($this->locale);
-        $asker = in_array($this->purpose, [CodePurpose::AssistSession, CodePurpose::SignUp], true) ? User::query()->find($this->askedBy()) : null;
+        $asker = in_array($this->purpose, [CodePurpose::AssistSession, CodePurpose::SignUp, CodePurpose::ConsentProof], true) ? User::query()->find($this->askedBy()) : null;
         $texts = match (true) {
             $asker === null => self::TEXT,
             $asksFor === 'family' => self::FAMILY_TEXT,
             $asksFor === 'register' => self::REGISTER_TEXT,
+            $this->purpose === CodePurpose::ConsentProof => self::CONSENT_TEXT,
             default => self::ASSIST_TEXT,
         };
 

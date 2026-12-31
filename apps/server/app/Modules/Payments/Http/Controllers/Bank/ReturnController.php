@@ -7,7 +7,7 @@ namespace App\Modules\Payments\Http\Controllers\Bank;
 use App\Core\Http\PublicUrl;
 use App\Modules\Payments\Gateway\BankMessage;
 use App\Modules\Payments\Gateway\PaymentDiary;
-use App\Modules\Payments\Support\PayAddress;
+use App\Modules\Payments\Support\WayBack;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -17,13 +17,13 @@ use Illuminate\Http\Request;
  */
 final class ReturnController
 {
-    public function show(Request $request, PaymentDiary $diary, string $result): RedirectResponse
+    public function show(Request $request, PaymentDiary $diary, WayBack $back, string $result): RedirectResponse
     {
         $payment = BankMessage::from($request)?->payment();
         if ($payment !== null) {
             $diary->browser($payment, $result);
         }
 
-        return new RedirectResponse(PublicUrl::to($payment === null ? '/app/payments' : PayAddress::wait($payment->id)), 303, ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer']);
+        return new RedirectResponse(PublicUrl::to($payment === null ? '/app/payments' : $back->of($payment)), 303, ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer']);
     }
 }

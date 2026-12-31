@@ -28,6 +28,7 @@ use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoSentInvitations;
 use App\Core\Auth\Defaults\NoShares;
+use App\Core\Auth\HelpedLogin;
 use App\Core\Auth\KindRoutedDisplayName;
 use App\Core\Auth\NoInvites;
 use App\Core\Database\NestedConcurrencyErrorDetector;
@@ -256,6 +257,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bindIf(SwitchedOffPeople::class, NobodyOff::class);
         $this->app->bindIf(WayBack::class, NoWayBack::class);
         $this->app->bindIf(StillSignedIn::class, NobodySignedIn::class);
+        $this->app->scoped(HelpedLogin::class);
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 

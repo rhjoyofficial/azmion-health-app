@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Http\Support;
 
 use App\Models\User;
+use App\Modules\Booking\Support\HelpSessions;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\MayEnter;
@@ -17,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class CallRequest
 {
-    private function __construct(public User $user, public Consult $consult, public CallRole $role, public CallDoors $doors) {}
+    private function __construct(public User $user, public Consult $consult, public CallRole $role, public CallDoors $doors, public ?string $helpId = null) {}
 
     public static function of(Request $request): self
     {
@@ -27,6 +28,7 @@ final readonly class CallRequest
         }
         $doors = match (true) {
             $request->routeIs('console.*') => CallDoors::Doctor,
+            $request->routeIs('hw.*') => CallDoors::Helper,
             $request->route('person') !== null => CallDoors::Side,
             default => CallDoors::Guest,
         };
@@ -34,13 +36,19 @@ final readonly class CallRequest
         if ($doors === CallDoors::Side && $consult->person_id !== strtolower((string) $request->route('person'))) {
             throw new NotFoundHttpException;
         }
+        // The session of the address, open and the worker's own, with this patient; MayEnter asks for itself.
+        $helpId = $doors === CallDoors::Helper ? strtolower((string) $request->route('session')) : null;
+        if ($helpId !== null && app(HelpSessions::class)->open($user, $helpId)->personId() !== $consult->person_id) {
+            throw new NotFoundHttpException;
+        }
         $role = app(MayEnter::class)->assert($user, $consult);
         $fits = match ($doors) {
             CallDoors::Doctor => $role === CallRole::Doctor,
-            CallDoors::Side => $role !== CallRole::Doctor && ! $role->isGuest(),
+            CallDoors::Side => ! in_array($role, [CallRole::Doctor, CallRole::HealthWorker], true) && ! $role->isGuest(),
+            CallDoors::Helper => $role === CallRole::HealthWorker,
             CallDoors::Guest => $role->isGuest(),
         };
 
-        return $fits ? new self($user, $consult, $role, $doors) : throw new NotFoundHttpException;
+        return $fits ? new self($user, $consult, $role, $doors, $helpId) : throw new NotFoundHttpException;
     }
 }

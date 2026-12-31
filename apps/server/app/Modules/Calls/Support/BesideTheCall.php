@@ -38,6 +38,10 @@ final class BesideTheCall
 
     public function mayRead(Consult $consult, CallRole $role): bool
     {
+        // What patient and doctor write and send each other is not for whoever helps with the phone (plan-WP-24 decision 23).
+        if ($role === CallRole::HealthWorker) {
+            return false;
+        }
         if (($role === CallRole::Doctor || $role->isGuest())
             && ! DB::table('persons as p')->where('p.id', $consult->person_id)->whereRaw(SwitchedOff::openSql('p'))->exists()) {
             return false;

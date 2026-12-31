@@ -54,10 +54,11 @@ final class RequestCode
      *                                           what the request asked for; it is never read from a request
      * @param  DeviceInfo|null  $device  of a guest, with the trust tokens it sent
      * @param  User|null  $askedBy  the health worker who asks for a code to the number of somebody beside them; it opens only for them
+     * @param  string|null  $asksFor  what a consent_proof is a yes to; it is written with the code
      *
      * @throws CodeProblem
      */
-    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null, ?DeviceInfo $device = null, ?User $askedBy = null): CodeRequested
+    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null, ?DeviceInfo $device = null, ?User $askedBy = null, ?string $asksFor = null): CodeRequested
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
 
@@ -87,7 +88,7 @@ final class RequestCode
             throw CodeProblem::tooManyAttempts($wait);
         }
 
-        DeliverCode::dispatch($e164, $asked, $surface, $locale === 'en' ? 'en' : 'bn', $userId, (string) Str::uuid7(), $own !== null, $askedBy?->id);
+        DeliverCode::dispatch($e164, $asked, $surface, $locale === 'en' ? 'en' : 'bn', $userId, (string) Str::uuid7(), $own !== null, $askedBy?->id, $asksFor);
 
         return new CodeRequested($e164, $phoneHash, $asked, $surface);
     }

@@ -57,7 +57,7 @@ final readonly class HelpController
                 ? array_map(fn (HelpedPerson $one): array => ['id' => $one->id, 'name' => $one->name, 'isHolder' => $one->isHolder], self::choices($helped, $worker, $state['phone']))
                 : [],
             'sessions' => $open->filter(fn (AssistSession $one): bool => isset($names[$one->person_id]))->values()->map(fn (AssistSession $one): array => [
-                'id' => $one->id, 'name' => $names[$one->person_id], 'endsAt' => $one->expires_at->toIso8601ZuluString(), 'endUrl' => self::PAGE."/sessions/{$one->id}/end",
+                'id' => $one->id, 'name' => $names[$one->person_id], 'endsAt' => $one->expires_at->toIso8601ZuluString(), 'url' => self::PAGE."/sessions/{$one->id}", 'endUrl' => self::PAGE."/sessions/{$one->id}/end",
             ])->all(),
             'ended' => $ended->of($worker, $request->query('page'), self::PAGE),
             // The lists of the form are long, so they come only with a number that was looked up.
