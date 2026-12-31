@@ -59,6 +59,11 @@ use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Jobs\TellLateHeldMoneyJob;
 use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Support\NightRuns;
+use App\Modules\Perks\Jobs\CountPerksJob;
+use App\Modules\Perks\Jobs\EndLotsJob;
+use App\Modules\Perks\Jobs\FillCreditsJob;
+use App\Modules\Perks\Jobs\PayInvitesJob;
+use App\Modules\Perks\Jobs\RecountLoyaltyJob;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
 use App\Modules\Prescriptions\Jobs\DropOldChangesJob;
 use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
@@ -179,6 +184,12 @@ Schedule::job(new ReleaseEarningsJob)->dailyAt('05:15')->timezone('Asia/Dhaka')-
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
 // Decision 48: the account that wallet money went to, when its days are over.
+// Tokens (plan-WP-14): consults count, tokens end, steps are counted again, and inviters are paid in the first days of a month.
+Schedule::job(new FillCreditsJob)->dailyAt('00:35')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new CountPerksJob)->hourlyAt(25)->withoutOverlapping();
+Schedule::job(new EndLotsJob)->dailyAt('01:05')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new RecountLoyaltyJob)->dailyAt('01:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PayInvitesJob)->cron('0 3 1-7 * *')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new WipePayoutAccountsJob)->dailyAt('04:35')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 

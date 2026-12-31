@@ -61,6 +61,7 @@ export default function SignUpDetails(props: SignUpDetailsPageProps) {
     );
     const [pin, setPin] = useState('');
     const [confirmation, setConfirmation] = useState('');
+    const [inviteCode, setInviteCode] = useState('');
     const [clientErrors, setClientErrors] = useState<FieldErrors>({});
     const shown = { ...errors, ...clientErrors };
     const upazilas = props.upazilas.filter(
@@ -169,6 +170,9 @@ export default function SignUpDetails(props: SignUpDetailsPageProps) {
                             language,
                             pin,
                             pin_confirmation: confirmation,
+                            ...(inviteCode.trim() === ''
+                                ? {}
+                                : { invite_code: inviteCode.trim() }),
                         });
                     }}
                 >
@@ -285,6 +289,28 @@ export default function SignUpDetails(props: SignUpDetailsPageProps) {
                         onConfirmationChange={setConfirmation}
                         errors={shown}
                     />
+                    {props.takesInvites ? (
+                        <FormField
+                            id="invite_code"
+                            label={t('auth.signup.invite_code')}
+                            hint={t('auth.signup.invite_hint')}
+                            error={shown.invite_code}
+                        >
+                            {(control) => (
+                                <TextInput
+                                    {...control}
+                                    dir="ltr"
+                                    autoComplete="off"
+                                    autoCapitalize="characters"
+                                    maxLength={40}
+                                    value={inviteCode}
+                                    onChange={(event) =>
+                                        setInviteCode(event.target.value)
+                                    }
+                                />
+                            )}
+                        </FormField>
+                    ) : null}
                     <Button type="submit" block loading={busy}>
                         {t('auth.create_account')}
                     </Button>
