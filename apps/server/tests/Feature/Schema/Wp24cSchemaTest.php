@@ -52,7 +52,7 @@ describe('the code', function (): void {
     it('opens one session only', function (): void {
         $open = AssistSession::factory()->create();
 
-        schemaRefuses(fn () => AssistSession::factory()->create(['code_id' => $open->code_id, 'phone_hash' => $open->phone_hash]), 'assist_sessions_code_id_unique');
+        schemaRefuses(fn () => AssistSession::factory()->create(['health_worker_user_id' => $open->health_worker_user_id, 'code_id' => $open->code_id, 'phone_hash' => $open->phone_hash]), 'assist_sessions_code_id_unique');
     });
 
     it('is used up, made for this, sent to the number of the session and asked for by its worker', function (array $code, bool $sameNumber, bool $sameWorker): void {

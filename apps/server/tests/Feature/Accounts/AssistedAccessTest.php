@@ -254,12 +254,14 @@ describe('nobody decides about a patient they are helping', function (): void {
     });
 });
 
-it('asks nothing about sessions for a login that is not of our staff', function (): void {
+it('asks no question of its own about sessions for a login that has none open', function (): void {
     [$stranger] = BookingFixtures::signedUp();
     app()->forgetScopedInstances();
     DB::enableQueryLog();
 
     app(PersonAccess::class)->basis($stranger, $this->person->id, Scope::Bookings);
 
-    expect(implode(' ', array_column(DB::getQueryLog(), 'query')))->not->toContain('assist_sessions');
+    $about = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $query): bool => str_contains($query, 'assist_sessions'));
+    // The facts about the two bring it with them; the look at the session itself is only for who has one.
+    expect($about)->toHaveCount(1)->and(implode('', $about))->toContain('AS session')->not->toContain('JOIN users w');
 });

@@ -118,7 +118,7 @@ it('leaves the own codes of the patient alone, and they are none for a worker', 
 });
 
 it('goes to an active patient only; for every other number a row stands there that no code opens', function (string $status): void {
-    $this->patient->update(['status' => $status, 'closed_at' => $status === 'closed' ? $this->clock->now() : null]);
+    User::query()->whereKey($this->patient->id)->update(['status' => $status, 'closed_at' => $status === 'closed' ? $this->clock->now() : null]);
 
     ($this->ask)($this->rina);
 
