@@ -84,8 +84,9 @@ it('talks about a fee until both agree, and the public pays it from its day', fu
 });
 
 it('keeps the price of today when the agreed one is withdrawn before its day', function (): void {
+    // Far ahead: the database lets only a price go that has not begun, and it asks its own clock.
     $tab = wp11js_fees();
-    Journey::press('POST', $tab['actions']['makeOffer']['url'], ['mode' => 'audio', 'fee_taka' => 650, 'applies_from' => '2027-02-01', 'note' => 'We like your work', 'reason' => 'Yearly talk']);
+    Journey::press('POST', $tab['actions']['makeOffer']['url'], ['mode' => 'audio', 'fee_taka' => 650, 'applies_from' => '2028-01-10', 'note' => 'We like your work', 'reason' => 'Yearly talk']);
     Journey::press('POST', wp11js_offers()['actions']['answer'], ['answer' => 'accept']);
     $fee = collect(wp11js_fees()['specialities'])->firstWhere('isPrimary', true)['ownFees'][0];
     Journey::press('DELETE', $fee['withdraw']['url'], ['reason' => 'Typed the wrong month']);
@@ -95,6 +96,6 @@ it('keeps the price of today when the agreed one is withdrawn before its day', f
         ->and($page['actions']['propose'])->not->toBeNull()
         ->and(json_encode($page))->not->toContain('Typed the wrong month')
         ->and(Journey::told($this->doctor))->toBe(['doctor.fee_offer_made', 'doctor.fee_future_withdrawn']);
-    Journey::at('2027-02-01 00:01');
+    Journey::at('2028-01-10 00:01');
     expect(Journey::publicFees($this->doctor))->toBe(['video' => 500, 'audio' => 500]);
 });
