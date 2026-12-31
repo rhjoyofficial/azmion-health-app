@@ -46,6 +46,9 @@ it('leads to a page that exists, on the website of the reader', function (string
     ['console', 'call_invite', null],
     ['app', 'referral', '/app/people/'.NOTICE_PERSON.'/referrals/'.NOTICE_THING],
     ['console', 'referral', null],
+    // plan-WP-21: the answer of a doctor on duty, for the side of the person alone.
+    ['app', 'doctor_chat', '/app/doctor-chats/'.NOTICE_THING],
+    ['console', 'doctor_chat', null],
     ['app', 'family_member', '/app/family'],
     ['app', 'caregiver_link', '/app/caregivers'],
     ['app', 'vault_shares', '/app/people/'.NOTICE_THING.'/vault/shares'],
