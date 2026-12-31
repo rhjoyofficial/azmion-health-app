@@ -72,6 +72,10 @@
                 "nullable": true,
                 "type": "uuid"
             },
+            "prescription_item_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
             "refusal_reason": {
                 "nullable": true,
                 "type": "text"

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Ids\SystemActor;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\AI\Models\AiChatMessage;
+use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\Prescriptions\Models\Ingredient;
@@ -166,7 +167,8 @@ describe('a line', function (): void {
         schemaRefuses(fn () => AiChatMessage::factory()->create(['source_id' => $id]), 'ai_chat_messages_source_check');
         schemaRefuses(fn () => AiChatMessage::factory()->create(['source_type' => 'the_internet', 'source_id' => $id]), 'ai_chat_messages_source_type_check');
         schemaAccepts(fn () => AiChatMessage::factory()->create(['source_type' => 'helper_topic', 'source_id' => $id]));
-        schemaAccepts(fn () => AiChatMessage::factory()->create(['source_type' => 'medicine_explanation', 'source_id' => $id]));
+        schemaRefuses(fn () => AiChatMessage::factory()->create(['source_type' => 'medicine_explanation', 'source_id' => $id]), 'ai_chat_messages_medicine_check');
+        schemaAccepts(fn () => AiChatMessage::factory()->create(['source_type' => 'medicine_explanation', 'source_id' => $id, 'prescription_item_id' => PrescriptionItem::factory()->create()->id]));
     });
 
     it('knows the reasons of the helper to refuse', function (string $reason): void {
