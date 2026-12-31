@@ -57,13 +57,13 @@ final class CheckHeard
      */
     public function of(string $consultId, array $heard): array
     {
-        $found = $asWritten = $anyDose = [];
+        $found = $asWritten = $anyDose = $says = $isForbidden = [];
         foreach ($heard as $key => $one) {
             [$medicines, $isOne] = $this->named($one);
             $medicine = $medicines->first();
             $found[$key] = [
                 'state' => $medicine === null ? 'unknown' : ($isOne ? 'found' : 'several'), 'medicineId' => $isOne ? $medicine?->id : null,
-                'name' => $medicine === null ? null : mb_strtoupper($medicine->brand_name), 'isForbidden' => false, 'says' => [],
+                'name' => $medicine === null ? null : mb_strtoupper($medicine->brand_name),
             ];
             // Of several that hold different things nobody can say yet which one is meant: the check waits for the choice of the doctor.
             if ($medicine !== null && $medicines->unique(self::contentKey(...))->count() === 1) {
@@ -71,13 +71,18 @@ final class CheckHeard
                 $anyDose[] = self::line((string) $key, $medicine, new DoseLine(ScheduleKind::Weekly, DoseUnit::Tablet, days: 1));
             }
         }
-        foreach ($asWritten === [] ? [] : $this->findings($consultId, $asWritten, $anyDose) as [$finding, $isForbidden]) {
+        foreach ($asWritten === [] ? [] : $this->findings($consultId, $asWritten, $anyDose) as [$finding, $isStop]) {
             $key = (int) $finding->itemId;
-            $found[$key]['isForbidden'] = $found[$key]['isForbidden'] || $isForbidden;
-            $found[$key]['says'][] = ['bn' => $finding->textBn, 'en' => $finding->textEn];
+            $isForbidden[$key] = ($isForbidden[$key] ?? false) || $isStop;
+            $says[$key][] = ['bn' => $finding->textBn, 'en' => $finding->textEn];
         }
 
-        return $found;
+        $done = [];
+        foreach ($found as $key => $one) {
+            $done[$key] = [...$one, 'isForbidden' => $isForbidden[$key] ?? false, 'says' => $says[$key] ?? []];
+        }
+
+        return $done;
     }
 
     /**

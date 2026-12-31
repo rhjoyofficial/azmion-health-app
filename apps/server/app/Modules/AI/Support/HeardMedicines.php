@@ -12,9 +12,13 @@ use App\Modules\Prescriptions\Checks\CheckHeard;
  * guessed: a name that is not exactly on the list stays a word that was heard, and what was not said stays empty.
  *
  * @phpstan-import-type Line from Drafts
+ * @phpstan-import-type HeardFound from CheckHeard
  */
 final class HeardMedicines
 {
+    /** `ai_draft_items.section`: the doctor may have said not to take it. Never a line of a prescription; the page shows the sentence. */
+    public const string NOT_TO_TAKE = 'not_to_take';
+
     private const int LONGEST_NAME = 200;
 
     private const int LONGEST = 60;
@@ -44,31 +48,64 @@ final class HeardMedicines
 
     /**
      * @param  list<Line>  $lines
-     * @param  list<list<array{speaker: string, text: string, ...}>>  $cited  the lines of the talk each of them names
+     * @param  list<list<array{id: string, speaker: string, text: string, ...}>>  $cited  the lines of the talk each of them names
+     * @param  array<int, array{id: string, speaker: string, text: string, ...}>  $talk  all of it
      * @return list<Line>
      */
-    public function match(string $consultId, array $lines, array $cited): array
+    public function match(string $consultId, array $lines, array $cited, array $talk): array
     {
-        $heard = [];
+        $forbidden = new Forbidden($talk);
+        $heard = $medicines = $done = [];
         foreach ($lines as $place => $line) {
-            if (isset($line['more']['medicine'])) {
-                $medicine = $this->proven($line['more']['medicine'], $cited[$place]);
-                // The words of the AI around it are not kept: a name or a number in them would stand there unproven.
-                $lines[$place]['text'] = $medicine['heard_name'];
-                $lines[$place]['more']['medicine'] = $medicine;
+            if (! isset($line['more']['medicine'])) {
+                continue;
+            }
+            ['medicine' => $medicine, 'names' => $names] = $this->proven($line['more']['medicine'], $cited[$place]);
+            $against = $forbidden->lines($names, array_column($cited[$place], 'id'), $medicine['by_doctor']);
+            // The words of the AI around it are not kept: a name or a number in them would stand there unproven.
+            $lines[$place]['text'] = $medicine['heard_name'];
+            if ($against !== []) {
+                $lines[$place] = ['section' => self::NOT_TO_TAKE, 'segments' => array_values(array_unique([...$against, ...array_column($cited[$place], 'id')])),
+                    'flags' => self::flags($line, ['warning']), 'more' => []] + $lines[$place];
+            } else {
+                $medicines[$place] = $medicine;
                 $heard[$place] = ['name' => $medicine['heard_name'], 'strength' => $medicine['strength'], 'days' => $medicine['days']];
             }
         }
-        foreach ($heard === [] ? [] : $this->check->of($consultId, $heard) as $place => $found) {
-            $medicine = $lines[$place]['more']['medicine'] ?? [];
-            // Several strengths, a finding of the checker, or not proven to be the doctor's own words: the doctor looks twice.
-            $isDoubtful = $found['state'] === 'several' || ($found['says'] !== [] && ! $found['isForbidden']) || $medicine['by_doctor'] !== true || $medicine['unclear'] !== [];
-            $lines[$place]['flags'] = array_values(array_unique([...($lines[$place]['flags'] ?? []), ...($found['state'] === 'unknown' ? ['not_in_list'] : []),
-                ...($found['isForbidden'] ? ['not_allowed'] : []), ...($isDoubtful ? ['warning'] : [])]));
-            $lines[$place]['more']['medicine'] = [...$medicine, 'medicine_id' => $found['medicineId'], 'name' => $found['name'], 'says' => $found['says']];
+        $checked = $heard === [] ? [] : $this->check->of($consultId, $heard);
+        foreach ($lines as $place => $line) {
+            $done[] = isset($checked[$place], $medicines[$place]) ? self::line($line, $medicines[$place], $checked[$place]) : $line;
         }
 
-        return array_values($lines);
+        return $done;
+    }
+
+    /**
+     * @param  Line  $line
+     * @param  array<string, mixed>  $medicine
+     * @param  HeardFound  $found
+     * @return Line
+     */
+    private static function line(array $line, array $medicine, array $found): array
+    {
+        // Several strengths, a finding of the checker, or not proven to be the doctor's own words: the doctor looks twice.
+        $isDoubtful = $found['state'] === 'several' || ($found['says'] !== [] && ! $found['isForbidden']) || $medicine['by_doctor'] !== true || $medicine['unclear'] !== [];
+
+        return [
+            'section' => $line['section'], 'text' => $line['text'], 'sure' => $line['sure'], 'sources' => $line['sources'], 'segments' => $line['segments'] ?? [],
+            'flags' => self::flags($line, [...($found['state'] === 'unknown' ? ['not_in_list'] : []), ...($found['isForbidden'] ? ['not_allowed'] : []), ...($isDoubtful ? ['warning'] : [])]),
+            'more' => ['medicine' => [...$medicine, 'medicine_id' => $found['medicineId'], 'name' => $found['name'], 'says' => $found['says']]],
+        ];
+    }
+
+    /**
+     * @param  Line  $line
+     * @param  list<string>  $more
+     * @return list<string>
+     */
+    private static function flags(array $line, array $more): array
+    {
+        return array_values(array_unique([...array_diff($line['flags'] ?? [], $more), ...$more]));
     }
 
     /**
@@ -77,14 +114,15 @@ final class HeardMedicines
      *
      * @param  array<string, mixed>  $medicine
      * @param  list<array{speaker: string, text: string, ...}>  $cited
-     * @return array<string, mixed>
+     * @return array{medicine: array<string, mixed>, names: list<string>}
      */
     private function proven(array $medicine, array $cited): array
     {
         $doctor = new SaidWords(array_column(array_filter($cited, static fn (array $one): bool => $one['speaker'] === 'doctor'), 'text'));
         $known = $this->check->names($medicine['heard_name']);
         // "Napa Extra" is not "Napa".
-        $isDoctors = array_any([$medicine['heard_name'], ...$known['names']], $doctor->hasName(...)) && ! array_any($known['longer'], $doctor->hasName(...));
+        $names = [$medicine['heard_name'], ...$known['names']];
+        $isDoctors = array_any($names, $doctor->hasName(...)) && ! array_any($known['longer'], $doctor->hasName(...));
         $said = $isDoctors ? $doctor : new SaidWords(array_column($cited, 'text'));
         $unclear = [];
         foreach (['strength', 'dose', 'times', 'days'] as $name) {
@@ -95,7 +133,7 @@ final class HeardMedicines
             }
         }
 
-        return [...$medicine, 'by_doctor' => $isDoctors, 'unclear' => $unclear];
+        return ['medicine' => [...$medicine, 'by_doctor' => $isDoctors, 'unclear' => $unclear], 'names' => $names];
     }
 
     public function asksPregnancy(string $personId): bool

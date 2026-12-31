@@ -86,7 +86,13 @@ final class SaidWords
     {
         $words = self::words($name);
 
-        return mb_strlen(str_replace(' ', '', $words)) >= self::SHORTEST_NAME && array_any($this->plain, static fn (string $line): bool => str_contains($line, $words));
+        return self::isLongEnough($words) && array_any($this->plain, static fn (string $line): bool => str_contains($line, $words));
+    }
+
+    /** @param  string  $words  of a name, see words() */
+    public static function isLongEnough(string $words): bool
+    {
+        return mb_strlen(str_replace(' ', '', $words)) >= self::SHORTEST_NAME;
     }
 
     /** A strength, a dose, how often: all its parts close together in one line. */
@@ -208,7 +214,8 @@ final class SaidWords
         return $pieces;
     }
 
-    private static function words(string $text): string
+    /** Word by word, with a blank at both ends. */
+    public static function words(string $text): string
     {
         return ' '.implode(' ', array_column(self::raw($text), 'word')).' ';
     }

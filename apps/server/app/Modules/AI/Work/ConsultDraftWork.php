@@ -12,6 +12,7 @@ use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Support\AnswerForm;
 use App\Modules\AI\Support\Drafts;
+use App\Modules\AI\Support\Forbidden;
 use App\Modules\AI\Support\HeardMedicines;
 use App\Modules\AI\Support\SaidWords;
 use App\Modules\AI\Support\TalkProgress;
@@ -32,6 +33,7 @@ final class ConsultDraftWork implements AiWork
 {
     public const string SWITCH = 'doctor.drafts';
 
+    /** @var array<string, list<string>> */
     private const array SECTIONS = [
         'soap_draft' => ['subjective', 'objective', 'assessment', 'plan'], 'rx_draft' => ['rx_item', 'test'], 'care_plan_draft' => ['advice', 'follow_up'],
     ];
@@ -108,6 +110,7 @@ final class ConsultDraftWork implements AiWork
         $talk = array_column($this->text->lines($consultId), null, 'n');
         $missing = $this->progress->of($consultId)->missingMs;
         $answer = AnswerForm::parts($result, ['items', 'not_heard']);
+        $forbidden = new Forbidden($talk);
         $lines = $cited = [];
         foreach (AnswerForm::rows(['items' => $answer['items']], 'items', self::MOST_ITEMS, ['section', 'text', 'medicine', 'source_lines', 'confidence_bp'], mayBeEmpty: true) as $row) {
             $named = array_unique(AnswerForm::numbers($row, 'source_lines', self::MOST_SOURCES));
@@ -129,7 +132,7 @@ final class ConsultDraftWork implements AiWork
                 $line['text'] = $said->clean($text, $isDoctors);
                 $isUnclear = $line['text'] !== SaidWords::normal($text);
                 $line['more'] = ['unclear' => $isUnclear];
-                if ($isUnclear || ($isDoctors && $sources !== [] && ($doctor === [] || ($section === 'test' && ! $said->hasName($text))))) {
+                if ($isUnclear || ($isDoctors && $sources !== [] && ($doctor === [] || ($section === 'test' && (! $said->hasName($text) || $forbidden->lines([$text], [], true) !== []))))) {
                     $line['flags'][] = 'warning';
                 }
             }
@@ -145,6 +148,6 @@ final class ConsultDraftWork implements AiWork
         if (! $this->medicines->asksPregnancy((string) $about->personId)) {
             $notHeard = array_values(array_diff($notHeard, ['pregnancy']));
         }
-        $this->drafts->keep($job, $about, self::draftKind($this->kind), (string) $job->input_hash, $this->medicines->match($consultId, $lines, $cited), [], ['missing_ms' => $missing, 'not_heard' => $notHeard]);
+        $this->drafts->keep($job, $about, self::draftKind($this->kind), (string) $job->input_hash, $this->medicines->match($consultId, $lines, $cited, $talk), [], ['missing_ms' => $missing, 'not_heard' => $notHeard]);
     }
 }

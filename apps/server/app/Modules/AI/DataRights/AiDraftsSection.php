@@ -31,7 +31,7 @@ final class AiDraftsSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['ai_drafts', 'transcript_segments'];
+        return ['ai_drafts'];
     }
 
     /** Only that such notes exist and for how many consults: what they say was never checked by a doctor. */
