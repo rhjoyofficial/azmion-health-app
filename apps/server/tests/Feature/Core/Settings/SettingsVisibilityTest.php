@@ -175,7 +175,7 @@ it('answers every definition for every sample login exactly as the hand-written 
     $all = SettingDefinition::query()->count();
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 40, 'edit' => 40, 'history' => 38, 'listed' => 40],
+        'ML' => ['value' => 41, 'edit' => 41, 'history' => 39, 'listed' => 41],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
         'FIN' => ['value' => 72, 'edit' => 0, 'history' => 0, 'listed' => 72],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
