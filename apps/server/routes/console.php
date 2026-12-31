@@ -58,6 +58,7 @@ use App\Modules\Education\Jobs\CountViewsJob;
 use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
+use App\Modules\Foundation\Jobs\FraudScanJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
 use App\Modules\Foundation\Jobs\StaffWithoutNumberJob;
@@ -319,6 +320,9 @@ Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
 
 // Decision 23: old words of calls and drafts, and old tasks.
 Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The list of misuse (plan-WP-25 decision 21): what the night finds, for a person to look at.
+Schedule::job(new FraudScanJob)->dailyAt('04:50')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // What is past its days or years, rule by rule (plan-WP-25 decision 7). Beside the other lines of its minute, because it may take long.
 Schedule::command('retention:run')->dailyAt(RetentionNight::AT)->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();

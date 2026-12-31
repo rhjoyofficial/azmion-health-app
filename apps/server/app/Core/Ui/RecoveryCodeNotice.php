@@ -78,6 +78,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/doctors/index',
         'admin/doctors/performance',
         'admin/doctors/show',
+        'admin/fraud/index',
+        'admin/fraud/show',
         'admin/history',
         'admin/home',
         'admin/incidents/new',

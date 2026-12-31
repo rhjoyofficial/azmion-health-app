@@ -11,6 +11,7 @@ use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Reports\Number;
 use App\Modules\Booking\Console\QueueCloseCommand;
+use App\Modules\Booking\Contracts\AlertDoor;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\ReviewDoor;
@@ -18,6 +19,7 @@ use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
+use App\Modules\Booking\Defaults\NoAlerts;
 use App\Modules\Booking\Defaults\NoCall;
 use App\Modules\Booking\Defaults\NoReview;
 use App\Modules\Booking\Defaults\NoVisitBrief;
@@ -29,6 +31,7 @@ use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Listeners\TellTheBoards;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Numbers\AlertCallsNotHeld;
 use App\Modules\Booking\Numbers\BookingsCancelled;
 use App\Modules\Booking\Numbers\BookingsComing;
 use App\Modules\Booking\Numbers\NoShows;
@@ -66,7 +69,7 @@ final class BookingServiceProvider extends ServiceProvider
     public function register(): void
     {
         // plan-WP-24: what this module gives to the first page of the admin panel.
-        $this->app->tag([BookingsComing::class, NoShows::class, BookingsCancelled::class], Number::TAG);
+        $this->app->tag([BookingsComing::class, NoShows::class, BookingsCancelled::class, AlertCallsNotHeld::class], Number::TAG);
 
         // WP-16 binds its own; `If`, so the order of the providers does not matter. PaymentDoor and OwnMoney are bound by Payments.
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);
@@ -74,6 +77,7 @@ final class BookingServiceProvider extends ServiceProvider
         $this->app->bindIf(VisitBrief::class, NoVisitBrief::class);
         $this->app->bindIf(CallDoor::class, NoCall::class);
         $this->app->bindIf(ReviewDoor::class, NoReview::class);
+        $this->app->bindIf(AlertDoor::class, NoAlerts::class);
         // plan-WP-15 decisions 9 and 13: asked again when a message about a booking leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('booking', fn (): StillTrue => $app->make(BookingStillSays::class));

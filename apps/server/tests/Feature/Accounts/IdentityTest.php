@@ -154,6 +154,7 @@ it('counts every try of a NID, taken or refused, and at the limit refuses, audit
         ->and($signals[0]->subject_type)->toBe('users')
         ->and($signals[0]->subject_id)->toBe($user->id)
         ->and(json_decode($signals[0]->details, true))->toBe(['kind' => 'nid_tries'])
+        ->and($signals[0]->amount)->toBe(3)
         ->and($signals[0]->score)->toBe(50)
         ->and($signals[0]->status)->toBe('open');
 
@@ -163,6 +164,35 @@ it('counts every try of a NID, taken or refused, and at the limit refuses, audit
     PeopleFixtures::web($user, stepUp: true);
     $save(['nid' => '2222222222'])->assertSessionHasNoErrors();
     expect(idtIdentity($person)->nid_number_enc)->toBe('2222222222');
+});
+
+it('counts the tries of thirty days, so that one decision does not silence a login that goes on', function (): void {
+    app(SettingsService::class)->asSystem()->set('rate_limits.nid_save', [2, 60], SettingScope::global(), 'Test');
+    [$user, $person] = PeopleFixtures::patient();
+    $day = function (int $tries) use ($user, $person): void {
+        PeopleFixtures::web($user, stepUp: true);
+        for ($i = 0; $i < $tries; $i++) {
+            PeopleFixtures::form('put', "/app/people/{$person->id}/identity", ['nid' => '2222222222']);
+        }
+        $this->travel(2)->hours();
+        $this->clock->advance('2 hours');
+    };
+    $lines = fn (): array => DB::table('fraud_signals')->orderBy('created_at')->orderBy('id')->get(['status', 'amount', 'times'])->map(static fn (object $line): array => array_values((array) $line))->all();
+
+    $day(4);
+    expect($lines())->toBe([['open', 3, 1]]);
+    DB::table('fraud_signals')->update(['status' => 'dismissed', 'reviewed_at' => $this->clock->now(), 'decided_note' => 'A new card, typed wrong', 'quiet_until' => $this->clock->now()->addDays(90)]);
+    $day(3);
+    expect($lines())->toBe([['dismissed', 3, 1], ['open', 7, 1]]);
+
+    // In one go a hundred tries are more than one line says at the first of them, and less than a write for each.
+    $day(9);
+    expect($lines()[1])->toBe(['open', 16, 5]);
+
+    $this->travel(31)->days();
+    $this->clock->advance('31 days');
+    $day(3);
+    expect($lines()[1][1])->toBe(3);
 });
 
 it('answers a JSON call over the limit with 429 and the code', function (): void {
