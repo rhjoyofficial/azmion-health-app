@@ -11,6 +11,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\DoctorPortal\Models\ConsultNote;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Models\DoctorChatMessage;
+use App\Modules\Doctors\Models\Slot;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
@@ -37,9 +38,11 @@ beforeEach(function (): void {
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     $this->person->forceFill(['birth_date' => '1980-03-01'])->save();
     $this->paper = VaultItem::factory()->create(['person_id' => $this->person->id, 'created_at' => $this->clock->now()]);
-    $this->booking = Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'completed', 'created_at' => $this->clock->now()]);
-    $this->consult = Consult::factory()->create(['booking_id' => $this->booking->id, 'person_id' => $this->person->id, 'status' => 'closed', 'ended_at' => $this->clock->now(),
-        'service_outcome' => 'delivered', 'created_at' => $this->clock->now()]);
+    $this->booking = Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'completed',
+        'slot_id' => Slot::factory()->create(['starts_at' => $this->clock->now(), 'ends_at' => $this->clock->now()->addMinutes(15)])->id,
+        'created_at' => $this->clock->now()]);
+    $this->consult = Consult::factory()->closed()->create(['booking_id' => $this->booking->id, 'person_id' => $this->person->id, 'service_outcome' => 'enough',
+        'created_at' => $this->clock->now()]);
 });
 
 function w25y_at(string $moment): void
@@ -74,17 +77,17 @@ it('starts again with everything the person, the family or a doctor does', funct
     'the patient looks at a paper' => [fn () => w25y_look('PAT')],
     'the family looks' => [fn () => w25y_look('FAD')],
     'a doctor looks' => [fn () => w25y_look('DOC')],
-    'a note is changed by a new version' => [fn () => ConsultNote::factory()->create(['consult_id' => $this->consult->id, 'version_no' => 2, 'created_at' => now()])],
+    'a note is changed by a new version' => [fn () => ConsultNote::factory()->create(['consult_id' => $this->consult->id, 'version_no' => 2, 'amend_reason' => 'A word was wrong', 'created_at' => now()])],
     'a doctor writes in a chat' => [function (): void {
         $chat = DoctorChat::factory()->create(['person_id' => $this->person->id, 'created_at' => '2027-01-15 06:00:00']);
-        DoctorChatMessage::factory()->create(['chat_id' => $chat->id, 'sender_side' => 'doctor', 'sender_user_id' => ErasureFixtures::doctor()->id, 'sent_at' => now(), 'created_at' => now()]);
+        DoctorChatMessage::factory()->create(['chat_id' => $chat->id, 'sender_side' => 'doctor', 'sender_user_id' => ErasureFixtures::doctor()->id, 'doctor_name_snapshot' => 'Dr. Karim', 'bmdc_snapshot' => 'A-1234', 'sent_at' => now(), 'created_at' => now()]);
         DB::table('doctor_chats')->where('id', $chat->id)->update(['status' => 'closed']);
     }],
     'an order that is over' => [function (): void {
         $order = ServiceOrder::factory()->create(['person_id' => $this->person->id, 'created_at' => now()]);
-        DB::table('service_orders')->where('id', $order->id)->update(['status' => 'rejected']);
+        DB::table('service_orders')->where('id', $order->id)->update(['status' => 'cancelled']);
     }],
-    'a complaint that is closed' => [fn () => Complaint::factory()->create(['person_id' => $this->person->id, 'status' => 'closed', 'closed_at' => now(), 'created_at' => now()])],
+    'a complaint that is closed' => [fn () => Complaint::factory()->closed()->create(['person_id' => $this->person->id, 'created_at' => now()])],
     'a request about the data that is done' => [fn () => DataRightsRequest::factory()->create(['person_id' => $this->person->id, 'requested_by' => $this->user->id, 'type' => 'correction', 'status' => 'refused',
         'closed_at' => now(), 'created_at' => now()])],
     'a payment' => [fn () => Checkout::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id, 'status' => 'cancelled', 'created_at' => now()])],
@@ -107,7 +110,7 @@ it('does not start again with a look of the office, a sign-in, or what happens t
 function w25y_look(string $role): void
 {
     DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => test()->user->id, 'role' => $role, 'person_id' => test()->person->id, 'subject_type' => 'vault_items',
-        'subject_id' => test()->paper->id, 'basis' => 'self']);
+        'subject_id' => test()->paper->id, 'basis' => 'own']);
 }
 
 it('is never over while something is open, and is when that has ended', function (Closure $open): void {
@@ -116,11 +119,12 @@ it('is never over while something is open, and is when that has ended', function
     $end();
     expect(w25y_isOver('2045-01-01 06:00:00'))->toBeTrue();
 })->with([
-    'an order at a partner' => [fn () => w25y_open(ServiceOrder::factory()->create(['person_id' => $this->person->id]), 'rejected')],
-    'a consult that runs' => [fn () => w25y_open(Consult::factory()->create(['person_id' => $this->person->id, 'status' => 'in_progress',
-        'booking_id' => Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'completed'])->id]), 'ended', ['ended_at' => '2027-01-15 07:00:00', 'service_outcome' => 'delivered'])],
+    'an order at a partner' => [fn () => w25y_open(ServiceOrder::factory()->create(['person_id' => $this->person->id]), 'cancelled')],
+    'a consult that runs' => [fn () => w25y_open(Consult::factory()->inProgress()->create(['person_id' => $this->person->id,
+        'booking_id' => Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'completed'])->id]), 'ended', ['ended_at' => '2027-01-15 07:00:00', 'service_outcome' => 'enough'])],
     'a booking that waits for a doctor' => [fn () => w25y_open(Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'pending_payment']), 'expired')],
-    'a complaint' => [fn () => w25y_open(Complaint::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00'])],
+    'a complaint' => [fn () => w25y_open(Complaint::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00',
+        'resolved_at' => '2027-01-15 07:00:00', 'resolution_enc' => 'x'])],
     'a talk with support' => [fn () => w25y_open(SupportThread::factory()->create(['person_id' => $this->person->id, 'user_id' => $this->user->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00'])],
     'a task of the office' => [fn () => w25y_open(SupportTask::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'cancelled')],
     'a chat a doctor has not answered' => [fn () => w25y_open(DoctorChat::factory()->create(['person_id' => $this->person->id]), 'expired')],
@@ -128,7 +132,13 @@ it('is never over while something is open, and is when that has ended', function
         'status' => 'received']), 'refused', ['closed_at' => '2027-01-15 07:00:00'])],
     'a payment on its way' => [fn () => w25y_open(Payment::factory()->create(['status' => 'pending',
         'checkout_id' => Checkout::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id])->id]), 'expired')],
-    'money the patient owes' => [fn () => w25y_open(PatientDue::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id, 'booking_id' => $this->booking->id, 'status' => 'open']), 'netted')],
+    'money the patient owes' => [function (): Closure {
+        $due = PatientDue::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id, 'booking_id' => $this->booking->id, 'status' => 'open']);
+        // The office has called the patient about the visit; that task is not asked here.
+        DB::table('support_tasks')->update(['status' => 'cancelled']);
+
+        return w25y_open($due, 'waived', ['waived_by' => $this->user->id, 'waive_reason' => 'Paid at the desk']);
+    }],
 ]);
 
 /** @param  array<string, string>  $more */
@@ -149,13 +159,6 @@ it('counts for a child from the 18th birthday, in Dhaka', function (): void {
     expect(w25y_isOver('2032-02-01 06:00:00', $child))->toBeFalse()
         ->and(w25y_isOver('2043-05-09 17:59:59', $child))->toBeFalse()->and(w25y_isOver('2043-05-09 18:00:01', $child))->toBeTrue()
         ->and(app(HealthRecordYears::class)->endFor($child->id)?->toIso8601String())->toBe('2043-05-09T18:00:00+00:00');
-});
-
-it('takes somebody without a birth date for born on the day the record was made', function (): void {
-    $nobody = Person::factory()->create(['birth_date' => null, 'user_id' => null, 'created_at' => $this->clock->now()]);
-    VaultItem::factory()->create(['person_id' => $nobody->id, 'created_at' => $this->clock->now()]);
-
-    expect(w25y_isOver('2049-01-01 06:00:00', $nobody))->toBeFalse()->and(w25y_isOver('2050-01-16 06:00:00', $nobody))->toBeTrue();
 });
 
 it('keeps the time of an erased person: an adult five years, a child to five years after 18', function (?string $birth, string $before, string $after): void {

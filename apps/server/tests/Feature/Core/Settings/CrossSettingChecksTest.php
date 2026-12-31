@@ -617,5 +617,5 @@ it('keeps who looked into a record at least as long as the record, whichever of 
     crossCheckRefused('retention.health_records.years_after_last_activity', 8, 'who looked');
     crossCheckSave('retention.access_logs.years', 9);
     crossCheckSave('retention.health_records.years_after_last_activity', 8);
-    crossCheckRefused('retention.access_logs.years', 7, 'who looked');
+    expect(fn () => crossCheckShorter('retention.access_logs.years', 7))->toThrow(InvalidSettingValue::class, 'who looked');
 });

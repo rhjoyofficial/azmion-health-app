@@ -5,11 +5,14 @@ declare(strict_types=1);
 use App\Core\Audit\AuditLogger;
 use App\Core\Database\Partitions;
 use App\Core\DataRights\ErasesAgain;
+use App\Core\DataRights\HealthRecord\HealthRecordRule;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\Notify\Models\MessageLog;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use App\Modules\Accounts\Support\Moves\MergedProfile;
 use App\Modules\Doctors\Models\Doctor;
@@ -29,6 +32,7 @@ use Tests\Support\AccessFixtures;
 use Tests\Support\ApplicationErasureFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\SignUpFixtures;
 
 /*
  * A restore must not bring back who was deleted (plan-WP-25 decision 14, B3). The restore itself is played here: the log outside gets files this
@@ -155,6 +159,32 @@ it('takes old rows again, and names what is still there', function (): void {
     w25p_outside([w25p_line('service_checks', $young->id), w25p_line('no_such_table', (string) Str::uuid7())]);
     expect(w25p_replay())->toBe(1)->and(w25p_said())->toContain('"service_checks": 1')->and(w25p_isOpen())->toBeFalse();
 });
+
+/** Somebody whose health record is years over, with one entry left in it. */
+function w25p_oldRecord(): PersonAllergy
+{
+    $person = Person::factory()->create(['birth_date' => '1980-01-01', 'created_at' => '2015-01-01 00:00:00+00']);
+
+    return PersonAllergy::factory()->create(['person_id' => $person->id, 'created_at' => '2015-01-02 00:00:00+00']);
+}
+
+it('ends health records again that ended after the copy, and no brake keeps it from that', function (int $more, int $exit, int $left): void {
+    $old = [w25p_oldRecord(), w25p_oldRecord()];
+    for ($one = 0; $one < $more; $one++) {
+        w25p_oldRecord();
+    }
+    app(RetentionNight::class)->run(HealthRecordRule::KEY, countOnly: true);
+    $this->clock->advance('24 hours');
+    SignUpFixtures::setting('retention.brake_least_rows', 1);
+    SignUpFixtures::setting('retention.brake_rows', 1);
+    w25p_outside(array_map(fn (PersonAllergy $entry): array => w25p_line('person_allergies', $entry->id, 'deleted', $entry->person_id, HealthRecordYears::RULE), $old), '2027-01-16 07:00:00+00');
+
+    expect(w25p_replay(['--stopped-at' => '2027-01-16T12:30+06:00']))->toBe($exit, w25p_said())->and(PersonAllergy::query()->count())->toBe($left)->and(w25p_isOpen())->toBe($exit === 0);
+})->with([
+    'those the log names, and nobody else' => [0, 0, 0],
+    // One more is due than the log knows: that is no replay any more, and the brake asks for a person to look.
+    'one more than the log names' => [1, 1, 3],
+]);
 
 it('stays shut, and touches nothing, when a file of the log is missing', function (): void {
     $user = User::factory()->withPhone()->create();

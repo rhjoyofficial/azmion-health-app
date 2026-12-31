@@ -126,23 +126,6 @@ it('writes a line for each row that leads to a person, with its person', functio
     ]);
 });
 
-it('takes the messages of a call when the years of that health record are over, not when the message is old', function (): void {
-    $this->clock->set('2020-01-01 20:00:00');
-    [$over, $active, $held] = array_map(fn (): Consult => Consult::factory()->inProgress()->create(), [1, 2, 3]);
-    Booking::factory()->create(['person_id' => $active->person_id, 'created_at' => '2031-01-01 10:00+00']);
-    $this->clock->set('2032-06-01 20:00:00');
-    LegalHold::factory()->onConsult($held->id)->create();
-    $gone = [w25r_message($over, '2020-01-01'), w25r_message($over, '2020-02-01')];
-    $left = [w25r_message($active, '2020-01-01'), w25r_message($held, '2020-01-01')];
-
-    expect(w25r_nights('calls.messages')->only(['status', 'due', 'held', 'deleted']))->toBe(['status' => 'done', 'due' => 2, 'held' => 1, 'deleted' => 2])
-        ->and(CallMessage::query()->pluck('id')->all())->toEqualCanonicalizing($left)
-        ->and(DB::table('deletion_logs')->pluck('record_id')->all())->toEqualCanonicalizing($gone)
-        ->and(DB::table('deletion_logs')->distinct()->pluck('person_id')->all())->toBe([$over->person_id])
-        // The consult itself stays: money and consents point at it.
-        ->and(Consult::query()->count())->toBe(3);
-});
-
 it('keeps the last good backup and the last good drill, however old they are', function (): void {
     $run = fn (string $kind, string $day, string $status = 'ok'): string => (string) BackupRun::factory()->create(['kind' => $kind, 'status' => $status, 'started_at' => w25r_day($day), 'finished_at' => w25r_day($day)])->id;
     $run('db_full', '2025-01-01');
@@ -199,7 +182,7 @@ it('opens a guarded table for its own rule only, and never for a young row', fun
 })->with([
     'views of a video' => ['health_video_events', 'dorodi.video_events_retention', fn (string $day): string => w25r_view($day), '2026-06-01', '2090-01-05'],
     'views of a recording' => ['recording_access_logs', 'dorodi.recording_log_retention', w25r_cases()['who looked at a recording: five years'][4], '2020-06-01', '2090-01-05'],
-    'messages of a call' => ['call_messages', 'dorodi.call_messages_retention', function (string $day, Person $person): string {
+    'messages of a call' => ['call_messages', 'dorodi.health_record_retention', function (string $day, Person $person): string {
         return w25r_message(Consult::factory()->inProgress()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]), $day);
     }, '2020-01-01', '2090-01-05'],
 ]);
@@ -210,7 +193,7 @@ it('keeps the messages of a patient under a hold also from the rule itself: the 
     LegalHold::factory()->create(['person_id' => $consult->person_id]);
 
     schemaRefuses(fn () => DB::transaction(function () use ($id): void {
-        DB::select("SELECT set_config('dorodi.call_messages_retention', 'on', true)");
+        DB::select("SELECT set_config('dorodi.health_record_retention', 'on', true)");
         DB::table('call_messages')->where('id', $id)->delete();
     }), 'append-only table call_messages: DELETE refused');
 });

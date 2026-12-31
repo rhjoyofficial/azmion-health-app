@@ -52,7 +52,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-18 group D: ShareItemsWithDoctor reads vault.share_max_items, ShareEnd the two windows of a share: 172 to 169.
 // WP-10 joined (its videos and website settings are read), counted from the list: 169.
 // plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
-// plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
+// plan-WP-12 group E: HealthRecordYears reads the years of the health record: 158 to 157.
 // The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
 // plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
 // read the upload, the film cutter and the pages of the videos. 23b reads how long files and reports stay.
