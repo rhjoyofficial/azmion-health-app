@@ -106,6 +106,7 @@
     "admin_common.action.deletion.last_notice_void": "শেষ বার্তাটি আর গণ্য নয়, নতুন বার্তা লাগবে",
     "admin_common.action.deletion.stopped": "মুছে ফেলা থামানো হয়েছে",
     "admin_common.action.deletion.resumed": "মুছে ফেলা আবার চলছে",
+    "admin_common.action.deletion.restored": "কপি থেকে ফেরার পর মুছে ফেলা চলছে, আর রাখা যাবে না",
     "admin_common.action.deletion.erased": "ব্যক্তিগত তথ্য মুছে ফেলা হয়েছে",
     "admin_common.action.restore.replayed": "ব্যাকআপ ফিরিয়ে আনা হয়েছে",
     "admin_common.history.subject.video": "ভিডিও",

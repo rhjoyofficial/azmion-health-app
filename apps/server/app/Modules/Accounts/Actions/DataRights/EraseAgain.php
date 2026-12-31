@@ -27,7 +27,8 @@ use Carbon\CarbonImmutable;
  * The erasure of somebody who was erased already, after the database came back from a copy (plan-WP-25 decision 14). Everything was asked and
  * waited for the first time: the wait, the last notice, the stops. The log outside the database is the witness. So this asks for none of it
  * again, and whom it erases gets no text. Two questions stay: the legal hold, and what of theirs is open in the copy, like an order that runs. Then they wait as
- * before the erasure: switched off, seen by nobody, until the ordinary run erases them. A copy older than their acceptance has nobody who said yes and
+ * before the erasure: switched off, seen by nobody, until the ordinary run erases them. Nobody can keep the record any more: they have read that it is
+ * deleted. A copy older than their acceptance has nobody who said yes and
  * no day; the admin who opens the app says yes then, and the wait begins anew, because the database gives nobody less than fourteen days. That is told
  * once by a text with the new last day, however often the replay runs, and once more by the last notice.
  *
@@ -79,11 +80,8 @@ final class EraseAgain implements ErasesAgain
             $live = DataRightsRequest::query()->where('person_id', $person->id)->where('type', 'deletion')->whereIn('status', DataRequests::LIVE)->lockForUpdate()->first();
             $open = $this->checks->openThingsOf($person);
             if ($open !== []) {
-                if ($live?->status !== 'switched_off' && $confirmedBy !== null) {
-                    if ($live !== null) {
-                        $this->close($live);
-                    }
-                    $this->accept->again($confirmedBy, $person, $this->own($person));
+                if ($confirmedBy !== null) {
+                    $this->letWait($person, $live, $confirmedBy);
                 }
 
                 return AgainOutcome::waiting(implode(', ', $open));
@@ -101,6 +99,31 @@ final class EraseAgain implements ErasesAgain
 
             return AgainOutcome::buried();
         });
+    }
+
+    /** Whoever waits after this has a request that nobody can keep or take back, whatever stood in the copy. */
+    private function letWait(Person $person, ?DataRightsRequest $live, User $confirmedBy): void
+    {
+        if ($live?->status === 'switched_off') {
+            $this->markAsRestored($live);
+
+            return;
+        }
+        if ($live !== null) {
+            $this->close($live);
+        }
+        $this->accept->again($confirmedBy, $person, $this->own($person));
+    }
+
+    /** Accepted already in the copy: who said yes and the last day stay as they are, only the way back ends. */
+    private function markAsRestored(DataRightsRequest $live): void
+    {
+        $before = (string) $live->getAttribute('origin');
+        if ($before === DataRequests::RESTORE) {
+            return;
+        }
+        $live->forceFill(['origin' => DataRequests::RESTORE])->save();
+        $this->audit->audit('deletion.restored', $live, before: ['origin' => $before], after: ['origin' => DataRequests::RESTORE]);
     }
 
     /**

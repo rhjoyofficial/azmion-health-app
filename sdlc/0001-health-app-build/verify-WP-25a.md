@@ -24,12 +24,13 @@
 | The files of the list of deletions are never cleared | `FilesCopyTest`, "never touches the list of deletions" |
 | A missing or old copy turns the health page red, and every admin hears it | `WatchBackupsTest`, `BackupBookTest` |
 
-## The three holes the security check found, each red first
+## The four holes the security check found, each red first
 
 | What was wrong | What it does now | Shown by (`ReplayWaitingTest`) |
 |---|---|---|
 | One application that was held or broke hid all others of the same night, because they share a run | The record is the key, with its login, papers and files. The others go; what stays gets no line "gone" | "keeps the papers of the application that is held, and erases the others of the same night"; "names the one application that breaks" |
 | An application that was with the reviewers in the copy stayed there, also when its owner had taken it back | It goes again from every status, for all four rules. Only a legal hold stops it | "erases an application again whatever its review status"; "touches nothing of an application with the reviewers that is under a legal hold" |
 | A child without a login was never erased after the wait, because nobody of the family had asked | A request of its own origin, which nobody can keep or take back | "goes the whole way for somebody of whom the copy knows no request", with a login and as a child; "can be kept or taken back by nobody"; "answers their sign-in as that of a number whose account was deleted"; `SwitchedOffTest`, "leaves the wait of somebody who came back with a copy as it is" |
+| A deletion that was accepted in the copy already could still be kept or taken back, though the person had read that it was done | It gets the same origin, with its days as they were, once and only when an admin opens the app | "takes the way back also from a deletion that was already accepted in the copy, once, and keeps its days", with a login and as a child |
 
 One text goes out with the new last day, also when the replay runs twice: the same whole-way test.
