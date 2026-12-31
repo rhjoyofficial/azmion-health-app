@@ -103,6 +103,13 @@ it('lets an administrator, and nobody else, have a day counted again, and writes
     expect(wp24a_day('2026-12-24')['no_shows'])->toBe(1)->and(AccessFixtures::audits('metrics.counted_again'))->toHaveCount(1);
 });
 
-it('counts no day that is not over, and none that is no day', function (string $day, int $status): void {
-    expect(wp24a_again('ADM', $day)->status())->toBe($status)->and(DB::table('daily_metrics')->count())->toBe(0);
-})->with([['2027-01-16', 422], ['2027-02-30', 404], ['yesterday', 404], ['2019-12-31', 422]]);
+it('counts no day that is not over or long gone, and none that is no day', function (): void {
+    foreach (['2027-01-16', '2027-02-01', '2019-12-31'] as $day) {
+        wp24a_again('ADM', $day)->assertRedirect()->assertSessionHasErrors('day');
+    }
+    foreach (['2026-02-30', 'yesterday'] as $day) {
+        wp24a_again('ADM', $day)->assertNotFound();
+    }
+
+    expect(DB::table('daily_metrics')->count())->toBe(0);
+});

@@ -62,7 +62,7 @@ it('shows each role the numbers of its own work', function (array $roles, array 
     'an administrator' => [['ADM'], ['consults_done', 'bookings_coming', 'wait_average', 'no_shows', 'bookings_cancelled', 'complaints_came', ...WP24A_MONEY], 'day'],
     'the approver' => [['APR'], ['consults_done', 'complaints_came', ...WP24A_MONEY], 'month'],
     'two roles together' => [['ML', 'FIN'], ['consults_done', 'wait_average', 'complaints_came', ...WP24A_MONEY], 'day'],
-    'who may see the days sees the days' => [['APR', 'FIN'], ['consults_done', 'complaints_came', ...WP24A_MONEY], 'day'],
+    'who works with money sees its days, and only of the money' => [['APR', 'FIN'], WP24A_MONEY, 'day'],
 ]);
 
 it('gives nothing to whoever may not see the dashboard', function (): void {
