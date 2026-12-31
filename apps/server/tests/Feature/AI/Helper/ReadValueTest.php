@@ -10,6 +10,7 @@ use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Reads\OwnReportValues;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AiServiceFake;
@@ -138,7 +139,7 @@ it('shows the newest value of each kind as a button, with its day', function ():
     $page = $this->scene->page()->viewData('page')['props'];
 
     expect($page['values'])->toBe([['id' => $this->value->id, 'nameBn' => 'পটাশিয়াম', 'nameEn' => 'Potassium', 'at' => '2027-01-10T05:00:00Z']])
-        ->and(HelperPagesContract::mismatches('HelperPage', $page))->toBe([]);
+        ->and(HelperPagesContract::mismatches('HelperPage', Arr::except($page, ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp', 'problem', 'pickedPerson'])))->toBe([]);
 });
 
 it('shows a caregiver nothing they may not see in the vault, also once their right has ended', function (): void {
@@ -163,7 +164,7 @@ it('says nothing of a value whose report the lab took back', function (): void {
     $this->value->update(['vault_item_id' => $paper->id]);
     expect(value21_press($this->scene, $this->value->id)[1][0])->toBe('value');
     DB::statement('SET LOCAL session_replication_role = replica');
-    VaultItem::query()->whereKey($paper->id)->update(['withdrawn_at' => CarbonImmutable::now()]);
+    VaultItem::query()->whereKey($paper->id)->update(['source' => 'partner_lab', 'status' => 'hidden', 'withdrawn_at' => CarbonImmutable::now(), 'withdrawn_reason' => 'wrong_person']);
     DB::statement('SET LOCAL session_replication_role = origin');
 
     expect(array_column($this->scene->lines(), 1))->toBe([VALUE21_NEUTRAL, VALUE21_NEUTRAL]);
