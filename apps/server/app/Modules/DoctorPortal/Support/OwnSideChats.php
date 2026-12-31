@@ -24,8 +24,11 @@ final readonly class OwnSideChats
     public function find(User $reader, string $chatId): array
     {
         $chat = Str::isUuid($chatId) ? InboxChats::query()->whereKey(strtolower($chatId))->first() : null;
-        $basis = $chat === null ? null : $this->people->authorize($reader, $chat->person_id, Scope::ActFor);
-        if ($chat === null || $basis === null || $basis === PersonBasis::Shared) {
+        if ($chat === null) {
+            throw new NotFoundHttpException;
+        }
+        $basis = $this->people->authorize($reader, $chat->person_id, Scope::ActFor);
+        if ($basis === PersonBasis::Shared) {
             throw new NotFoundHttpException;
         }
 
