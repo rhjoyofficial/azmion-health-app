@@ -18,7 +18,11 @@ final readonly class HelperLimit
 
     public function __construct(private SettingsService $settings) {}
 
-    /** Counts one more. @return int|null the seconds to wait; null: go on */
+    /**
+     * Counts one more.
+     *
+     * @return int|null the seconds to wait; null: go on
+     */
     public function wait(User $user): ?int
     {
         $most = $this->settings->json('rate_limits.ai_helper');

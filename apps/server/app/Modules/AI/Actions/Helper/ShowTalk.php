@@ -44,7 +44,11 @@ final readonly class ShowTalk
         ];
     }
 
-    /** 999, the helplines and the hospitals near the person. @return array<string, mixed> */
+    /**
+     * 999, the helplines and the hospitals near the person.
+     *
+     * @return array<string, mixed>
+     */
     public function helpFor(User $user, AiChatSession $talk): array
     {
         return $this->help->handle($this->places->homeArea($user, $talk->person_id));
@@ -60,7 +64,10 @@ final readonly class ShowTalk
         $kinds = DB::table('specialities')->whereIn('id', [...$topics->pluck('speciality_id')->filter()->all(), ...$lines->where('source_type', 'speciality')->pluck('source_id')->all()])
             ->get(['id', 'slug', 'name_bn', 'name_en'])->keyBy('id');
 
-        return array_values($lines->map(function (AiChatMessage $line) use ($topics, $kinds): array {
+        $contents = DB::table('medicine_explanations as text')->join('ingredients', 'ingredients.id', '=', 'text.ingredient_id')
+            ->whereIn('text.id', $lines->where('source_type', 'medicine_explanation')->pluck('source_id')->unique()->all())->pluck('ingredients.name', 'text.id');
+
+        return array_values($lines->map(function (AiChatMessage $line) use ($topics, $kinds, $contents): array {
             $topic = $line->source_type === 'helper_topic' ? $topics->get($line->source_id) : null;
             /** @var stdClass|null $kind */
             $kind = $kinds->get($line->source_type === 'speciality' ? $line->source_id : $topic?->speciality_id);
@@ -72,6 +79,7 @@ final readonly class ShowTalk
                 'text' => $line->body_enc,
                 'refusedFor' => $line->refusal_reason,
                 'topic' => $topic === null ? null : ['titleBn' => $topic->title_bn, 'titleEn' => $topic->title_en],
+                'content' => $line->source_type === 'medicine_explanation' ? $contents->get($line->source_id) : null,
                 'doctorKind' => $kind === null ? null : ['slug' => $kind->slug, 'nameBn' => $kind->name_bn, 'nameEn' => $kind->name_en],
                 'sentAt' => $line->sent_at->toIso8601ZuluString(),
             ];
@@ -86,6 +94,8 @@ final readonly class ShowTalk
             $line->triage_class === Talks::DANGER => 'danger',
             $line->triage_class === 'beyond_normal' => 'beyond_normal',
             $line->source_type === 'speciality' => 'doctor_kind',
+            $line->source_type === 'medicine_explanation' => 'medicine',
+            $line->capability === 'medicine_explain' => 'which_medicine',
             default => 'topic',
         };
     }

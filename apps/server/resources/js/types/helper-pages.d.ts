@@ -18,6 +18,8 @@ export type HelperLine = {
         | 'question'
         | 'topic'
         | 'doctor_kind'
+        | 'medicine'
+        | 'which_medicine'
         | 'beyond_normal'
         | 'danger'
         | 'refused';
@@ -36,6 +38,8 @@ export type HelperLine = {
         | null;
     /** Why: the heading of an approved text. */
     topic: { titleBn: string; titleEn: string } | null;
+    /** Why: a medicine may have several contents, each with its own text: this is the one the text is about. */
+    content: string | null;
     /** Why: opens the list of doctors with this kind. Never one doctor. */
     doctorKind: { slug: string; nameBn: string; nameEn: string } | null;
     /** Why: the time beside it. */

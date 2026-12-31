@@ -11,11 +11,13 @@ use App\Modules\AI\Contracts\AiAbout;
 use App\Modules\AI\Contracts\AiInputs;
 use App\Modules\AI\Contracts\UnreadableAnswer;
 use App\Modules\AI\Enums\AiKind;
+use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Support\AnswerForm;
 use App\Modules\AI\Support\Helper\DangerInTalk;
 use App\Modules\AI\Support\Helper\HelperReplies;
+use App\Modules\AI\Support\Helper\MedicineTexts;
 use App\Modules\AI\Support\Helper\Refusal;
 use App\Modules\AI\Support\Helper\Talks;
 use App\Modules\Booking\Support\VisitFacts;
@@ -30,6 +32,7 @@ final class TriageWork extends HelperWork
         HelperReplies $replies,
         VisitFacts $people,
         private readonly DangerInTalk $danger,
+        private readonly MedicineTexts $medicines,
         private readonly AskAi $ask,
         private readonly SettingsService $settings,
     ) {
@@ -74,6 +77,11 @@ final class TriageWork extends HelperWork
     {
         if ($this->settings->fresh(TopicWork::SWITCH) !== true) {
             $this->replies->refused($talk, Refusal::SwitchOff, $job->id);
+
+            return;
+        }
+        if ($this->medicines->areNamedIn($talk, AiChatMessage::query()->findOrFail($job->subject_id)->body_enc)) {
+            $this->replies->whichMedicine($talk, $job->id);
 
             return;
         }

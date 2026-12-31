@@ -7,6 +7,7 @@ namespace App\Modules\AI\Http\Controllers\Helper;
 use App\Models\User;
 use App\Modules\AI\Actions\Helper\EndTalk;
 use App\Modules\AI\Actions\Helper\OpenTalk;
+use App\Modules\AI\Actions\Helper\Pressed;
 use App\Modules\AI\Actions\Helper\SendHelperMessage;
 use App\Modules\AI\Actions\Helper\SentLine;
 use App\Modules\AI\Actions\Helper\ShowTalk;
@@ -41,8 +42,9 @@ final class TalkController
     public function send(Request $request, string $talk, SendHelperMessage $send): JsonResponse
     {
         $user = self::user($request);
-        [$key, $text, $topic] = array_map(static fn (mixed $value): ?string => is_string($value) && $value !== '' ? $value : null, [$request->input('clientKey'), $request->input('text'), $request->input('topic')]);
-        $sent = $send->handle($user, $talk, Str::isUuid($key) ? strtolower($key) : (string) Str::uuid7(), $text ?? '', $topic);
+        [$key, $text, $topic, $medicine] = array_map(static fn (mixed $value): ?string => is_string($value) && $value !== '' ? $value : null, [$request->input('clientKey'), $request->input('text'), $request->input('topic'), $request->input('medicine')]);
+        $sent = $send->handle($user, $talk, Str::isUuid($key) ? strtolower($key) : (string) Str::uuid7(), $text ?? '',
+            $topic === null && $medicine === null ? null : new Pressed($topic, $medicine));
 
         return new JsonResponse(['talk' => $this->after($user, $sent), 'isDanger' => $sent->isDanger, 'isKept' => $sent->isKept], 201, self::NOT_KEPT);
     }

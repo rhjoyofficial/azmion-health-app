@@ -14,6 +14,7 @@ use App\Modules\AI\Support\Helper\DangerInTalk;
 use App\Modules\AI\Support\Helper\HelperLimit;
 use App\Modules\AI\Support\Helper\HelperProblem;
 use App\Modules\AI\Support\Helper\HelperReplies;
+use App\Modules\AI\Support\Helper\MedicineTexts;
 use App\Modules\AI\Support\Helper\NeverWords;
 use App\Modules\AI\Support\Helper\PublishedTopics;
 use App\Modules\AI\Support\Helper\Refusal;
@@ -29,7 +30,7 @@ use Throwable;
 /**
  * One line of a person to the helper (plan-WP-21 decisions 1 to 10), in this order:
  *
- *   whose talk > the words of a danger > too often > empty or too long > a talk that knows a danger > a pressed topic >
+ *   whose talk > the words of a danger > too often > empty or too long > a talk that knows a danger > a pressed button >
  *   what the helper never answers > the AI sorts.
  *
  * THE WORDS OF A DANGER COME BEFORE EVERYTHING THAT CAN SAY NO. Whoever writes them gets the answer with 999, also over the limit, in a text
@@ -52,6 +53,7 @@ final readonly class SendHelperMessage
         private HelperLimit $limit,
         private TalkTasks $tasks,
         private PublishedTopics $topics,
+        private MedicineTexts $medicines,
         private HelperReplies $replies,
         private AskAi $ask,
         private SettingsService $settings,
@@ -59,14 +61,14 @@ final readonly class SendHelperMessage
 
     /**
      * @param  string  $clientKey  one press: sent again it is the same line
-     * @param  string|null  $topic  the code of a topic whose button was pressed; then $text counts for nothing
+     * @param  Pressed|null  $pressed  a button instead of words; then $text counts for nothing
      *
      * @throws HelperProblem
      */
-    public function handle(User $user, string $talkId, string $clientKey, string $text, ?string $topic = null): SentLine
+    public function handle(User $user, string $talkId, string $clientKey, string $text, ?Pressed $pressed = null): SentLine
     {
         $talk = $this->talks->mine($user, $talkId);
-        $text = $topic === null ? trim(mb_substr(mb_scrub($text, 'UTF-8'), 0, self::LONGEST_READ)) : '';
+        $text = $pressed === null ? trim(mb_substr(mb_scrub($text, 'UTF-8'), 0, self::LONGEST_READ)) : '';
         if (! $this->danger->isReady()) {
             throw HelperProblem::closed();
         }
@@ -78,7 +80,7 @@ final readonly class SendHelperMessage
             return new SentLine($talk->id, isDanger: true, isKept: false);
         }
         try {
-            return DB::transaction(fn (): SentLine => $this->store($user, $talk, $clientKey, $text, $topic, $isDanger, $wait), 3);
+            return DB::transaction(fn (): SentLine => $this->store($user, $talk, $clientKey, $text, $pressed, $isDanger, $wait), 3);
         } catch (HelperProblem|HttpExceptionInterface|DeadlockException $answer) {
             // DeadlockException: only inside a transaction of the caller, who has to begin again.
             throw $answer;
@@ -92,7 +94,7 @@ final readonly class SendHelperMessage
         }
     }
 
-    private function store(User $user, AiChatSession $asked, string $clientKey, string $text, ?string $topic, bool $isDanger, ?int $wait): SentLine
+    private function store(User $user, AiChatSession $asked, string $clientKey, string $text, ?Pressed $pressed, bool $isDanger, ?int $wait): SentLine
     {
         $talk = $this->talks->hold($asked->id);
         if ($this->isSentAlready($user, $talk, $clientKey)) {
@@ -109,26 +111,66 @@ final readonly class SendHelperMessage
         if ($wait !== null) {
             throw new HelperProblem('helper_wait', 429, ['retryAfter' => $wait]);
         }
-        $pressed = $topic === null ? null : ($this->topics->byCode($topic) ?? throw new HelperProblem('helper_topic_gone', 422));
         if ($pressed === null && $text === '') {
             throw new HelperProblem('helper_empty', 422);
         }
         if (mb_strlen($text) > self::LONGEST) {
             throw new HelperProblem('helper_too_long', 422, ['longest' => self::LONGEST]);
         }
-        $line = $this->line($talk, $clientKey, $pressed === null ? $text : $pressed->{'title_'.HelperReplies::language($user->id)}, null);
-        if ($talk->highest_triage === Talks::DANGER) {
-            $this->replies->danger($talk, null);
-
+        if ($pressed !== null) {
+            return $this->press($user, $talk, $clientKey, $pressed);
+        }
+        $line = $this->line($talk, $clientKey, $text, null);
+        if ($this->isWarned($talk)) {
             return new SentLine($talk->id, isDanger: true);
         }
-        match (true) {
-            $pressed !== null => $this->settings->fresh('helper.general_info') === true ? $this->replies->topic($talk, $pressed) : $this->replies->refused($talk, Refusal::SwitchOff),
-            ($never = NeverWords::in($text)) !== null => $this->replies->refused($talk, $never),
-            default => $this->sort($talk, $line),
-        };
+        $never = NeverWords::in($text);
+        if ($never !== null) {
+            $this->replies->refused($talk, $never);
+        } else {
+            $this->sort($talk, $line);
+        }
 
         return new SentLine($talk->id, isDanger: false);
+    }
+
+    /** A button is no question, so nothing is sorted and no AI is asked (decision 10). */
+    private function press(User $user, AiChatSession $talk, string $clientKey, Pressed $pressed): SentLine
+    {
+        if ($pressed->topic !== null) {
+            $topic = $this->topics->byCode($pressed->topic) ?? throw new HelperProblem('helper_topic_gone', 422);
+            $this->line($talk, $clientKey, $topic->{'title_'.HelperReplies::language($user->id)}, null);
+            if (! $this->isWarned($talk)) {
+                $this->settings->fresh('helper.general_info') === true ? $this->replies->topic($talk, $topic) : $this->replies->refused($talk, Refusal::SwitchOff);
+            }
+
+            return new SentLine($talk->id, isDanger: $talk->highest_triage === Talks::DANGER);
+        }
+        $medicine = $this->medicines->isOn() ? $this->medicines->pressed($user, $talk, (string) $pressed->medicine) : null;
+        $this->line($talk, $clientKey, $medicine['name'] ?? $this->replies->aMedicine($user->id), null);
+        if (! $this->isWarned($talk)) {
+            $texts = $medicine === null ? null : $this->medicines->of($medicine['contents']);
+            match (true) {
+                ! $this->medicines->isOn() => $this->replies->refused($talk, Refusal::SwitchOff),
+                // The same words for one that is hidden, replaced, of somebody else, or nowhere.
+                $medicine === null => $this->replies->refused($talk, Refusal::NotOwnMedicine),
+                $texts === null => $this->replies->medicineWithoutText($talk),
+                default => $this->replies->medicine($talk, $texts),
+            };
+        }
+
+        return new SentLine($talk->id, isDanger: $talk->highest_triage === Talks::DANGER);
+    }
+
+    /** In a talk that knows a danger every line gets the warning again, and nothing else. */
+    private function isWarned(AiChatSession $talk): bool
+    {
+        if ($talk->highest_triage !== Talks::DANGER) {
+            return false;
+        }
+        $this->replies->danger($talk, null);
+
+        return true;
     }
 
     private function warn(User $user, AiChatSession $talk, string $clientKey, string $text): SentLine
@@ -168,7 +210,11 @@ final readonly class SendHelperMessage
         return $this->sent($user, $talk, $clientKey)->exists();
     }
 
-    /** In any talk of the two: the first try may have gone into another one. @return Builder<AiChatMessage> */
+    /**
+     * In any talk of the two: the first try may have gone into another one.
+     *
+     * @return Builder<AiChatMessage>
+     */
     private function sent(User $user, AiChatSession $talk, string $clientKey): Builder
     {
         return AiChatMessage::query()->where('client_key', $clientKey)

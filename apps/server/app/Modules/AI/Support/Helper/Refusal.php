@@ -11,6 +11,7 @@ enum Refusal: string
     case DoseChange = 'dose_change';
     case DiagnosisRequest = 'diagnosis_request';
     case OutOfScope = 'out_of_scope';
+    case NotOwnMedicine = 'not_own_medicine';
     case BetterDoctor = 'better_doctor';
     case NoApprovedText = 'no_approved_text';
 }
