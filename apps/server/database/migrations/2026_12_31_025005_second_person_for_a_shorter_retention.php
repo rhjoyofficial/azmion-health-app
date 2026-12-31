@@ -19,7 +19,7 @@ return new class extends Migration
     {
         $system = SystemActor::ID;
         DB::unprepared(<<<SQL
-            CREATE FUNCTION setting_change_keeps_less(change setting_changes) RETURNS boolean
+            CREATE OR REPLACE FUNCTION setting_change_keeps_less(change setting_changes) RETURNS boolean
             LANGUAGE plpgsql STABLE AS \$\$
             DECLARE
                 least numeric;

@@ -73,7 +73,7 @@ return new class extends Migration
             ALTER TABLE service_checks DROP CONSTRAINT service_checks_service_check,
                 ADD CONSTRAINT service_checks_service_check CHECK (service ~ '^[a-z][a-z0-9_]{1,40}$');
 
-            CREATE FUNCTION health_video_events_guard() RETURNS trigger
+            CREATE OR REPLACE FUNCTION health_video_events_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.video_events_retention', true), '') = 'on'
