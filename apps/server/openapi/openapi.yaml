@@ -6329,6 +6329,318 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+    /videos/topics:
+        get:
+            operationId: listVideoTopics
+            summary: 'The topics that have a health video in this language.'
+            description: '404 when the health videos are switched off.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: language,
+                      in: query,
+                      description: 'That of the person when none is named.',
+                      schema: { type: string, enum: [bn, en] },
+                  }
+            responses:
+                '200':
+                    description: The topics.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/VideoTopic',
+                                            }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos:
+        get:
+            operationId: listVideos
+            summary: 'The health videos of one language, the newest first.'
+            description: 'A filter that is not in this list is refused (422). Follow links.next, or send meta.next_cursor as cursor with the same filters. With low data the pages are shorter and the covers small. 404 when the health videos are switched off.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: language,
+                      in: query,
+                      description: 'That of the person when none is named.',
+                      schema: { type: string, enum: [bn, en] },
+                  }
+                - {
+                      name: topic,
+                      in: query,
+                      description: 'The key of a topic.',
+                      schema: { type: string },
+                  }
+                - {
+                      name: q,
+                      in: query,
+                      description: 'A part of the title.',
+                      schema: { type: string, minLength: 2, maxLength: 60 },
+                  }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/VideoCard',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}:
+        get:
+            operationId: getVideo
+            summary: 'One health video.'
+            description: '404 for a video that is not shown now: also when its doctor may not be booked any more.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: The video.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        $ref: '#/components/schemas/Video'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}/stream:
+        get:
+            operationId: playVideo
+            summary: 'The addresses of both versions, asked at every press of Play.'
+            description: 'They live for the length of the film and some minutes. Ask them with the same token and with Range; a piece is refused (404) when the video is not shown any more. It counts one view a day, and never who watched.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - {
+                      name: quality,
+                      in: query,
+                      description: 'The version that plays first; without it the one of the low-data setting.',
+                      schema: { type: string, enum: [standard, low_data] },
+                  }
+            responses:
+                '200':
+                    description: The addresses. Never cached.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        $ref: '#/components/schemas/VideoStream'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}/events:
+        post:
+            operationId: completeVideo
+            summary: 'The film ran to its end.'
+            description: 'Counted once a day; never who watched.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [event]
+                            properties:
+                                event: { type: string, enum: [complete] }
+                                quality:
+                                    { type: string, enum: [standard, low_data] }
+            responses:
+                '204':
+                    description: Counted.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}/reports:
+        post:
+            operationId: reportVideo
+            summary: 'Tell the office that something is wrong with a video.'
+            description: 'One open report of a person about a video: already_reported (409).'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [reason]
+                            properties:
+                                reason:
+                                    type: string
+                                    enum:
+                                        [
+                                            person_shown,
+                                            unsafe_advice,
+                                            wrong_information,
+                                            advertising,
+                                            copyright,
+                                            offensive,
+                                            not_health,
+                                            other,
+                                        ]
+                                note: { type: [string, 'null'], maxLength: 500 }
+            responses:
+                '204':
+                    description: The office will look at it.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /media/videos/{file}:
+        get:
+            operationId: getVideoPiece
+            summary: 'A piece of a film, for an address out of playVideo.'
+            description: 'Send Range. 403 when the address was changed or is too old.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: file,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The film.
+                    content:
+                        video/mp4:
+                            schema: { type: string, format: binary }
+                '206':
+                    description: The piece asked for.
+                    content:
+                        video/mp4:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '416': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /media/video-captions/{video}:
+        get:
+            operationId: getVideoCaptions
+            summary: 'The subtitles of a video.'
+            description: 'The address stands in the video.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: video,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The subtitles.
+                    content:
+                        text/vtt:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /media/video-covers/{video}/{width}:
+        get:
+            operationId: getVideoCover
+            summary: 'A copy of the cover of a video.'
+            description: 'The address stands in the video.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: video,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - {
+                      name: width,
+                      in: path,
+                      required: true,
+                      schema: { type: integer },
+                  }
+            responses:
+                '200':
+                    description: The picture.
+                    content:
+                        image/webp:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
 components:
     securitySchemes:
         healthToken:
@@ -9361,6 +9673,135 @@ components:
                 id: { type: string, format: uuid }
                 status: { type: string, enum: [open, answered] }
                 asked_at: { type: string, format: date-time }
+        VideoTopic:
+            type: object
+            additionalProperties: false
+            required: [key, name]
+            properties:
+                key: { type: string }
+                name: { type: string }
+        VideoCard:
+            type: object
+            additionalProperties: false
+            required:
+                [id, title, seconds, published_on, publisher, topic, cover]
+            properties:
+                id: { type: string, format: uuid }
+                title: { type: string }
+                seconds: { type: integer }
+                published_on: { type: string, format: date }
+                publisher:
+                    type: object
+                    description: The company has no number.
+                    additionalProperties: false
+                    required: [name, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        bmdc_number: { type: [string, 'null'] }
+                topic:
+                    oneOf:
+                        - { $ref: '#/components/schemas/VideoTopic' }
+                        - { type: 'null' }
+                cover:
+                    oneOf:
+                        - type: object
+                          additionalProperties: false
+                          required: [url, copies]
+                          properties:
+                              url: { type: string }
+                              copies:
+                                  type: array
+                                  items:
+                                      type: object
+                                      additionalProperties: false
+                                      required: [url, width]
+                                      properties:
+                                          url: { type: string }
+                                          width: { type: integer }
+                        - { type: 'null' }
+        Video:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    title,
+                    seconds,
+                    published_on,
+                    publisher,
+                    topic,
+                    cover,
+                    language,
+                    description,
+                    health_note,
+                    bytes,
+                    captions_url,
+                    doctor_id,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                title: { type: string }
+                seconds: { type: integer }
+                published_on: { type: string, format: date }
+                publisher:
+                    type: object
+                    description: The company has no number.
+                    additionalProperties: false
+                    required: [name, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        bmdc_number: { type: [string, 'null'] }
+                topic:
+                    oneOf:
+                        - { $ref: '#/components/schemas/VideoTopic' }
+                        - { type: 'null' }
+                cover:
+                    oneOf:
+                        - type: object
+                          additionalProperties: false
+                          required: [url, copies]
+                          properties:
+                              url: { type: string }
+                              copies:
+                                  type: array
+                                  items:
+                                      type: object
+                                      additionalProperties: false
+                                      required: [url, width]
+                                      properties:
+                                          url: { type: string }
+                                          width: { type: integer }
+                        - { type: 'null' }
+                language: { type: string, enum: [bn, en] }
+                description: { type: [string, 'null'] }
+                health_note: { type: string }
+                bytes:
+                    type: object
+                    additionalProperties: false
+                    required: [standard, low_data]
+                    properties:
+                        standard: { type: integer }
+                        low_data: { type: integer }
+                captions_url: { type: [string, 'null'] }
+                doctor_id:
+                    {
+                        type: [string, 'null'],
+                        format: uuid,
+                        description: 'Whom to book; null for a video of the company.',
+                    }
+        VideoStream:
+            type: object
+            additionalProperties: false
+            required: [quality, standard, low_data]
+            properties:
+                quality:
+                    {
+                        type: string,
+                        enum: [standard, low_data],
+                        description: 'The version to begin with.',
+                    }
+                standard: { type: string }
+                low_data: { type: string }
         CursorMeta:
             type: object
             additionalProperties: false

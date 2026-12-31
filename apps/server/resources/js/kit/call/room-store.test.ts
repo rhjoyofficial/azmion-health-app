@@ -126,6 +126,9 @@ const urls = {
     ringAnswer: '/ring/answer',
     ringDecline: '/ring/decline',
     invitations: null,
+    spokenConsent: null,
+    withoutRecording: null,
+    takeConsentBack: null,
     start: '/start',
     ring: null,
     end: null,
@@ -137,6 +140,8 @@ const urls = {
 };
 
 const waiting: CallState = {
+    recording: null,
+    consentTalk: null,
     now: '2027-01-15T07:00:00Z',
     status: 'waiting',
     isOver: false,

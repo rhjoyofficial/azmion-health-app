@@ -94,6 +94,16 @@ return [
             'after_commit' => false,
         ],
 
+        // The same again for the queue `recordings`: one job may take 600 seconds (plan-WP-16 decision 27).
+        'redis-recordings' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'recordings',
+            'retry_after' => 660,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

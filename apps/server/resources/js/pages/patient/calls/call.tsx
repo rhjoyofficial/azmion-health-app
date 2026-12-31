@@ -5,6 +5,7 @@ import { Suspense, lazy, useEffect, useRef } from 'react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { CallChat } from '@/kit/call/chat';
 import { secondsBetween, useServerNow } from '@/kit/call/clock';
+import { ConsentTalk, TakeConsentBack } from '@/kit/call/consent-talk';
 import { DeviceCheck } from '@/kit/call/devices';
 import { Ended, Held, Shut } from '@/kit/call/ended';
 import { CallHead } from '@/kit/call/head';
@@ -14,6 +15,7 @@ import { useCallNews } from '@/kit/call/news';
 import { CallPapers } from '@/kit/call/papers';
 import { PeopleStrip } from '@/kit/call/people-strip';
 import { ProblemLine } from '@/kit/call/problem';
+import { RecordingLine } from '@/kit/call/recording-line';
 import { Ring } from '@/kit/call/ring';
 import { useCallRoom } from '@/kit/call/room';
 import { Stage } from '@/kit/call/stage';
@@ -85,7 +87,11 @@ export default function PatientCall(page: CallPage) {
                             />
                         ) : null}
                         <Held state={state} isDoctor={false} />
-                        {state.waitsFor === null || isPaused ? null : (
+                        <RecordingLine page={page} view={view} room={room} />
+                        <ConsentTalk page={page} view={view} room={room} />
+                        {state.waitsFor === null ||
+                        state.consentTalk !== null ||
+                        isPaused ? null : (
                             <p
                                 role="status"
                                 className="text-body-strong text-text-primary"
@@ -107,6 +113,11 @@ export default function PatientCall(page: CallPage) {
                             <>
                                 <Stage page={page} view={view} room={room} />
                                 <PeopleStrip state={state} />
+                                <TakeConsentBack
+                                    page={page}
+                                    view={view}
+                                    room={room}
+                                />
                             </>
                         ) : (
                             <>

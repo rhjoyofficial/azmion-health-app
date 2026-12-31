@@ -19,7 +19,7 @@ use Tests\Support\SiteFixturesVideos as Videos;
 
 /** The names of routes that other work packages bring, and who brings them. Move a name to SITE_LINKS_LANDED when it exists. */
 const SITE_LINKS_PENDING = [
-    'VIDEOS_ROUTE' => 'WP-23', 'PARTNERS_ROUTE' => 'WP-22', 'VERIFY_ROUTE' => 'WP-17',
+    'PARTNERS_ROUTE' => 'WP-22', 'VERIFY_ROUTE' => 'WP-17',
 ];
 
 /** Name => the sign by which this build shows that its work package is in. */
@@ -28,6 +28,7 @@ const SITE_LINKS_LANDED = [
     'BOOK_ROUTE' => 'the page of a doctor leads to the booking of that doctor (WP-12a; SiteDoctorsTest)',
     'CONTACT_ROUTE' => 'the footer leads to the contact page (WP-15b; SiteFrameTest)',
     'EMERGENCY_ROUTE' => 'the footer leads to the emergency page (WP-15b; SiteFrameTest)',
+    'VIDEOS_ROUTE' => 'the list of the public videos leads to the videos of a signed-in patient (WP-23b; SiteVideosTest)',
     'INSTANT_ROUTE' => 'the first page offers a doctor now (WP-12b; SiteHomeTest)',
 ];
 

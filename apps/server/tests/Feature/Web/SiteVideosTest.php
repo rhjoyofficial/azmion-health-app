@@ -76,7 +76,7 @@ it('sends a list with exactly what its cards show', function (): void {
     ]])->and($props['topics'])->toBe([['key' => 'heart', 'name' => 'বিষয় heart']])
         ->and($props['filters'])->toBe(['q' => null, 'topic' => null])
         ->and([$props['listHref'], $props['olderCursor'], $props['laterPage'], $props['empty']])->toBe(['/bn/videos', null, false, false])
-        ->and([$props['otherLanguageHref'], $props['blogHref'], $props['signedInHref']])->toBe([null, '/bn/blog', null])
+        ->and([$props['otherLanguageHref'], $props['blogHref'], $props['signedInHref']])->toBe([null, '/bn/blog', '/app/videos'])
         ->and($props['healthNote'])->toBe('এটি সাধারণ স্বাস্থ্য তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।');
 });
 
@@ -271,7 +271,7 @@ it('sends a video with exactly what its page shows', function (): void {
     $props = Videos::props("/bn/videos/{$video->id}");
 
     expect(array_keys(array_diff_key($props, array_flip(SITE_VIDEO_SHARED))))->toEqualCanonicalizing([
-        'site', 'seo', 'title', 'publisher', 'topic', 'publishedOn', 'seconds', 'healthNote', 'description', 'picture', 'bytes', 'more', 'listHref',
+        'site', 'seo', 'title', 'publisher', 'topic', 'publishedOn', 'seconds', 'healthNote', 'description', 'picture', 'bytes', 'captionsUrl', 'more', 'listHref',
     ])->and([$props['title'], $props['seconds'], $props['publishedOn'], $props['description']])->toBe(['Sample: a title', 185, '2027-01-10', "One.\nTwo."])
         ->and($props['publisher'])->toBe(['name' => 'দরদী', 'bmdcNumber' => null])
         ->and($props['topic'])->toBe(['name' => 'বিষয় heart', 'href' => '/bn/videos?topic=heart'])
@@ -357,11 +357,10 @@ it('gives the two signed addresses to a press only, never in a page', function (
     $press = Videos::press($address)->assertOk();
     $props = $press->json('props');
 
-    expect(array_keys($props['play']))->toBe(['standard', 'lowData', 'expiresAt'])
+    expect(array_keys($props['play']))->toBe(['standard', 'lowData'])
         ->and($props['play']['standard'])->toStartWith('/media/videos/'.Videos::fileIdOf($video).'?')
         ->and($props['play']['lowData'])->toStartWith('/media/videos/'.Videos::fileIdOf($video, 'low_data').'?')
         // 5 minutes and the length of the video.
-        ->and($props['play']['expiresAt'])->toBe('2027-01-15T06:08:00Z')
         ->and($props['play']['standard'])->toContain('expires='.$this->clock->now()->addSeconds(480)->getTimestamp())
         ->and($props)->not->toHaveKey('more')
         ->and((string) $press->headers->get('Cache-Control'))->toContain('private')

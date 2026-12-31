@@ -29,6 +29,7 @@ import {
     MessagesSquare,
     Pill,
     ShieldCheck,
+    Star,
     Stethoscope,
     TimerReset,
     UserRound,
@@ -456,6 +457,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/app/prescriptions',
             permission: 'prescriptions.prescriptions.read',
         },
+        // WP-23b: the health videos, for the login itself.
+        {
+            key: 'videos',
+            labelKey: 'nav.patient.videos',
+            icon: Clapperboard,
+            href: '/app/videos',
+            permission: 'education.videos.watch',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',
@@ -568,6 +577,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/console/schedule',
             permission: 'doctors.schedule.edit_own',
+        },
+        // WP-16b: what was said about the own calls, without a name.
+        {
+            key: 'quality',
+            labelKey: 'nav.console.quality',
+            icon: Star,
+            href: '/console/quality',
+            permission: 'calls.recordings.watch',
         },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
         // WP-18b: the doctors on duty; the number of the waiting ones stands beside it.
@@ -719,6 +736,7 @@ export function AuthWorkArea({
         | 'duty'
         | 'application'
         | 'schedule'
+        | 'quality'
         | 'prescriptions'
         | 'reports'
         | 'critical-alerts'

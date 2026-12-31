@@ -39,6 +39,8 @@ return [
         'node' => env('LIVEKIT_NODE', 'main'),
         'key' => env('LIVEKIT_API_KEY', ''),
         'secret' => env('LIVEKIT_API_SECRET', ''),
+        // false: a practice machine without a recorder. PracticeLock lets that count nowhere else.
+        'recorder' => (bool) env('LIVEKIT_RECORDER', true),
     ],
 
     // The live connection as a browser reaches it (Reverb): the call page may ask it and the call server, and nobody else.

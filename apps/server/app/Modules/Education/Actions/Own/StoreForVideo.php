@@ -49,7 +49,8 @@ final class StoreForVideo
                 $old = $video->getAttribute($column);
                 $video->update([$column => $new]);
                 $this->audit->audit($action, $video, [$column => $old], [$column => $new]);
-                if (is_string($old)) {
+                // The picture out of the film stays: the way back to it is kept open.
+                if (is_string($old) && $old !== $video->film_cover_file_id) {
                     $this->files->deleteAfterCommit($all($old), 'replaced');
                 }
             }, 2);

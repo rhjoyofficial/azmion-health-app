@@ -40,6 +40,9 @@ enum CallDoors
             'checklist' => $only($isDoctor, '/checklist'),
             'enough' => $only($isDoctor, '/enough'),
             'callAgain' => $only($isDoctor, '/call-again'),
+            'spokenConsent' => $only($isDoctor, '/spoken-consent'),
+            'withoutRecording' => $only($isDoctor, '/without-recording'),
+            'takeConsentBack' => $only($isDoctor || ($isPatientSide && $this === self::Side), '/consent/take-back'),
             // After the call the doctor writes, or closes without a prescription: in the workspace (plan-WP-19), which asks for its own right.
             'prescription' => $isDoctor ? "/console/consults/{$consult->id}/work" : null,
             // Where the page leads back to. The page behind it asks for its own right.

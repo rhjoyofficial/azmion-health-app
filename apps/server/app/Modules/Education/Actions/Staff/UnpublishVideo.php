@@ -7,7 +7,7 @@ namespace App\Modules\Education\Actions\Staff;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Education\Models\HealthVideoStatement;
+use App\Modules\Education\Support\KnownFilm;
 use App\Modules\Education\Support\ShownPerson;
 use App\Modules\Education\Support\VideoNotices;
 use App\Modules\Education\Support\VideoProblem;
@@ -57,9 +57,7 @@ final class UnpublishVideo
                 'status' => 'unpublished', 'is_public' => false,
                 'unpublished_at' => $now, 'unpublished_by' => $staff->id, 'unpublish_reason' => $reason,
             ]);
-            // At the film as well, where no later approval empties it (KnownFilm).
-            HealthVideoStatement::query()->where('video_id', $video->id)->where('source_file_id', $video->source_file_id)->whereNull('taken_off_at')
-                ->update(['taken_off_at' => $now]);
+            KnownFilm::remember($video, [$video->source_file_id], $now);
             $this->audit->audit('video.unpublished', $video, ['status' => 'published'], ['status' => 'unpublished']);
             if ($isPersonShown) {
                 $this->shown->mark($video);

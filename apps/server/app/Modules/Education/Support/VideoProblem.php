@@ -64,6 +64,10 @@ final class VideoProblem extends RuntimeException implements ShouldntReport
         'nothing_to_try' => 409,
         // For the staff only: the doctor of such a film reads the words of FailCode::FilmClosed (decision 18).
         'film_closed' => 409,
+        // Watching (decision 23) and the switch for the website (decision 24).
+        'already_reported' => 409,
+        'website_not_allowed' => 422,
+        'captions_missing' => 422,
     ];
 
     /** @param  array<string, mixed>  $facts */

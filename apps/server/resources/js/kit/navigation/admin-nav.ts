@@ -147,6 +147,28 @@ export const adminNav: NavNode[] = [
                 href: '/admin/legal-holds',
                 permissions: ['foundation.legal_holds.manage'],
             },
+            // WP-16: what becomes of the recordings of calls.
+            {
+                key: 'recording-rules',
+                labelKey: 'admin_nav.recording_rules',
+                href: '/admin/recording-rules',
+                permissions: ['calls.recording_mode.change'],
+            },
+            {
+                key: 'recording-requests',
+                labelKey: 'admin_nav.recording_requests',
+                href: '/admin/recording-requests',
+                permissions: [
+                    'calls.recording_requests.approve',
+                    'calls.recording_requests.deliver',
+                ],
+            },
+            {
+                key: 'quality-reviews',
+                labelKey: 'admin_nav.quality_reviews',
+                href: '/admin/quality-reviews',
+                permissions: ['admin.quality_review.run'],
+            },
             // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
             {
                 key: 'doctor-applications',
@@ -293,6 +315,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.video_reviews',
                 href: '/admin/videos/review',
                 permissions: ['education.doctor_videos.decide'],
+            },
+            // WP-23b: what viewers report, with the number of videos that wait for an answer.
+            {
+                key: 'video-reports',
+                labelKey: 'admin_nav.video_reports',
+                href: '/admin/videos/reports',
+                permissions: ['education.reports.read'],
             },
             // WP-08: the consent texts and their versions (AD-36).
             {

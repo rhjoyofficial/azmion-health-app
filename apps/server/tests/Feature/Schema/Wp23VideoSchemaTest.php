@@ -883,6 +883,13 @@ describe('the lists of a full table', function (): void {
 });
 
 describe('the way there and back, with rows in the tables', function (): void {
+    beforeEach(function (): void {
+        // What WP-23b built on these tables goes first, as in a real rollback.
+        foreach (['023120_keep_video_film_cover', '023110_add_video_numbers', '023100_widen_video_reports'] as $later) {
+            (require database_path("migrations/2026_12_31_{$later}.php"))->down();
+        }
+    });
+
     it('goes back step by step to what stood before, and forward again to the same', function (): void {
         $with = wp23World();
         foreach ([2, 1, 0] as $number) {

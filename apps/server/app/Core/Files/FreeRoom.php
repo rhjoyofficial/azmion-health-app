@@ -21,6 +21,14 @@ final class FreeRoom
 
     private const string LINE = '/^garage_local_disk_avail\{volume="data"\} (\d+(?:\.\d+)?(?:[eE]\+?\d+)?)\s*$/m';
 
+    /** The room of the store alone, for whoever keeps nothing in the folder of the films; ['bytes' => int|null] in tests too. */
+    public const string STORE_KEY = 'files.free_room.store';
+
+    private const string LAST_GOOD_KEY = 'files.free_room.store.last_good';
+
+    /** So long the last good number counts when the store does not tell its numbers any more (plan-WP-16 decision 25). */
+    private const int LAST_GOOD_SECONDS = 3600;
+
     private const int KEPT_SECONDS = 60;
 
     /** "Nobody knows" stops every upload, so it is asked again soon. */
@@ -37,6 +45,27 @@ final class FreeRoom
         $rooms = [$this->ofTheStore(), $this->ofTheFolder()];
         $bytes = in_array(null, $rooms, true) ? null : min($rooms);
         Cache::put(self::CACHE_KEY, ['bytes' => $bytes], $bytes === null ? self::UNKNOWN_KEPT_SECONDS : self::KEPT_SECONDS);
+
+        return $bytes;
+    }
+
+    /**
+     * What the store alone has left, for the recordings of calls: a call does not stop because one number could not be read, so the last
+     * good one counts for an hour. Null after that: nobody knows.
+     */
+    public function inStore(): ?int
+    {
+        $kept = Cache::get(self::STORE_KEY);
+        if (is_array($kept) && array_key_exists('bytes', $kept)) {
+            return $kept['bytes'];
+        }
+        $now = $this->ofTheStore();
+        if ($now !== null) {
+            Cache::put(self::LAST_GOOD_KEY, $now, self::LAST_GOOD_SECONDS);
+        }
+        $last = $now ?? Cache::get(self::LAST_GOOD_KEY);
+        $bytes = is_int($last) ? $last : null;
+        Cache::put(self::STORE_KEY, ['bytes' => $bytes], $now === null ? self::UNKNOWN_KEPT_SECONDS : self::KEPT_SECONDS);
 
         return $bytes;
     }

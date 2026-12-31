@@ -54,21 +54,21 @@ final class PartnerController
 
     public function pause(PartnerReasonRequest $request, string $partner, #[CurrentUser] User $user, SetPartnerStatus $status): RedirectResponse
     {
-        $status->pause($user, $partner, $request->reason());
+        $status->pause($user, $partner, $request->reason(), ETag::sent($request));
 
         return self::back($partner, 'paused');
     }
 
     public function resume(PartnerReasonRequest $request, string $partner, #[CurrentUser] User $user, SetPartnerStatus $status): RedirectResponse
     {
-        $status->resume($user, $partner, $request->reason());
+        $status->resume($user, $partner, $request->reason(), ETag::sent($request));
 
         return self::back($partner, 'resumed');
     }
 
     public function end(PartnerReasonRequest $request, string $partner, #[CurrentUser] User $user, SetPartnerStatus $status): RedirectResponse
     {
-        $status->end($user, $partner, $request->reason());
+        $status->end($user, $partner, $request->reason(), ETag::sent($request));
 
         return self::back($partner, 'ended');
     }

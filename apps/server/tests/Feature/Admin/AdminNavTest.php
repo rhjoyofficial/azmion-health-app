@@ -53,6 +53,10 @@ const ADMIN_NAV_LEAVES = [
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
     'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
     'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
+    // WP-16b: how calls are recorded, who asked to see one again, and the quality reviews.
+    'recording-rules' => ['operations > recording-rules', '/admin/recording-rules', ['calls.recording_mode.change']],
+    'recording-requests' => ['operations > recording-requests', '/admin/recording-requests', ['calls.recording_requests.approve', 'calls.recording_requests.deliver']],
+    'quality-reviews' => ['operations > quality-reviews', '/admin/quality-reviews', ['admin.quality_review.run']],
     'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
     'doctors' => ['operations > doctors', '/admin/doctors', [
         'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
@@ -81,6 +85,7 @@ const ADMIN_NAV_LEAVES = [
     // WP-23: the health videos (AD-67) and the approval (AD-69); the topics are reached from the first one.
     'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
     'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
+    'video-reports' => ['content > video-reports', '/admin/videos/reports', ['education.reports.read']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     // WP-15: the texts of our messages, and which message went (below, with the reports).
     'message-texts' => ['content > message-texts', '/admin/message-texts', ['support.templates.edit']],

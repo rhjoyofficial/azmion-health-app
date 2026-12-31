@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Models;
 
+use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
 use Database\Factories\Calls\RecordingTrackFactory;
@@ -13,8 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One LiveKit egress track of a recording (spec/02 recording_tracks). Its participant belongs to its session
- * (composite FK). file_id points at Core files: a uuid attribute.
+ * ONE PIECE of the sound or the picture of one person (spec/02 recording_tracks, plan-WP-16 decision 23): written as a wish before the
+ * recorder is asked, finished when its file is sealed. Its participant belongs to its session (composite FK). file_id points at Core files: a uuid attribute.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id
@@ -22,12 +23,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $call_session_id
  * @property string $call_participant_id
  * @property string $kind
- * @property string $egress_id
+ * @property int $piece_no from 1, for this person and kind
+ * @property string|null $track_sid the track in the room
+ * @property string|null $egress_id the job of the recorder; null until it answered
  * @property string|null $file_id
  * @property string $status
  * @property int|null $duration_ms
  * @property int|null $size_bytes
  * @property string|null $codec
+ * @property CarbonImmutable|null $started_at
+ * @property CarbonImmutable|null $ended_at
+ * @property CarbonImmutable|null $next_piece_at when the next piece begins
+ * @property int|null $offset_ms its place on the clock of the recording
+ * @property string|null $sha256 the 32 raw bytes over the plain content
+ * @property CarbonImmutable|null $sealed_at
+ * @property CarbonImmutable|null $clear_deleted_at since when no file in clear is left
+ * @property string|null $intake_key where the recorder puts the clear file
+ * @property string|null $failed_reason
+ * @property array<string, array{written: int, size: int, times: int, from: string}> $refused_files name of a clear file => which one it was, how often it was refused, since when
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -45,6 +58,15 @@ final class RecordingTrack extends Model
     protected function casts(): array
     {
         return [
+            'piece_no' => 'integer',
+            'started_at' => 'immutable_datetime',
+            'ended_at' => 'immutable_datetime',
+            'next_piece_at' => 'immutable_datetime',
+            'offset_ms' => 'integer',
+            'sha256' => Bytea::class,
+            'sealed_at' => 'immutable_datetime',
+            'refused_files' => 'array',
+            'clear_deleted_at' => 'immutable_datetime',
             'duration_ms' => 'integer',
             'size_bytes' => 'integer',
             'created_at' => 'immutable_datetime',

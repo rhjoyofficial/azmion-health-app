@@ -331,3 +331,46 @@ The package adds tables, settings, menus and a shared prop, so the tests of the 
 What these numbers do not say: most PHP parts ran at 76795d74 or 47750aa0, before the last merges and test changes, not at the final head; since 76795d74 no PHP file outside `tests` changed. The skipped tests: in `edu30b` one that needs the cutter and ran in `cutter30`; in `acc40b` three that step aside because the person sections are built.
 
 Not run again here: the race tests of the packages WP-02 to WP-11 (nothing they lock was changed; `Wp11ARaceTest` ran in `apply32`), and the browser tests of pages this package does not touch.
+
+# 23b, watching a video (branch `wp/23b-watch`, 31 Dec 2026)
+
+| What | Where | Result |
+|---|---|---|
+| Education, the API contract, the pages of the patient, Larastan, Pint, layout, types | GitHub, run 52891251474, commit 6b5af6471 | green: 865 PHP tests, 20 page tests; 42 skipped |
+| The same, and the website, the files that rows point at, own data, settings, menus, history, schema and way back of the three migrations, indexes, sample data, routes, architecture, all page tests of the kit, the website and the video pages | GitHub, run 52887722446, commit 328c570ed | 3,000 PHP and 3,546 page tests green, 6 red: five times one fault of the menu test itself, once a cover without a file in a test. Only tests and the layout of two files changed after it; the six are green in the run above |
+| The pages of the patient in Chromium: 360 and 1440 px, Bangla and English, light and dark, large text, the keyboard alone, low data | this PC, commit ac61faf70, before join-10 was merged | 36 green |
+| The other video pages in Chromium, with the page of the reports | this PC, commit 01c5b712c, before join-10 was merged | all green |
+
+Seen red first for the right reason: a reported film that its doctor took offline before the office answered (four tests of `KnownFilmTest`). `FilmCoverTest` (a film that shows a person leaves no row, no file and no small copy, own cover or not) is green.
+
+Found by the tests and repaired: the videos of a doctor who left never came off, because the database wants to know who took them off. It is the system now, as decision 27 says.
+
+A doctor suspended while a film plays: the next piece answers 404, on the website and in the app (`VideoDoctorRuleTest`, `VideosApiTest`), and the page says in plain words that the video is no longer available (`patient/videos/videos.test.tsx`).
+
+## The privacy read of `site-videos.d.ts` and `patient-videos.d.ts`, again for doctors' videos
+
+Read by the lead of the package, not by a fresh reader. Nothing found that must be repaired.
+
+- On a public page a doctor's video needs the doctor's yes: the CHECK `health_videos_switch_doctor_yes_check` refuses `is_public` without `public_allowed`, whatever the code does. Taking the yes back takes the video off.
+- What the pages say about a doctor is what the public list of doctors says: name with title and BMDC number. The page of a signed-in patient has the id of the doctor in the address of the booking page; that id is public there.
+- Neither has: a count of views, a state, who checked it, a note, the id of a file, that a hidden video exists. The website has no reports and no way to report.
+- A view is written with an empty `user_id`; the mark of the day in the cache is a keyed code and not the id of the person.
+
+## The walk, for the fresh verifier after the merge
+
+It needs a stack of its own and two browsers (P: a patient, 360 px; S: the medical lead, 1280 px). Nobody has walked it yet.
+
+| No | Who | What | What must be seen |
+|---|---|---|---|
+| 1 | P, Bangla | menu, "Health videos", another language, a topic, a word, "older" | the list stays in the language chosen; nothing wider than the screen |
+| 2 | P | press Play, look at the requests | first the two addresses, then pieces of at most 1 MB (206); the low version on a phone |
+| 3 | P plays a film of several minutes; S suspends the doctor | after the piece already loaded | the film stops, "no longer available" in plain words, a way to all videos; the list and the page of the video no longer have it; also on the public website |
+| 4 | S makes the doctor active again; P loads the page | | the video is there, and plays |
+| 5 | P, low data on | list and film | small covers or a plain tile; the low version plays first; the size stands beside each version |
+| 6 | P | "Report this video" twice: "Somebody is shown who did not agree", then again | thanks; the second time it says that it was reported already |
+| 7 | the doctor | takes the reported video offline before S answers | possible |
+| 8 | S | Reports: agrees, with a reason | the report is closed; the doctor gets a notice and reads the reason; the same film sent again waits for a person |
+| 9 | S with the page of 8 open since before 7 | answers | "it has changed since", and nothing happens |
+| 10 | S as content editor | puts a doctor's video on the website: without the yes, without subtitles, with both | the first two say what is missing; then it stands on the public list |
+| 11 | S | takes the subtitles away from that video when somebody speaks | it leaves the public website |
+| 12 | P | everything of 1, 2 and 6 with the keyboard alone, and with large text | each control is reached and seen |

@@ -552,7 +552,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-(08|12|13|14|15|17|18|19|22) decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12|13|14|15|16|17|18|19|22) decisions? \d+/');
     }
 });
 
@@ -624,6 +624,9 @@ const ERASE_TYPED = [
     // outcome says so (CallRightsTest).
     // WP-17: so does the reason a doctor gave for closing without a prescription.
     'call_messages' => ['body_enc'], 'consults' => ['close_reason_enc', 'service_outcome_note'],
+    // WP-16: why somebody asked to see a recording again, what the office answered, and the remarks of a review are emptied. Why staff opened
+    // a recording stays as typed, in a log nobody can change: it is the proof of who saw it and why (CallRightsTest).
+    'recording_requests' => ['reason_enc', 'decision_reason'], 'quality_reviews' => ['comments_enc'], 'recording_access_logs' => ['reason'],
 ];
 
 /** Of the same shape, but a secret or a word of the program; all of them go with the login. */

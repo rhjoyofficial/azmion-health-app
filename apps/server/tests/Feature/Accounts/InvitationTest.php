@@ -78,7 +78,7 @@ function invPhone(User $user): string
 /** @return list<string> the texts sent to a number */
 function invTexts(string $phone): array
 {
-    return MessageLog::query()->where('to_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))->orderBy('created_at')->get()
+    return MessageLog::query()->where('to_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))->orderBy('created_at')->orderBy('id')->get()
         ->map(fn (MessageLog $row): string => (string) $row->body_enc)->all();
 }
 

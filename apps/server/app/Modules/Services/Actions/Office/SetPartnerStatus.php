@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Services\Actions\Office;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
 use App\Models\User;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Services\Models\Partner;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * A pause, the way back, and the end of a partner (plan-WP-22 decision 13). Paused: no new order, the open ones go on. The end is refused
  * while an order is open, takes every login off the partner and is for good; who comes back is written down anew.
+ * Each of them carries the version of the page it was pressed on: whoever looked at an old page is refused.
  */
 final class SetPartnerStatus
 {
@@ -30,24 +33,34 @@ final class SetPartnerStatus
         private readonly AuditLogger $audit,
     ) {}
 
-    /** @throws ServiceProblem partner_ended (409) */
-    public function pause(User $by, string $partnerId, string $reason): void
+    /**
+     * @throws StaleWrite
+     * @throws ServiceProblem partner_ended (409)
+     */
+    public function pause(User $by, string $partnerId, string $reason, ?string $version): void
     {
-        $this->change($by, $partnerId, 'paused', $reason);
+        $this->change($by, $partnerId, 'paused', $reason, $version);
     }
 
-    /** @throws ServiceProblem partner_ended (409) */
-    public function resume(User $by, string $partnerId, string $reason): void
+    /**
+     * @throws StaleWrite
+     * @throws ServiceProblem partner_ended (409)
+     */
+    public function resume(User $by, string $partnerId, string $reason, ?string $version): void
     {
-        $this->change($by, $partnerId, 'active', $reason);
+        $this->change($by, $partnerId, 'active', $reason, $version);
     }
 
-    /** @throws ServiceProblem partner_ended, orders_open (409) */
-    public function end(User $by, string $partnerId, string $reason): void
+    /**
+     * @throws StaleWrite
+     * @throws ServiceProblem partner_ended, orders_open (409)
+     */
+    public function end(User $by, string $partnerId, string $reason, ?string $version): void
     {
         $reason = $this->guard->check($by, ServicePermissions::PARTNERS, $reason);
-        DB::transaction(function () use ($by, $partnerId, $reason): void {
+        DB::transaction(function () use ($by, $partnerId, $reason, $version): void {
             $partner = $this->partners->lockLiving($partnerId);
+            ETag::check('partners', $partner->id, $version);
             $open = ServiceOrder::query()->where('partner_id', $partner->id)->whereIn('status', self::OPEN)->count();
             if ($open > 0) {
                 throw new ServiceProblem('orders_open', facts: ['open' => $open]);
@@ -59,13 +72,14 @@ final class SetPartnerStatus
         }, 3);
     }
 
-    private function change(User $by, string $partnerId, string $status, string $reason): void
+    private function change(User $by, string $partnerId, string $status, string $reason, ?string $version): void
     {
         $reason = $this->guard->check($by, ServicePermissions::PARTNERS, $reason, stepUp: false);
-        DB::transaction(function () use ($partnerId, $status, $reason): void {
+        DB::transaction(function () use ($partnerId, $status, $reason, $version): void {
             $partner = $this->partners->lockLiving($partnerId);
             // A second tap changes nothing and writes nothing.
             if ($partner->status !== $status) {
+                ETag::check('partners', $partner->id, $version);
                 $this->write($partner, $status, $reason);
             }
         }, 3);
@@ -75,6 +89,7 @@ final class SetPartnerStatus
     {
         $before = $partner->status;
         $partner->forceFill(['status' => $status])->save();
+        ETag::touch('partners', $partner->id);
         $this->audit->audit("partner.{$status}", $partner, ['status' => $before], ['status' => $status], $reason);
     }
 }

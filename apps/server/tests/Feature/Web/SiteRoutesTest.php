@@ -62,6 +62,7 @@ const SITE_ROUTES = [
     'public.media' => ['media/{file}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.brand.logo' => ['brand/logo/{file}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.video.play' => ['media/videos/{file}', [SiteRobotsHeader::class, SignedPlayAddress::class, 'throttle:site_video']],
+    'public.video.captions' => ['media/video-captions/{video}', [SiteRobotsHeader::class, 'throttle:site_video']],
     'public.video.cover' => ['media/video-covers/{video}/{width}', [SiteRobotsHeader::class, 'throttle:media']],
     // The photo of a listed doctor (plan-WP-11 decision 18).
     'doctors.photo' => ['doctor-media/{file}', [SiteRobotsHeader::class, 'throttle:media']],

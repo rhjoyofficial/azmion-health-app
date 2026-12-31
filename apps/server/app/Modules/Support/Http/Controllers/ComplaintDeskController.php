@@ -10,6 +10,7 @@ use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Booking\Support\VisitsToName;
+use App\Modules\Calls\Contracts\RecordingOfComplaint;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Support\Actions\Alarm\SeeAlarm;
 use App\Modules\Support\Actions\Complaints\AskDoctor;
@@ -50,10 +51,11 @@ final class ComplaintDeskController
         ]);
     }
 
-    public function show(Request $request, string $complaint, #[CurrentUser] User $staff, ShowComplaint $show, VisitsToName $visits, DeskCase $cases): Response
+    public function show(Request $request, string $complaint, #[CurrentUser] User $staff, ShowComplaint $show, VisitsToName $visits, DeskCase $cases, RecordingOfComplaint $recordings): Response
     {
         $id = strtolower($complaint);
         $case = $show->handle($staff, $id);
+        $row = $cases->find($staff, $id);
         $url = self::base($request)."/{$id}";
         $number = $request->query('visit');
         $isLooking = $case['may']['addVisit'] && is_string($number) && $number !== '';
@@ -62,8 +64,9 @@ final class ComplaintDeskController
             'complaint' => $case,
             'topics' => FileComplaintRequest::TOPICS,
             // The visit is shown before it is added for good. False: there is none with this number for this person.
-            'visitFound' => $isLooking ? ($visits->byNumber($number, $cases->find($staff, $id)->person_id) ?? false) : null,
+            'visitFound' => $isLooking ? ($visits->byNumber($number, $row->person_id) ?? false) : null,
             'askDays' => AskDoctor::DAYS,
+            'recording' => $recordings->doorFor($staff, $id, $row->consult_id, $row->booking_id),
             'urls' => array_map(fn (string $step): string => "{$url}/{$step}", [
                 'self' => '', 'take' => 'take', 'seen' => 'seen', 'note' => 'notes', 'topic' => 'topic', 'visit' => 'visit', 'reply' => 'reply', 'clinical' => 'clinical',
                 'ask' => 'ask-doctor', 'resolve' => 'resolve', 'escalate' => 'escalate', 'number' => 'number',

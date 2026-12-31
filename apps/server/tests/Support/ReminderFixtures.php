@@ -44,7 +44,7 @@ final class ReminderFixtures
     /** @return list<string> the logins that got the SMS of this reminder */
     public static function texted(string $key): array
     {
-        return DB::table('message_logs')->where('channel', 'sms')->where('template_key', $key)->orderBy('created_at')->pluck('user_id')->all();
+        return DB::table('message_logs')->where('channel', 'sms')->where('template_key', $key)->orderBy('created_at')->orderBy('id')->pluck('user_id')->all();
     }
 
     public static function move(User $user, Booking $booking, string $slotId): Booking

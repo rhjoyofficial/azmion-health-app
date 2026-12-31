@@ -259,7 +259,10 @@ it('goes back and forth with rows in every table', function (): void {
     CallDrop::factory()->create(['call_session_id' => $call->id]);
     CallInvite::factory()->create(['wrong_tries' => 3]);
     $consent = ConsentRecord::factory()->create(['method' => 'doctor_verbal', 'context' => 'consult', 'recording_offset_ms' => 5, 'heard_by_doctor_id' => $doctor->id]);
-    $before = [Schema::getColumns('call_sessions'), Schema::getIndexes('call_sessions'), Schema::getColumns('call_participants')];
+    // By name: what comes back stands behind the columns of the migrations after this one.
+    $shape = fn (): array => array_map(fn (array $parts): array => collect($parts)->sortBy('name')->values()->all(),
+        [Schema::getColumns('call_sessions'), Schema::getIndexes('call_sessions'), Schema::getColumns('call_participants')]);
+    $before = $shape();
 
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     wp16_migration()->down();
@@ -277,6 +280,6 @@ it('goes back and forth with rows in every table', function (): void {
     DB::statement('ALTER TABLE consent_records ENABLE TRIGGER USER');
     wp16_migration()->up();
 
-    expect([Schema::getColumns('call_sessions'), Schema::getIndexes('call_sessions'), Schema::getColumns('call_participants')])->toEqual($before)
+    expect($shape())->toEqual($before)
         ->and(DB::table('call_sessions')->where('id', $call->id)->value('node'))->toBe('main');
 });

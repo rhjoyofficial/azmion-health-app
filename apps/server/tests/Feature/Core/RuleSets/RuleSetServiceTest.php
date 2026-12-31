@@ -100,7 +100,7 @@ it('lets one person write and publish in sample mode, and the version says so (R
         ->and($row->published_by)->toBe($this->author->id)
         ->and($row->published_at?->toIso8601String())->toBe('2027-01-15T06:00:00+00:00');
 
-    expect(DB::table('audit_logs')->where('subject_id', $set->id)->orderBy('occurred_at')->pluck('action')->all())
+    expect(DB::table('audit_logs')->where('subject_id', $set->id)->orderBy('occurred_at')->orderBy('id')->pluck('action')->all())
         ->toBe(['rule_set.created', 'rule_set.submitted', 'rule_set.published']);
 });
 

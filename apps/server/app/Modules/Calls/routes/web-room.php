@@ -23,6 +23,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
     ->name('app.')->whereUuid(['person', 'consult'])->group(function () use ($room): void {
         Route::prefix('people/{person}/consults/{consult}/call')->middleware('person:consults')->name('people.consults.call.')->group(function () use ($room): void {
             $room();
+            Route::post('consent/take-back', [RoomController::class, 'takeConsentBack'])->middleware('throttle:call_write')->name('consent.take-back');
             Route::post('ring/answer', [RoomController::class, 'answerRing'])->middleware('throttle:call_write')->name('ring.answer');
             Route::post('ring/decline', [RoomController::class, 'declineRing'])->middleware('throttle:call_write')->name('ring.decline');
         });

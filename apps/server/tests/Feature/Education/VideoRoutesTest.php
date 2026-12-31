@@ -8,6 +8,7 @@ use App\Modules\Education\EducationServiceProvider;
 use App\Modules\Education\Support\VideoKeys;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 /*
  * The routes of "making a video" as data (plan-WP-23 "Routes"): who may call each one, its limiter and its middleware, in the
@@ -33,6 +34,8 @@ const VIDEO_CONSOLE_ROUTES = [
     'POST console/videos/{video}/another-film' => ['throttle:api'],
     'POST console/videos/{video}/cover' => ['throttle:upload'],
     'POST console/videos/{video}/captions' => ['throttle:upload'],
+    'DELETE console/videos/{video}/cover' => ['throttle:api'],
+    'DELETE console/videos/{video}/captions' => ['throttle:api'],
     'PUT console/videos/{video}/public-allowed' => ['throttle:api'],
     'GET console/videos/{video}/public-allowed' => ['throttle:api'],
     'POST console/videos/{video}/play' => ['throttle:video_play'],
@@ -63,6 +66,11 @@ const VIDEO_ADMIN_ROUTES = [
     'POST admin/videos/{video}/another-film' => ['can:education.company_videos.upload', 'throttle:api'],
     'POST admin/videos/{video}/cover' => ['can:education.company_videos.upload', 'throttle:upload'],
     'POST admin/videos/{video}/captions' => ['can:education.company_videos.upload', 'throttle:upload'],
+    'DELETE admin/videos/{video}/cover' => ['can:education.company_videos.upload', 'throttle:api'],
+    'DELETE admin/videos/{video}/captions' => ['can:education.company_videos.upload', 'throttle:api'],
+    'PUT admin/videos/{video}/public' => ['can:admin.web_pages.edit', 'throttle:api'],
+    'GET admin/videos/reports' => ['can:education.reports.read', 'throttle:api'],
+    'POST admin/videos/{video}/reports/answer' => ['can:education.videos.moderate', 'throttle:api', Idempotency::class],
     'POST admin/videos/{video}/play' => ['can_any:education.company_videos.upload,education.doctor_videos.decide', 'throttle:video_play'],
     'POST admin/videos/{video}/run/try-again' => ['can:education.videos.moderate', 'throttle:api'],
     'POST admin/videos/{video}/run/give-up' => ['can:education.videos.moderate', 'throttle:api'],
@@ -79,12 +87,41 @@ const VIDEO_ADMIN_ROUTES = [
     'GET admin/media/video-covers/{video}/{width}' => ['can:education.reports.read', 'throttle:media'],
 ];
 
-/** @return array<string, RoutingRoute> the console and admin routes of the health videos, by method and address */
+const VIDEO_APP = ['web', 'auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:education.videos.watch'];
+
+/** Method and address => what stands after VIDEO_APP. */
+const VIDEO_APP_ROUTES = [
+    'GET app/videos' => ['throttle:api'],
+    'GET app/videos/{video}' => ['throttle:api'],
+    'POST app/videos/{video}/play' => ['throttle:video_play'],
+    'POST app/videos/{video}/complete' => ['throttle:api'],
+    'POST app/videos/{video}/reports' => ['can:education.videos.report', 'throttle:video_reports', Idempotency::class],
+    'GET app/media/videos/{file}' => [SignedPlayAddress::class, 'throttle:video_play'],
+    'GET app/media/video-captions/{video}' => ['throttle:video_play'],
+    'GET app/media/video-covers/{video}/{width}' => ['throttle:media'],
+];
+
+const VIDEO_API = ['api', 'auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current', 'auth-page', 'can:education.videos.watch'];
+
+/** Method and address => what stands after VIDEO_API. */
+const VIDEO_API_ROUTES = [
+    'GET api/v1/videos' => ['throttle:api'],
+    'GET api/v1/videos/topics' => ['throttle:api'],
+    'GET api/v1/videos/{video}' => ['throttle:api'],
+    'GET api/v1/videos/{video}/stream' => ['throttle:video_play'],
+    'POST api/v1/videos/{video}/events' => ['throttle:api'],
+    'POST api/v1/videos/{video}/reports' => ['can:education.videos.report', 'throttle:video_reports', Idempotency::class],
+    'GET api/v1/media/videos/{file}' => [SignedPlayAddress::class, 'throttle:video_play'],
+    'GET api/v1/media/video-captions/{video}' => ['throttle:video_play'],
+    'GET api/v1/media/video-covers/{video}/{width}' => ['throttle:media'],
+];
+
+/** @return array<string, RoutingRoute> the app, console, admin and patient routes of the health videos, by method and address */
 function videoRoutes(): array
 {
     $found = [];
     foreach (Route::getRoutes()->getRoutes() as $route) {
-        if (preg_match('#^(console|admin)/(videos|media/video)#', $route->uri()) === 1) {
+        if (preg_match('#^(console|admin|app|api/v1)/(videos|media/video)#', $route->uri()) === 1) {
             $found[implode('|', array_diff($route->methods(), ['HEAD'])).' '.$route->uri()] = $route;
         }
     }
@@ -97,6 +134,8 @@ it('has exactly these routes, each with its key, its limiter and its middleware 
     $want = [
         ...array_map(fn (array $own): array => [...VIDEO_CONSOLE, ...$own], VIDEO_CONSOLE_ROUTES),
         ...array_map(fn (array $own): array => [...VIDEO_ADMIN, ...$own], VIDEO_ADMIN_ROUTES),
+        ...array_map(fn (array $own): array => [...VIDEO_APP, ...$own], VIDEO_APP_ROUTES),
+        ...array_map(fn (array $own): array => [...VIDEO_API, ...$own], VIDEO_API_ROUTES),
     ];
     ksort($want);
 
@@ -114,7 +153,8 @@ it('takes ids only where an address holds one, and names every route after its s
         }
         $surface = strtok($route->uri(), '/');
         expect($route->getName())->toStartWith("{$surface}.")
-            ->and($route->defaults['surface'] ?? null)->toBe($surface);
+            // The API has no pages: its answers never lead to a sign-in of one.
+            ->and($route->defaults['surface'] ?? null)->toBe($surface === 'api' ? null : $surface);
     }
 });
 

@@ -65,7 +65,7 @@ $settings = @(
     'APP_ENV=local', 'APP_DEBUG=false', "APP_URL=$origin", "DB_DATABASE=${TestDatabase}_site"
     'LARAVEL_STORAGE_PATH=/tmp/site', 'CACHE_STORE=file', 'SESSION_DRIVER=file', 'LOG_CHANNEL=stderr'
     'QUEUE_CONNECTION=sync', 'BROADCAST_CONNECTION=null', 'MAIL_MAILER=array', 'PHP_CLI_SERVER_WORKERS=4'
-) + ('vault', 'clinical-docs', 'recordings', 'replay-cache', 'staging', 'exports', 'public-media', 'backups', 'health-videos' |
+) + ('vault', 'clinical-docs', 'recordings', 'replay-cache', 'staging', 'exports', 'public-media', 'backups', 'health-videos', 'intake' |
     ForEach-Object { "FILES_BUCKET_$($_.ToUpper().Replace('-', '_'))=dorodi-test-$_" })
 
 # PHP's own server with the framework's router file, in the background; then wait on the input. When this script ends,

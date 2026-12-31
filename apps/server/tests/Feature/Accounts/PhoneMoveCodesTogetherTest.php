@@ -22,7 +22,7 @@ beforeEach(function (): void {
 function n10Code(string $phone, string $purpose): array
 {
     $row = DB::table('otp_codes')->where('phone_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))
-        ->where('purpose', $purpose)->orderByDesc('created_at')->first();
+        ->where('purpose', $purpose)->orderByDesc('created_at')->orderByDesc('id')->first();
 
     return [(int) $row->attempts, $row->consumed_at !== null];
 }

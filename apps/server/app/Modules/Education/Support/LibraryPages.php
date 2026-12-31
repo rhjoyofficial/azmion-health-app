@@ -9,8 +9,10 @@ use App\Core\Http\ETag;
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
+use App\Core\Ids\SystemActor;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Education\Actions\Staff\SwitchWebsite;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoReview;
 use App\Modules\Education\Models\HealthVideoRun;
@@ -110,6 +112,7 @@ final class LibraryPages
             'limits' => $this->film->limits(),
             'preview' => $staff->can('watch', $video) ? $this->preview->props($video, $side) : null,
             'isPublic' => $video->is_public,
+            'websiteLacks' => $video->status === 'published' ? SwitchWebsite::lacks($video) : [],
             'submittedAt' => $isOpen ? $video->submitted_at?->toIso8601ZuluString() : null,
             'publishedAt' => $isOpen ? $video->published_at?->toIso8601ZuluString() : null,
             'views' => $isOpen && $video->published_at !== null ? $video->play_count : null,
@@ -154,7 +157,7 @@ final class LibraryPages
      */
     public static function by(?string $userId, array $names): ?string
     {
-        return $userId === null ? Words::get('admin_settings.system_actor') : ($names[$userId] ?? null);
+        return $userId === null || $userId === SystemActor::ID ? Words::get('admin_settings.system_actor') : ($names[$userId] ?? null);
     }
 
     /** @return array{title: string|null, href: string} no title while its doctor works on it (decision 32) */
@@ -186,6 +189,9 @@ final class LibraryPages
             'anotherFilm' => $on($mayChange && $this->forms->hasFilmToThrowAway($video), 'another-film'),
             'cover' => $on($mayChange, 'cover'),
             'captions' => $on($mayChange, 'captions'),
+            'filmCover' => $on($mayChange && MyVideoPages::hasOwnCover($video), 'cover'),
+            'removeCaptions' => $on($mayChange && $video->caption_file_id !== null, 'captions'),
+            'website' => $on($staff->can(VideoKeys::EDIT_WEBSITE) && $video->status === 'published', 'public'),
             'tryAgain' => $on($moderates && $video->status === 'failed' && $video->fail_code !== FailCode::FilmClosed->value && $video->source_file_id !== null && $video->source_removed_at === null, 'run/try-again'),
             'giveUp' => $on($moderates && $run !== null, 'run/give-up'),
             'unpublish' => $on($moderates && $video->status === 'published', 'unpublish'),
