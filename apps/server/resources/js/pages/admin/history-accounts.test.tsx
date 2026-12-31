@@ -27,6 +27,7 @@ const actions = {
         'deletion.last_notice_void',
         'deletion.stopped',
         'deletion.resumed',
+        'deletion.restored',
         'deletion.erased',
     ],
     account: [

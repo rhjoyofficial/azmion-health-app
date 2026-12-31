@@ -41,7 +41,9 @@ final class DeletionsSinceMove
      */
     public function loginAfter(User $account, CarbonImmutable $since): array
     {
-        return $this->olderThan($account, $since) !== null && ! $this->families->needOwner($account->id, $since)
+        $off = $this->olderThan($account, $since);
+
+        return $off !== null && (self::isOfRestore($off) || ! $this->families->needOwner($account->id, $since))
             ? ['status' => 'closed'] : ['status' => 'active', 'closed_at' => null];
     }
 
@@ -61,7 +63,7 @@ final class DeletionsSinceMove
         }
 
         $going = $this->families->goingWith($account->id, $since);
-        $asked = DataRightsRequest::query()->where('type', 'deletion')->whereIn('status', DataRequests::LIVE)
+        $asked = DataRightsRequest::query()->where('type', 'deletion')->whereIn('status', DataRequests::LIVE)->where('origin', '!=', DataRequests::RESTORE)
             ->where('created_at', '>=', $since->format('Y-m-d H:i:s.uP'))
             ->where(function (Builder $whose) use ($account, $going): void {
                 $whose->where('requested_by', $account->id)->orWhereIn('person_id', Person::query()->select('id')->where('user_id', $account->id));
@@ -106,6 +108,12 @@ final class DeletionsSinceMove
         $own = (string) Person::query()->where('user_id', $account->id)->value('id');
         $off = SwitchedOff::requestsOf($own === '' ? [] : [$own])[$own] ?? null;
 
-        return $off !== null && $off->created_at->lessThan($since) ? $off : null;
+        return $off !== null && (self::isOfRestore($off) || $off->created_at->lessThan($since)) ? $off : null;
+    }
+
+    /** They were erased already and only a copy brought them back, so nobody takes that deletion back, whenever the number moved. */
+    private static function isOfRestore(DataRightsRequest $request): bool
+    {
+        return $request->getAttribute('origin') === DataRequests::RESTORE;
     }
 }

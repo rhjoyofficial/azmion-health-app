@@ -19,6 +19,7 @@ use App\Modules\Support\Jobs\EndContactMessagesJob;
  * here stand the others. Read by App\Core\DataRights\Retention\RetentionPlan; RetentionSettingsTest fails when a setting has no answer.
  *
  * jobs:     a job or command of its own ends it, and it stands in the schedule.
+ * made_with: the arguments of a job that has some.
  * not_yet:  nothing ends it (or not all of it) yet, because no row can be old enough. The day it can first come due is worked out from
  *           the setting; the health line goes red well before that day, so none of these is forgotten.
  */
@@ -43,6 +44,12 @@ return [
         'retention.doctor_applications.max_keep_years' => PruneRejectedApplicationsJob::class,
         'retention.payout_accounts.days' => WipePayoutAccountsJob::class,
         'retention.contact_messages.days' => EndContactMessagesJob::class,
+        // The files here; the copies of the database go with the program that makes them, which asks for the same days.
+        'retention.backups.days' => 'backup:files',
+    ],
+    // What a job is made with when a restore runs it again (App\Modules\Foundation\Backups\Replay); the others need nothing.
+    'made_with' => [
+        CleanVideoFilesJob::class => ['kind' => 'reports'],
     ],
     'not_yet' => [
         'retention.health_records.years_after_last_activity' => 'the forms, recordings of voice notes and messages of a call go; notes, prescriptions, papers, values and chats wait for their doors',

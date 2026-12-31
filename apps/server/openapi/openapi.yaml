@@ -10626,7 +10626,8 @@ components:
                 origin:
                     {
                         type: string,
-                        enum: [request, consent_withdrawal, operations],
+                        enum:
+                            [request, consent_withdrawal, operations, restore],
                     }
                 created_at: { type: string, format: date-time }
                 due_at: { type: string, format: date-time }

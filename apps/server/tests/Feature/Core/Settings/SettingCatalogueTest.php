@@ -148,6 +148,9 @@ const CATALOGUE_DEPARTURES = [
     'retention.brake_percent' => 'plan-WP-25 decision 9: above such a part of the table it stops',
     'retention.brake_least_rows' => 'plan-WP-25 decision 9: so few rows never stop it',
     'retention.service_checks.days' => 'plan-WP-25: how long the minute checks of the services stay',
+    'retention.backups.days' => 'plan-WP-25 decision 3 (there backup.keep_days): under this name a shorter time takes a second person',
+    'backup.full_weekday' => 'plan-WP-25 decision 2: the day of the full copy',
+    'backup.drill_weekday' => 'plan-WP-25 decision 6: the day of the restore',
     'retention.contact_messages.days' => 'plan-WP-15 decisions 40 and 41: the messages of the contact page',
     'reviews.min_to_show' => 'plan-WP-15 decisions 38 and 41: with fewer reviews nothing is shown of a doctor',
     'reviews.group_size' => 'plan-WP-15 decisions 38 and 41: the number of a doctor moves by so many at once',
@@ -575,7 +578,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 406 definitions with unique keys and every field', function (): void {
+it('holds 409 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -594,8 +597,8 @@ it('holds 406 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(406)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(406)
+    expect($rows)->toHaveCount(409)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(409)
         ->and($problems)->toBe([]);
 });
 
@@ -742,7 +745,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(406)
+        ->and(count(catalogueRows()))->toBe(409)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -772,7 +775,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-21: five of the helper, all of class none.
         // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none.
         // plan-WP-19 decision 22: the limiter of the emergency access, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 283, 'role' => 45, 'spec' => 1]);
+        // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none; decisions 1 to 6: three of the backups.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 286, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -954,7 +958,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 406 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 409 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -1003,7 +1007,7 @@ it('seeds exactly the 406 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(406)
+    expect($stored)->toHaveCount(409)
         ->and($problems)->toBe([]);
 });
 

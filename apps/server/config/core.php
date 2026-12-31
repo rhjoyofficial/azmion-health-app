@@ -86,6 +86,12 @@ return [
         'list_disk' => env('RX_SEAL_LIST_DISK', 'local'),
     ],
 
+    // Backups (plan-WP-25). Where the deletion log lies outside the database, and the folders of the copies: names of disks and folders only.
+    // The key of the copies is an environment value of the containers that use it and never comes near the app.
+    'backup' => [
+        'outside_disk' => env('BACKUP_OUTSIDE_DISK', 'backup'),
+    ],
+
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
     'files' => [
         // Which store (config/filesystems.php) each bucket lies in, one line for each. Recordings fill the disk, so they may move to

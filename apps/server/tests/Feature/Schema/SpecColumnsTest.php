@@ -247,6 +247,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24', 'doctor_changed_at' => 'WP-16 19'],
     'consult_notes' => ['closed_unsigned_at' => 'WP-19 9'],
     'doctor_chats' => ['claimed_shift_id' => 'WP-19 24', 'release_reason' => 'WP-19 24', 'pay_by' => 'WP-21 17'],
+    // What a copy is called in its store, until when its data go, and what a restore proved.
+    'backup_runs' => ['label' => 'WP-25 1', 'data_until' => 'WP-25 1', 'proof' => 'WP-25 5'],
 ];
 
 /** Spec columns with another name: health data is encrypted, and an encrypted column says so (plan-WP-17 decision 20). */
@@ -257,7 +259,9 @@ const SPEC_COLUMN_RENAMES = [
 ];
 
 /** Spec columns that are not built, each with the decision (CR-16-04: who watched and why stands in the access log; no HLS). */
-const SPEC_COLUMNS_NOT_BUILT = ['recording_replays.purpose' => 'CR-16-04', 'recording_replays.hls_prefix' => 'CR-16-04'];
+const SPEC_COLUMNS_NOT_BUILT = ['recording_replays.purpose' => 'CR-16-04', 'recording_replays.hls_prefix' => 'CR-16-04',
+    // The table refuses every UPDATE, so nothing could fill it: deletion_shipments says what was sent.
+    'deletion_logs.shipped_at' => 'WP-25 13'];
 
 /**
  * Spec columns built with another type or NULL rule, each with the plan decision (plan-WP-04 unless marked).

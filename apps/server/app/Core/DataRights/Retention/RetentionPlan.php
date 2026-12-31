@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 /** Reads database/data/retention-plan.php: which retention setting a job of its own answers, and which waits because nothing is old enough. */
 final class RetentionPlan
 {
-    /** @var array{jobs: array<string, string>, not_yet: array<string, string>}|null */
+    /** @var array{jobs: array<string, string>, made_with: array<string, array<string, string>>, not_yet: array<string, string>}|null */
     private ?array $data = null;
 
     public function __construct(private readonly SettingsService $settings) {}
@@ -19,6 +19,12 @@ final class RetentionPlan
     public function jobs(): array
     {
         return $this->data()['jobs'];
+    }
+
+    /** @return array<string, string> what this job is made with */
+    public function madeWith(string $job): array
+    {
+        return $this->data()['made_with'][$job] ?? [];
     }
 
     /** @return array<string, array{what: string, first: CarbonImmutable}> setting => what waits, and the day its first row can come due */
@@ -61,7 +67,7 @@ final class RetentionPlan
         return (new RetentionTerm($setting, $this->settings->int($setting), $this->start()))->until;
     }
 
-    /** @return array{jobs: array<string, string>, not_yet: array<string, string>} */
+    /** @return array{jobs: array<string, string>, made_with: array<string, array<string, string>>, not_yet: array<string, string>} */
     private function data(): array
     {
         return $this->data ??= require database_path('data/retention-plan.php');

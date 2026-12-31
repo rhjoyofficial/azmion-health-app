@@ -938,7 +938,7 @@ export type DataRequestRow = {
     person: PersonRef;
     type: DataRequestType;
     status: DataRequestStatus;
-    origin: 'request' | 'consent_withdrawal' | 'operations';
+    origin: 'request' | 'consent_withdrawal' | 'operations' | 'restore';
     createdAt: string;
     dueAt: string;
     closedAt: string | null;
@@ -990,6 +990,8 @@ export type DataRightsPageProps = {
     })[];
     /** `data_rights.deletion_wait_days`, for the {days} sentences. Optional until F1 sends it. */
     deletionWaitDays?: number;
+    /** `retention.backups.days`: so long what was deleted lives on in sealed copies. */
+    copyDays?: number;
     /** `?person={uuid}` when that person is in `people`, else null; the page starts on this person. `people[0]` is the own person. */
     selectedPersonId: string | null;
     /**

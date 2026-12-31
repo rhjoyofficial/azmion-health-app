@@ -57,8 +57,10 @@ use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
+use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
 use App\Modules\Foundation\Jobs\StaffWithoutNumberJob;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
+use App\Modules\Foundation\Jobs\WatchBackupsJob;
 use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\CountLatePapersJob;
 use App\Modules\Payments\Jobs\DueRefundsJob;
@@ -111,6 +113,17 @@ Artisan::command('inspire', function () {
 // The job works out "yesterday" when it runs, not when this file is loaded.
 Schedule::job(new SealAuditDay)->dailyAt('00:10')->timezone('Asia/Dhaka');
 Schedule::command('audit:verify-seals')->dailyAt('00:40')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// A database that came back from a copy still holds who was deleted since: the app shuts itself until restore:replay has run (decision 14).
+Schedule::command('restore:door')->everyMinute()->withoutOverlapping(5);
+
+// What was deleted goes out of the database, so that a restore can take it away again (plan-WP-25 decision 13).
+Schedule::job(new ShipDeletionLogJob)->hourlyAt(5)->withoutOverlapping(30);
+
+// New files go to the second place every hour (decision 3): the database comes back to the last minutes, and its files with it. The
+// copies of the database and the restores start from outside the app (infra/local/backup/nightly.sh), where the key is.
+Schedule::job(new WatchBackupsJob)->everyTenMinutes()->withoutOverlapping(10);
+Schedule::command('backup:files')->hourlyAt(20)->withoutOverlapping(720)->runInBackground();
 
 // Partitions (plan-WP-02): keep this month and the next three ready for every partitioned table.
 Schedule::command('core:partitions')->monthlyOn(1, '01:00')->timezone('Asia/Dhaka')->withoutOverlapping();

@@ -201,13 +201,24 @@ describe('ops tables', function (): void {
         schemaRefuses(fn () => DB::table($table)->insert($row), $constraint);
     })->with([
         'backup kind' => ['backup_runs', ['kind' => 'tape', 'started_at' => now(), 'status' => 'ok', 'target' => 't'], 'backup_runs_kind_check'],
-        'backup status' => ['backup_runs', ['kind' => 'db_dump', 'started_at' => now(), 'status' => 'done', 'target' => 't'], 'backup_runs_status_check'],
+        'backup status' => ['backup_runs', ['kind' => 'db_full', 'started_at' => now(), 'status' => 'done', 'target' => 't'], 'backup_runs_status_check'],
+        'a proof of something that restored nothing' => ['backup_runs', ['kind' => 'db_full', 'started_at' => now(), 'status' => 'ok', 'target' => 't', 'proof' => '{}'], 'backup_runs_proof_check'],
+        'a first file that names one before it' => ['deletion_shipments', ['number' => 1, 'until' => now(), 'rows' => 0, 'sha256' => str_repeat('a', 64), 'previous_sha256' => str_repeat('b', 64)], 'deletion_shipments_number_check'],
+        'a later file that names none' => ['deletion_shipments', ['number' => 2, 'until' => now(), 'rows' => 0, 'sha256' => str_repeat('a', 64)], 'deletion_shipments_number_check'],
+        'a hash that is none' => ['deletion_shipments', ['number' => 1, 'until' => now(), 'rows' => 0, 'sha256' => 'abc'], 'deletion_shipments_sha256_check'],
         'service' => ['service_checks', ['service' => 'My SQL', 'checked_at' => now(), 'ok' => true], 'service_checks_service_check'],
         'fraud score' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
             'score' => 101, 'details' => '{}', 'status' => 'open'], 'fraud_signals_score_check'],
         'fraud status' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
             'score' => 10, 'details' => '{}', 'status' => 'closed'], 'fraud_signals_status_check'],
     ]);
+});
+
+it('lets one copy of a kind run at a time', function (): void {
+    $run = ['kind' => 'db_full', 'started_at' => now(), 'status' => 'running', 'target' => 't'];
+    DB::table('backup_runs')->insert([$run, ['kind' => 'files_copy'] + $run, ['status' => 'ok'] + $run]);
+
+    schemaRefuses(fn () => DB::table('backup_runs')->insert($run), 'backup_runs_one_running_unique');
 });
 
 // plan-WP-25 decisions 7 to 9: one row for each run of a rule that deletes after its time.

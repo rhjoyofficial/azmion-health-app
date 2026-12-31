@@ -52,6 +52,8 @@ final class DataRightsController
                 'requestUrl' => "/app/people/{$person['personId']}/data-requests", ...($person['personId'] === $own ? ['soleManagerOf' => $sole, 'handOverFirst' => $handOver] : []),
             ], $people),
             'deletionWaitDays' => $settings->int('data_rights.deletion_wait_days'),
+            // What was deleted lives on in sealed copies for so long (plan-WP-25); whoever asks for a deletion is told.
+            'copyDays' => $settings->int('retention.backups.days'),
             'selectedPersonId' => self::selected($request->query('person'), $people),
             'requests' => ['data' => $rows->forPage($page->data, $viewer), 'meta' => $page->meta, 'links' => $page->links],
             'exportLinkHours' => $settings->int('data_rights.export_link_hours'),
