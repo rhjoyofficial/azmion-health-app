@@ -129,7 +129,13 @@ final class MoneySample extends SamplePart
         // A refund by hand books under the id of its request, which stands on the refund.
         $causes = array_values(DB::table('refunds')->whereIn('id', $refunds)->pluck('cause_ref')->map(strval(...))->all());
         $interventions = $ids('booking_interventions', 'booking_id', $bookings);
-        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand, ...$hours, ...$requests, ...$items, ...$bankFiles]);
+        $lots = $ids('token_lots', 'user_id', $logins);
+        $invites = $ids('invite_redemptions', 'invitee_user_id', $logins);
+        $givenBack = $ids('perk_returns', 'checkout_id', $baskets);
+        // Tokens may come from something that is no basket of theirs, such as the shop.
+        $earned = array_values(DB::table('token_lots as l')->join('journal_entries as e', 'e.id', '=', 'l.earned_entry_id')->whereIn('l.id', $lots)->pluck('e.source_id')->map(strval(...))->all());
+        $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand, ...$hours, ...$requests, ...$items, ...$bankFiles,
+            ...$lots, ...$earned, ...$givenBack]);
 
         $files = DB::table('invoices')->whereIn('id', $papers)->whereNotNull('pdf_file_id')->pluck('pdf_file_id')->merge(DB::table('settlement_imports')->whereIn('id', $bankFiles)->pluck('file_id'))->all();
         $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers)->orWhereIn('wallet_payout_id', $payouts)
@@ -152,6 +158,17 @@ final class MoneySample extends SamplePart
         }
         $this->delete($tally, 'files', static fn (Builder $q) => $q->whereIn('id', $files));
         // The doors of the guards ask the parents (2026_12_24_013016), so the children go first; of a chain of tries the last one.
+        $this->delete($tally, 'token_holds', static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
+        $this->delete($tally, 'token_lots', static fn (Builder $q) => $q->whereIn('id', $lots));
+        $this->delete($tally, 'invite_redemptions', static fn (Builder $q) => $q->whereIn('id', $invites));
+        $this->delete($tally, 'invite_codes', static fn (Builder $q) => $q->whereIn('user_id', $logins));
+        $this->delete($tally, 'loyalty_status', static fn (Builder $q) => $q->whereIn('user_id', $logins));
+        // The token book is looked at here and not at the COMMIT: then the door is shut and the logins are gone.
+        DB::statement('SET CONSTRAINTS journal_lines_token_book_check IMMEDIATE');
+        DB::statement('SET CONSTRAINTS journal_lines_token_book_check DEFERRED');
+        foreach (['perk_credits', 'perk_returns', 'coupon_redemptions'] as $table) {
+            $this->delete($tally, $table, static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
+        }
         foreach ($refunds as $id) {
             $this->delete($tally, 'refunds', static fn (Builder $q) => $q->where('id', $id));
         }

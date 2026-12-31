@@ -24,7 +24,11 @@ it('has every notice in Bangla and in English', function (): void {
     $locales = $this->templates->groupBy(fn (object $row): string => "{$row->key} {$row->channel}")
         ->map(fn ($rows): array => $rows->pluck('locale')->sort()->values()->all());
 
-    expect($locales->keys()->all())->toEqualCanonicalizing(['vault.share.received in_app', 'vault.share.started in_app'])
+    expect($locales->keys()->all())->toEqualCanonicalizing([
+        'vault.share.received in_app', 'vault.share.started in_app', 'vault.critical_alert.raised in_app', 'vault.critical_alert.escalated in_app',
+        'vault.critical_alert.escalated sms', 'vault.critical_alert.doctor_acted in_app',
+        'vault.report_withdrawn in_app', 'vault.report_withdrawn.doctor in_app',
+    ])
         ->and($locales->unique()->values()->all())->toBe([['bn', 'en']]);
 });
 

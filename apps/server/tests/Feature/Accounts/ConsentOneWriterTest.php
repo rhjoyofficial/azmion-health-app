@@ -58,7 +58,7 @@ function cowIssued(string $kind, string $page): array
 {
     [, $props] = PeopleFixtures::page($page);
 
-    return [AccountInvitation::query()->where('kind', $kind)->orderByDesc('created_at')->firstOrFail(), (string) $props['issuedCode']];
+    return [AccountInvitation::query()->where('kind', $kind)->orderByDesc('created_at')->orderByDesc('id')->firstOrFail(), (string) $props['issuedCode']];
 }
 
 /** Rahima invites Nasrin as her caregiver. @return array{0: User, 1: Person, 2: User, 3: AccountInvitation, 4: string} */
@@ -132,7 +132,7 @@ it('writes the consent of a caregiver invitation and of its link through it, the
     PeopleFixtures::form('post', "/app/invitations/{$invitation->id}/accept", ['code' => $code])->assertSessionHasNoErrors();
 
     $link = CaregiverLink::query()->sole();
-    $rows = DB::table('consent_records')->where('person_id', $rahima->id)->where('context', '<>', 'signup')->orderBy('recorded_at')->get(['target_type', 'target_id'])
+    $rows = DB::table('consent_records')->where('person_id', $rahima->id)->where('context', '<>', 'signup')->orderBy('recorded_at')->orderBy('id')->get(['target_type', 'target_id'])
         ->map(fn (object $row): array => [(string) $row->target_type, (string) $row->target_id])->all();
     expect($rows)->toBe([['account_invitation', $invitation->id], ['caregiver_link', $link->id]])
         ->and(cowRows($rahima->id)[1])->toBe(['caregiver_link', 'given', 'en'])

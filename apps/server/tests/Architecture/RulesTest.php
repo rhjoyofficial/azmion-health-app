@@ -180,9 +180,11 @@ foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models') ?: [] as $modelsDir) 
 
 // spec/02 M14 data direction (FR-BNC-03, plan-WP-05 decision 28): perks read only what they are given; the Perks
 // module never reaches into a patient's account, bookings, calls, prescriptions or vault. Proven by a planted violation.
+// SectionPart is the paper form of the export of one's own data; it holds nothing of an account (WP-14a).
 arch('the Perks module never uses the Accounts, Booking, Calls, Prescriptions or Vault modules')
     ->expect('App\\Modules\\Perks')
-    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault']);
+    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault'])
+    ->ignoring('App\\Modules\\Accounts\\Support\\Sections\\SectionPart');
 
 test('only Core\Crypto and Core\Audit compute HMACs (blind indexes and audit hashes have their own keys)', function (): void {
     $files = SourceScan::appFiles(skipDirs: ['Core/Crypto', 'Core/Audit']);
@@ -520,6 +522,7 @@ const ARCH_ERASED_FILTERS = [
     'app/Core/Notify/LateRows.php' => 'the rows that still name an erased person: it looks for erased people on purpose, and shows nobody',
     'app/Modules/Support/Support/LoginNames.php' => 'doctors.erased_at, the name of a doctor for our people; the name of a person is empty once they are erased',
     'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
+    'app/Modules/Vault/Support/DutyRoster.php' => 'doctors.erased_at, the doctors on duty now: no person is read',
 ];
 
 /** @return list<string> */
@@ -560,9 +563,14 @@ test('no file filters persons by erased_at itself except the named ones: the res
 
 /*
  * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its methods names
- * the files that may call it. The lists of WP-18 are empty until it adds its classes; the page of a call (WP-16) shows a doctor age and sex.
+ * the files that may call it. The danger check counts the age, the desk of the alerts shows whose value it is and whom to call (WP-18b, decision 32); the page of a call (WP-16) shows a doctor age and sex,
+ * the page of a partner (WP-22) shows a lab name, age and sex for an order that was sent to it.
  */
-const ARCH_FACTS_CALLERS = ['forDuty' => [], 'birthDate' => [], 'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php']];
+const ARCH_FACTS_CALLERS = [
+    'forDuty' => ['app/Modules/Vault/Actions/Alerts/ShowAlertPhone.php', 'app/Modules/Vault/Actions/Alerts/ShowDutyAlert.php'],
+    'birthDate' => ['app/Modules/Vault/Actions/Values/RecordObservations.php'],
+    'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php', 'app/Modules/Services/Support/PatientOfOrder.php'],
+];
 
 test('PersonFacts is called only by the files named for each method', function (string $method, string $mark): void {
     $fixture = dirname(__DIR__).'/Fixtures/Architecture/PersonFactsCalls.php';

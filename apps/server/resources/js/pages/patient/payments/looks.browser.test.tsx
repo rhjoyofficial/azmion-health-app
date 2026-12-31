@@ -40,6 +40,52 @@ const cases: [string, ReactElement][] = [
         'pay, an open amount is elsewhere',
         <Pay key="3" {...payPage} running="due" runningUrl="/x" stopUrl="/x" />,
     ],
+    [
+        'pay, with a code and tokens',
+        <Pay
+            key="d1"
+            {...payPage}
+            withWallet={null}
+            withoutWallet={{
+                lines: [
+                    ...payPage.withoutWallet.lines,
+                    { kind: 'coupon_discount', taka: -50 },
+                    { kind: 'token_discount', taka: -100 },
+                ],
+                to_pay_taka: 400,
+            }}
+            discount={{
+                url: '/x',
+                takesCodes: true,
+                code: 'OPENINGOFFERWINTER2027',
+                codeTaka: 50,
+                usesTokens: true,
+                mostTokenTaka: 100,
+                mostTokens: 12000,
+                freeTokens: 13300,
+                firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
+            }}
+        />,
+    ],
+    [
+        'pay, a code can be typed',
+        <Pay
+            key="d2"
+            {...payPage}
+            withWallet={null}
+            discount={{
+                url: '/x',
+                takesCodes: true,
+                code: null,
+                codeTaka: 0,
+                usesTokens: false,
+                mostTokenTaka: 100,
+                mostTokens: 12000,
+                freeTokens: 13300,
+                firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
+            }}
+        />,
+    ],
     ['pay, somebody else pays', <Pay key="4" {...payPage} isPaidByAnother />],
     ['pay, paused', <Pay key="5" {...payPage} payUrl={null} />],
     [

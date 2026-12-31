@@ -17,6 +17,11 @@ export function expectTouchSize(): void {
         .filter((element) => element.checkVisibility())
         // The hidden box a form control carries for the browser.
         .filter((element) => element.closest('[aria-hidden="true"]') === null)
+        // The link of a card: the whole card is pressed.
+        .filter(
+            (element) =>
+                getComputedStyle(element, '::after').position !== 'absolute',
+        )
         .map((element) => {
             const row = /^(checkbox|switch)$/.test(
                 element.getAttribute('role') ?? '',

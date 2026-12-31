@@ -15,16 +15,21 @@ import {
     BellRing,
     CalendarDays,
     CalendarClock,
+    ChartColumn,
     CircleHelp,
     Clapperboard,
     ClipboardList,
+    ClipboardX,
     FileText,
+    FlaskConical,
     FolderHeart,
     House,
     MessageCircle,
     MessageSquareWarning,
+    MessagesSquare,
     Pill,
     ShieldCheck,
+    Star,
     Stethoscope,
     TimerReset,
     UserRound,
@@ -420,6 +425,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/app/bookings',
         },
+        // WP-22: tests ordered at a partner, of the person who is picked.
+        {
+            key: 'orders',
+            labelKey: 'nav.patient.orders',
+            icon: FlaskConical,
+            href: '/app/orders',
+            permission: 'services.orders.place',
+        },
         // WP-13: what this login paid; it stands alone and names no person.
         {
             key: 'payments',
@@ -443,6 +456,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Pill,
             href: '/app/prescriptions',
             permission: 'prescriptions.prescriptions.read',
+        },
+        // WP-23b: the health videos, for the login itself.
+        {
+            key: 'videos',
+            labelKey: 'nav.patient.videos',
+            icon: Clapperboard,
+            href: '/app/videos',
+            permission: 'education.videos.watch',
         },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
@@ -504,6 +525,37 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/bookings',
             permission: 'booking.intake.read',
         },
+        // WP-19: the questions of patients that wait for an answer in writing.
+        {
+            key: 'chats',
+            labelKey: 'nav.console.inbox',
+            icon: MessagesSquare,
+            href: '/console/chats',
+            permission: 'doctor_portal.chats.answer',
+        },
+        // WP-19: a supervisor ends what a doctor left open.
+        {
+            key: 'unfinished',
+            labelKey: 'nav.console.unfinished',
+            icon: ClipboardX,
+            href: '/console/office/unfinished',
+            permission: 'prescriptions.consults.close_for_doctor',
+        },
+        // WP-19: what a doctor writes often.
+        {
+            key: 'templates',
+            labelKey: 'nav.console.templates',
+            icon: ClipboardList,
+            href: '/console/templates',
+            permission: 'doctor_portal.templates.manage_own',
+        },
+        {
+            key: 'performance',
+            labelKey: 'nav.console.performance',
+            icon: ChartColumn,
+            href: '/console/performance',
+            permission: 'doctor_portal.performance.read',
+        },
         // WP-17: reports that patients sent after a consult.
         {
             key: 'reports',
@@ -526,7 +578,23 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/schedule',
             permission: 'doctors.schedule.edit_own',
         },
+        // WP-16b: what was said about the own calls, without a name.
+        {
+            key: 'quality',
+            labelKey: 'nav.console.quality',
+            icon: Star,
+            href: '/console/quality',
+            permission: 'calls.recordings.watch',
+        },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
+        // WP-18b: the doctors on duty; the number of the waiting ones stands beside it.
+        {
+            key: 'critical-alerts',
+            labelKey: 'console_vault.alerts.title',
+            icon: BellRing,
+            href: '/console/critical-alerts',
+            permission: 'vault.critical_alerts.acknowledge',
+        },
         {
             key: 'shared-records',
             labelKey: 'console_vault.people.title',
@@ -656,6 +724,11 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'orders'
+        | 'chats'
+        | 'templates'
+        | 'performance'
+        | 'unfinished'
         | 'payments'
         | 'vault'
         | 'account'
@@ -663,8 +736,10 @@ export function AuthWorkArea({
         | 'duty'
         | 'application'
         | 'schedule'
+        | 'quality'
         | 'prescriptions'
         | 'reports'
+        | 'critical-alerts'
         | 'shared-records'
         | 'credentials'
         | 'profile'

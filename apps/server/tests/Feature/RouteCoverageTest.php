@@ -37,6 +37,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET media/\{file\}/\{width\}$#' => 'a smaller copy of a live CMS original (no session, no cookie; plan-WP-10 decision 32)',
     '#^GET media/videos/\{file\}$#' => 'a piece of a public health video (signed address, no session, no cookie; plan-WP-10 decision 24a)',
+    '#^GET media/video-captions/\{video\}$#' => 'the subtitles of a public health video (no session, no cookie; plan-WP-23b, asked again at every request)',
     '#^GET media/video-covers/\{video\}/\{width\}$#' => 'the cover of a public health video (no session, no cookie; plan-WP-10 decision 24b)',
     // plan-WP-10 route table: the public website, no session, nobody asked who is reading (decision 5).
     '#^GET \{locale\}$#' => 'the website home',
@@ -60,6 +61,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET api/v1/doctors/\{id\}/slots$#' => 'the free times of a bookable doctor (throttle public)',
     '#^GET api/v1/emergency-help$#' => 'who to call and where to go (throttle public; decision 9)',
     '#^GET api/v1/emergency-help/areas$#' => 'the names of the districts and upazilas, to pick a place on the emergency page (throttle public; decision 9)',
+    '#^GET api/v1/doctors/\{id\}/reviews$#' => 'the published words about a doctor, without a name (throttle public; plan-WP-15 decision 38)',
     '#^GET api/v1/emergency-info$#' => 'the same for the phone to keep (throttle public, cached; plan-WP-15 decision 33)',
     '#^POST api/v1/danger-checks$#' => 'the danger check of a guest: judged, never stored (throttle danger_check; decisions 7 and 11)',
     // plan-WP-13, "Routes": the bank and a browser that comes from it. Nothing that is sent there is believed; it only makes us ask the bank.

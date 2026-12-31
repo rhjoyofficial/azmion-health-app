@@ -23,6 +23,7 @@
     "booking_mine.show.number": "Booking number",
     "booking_mine.show.book_again": "Book again",
     "booking_mine.show.call": "Go to the call",
+    "booking_mine.show.recording": "Recording of the call",
     "booking_mine.by.booked.viewer": "You booked it.",
     "booking_mine.by.booked.name": "{name} booked it.",
     "booking_mine.by.booked.patient": "The patient booked it.",
@@ -122,5 +123,6 @@
     "booking_mine.lost.failed": "Something went wrong. We do not know whether your change arrived.",
     "booking_mine.lost.look": "Look at the booking again",
     "booking_mine.wait.title": "You are in the line for a doctor.",
-    "booking_mine.wait.open": "Go to the waiting page"
+    "booking_mine.wait.open": "Go to the waiting page",
+    "booking_mine.show.review": "How was the consult?"
 }

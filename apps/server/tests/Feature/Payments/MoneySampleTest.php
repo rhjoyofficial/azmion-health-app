@@ -24,13 +24,20 @@ use App\Modules\Payments\Models\WalletAdjustment;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\Postings;
 use App\Modules\Payments\Support\WalletBalance;
+use App\Modules\Perks\Models\InviteRedemption;
+use App\Modules\Perks\Models\LoyaltyStatus;
+use App\Modules\Perks\Models\TokenHold;
+use App\Modules\Perks\Models\TokenLot;
+use App\Modules\Perks\Support\InviteCodes;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\PerkFixtures as Perks;
 use Tests\Support\ReviewPages;
 use Tests\Support\SslCommerzFake as Bank;
 use Tests\Support\SumsFixtures as Sums;
@@ -212,6 +219,33 @@ it('stands without money where the test system of the real bank is used, and ask
     $bank = Bank::boot();
     ($this->run)(SampleAction::Seed);
 
-    expect(($this->rows)())->toBe([])->and(DB::table('bookings')->where('status', 'confirmed')->count())->toBeGreaterThan(20);
+    // The one request is no money: a step of the samples that a second person has agreed to (plan-WP-14).
+    expect(($this->rows)())->toBe(['money_approvals' => 1])->and(DB::table('money_approvals')->value('kind'))->toBe('step_terms')->and(DB::table('bookings')->where('status', 'confirmed')->count())->toBeGreaterThan(20);
     expect($bank->calls)->toBe([]);
+});
+
+it('takes the tokens, steps and invites of sample people with it, and leaves those of real ones', function (): void {
+    $real = User::factory()->create(['is_sample' => false]);
+    $kept = Perks::tokens($real->id, 700);
+    ($this->run)(SampleAction::Seed);
+    [$pat, $friend] = [($this->login)('PAT'), ($this->login)('CG')];
+    Perks::tokens($pat->id, 1000);
+    $lot = Perks::tokens($pat->id, 2400);
+    $basket = Checkout::factory()->create(['person_id' => Person::query()->where('user_id', $pat->id)->sole()->id, 'payer_user_id' => $pat->id, 'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120,
+        'tokens_spent' => 2400, 'total_taka' => 480, 'status' => 'awaiting_payment']);
+    TokenHold::query()->create(['checkout_id' => $basket->id, 'lot_id' => $lot->id, 'tokens' => 2400]);
+    LoyaltyStatus::factory()->create(['user_id' => $pat->id, 'tier_id' => null]);
+    InviteRedemption::factory()->create(['invite_code_id' => InviteCodes::of($pat->id)->id, 'invitee_user_id' => $friend->id]);
+    Pay::commitChecks();
+
+    ($this->run)(SampleAction::Reset);
+    expect(TokenLot::query()->pluck('id')->all())->toBe([$kept->id])->and(Perks::tokenBook())->toBe(['T1000' => 700, 'T2000' => 700])
+        ->and(array_map(static fn (string $table): int => DB::table($table)->count(), ['token_holds', 'loyalty_status', 'invite_redemptions', 'invite_codes']))->toBe([0, 0, 0, 0])
+        ->and(app(BalanceAudit::class)->differences())->toBe([]);
+
+    // Without the door the tokens of anybody stay, also of a sample login.
+    ($this->run)(SampleAction::Seed);
+    $again = Perks::tokens(($this->login)('PAT')->id, 100);
+    Pay::commitChecks();
+    expect(static fn () => DB::transaction(static fn () => $again->delete()))->toThrow(QueryException::class, 'table token_lots: DELETE refused');
 });

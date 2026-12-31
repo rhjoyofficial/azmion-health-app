@@ -148,7 +148,9 @@ final class SiteFixturesVideos
         foreach ($copies as $width => $bytes) {
             $insert((string) DB::scalar('SELECT uuidv4()'), "video-cover-variants/{$id}/w{$width}", 'image/webp', $bytes);
         }
-        DB::table('health_videos')->where('id', $video->id)->update(['cover_file_id' => $id]);
+        // The database changes no cover of a published video; here it had one from the beginning.
+        $write = fn (): int => DB::table('health_videos')->where('id', $video->id)->update(['cover_file_id' => $id]);
+        DB::table('health_videos')->where('id', $video->id)->value('status') === 'published' ? VideoVisits::unguarded('health_videos', $write) : $write();
 
         return $id;
     }

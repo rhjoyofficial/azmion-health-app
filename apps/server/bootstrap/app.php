@@ -112,6 +112,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
             // The fields of a paper in the vault, and a search word, which can name an illness (props reviews 18a: L5, N2).
             'title', 'occurred_on', 'kind', 'search',
+            // The measured numbers, and the report they stand in (privacy reading 18b, L1).
+            'values', 'vault_item_id',
             // The form before a consult and the ticked danger signs (plan-WP-12, privacy reading L8).
             'answers', 'signs',
             // What people write to support, and what is written about it (plan-WP-15, 15b).

@@ -38,6 +38,7 @@ export const payPage: PayPage = {
         ],
         to_pay_taka: 550,
     },
+    discount: null,
     isPaidByAnother: false,
     running: null,
     runningUrl: null,
@@ -46,12 +47,14 @@ export const payPage: PayPage = {
     payUrl: PAY_AT,
     bookingUrl: BOOKING_AT,
     isDueAlone: false,
+    isOrder: false,
 };
 
 export const waitPage: WaitPage = {
     state: { status: 'pending', ends: 'asking' },
     stateUrl: STATE_AT,
     bookingUrl: BOOKING_AT,
+    isOrder: false,
     payAgainUrl: null,
     paymentUrl: PAYMENT_AT,
 };
@@ -85,6 +88,7 @@ export const paymentPage: MyPaymentPage = {
     papers: [],
     isPaperBeingMade: false,
     bookingUrl: BOOKING_AT,
+    isOrder: false,
     askRefundUrl: `${PAYMENT_AT}/refund-request`,
     isRefundAsked: false,
     refundAnswer: null,

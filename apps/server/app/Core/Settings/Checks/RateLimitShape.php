@@ -26,7 +26,7 @@ final class RateLimitShape implements CrossSettingCheck
         'site_video', // plan-WP-10 decision 24a: pieces of public health videos, per IP only
         // plan-WP-08 decision 41: per inviter, per invitee phone (counted in the Action), per account, per staff user.
         'invites', 'invite_sms', 'nid_save', 'patient_lookup',
-        'upload_pages', 'vault_files', // plan-WP-18 decision 47: pages sent, pictures and PDFs opened, per user
+        'upload_pages', 'vault_files', 'vault_values', // plan-WP-18 decision 47: pages sent, pictures and PDFs opened, values typed, per user
         'doctor_registration', // plan-WP-11 decision 5: new doctor applications, per IP only
         'danger_check', // plan-WP-12 decision 11: never the bucket of bookings, or ten bookings would shut the emergency page
         // plan-WP-23 decision 25: pieces of a film sent, plays and pieces watched, reports; all three per person.
@@ -35,6 +35,8 @@ final class RateLimitShape implements CrossSettingCheck
         'otp_number_day', // plan-WP-15 decision 6: codes to one number in 24 hours, counted beside otp_send
         'support_write', 'support_number', 'contact', // plan-WP-15 decision 41: messages to support and complaints per user, whole numbers shown to one of our people; the contact page per IP only
         'call_token', 'call_write', 'call_numbers', 'call_code', 'webhook_calls', // plan-WP-16: per user; the code also per IP; the call server per IP
+        'service_orders', 'partner_actions', // plan-WP-22: orders placed at partners, and what a partner does with them, per user
+        'coupon_check', // plan-WP-14 decision 8: wrong discount codes, per login and per IP, counted in the class that reads a code
     ];
 
     private const int MAX_MINUTES = 1440;

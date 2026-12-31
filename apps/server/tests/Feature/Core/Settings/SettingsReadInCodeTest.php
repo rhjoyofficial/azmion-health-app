@@ -54,7 +54,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
 // The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
 // plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
-// read the upload, the film cutter and the pages of the videos.
+// read the upload, the film cutter and the pages of the videos. 23b reads how long files and reports stay.
 // All joined, counted from the list: 155.
 // WP-15a: 156. rate_limits.otp_number_day is new and is read by its name at run time like the other limits (Core/Http/RateLimits).
 // The quiet hours are read by Core/Notify/QuietHours: 155.
@@ -79,13 +79,16 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // and five of before, five of its own wait: the same number, counted from the list.
 // 15b and 17a joined, counted from the list.
 // WP-13c: how long a share is held, and the smallest withdrawal: two less.
+// plan-WP-14 14a: the price step reads five (steps, tokens); of the five new ones three are read, and the limiter is read by its name: three less.
 // plan-WP-20a: the ceiling of the AI vendors, its budget and the count of its faults are read now; `ai.adapter.*` and the switches of
 // the AI (`doctor.*`, `helper.*`, `vault.ocr`) are read by the name that stands in the task (AskAi), so this scan does not see them:
 // three less.
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 125;
+// plan-WP-22: two rate limits, read at run time by name; counted from the list.
+// WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
+const SETTINGS_NOT_READ_YET_MAX = 105;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -93,45 +96,41 @@ const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
     'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
-    'ai.prompt_min_gap_seconds', 'alerts.critical_ack_minutes',
+    'ai.prompt_min_gap_seconds',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
     'fraud.max_accounts_per_device',
-    'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
+    'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
-    'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'low_data.video_off_by_default', 'loyalty.enabled',
-    'loyalty.stack_with_perk', 'loyalty.window_days',
+    'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
-    'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
-    'quality.review_criteria', 'quality.sample_bp',
+    'payouts.run_weekday', 'payouts.schedule',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
-    'rate_limits.webhooks', 'recordings.patient_replay_days',
+    'rate_limits.webhooks',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
-    'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
+    'retention.ai_chat.days', 'retention.ai_chat_danger.years',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
     'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years',
     'retention.incidents.years',
-    'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
-    'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
+    'retention.operations.years', 'retention.quality.years',
+    'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
-    'reviews.ask_after_minutes', 'reviews.ratings_enabled',
-    'support.first_reply_hours', 'tokens.default_earn_per_taka',
-    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
+    'support.first_reply_hours',
+
     'vault.ocr',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-18 decision 48: new definitions, by CR.
-    'rate_limits.upload_pages', 'rate_limits.vault_files',
+    'rate_limits.upload_pages', 'rate_limits.vault_files', 'rate_limits.vault_values',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
@@ -139,13 +138,17 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.call_token', 'rate_limits.call_write', 'rate_limits.call_numbers', 'rate_limits.call_code', 'rate_limits.webhook_calls',
     'rate_limits.danger_check',
     // plan-WP-23 decision 25.
-    'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
+
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     // plan-WP-17 decision 41: read by its groups (A to E).
     'rate_limits.qr_check_number',
     // plan-WP-15 15b.
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    // plan-WP-22: read at run time by name, like the others.
+    'rate_limits.service_orders', 'rate_limits.partner_actions',
+    // plan-WP-14: earning (14b) reads the first one.
+    'rate_limits.coupon_check',
 ];
 
 /**

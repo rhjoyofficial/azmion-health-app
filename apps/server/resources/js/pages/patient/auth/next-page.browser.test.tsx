@@ -28,6 +28,7 @@ const details: SignUpDetailsPageProps = {
     sexes: ['female', 'male', 'other'],
     languages: ['bn', 'en'],
     pinLength: 6,
+    takesInvites: true,
     problem: null,
     actions: { submit: DETAILS, back: '/app/sign-up/back' },
 };

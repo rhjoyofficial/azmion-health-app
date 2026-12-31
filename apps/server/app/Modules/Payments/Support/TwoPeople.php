@@ -228,6 +228,22 @@ final class TwoPeople
         return $row;
     }
 
+    /**
+     * @param  list<string>  $subjectIds
+     * @return array<string, true> which of these wait for an answer
+     */
+    public function waiting(string $kind, array $subjectIds): array
+    {
+        return array_fill_keys(MoneyApproval::query()->where('kind', $kind)->where('status', 'pending')->where('expires_at', '>', $this->clock->now())
+            ->whereIn('subject_id', $subjectIds)->pluck('subject_id')->all(), true);
+    }
+
+    /** Has a second person agreed to this sum, or to a larger one? */
+    public function hasAgreed(string $kind, string $subjectId, int $taka): bool
+    {
+        return MoneyApproval::query()->where('kind', $kind)->where('subject_id', $subjectId)->where('status', 'approved')->where('amount_taka', '>=', $taka)->exists();
+    }
+
     public function isSamePerson(string $one, string $other): bool
     {
         return (bool) DB::scalar('SELECT users_same_person(?::uuid, ?::uuid)', [$one, $other]);

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Booking\Actions\Booking\ListBookings;
 use App\Modules\Booking\Contracts\CallDoor;
+use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
@@ -30,6 +31,7 @@ final class MyBookingPages
         private readonly DoctorOutPart $doctorOut,
         private readonly CannotCome $cannotCome,
         private readonly CallDoor $call,
+        private readonly ReviewDoor $review,
         private readonly Clock $clock,
     ) {}
 
@@ -121,6 +123,8 @@ final class MyBookingPages
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
             'bookAgainUrl' => $isOver ? self::again($booking) : null,
             'callUrl' => $this->call->forPatient($booking->id, $booking->person_id),
+            'recordingUrl' => $this->call->recordingForPatient($viewer, $booking->id, $booking->person_id),
+            'reviewUrl' => $this->review->forPatient($viewer, $booking->id),
         ];
     }
 

@@ -9,6 +9,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import type { RxWritingPage } from '@/types/prescriptions-pages';
 import { PrivateWarnings } from './private-warnings';
 import { useOnce } from './use-once';
+import type { RxClosing } from './writing';
 
 /** A button that asks for a reason, sends it once, and stays open with the words when it was refused. */
 export function ReasonButton({
@@ -20,6 +21,7 @@ export function ReasonButton({
     url,
     body = {},
     minLength,
+    closing,
     onDone,
 }: {
     label: string;
@@ -30,6 +32,8 @@ export function ReasonButton({
     url: string;
     body?: Record<string, unknown>;
     minLength: number;
+    /** This button closes the consult. */
+    closing?: RxClosing;
     onDone: () => void;
 }) {
     const { t } = useI18n();
@@ -39,6 +43,13 @@ export function ReasonButton({
 
     const send = async (reason?: string) => {
         setError(null);
+
+        if (closing !== undefined && !(await closing.before())) {
+            setError(closing.failed);
+
+            return;
+        }
+
         const result = await run(url, { ...body, reason });
 
         if (result?.is === 'done') {
@@ -162,6 +173,7 @@ export function SignedCard({
 export function EndWithout({
     page,
     hasDraft,
+    closing,
     onDone,
 }: {
     page: Pick<
@@ -169,12 +181,14 @@ export function EndWithout({
         'consult' | 'actions' | 'officePhone' | 'reasonMinChars'
     >;
     hasDraft: boolean;
+    closing?: RxClosing;
     onDone: () => void;
 }) {
     const { t } = useI18n();
     const description = [
         t('rx_page.end.reason_hint'),
         hasDraft ? t('rx_page.end.draft_goes') : null,
+        closing?.hint,
     ]
         .filter(Boolean)
         .join(' ');
@@ -192,6 +206,7 @@ export function EndWithout({
                 url={page.actions.close}
                 body={{ kind: 'no_prescription' }}
                 minLength={page.reasonMinChars}
+                closing={closing}
                 onDone={onDone}
             />
             {page.consult.outcome === 'not_enough' ? (
@@ -203,6 +218,7 @@ export function EndWithout({
                     url={page.actions.close}
                     body={{ kind: 'unable_to_complete' }}
                     minLength={page.reasonMinChars}
+                    closing={closing}
                     onDone={onDone}
                 />
             ) : (

@@ -11,12 +11,14 @@ use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\StorageCheck;
 use App\Modules\Booking\Support\QueueRunnerCheck;
 use App\Modules\Calls\Support\CallsCheck;
+use App\Modules\Calls\Support\RecordingsCheck;
 use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
 use App\Modules\Payments\Support\NightCheck;
 use App\Modules\Support\Support\DangerWordsCheck;
 use App\Modules\Support\Support\LateComplaintsCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
+use App\Modules\Vault\Support\OverdueAlertsCheck;
 
 return [
 
@@ -31,6 +33,7 @@ return [
         RealtimeCheck::class,
         CallServerCheck::class,
         FileReferencesCheck::class,
+        OverdueAlertsCheck::class,
         StorageRoomCheck::class,
         FilmCutterCheck::class,
         NightCheck::class,
@@ -38,6 +41,7 @@ return [
         LateComplaintsCheck::class,
         AiServiceCheck::class,
         CallsCheck::class,
+        RecordingsCheck::class,
         QueueRunnerCheck::class,
     ],
 

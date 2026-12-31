@@ -3,8 +3,9 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Alert } from '@/kit/feedback/alert';
 import { useFormat } from '@/kit/i18n/hooks';
-import { PlayRefused, VideoPlayer } from '@/kit/media';
-import type { PlayAddresses } from '@/kit/media';
+import { useI18n } from '@/kit/i18n/i18n';
+import { PlayRefused, VideoPlayer } from '@/kit/media/video-player';
+import type { PlayAddresses } from '@/kit/media/video-player';
 import { SampleDataRibbon } from '@/kit/navigation/bars';
 import { Band } from '@/site/section';
 import { ShareButton } from '@/site/share-button';
@@ -62,10 +63,12 @@ export default function Video({
     description,
     picture,
     bytes,
+    captionsUrl,
     more,
     listHref,
 }: SiteVideoPageProps) {
     const format = useFormat();
+    const { locale } = useI18n();
 
     return (
         <SiteShell frame={site} banner={<SampleDataRibbon />}>
@@ -79,6 +82,11 @@ export default function Video({
                         seconds={seconds}
                         poster={picture?.url ?? null}
                         bytes={bytes}
+                        captions={
+                            captionsUrl === null
+                                ? undefined
+                                : { src: captionsUrl, language: locale }
+                        }
                         onAsk={askForPlay}
                         allHref={listHref}
                     />

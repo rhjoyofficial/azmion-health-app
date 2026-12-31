@@ -51,5 +51,6 @@
     "rx_errors.contents_hold_each_other": "দুটি উপাদানের নাম একে অন্যের মধ্যে আছে। কারিগরি দলকে জানান।",
     "rx_errors.list_not_loaded": "এই তালিকা প্রকাশের অপেক্ষায় নেই।",
     "rx_errors.report_closed": "বিনা খরচে রিপোর্ট পাঠানোর দিন শেষ। একটি ভিজিট বুক করুন।",
-    "rx_errors.report_answered": "ডাক্তার এই রিপোর্টের উত্তর দিয়ে দিয়েছেন।"
+    "rx_errors.report_answered": "ডাক্তার এই রিপোর্টের উত্তর দিয়ে দিয়েছেন।",
+    "rx_errors.draft_unknown": "এই খসড়া এই পরামর্শের নয়।"
 }

@@ -14,6 +14,15 @@ final class ProposeReferralRequest extends FormRequest
 {
     use ProblemValidation;
 
+    /** On the page of the consult its address says which consult it is, whatever is sent. */
+    protected function prepareForValidation(): void
+    {
+        $consult = $this->route('consult');
+        if (is_string($consult)) {
+            $this->merge(['consult_id' => $consult]);
+        }
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {

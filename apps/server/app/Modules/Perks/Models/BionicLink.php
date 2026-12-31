@@ -6,6 +6,7 @@ namespace App\Modules\Perks\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Perks\BionicLinkFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * customer; the consent is a given bionic_link consent of the login's own person (database trigger).
  * consent_record_id points at Accounts: a uuid attribute (the Perks module never reads M02 to M07, decision 28).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $bionic_customer_id
+ * @property string $consent_record_id
+ * @property CarbonImmutable $linked_at
+ * @property CarbonImmutable|null $unlinked_at
+ * @property string $user_id
  */
 #[UseFactory(BionicLinkFactory::class)]
 final class BionicLink extends Model

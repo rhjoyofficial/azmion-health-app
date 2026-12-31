@@ -3,7 +3,7 @@
 // names only the tabs the reader may open and sends the content of the open one; a tab is an
 // address of its own. What a tab shows is in ./tabs (one file for each tab, one owner for each),
 // found through the registry: a group never edits this file.
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/kit/display/badge';
@@ -64,6 +64,14 @@ export default function DoctorShow(props: DoctorShowPageProps) {
                         </Fact>
                     )}
                 </dl>
+                {actions.performance ? (
+                    <Link
+                        href={actions.performance}
+                        className="inline-flex min-h-touch items-center self-start text-label text-text-link underline-offset-4 hover:underline"
+                    >
+                        {t('work_numbers.title_office')}
+                    </Link>
+                ) : null}
             </AdminCard>
             {status ? <StatusCard data={status} page={props} /> : null}
             {account ? <AccountCard data={account} page={props} /> : null}

@@ -12,8 +12,12 @@ export type WordSurface =
     | 'patient_money'
     | 'patient_call'
     | 'patient_now'
+    | 'patient_videos'
+    | 'patient_orders'
+    | 'patient_review'
     | 'console'
     | 'console_call'
+    | 'console_work'
     | 'admin'
     | 'all';
 
@@ -40,11 +44,15 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'referrals',
+        // WP-16b.
+        'recording',
         // WP-17: the prescriptions of a person.
         'rx_my',
         'rx_report',
         'support',
         'vault_pages',
+        // Measured values and their marks.
+        'vault_values',
     ],
     // The pages about money. In the list above, their words would make every page of a patient heavier.
     patient_money: [
@@ -76,6 +84,44 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'queue',
+    ],
+    // The health videos: the player and the cards have the words of the website.
+    patient_videos: [
+        'accounts',
+        'auth',
+        'common',
+        'data',
+        'feedback',
+        'nav',
+        'notices',
+        'site_videos',
+        'videos',
+    ],
+    // Orders at partner labs and pharmacies.
+    patient_orders: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'services',
+    ],
+    // "How was it?", opened from a notice: few words, and no other page carries them.
+    patient_review: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'reviews',
     ],
     // The page of a call: the first thing it needs is the line, so it carries few words (`forms` came with the papers), and no other page carries its own.
     patient_call: [
@@ -112,6 +158,38 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'vault_pages',
     ],
     // Doctors.
+    // The workspace of a consult (WP-19): the call, the record of the patient, the notes and the prescription.
+    console_work: [
+        'accounts',
+        'admin_common',
+        // The lines of the menu, as on every page of the console.
+        'admin_nav',
+        // What the AI proposes after the call (WP-20).
+        'ai',
+        'auth',
+        // Signing asks for the PIN again.
+        'auth_errors',
+        'booking',
+        'booking_office',
+        'call',
+        'common',
+        'console_vault',
+        'data',
+        'doctors',
+        'duty_desk',
+        'feedback',
+        'fees',
+        'forms',
+        'nav',
+        'notices',
+        'roster',
+        // The warnings that only the doctor of the prescription may read (WP-17).
+        'rx_office',
+        'rx_page',
+        'vault_pages',
+        'work_page',
+        'work_shelf',
+    ],
     console: [
         'accounts',
         'admin_common',
@@ -126,6 +204,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'common',
         'complaints',
         'complaints_desk',
+        // The home page: the day of the doctor (WP-19).
+        'console_day',
         'console_vault',
         'console_videos',
         'data',
@@ -138,6 +218,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'questions',
+        // WP-16b.
+        'recording',
         'roster',
         'roster_swaps',
         // WP-17: the prescription of a consult, and one that a supervisor reads for the office.
@@ -150,10 +232,17 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'site_videos',
         'support',
         'videos_common',
+        'vault_values',
+        'work_chats',
+        'work_numbers',
+        'work_office',
+        'work_shelf',
     ],
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
         'accounts',
+        // The medical lead reads the drafts of a consult (WP-20).
+        'ai',
         'admin_ai',
         'admin_areas',
         'admin_brand',
@@ -165,6 +254,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_settings',
         'admin_staff',
         'admin_videos',
+        'video_reports',
         'auth',
         'auth_errors',
         'booking',
@@ -188,6 +278,13 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'papers',
+        // WP-16b.
+        'recording',
+        'recording_office',
+        'partner_desk',
+        'partners',
+        'perks_admin',
+        'reviews_desk',
         'roster',
         'roster_swaps',
         // WP-17: the contents of medicines, and a prescription read by the office.
@@ -197,9 +294,24 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'schedule',
         'site_videos',
         'support_office',
+        // WP-22: a lab adds a report; what is wrong with a file is said as to a patient.
+        'vault_pages',
         'videos_common',
+        // The numbers of a doctor (WP-19).
+        'work_numbers',
     ],
 };
+
+/** The word files in the list of an area (areas/): what one of its pages loads and the website does not have. */
+export function wordFilesOfArea(area: string): string[] {
+    const files = Object.entries(WORDS_OF)
+        .filter(([surface]) => surface.split('_')[0] === area)
+        .flatMap(([, names]) => names);
+
+    return [...new Set(files)]
+        .filter((name) => !siteWords.includes(name))
+        .sort();
+}
 
 export function surfaceLoads(surface: WordSurface, wordFile: string): boolean {
     return surface === 'all' || WORDS_OF[surface].includes(wordFile);

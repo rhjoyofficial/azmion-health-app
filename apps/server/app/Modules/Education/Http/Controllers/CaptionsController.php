@@ -7,6 +7,8 @@ namespace App\Modules\Education\Http\Controllers;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ETag;
 use App\Modules\Education\Actions\Own\ChangeVideoCaptions;
+use App\Modules\Education\Actions\Own\RemoveVideoCaptions;
+use App\Modules\Education\Http\Requests\ChangeVideoRequest;
 use App\Modules\Education\Http\Requests\VideoCaptionsRequest;
 use App\Modules\Education\Http\Requests\VideoPress;
 use App\Modules\Education\Support\FilmPreview;
@@ -21,6 +23,13 @@ final class CaptionsController
     public function store(VideoCaptionsRequest $request, string $video, ChangeVideoCaptions $change): RedirectResponse
     {
         $change->handle($request->actor(), $request->side(), $video, $request->bytes(), ETag::sent($request));
+
+        return redirect()->to($request->side()->to($video), 303);
+    }
+
+    public function destroy(ChangeVideoRequest $request, string $video, RemoveVideoCaptions $remove): RedirectResponse
+    {
+        $remove->handle($request->actor(), $request->side(), $video, ETag::sent($request));
 
         return redirect()->to($request->side()->to($video), 303);
     }

@@ -29,6 +29,10 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-22: the orders of the own partner (AD-62).
+    'partner-orders' => ['operations > partner-orders', '/admin/partner/orders', ['services.partner_orders.manage']],
+    // WP-22: the partners themselves (AD-47).
+    'partners' => ['operations > partners', '/admin/partners', ['services.partners.manage']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
     // WP-16: the calls of a day, and what waits for the office.
@@ -37,6 +41,9 @@ const ADMIN_NAV_LEAVES = [
     // WP-15b: the support desk (AD-17, AD-18).
     'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
     'complaints' => ['operations > complaints', '/admin/complaints', ['support.complaints.handle']],
+    // WP-15c: reviews before they are public (AD-19), and the notes of the doctors.
+    'reviews' => ['operations > reviews', '/admin/reviews', ['support.reviews.moderate']],
+    'consult-notes' => ['operations > consult-notes', '/admin/consult-notes', ['support.complaints.handle']],
     'contact' => ['operations > contact', '/admin/support/contact', ['support.chat.answer', 'support.complaints.handle']],
     'support-tasks' => ['operations > support-tasks', '/admin/support/tasks', ['support.call_tasks.work']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
@@ -44,6 +51,10 @@ const ADMIN_NAV_LEAVES = [
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
     'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
     'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
+    // WP-16b: how calls are recorded, who asked to see one again, and the quality reviews.
+    'recording-rules' => ['operations > recording-rules', '/admin/recording-rules', ['calls.recording_mode.change']],
+    'recording-requests' => ['operations > recording-requests', '/admin/recording-requests', ['calls.recording_requests.approve', 'calls.recording_requests.deliver']],
+    'quality-reviews' => ['operations > quality-reviews', '/admin/quality-reviews', ['admin.quality_review.run']],
     'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
     'doctors' => ['operations > doctors', '/admin/doctors', [
         'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
@@ -63,6 +74,8 @@ const ADMIN_NAV_LEAVES = [
     'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
     // WP-13a: the receipts, invoices and credit notes.
     'money-papers' => ['finance > money-papers', '/admin/money/papers', ['payments.ledger.read']],
+    // WP-14a: what we give away.
+    'perks' => ['services > perks', '/admin/perks/coupons', ['perks.settings.manage']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
     // WP-10 (decision 22a): the topics of the blog.
@@ -70,6 +83,7 @@ const ADMIN_NAV_LEAVES = [
     // WP-23: the health videos (AD-67) and the approval (AD-69); the topics are reached from the first one.
     'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
     'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
+    'video-reports' => ['content > video-reports', '/admin/videos/reports', ['education.reports.read']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     // WP-15: the texts of our messages, and which message went (below, with the reports).
     'message-texts' => ['content > message-texts', '/admin/message-texts', ['support.templates.edit']],

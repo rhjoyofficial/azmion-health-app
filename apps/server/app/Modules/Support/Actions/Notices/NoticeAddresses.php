@@ -35,6 +35,8 @@ final class NoticeAddresses
             'console' => '/console/consults/{id}/call',
             'admin' => '/admin/consults/waiting?consult={id}',
         ],
+        // Watching it, or asking for it when its days are over.
+        'recording' => ['app' => '/app/people/{person}/consults/{id}/recording'],
         // The code of the SMS is typed there; the page asks whose invitation it is.
         'call_invite' => ['app' => '/app/calls/code'],
         // The line of "a doctor now": to the supervisor of the shift and to the office. {id} is the shift, or the booking of one patient.
@@ -46,6 +48,10 @@ final class NoticeAddresses
             'app' => '/app/people/{id}/vault/shares',
             'console' => '/console/shared-records/{id}',
         ],
+        // A dangerous value: what no doctor has answered yet, and to the doctors on duty the alert itself.
+        'critical_alert' => ['app' => '/app/people/{person}/vault/alerts/{id}', 'console' => '/console/critical-alerts/{id}'],
+        // plan-WP-22: a lab took a report back. The values typed from it; for the doctor the list that says which one.
+        'withdrawn_report' => ['app' => '/app/people/{person}/vault/values', 'console' => '/console/shared-records'],
         'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
         'doctor_document_type' => ['console' => '/console/credentials'],
         'doctor_fee_offer' => [
@@ -74,6 +80,8 @@ final class NoticeAddresses
         // For whoever handles it; a supervisor has the login of a doctor.
         'complaint_case' => ['admin' => '/admin/complaints/{id}', 'console' => '/console/shift-complaints/{id}'],
         'complaint_question' => ['console' => '/console/questions/{id}'],
+        'consult_review' => ['app' => '/app/consults/{id}/review'],
+        'review' => ['admin' => '/admin/reviews'],
         'contact_message' => ['admin' => '/admin/support/contact/{id}'],
         'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
         // One page for all three: the wallet shows the dues of its owner too, also of somebody they may not see any more.

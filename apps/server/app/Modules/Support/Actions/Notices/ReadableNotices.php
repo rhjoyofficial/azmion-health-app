@@ -8,11 +8,13 @@ use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
+use App\Modules\Calls\Support\NoticedRecordings;
 use App\Modules\Prescriptions\Support\NoticedConsults;
 use App\Modules\Prescriptions\Support\NoticedPrescriptions;
 use App\Modules\Prescriptions\Support\NoticedReports;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
+use App\Modules\Vault\Support\VaultNotices;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -22,9 +24,11 @@ use Illuminate\Support\Str;
  *
  * - `booking.*`, and `consult.*` that leads to a booking: NoticedBookings; `consult.*` that leads to the consult: its doctor (NoticedConsults);
  * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
- * - the two notices about shared papers: NoticedShares;
+ * - `recording.*`: whoever may see the recordings of the person, and not a consult that was hidden from them (NoticedRecordings);
+ * - the notices about shared papers, and about a report that a lab took back: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
  * - `support.*`: the login that wrote to us;
+ * - `review.*`: whoever sees the person of the consult;
  * - `security.*`, `staff.*`, and `accounts.*`, `doctor.*` and `system.*` that name no person: the login itself.
  *
  * Everything else is closed: a key that nobody has thought of, a thing of an unknown type, a person who was erased. A package with
@@ -50,6 +54,7 @@ final class ReadableNotices
         private readonly LoginThatPaid $payer,
         private readonly NoticedShares $shares,
         private readonly NoticedConsults $consults,
+        private readonly NoticedRecordings $recordings,
         private readonly NoticedPrescriptions $prescriptions,
         private readonly NoticedReports $reports,
     ) {}
@@ -65,9 +70,12 @@ final class ReadableNotices
         $family = [];
         $shared = [];
         $asked = [];
+        $recorded = [];
         foreach ($notices as $notice) {
             if (str_starts_with($notice->template_key, self::FOR_FINANCE)) {
                 $asked[$notice->data['type'] ?? ''] = true;
+            } elseif (self::area($notice) === 'recording') {
+                $recorded[$notice->data['id'] ?? ''] = $notice->person_id;
             } elseif (self::isAboutBooking($notice)) {
                 $booked[$notice->data['id'] ?? ''] = $notice->person_id;
             } elseif ($notice->person_id !== null && $notice->template_key === self::SHARE_RECEIVED) {
@@ -80,6 +88,7 @@ final class ReadableNotices
         $written = $this->consults->of($reader, self::consults($notices));
         $papers = $this->prescriptions->of($reader, self::idsOf($notices, 'prescription'));
         $reports = $this->reports->of($reader, self::idsOf($notices, 'report'));
+        $recorded = $this->recordings->of($reader, $recorded);
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
@@ -94,6 +103,7 @@ final class ReadableNotices
                 'prescription' => in_array($notice->data['id'] ?? null, match ($notice->data['type'] ?? null) {
                     'report' => $reports, 'consult_prescription' => $written, default => $papers,
                 }, true) ? true : null,
+                'recording' => in_array($notice->data['id'] ?? null, $recorded, true) ? true : null,
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])
                     : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,
@@ -101,11 +111,14 @@ final class ReadableNotices
                     || (in_array($notice->person_id, $family, true) && in_array($notice->template_key, SeenPeople::FAMILY_NEWS, true)) ? true : null,
                 'vault' => $notice->person_id !== null && match ($notice->template_key) {
                     self::SHARE_RECEIVED => in_array($notice->person_id, $shared, true),
-                    self::SHARE_STARTED => $this->shares->started($reader, $notice->person_id),
+                    self::SHARE_STARTED, VaultNotices::WITHDRAWN => $this->shares->started($reader, $notice->person_id),
+                    VaultNotices::WITHDRAWN_DOCTOR => $this->shares->mayRead($reader),
                     default => false,
                 } ? true : null,
                 // It says that a doctor wants another doctor to look: only who may answer it.
                 'referral' => $notice->person_id !== null && $this->people->manages($reader, $notice->person_id) ? true : null,
+                // "How was your consult?", while they may still see whose consult it was.
+                'review' => $notice->person_id !== null && $this->people->has($reader, $notice->person_id) ? true : null,
                 // A conversation belongs to the login that wrote it.
                 'security', 'staff', 'support' => true,
                 'doctor', 'system' => $notice->person_id === null ? true : null,

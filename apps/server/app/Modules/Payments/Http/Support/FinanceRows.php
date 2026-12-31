@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Gate;
 /** The rows of the finance pages (types/payment-pages.d.ts), each list with a fixed number of questions. */
 final class FinanceRows
 {
-    public function __construct(private readonly OwnSide $ownSide) {}
+    public function __construct(private readonly OwnSide $ownSide, private readonly RefundQueue $queue) {}
 
     /** @return array<string, mixed> FinancePaymentRow */
     public static function payment(Payment $payment): array
@@ -44,21 +44,24 @@ final class FinanceRows
         $refunds->loadMissing('checkout');
         $ids = $refunds->where('status', RefundStatus::Initiated->value)->modelKeys();
         $unclear = MoneyDifference::query()->whereIn('refund_id', $ids)->where('kind', DifferenceKind::RefundUnknown->value)->where('status', 'open')->pluck('refund_id');
-        $asked = MoneyApproval::query()->where('kind', TellPanel::KIND)->whereIn('subject_id', $unclear)->where('status', 'pending')->pluck('subject_id');
+        $asked = MoneyApproval::query()->where('kind', TellPanel::KIND)->whereIn('subject_id', $unclear->merge($refunds->filter(RefundQueue::isHeldUp(...))->modelKeys()))->where('status', 'pending')->pluck('subject_id');
         $names = StaffNames::of($refunds->pluck('requested_by'));
         $own = $this->own($viewer, $refunds->pluck('checkout'));
         $gate = Gate::forUser($viewer);
         [$mayGive, $mayRead] = [$gate->allows(MoneyRights::HAND_REFUND), $gate->allows('payments.ledger.read')];
 
-        return array_values($refunds->map(static function (Refund $refund) use ($unclear, $asked, $names, $own, $mayGive, $mayRead): array {
+        return array_values($refunds->map(function (Refund $refund) use ($unclear, $asked, $names, $own, $mayGive, $mayRead): array {
             $isParked = RefundQueue::isParked($refund);
-            $isUnclear = $unclear->contains($refund->id);
+            $isHeldUp = RefundQueue::isHeldUp($refund);
+            $isUnclear = $unclear->contains($refund->id) || $this->queue->mayBeLetGo($refund);
+            // Held up: finance looks for the numbers it waits for, its own one does not exist yet.
+            $bankNumber = $isHeldUp ? implode(', ', $refund->rule_snapshot[RefundQueue::WAITS_FOR] ?? []) : $refund->gateway_refund_no;
             $basket = $refund->checkout;
             $may = $mayGive && $basket !== null && ! $own[OwnSide::key($basket->payer_user_id, $basket->person_id)];
 
             return ['id' => $refund->id, 'status' => $refund->status, 'reason' => $refund->reason_code, 'amountTaka' => $refund->amount_taka, 'walletTaka' => $refund->wallet_taka,
-                'toSendTaka' => $refund->to_send_taka, 'bankNumber' => $refund->gateway_refund_no, 'askedBy' => $names[$refund->requested_by] ?? null,
-                'createdAt' => $refund->created_at->toIso8601ZuluString(), 'stuck' => $isParked ? 'tries_over' : ($isUnclear ? 'unclear' : null),
+                'toSendTaka' => $refund->to_send_taka, 'bankNumber' => $bankNumber, 'askedBy' => $names[$refund->requested_by] ?? null,
+                'createdAt' => $refund->created_at->toIso8601ZuluString(), 'stuck' => $isHeldUp || $isUnclear ? 'unclear' : ($isParked ? 'tries_over' : null),
                 'paymentUrl' => $refund->payment_id === null || ! $mayRead ? null : MoneyAddress::payment($refund->payment_id),
                 'againUrl' => $may && $isParked ? MoneyAddress::refund($refund->id, 'again') : null,
                 'toWalletUrl' => $may && $isParked ? MoneyAddress::refund($refund->id, 'to-wallet') : null,

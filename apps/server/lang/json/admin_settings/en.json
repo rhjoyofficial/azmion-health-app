@@ -72,6 +72,7 @@
     "admin_settings.percent_help.refunds.queue_leave_after_doctor_bp": "Refund share when an instant patient leaves after a doctor said yes, as a percent.",
     "admin_settings.percent_help.noshow.patient_fee_kept_bp": "Share of the fee kept when the patient does not join, as a percent.",
     "admin_settings.percent_help.quality.sample_bp": "Share of consults picked for quality review, as a percent.",
+    "admin_settings.percent_help.tokens.max_earn_bp": "Largest share of what a patient paid that tokens may give back, as a percent.",
     "admin_settings.percent_help.tokens.max_redeem_bp": "Largest share of one bill payable in tokens, as a percent.",
     "admin_settings.global.title": "Value for everyone",
     "admin_settings.global.default": "Default: {value}",
@@ -149,5 +150,6 @@
     "admin_settings.history.action.clear": "Override removed",
     "admin_settings.history.action.cancel": "Scheduled change cancelled",
     "admin_settings.history.cancelled_by": "Cancelled by {who}, {when}",
-    "admin_settings.use_again": "Use this value again"
+    "admin_settings.use_again": "Use this value again",
+    "admin_settings.percent_help.services.commission_bp": "Platform share of an order at a partner lab or pharmacy, as a percent, when nothing else was agreed with the partner."
 }

@@ -12,6 +12,7 @@ import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
+import { ValuesOfPaper } from '@/kit/vault/value-view';
 import { VaultFrame } from '@/kit/vault/vault-frame';
 import type { VaultItemPageProps } from '@/types/vault-pages';
 import { OriginalPdf } from './parts/original-pdf';
@@ -153,6 +154,24 @@ export default function VaultItem(props: VaultItemPageProps) {
                 </dl>
                 {own ? <OwnSideActions paper={props} own={own} /> : null}
             </AccountCard>
+            {props.values.length > 0 || own ? (
+                <AccountCard title={t('vault_values.view.from_paper')}>
+                    {props.values.length > 0 ? (
+                        <ValuesOfPaper values={props.values} />
+                    ) : null}
+                    {own ? (
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={`self-start ${wrapButton}`}
+                        >
+                            <Link href={own.valuesUrl}>
+                                {t('vault_pages.values.type_paper')}
+                            </Link>
+                        </Button>
+                    ) : null}
+                </AccountCard>
+            ) : null}
             {own?.original ? (
                 <AccountCard title={t('vault_pages.original.title')}>
                     <OriginalPdf

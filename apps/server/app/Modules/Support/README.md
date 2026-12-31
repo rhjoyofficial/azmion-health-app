@@ -33,11 +33,21 @@ The bell takes its number from the shared prop `unreadNotices` (`BellCount`): on
 - **Data rights**: `DataRights/SupportSection` gives the copy and does the ending of an account; `EndContactMessagesJob` ends old contact messages.
 - **Links in our texts** go only to our own addresses; `Support/WebAddresses` is the one place that decides what an address is.
 
+## Reviews (WP-15c)
+
+- **Who gives one** is asked in `ReviewSide` alone: the person's own login or a manager of the family, for a consult that was held to its end, for 30 days. For everybody else the page is not there. The database asks again (`reviews_guard`), and never takes one from the doctor, also not from another login on the same number.
+- **Nobody changes a word.** What was written stands sealed in `comment_enc`; `PublishReview` copies it into `comment`, and no form sends any. A fault of the words keeps the stars (`ReviewReasons::WORDS_LEFT_OUT`), and few stars is no reason to refuse.
+- **`ReviewDesk`** hides a review from its author and from its doctor. What each of our people decided stands in `ReviewNumbers`, for the admins alone.
+- **The public number** is written by `CountReviewsJob` and nobody else, on the first of the month and only when `reviews.group_size` reviews have come or gone. `RatingOf` and `PublicReviews` read it: nothing while `reviews.ratings_enabled` is off, nothing below `reviews.min_to_show`.
+- **Taken back** is for good: the words are deleted in the same moment, the stars leave with the next monthly step.
+- **The doctor's own words** about a consult (`GiveFeedback`) are the same table with `author_side = 'doctor'`. They are never public; operations and the medical lead read them at `/admin/consult-notes` after somebody let them through.
+- The page of a booking asks `Booking\Contracts\ReviewDoor`, bound here by `WayToReview`.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.
 - `helplines`, `hospitals`, `danger_signs` are rule data: a row may be written, changed or removed only while its rule set is a `draft` of the matching kind (`core_rule_entry_guard()`); TRUNCATE is refused.
-- `reviews`: one per side per consult; a rating (1 to 5) only from the patient side.
+- `reviews`: one per side per consult, for a consult that was held to its end; stars (1 to 5) from the patient's side only; what was given never changes, public words come only with an approval by one of our people who is no party; a row leaves only by retention.
 
 ## For the feature work packages
 

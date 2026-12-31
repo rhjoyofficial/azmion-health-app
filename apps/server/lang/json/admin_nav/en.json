@@ -31,6 +31,7 @@
     "admin_nav.pages": "Website pages",
     "admin_nav.videos": "Health videos",
     "admin_nav.video_reviews": "Approve videos",
+    "admin_nav.video_reports": "Video reports",
     "admin_nav.settings": "Settings",
     "admin_nav.brand": "Brand",
     "admin_nav.rules": "Rules",
@@ -65,5 +66,11 @@
     "admin_nav.support_tasks": "Task list",
     "admin_nav.alarm_phones": "Phones for the night",
     "admin_nav.complaints": "Complaints",
-    "admin_nav.contact": "Contact page"
+    "admin_nav.contact": "Contact page",
+    "admin_nav.recording_rules": "Recording rules",
+    "admin_nav.recording_requests": "Recording requests",
+    "admin_nav.quality_reviews": "Quality of calls",
+    "admin_nav.partner_orders": "Orders",
+    "admin_nav.reviews": "Reviews",
+    "admin_nav.consult_notes": "Notes of the doctors"
 }

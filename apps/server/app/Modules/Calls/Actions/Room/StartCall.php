@@ -7,10 +7,12 @@ namespace App\Modules\Calls\Actions\Room;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Booking\Support\ConsentHolds;
+use App\Modules\Calls\Actions\Rules\StricterMode;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallProblem;
+use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\MayEnter;
 use App\Modules\Calls\Support\OwnDoctor;
@@ -28,11 +30,13 @@ final class StartCall
         private readonly PracticeLock $door,
         private readonly MayEnter $mayEnter,
         private readonly ConsentHolds $consent,
+        private readonly ConsentTalk $talk,
         private readonly OwnDoctor $ownDoctor,
         private readonly ConsultRows $rows,
         private readonly OpenSession $sessions,
         private readonly LookAtRoom $look,
         private readonly RingPatient $ring,
+        private readonly StricterMode $stricter,
         private readonly Clock $clock,
     ) {}
 
@@ -55,8 +59,11 @@ final class StartCall
             if ($this->consent->passIsOffered($consult->booking_id)) {
                 throw new CallProblem('pass_offered');
             }
-            if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id)) {
+            if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id) && ! $this->talk->isPossible($consult)) {
                 throw new CallProblem('consent_due');
+            }
+            if ($consult->started_at === null) {
+                $this->stricter->apply($consult);
             }
             $session = $this->sessions->handle($consult, CallRole::Doctor);
             if ($session->started_at === null) {

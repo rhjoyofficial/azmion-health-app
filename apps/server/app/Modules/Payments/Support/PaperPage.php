@@ -62,7 +62,7 @@ final class PaperPage
                 'papers.number' => $paper->number,
                 'papers.date' => DateFormat::dateTime($paper->issued_at, $digits),
                 'papers.of_receipt' => $isBack ? Invoice::query()->where('checkout_id', $basket->id)->where('kind', PaperKind::Receipt->value)->value('number') : null,
-                'papers.for' => $number === null ? $what : Words::get('papers.with_booking', ['what' => $what, 'number' => $number]),
+                'papers.for' => $number === null ? $what : Words::get($basket->purpose_type === 'service_order' ? 'papers.with_order' : 'papers.with_booking', ['what' => $what, 'number' => $number]),
             ]),
             'lines' => InvoiceLine::query()->where('invoice_id', $paper->id)->orderBy('sort')->get()
                 ->map(static fn (InvoiceLine $line): array => [Words::get("papers.line.{$line->description}"), $money($line->amount_taka)])->all(),

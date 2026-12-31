@@ -7,7 +7,7 @@ declare(strict_types=1);
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
  * 196 spec rows = 297 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09,
  * the limiters site, site_search and site_video of plan-WP-10, the four of plan-WP-08, doctor_registration of plan-WP-11,
- * danger_check of plan-WP-12, upload_pages and vault_files of plan-WP-18, the three video_* of plan-WP-23,
+ * danger_check of plan-WP-12, upload_pages, vault_files and vault_values of plan-WP-18, the three video_* of plan-WP-23,
  * plus the rows with spec_row null, each named below or beside its row.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
@@ -123,6 +123,10 @@ declare(strict_types=1);
  *
  * Named departures of plan-WP-19 (decisions 18 and 19): two rows with spec_row null, noshow.free_after_doctor_move (class money)
  * and doctor_emergency.tell_office_after (none).
+ *
+ * Named departures of 18b (plan-WP-18 decision 48): NEW rate_limits.vault_values ([60, 60] per user), sensitive like its siblings; six
+ * clinical numbers alerts.* and the switch vault.values_open (off; step-up, class role), all with spec_row null, edited like
+ * alerts.critical_ack_minutes.
  */
 
 return [
@@ -533,6 +537,64 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes to acknowledge a critical value before it is escalated.',
+    ],
+    // 18b of plan-WP-18 decision 48: SAMPLE clinical numbers until the medical lead has signed them.
+    [
+        'key' => 'alerts.critical_outcome_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 5, 'max' => 240, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes a doctor who took a critical value alert has to say what was done, before it is escalated.',
+    ],
+    [
+        'key' => 'alerts.critical_fold_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 15,
+        'min' => 1, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes in which a second dangerous value of the same test joins the alert that waits. Never more than the minutes to acknowledge.',
+    ],
+    [
+        'key' => 'alerts.false_alarm_cooling_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 0,
+        'min' => 0, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes after a false alarm in which the same value raises no new alert. 0 = every dangerous value raises one.',
+    ],
+    [
+        'key' => 'alerts.adult_limits_min_age_years', 'spec_row' => null, 'type' => 'int',
+        'default' => 12,
+        'min' => 0, 'max' => 18, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Under this age, in years, the danger limits of an adult are not used for values that depend on age; the page says so.',
+    ],
+    [
+        'key' => 'alerts.value_max_age_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 0, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A dangerous value older than these days calls no doctor; the page says what to do. 0 = no limit.',
+    ],
+    [
+        'key' => 'alerts.wellness_values_alert', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Dangerous values that people measure at home call a duty doctor, like values from a report.',
+    ],
+    // The last line of the launch gate: shut until alerts are answered by people.
+    [
+        'key' => 'vault.values_open', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'People may type values of a report and of the log at home. Turn it on last: a dangerous value then calls a duty doctor.',
     ],
     // 2.7 Calls and recordings
     [
@@ -1171,6 +1233,14 @@ return [
         'description' => 'Rate limit on opening pictures and PDFs of the vault, per user: [count, minutes].',
     ],
     [
+        'key' => 'rate_limits.vault_values', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [60, 60], // plan-WP-18 decision 48
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on typed values, per user: [count, minutes].',
+    ],
+    [
         'key' => 'api.idempotency_hours', 'spec_row' => 'api.idempotency_hours', 'type' => 'int',
         'default' => 24,
         'min' => 1, 'max' => 168, 'allowed' => null,
@@ -1517,6 +1587,22 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds the AI may take for an answer: write is for text, hear is for sound.',
     ],
+    [
+        'key' => 'ai.missing_piece_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 15,
+        'min' => 5, 'max' => 120, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes after a call the AI waits for a missing piece of the recording before it writes the drafts without it.',
+    ],
+    [
+        'key' => 'ai.max_new_drafts', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 0, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How often the AI may write the drafts of one consult anew.',
+    ],
     // 2.13 Prescriptions and documents
     [
         'key' => 'rx.paper_size', 'spec_row' => 'rx.paper_size', 'type' => 'enum',
@@ -1670,7 +1756,7 @@ return [
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Ratings switch: patients may rate, and ratings show in the doctor\'s own performance view.',
+        'description' => 'Ratings switch: the rating of a doctor and the published words are shown to everybody. Patients can always review a consult.',
     ],
     [
         'key' => 'reviews.ask_after_minutes', 'spec_row' => 'reviews.ask_after_minutes', 'type' => 'int',
@@ -1860,7 +1946,7 @@ return [
     ],
     [
         'key' => 'retention.recordings_video.years', 'spec_row' => 'retention.recordings_video.years', 'type' => 'int',
-        'default' => 5,
+        'default' => 1,
         'min' => 0, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
@@ -2799,6 +2885,23 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days a message of the contact page is kept after it was answered. A complaint is kept for as long as every complaint.',
     ],
+    // plan-WP-15 decision 41, 15c.
+    [
+        'key' => 'reviews.min_to_show', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 3, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A doctor with fewer published reviews than this shows no rating and no words at all.',
+    ],
+    [
+        'key' => 'reviews.group_size', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 3, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The rating of a doctor changes once a month, and only when so many reviews have come or gone. So nobody can work out who gave which stars.',
+    ],
     [
         'key' => 'rate_limits.support_write', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
         'default' => [20, 60],
@@ -2929,6 +3032,70 @@ return [
         'description' => 'After so many minutes a call ends by itself.',
     ],
     [
+        'key' => 'recordings.copy_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A copy of a recording that was made for watching is deleted so many hours after it was last played. The recording itself stays.',
+    ],
+    [
+        'key' => 'recordings.request_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 14, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'When a request for an older recording is delivered, the patient can watch it for so many days.',
+    ],
+    [
+        'key' => 'calls.consent_talk_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 2, 'max' => 15, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'When the patient says yes by voice, the doctor and the patient may talk about it for so many minutes. After that the call ends and everything paid goes back.',
+    ],
+    [
+        'key' => 'calls.spoken_consent_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 120,
+        'min' => 60, 'max' => 300, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'After "Patient agreed" the doctor has so many seconds to ask once more on the recording and to confirm. After that it counts as a no.',
+    ],
+    [
+        'key' => 'recordings.piece_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 2, 'max' => 15, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'A recording is written in pieces of so many minutes. If the recorder dies, at most one piece is lost.',
+    ],
+    [
+        'key' => 'recordings.track_wait_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'So many seconds the call waits, before the two hear each other, until every voice is being recorded.',
+    ],
+    [
+        'key' => 'recordings.min_free_gb', 'spec_row' => null, 'type' => 'int',
+        'default' => 25,
+        'min' => 5, 'max' => 500, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Below so many GB of free space nothing new is recorded, so that prescriptions can still be kept. It must be lower than the same limit for health videos.',
+    ],
+    [
+        'key' => 'recordings.wait_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 10, 'max' => 120, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'So many seconds we try to start the recording. Then the doctor may begin the call without it, and the office is told.',
+    ],
+    [
         'key' => 'rate_limits.call_token', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
         'default' => [12, 1],
         'min' => 1, 'max' => 10000, 'allowed' => null,
@@ -2967,6 +3134,159 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on the messages of the call server, per IP: [count, minutes].',
+    ],
+    // Orders at partner labs and pharmacies (plan-WP-22).
+    [
+        'key' => 'services.commission_bp', 'spec_row' => null, 'type' => 'bp',
+        'default' => 1000,
+        'min' => 0, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Platform share of an order at a partner lab or pharmacy, in basis points (1000 = 10%), when nothing else was agreed with the partner.',
+    ],
+    [
+        'key' => 'services.enabled_kinds', 'spec_row' => null, 'type' => 'text_list',
+        'default' => ['lab_home_collection', 'lab_walk_in'],
+        'min' => 0, 'max' => null, 'allowed' => ['lab_home_collection', 'lab_walk_in', 'medicine'],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'What patients can order from partners now; an empty list closes ordering.',
+    ],
+    [
+        'key' => 'services.pay_minutes_lab', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 5, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes a patient has to pay an order at a lab before it ends.',
+    ],
+    [
+        'key' => 'services.lab_reports_open', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Partner labs may add a report to the record of the patient of their order. Outside sample mode only when dangerous values reach a doctor (WP-18b).',
+    ],
+    [
+        'key' => 'services.report_undo_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours in which a lab itself may take back a report it has added; after that the office does it.',
+    ],
+    [
+        'key' => 'services.report_late_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 14,
+        'min' => 0, 'max' => 90, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days after the end of an order in which the lab may still add a report.',
+    ],
+    [
+        'key' => 'services.days_ahead', 'spec_row' => null, 'type' => 'int',
+        'default' => 14,
+        'min' => 1, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How many days ahead a visit at home can be asked for.',
+    ],
+    [
+        'key' => 'services.windows', 'spec_row' => null, 'type' => 'text_list',
+        'default' => ['08:00-10:00', '10:00-12:00', '16:00-18:00'],
+        'min' => 1, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Parts of the day in which somebody can come to the house, in Dhaka time (HH:MM-HH:MM).',
+    ],
+    [
+        'key' => 'services.free_cancel_until', 'spec_row' => null, 'type' => 'enum',
+        'default' => 'partner_started',
+        'min' => null, 'max' => null, 'allowed' => ['partner_yes', 'partner_started'],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Until when a patient can cancel a paid order alone and get all of the money back.',
+    ],
+    [
+        'key' => 'rate_limits.service_orders', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [20, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on orders at partner labs and pharmacies, per user: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.partner_actions', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [120, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on what a login of a partner does with orders, per user: [count, minutes].',
+    ],
+    [
+        'key' => 'coupons.enabled', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Discount codes switch; when off, no new code is taken, and one that is used already still comes back.',
+    ],
+    [
+        'key' => 'tokens.max_earn_bp', 'spec_row' => null, 'type' => 'bp',
+        'default' => 1000,
+        'min' => 0, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Largest share of what a patient paid that tokens may give back, in basis points.',
+    ],
+    [
+        'key' => 'tokens.returned_min_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 1, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Tokens that come back without the patient\'s own cancel stay good for at least this many days.',
+    ],
+    [
+        'key' => 'invite.enabled', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Invites switch; when off, no new invite code is taken. Rewards for friends who joined before are still paid.',
+    ],
+    [
+        'key' => 'invite.max_rewards', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 1000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Most invite rewards one person gets in the days of invite.reward_window_days.',
+    ],
+    [
+        'key' => 'invite.reward_window_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 90,
+        'min' => 1, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Days over which the invite rewards of one person are counted.',
+    ],
+    [
+        'key' => 'perks.doctor_signal', 'spec_row' => null, 'type' => 'json',
+        'default' => ['all_bp' => 2000, 'consults' => 5, 'days' => 30, 'share_bp' => 5000],
+        'min' => 1, 'max' => 10000, 'allowed' => ['required_keys' => ['share_bp', 'consults', 'all_bp', 'days']],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'When finance sees a doctor in red: our discounts paid share_bp of the price or more, in so many consults, and in all_bp of all consults of so many days.',
+    ],
+    [
+        'key' => 'rate_limits.coupon_check', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => ['per_account' => [10, 10], 'per_ip' => [60, 60]],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Wrong discount codes, per login and per IP: [count, minutes].',
     ],
     // plan-WP-12 decision 43 (12c).
     [

@@ -9,6 +9,7 @@ import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
 import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
+import { reportedVideo } from '@/kit/test/patient-video-fixtures';
 import {
     film,
     libraryRow,
@@ -28,6 +29,7 @@ import {
 } from '@/kit/test/video-fixtures';
 import { COVER, expectTouchSize } from '@/kit/test/video-looks';
 import VideoLibrary from './index';
+import VideoReports from './reports';
 import ReviewVideos from './review';
 import ShowVideo from './show';
 import VideoTopics from './topics';
@@ -58,6 +60,33 @@ const review = videoReview({
 });
 
 const pages: [string, ReactElement, string?][] = [
+    [
+        'reports',
+        <VideoReports
+            key="reports"
+            maxNoteLength={500}
+            videos={{
+                data: [
+                    reportedVideo(),
+                    reportedVideo({
+                        title: 'Sample video of the staff member',
+                        href: '/admin/videos/own',
+                        isOwn: true,
+                        people: null,
+                        reasons: [],
+                        notes: null,
+                        answer: null,
+                        version: null,
+                        firstAt: null,
+                        isUrgent: false,
+                    }),
+                ],
+                meta: { page: 1, limit: 20, total: 2, last_page: 1 },
+                links: { first: null, prev: null, next: null, last: null },
+            }}
+        />,
+        '/admin/videos/reports',
+    ],
     [
         'library',
         <VideoLibrary

@@ -139,7 +139,7 @@ final class PracticeGateway implements PaymentGateway
         return match ($how) {
             PracticeRefund::Refunded => new BankRefund('done', self::reference($order->refundNo)),
             PracticeRefund::OnItsWay => new BankRefund('processing', self::reference($order->refundNo)),
-            PracticeRefund::Cancelled => throw new GatewayFailed('refund_cancelled'),
+            PracticeRefund::Cancelled => throw new GatewayFailed(GatewayFailed::REFUND_CANCELLED),
             default => throw new GatewayFailed('no answer'),
         };
     }

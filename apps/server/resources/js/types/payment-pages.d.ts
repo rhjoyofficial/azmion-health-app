@@ -52,11 +52,16 @@ export type RefundStatus =
     | 'failed'
     | 'rejected';
 
-/** The kinds of a price line; the word is `payments.line.<value>`. `wallet` is below zero. */
+/** The kinds of a price line; the word is `payments.line.<value>`. `wallet` and the discounts are below zero. */
 export type PriceLineKind =
     | 'doctor_service'
+    | 'service_item'
     | 'platform_fee'
     | 'fee_difference'
+    | 'perk_discount'
+    | 'loyalty_discount'
+    | 'coupon_discount'
+    | 'token_discount'
     | 'due'
     | 'wallet';
 
@@ -131,6 +136,31 @@ export type PracticeBankPage = {
 // ---------------------------------------------------------------- Patient (group B)
 
 /** Who: side. The quote is made anew at every visit; the total of the chosen one goes back with the press. */
+/** What a code and tokens do to the price. The steps come by themselves and stand in the lines. */
+export type PriceDiscount = {
+    /** Asks for the sums with another code or other tokens (POST `coupon`, `use_tokens`; the answer is a PriceAnswer). It writes nothing. */
+    url: string;
+    /** False: codes are paused, for everybody. */
+    takesCodes: boolean;
+    /** The code that counts now, as we write it. */
+    code: string | null;
+    codeTaka: number;
+    usesTokens: boolean;
+    /** So much of it could be paid with tokens; 0: no switch. */
+    mostTokenTaka: number;
+    mostTokens: number;
+    /** All own tokens that may be used now, and those that end first; `at` is their last moment. */
+    freeTokens: number;
+    firstEnd: { at: string; tokens: number } | null;
+};
+
+export type PriceAnswer = {
+    withWallet: Quote | null;
+    withoutWallet: Quote;
+    /** Null: nothing makes this less (an open amount that is paid alone). */
+    discount: PriceDiscount | null;
+};
+
 export type PayPage = {
     /** The bar "acting for", from the person in the address; null for the own person. */
     barName: string | null;
@@ -148,6 +178,7 @@ export type PayPage = {
     /** What "use my wallet" switches between. Null: nothing in the wallet, so no switch. */
     withWallet: Quote | null;
     withoutWallet: Quote;
+    discount: PriceDiscount | null;
     /** Somebody else pays right now: the button reads "pay instead" and sends `instead`. */
     isPaidByAnother: boolean;
     /** A payment that runs: an own one for this booking, or another one that holds an open due of the person (N11). Null: none, or it may not be named. */
@@ -163,6 +194,8 @@ export type PayPage = {
     bookingUrl: string;
     /** An open amount of before, without a booking: no time is kept for it. */
     isDueAlone: boolean;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
 };
 
 /** Who: payer. It asks `stateUrl` again every few seconds, slower with time. */
@@ -171,6 +204,8 @@ export type WaitPage = {
     stateUrl: string;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
     /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
     /** The payment under "my payments": where the money is. */
@@ -232,6 +267,8 @@ export type MyPaymentPage = {
     isPaperBeingMade: boolean;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;
@@ -355,6 +392,9 @@ export type WaitingAsk =
     | 'wallet_up'
     | 'wallet_down'
     | 'waive'
+    | 'partner_share'
+    | 'coupon'
+    | 'step'
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */
@@ -370,9 +410,9 @@ export type WaitingRow = {
     asks: WaitingAsk;
     /** Null for a setting: no money moves. */
     amountTaka: number | null;
-    /** The setting and its new value, in words; null for everything else. */
+    /** The setting and its new value, the code or the step and what it gives, or our new share of a partner, in words; null for everything else. */
     setting: string | null;
-    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. */
+    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. Or the partner whose share changes. */
     whose: string | null;
     /** The account that a doctor who has left is to get, for whoever may answer; null for everybody and everything else. */
     account: OfficePayoutAccount | null;

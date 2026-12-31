@@ -12,6 +12,7 @@ use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ConsultAccessResolver;
 use App\Core\Auth\Contracts\EmergencyAccessResolver;
+use App\Core\Auth\Contracts\InviteDoor;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
@@ -28,6 +29,7 @@ use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoSentInvitations;
 use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
+use App\Core\Auth\NoInvites;
 use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\DataRights\Defaults\NoBlockers;
@@ -43,6 +45,7 @@ use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Directory\VideoDoctors;
 use App\Core\Documents\GotenbergPdfMaker;
 use App\Core\Documents\PdfMaker;
+use App\Core\Files\BucketDisks;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
@@ -80,6 +83,7 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
@@ -88,6 +92,7 @@ use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\RecordingFloorBelowVideoFloor;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\RxCheckAddress;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
@@ -165,6 +170,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->tag([
             ReplayBelowRecordingRetention::class,      // 1
             VideoRetentionWithinRecordings::class,     // 2
+            RecordingFloorBelowVideoFloor::class,      // plan-WP-16 decision 25
             ConsultWindowCoversFollowUp::class,        // 3
             QueueWaitAllowsThreeOffers::class,         // 4
             UploadTargetBelowOriginal::class,          // 5
@@ -185,6 +191,7 @@ final class CoreServiceProvider extends ServiceProvider
             RxCheckAddress::class,
             DocumentIssuer::class,
             PaymentCheckPlan::class,
+            DoctorSignalNumbers::class,
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
             SmsByNotice::class,
@@ -232,6 +239,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AccountDisplayName::class, KindRoutedDisplayName::class);
         $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
+        $this->app->bindIf(InviteDoor::class, NoInvites::class);
         $this->app->bindIf(SentInvitations::class, NoSentInvitations::class);
         // plan-WP-08 decision 51: who is switched off is the Accounts module's answer.
         $this->app->bindIf(SwitchedOffPeople::class, NobodyOff::class);
@@ -264,6 +272,9 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // A bucket without a store must not show up with the first file of a patient (plan-WP-16 decision 27).
+        BucketDisks::assertComplete();
+
         // The words of the notices are kept while a job runs, also when it breaks: JobAttempted comes in every case.
         Event::listen(JobProcessing::class, fn () => $this->app->make(NoticeWords::class)->jobBegins());
         Event::listen(JobAttempted::class, fn () => $this->app->make(NoticeWords::class)->jobEnds());

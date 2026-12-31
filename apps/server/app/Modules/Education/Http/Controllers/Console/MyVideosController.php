@@ -10,6 +10,7 @@ use App\Modules\Education\Actions\Own\ChangeVideoCover;
 use App\Modules\Education\Actions\Own\ChooseAnotherFilm;
 use App\Modules\Education\Actions\Own\CreateVideo;
 use App\Modules\Education\Actions\Own\DeleteOwnVideo;
+use App\Modules\Education\Actions\Own\ResetVideoCover;
 use App\Modules\Education\Actions\Own\SaveVideoText;
 use App\Modules\Education\Actions\Own\SubmitVideo;
 use App\Modules\Education\Actions\Own\TakeBackVideo;
@@ -66,6 +67,13 @@ final class MyVideosController
     public function anotherFilm(ChangeVideoRequest $request, string $video, ChooseAnotherFilm $another): RedirectResponse
     {
         $another->handle($request->actor(), VideoSide::Doctor, $video, ETag::sent($request));
+
+        return self::page($video);
+    }
+
+    public function filmCover(ChangeVideoRequest $request, string $video, ResetVideoCover $reset): RedirectResponse
+    {
+        $reset->handle($request->actor(), VideoSide::Doctor, $video, ETag::sent($request));
 
         return self::page($video);
     }

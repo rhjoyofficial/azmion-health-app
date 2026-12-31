@@ -12,6 +12,7 @@ use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\RosterFixtures;
+use Tests\Support\TalkFixtures;
 use Tests\Support\VisitAiFixtures;
 
 uses(RefreshDatabase::class);
@@ -27,6 +28,7 @@ beforeEach(function (): void {
     FlowsFixtures::boot();
     BookingFixtures::shop();
     $this->ai = VisitAiFixtures::service();
+    $this->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard(TalkFixtures::SAID)]];
     [$user, $person] = BookingFixtures::signedUp();
     $this->booking = VisitAiFixtures::visit($user, $person->id, RosterFixtures::doctor(['DUT'])->id, '2027-01-15 12:50');
     $this->lines = [];
@@ -41,14 +43,15 @@ it('writes no word of anybody down', function (Closure $trouble, bool $isLogged)
     $trouble($this->ai);
     VisitAiFixtures::speaks($this->booking);
     VisitAiFixtures::writes($this->booking);
-    expect(AiJob::query()->exists())->toBeTrue()->and($this->lines !== [])->toBe($isLogged);
+    TalkFixtures::on($this->booking)->piece('patient', 1, 'OggS made up sound of a call');
+    expect(AiJob::query()->where('kind', 'transcribe_track')->exists())->toBeTrue()->and(AiJob::query()->exists())->toBeTrue()->and($this->lines !== [])->toBe($isLogged);
 
     $rows = '';
-    foreach (['ai_jobs', 'ai_drafts', 'ai_draft_items', 'ai_usage_days', 'audit_logs', 'failed_jobs'] as $table) {
+    foreach (['ai_jobs', 'ai_drafts', 'ai_draft_items', 'ai_usage_days', 'transcript_segments', 'audit_logs', 'failed_jobs'] as $table) {
         $rows .= json_encode(DB::table($table)->get()->map(fn (object $row): array => array_map(
             static fn (mixed $value): mixed => is_resource($value) ? null : $value, (array) $row)), JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
-    foreach ([VisitAiFixtures::WROTE, VisitAiFixtures::SAID, VisitAiFixtures::LINE, AI_LOG_LINE, 'Rahima', 'made up sound'] as $words) {
+    foreach ([TalkFixtures::SAID, VisitAiFixtures::WROTE, VisitAiFixtures::SAID, VisitAiFixtures::LINE, AI_LOG_LINE, 'Rahima', 'made up sound'] as $words) {
         expect(implode("\n", $this->lines))->not->toContain($words)->and($rows)->not->toContain($words);
     }
 })->with([
@@ -56,6 +59,7 @@ it('writes no word of anybody down', function (Closure $trouble, bool $isLogged)
     'an answer of another form' => [function ($ai): void {
         $ai->results['pre_visit_brief'] = ['lines' => [['advice' => AI_LOG_LINE]]];
         $ai->results['voice_note_summary'] = [AI_LOG_LINE => AI_LOG_LINE];
+        $ai->results['transcribe_track'] = ['segments' => [[AI_LOG_LINE => AI_LOG_LINE]]];
     }, true],
     'a sentence in place of a code' => [function ($ai): void {
         $ai->error = AI_LOG_LINE;

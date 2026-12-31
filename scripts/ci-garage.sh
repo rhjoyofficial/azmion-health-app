@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a throwaway Garage S3 node for CI and creates the 9 test buckets the FileStore tests use
+# Starts a throwaway Garage S3 node for CI and creates the 10 test buckets the FileStore tests use
 # (same image and garage.toml as infra/local; buckets as scripts/setup-local.ps1 makes them).
 # Needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (CI-only values, set in the workflow).
 # Optional: GARAGE_CI_NAME (container name, default garage-ci), GARAGE_CI_PORT (host port, default 3900).
@@ -26,8 +26,8 @@ for _ in $(seq 1 30); do
 done
 docker exec "$name" /garage key info "$AWS_ACCESS_KEY_ID" >/dev/null
 
-for bucket in vault clinical-docs recordings replay-cache staging exports public-media backups health-videos; do
+for bucket in vault clinical-docs recordings replay-cache staging exports public-media backups health-videos intake; do
   docker exec "$name" /garage bucket create "dorodi-test-${bucket}" >/dev/null
   docker exec "$name" /garage bucket allow --read --write --owner "dorodi-test-${bucket}" --key "$AWS_ACCESS_KEY_ID" >/dev/null
 done
-echo "Garage ready on 127.0.0.1:${port} with 9 test buckets."
+echo "Garage ready on 127.0.0.1:${port} with 10 test buckets."

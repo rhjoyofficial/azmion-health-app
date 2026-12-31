@@ -79,9 +79,11 @@ final class VideoSample extends SamplePart
         $videos = DB::table('health_videos')->where('is_sample', true);
         // A tester may have sent films to a sample video: its pieces, its subtitles and older films go as well.
         $ofVideos = fn (string $table, string $column) => DB::table($table)->whereIn('video_id', (clone $videos)->select('id'))->whereNotNull($column)->pluck($column);
+        // The own cover, and the picture out of a film that a tester sent.
+        $covers = [...(clone $videos)->whereNotNull('cover_file_id')->pluck('cover_file_id'), ...(clone $videos)->whereNotNull('film_cover_file_id')->pluck('film_cover_file_id')];
         $files = collect([
             ...(clone $videos)->whereNotNull('source_file_id')->pluck('source_file_id'),
-            ...(clone $videos)->whereNotNull('cover_file_id')->pluck('cover_file_id'),
+            ...$covers,
             ...(clone $videos)->whereNotNull('caption_file_id')->pluck('caption_file_id'),
             ...$ofVideos('health_video_renditions', 'file_id'),
             ...$ofVideos('health_video_statements', 'source_file_id'),
@@ -89,7 +91,6 @@ final class VideoSample extends SamplePart
             ...DB::table('health_video_upload_pieces as p')->join('health_video_uploads as u', 'u.id', '=', 'p.upload_id')
                 ->whereIn('u.video_id', (clone $videos)->select('id'))->pluck('p.file_id'),
         ])->unique()->values()->all();
-        $covers = (clone $videos)->whereNotNull('cover_file_id')->pluck('cover_file_id')->all();
 
         // The table refuses to delete a published video and to take off a public one with its flag still set.
         (clone $videos)->where('status', 'published')->update($this->takenOff());
@@ -102,7 +103,7 @@ final class VideoSample extends SamplePart
             ->orWhereIn('user_id', DB::table('users')->where('is_sample', true)->select('id')));
         $this->delete($tally, 'health_videos', fn ($query) => $query->where('is_sample', true));
 
-        foreach ($covers as $cover) {
+        foreach (array_unique($covers) as $cover) {
             $files = [...$files, ...DB::table('files')->where('bucket', 'public-media')->where('object_key', 'like', "video-cover-variants/{$cover}/%")->pluck('id')];
         }
         if ($files === []) {

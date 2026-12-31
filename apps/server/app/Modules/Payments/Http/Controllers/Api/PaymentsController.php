@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Http\Controllers\Api;
 
 use App\Core\Http\ListQuery;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
 use App\Modules\Payments\Actions\Checkout\WatchPayment;
+use App\Modules\Payments\Http\Requests\PriceRequest;
 use App\Modules\Payments\Http\Support\PaymentPages;
+use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\OwnPayment;
 use App\Modules\Payments\Support\OwnPayments;
 use App\Modules\Payments\Support\PaymentProblem;
@@ -26,7 +29,22 @@ final class PaymentsController
     /** @throws PaymentProblem nothing_to_pay (409): paid, given up or run out */
     public function quote(Request $request, string $booking, QuoteCheckout $quote, Purposes $purposes): JsonResponse
     {
-        $offer = $quote->handle(AccountPages::user($request), 'booking', $booking);
+        return self::offer($quote->handle(AccountPages::user($request), 'booking', $booking), $purposes);
+    }
+
+    /**
+     * The same with a code and tokens. It writes nothing.
+     *
+     * @throws PaymentProblem nothing_to_pay, and what Discounts::quote() says about the code
+     */
+    public function price(PriceRequest $request, string $booking, QuoteCheckout $quote, Purposes $purposes): JsonResponse
+    {
+        return self::offer($quote->handle(AccountPages::user($request), 'booking', $booking, $request->wish()), $purposes);
+    }
+
+    /** @throws PaymentProblem nothing_to_pay (409) */
+    public static function offer(CheckoutOffer $offer, Purposes $purposes): JsonResponse
+    {
         if (! $offer->facts->wanted) {
             throw new PaymentProblem('nothing_to_pay');
         }
@@ -40,6 +58,12 @@ final class PaymentsController
             'uses_wallet' => $offer->usesWallet,
             'with_wallet' => $offer->withWallet?->toArray(),
             'without_wallet' => $offer->withoutWallet->toArray(),
+            'coupon' => $offer->discount->couponCode,
+            'coupon_taka' => $offer->discount->couponTaka,
+            'uses_tokens' => $offer->discount->tokenTaka > 0,
+            'most_token_taka' => $offer->discount->mostTokenTaka,
+            'free_tokens' => $offer->discount->freeTokens,
+            'first_end' => $offer->discount->firstEnd === null ? null : ['last_day' => DhakaTime::date($offer->discount->firstEnd), 'tokens' => $offer->discount->firstEndTokens],
             'is_paid_by_another' => $offer->isPaidByAnother,
             'running' => $offer->running,
             // Named only to somebody who may see that payment.
@@ -74,7 +98,8 @@ final class PaymentsController
 
         return self::data([
             ...self::row($payment),
-            'booking_id' => $page['bookingUrl'] === null ? null : Str::afterLast($page['bookingUrl'], '/'),
+            'booking_id' => $page['bookingUrl'] === null || $page['isOrder'] ? null : Str::afterLast($page['bookingUrl'], '/'),
+            'order_id' => $page['bookingUrl'] === null || ! $page['isOrder'] ? null : Str::afterLast($page['bookingUrl'], '/'),
             'lines' => $page['lines'],
             'refunds' => array_map(static fn (array $one): array => self::snake([...array_diff_key($one, ['toWalletUrl' => true]), 'mayTakeWallet' => $one['toWalletUrl'] !== null]), $page['refunds']),
             'may_ask_refund' => $page['askRefundUrl'] !== null,

@@ -55,6 +55,9 @@
         @elseif (($otherAreas = \App\Core\Ui\EarlyFiles::otherAreas($page['component'])) !== '')
             {{-- What app.tsx asks for as soon as it runs on such a page: with its scripts, not after them. --}}
             <link rel="modulepreload" as="script" href="{{ $otherAreas }}"@if (Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}"@endif>
+            @if (($listOfArea = \App\Core\Ui\EarlyFiles::listOfArea($page['component'])) !== '')
+                <link rel="modulepreload" as="script" href="{{ $listOfArea }}"@if (Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}"@endif>
+            @endif
         @endisset
         <x-inertia::head>
             @isset($page['props']['seo'])

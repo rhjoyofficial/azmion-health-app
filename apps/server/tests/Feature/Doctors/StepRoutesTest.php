@@ -29,14 +29,25 @@ const WP11W12_STEP_ROUTES = [
     'POST app/wallet/payouts', 'POST admin/money/dues/{due}/waive', 'POST admin/money/wallets/{user}/adjust', 'POST admin/money/wallet-payouts/{payout}/ask',
     'POST admin/money/wallet-payouts/{payout}/refuse', 'POST admin/money/wallet-payouts/{payout}/paid', 'POST admin/money/wallet-payouts/{payout}/panel',
     'POST admin/money/wallet-payouts/{payout}/account',
+    // The money of doctors (WP-13c): the wish of the doctor, the batches, the bank, holds, and doctors who have left.
+    'POST console/earnings/withdrawals', 'POST console/earnings/withdrawals/{withdrawal}/cancel', 'PUT console/earnings/account', 'POST api/v1/doctor/me/withdrawals',
+    'POST admin/money/withdrawals/{withdrawal}/decide', 'POST admin/money/payout-holds/{doctor}', 'POST admin/money/payout-holds/{doctor}/lift',
+    'POST admin/money/batches', 'POST admin/money/batches/{run}/approve', 'POST admin/money/batches/{run}/cancel',
+    'POST admin/money/batches/{run}/items/{item}/paid', 'POST admin/money/batches/{run}/items/{item}/failed', 'POST admin/money/batches/{run}/items/{item}/returned',
+    'POST admin/money/batches/{run}/items/{item}/account', 'POST admin/money/bank-files', 'POST admin/money/differences/{difference}/solve',
+    'POST admin/money/last-payouts/{doctor}', 'POST admin/money/left-doctors/{doctor}/account', 'POST admin/money/left-shares/{earning}',
+    'POST admin/money/approvals/{approval}/account',
+    // The recordings of calls (plan-WP-16 decisions 36 and 37): the rules, and the two people who open an older film for its patient.
+    'POST admin/recording-rules', 'DELETE admin/recording-rules/{rule}',
+    'POST admin/recording-requests/{recordingRequest}/decide', 'POST admin/recording-requests/{recordingRequest}/deliver',
 ];
 
-/** @return array<string, RoutingRoute> "METHOD uri" => the route, those of the Doctors and the Payments module */
+/** @return array<string, RoutingRoute> "METHOD uri" => the route, those of the Doctors and the Payments module and of the office for recordings */
 function wp11w12_routes(): array
 {
     $routes = [];
     foreach (Route::getRoutes()->getRoutes() as $route) {
-        if (preg_match('/^App\\\\Modules\\\\(Doctors|Payments)\\\\/', $route->getActionName()) === 1) {
+        if (preg_match('/^App\\\\Modules\\\\((Doctors|Payments)\\\\|.*\\\\Recording(Rule|Request)Controller@)/', $route->getActionName()) === 1) {
             $method = collect($route->methods())->first(fn (string $method): bool => $method !== 'HEAD');
             $routes["{$method} {$route->uri()}"] = $route;
         }

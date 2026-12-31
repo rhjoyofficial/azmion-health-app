@@ -105,7 +105,7 @@ it('finds one video, one file and one cover by their own indexes', function (): 
 
     $find = videoPlans(fn (ReadPublicVideos $videos) => $videos->find($this->video->id, 'bn'));
     $play = videoPlans(fn (ReadPublicVideos $videos) => $videos->playable($file));
-    $cover = videoPlans(fn (ReadPublicVideos $videos) => $videos->coverIsPublic($this->video->id));
+    $cover = videoPlans(fn (ReadPublicVideos $videos) => $videos->isShown($this->video->id));
 
     expect([count($find), count($play), count($cover)])->toBe([1, 1, 1])
         ->and($find[0])->toContain('health_videos_pkey')

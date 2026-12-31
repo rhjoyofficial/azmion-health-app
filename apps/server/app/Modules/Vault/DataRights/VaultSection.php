@@ -106,7 +106,7 @@ final class VaultSection implements PersonDataSection
 
     /**
      * What the person's side typed, and what the machine read out of a paper that is empty now or was before. A value a doctor
-     * was alerted by stays.
+     * was alerted by stays, the first one of an alert and those that joined it.
      *
      * @param  list<string>  $buried
      * @return list<string> the values that are gone
@@ -116,7 +116,7 @@ final class VaultSection implements PersonDataSection
         $gone = self::ids(DB::select("DELETE FROM observations WHERE person_id = ?
             AND (source IN ('report', 'wellness') OR (source = 'ocr' AND EXISTS (SELECT 1 FROM vault_items paper
                 WHERE paper.id = observations.vault_item_id AND (paper.id = ANY (?::uuid[]) OR paper.purged_at IS NOT NULL))))
-            AND NOT EXISTS (SELECT 1 FROM critical_alerts WHERE critical_alerts.observation_id = observations.id) RETURNING id", [$personId, PgArray::literal($buried)]));
+            AND folded_into_alert_id IS NULL AND NOT EXISTS (SELECT 1 FROM critical_alerts WHERE critical_alerts.observation_id = observations.id) RETURNING id", [$personId, PgArray::literal($buried)]));
         ErasureLog::write($ctx, 'observations', $gone, 'deleted');
         $kept = Observation::query()->where('person_id', $personId);
         $report->deleted('observations', count($gone))

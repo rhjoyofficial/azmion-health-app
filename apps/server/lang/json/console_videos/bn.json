@@ -29,6 +29,7 @@
     "console_videos.taken_off.me": "আপনি সরিয়েছেন {date}",
     "console_videos.taken_off.staff": "আমাদের কর্মী সরিয়েছেন {date}",
     "console_videos.taken_off.system": "সরানো হয়েছে {date}",
+    "console_videos.office_said": "আমাদের দল {date} তারিখে ভিডিওটি দেখে এটি না রাখার সিদ্ধান্ত নিয়েছে",
     "console_videos.person_shown": "এতে এমন কাউকে দেখা যায় যাঁকে দেখানো যাবে না",
     "console_videos.hidden": "এই মুহূর্তে রোগীরা আপনার বুকিং নিতে পারছেন না, তাই ভিডিওটিও দেখছেন না। বুকিং চালু হলে নিজে থেকেই আবার দেখা যাবে।",
     "console_videos.website": "সবার জন্য খোলা ওয়েবসাইট",

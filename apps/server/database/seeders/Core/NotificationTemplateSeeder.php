@@ -189,6 +189,14 @@ final class NotificationTemplateSeeder extends Seeder
         'vault.share.received' => ['আপনার সাথে রেকর্ড শেয়ার করা হয়েছে', 'একজন রোগী আপনার সাথে রেকর্ড শেয়ার করেছেন। দেখতে "আমার সাথে শেয়ার করা" খুলুন।', 'Records shared with you', 'A patient shared records with you. Open Shared with me to see them.'],
         // To everybody who answers for the person: no PIN was asked, so they must hear of it (CR-29).
         'vault.share.started' => ['কাগজ শেয়ার করা হয়েছে', 'স্বাস্থ্য রেকর্ড থেকে কাগজ শেয়ার করা হয়েছে। দেখতে বা বন্ধ করতে "আমার শেয়ার" খুলুন।', 'Papers were shared', 'Papers were shared from the health records. Open My shares to see or stop it.'],
+        // WP-22: a lab took a report back. To who answers for the person, and to the doctor who had opened it. Which one stands on the page.
+        'vault.report_withdrawn' => ['একটি রিপোর্ট ফেরত নেওয়া হয়েছে', 'ল্যাব স্বাস্থ্য রেকর্ড থেকে একটি রিপোর্ট ফেরত নিয়েছে, কারণ সেটি ভুল করে পাঠানো হয়েছিল। এই রিপোর্ট দেখে রেকর্ডে কোনো মান লিখে থাকলে সেগুলো মিলিয়ে দেখুন বা মুছে দিন।', 'A report was taken back', 'The lab took a report out of the health record, because it was sent by mistake. If you wrote values from this report into the record, check them or delete them.'],
+        'vault.report_withdrawn.doctor' => ['আপনার দেখা একটি রিপোর্ট ফেরত নেওয়া হয়েছে', 'আপনি যে রিপোর্ট খুলেছিলেন, ল্যাব সেটি ফেরত নিয়েছে। তার ওপর নির্ভর করবেন না। কোনটি, তা দেখতে "আমার সাথে শেয়ার করা" খুলুন।', 'A report you opened was taken back', 'The lab took back a report that you had opened. Do not rely on it. Open Shared with me to see which one.'],
+        // The alerts of 18b (decisions 31, 35 and 36). To a doctor on duty: nothing clinical, in any language.
+        'vault.critical_alert.raised' => ['একটি জরুরি সতর্কতা অপেক্ষায় আছে', 'একটি জরুরি সতর্কতা একজন ডাক্তারের অপেক্ষায় আছে। সতর্কতার তালিকা খুলুন।', 'A critical value alert is waiting', 'A critical value alert is waiting. Open the alert list.'],
+        // To the patient's side: no doctor has answered.
+        'vault.critical_alert.escalated' => ['এখনই এই বার্তাটি খুলুন', 'কোনো ডাক্তার এখনো উত্তর দেননি। এই বার্তাটি এখনই খুলুন। খারাপ লাগলে ৯৯৯ নম্বরে কল করুন অথবা এখনই হাসপাতালে যান।', 'Open this message now', 'No doctor has answered yet. Open this message now. If you feel unwell, call 999 or go to a hospital now.'],
+        'vault.critical_alert.doctor_acted' => ['একজন ডাক্তার আপনার বার্তা দেখেছেন', 'আপনি যা লিখেছিলেন, একজন ডাক্তার তা দেখেছেন। বিস্তারিত জানতে খুলুন।', 'A doctor has looked at it', 'A doctor has looked at what you entered. Open it to read more.'],
     ];
 
     /**
@@ -445,6 +453,10 @@ final class NotificationTemplateSeeder extends Seeder
         'call.doctor_gone' => ['ডাক্তারের সংযোগ কেটে গেছে', 'আপনার সময় ধরে রাখা আছে {{time}} পর্যন্ত। কলের পাতা খুলে রাখুন।', 'The connection to the doctor broke', 'We hold your time until {{time}}. Keep the page of the call open.'],
         'call.invited' => ['একটি ভিডিও কলে আপনাকে ডাকা হয়েছে', 'এসএমএসে পাওয়া কোডটি {{minutes}} মিনিটের মধ্যে লিখুন।', 'You are invited into a video call', 'Type the code from the SMS within {{minutes}} minutes.'],
         'staff.consult_waits' => ['একটি পরামর্শের সিদ্ধান্ত দরকার', 'পরামর্শটি শেষ হয়েছে, কিন্তু যথেষ্ট ছিল কি না জানা নেই।', 'A consult waits for a decision', 'It has ended, and nobody has said whether it was enough.'],
+        'recording.ready' => ['কলের রেকর্ড তৈরি', 'রেকর্ডটি {{date}} পর্যন্ত আপনার পাতায় দেখতে পারবেন।', 'The recording of your call is ready', 'You can watch it on your page until {{date}}.'],
+        'recording.request_ready' => ['কলের রেকর্ডটি দেখতে পারেন', 'রেকর্ডটি {{date}} পর্যন্ত দেখা যাবে।', 'You can watch the recording of your call', 'It is open until {{date}}.'],
+        'recording.request_refused' => ['রেকর্ডের অনুরোধের উত্তর এসেছে', 'অফিস এবার রেকর্ডটি দিতে রাজি হয়নি।', 'Your request for a recording was answered', 'Our office did not agree this time.'],
+        'staff.call_not_recorded' => ['একটি কল রেকর্ড হচ্ছে না', 'রেকর্ডার কাজ করছে না, বা জায়গা শেষ। কলটি চলছে।', 'A call is not being recorded', 'The recorder does not work, or the disk is full. The call goes on.'],
     ];
 
     /**
@@ -477,6 +489,8 @@ final class NotificationTemplateSeeder extends Seeder
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
+        // plan-WP-18 decision 36 (d): one part in either language, and no word about health.
+        'vault.critical_alert.escalated' => ['{{brand}}: আপনার অ্যাকাউন্টে জরুরি বার্তা আছে। সাইন ইন করুন।', '{{brand}}: an important message is waiting in your account. Please sign in.'],
     ];
 
     /**
@@ -529,6 +543,16 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-15 decisions 35 and 36, in-app only: "how was it?" to whoever may answer, and what waits too long to the admins. No name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array REVIEWS = [
+        'review.ask' => ['আপনার পরামর্শ কেমন হলো?', 'চাইলে তারা দিন ও দু কথা লিখুন। এক মিনিটের কম লাগবে।', 'How was your consult?', 'If you like, give stars and write a few words. It takes less than a minute.'],
+        'staff.reviews_late' => ['রিভিউ অপেক্ষায় পড়ে আছে', '{{count}}টি রিভিউ সাত দিনের বেশি সময় ধরে অপেক্ষায় আছে। তালিকাটি দেখুন।', 'Reviews wait too long', '{{count}} reviews have waited for more than seven days. Look at the list.'],
+    ];
+
+    /**
      * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
@@ -570,6 +594,7 @@ final class NotificationTemplateSeeder extends Seeder
         'money.finance_held' => ['একটি পেমেন্ট আটকে আছে', 'একটি পেমেন্ট আপনার সিদ্ধান্তের অপেক্ষায় আছে। টাকার পাতায় দেখুন।', 'A payment is held', 'A payment waits for your decision. See the money pages.'],
         'money.finance_difference' => ['হিসাবে একটি গরমিল', 'আমাদের হিসাব আর ব্যাংকের হিসাব মিলছে না। টাকার পাতায় দেখুন।', 'A difference in the books', 'Our books and those of the bank do not agree. See the money pages.'],
         'money.finance_request' => ['একটি অনুরোধ অপেক্ষায়', 'টাকার একটি বিষয়ে আপনার উত্তর দরকার। টাকার পাতায় দেখুন।', 'A request is waiting', 'A request about money needs an answer. See the money pages.'],
+        'perks.tokens_arrived' => ['আপনার টোকেন এসেছে', 'আপনার হিসাবে নতুন টোকেন যোগ হয়েছে।', 'Your tokens have arrived', 'New tokens were added to your account.'],
         'doctor.earnings_ready' => ['আয়ের টাকা তোলা যাবে', 'আপনার আয়ের কিছু টাকা এখন তোলা যাবে। "আমার আয়" পাতায় দেখুন।', 'Earnings are ready', 'Some of your earnings can be withdrawn now. See the page My earnings.'],
         'doctor.withdrawal_approved' => ['টাকা তোলার অনুরোধ অনুমোদিত', 'টাকা পাঠানোর প্রস্তুতি চলছে। পাঠানো হলে আমরা জানাব।', 'Your withdrawal is approved', 'We are getting the transfer ready and tell you when it is sent.'],
         'doctor.withdrawal_refused' => ['টাকা তোলার অনুরোধ ফেরত এসেছে', 'কারণ "আমার আয়" পাতায় লেখা আছে। টাকা আপনার হিসাবেই আছে।', 'Your withdrawal was sent back', 'The reason is on the page My earnings. The money is still yours.'],
@@ -687,7 +712,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

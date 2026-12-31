@@ -224,7 +224,8 @@ final class Pay13RefundStory
                 }
             }
             foreach (Refund::query()->where('status', 'approved')->whereNotNull('retry_of_id')->whereNull('next_check_at')->pluck('id') as $id) {
-                app(RetryRefund::class)->again($this->test->staff[0], $id);
+                // It may have arrived under an earlier number: then it ends here.
+                $this->may(fn () => app(RetryRefund::class)->again($this->test->staff[0], $id));
             }
             // Cancelled at the bank, or lost: the panel says that it did not arrive.
             foreach (Refund::query()->where('status', 'initiated')->orderBy('id')->get() as $refund) {
@@ -255,6 +256,8 @@ final class Pay13RefundStory
         $this->same('at the bank is what came less what has arrived', $came - $went, $balances[1100] ?? 0);
         $risk = (int) Payment::query()->where('status', 'on_hold')->where('hold_reason', 'risk')->sum('amount_taka');
         $this->same('what we owe is on the list of refunds', (int) Refund::query()->whereIn('status', ['approved', 'initiated'])->sum('to_send_taka') + $risk, $balances[2210] ?? 0);
+        // The file of the bank is compared with cash_taka, also after the arrival, when to_send_taka is 0 (MatchBankRows).
+        $this->same('all of the part for the card is sent, never less', 0, Refund::query()->whereIn('status', ['approved', 'initiated'])->whereColumn('to_send_taka', '<>', 'cash_taka')->count());
         $this->same('never more to the card than the payment brought', [], DB::select("SELECT p.id FROM payments p JOIN refunds r ON r.payment_id = p.id
             WHERE r.status IN ('requested','approved','initiated','succeeded') GROUP BY p.id HAVING sum(r.cash_taka) > p.amount_taka"));
         $this->same('never more than the basket cost, wallet and card together', [], DB::select("SELECT c.id FROM checkouts c JOIN refunds r ON r.checkout_id = c.id

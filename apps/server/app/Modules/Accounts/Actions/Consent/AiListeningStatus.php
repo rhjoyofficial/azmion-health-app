@@ -34,6 +34,15 @@ final class AiListeningStatus
     }
 
     /**
+     * For a consult that began with a yes: has the person not taken it back since? A newer text that nobody has answered yet changes
+     * nothing here ("a consult that runs keeps the answer it began with").
+     */
+    public function isStillWanted(string $personId): bool
+    {
+        return $this->chosen($personId);
+    }
+
+    /**
      * Runs a write of this person's consents and dispatches AiListeningChanged once, after the commit, when the answer is
      * another one than before. Call it inside the transaction, under the person lock. The person's own choice is compared
      * too: while a new version waits allowed() is no before and after a withdrawal, and a consult that began before that

@@ -224,6 +224,7 @@ export const leftShare: LeftShareRow = {
     id: 'e-1',
     doctorName: 'Dr Shirin Akter',
     leftTaka: 200,
+    hasDiscount: false,
     since: '2027-01-15T06:00:00Z',
     paymentUrl: `${HOME}/payments/p-1`,
     askUrl: `${HOME}/left-shares/e-1`,

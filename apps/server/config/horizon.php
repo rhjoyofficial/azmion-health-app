@@ -212,10 +212,12 @@ return [
             'nice' => 0,
         ],
 
-        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them.
+        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them. They go on
+        // in maintenance mode: the escalation of a dangerous value runs then too, and its SMS must not wait (plan-WP-18 decision 35).
         'supervisor-critical' => [
             'connection' => 'redis',
             'queue' => [QueueName::Critical->value],
+            'force' => true,
             'balance' => false,
             'maxProcesses' => 1,
             'maxTime' => 0,
@@ -325,6 +327,20 @@ return [
             'memory' => 128,
             'tries' => 1,
             'timeout' => 30,
+            'nice' => 0,
+        ],
+
+        // Recordings (plan-WP-16 decision 27). How many workers is a number of each server: one more machine needs only its number.
+        'supervisor-recordings' => [
+            'connection' => 'redis-recordings',
+            'queue' => [QueueName::Recordings->value],
+            'balance' => false,
+            'maxProcesses' => (int) env('RECORDINGS_WORKERS', 2),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 600,
             'nice' => 0,
         ],
     ],

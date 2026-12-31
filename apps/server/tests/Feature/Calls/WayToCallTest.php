@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Booking\Contracts\CallDoor;
+use App\Modules\Calls\Models\Recording;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ beforeEach(function (): void {
 
 it('leads the patient and the doctor from the booking to its call', function (): void {
     expect(($this->patientSees)())->toBe("/app/people/{$this->scene->person->id}/consults/{$this->scene->consultId}/call")
-        ->and(($this->doctorSees)())->toBe("/console/consults/{$this->scene->consultId}/call");
+        ->and(($this->doctorSees)())->toBe("/console/consults/{$this->scene->consultId}/work");
 });
 
 it('shows no way in when the consult was cancelled', function (): void {
@@ -51,4 +52,30 @@ it('shows no way in while calls are switched off', function (): void {
     MessageFixtures::setting('calls.enabled', false);
 
     expect(($this->patientSees)())->toBeNull()->and(($this->doctorSees)())->toBeNull();
+});
+
+it('leads from the booking to the recording, whoever may see it', function (): void {
+    $sees = function (): array {
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn($this->scene->patient, Surface::PatientWeb);
+        $patient = OfficeFixtures::props("/app/people/{$this->scene->person->id}/bookings/{$this->scene->bookingId}")['own']['recordingUrl'];
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn($this->scene->doctorLogin, Surface::Console);
+
+        return [$patient, OfficeFixtures::props("/console/bookings/{$this->scene->bookingId}")['recordingUrl']];
+    };
+    $this->scene->talking(60);
+    expect($sees())->toBe([null, null]);
+
+    $recording = Recording::query()->where('consult_id', $this->scene->consultId)->first()
+        ?? Recording::factory()->create(['consult_id' => $this->scene->consultId]);
+    $recording->update(['status' => 'ready', 'patient_replay_until' => $this->scene->clock->now()->addDay()]);
+    $both = ["/app/people/{$this->scene->person->id}/consults/{$this->scene->consultId}/recording", "/console/consults/{$this->scene->consultId}/recording"];
+    expect($sees())->toBe($both);
+
+    // After the time the patient's side still finds the page, where they may ask for it.
+    $recording->update(['patient_replay_until' => $this->scene->clock->now()->subDay()]);
+    expect($sees())->toBe($both);
+    $recording->update(['status' => 'deleted', 'deleted_at' => $this->scene->clock->now()]);
+    expect($sees())->toBe([null, null]);
 });

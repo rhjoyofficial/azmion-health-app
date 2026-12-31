@@ -155,7 +155,7 @@ class DraftItem(Form):
     section: Literal["subjective", "objective", "assessment", "plan", "rx_item", "test", "advice", "follow_up"]
     text: Annotated[str, Field(min_length=1, max_length=2000)]
     medicine: Medicine | None
-    source_lines: Annotated[list[Annotated[int, Field(ge=1)]], Field(max_length=40)]
+    source_lines: Annotated[list[Annotated[int, Field(ge=1)]], Field(max_length=6)]
     confidence_bp: Sure
 
 

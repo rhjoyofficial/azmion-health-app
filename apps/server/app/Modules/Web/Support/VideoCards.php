@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Web\Support;
 
-use App\Core\Settings\SettingsService;
+use App\Core\Ui\CoverPicture;
 use App\Modules\Education\Actions\ReadPublicVideos;
 
 /**
@@ -12,12 +12,11 @@ use App\Modules\Education\Actions\ReadPublicVideos;
  * home page. A picture is an address of the video, never the id of a file.
  *
  * @phpstan-import-type Card from ReadPublicVideos
- *
- * @phpstan-type Picture array{url: string, copies: list<array{url: string, width: int}>}
+ * @phpstan-import-type Picture from CoverPicture
  */
 final class VideoCards
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(private readonly CoverPicture $pictures) {}
 
     /**
      * @param  list<Card>  $videos
@@ -37,27 +36,12 @@ final class VideoCards
     }
 
     /**
-     * Normally every copy, the largest as `url`; in low data the smallest alone, and none when even that is too heavy. Null
-     * is the plain tile in the brand colour.
-     *
      * @param  list<array{width: int, bytes: int}>  $cover  small to large
      * @return Picture|null
      */
     public function picture(string $videoId, array $cover, bool $lowData): ?array
     {
-        if ($cover === []) {
-            return null;
-        }
-        if ($lowData) {
-            return $cover[0]['bytes'] <= $this->settings->int('low_data.image_max_kb') * 1024
-                ? ['url' => self::address($videoId, $cover[0]['width']), 'copies' => []]
-                : null;
-        }
-
-        return [
-            'url' => (string) self::largest($videoId, $cover),
-            'copies' => array_map(fn (array $copy): array => ['url' => self::address($videoId, $copy['width']), 'width' => $copy['width']], $cover),
-        ];
+        return $this->pictures->of($cover, $lowData, fn (int $width): string => self::address($videoId, $width));
     }
 
     /**

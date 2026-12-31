@@ -10,74 +10,71 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
-/**
- * CallServer over the plain JSON calls of LiveKit 1.14 (Twirp), without a library (plan-WP-16 decision 5). Every call has a short
- * end: a job of a running call may last 30 seconds in all, and a person who waits for a token sees the answer at once.
- */
+/** CallServer over LiveKit 1.14. */
 final class LiveKitServer implements CallServer
 {
-    private const int CONNECT_SECONDS = 2;
-
-    private const int ANSWER_SECONDS = 5;
+    private readonly Twirp $calls;
 
     public function __construct(
-        private readonly CallToken $tokens,
+        CallToken $tokens,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
-        private readonly string $url,
+        string $url,
         private readonly string $metricsUrl,
-    ) {}
+    ) {
+        $this->calls = new Twirp($tokens, $url);
+    }
 
     public function createRoom(string $room): void
     {
         // Both clocks from one setting (decision 18): `departure_timeout` is 20 seconds when nobody names it, and the room would be gone
         // before our look has seen who left.
         $empty = $this->settings->int('calls.room_empty_seconds');
-        $this->ask('CreateRoom', [
+        $this->calls->ask('RoomService', 'CreateRoom', [
             'name' => $room, 'empty_timeout' => $empty, 'departure_timeout' => $empty, 'max_participants' => $this->settings->int('calls.max_people'),
         ], ['roomCreate' => true]);
     }
 
     public function deleteRoom(string $room): void
     {
-        $this->ask('DeleteRoom', ['room' => $room], ['roomCreate' => true], mayBeMissing: true);
+        $this->calls->ask('RoomService', 'DeleteRoom', ['room' => $room], ['roomCreate' => true], ['not_found']);
     }
 
     public function look(string $room): ?RoomView
     {
-        $found = $this->ask('ListRooms', ['names' => [$room]], ['roomList' => true]);
+        $found = $this->calls->ask('RoomService', 'ListRooms', ['names' => [$room]], ['roomList' => true]);
         // "No such room" and "nobody in it" look the same in the list of people, and they mean different things.
-        if (self::rows($found['rooms'] ?? null) === []) {
+        if (Twirp::rows($found['rooms'] ?? null) === []) {
             return null;
         }
-        $answer = $this->ask('ListParticipants', ['room' => $room], ['roomAdmin' => true, 'room' => $room]);
+        $answer = $this->calls->ask('RoomService', 'ListParticipants', ['room' => $room], ['roomAdmin' => true, 'room' => $room]);
 
-        return new RoomView($room, array_values(array_filter(array_map($this->person(...), self::rows($answer['participants'] ?? null)))));
+        return new RoomView($room, array_values(array_filter(array_map($this->person(...), Twirp::rows($answer['participants'] ?? null)))));
     }
 
     public function allow(string $room, string $identity, CallRights $rights): bool
     {
-        return $this->ask('UpdateParticipant', ['room' => $room, 'identity' => $identity, 'permission' => [
+        return $this->calls->ask('RoomService', 'UpdateParticipant', ['room' => $room, 'identity' => $identity, 'permission' => [
             'can_publish' => $rights->maySend,
             'can_subscribe' => $rights->mayHear,
             'can_publish_sources' => array_map(strtoupper(...), $rights->sources()),
             'can_publish_data' => false,
             'can_update_metadata' => false,
             'hidden' => false,
-        ]], ['roomAdmin' => true, 'room' => $room], mayBeMissing: true) !== null;
+        ]], ['roomAdmin' => true, 'room' => $room], ['not_found']) !== null;
     }
 
     public function remove(string $room, string $identity): void
     {
         // Without this second a token younger than a minute would let the person in again (measured, decision 5).
-        $this->ask('RemoveParticipant', ['room' => $room, 'identity' => $identity, 'revoke_token_ts' => (string) $this->clock->now()->getTimestamp()],
-            ['roomAdmin' => true, 'room' => $room], mayBeMissing: true);
+        $this->calls->ask('RoomService', 'RemoveParticipant', ['room' => $room, 'identity' => $identity, 'revoke_token_ts' => (string) $this->clock->now()->getTimestamp()],
+            ['roomAdmin' => true, 'room' => $room], ['not_found']);
     }
 
     public function startedAt(): CarbonImmutable
     {
         try {
-            $answer = Http::connectTimeout(self::CONNECT_SECONDS)->timeout(self::ANSWER_SECONDS)->get($this->metricsUrl);
+            $answer = Http::connectTimeout(Twirp::CONNECT_SECONDS)->timeout(Twirp::ANSWER_SECONDS)->get($this->metricsUrl);
         } catch (ConnectionException) {
             throw new CallServerAway('metrics: no answer');
         }
@@ -86,32 +83,6 @@ final class LiveKitServer implements CallServer
         }
 
         return CarbonImmutable::createFromTimestampUTC((float) $found[1]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $body
-     * @param  array<string, bool|string>  $grant
-     * @return array<array-key, mixed>|null null only when the server does not know the room or the person, and the caller allows that
-     */
-    private function ask(string $method, array $body, array $grant, bool $mayBeMissing = false): ?array
-    {
-        try {
-            $answer = Http::connectTimeout(self::CONNECT_SECONDS)->timeout(self::ANSWER_SECONDS)->withToken($this->tokens->server($grant))
-                ->acceptJson()->post("{$this->url}/twirp/livekit.RoomService/{$method}", $body);
-        } catch (ConnectionException) {
-            throw new CallServerAway("{$method}: no answer");
-        }
-        if ($mayBeMissing && $answer->status() === 404 && $answer->json('code') === 'not_found') {
-            return null;
-        }
-        $said = $answer->json();
-        if (! $answer->ok() || ! is_array($said)) {
-            // The word of the server, never its sentence: that may hold the name of a room.
-            $code = $answer->json('code');
-            throw new CallServerAway("{$method}: {$answer->status()} ".(is_string($code) ? $code : ''));
-        }
-
-        return $said;
     }
 
     /** @param  array<array-key, mixed>  $row */
@@ -123,10 +94,16 @@ final class LiveKitServer implements CallServer
         }
         $rights = is_array($row['permission'] ?? null) ? $row['permission'] : [];
         $sources = is_array($rights['can_publish_sources'] ?? null) ? $rights['can_publish_sources'] : [];
-        $sends = [];
-        foreach (self::rows($row['tracks'] ?? null) as $track) {
-            if (($track['muted'] ?? false) !== true) {
-                $sends[] = $track['source'] ?? null;
+        $sends = $tracks = [];
+        foreach (Twirp::rows($row['tracks'] ?? null) as $track) {
+            // Muted is sent all the same: the recorder waits with it for the first word.
+            $isMuted = ($track['muted'] ?? false) === true;
+            $kind = ['MICROPHONE' => 'audio', 'CAMERA' => 'video'][is_string($track['source'] ?? null) ? $track['source'] : ''] ?? null;
+            if (! $isMuted) {
+                $sends[] = $kind;
+            }
+            if ($kind !== null && is_string($track['sid'] ?? null)) {
+                $tracks[] = new TrackThere($track['sid'], $kind, $isMuted);
             }
         }
         // Milliseconds where the server has them; whole numbers of 64 bits come as text.
@@ -139,14 +116,10 @@ final class LiveKitServer implements CallServer
             // No source named means every source: that is more than we ever give.
             new CallRights(($rights['can_publish'] ?? false) === true, ($rights['can_subscribe'] ?? false) === true, $sources === [] || in_array('CAMERA', $sources, true)),
             ($rights['hidden'] ?? false) === true,
-            in_array('MICROPHONE', $sends, true),
-            in_array('CAMERA', $sends, true),
+            in_array('audio', $sends, true),
+            in_array('video', $sends, true),
+            $tracks,
+            ($rights['recorder'] ?? false) === true,
         );
-    }
-
-    /** @return list<array<array-key, mixed>> */
-    private static function rows(mixed $value): array
-    {
-        return is_array($value) ? array_values(array_filter($value, is_array(...))) : [];
     }
 }

@@ -7,6 +7,8 @@ namespace App\Modules\Calls\Actions\Room;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Calls\Actions\Recording\FollowPieces;
+use App\Modules\Calls\Actions\Recording\KeepRecording;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Enums\EndReason;
@@ -15,6 +17,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\Breaks;
 use App\Modules\Calls\Support\CallClock;
+use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
@@ -24,6 +27,7 @@ use App\Modules\Calls\Support\LiveKit\RoomView;
 use App\Modules\Calls\Support\MayEnter;
 use App\Modules\Calls\Support\RightsNow;
 use App\Modules\Calls\Support\Sides;
+use App\Modules\Calls\Support\WhyOpen;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +48,9 @@ final class LookAtRoom
         private readonly Sides $sides,
         private readonly Breaks $breaks,
         private readonly MayEnter $mayEnter,
+        private readonly KeepRecording $recording,
+        private readonly FollowPieces $pieces,
+        private readonly WhyOpen $why,
         private readonly OpenGate $gate,
         private readonly EndCall $end,
         private readonly SettingsService $settings,
@@ -58,7 +65,10 @@ final class LookAtRoom
             return true;
         }
         if ($session->ended_at !== null) {
-            return $this->end->close($session);
+            $isClosed = $this->end->close($session);
+            $this->pieces->handle($session);
+
+            return $isClosed;
         }
         $at = $this->clock->now();
         try {
@@ -173,7 +183,15 @@ final class LookAtRoom
             // The next look does it again.
             return;
         }
-        if ($this->gate->handle($consult->id)) {
+        $now = $this->recording->handle($session->refresh(), $consult->refresh(), $view);
+        $this->pieces->seal($session->id);
+        if ($this->gate->handle($consult->id, $this->why->now($session->refresh(), $consult, $now))) {
+            return;
+        }
+        if (ConsentTalk::runs($session) && $session->consent_until?->lessThanOrEqualTo($this->clock->now()) === true) {
+            // Nobody has confirmed in time: that is a no (row 5).
+            $this->end->bySystem($consult->id, EndReason::ConsentRefused, $session->id);
+
             return;
         }
         $started = $session->gate_opened_at ?? $session->created_at;
@@ -192,6 +210,9 @@ final class LookAtRoom
         foreach ($view->people as $there) {
             $one = $people->firstWhere('livekit_identity', $there->identity);
             if ($one !== null && ! $there->hidden && ($one->removed_at === null || $one->removed_reason === CallParticipant::OTHER_DOCTOR)) {
+                continue;
+            }
+            if ($one === null && $there->isRecorder && $this->recording->isOurs($session, $there->identity)) {
                 continue;
             }
             $this->server->remove($session->livekit_room, $there->identity);

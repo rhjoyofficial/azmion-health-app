@@ -33,5 +33,9 @@
     "papers.page.empty": "এখনো কোনো রসিদ নেই",
     "papers.page.empty_text": "কেউ টাকা দিলে তার রসিদ এখানে আসবে।",
     "papers.line.fee_difference": "ফি-এর পার্থক্য",
-    "papers.purpose.fee_difference": "স্বাস্থ্য পরামর্শের ফি-এর পার্থক্য"
+    "papers.purpose.fee_difference": "স্বাস্থ্য পরামর্শের ফি-এর পার্থক্য",
+    "papers.with_order": "{what}, অর্ডার {number}",
+    "papers.purpose.service_order": "দরদী সেবা",
+    "papers.line.partner_service": "দরদী সেবা",
+    "papers.line.discount": "ছাড়"
 }

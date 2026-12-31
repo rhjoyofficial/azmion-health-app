@@ -31,6 +31,8 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 
 - `Actions/Checkout/StartPayment`: a tap on "pay". `SettlePayment`: what the bank says becomes a state, an entry and a booking; the only way money comes in. `StopPayment`: the payer stops. `LetGoOfBasket`: the wallet part and the dues of a basket that is over are free again.
 - `Actions/Refunds/OpenRefund`: every new row in `refunds`. `SettleBookingDebts`: what a cancelled booking owes becomes refunds.
+- `Actions/Refunds/AskBeforeItLeaves`: a refund that is tried again has one number at the bank for each try, and an earlier one may be paid late. Whatever way the money takes (sent again, into the wallet), this asks about all of them first (`Support/EarlierNumbers`). Only a no to each one lets it go; "we do not know" is not a no. A new way out needs the same call, `tests/Architecture/RefundWaysTest` finds it. When nobody knows for longer than `payments.held_hours`, two people look into the panel and let it go (`TellPanel`).
+- `Jobs/TellLateHeldMoneyJob`: held money of another sum or currency has no clock. After `payments.held_hours` its difference stands open again and finance is told once more.
 - `Support/PriceLines`: how a price is made. `Support/RefundParts`: how a refund is divided. No page and no other class adds money up.
 - `Support/Postings`: the only class of this module that writes into the ledger. `Support/PaymentState::change()`: the only way a payment changes its state, with its audit line.
 - `Support/TwoPeople`: who asks, who agrees and who gets the money are three people. Never write a row that needs it past this class: the database knows logins and phone numbers, not families.
@@ -67,3 +69,12 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 - `Actions/Bank/ImportBankFile`: a file as a whole or not at all, once, and one entry for it. `Core/Sheets/SheetReader` reads CSV and XLSX as text: no formula, no entity, no file that grows while it is unpacked. `Support/MatchBankRows` finds the payment or the refund of a line. A file never changes a payment; it asks the bank again.
 - `Support/KnownBankLines`: the same report saved in another way is another file and the same money. So the lines are compared (number, sum, fee, day), and a file with a line that an earlier file had is refused as a whole and names it. The last wall is `settlement_rows_once_unique`; `repeat_no` counts equal lines inside one file.
 - `Actions/Bank/SolveDifference`: a sentence ends a difference. No money moves by it, and the same numbers are not shown again.
+
+## Discounts (WP-14a)
+
+- `Contracts/Discounts`: what comes off a price, put aside, taken and given back. The Perks module binds it; without it nothing comes off (`Support/NoDiscounts`). `Support/BasketDiscounts` is the one place that calls it, inside the transaction of the basket.
+- We bear every discount ourselves: the share of a doctor is always counted on the list price (`checkouts.subtotal_taka`). Accounts: 5100 step and tier, 5105 code, 5130 tokens. A due is never paid with a discount.
+- `Contracts/PerkTerms`: what the office wants to switch on, for the page where a second person agrees. It gets the request as `Contracts/AskedTerms`, never the row itself.
+- `Contracts/BasketSums`: the sums and the payer of a basket, for a module that may not read our tables.
+- `Contracts/ConsultFinal`: told by the Calls module when a consult has its outcome.
+- `Support/DoctorSignal`: many consults with a discount at one doctor, for the person who approves a withdrawal. It decides nothing.

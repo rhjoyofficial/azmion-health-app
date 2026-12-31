@@ -202,6 +202,8 @@
     "auth.signup.district": "District",
     "auth.signup.upazila": "Upazila",
     "auth.signup.upazila_hint": "Choose the district first.",
+    "auth.signup.invite_code": "Invite code",
+    "auth.signup.invite_hint": "Only if somebody gave you one. If the code is not known, your account is made without it. Whoever invited you may see later that a reward came, never your name or why.",
     "auth.signup.language": "Language",
     "auth.signup.choose_one": "Choose one.",
     "auth.consent.text_of": "Text of {title}",

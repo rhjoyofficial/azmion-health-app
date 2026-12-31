@@ -17,7 +17,6 @@ use Illuminate\Contracts\Encryption\StringEncrypter;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Filesystem\AwsS3V3Adapter;
-use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as PlainResponse;
 use Illuminate\Http\UploadedFile;
@@ -73,14 +72,11 @@ final class FileStore
         'audio/mp4' => 'm4a',
     ];
 
-    /** @var array<string, Filesystem> bucket => its disk; "public " before it: the disk with the limits of public reads */
-    private array $disks = [];
-
     public function __construct(
         private readonly Clock $clock,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
-        private readonly FilesystemManager $storage,
+        private readonly BucketDisks $disks,
         private readonly StringEncrypter $encrypter,
         private readonly UrlGenerator $url,
     ) {}
@@ -348,7 +344,7 @@ final class FileStore
         if ($maxAgeSeconds < 0) {
             throw new InvalidArgumentException('servePublic: the cache time is never negative');
         }
-        if ($file->bucket !== Bucket::PublicMedia || $file->isDeleted() || $isPublicNow($file) !== true) {
+        if (! self::isSmall($file) || $file->isDeleted() || $isPublicNow($file) !== true) {
             throw new NotFoundHttpException;
         }
 
@@ -386,8 +382,7 @@ final class FileStore
      */
     public function servePrivate(Request $request, StoredFile $file, Closure $mayRead): StreamedResponse
     {
-        $isSmall = $file->bucket === Bucket::PublicMedia || ($file->bucket === Bucket::HealthVideos && $file->mime === 'text/vtt');
-        if (! $isSmall || $file->isDeleted() || $mayRead($file) !== true) {
+        if (! self::isSmall($file) || $file->isDeleted() || $mayRead($file) !== true) {
             throw new NotFoundHttpException;
         }
 
@@ -719,6 +714,12 @@ final class FileStore
     }
 
     /** In a bucket that is only played, and stored so that a piece can be read without the rest. */
+    /** A picture of the public store, or the subtitles of a health video: sent whole. Never a film, a piece of one or a health file. */
+    private static function isSmall(StoredFile $file): bool
+    {
+        return $file->bucket === Bucket::PublicMedia || ($file->bucket === Bucket::HealthVideos && $file->mime === 'text/vtt');
+    }
+
     private static function isPlayed(StoredFile $file): bool
     {
         return $file->bucket->isStreamOnly() && $file->encryption !== Encryption::Envelope;
@@ -827,23 +828,7 @@ final class FileStore
     /** @param  bool  $public  with the limits of core.files.public_read and no silent second try */
     private function disk(Bucket $bucket, bool $public = false): Filesystem
     {
-        $name = ($public ? 'public ' : '').$bucket->value;
-        if (! isset($this->disks[$name])) {
-            $base = config('filesystems.disks.'.config('core.files.disk'));
-            if (! is_array($base)) {
-                throw new LogicException('core.files.disk does not name a configured disk');
-            }
-            // The S3 client waits for ever and tries three times more unless it is told otherwise.
-            $limits = $public ? ['retries' => 0, 'http' => [
-                'connect_timeout' => config()->integer('core.files.public_read.connect_seconds'),
-                'timeout' => config()->integer('core.files.public_read.total_seconds'),
-            ]] : [];
-            $this->disks[$name] = $this->storage->build(
-                ['bucket' => $bucket->s3Name(), 'throw' => true, 'report' => false] + $limits + $base,
-            );
-        }
-
-        return $this->disks[$name];
+        return $this->disks->of($bucket->value, $public);
     }
 
     /** @return resource */

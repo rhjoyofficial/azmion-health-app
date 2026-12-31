@@ -13,6 +13,7 @@ use App\Modules\AI\Client\ServiceTrouble;
 use App\Modules\AI\Client\ServiceUsage;
 use App\Modules\AI\Contracts\AiAbout;
 use App\Modules\AI\Contracts\AiWork;
+use App\Modules\AI\Contracts\SoundShut;
 use App\Modules\AI\Contracts\UnreadableAnswer;
 use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Enums\Trouble;
@@ -93,7 +94,23 @@ final class RunTask
         }
 
         try {
-            $said = $isBegunNow ? $this->send($job, $paper) : $this->service->ask($job->id);
+            $said = $this->hearFrom($job, $kind, $paper, $isBegunNow);
+        } catch (SoundShut $shut) {
+            return $this->end($job, $shut->ending);
+        }
+
+        return is_bool($said) ? $said : $this->take($job, $kind, $work, $about, $limit, $said);
+    }
+
+    /**
+     * What the service says to it. A bool: nothing yet, and what step() answers then.
+     *
+     * @throws SoundShut
+     */
+    private function hearFrom(AiJob $job, AiKind $kind, TaskPaper $paper, bool $isBegunNow): ServiceAnswer|bool
+    {
+        try {
+            return $isBegunNow ? $this->send($job, $paper) : $this->service->ask($job->id);
         } catch (ServiceTrouble $e) {
             if ($e->trouble !== Trouble::Unknown) {
                 return $this->after($e->trouble, $job, $kind);
@@ -107,9 +124,9 @@ final class RunTask
             if ($said === null) {
                 return $this->end($job, Ending::failed('sent_too_often', isFault: true));
             }
-        }
 
-        return $this->take($job, $kind, $work, $about, $limit, $said);
+            return $said;
+        }
     }
 
     /** The job broke by itself, three times. Its row must not stay open, or nothing new could be asked about the same thing. */
@@ -139,7 +156,7 @@ final class RunTask
         return $isBegun;
     }
 
-    /** Null: it was sent often enough. @throws ServiceTrouble */
+    /** Null: it was sent often enough. @throws ServiceTrouble|SoundShut */
     private function sendAgain(AiJob $job, TaskPaper $paper): ?ServiceAnswer
     {
         $isAllowed = AiJob::query()->whereKey($job->id)->where('status', 'running')->where('runs', '<', self::MOST_SENDS)
@@ -148,7 +165,7 @@ final class RunTask
         return $isAllowed ? $this->send($job, $paper) : null;
     }
 
-    /** @throws ServiceTrouble */
+    /** @throws ServiceTrouble|SoundShut */
     private function send(AiJob $job, TaskPaper $paper): ServiceAnswer
     {
         if ($paper->inputs->sound !== null) {

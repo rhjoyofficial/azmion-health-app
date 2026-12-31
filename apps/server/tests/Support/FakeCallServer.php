@@ -10,6 +10,7 @@ use App\Modules\Calls\Support\LiveKit\CallServer;
 use App\Modules\Calls\Support\LiveKit\CallServerAway;
 use App\Modules\Calls\Support\LiveKit\PersonThere;
 use App\Modules\Calls\Support\LiveKit\RoomView;
+use App\Modules\Calls\Support\LiveKit\TrackThere;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Assert;
@@ -35,6 +36,9 @@ final class FakeCallServer implements CallServer
     public array $revoked = [];
 
     private bool $away = false;
+
+    /** A track gets a new id with every new connection, as LiveKit does it. */
+    private int $tracks = 0;
 
     private CarbonImmutable $started;
 
@@ -80,7 +84,7 @@ final class FakeCallServer implements CallServer
         if ($there === null) {
             return false;
         }
-        $this->put($room, $identity, $there->joinedAt, $rights, $there->hidden, $there->sendsSound, $there->sendsPicture);
+        $this->rooms[$room][$identity] = new PersonThere($identity, $there->joinedAt, $rights, $there->hidden, $there->sendsSound, $there->sendsPicture, $there->tracks, $there->isRecorder);
 
         return true;
     }
@@ -123,6 +127,12 @@ final class FakeCallServer implements CallServer
         $this->away = $away;
     }
 
+    /** The recorder took a place: hidden, hears, says what it is. */
+    public function record(string $room, string $jobId): void
+    {
+        $this->rooms[$room][$jobId] = new PersonThere($jobId, $this->clock->now(), new CallRights(false, true, true), hidden: true, isRecorder: true);
+    }
+
     /** A new start: rooms and people stay on its list, also those whose browser has died with it. */
     public function startAnew(): void
     {
@@ -137,7 +147,14 @@ final class FakeCallServer implements CallServer
 
     private function put(string $room, string $identity, CarbonImmutable $at, CallRights $rights, bool $hidden, bool $sound, bool $picture): void
     {
-        $this->rooms[$room][$identity] = new PersonThere($identity, $at, $rights, $hidden, $sound, $picture);
+        $tracks = $this->rooms[$room][$identity]->tracks ?? [];
+        $isNew = ($this->rooms[$room][$identity]->joinedAt ?? null)?->equalTo($at) !== true;
+        $sent = [];
+        foreach (array_keys(array_filter(['audio' => $sound, 'video' => $picture])) as $kind) {
+            $old = array_values(array_filter($tracks, static fn (TrackThere $track): bool => $track->kind === $kind))[0] ?? null;
+            $sent[] = $old === null || $isNew ? new TrackThere('TR_'.$kind.'_'.++$this->tracks, $kind) : $old;
+        }
+        $this->rooms[$room][$identity] = new PersonThere($identity, $at, $rights, $hidden, $sound, $picture, $sent);
     }
 
     private function note(string $method, string $room, ?string $identity = null): void

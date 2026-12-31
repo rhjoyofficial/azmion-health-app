@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  * - `vault.share.received`, to the doctor: while there is a paper of this person that they can open by a share, as ListSharedWithDoctor
  *   asks it. A share that ended, was stopped or whose papers were hidden from the doctor is over.
  * - `vault.share.started`, to those who answer for the person: the person and a manager of the family. Not a caregiver, whatever they
- *   may see otherwise.
+ *   may see otherwise. `vault.report_withdrawn` goes to the same people.
  */
 final class NoticedShares
 {
@@ -43,6 +43,12 @@ final class NoticedShares
             ->whereNotExists(fn (Builder $rule) => PaperToShare::hiding($rule)
                 ->where(fn (Builder $whom) => $whom->whereNull('hiding.hidden_from_user_id')->orWhere('hiding.hidden_from_user_id', $reader->id)))
             ->distinct()->pluck('vault_items.person_id')->map(strval(...))->all());
+    }
+
+    /** `vault.report_withdrawn.doctor`: it names nobody, and leads to the own list of this doctor. */
+    public function mayRead(User $reader): bool
+    {
+        return ApprovedDoctor::idOf($reader) !== null;
     }
 
     public function started(User $reader, string $personId): bool

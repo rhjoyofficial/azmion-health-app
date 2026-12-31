@@ -37,7 +37,7 @@ it('builds the object keys of spec/01 section 9.1 from ids and the UTC date only
     'recording track' => [
         fn () => ObjectPath::recordingTrack(PATH_PERSON, PATH_OTHER, PATH_THIRD, 'audio', 'EG_abc-123', 'ogg'),
         Bucket::Recordings,
-        'consults/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_THIRD.'/audio-EG_abc-123.ogg',
+        'consults/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_THIRD.'/audio-EG_abc-123-'.PATH_FILE.'.ogg',
     ],
 ]);
 

@@ -281,6 +281,28 @@ export default function BookingShow(props: BookingShowPage) {
                                 </a>
                             </Button>
                         ) : null}
+                        {own?.recordingUrl ? (
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={`${wrapButton} self-start`}
+                            >
+                                <a href={own.recordingUrl}>
+                                    {t('booking_mine.show.recording')}
+                                </a>
+                            </Button>
+                        ) : null}
+                        {own?.reviewUrl ? (
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={`${wrapButton} self-start`}
+                            >
+                                <Link href={own.reviewUrl}>
+                                    {t('booking_mine.show.review')}
+                                </Link>
+                            </Button>
+                        ) : null}
                         {own === undefined ? null : <WhoDid own={own} />}
                     </AccountCard>
                     {own?.refund ? (

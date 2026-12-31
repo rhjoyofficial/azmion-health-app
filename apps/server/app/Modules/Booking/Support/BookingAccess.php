@@ -245,11 +245,13 @@ final class BookingAccess
     {
         // Given to this doctor by another one, and the patient has not said yes to them: they see that somebody comes, and read nothing
         // (plan-WP-19 decision 16).
-        if ($booking->doctor_id !== $doctorId || ! $this->consentHolds->for($booking)) {
-            return false;
-        }
+        return $this->isWorkOf($doctorId, $booking) && $this->consentHolds->for($booking);
+    }
 
-        return match (BookingStatus::from($booking->status)) {
+    /** The question of doctorMayRead() without the yes of the patient to this doctor. */
+    private function isWorkOf(string $doctorId, Booking $booking): bool
+    {
+        return $booking->doctor_id === $doctorId && match (BookingStatus::from($booking->status)) {
             BookingStatus::InCall => true,
             BookingStatus::Confirmed, BookingStatus::Assigned => $this->insideWindow($booking->scheduled_start ?? $booking->created_at),
             BookingStatus::Completed => $this->insideWindow($this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at),
@@ -275,6 +277,14 @@ final class BookingAccess
         $booking = Booking::query()->find($bookingId);
 
         return $booking !== null && $this->doctorMayRead($doctorId, $booking);
+    }
+
+    /** Is the consult of this booking this doctor's now, with or without the consent that is asked anew after a pass? Enough for the call. */
+    public function isTheirs(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->isWorkOf($doctorId, $booking);
     }
 
     /** A start that is still to come passes too. */

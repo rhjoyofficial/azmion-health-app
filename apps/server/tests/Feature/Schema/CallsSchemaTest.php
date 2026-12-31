@@ -438,7 +438,7 @@ describe('recording_tracks', function (): void {
 
         schemaRefuses(fn () => RecordingTrack::factory()->create(['egress_id' => $track->egress_id]), 'recording_tracks_egress_id_unique');
         schemaRefuses(fn () => RecordingTrack::factory()->create([
-            'recording_id' => $track->recording_id, 'call_participant_id' => $track->call_participant_id, 'call_session_id' => $otherSession->id,
+            'recording_id' => $track->recording_id, 'call_participant_id' => $track->call_participant_id, 'call_session_id' => $otherSession->id, 'piece_no' => 2,
         ]), 'recording_tracks_participant_session_foreign');
     });
 
@@ -490,13 +490,13 @@ describe('recording_replays', function (): void {
     it('refuses values outside the rules', function (array $values, string $constraint): void {
         schemaRefuses(fn () => RecordingReplay::factory()->create($values), $constraint);
     })->with([
-        'purpose' => [['purpose' => 'fun'], 'recording_replays_purpose_check'],
+        'kind' => [['kind' => 'fun'], 'recording_replays_kind_check'],
         'status' => [['status' => 'paused'], 'recording_replays_status_check'],
-        'ready without its copy' => [['status' => 'ready'], 'recording_replays_ready_check'],
+        'ready without its time' => [['status' => 'ready'], 'recording_replays_ready_check'],
     ]);
 
-    it('accepts a ready copy with its prefix', function (): void {
-        schemaAccepts(fn () => RecordingReplay::factory()->create(['status' => 'ready', 'hls_prefix' => 'replays/abc/']));
+    it('accepts a ready copy with its time', function (): void {
+        schemaAccepts(fn () => RecordingReplay::factory()->create(['status' => 'ready', 'ready_at' => now()]));
     });
 });
 

@@ -10,6 +10,7 @@ use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Jobs\PrepareVisitJob;
 use App\Modules\AI\Models\AiDraft;
 use App\Modules\AI\Models\AiDraftItem;
+use App\Modules\AI\Support\HowSure;
 use App\Modules\AI\Support\MayAnswer;
 use App\Modules\AI\Support\MayListen;
 use App\Modules\AI\Support\Tries;
@@ -37,6 +38,7 @@ final class ShowBrief implements VisitBrief
         private readonly PrepareVisit $prepare,
         private readonly Tries $tries,
         private readonly SettingsService $settings,
+        private readonly HowSure $sure,
     ) {}
 
     public function forDoctor(User $doctor, string $bookingId): ?array
@@ -48,7 +50,7 @@ final class ShowBrief implements VisitBrief
         $voice = $this->visits->voice($bookingId);
         $maySumUp = $voice !== null && $this->reader->maySumUp($about);
         $summary = $maySumUp ? $this->reader->summary($about->consultId, $voice['id']) : [];
-        $said = array_map(fn (array $line): array => ['section' => 'summary', 'text' => $line['text'], 'sure' => $this->sure($line['sure']),
+        $said = array_map(fn (array $line): array => ['section' => 'summary', 'text' => $line['text'], 'sure' => $this->sure->word($line['sure']),
             'sources' => [['type' => 'voice_note', 'question' => null]]], $summary);
         $isPractice = $summary[0]['isPractice'] ?? false;
 
@@ -128,19 +130,7 @@ final class ShowBrief implements VisitBrief
      */
     private function line(AiDraftItem $item, array $sources): array
     {
-        return ['section' => $item->section, 'text' => $item->text_enc, 'sure' => $this->sure($item->confidence_bp), 'sources' => $sources];
-    }
-
-    /** A word, never a number: nobody can read "73 %" as anything but a promise (decision 17). */
-    private function sure(int $basisPoints): string
-    {
-        $bands = $this->settings->json('ai.confidence_bands');
-
-        return match (true) {
-            $basisPoints >= $bands['high'] => 'high',
-            $basisPoints >= $bands['medium'] => 'medium',
-            default => 'low',
-        };
+        return ['section' => $item->section, 'text' => $item->text_enc, 'sure' => $this->sure->word($item->confidence_bp), 'sources' => $sources];
     }
 
     /**
