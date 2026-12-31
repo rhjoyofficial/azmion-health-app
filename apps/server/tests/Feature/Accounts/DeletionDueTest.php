@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\Partitions;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsAnswer;
@@ -663,6 +664,8 @@ it('goes the whole way by itself: notice, seven days, erased', function (): void
  * hourly run ends every one of them after its wait, long before that year; one under a legal hold when the hold is over.
  */
 it('erases every account that is closed, each within its wait, and one under a legal hold when the hold is over', function (): void {
+    // The audit log has months for a while ahead only.
+    app(Partitions::class)->ensure('audit_logs', $this->clock->now(), $this->clock->now()->addMonths(6));
     $people = array_map(fn (): array => PeopleFixtures::patient(), range(1, 4));
     foreach ($people as [, $person]) {
         DeletionFixtures::off($person);

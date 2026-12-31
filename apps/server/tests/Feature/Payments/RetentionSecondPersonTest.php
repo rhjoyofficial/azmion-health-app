@@ -9,6 +9,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Payments\Actions\Approvals\DecideSettingValue;
 use App\Modules\Payments\Models\MoneyApproval;
@@ -103,7 +104,7 @@ it('is refused by the database too, by the open door and by a line written past 
         schemaRefuses($line(W25_KEEP, $value, '2027-02-01 06:00+00', ['changed_by' => SystemActor::ID]), 'never planned for later');
     }
     schemaRefuses($line(W25_KEEP, 9, more: ['action' => 'clear', 'new_value' => 'null']), 'one value for the whole house');
-    schemaRefuses($line(W25_KEEP, 9, more: ['scope_type' => 'doctor', 'scope_id' => (string) Str::uuid7()]), 'one value for the whole house');
+    schemaRefuses($line(W25_KEEP, 9, more: ['scope_type' => 'doctor', 'scope_id' => Doctor::factory()->create()->id]), 'one value for the whole house');
     schemaRefuses($line('retention.brake_rows', 6000), 'second person');
     $line(W25_KEEP, 6)();
     $line('retention.brake_rows', 100)();
