@@ -65,7 +65,7 @@ Route::prefix('admin/data-requests')->middleware(['auth', 'device-session', 'sur
 Route::prefix('console/corrections')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.DataRequests::PROCESS, 'throttle:api'])->name('console.corrections.')
     ->whereUuid(['req'])->group(function (): void {
         Route::get('/', [CorrectionController::class, 'index'])->name('index');
-        Route::post('{req}', [CorrectionController::class, 'answer'])->middleware('throttle:consult_write')->name('answer');
+        Route::post('{req}', [CorrectionController::class, 'answer'])->middleware('throttle:work_write')->name('answer');
     });
 
 // WP-08 group D1 (rights): legal holds (decision 34), admins only (LegalHoldPolicy). Both writes ask a fresh step-up.
