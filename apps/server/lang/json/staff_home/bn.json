@@ -17,6 +17,8 @@
     "staff_home.number.no_shows.what": "রোগী বা ডাক্তার আসেননি, যেদিন তা ধরা পড়েছে সেই দিনে। অফিস যেগুলো বাতিল করেছে সেগুলো বাদে।",
     "staff_home.number.bookings_cancelled.name": "বাতিল",
     "staff_home.number.bookings_cancelled.what": "এই দিনে বাতিল হওয়া বুকিং, পরামর্শ যেদিনেরই হোক।",
+    "staff_home.number.alert_calls_not_held.name": "সতর্কতার পর কল, হয়নি",
+    "staff_home.number.alert_calls_not_held.what": "বিপজ্জনক মানের পরে এই দিনে যে কলগুলো হয়নি। এগুলো বাতিল বুকিংয়ে গোনা হয় না।",
     "staff_home.number.complaints_came.name": "অভিযোগ",
     "staff_home.number.complaints_came.what": "এই দিনে আসা অভিযোগ।",
     "staff_home.number.money_paid.name": "রোগীরা দিয়েছেন",

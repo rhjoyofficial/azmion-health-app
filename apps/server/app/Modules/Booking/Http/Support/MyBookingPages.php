@@ -15,6 +15,7 @@ use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Support\AlertCallsMissed;
 use App\Modules\Doctors\Support\CannotCome;
 use Carbon\CarbonImmutable;
 
@@ -45,6 +46,7 @@ final class MyBookingPages
         $side = $basis !== PersonBasis::Shared;
         $facts = $this->parts->factsOf($page->data);
         $out = self::outOf($page->data, $this->cannotCome);
+        $notHeld = $side ? AlertCallsMissed::among($page->data) : [];
         $checked = $side ? $this->parts->checkedUntilOf($page->data) : [];
 
         return [
@@ -56,6 +58,7 @@ final class MyBookingPages
                 ...($side ? ['own' => [
                     'payBy' => $booking->status === 'pending_payment' && ! isset($checked[$booking->id]) ? $booking->pay_by?->toIso8601ZuluString() : null,
                     'checkedUntil' => $checked[$booking->id] ?? null,
+                    'alertCallNotHeld' => isset($notHeld[$booking->id]),
                 ]] : []),
             ])->toArray(),
             'bookUrl' => $side ? "/app/people/{$personId}/book" : null,
@@ -103,12 +106,14 @@ final class MyBookingPages
     private function own(User $viewer, Booking $booking, mixed $day, bool $isOver): array
     {
         $consent = $this->parts->consent($viewer, $booking);
+        $notHeld = isset(AlertCallsMissed::among([$booking])[$booking->id]);
 
         return [
             'version' => ETag::forModel($booking),
             'bookedBy' => $this->parts->bookedBy($viewer, $booking),
             'movedBy' => $this->parts->movedBy($viewer, $booking),
-            'cancelledBy' => $this->parts->cancelledBy($viewer, $booking),
+            'cancelledBy' => $notHeld ? null : $this->parts->cancelledBy($viewer, $booking),
+            'alertCallNotHeld' => $notHeld ? ['emergencyUrl' => $this->parts->emergencyUrl($booking->person_id)] : null,
             'checkedUntil' => $this->parts->checkedUntilOf([$booking])[$booking->id] ?? null,
             'refund' => $this->parts->refund($booking),
             'move' => $this->moves->of($booking, $day),
@@ -128,10 +133,14 @@ final class MyBookingPages
         ];
     }
 
-    /** The same again: another consult of "a doctor now", or another time with this doctor. */
+    /** The same again: another consult of "a doctor now", or another time with this doctor. The doctor of an alert may have no times to book. */
     private static function again(Booking $booking): string
     {
-        return $booking->kind === BookingKind::Instant->value ? BookingWay::instant($booking->person_id) : BookingWay::start($booking->person_id, $booking->doctor_id);
+        return match ($booking->kind) {
+            BookingKind::Instant->value => BookingWay::instant($booking->person_id),
+            BookingKind::AlertFollowup->value => BookingWay::start($booking->person_id),
+            default => BookingWay::start($booking->person_id, $booking->doctor_id),
+        };
     }
 
     /** Is there nothing to come any more: it ended, or its time is over? */

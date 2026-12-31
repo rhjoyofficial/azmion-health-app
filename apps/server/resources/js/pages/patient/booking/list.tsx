@@ -142,7 +142,11 @@ function ConsultCard({ row, isOver }: { row: BookingRow; isOver: boolean }) {
     return (
         <AccountCard>
             <div className="flex flex-wrap items-center gap-2">
-                <BookingBadge status={booking.status} isOver={isOver} />
+                <BookingBadge
+                    status={booking.status}
+                    isOver={isOver}
+                    isMissedCall={row.own?.alertCallNotHeld ?? false}
+                />
                 <Badge tone="neutral">
                     {t(`booking.label.${booking.label}`)}
                 </Badge>

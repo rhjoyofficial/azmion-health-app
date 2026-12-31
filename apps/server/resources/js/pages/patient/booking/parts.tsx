@@ -38,9 +38,12 @@ const icons: Partial<Record<BookingStatus, typeof Clock>> = {
 export function BookingBadge({
     status,
     isOver = false,
+    isMissedCall = false,
 }: {
     status: BookingStatus;
     isOver?: boolean;
+    /** A call after a dangerous value that did not take place: nobody cancelled it. */
+    isMissedCall?: boolean;
 }) {
     const { t } = useI18n();
     const over = isOver && status === 'confirmed';
@@ -52,9 +55,11 @@ export function BookingBadge({
                 [status]: {
                     tone: over ? 'neutral' : tones[status],
                     icon: over ? Clock : icons[status],
-                    label: over
-                        ? t('booking_mine.time_over')
-                        : t(`booking.status.${status}`),
+                    label: isMissedCall
+                        ? t('booking_mine.alert_call.state')
+                        : over
+                          ? t('booking_mine.time_over')
+                          : t(`booking.status.${status}`),
                 },
             }}
         />

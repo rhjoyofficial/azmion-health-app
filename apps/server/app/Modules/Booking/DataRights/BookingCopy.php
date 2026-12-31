@@ -23,6 +23,7 @@ use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Models\Referral;
 use App\Modules\Booking\Models\VoiceNote;
+use App\Modules\Booking\Support\AlertCallsMissed;
 use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Booking\Support\DoctorOutOrder;
 use App\Modules\Booking\Support\DoctorsMove;
@@ -85,6 +86,7 @@ final class BookingCopy
         $recordings = $this->recordings($ids);
         $waits = QueueEntry::query()->whereIn('booking_id', $ids)->get()->keyBy('booking_id');
         $missed = NoShowRecord::query()->whereIn('booking_id', $ids)->orderBy('detected_at')->orderBy('id')->get()->groupBy('booking_id');
+        $notHeld = AlertCallsMissed::among(array_values($bookings->all()));
         $refunds = $this->refunds->of(array_values($bookings->all()));
         $who = $this->who($personId, [...self::each($bookings, 'booked_by_user_id'), ...self::each($bookings, 'cancelled_by'), ...self::each($moves->flatten(1), 'moved_by')]);
 
@@ -94,7 +96,7 @@ final class BookingCopy
             $recording = $recordings[$booking->id] ?? null;
             $part->resource($this->appointment($booking, $doctorName, $specialities[$booking->speciality_id] ?? null, $ends[$booking->slot_id] ?? null, $recording, self::waited($waits->get($booking->id))));
             $part->line('booking', $booking->number, self::time($booking->scheduled_start), SectionPart::word("booking_mode.{$booking->mode}"), $doctorName, $specialities[$booking->speciality_id] ?? null,
-                SectionPart::word("booking_label.{$booking->label}"), SectionPart::word("booking_status.{$booking->status}"), '৳'.$booking->fee_taka);
+                SectionPart::word("booking_label.{$booking->label}"), SectionPart::word(isset($notHeld[$booking->id]) ? 'booking_status.call_not_held' : "booking_status.{$booking->status}"), '৳'.$booking->fee_taka);
             $part->line('booking_made', self::time($booking->created_at), $who[$booking->booked_by_user_id]);
             foreach ($moves->get($booking->id) ?? [] as $move) {
                 if ($move->cause === DoctorsMove::PASSED) {
@@ -118,7 +120,9 @@ final class BookingCopy
                 $part->line('booking_missed', self::time($record->detected_at), SectionPart::word("booking_status.no_show_{$record->party}"),
                     ...($record->overridden_at === null ? [] : [SectionPart::word('booking_missed_changed'), self::time($record->overridden_at)]));
             }
-            if ($booking->status === BookingStatus::Cancelled->value) {
+            if (isset($notHeld[$booking->id])) {
+                $part->line('booking_alert_call', self::time($booking->cancelled_at), SectionPart::word('booking_alert_call'));
+            } elseif ($booking->status === BookingStatus::Cancelled->value) {
                 $part->line('booking_cancelled', self::time($booking->cancelled_at), $booking->cancelled_by === null ? SectionPart::word('booking_by.system') : $who[$booking->cancelled_by]);
             }
             if ($refunds[$booking->id] !== null) {

@@ -13,6 +13,7 @@ import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { AlertCallMissed } from '@/kit/booking/alert-call';
 import { BeingChecked } from '@/kit/booking/being-checked';
 import {
     CancelDialog,
@@ -46,6 +47,7 @@ import type {
     EarlierTime,
     MoveOffer,
 } from '@/types/booking-pages';
+
 import { BookingBadge, DoctorLine, ModeText, When } from './parts';
 
 const MOVE_ID = 'another-time';
@@ -226,6 +228,12 @@ export default function BookingShow(props: BookingShowPage) {
                             </Button>
                         </Alert>
                     ) : null}
+                    {own?.alertCallNotHeld ? (
+                        <AlertCallMissed
+                            emergencyUrl={own.alertCallNotHeld.emergencyUrl}
+                            doctorUrl={own.bookAgainUrl}
+                        />
+                    ) : null}
                     {own?.checkedUntil ? (
                         <BeingChecked until={own.checkedUntil} />
                     ) : null}
@@ -246,6 +254,9 @@ export default function BookingShow(props: BookingShowPage) {
                             <BookingBadge
                                 status={booking.status}
                                 isOver={(own?.bookAgainUrl ?? null) !== null}
+                                isMissedCall={
+                                    (own?.alertCallNotHeld ?? null) !== null
+                                }
                             />
                         </div>
                         <DoctorLine booking={booking} headingLevel={2} />
@@ -356,7 +367,7 @@ export default function BookingShow(props: BookingShowPage) {
                     {props.earlier.length > 0 ? (
                         <Earlier times={props.earlier} />
                     ) : null}
-                    {own?.bookAgainUrl ? (
+                    {own?.bookAgainUrl && !own.alertCallNotHeld ? (
                         <Button asChild className={`${wrapButton} self-start`}>
                             <Link href={own.bookAgainUrl}>
                                 {t('booking_mine.show.book_again')}

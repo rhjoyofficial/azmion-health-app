@@ -722,6 +722,8 @@ export type BookingRowOwn = {
     payBy: string | null;
     /** Why: money for it is looked at, until then at the latest; meanwhile nobody is asked to pay. Who: side. Basis: WP-13 D15. */
     checkedUntil: string | null;
+    /** Why: "did not take place" in place of "cancelled", for a call after a dangerous value. Who: side. Basis: WP-24 D24. */
+    alertCallNotHeld: boolean;
 };
 
 /** One consult of the list. */
@@ -750,6 +752,12 @@ export type BookingListViewPage = {
     referrals: ReferralCount | null;
 };
 
+/** A call after a dangerous value that did not take place: what to do when they still feel unwell. */
+export type AlertCallNotHeld = {
+    /** Why: the emergency page of the person, beside the way to a doctor. Who: side. Basis: WP-24 D24, BR-10. */
+    emergencyUrl: string;
+};
+
 /** What only the side may know and do. ABSENT for a reader. */
 export type BookingOwnPart = {
     /** Why: goes back with move and cancel. Who: side. Basis: D28. */
@@ -760,6 +768,8 @@ export type BookingOwnPart = {
     movedBy: ActedBy | null;
     /** Why: "cancelled by Karim"; null when it is not cancelled. Who: side. Basis: FR-ACC-04. */
     cancelledBy: ActedBy | null;
+    /** Why: the doctor tried to reach them after a dangerous value and the call did not take place; then `cancelledBy` is null. Who: side. Basis: WP-24 D24. */
+    alertCallNotHeld: AlertCallNotHeld | null;
     /** Why: money for it is still looked at, until then at the latest, also after the kept time is over; null for a consult that is paid. Who: side. Basis: WP-13 D15. */
     checkedUntil: string | null;
     /** Why: what is owed back; null when nothing was decided. Who: side. Basis: D29. */
