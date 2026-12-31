@@ -73,6 +73,23 @@ it('takes the name and the asked number of somebody who left, keeps the rows, an
     expect(DB::table('deletion_logs')->count())->toBe(2);
 });
 
+it('closes a change that still waits, in the words of the approvals, and empties its number too', function (): void {
+    $waits = w25d_approval($this->staff, $this->admin, 'pending');
+    $done = w25d_approval($this->staff, $this->admin);
+    $other = w25d_approval($this->admin, $this->staff, 'pending');
+    w25d_left($this->staff);
+
+    $this->section->eraseForUser($this->staff->id, $this->run);
+
+    $row = fn (string $id): array => (array) DB::table('staff_approvals')->where('id', $id)->first(['status', 'new_phone_enc', 'decided_by']);
+    $audit = AccessFixtures::audits('staff_approval.expired');
+    expect($row($waits))->toBe(['status' => 'expired', 'new_phone_enc' => null, 'decided_by' => null])
+        ->and($row($done)['new_phone_enc'])->toBeNull()
+        ->and($row($other)['status'])->toBe('pending')->and($row($other)['new_phone_enc'])->not->toBeNull()
+        ->and($audit)->toHaveCount(1)->and($audit[0]->subject_id)->toBe($waits)
+        ->and(DB::table('deletion_logs')->where('data_type', 'staff_approvals')->pluck('record_id')->all())->toEqualCanonicalizing([$waits, $done]);
+});
+
 it('refuses somebody who still has a role, and changes nothing', function (): void {
     $approval = w25d_approval($this->staff, $this->admin);
 
