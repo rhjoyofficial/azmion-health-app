@@ -31,8 +31,8 @@ const sent = () => post.mock.calls.map(([url, data]) => [url, data]);
 const answered = (options = post.mock.lastCall?.[2]) =>
     act(() => {
         const visit = options as VisitOptions;
-        void visit.onSuccess?.({ props: {} } as never);
-        void visit.onFinish?.({} as never);
+        visit.onSuccess?.({ props: {} } as never);
+        visit.onFinish?.({} as never);
     });
 
 const pages: Record<string, ReactElement> = {
