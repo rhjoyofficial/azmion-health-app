@@ -191,7 +191,7 @@ it('ends clean when the way to the sound is shut', function (array $recording, a
 it('sends no sound that is larger than the service takes', function (): void {
     $this->talk->tell($this->talk->sealed('patient', 1, 'OggS', ['size_bytes' => 8 * 1_048_576 + 1]));
 
-    expect(talkTasks())->toBe([['failed', 'too_big']])->and($this->ai->calls)->toBe([]);
+    expect(talkTasks())->toBe([['failed', 'too_big']])->and($this->ai->sounds)->toBe([])->and($this->ai->tasks)->toBe([]);
 });
 
 it('lets no company outside listen', function (): void {
