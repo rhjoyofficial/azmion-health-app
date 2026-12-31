@@ -14,6 +14,7 @@ use App\Modules\Services\Actions\CancelOrder;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use App\Modules\Services\Models\ServiceOrderItem;
+use App\Modules\Services\Support\AnswerTime;
 use App\Modules\Services\Support\OrderPurpose;
 use App\Modules\Vault\Support\LabReports;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,7 @@ use Carbon\CarbonImmutable;
 /** The props of `patient/orders/index` and `patient/orders/show` (types/service-pages.d.ts), and the answers of the app. The Actions have asked for the access before. */
 final class OrderPages
 {
-    public function __construct(private readonly PersonNames $names, private readonly CancelOrder $cancel, private readonly MoneyBeingChecked $checked, private readonly LabReports $reports) {}
+    public function __construct(private readonly PersonNames $names, private readonly CancelOrder $cancel, private readonly MoneyBeingChecked $checked, private readonly LabReports $reports, private readonly AnswerTime $answer) {}
 
     /**
      * @param  Paginated<ServiceOrder>  $page
@@ -67,6 +68,7 @@ final class OrderPages
             'visitFrom' => self::at($order->wanted_from),
             'visitTo' => self::at($order->wanted_to),
             'payBy' => $this->isWaitingForMoney($order) ? self::at($order->pay_by) : null,
+            'answerBy' => self::at($this->answer->endsAt($order)),
             // Decided, and on its way until it is settled.
             'moneyBack' => $order->refund_bp === null || $order->refund_bp === 0 ? null : ($order->refund_settled_at === null ? 'on_its_way' : 'sent'),
         ];
@@ -76,7 +78,8 @@ final class OrderPages
     public function more(ServiceOrder $order): array
     {
         return [
-            'lines' => array_values($order->items->map(static fn (ServiceOrderItem $line): array => ['name' => $line->name_snapshot, 'quantity' => $line->quantity, 'taka' => $line->line_total_taka])->all()),
+            'lines' => array_values($order->items->map(static fn (ServiceOrderItem $line): array => ['name' => $line->name_snapshot, 'quantity' => $line->quantity, 'pieces' => $line->pieces,
+                'isAvailable' => $line->is_available, 'taka' => $order->priced_at === null || $line->is_available === false ? null : $line->line_total_taka])->all()),
             'history' => array_values($order->events->map(static fn (ServiceOrderEvent $event): array => ['at' => self::at($event->at), 'status' => $event->to_status, 'step' => $event->step, 'note' => $event->note])->all()),
             'address' => $order->address_enc,
             'visitor' => $order->visitor_name_enc === null ? null : ['name' => $order->visitor_name_enc, 'phone' => $order->visitor_phone_enc],

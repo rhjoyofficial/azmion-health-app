@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\DoctorPortal\Models\BookingIntervention;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\Speciality;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -133,9 +135,18 @@ describe('who acted, once, and between which times (019005)', function (): void 
 
     it('finds who is free at exactly this time, and how often a doctor acted, by an index', function (): void {
         IndexPlan::clean('slots');
+        // On an empty table every partial index costs the same to the last cent, and PostgreSQL took slots_prune_index now and then.
+        // With rows of the speciality that is asked for only the right index is cheap; IndexPlan counts them anew.
+        $speciality = Speciality::factory()->create()->id;
+        DB::statement(
+            "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
+             SELECT ?, ?, t, t + interval '15 minutes', ARRAY['video'], 'open'
+             FROM (SELECT '2027-01-01 00:00+00'::timestamptz + make_interval(hours => g) AS t FROM generate_series(1, 3000) g) hours",
+            [Doctor::factory()->create()->id, $speciality],
+        );
         $id = (string) Str::uuid7();
 
-        expect(IndexPlan::of("SELECT id FROM slots WHERE speciality_id = ? AND starts_at = '2027-01-18 03:00+00' AND status = 'open'", [$id]))->toContain('slots_open_at_index')
+        expect(IndexPlan::of("SELECT id FROM slots WHERE speciality_id = ? AND starts_at = '2027-01-18 03:00+00' AND status = 'open'", [$speciality]))->toContain('slots_open_at_index')
             ->and(IndexPlan::of("SELECT count(*) FROM booking_interventions WHERE doctor_id = ? AND created_at > '2027-01-01 00:00+00'", [$id]))->toContain('booking_interventions_doctor_created_index')
             ->and(wp19b_indexes('booking_interventions_doctor_id_index'))->toBe([]);
     });

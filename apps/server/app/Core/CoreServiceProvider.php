@@ -83,6 +83,7 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DoctorChatIsFree;
 use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
@@ -194,6 +195,8 @@ final class CoreServiceProvider extends ServiceProvider
             DoctorSignalNumbers::class,
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
+            // plan-WP-21 decision 17.
+            DoctorChatIsFree::class,
             SmsByNotice::class,
             SmsAmounts::class,
         ], SettingsService::CROSS_CHECKS);

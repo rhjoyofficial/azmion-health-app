@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $quantity
  * @property int $unit_price_taka
  * @property int $line_total_taka
+ * @property bool|null $is_available
+ * @property int|null $pieces
  */
 #[UseFactory(ServiceOrderItemFactory::class)]
 final class ServiceOrderItem extends Model
@@ -44,6 +46,8 @@ final class ServiceOrderItem extends Model
             'quantity' => 'integer',
             'unit_price_taka' => 'integer',
             'line_total_taka' => 'integer',
+            'is_available' => 'boolean',
+            'pieces' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

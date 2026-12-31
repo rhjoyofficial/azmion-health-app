@@ -54,6 +54,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/partners',
                 permissions: ['services.partners.manage'],
             },
+            // WP-22b: all orders at the partners (AD-49); finance sees their money.
+            {
+                key: 'service-orders',
+                labelKey: 'admin_nav.service_orders',
+                href: '/admin/service-orders',
+                permissions: ['services.orders.track'],
+            },
             // WP-12: the bookings (AD-15).
             {
                 key: 'bookings',
@@ -231,6 +238,19 @@ export const adminNav: NavNode[] = [
                 key: 'critical-values',
                 labelKey: 'admin_nav.critical_values',
                 href: '/admin/rule-data/critical-values',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            // WP-21: the approved texts of the patient helper.
+            {
+                key: 'helper-topics',
+                labelKey: 'admin_nav.helper_topics',
+                href: '/admin/rule-data/helper-topics',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'medicine-explanations',
+                labelKey: 'admin_nav.medicine_explanations',
+                href: '/admin/rule-data/medicine-explanations',
                 permissions: ['admin.clinical_rules.read'],
             },
         ],

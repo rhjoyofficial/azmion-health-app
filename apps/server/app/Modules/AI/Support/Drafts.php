@@ -16,7 +16,7 @@ use LogicException;
  * Keeps and takes away what the AI wrote. One ready draft for a consult and a kind: a new one takes the place of the old one. Words are
  * never changed, only deleted; the empty row stays, because a signed record may point at it. Call it with the consult held.
  *
- * @phpstan-type Line array{section: string, text: string, sure: int, sources: list<array{type: string, id: string, key: string|null}>, more?: array<string, mixed>}
+ * @phpstan-type Line array{section: string, text: string, sure: int, sources: list<array{type: string, id: string, key: string|null}>, more?: array<string, mixed>, segments?: list<string>, flags?: list<string>}
  */
 final class Drafts
 {
@@ -25,22 +25,25 @@ final class Drafts
     /**
      * @param  list<Line>  $lines
      * @param  list<string>  $given  what it was made from (VisitReader::given)
+     * @param  array<string, mixed>  $talk  what the page says beside the lines: how much was missing, what was not heard
      */
-    public function keep(AiJob $job, AiAbout $about, string $kind, string $inputHash, array $lines, array $given): AiDraft
+    public function keep(AiJob $job, AiAbout $about, string $kind, string $inputHash, array $lines, array $given, array $talk = []): AiDraft
     {
         $consultId = $about->consultId ?? throw new LogicException('a draft without a consult');
         $this->throwAway($consultId, [$kind]);
         $draft = AiDraft::query()->create([
             'consult_id' => $consultId, 'person_id' => $about->personId, 'for_doctor_id' => $about->doctorId, 'kind' => $kind, 'ai_job_id' => $job->id,
             // The lines hold the words. This says how many there are and what they were made from.
-            'status' => 'ready', 'content_enc' => json_encode(['lines' => count($lines), 'given' => $given], JSON_THROW_ON_ERROR), 'input_hash' => $inputHash,
+            'status' => 'ready', 'content_enc' => json_encode(['lines' => count($lines), 'given' => $given, ...$talk], JSON_THROW_ON_ERROR), 'input_hash' => $inputHash,
         ]);
         foreach ($lines as $place => $line) {
             $first = $line['sources'][0] ?? null;
+            $segments = $line['segments'] ?? [];
             AiDraftItem::query()->create([
                 'draft_id' => $draft->id, 'section' => $line['section'], 'item_key' => (string) ($place + 1), 'sort' => $place + 1,
                 'text_enc' => $line['text'], 'confidence_bp' => $line['sure'],
-                'source_type' => $first['type'] ?? null, 'source_id' => $first['id'] ?? null, 'flags' => $first === null ? ['no_source'] : [],
+                'source_type' => $first['type'] ?? null, 'source_id' => $first['id'] ?? null, 'source_segment_ids' => $segments,
+                'flags' => [...($line['flags'] ?? []), ...($first === null && $segments === [] ? ['no_source'] : [])],
                 'structured_enc' => ['sources' => $line['sources'], ...($line['more'] ?? [])],
             ]);
         }

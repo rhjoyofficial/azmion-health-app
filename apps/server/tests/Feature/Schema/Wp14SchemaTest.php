@@ -42,8 +42,9 @@ const WP14A_MIGRATIONS = [
     '2026_12_31_014025_let_sample_tokens_go',
 ];
 
-/** 22a stands on top: it adds its own words to the same two lists, so it goes first and comes back last. */
-const WP14A_ON_TOP = ['2026_12_30_022000_extend_service_orders'];
+/** 22a and 14c stand on top: they add their own words to the same lists, so they go first and come back last; 22b stands on 22a. */
+const WP14A_ON_TOP = ['2026_12_30_022000_extend_service_orders', '2026_12_31_014030_two_people_for_earn_rules', '2026_12_31_022010_answer_of_a_pharmacy',
+    '2026_12_31_022015_add_sample_door_to_service_orders'];
 
 beforeEach(fn () => $this->seed(SettingDefinitionSeeder::class));
 

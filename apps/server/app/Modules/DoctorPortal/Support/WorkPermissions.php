@@ -17,9 +17,15 @@ final class WorkPermissions
 
     public const string PERFORMANCE = 'doctor_portal.performance.read';
 
+    /** M12: the proposals of the AI beside the consult. */
+    public const string AI = 'ai.consult_aids.read';
+
     public const string CHAT_CLAIM = 'doctor_portal.chat_cases.claim';
 
     public const string CHAT_ANSWER = 'doctor_portal.chats.answer';
+
+    /** M12, for the side of the person: who may send a talk to a doctor may read the answer. */
+    public const string OWN_CHAT = 'ai.helper.send_to_doctor';
 
     public const string NUMBERS = 'doctor_portal.performance.read';
 }

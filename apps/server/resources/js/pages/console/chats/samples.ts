@@ -35,6 +35,7 @@ export const heldByOther: WorkInbox['ofShift'][number] = {
 
 export const chat: WorkChat = {
     id: 'c1',
+    helperLevel: null,
     since: '2027-01-15T04:00:00Z',
     dueAt: '2027-01-15T08:00:00Z',
     status: 'assigned',

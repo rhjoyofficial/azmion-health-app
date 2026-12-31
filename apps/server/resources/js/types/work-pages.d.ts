@@ -37,7 +37,98 @@ export type WorkConsult = {
         back: string;
         templates: string;
         favourites: string;
+        /** Null: this doctor sees no proposals of the AI here. */
+        ai: string | null;
     };
+};
+
+export type WorkAiKind = 'soap' | 'prescription' | 'care_plan';
+
+export type WorkAiSpeaker = 'doctor' | 'patient' | 'other';
+
+/** What the AI heard of a medicine. Every value stands in a line that was said; what does not is null and named in `unclear`. */
+export type WorkAiMedicine = {
+    heardName: string;
+    strength: string | null;
+    dose: string | null;
+    times: string | null;
+    days: number | null;
+    /** The name stands in a line of the doctor. */
+    byDoctor: boolean;
+    unclear: ('strength' | 'dose' | 'times' | 'days')[];
+    /** What the checker says of it. */
+    says: { bn: string; en: string }[];
+    /** Null: not on our list, several of this name, or never written after a call. */
+    hit: RxMedicineHit | null;
+};
+
+/** One line the AI proposes. Nothing of it is in the note or the prescription before the doctor takes it. */
+export type WorkAiItem = {
+    id: string;
+    version: string;
+    section:
+        | 'subjective'
+        | 'objective'
+        | 'assessment'
+        | 'plan'
+        | 'rx_item'
+        | 'test'
+        | 'advice'
+        | 'follow_up'
+        /** The doctor may have said not to take it. */
+        | 'not_to_take';
+    /** `[?]` stands for a value that was not heard clearly. */
+    text: string;
+    sure: 'high' | 'medium' | 'low';
+    flags: (
+        | 'no_source'
+        | 'not_in_list'
+        | 'not_allowed'
+        | 'warning'
+        | 'missing_part'
+    )[];
+    decision: 'kept' | 'edited' | 'removed' | null;
+    medicine: WorkAiMedicine | null;
+    lines: { speaker: WorkAiSpeaker; atMs: number; text: string }[];
+};
+
+export type WorkAiDraft = {
+    /** Goes with the save of what was taken from it. */
+    id: string | null;
+    state: 'none' | 'writing' | 'ready' | 'failed' | 'unavailable';
+    againLeft: number;
+    items: WorkAiItem[];
+};
+
+/** The answer of `urls.ai`. */
+export type WorkAi = {
+    /** Why there is nothing; `ready`: the drafts say it themselves. */
+    state:
+        | 'ready'
+        | 'running'
+        | 'hearing'
+        | 'silent'
+        | 'not_recorded'
+        | 'off'
+        | 'unavailable';
+    practice: boolean;
+    mayDecide: boolean;
+    missingMinutes: number | null;
+    notHeard: ('allergies' | 'medicines_now' | 'pregnancy' | 'follow_up')[];
+    drafts: Record<WorkAiKind, WorkAiDraft>;
+    urls: { transcript: string; recording: string };
+};
+
+/** The text of the call, a hundred lines at a time. */
+export type WorkTalk = {
+    practice: boolean;
+    data: {
+        id: string;
+        speaker: WorkAiSpeaker;
+        atMs: number;
+        text: string;
+    }[];
+    nextCursor: string | null;
 };
 
 export type WorkReferralKind = 'referral' | 'second_opinion';
@@ -271,6 +362,8 @@ export type WorkChatsPage = { inbox: WorkInbox; reasonMinChars: number };
 
 export type WorkChat = WorkChatTimes & {
     status: 'assigned' | 'answered';
+    /** Sent from the helper of the patients: how urgent it was. Null: from somewhere else. */
+    helperLevel: 'normal' | 'beyond_normal' | 'danger' | null;
     patient: {
         name: string;
         age: number | null;

@@ -23,6 +23,8 @@ export type RxInput = {
     tests: RxTest[];
     /** By the key of the finding. */
     answers: Record<string, string | null>;
+    /** The draft of the AI the doctor took a line from. */
+    aiDraftId?: string | null;
 };
 
 /** What the page knows from the last save. */
@@ -97,6 +99,7 @@ const orNull = (words: string) => (words.trim() === '' ? null : words);
 function bodyOf(input: RxInput, version: string | null) {
     return {
         version,
+        ...(input.aiDraftId ? { aiDraftId: input.aiDraftId } : {}),
         diagnosis: orNull(input.diagnosis),
         adviceBn: orNull(input.adviceBn),
         adviceEn: orNull(input.adviceEn),
@@ -126,6 +129,7 @@ export function isSame(draft: RxDraft, sent: RxInput): boolean {
             ...bodyOf(input, null),
             // The answers follow the findings, and those change with the rules.
             answers: null,
+            aiDraftId: null,
             lines: input.lines.map((line) => ({
                 ...without(line, 'key', 'sentence'),
                 name: line.name.toUpperCase(),

@@ -110,7 +110,8 @@ it('still shows what is hidden from somebody else', function (): void {
 it('hides the prescription of a hidden consult as well', function (): void {
     historyHide('consult', $this->older->id, $this->person);
 
-    expect(test()->getJson($this->url)->assertOk()->json('prescriptions.data'))->toBe([]);
+    $page = test()->getJson($this->url)->assertOk();
+    expect($page->json('prescriptions.data'))->toBe([])->and($page->json('running'))->toBe([])->and($page->content())->not->toContain($this->olderPaper->number);
     test()->getJson("{$this->url}/prescriptions/{$this->olderPaper->id}")->assertNotFound();
 });
 

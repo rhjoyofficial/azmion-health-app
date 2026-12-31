@@ -29,6 +29,8 @@ final class NoticeAddresses
         // The patient's page; for the doctor the one paper that doctor signed; for the medical lead the page that asks for a reason first.
         'prescription' => ['app' => '/app/prescriptions/{id}', 'console' => '/console/prescriptions/{id}', 'admin' => '/admin/prescriptions/{id}'],
         'report' => ['app' => '/app/reports/{id}', 'console' => '/console/reports/{id}'],
+        // plan-WP-21: what a doctor on duty answered.
+        'doctor_chat' => ['app' => '/app/doctor-chats/{id}'],
         // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
         'consult' => [
             'app' => '/app/people/{person}/consults/{id}/call',
@@ -52,6 +54,9 @@ final class NoticeAddresses
         'critical_alert' => ['app' => '/app/people/{person}/vault/alerts/{id}', 'console' => '/console/critical-alerts/{id}'],
         // plan-WP-22: a lab took a report back. The values typed from it; for the doctor the list that says which one.
         'withdrawn_report' => ['app' => '/app/people/{person}/vault/values', 'console' => '/console/shared-records'],
+        // An order at a lab or a pharmacy: for the patient's side, and for the partner that has it.
+        'service_order' => ['app' => '/app/people/{person}/orders/{id}'],
+        'partner_order' => ['admin' => '/admin/partner/orders/{id}'],
         'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
         'doctor_document_type' => ['console' => '/console/credentials'],
         'doctor_fee_offer' => [

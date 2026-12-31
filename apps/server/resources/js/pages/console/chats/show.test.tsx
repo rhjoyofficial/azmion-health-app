@@ -37,6 +37,14 @@ describe('one chat of a doctor', () => {
         await expectNoAxeViolations(container);
     });
 
+    it('says that it came from the helper, and how urgent it was', () => {
+        renderKit(<Chat chat={{ ...chat, helperLevel: 'danger' }} />);
+
+        expect(
+            screen.getByText(/Sent from the AI helper: there was a danger/),
+        ).toBeInTheDocument();
+    });
+
     it('sends no empty answer', () => {
         vi.stubGlobal('fetch', vi.fn());
         renderKit(<Chat chat={chat} />);

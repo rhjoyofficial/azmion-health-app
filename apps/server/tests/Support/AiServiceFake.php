@@ -39,7 +39,7 @@ final class AiServiceFake
     /** @var list<array{method: string, path: string, body: string, signature: string, at: int, row: string|null, depth: int}> every call, and how the job stood in the database then */
     public array $calls = [];
 
-    /** @var array<string, array<string, mixed>> kind => what it answers; a string stands for an error code */
+    /** @var array<string, array<string, mixed>|Closure(array<string, mixed>): array<string, mixed>> kind => what it answers, or who says it when the task is read */
     public array $results = ['evaluation' => ['text' => 'I am here.']];
 
     public ?string $error = null;
@@ -170,7 +170,7 @@ final class AiServiceFake
         $refusal = match (true) {
             in_array($id, $this->deleted, true) => [410, 'forgotten'],
             isset($this->tasks[$id]) && $this->tasks[$id]['hash'] !== $contentHash => [409, 'other_content'],
-            $body['kind'] === 'voice_note_summary' && ! isset($this->sounds[$id]) && ! isset($this->tasks[$id]) => [409, 'no_sound'],
+            in_array($body['kind'], ['voice_note_summary', 'transcribe_track'], true) && ! isset($this->sounds[$id]) && ! isset($this->tasks[$id]) => [409, 'no_sound'],
             default => null,
         };
         if ($refusal !== null) {
@@ -189,13 +189,14 @@ final class AiServiceFake
             return self::signed($request, $id, 202, ['id' => $id, 'status' => 'running', 'error' => null, 'result' => null, 'usage' => null]);
         }
         // Read first: what happens meanwhile may take the task back.
-        $kind = (string) $this->tasks[$id]['body']['kind'];
+        $result = $this->results[(string) $this->tasks[$id]['body']['kind']];
+        $result = $result instanceof Closure ? $result($this->tasks[$id]['body']) : $result;
         if ($this->meanwhile !== null) {
             ($this->meanwhile)($id);
         }
 
         return self::signed($request, $id, 200, ['id' => $id, 'status' => $this->error === null ? 'done' : 'failed', 'error' => $this->error,
-            'result' => $this->error === null ? $this->results[$kind] : null, 'usage' => $this->usage]);
+            'result' => $this->error === null ? $result : null, 'usage' => $this->usage]);
     }
 
     private function forget(Request $request, string $id): PromiseInterface

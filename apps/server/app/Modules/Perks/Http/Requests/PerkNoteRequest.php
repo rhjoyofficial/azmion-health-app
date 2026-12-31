@@ -9,7 +9,7 @@ use App\Core\Time\DhakaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** One press on a coupon or a step, and why. The number of uses, the last day and the new terms come with the press that is about them. */
+/** One press on a coupon, a step or a rule for earning, and why. The number of uses, the last day and the new terms come with the press that is about them. */
 final class PerkNoteRequest extends FormRequest
 {
     use ProblemValidation;

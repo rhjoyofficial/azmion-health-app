@@ -657,5 +657,6 @@
     "money_office.asks.coupon": "ছাড়ের কোড চালু করা, সর্বোচ্চ খরচ",
     "money_office.asks.step": "ছাড়ের স্তর চালু করা বা বাড়ানো",
     "money_office.signal.look": "ভালো করে দেখুন",
-    "money_office.signal.line": "গত {days} দিনের {all}টি পরামর্শের মধ্যে {consults}টির বেশির ভাগ টাকা আমাদের ছাড় থেকে এসেছে: {taka}, টাকা দিয়েছেন {payers} জন আলাদা মানুষ।"
+    "money_office.signal.line": "গত {days} দিনের {all}টি পরামর্শের মধ্যে {consults}টির বেশির ভাগ টাকা আমাদের ছাড় থেকে এসেছে: {taka}, টাকা দিয়েছেন {payers} জন আলাদা মানুষ।",
+    "money_office.asks.earn_rule": "টোকেন পাওয়ার একটি নিয়ম চালু করা"
 }

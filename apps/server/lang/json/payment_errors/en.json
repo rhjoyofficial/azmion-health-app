@@ -99,5 +99,8 @@
     "payment_errors.coupon_end_first": "The last day is before the first one.",
     "payment_errors.step_key_taken": "There is a step with this key already.",
     "payment_errors.step_is_on": "This step is on already, with these numbers.",
-    "payment_errors.step_twice": "Another step that is on starts from the same number. Switch that one off first."
+    "payment_errors.step_twice": "Another step that is on starts from the same number. Switch that one off first.",
+    "payment_errors.earn_rule_is_on": "This rule is on already.",
+    "payment_errors.earn_rule_over": "The last day of this rule is over. Make a new one.",
+    "payment_errors.doctor_unknown": "There is no doctor with this BMDC number."
 }

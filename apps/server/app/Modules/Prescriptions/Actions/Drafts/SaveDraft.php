@@ -56,7 +56,7 @@ final class SaveDraft
      * @return SavedDraft the draft as it stands now, with what the checker says
      *
      * @throws StaleWrite saved in another window
-     * @throws RxProblem signed, too_late, money_goes_back, closed_without_care
+     * @throws RxProblem draft_unknown, signed, too_late, money_goes_back, closed_without_care
      * @throws ValidationException a line that cannot stand
      */
     public function handle(User $doctor, string $consultId, array $draft, ?string $version): SavedDraft
@@ -84,6 +84,7 @@ final class SaveDraft
                 'follow_up_after_days' => $draft['followUpAfterDays'] ?? null,
                 'safety_facts_enc' => SafetyFacts::fromArray((array) ($draft['facts'] ?? []))->toJson(),
                 'rule_set_id' => $this->sets->pin(RuleSetKind::MedicineRules),
+                ...(array_key_exists('aiDraftId', $draft) ? ['ai_draft_id' => self::draftOf($consultId, $draft['aiDraftId'])] : []),
             ]);
             $this->lines->write($doctor, $prescription, $row, array_values((array) ($draft['lines'] ?? [])));
             $this->tests($row->id, array_values((array) ($draft['tests'] ?? [])));
@@ -100,6 +101,17 @@ final class SaveDraft
 
             return new SavedDraft($prescription, $fresh, $consult, $result, $this->warnings->answers($fresh));
         }, 3);
+    }
+
+    /** A draft of another consult, or none at all, is one answer. */
+    private static function draftOf(string $consultId, mixed $draftId): ?string
+    {
+        if ($draftId === null) {
+            return null;
+        }
+
+        return is_string($draftId) && DB::table('ai_drafts')->where('id', $draftId)->where('consult_id', $consultId)->exists()
+            ? $draftId : throw new RxProblem('draft_unknown', 422, 'aiDraftId');
     }
 
     private function begin(ConsultState $consult): Prescription

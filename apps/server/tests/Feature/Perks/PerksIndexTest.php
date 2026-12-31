@@ -29,7 +29,7 @@ uses(RefreshDatabase::class);
 
 /*
  * Discounts read an index and never a whole table (plan-WP-14, "Indexes"). The questions are the ones the code really sends, caught on the
- * way to the database. The steps are a few rows of the office, so they are not on the list.
+ * way to the database. The steps and the rules for earning are a few rows of the office, so they are not on the list.
  */
 
 const PERK14_TABLES = ['coupons', 'coupon_redemptions', 'token_lots', 'token_holds', 'perk_returns', 'perk_credits', 'loyalty_status', 'bionic_links', 'invite_codes', 'invite_redemptions', 'journal_lines', 'checkouts', 'doctor_earnings'];
@@ -69,8 +69,10 @@ it('for the list of the office, and for the signal at a withdrawal', function ()
     Perks::paid($this->user, $this->booking->id, 410, 'WELCOME50', 40);
     Back::signIn(OfficeFixtures::office(['FIN'], 'Ann Office'));
 
-    expect(($this->whole)(fn () => OfficeFixtures::visit('/admin/perks/coupons')->assertOk()))->toBe([])
-        ->and(($this->whole)(fn () => app(DoctorSignal::class)->of([$this->booking->doctor_id])))->toBe([]);
+    foreach (['coupons', 'tokens'] as $page) {
+        expect(($this->whole)(fn () => OfficeFixtures::visit("/admin/perks/{$page}")->assertOk()))->toBe([], $page);
+    }
+    expect(($this->whole)(fn () => app(DoctorSignal::class)->of([$this->booking->doctor_id])))->toBe([]);
 });
 
 it('for what the app shows, for the step and for the end of tokens', function (): void {

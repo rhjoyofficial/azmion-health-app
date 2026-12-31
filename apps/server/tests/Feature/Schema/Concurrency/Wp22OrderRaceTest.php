@@ -11,6 +11,7 @@ use App\Modules\Services\Actions\Office\SetPartnerStatus;
 use App\Modules\Services\Actions\Partner\AnswerOrder;
 use App\Modules\Services\Actions\PlaceLabOrder;
 use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
+use App\Modules\Services\Jobs\SilentPartnersJob;
 use App\Modules\Services\Models\PartnerService;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Support\LabOrder;
@@ -101,6 +102,21 @@ it('the money comes while the time to pay runs out: it is paid, or it goes back 
     expect($answer['error'])->toBeNull()->and(($this->end)($id)[0])->toBe($paidFirst ? 'requested' : 'cancelled')
         ->and($this->pair->on(fn (): array => array_column(Pay::refunds(), 0)))->toBe($paidFirst ? [] : ['hold_expired_paid']);
 })->with(RacePair::LEVELS)->with(['paid first' => true, 'over first' => false]);
+
+it('a late yes meets the end of the time to answer: the first one counts', function (string $level, bool $yesFirst): void {
+    $id = $this->pair->on(fn (): string => Svc::sent($this->user, $this->person->id, $this->lab)->id);
+    $this->clock->set('2027-01-16 06:00:00');
+    $ends = static function (): string {
+        app()->forgetScopedInstances();
+        app()->call([new SilentPartnersJob, 'handle']);
+
+        return 'ran';
+    };
+    $answer = $yesFirst ? $this->pair->raceThenAgain($level, ($this->accept)($id), $ends) : $this->pair->raceThenAgain($level, $ends, ($this->accept)($id));
+
+    expect($answer)->toBe(['waited' => true, 'value' => $yesFirst ? 'ran' : 'changed_meanwhile', 'error' => null])
+        ->and(($this->end)($id))->toBe($yesFirst ? ['accepted', null, null, 0] : ['cancelled', 10000, 'partner_silent', 1]);
+})->with(RacePair::LEVELS)->with(['yes first' => true, 'over first' => false]);
 
 it('one page is sent twice at the same moment: one order', function (string $level): void {
     $test = $this->pair->committed(fn (): PartnerService => PartnerService::factory()->create(['partner_id' => $this->lab->id, 'price_taka' => 400]));

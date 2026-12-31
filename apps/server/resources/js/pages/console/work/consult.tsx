@@ -17,6 +17,8 @@ import { cn } from '@/lib/utils';
 import type { WorkPage } from '@/types/work-pages';
 import { HistoryPart } from './parts/history';
 import { NotesPart } from './parts/notes';
+import { RxProposals } from './parts/ai-part';
+import { useAi } from './parts/use-ai';
 import { ReferPart } from './parts/refer';
 import { PrescriptionShelf } from './parts/shelf';
 
@@ -77,6 +79,7 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
     );
 
     const { patient, urls } = consult;
+    const ai = useAi(urls.ai, status);
     // This login has no right to the consult any more: nothing of the patient stays.
     const isShut = news?.isShut === true;
     const isWaiting = writing === null;
@@ -235,6 +238,7 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
                                         <NotesPart
                                             notes={notes}
                                             urls={urls}
+                                            ai={ai}
                                             reasonMinChars={
                                                 consult.reasonMinChars
                                             }
@@ -265,10 +269,16 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
                                             onPatient={askPatient}
                                             closing={closing}
                                             shelf={(tools) => (
-                                                <PrescriptionShelf
-                                                    {...tools}
-                                                    urls={urls}
-                                                />
+                                                <>
+                                                    <RxProposals
+                                                        {...tools}
+                                                        hook={ai}
+                                                    />
+                                                    <PrescriptionShelf
+                                                        {...tools}
+                                                        urls={urls}
+                                                    />
+                                                </>
                                             )}
                                         />
                                     )}

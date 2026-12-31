@@ -51,5 +51,6 @@
     "rx_errors.contents_hold_each_other": "Two contents hold each other's name. Please call the technical team.",
     "rx_errors.list_not_loaded": "This list is not waiting to be published.",
     "rx_errors.report_closed": "The days for sending a report free of charge are over. Please book a visit.",
-    "rx_errors.report_answered": "The doctor has already answered this report."
+    "rx_errors.report_answered": "The doctor has already answered this report.",
+    "rx_errors.draft_unknown": "This draft does not belong to this consult."
 }

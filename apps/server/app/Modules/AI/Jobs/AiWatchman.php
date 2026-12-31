@@ -8,6 +8,7 @@ use App\Core\Health\Checks\AiServiceCheck;
 use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use App\Modules\AI\Client\AiService;
+use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Models\AiJob;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -42,13 +43,13 @@ final class AiWatchman implements ShouldQueue
             Cache::put(AiServiceCheck::ANSWERED_AT, $clock->now()->getTimestamp(), self::MARK_SECONDS);
         }
         $open = AiJob::query()->whereIn('status', ['queued', 'running']);
-        $ids = (clone $open)->where('updated_at', '<', $clock->now()->subMinutes(self::UNTOUCHED_MINUTES))->orderBy('created_at')->limit(self::A_RUN)->pluck('id');
-        if ($ids->isEmpty() || Queue::size(QueueName::Ai->value) >= $open->count()) {
+        $ids = (clone $open)->where('updated_at', '<', $clock->now()->subMinutes(self::UNTOUCHED_MINUTES))->orderBy('created_at')->limit(self::A_RUN)->pluck('kind', 'id');
+        if ($ids->isEmpty() || Queue::size(QueueName::Ai->value) + Queue::size(QueueName::AiChat->value) >= $open->count()) {
             return;
         }
-        AiJob::query()->whereKey($ids)->whereIn('status', ['queued', 'running'])->update(['updated_at' => $clock->now()]);
-        foreach ($ids as $id) {
-            RunAiJob::dispatch($id);
+        AiJob::query()->whereKey($ids->keys())->whereIn('status', ['queued', 'running'])->update(['updated_at' => $clock->now()]);
+        foreach ($ids as $id => $kind) {
+            RunAiJob::dispatch($id, AiKind::tryFrom($kind)?->isTalk() ?? false);
         }
     }
 }

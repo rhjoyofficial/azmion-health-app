@@ -1,6 +1,10 @@
 {
     "work_errors.closed": "এই পরামর্শ বন্ধ হয়েছে। নোট বদলাতে সংশোধন লিখুন।",
     "work_errors.draft_unknown": "এই খসড়া এই পরামর্শের নয়।",
+    "work_errors.draft_too_early": "এআই এখনো পুরো কল শোনেনি। একটু অপেক্ষা করুন।",
+    "work_errors.draft_running": "এআই এটি লিখছে।",
+    "work_errors.draft_enough": "একটি পরামর্শের জন্য এআই যতবার লিখতে পারে, ততবার লিখেছে।",
+    "work_errors.draft_not_now": "এআই এখন লিখতে পারছে না। আপনি নিজে লিখুন।",
     "work_errors.not_closed": "এই পরামর্শ এখনও খোলা। নোটেই লিখুন।",
     "work_errors.closed_for_doctor": "আমাদের অফিস এই পরামর্শ বন্ধ করেছে, তাই নোট যেমন আছে তেমনই থাকবে। আমাদের ফোন করুন।",
     "work_errors.nothing_written": "আগে কিছু লিখুন।",
@@ -11,5 +15,7 @@
     "work_errors.chat_taken": "অন্য একজন ডাক্তার এই চ্যাটটি আগেই নিয়েছেন।",
     "work_errors.chat_own_side": "এই চ্যাটটি আপনার জন্য নয়। অন্য একজন ডাক্তার এটি নেবেন।",
     "work_errors.chat_answered": "এই চ্যাটের উত্তর আগেই দেওয়া হয়েছে।",
-    "work_errors.chat_over": "এই চ্যাটটি বন্ধ।"
+    "work_errors.chat_over": "এই চ্যাটটি বন্ধ।",
+    "work_errors.own_consult": "এই পরামর্শে আপনি ছিলেন, অথবা এটি আপনার দিকের কারও। অন্য কাউকে এটি দেখতে হবে।",
+    "work_errors.case_unknown": "এই কাজের জন্য কলের কথা খোলা যায় না।"
 }

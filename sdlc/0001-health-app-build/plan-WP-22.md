@@ -333,6 +333,25 @@ Written on 31 December 2026, when 22a was finished. The numbers go on from the d
 41. **Caregivers do not see the papers of a lab order**, and a full record does not refuse a report that was paid for.
 42. **Not yet emptied by a deletion:** packages, plans, claims and links to a partner's computer. Nothing writes these tables yet; the package that first writes one builds its eraser, and until then a row there stops the deletion.
 
+## Departures of WP-22b
+
+Built: the partner that does not answer, the office pages of the orders, medicines of a prescription. Not built and still open: paying the partners out (22), packages, plans, claims, nursing.
+
+43. **Partners are not paid out in 22b** (decided by main). The office sees a list with a sum: what each partner is owed. The tables of decision 22 do not exist yet.
+44. **An order that was accepted, and then the partner never comes, does not end by itself.** Decision 14 is about the answer. The office sees such an order and stops it.
+45. **When the office stops an order,** all the money goes back, also after the partner has begun. One exception: the patient asked for it after the partner had begun. Then nothing goes back, as when the patient cancels. Nobody of the office stops an order of the own family. The rule is derived from 13 and 23; it waits for the owner's word.
+46. **Giving money back by hand** (WP-13) knows only bookings. For an order at a partner the only way is to stop it while it is open. After "completed" the office has no way to give something back.
+47. **The pharmacy's right ends with the order,** at once: name, phone, address and the medicines are gone from its page when the order is over, not after `services.partner_sees_days` as in 12. The lab keeps 12.
+48. **The pharmacy sees** the medicines the patient chose for this order and how much of each. Never the diagnosis, the notes of the doctor, or that there are other medicines on the paper. Each opening is in the access log.
+49. **A yes for each order.** It names this pharmacy and this version of the prescription. The text is a draft and waits for the lawyer.
+50. **Only the person or whoever manages the family member sends a prescription to a pharmacy.** A caregiver does not: the giving of a consent does not allow it.
+51. **One line is one medicine with one price in whole taka** for all of it. `pieces` says how many the pharmacy gives. Where the prescription gives no countable number (a syrup, "when needed") the pharmacy names no number, and the line stands for the whole course: **for the medical lead**.
+52. **The pharmacy names the price, the patient sees it and pays.** For that there are `services.pay_minutes_medicine` (720), after which the offer ends, and `services.medicine_orders_open_max` (3).
+53. **A parcel on its way when the prescription ends** is not called back by the app. The order carries the time by which the office has to phone (`call_due_at`), the list has a filter for it, and "I have phoned" takes it away.
+54. **Medicines are on the web only,** no addresses for the app yet. They are off (`services.enabled_kinds`) until the text of the consent and the licence for deliveries are there.
+55. **SMS about orders cost money,** so each has its own switch: `partner_waiting`, `order_ended`, `order_priced`. That a new order has come is told to the partner in the app only.
+56. **Sample data has orders at the sample lab, and none at a pharmacy,** because there are no sample prescriptions. The reset may delete orders of sample persons (migration `022015`).
+
 ## Review as an attacker
 
 | # | Finding | Weight | Answer |

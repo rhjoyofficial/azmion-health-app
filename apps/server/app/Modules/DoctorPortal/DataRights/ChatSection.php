@@ -12,6 +12,7 @@ use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use App\Modules\Accounts\Support\Sections\SectionPart;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Models\DoctorChatMessage;
+use App\Modules\DoctorPortal\Support\HelperChats;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -48,14 +49,23 @@ final class ChatSection implements PersonDataSection
             foreach ($messages->get($chat->id) ?? [] as $one) {
                 /** @var DoctorChatMessage $one */
                 $isOffer = $one->sender_side === 'system' && $one->body_enc === self::VISIT_OFFERED;
+                $level = HelperChats::levelOf($one);
                 $by = $one->sender_side === 'doctor' ? "{$one->doctor_name_snapshot}, BMDC {$one->bmdc_snapshot}" : null;
                 $part->line('chat_line', SectionPart::moment($one->sent_at), $by ?? SectionPart::word("chat_side.{$one->sender_side}"),
-                    $isOffer ? SectionPart::word('chat_visit_offered') : $one->body_enc, $one->file_id === null ? null : SectionPart::word('chat_file'));
+                    match (true) {
+                        $isOffer => SectionPart::word('chat_visit_offered'),
+                        $level !== null => SectionPart::word("chat_helper_{$level}"),
+                        default => $one->body_enc,
+                    }, $one->file_id === null ? null : SectionPart::word('chat_file'));
                 $part->resource([
                     'resourceType' => 'Communication', 'id' => $one->id, 'status' => 'completed', 'subject' => ['reference' => "Patient/{$personId}"],
                     'partOf' => [['identifier' => ['value' => $chat->id]]], 'sent' => SectionPart::moment($one->sent_at),
                     'sender' => ['display' => $by ?? $one->sender_side],
-                    ...($one->body_enc === null ? [] : ['payload' => [['contentString' => $isOffer ? 'A visit was offered.' : $one->body_enc]]]),
+                    ...($one->body_enc === null ? [] : ['payload' => [['contentString' => match (true) {
+                        $isOffer => 'A visit was offered.',
+                        $level !== null => "Sent from the helper: {$level}.",
+                        default => $one->body_enc,
+                    }]]]),
                 ]);
             }
         }

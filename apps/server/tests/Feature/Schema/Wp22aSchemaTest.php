@@ -28,6 +28,13 @@ use Tests\Support\ServiceFixtures as Svc;
 
 const WP22A_MIGRATION = 'migrations/2026_12_30_022000_extend_service_orders.php';
 
+/** They go first and come back last: 14c adds a word to the same list, and 22b stands on 22a. */
+const WP22A_ON_TOP = [
+    'migrations/2026_12_31_014030_two_people_for_earn_rules.php',
+    'migrations/2026_12_31_022010_answer_of_a_pharmacy.php',
+    'migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',
+];
+
 /** @param array<string, mixed> $values */
 function wp22a_set(ServiceOrder $order, array $values): Closure
 {
@@ -304,11 +311,16 @@ describe('the migration', function (): void {
         ];
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $up = $shape();
-        (require database_path(WP22A_MIGRATION))->down();
+        $all = [WP22A_MIGRATION, ...WP22A_ON_TOP];
+        foreach (array_reverse($all) as $file) {
+            (require database_path($file))->down();
+        }
 
         expect(Schema::hasColumn('service_orders', 'priced_at'))->toBeFalse()
             ->and(DB::table('pg_indexes')->where('indexname', 'service_orders_partner_queue_index')->value('indexdef'))->toContain('(partner_id, status, created_at DESC)');
-        (require database_path(WP22A_MIGRATION))->up();
+        foreach ($all as $file) {
+            (require database_path($file))->up();
+        }
         expect($shape())->toBe($up);
     });
 

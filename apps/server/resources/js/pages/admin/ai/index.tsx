@@ -17,7 +17,12 @@ import type {
     AiUsageRow,
 } from '@/types/ai-pages';
 
-const KNOWN = ['doctor.brief', 'doctor.voice_note_summary', 'evaluation'];
+const KNOWN = [
+    'doctor.brief',
+    'doctor.drafts',
+    'doctor.voice_note_summary',
+    'evaluation',
+];
 
 const nameOf = (t: Translate, capability: string) =>
     t(
@@ -34,6 +39,7 @@ export default function AiOffice({
     usage,
     state,
     switches,
+    changesUrl,
     testUrl,
 }: AdminAiPage) {
     const { t } = useI18n();
@@ -54,6 +60,11 @@ export default function AiOffice({
                         run({ method: 'post', url: testUrl }, { onFinish })
                     }
                 />
+            )}
+            {changesUrl === null ? null : (
+                <Link href={changesUrl} className={linkLook}>
+                    {t('admin_ai.changes.title')}
+                </Link>
             )}
             {switches === null ? null : <Switches switches={switches} />}
             {usage === null ? null : (

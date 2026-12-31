@@ -8,6 +8,9 @@ import type {
     WorkReferral,
     WorkReferralTargets,
     WorkShelf,
+    WorkAi,
+    WorkAiItem,
+    WorkAiMedicine,
 } from '@/types/work-pages';
 
 export const noNotes: WorkNotes = {
@@ -94,6 +97,7 @@ export const workPage: WorkPage = {
             back: '/console/bookings/b1',
             templates: '/console/templates',
             favourites: '/console/favourites',
+            ai: null,
         },
     },
     call: doctorPage,
@@ -170,4 +174,131 @@ export const shelf: WorkShelf = {
             ownWords: null,
         },
     ],
+};
+
+const proposal = {
+    version: 'v1',
+    sure: 'high',
+    flags: [],
+    decision: null,
+    medicine: null,
+    lines: [{ speaker: 'doctor', atMs: 61_000, text: 'As it was said' }],
+} satisfies Partial<WorkAiItem>;
+
+const heard = {
+    strength: null,
+    dose: null,
+    times: null,
+    days: null,
+    byDoctor: true,
+    unclear: [],
+    says: [],
+    hit: null,
+} satisfies Partial<WorkAiMedicine>;
+
+/** What the AI proposes after a call: one of each kind of line. */
+export const workAi: WorkAi = {
+    state: 'ready',
+    practice: true,
+    mayDecide: true,
+    missingMinutes: 4,
+    notHeard: ['allergies'],
+    drafts: {
+        soap: {
+            id: 'd-soap',
+            state: 'ready',
+            againLeft: 3,
+            items: [
+                {
+                    ...proposal,
+                    id: 'i1',
+                    section: 'subjective',
+                    text: 'Pain under the ribs',
+                },
+            ],
+        },
+        prescription: {
+            id: 'd-prescription',
+            state: 'ready',
+            againLeft: 0,
+            items: [
+                {
+                    ...proposal,
+                    id: 'i2',
+                    section: 'rx_item',
+                    text: 'Sample Parax',
+                    flags: ['warning'],
+                    medicine: {
+                        ...heard,
+                        heardName: 'Sample Parax',
+                        days: 5,
+                        unclear: ['dose'],
+                        hit: {
+                            id: 'm1',
+                            name: 'SAMPLE PARAX',
+                            contents: [{ id: 'g1', name: 'paracetamol' }],
+                            strength: '500 mg',
+                            form: 'Tablet',
+                            maker: null,
+                            never: false,
+                            looksLike: [],
+                        },
+                    },
+                },
+                {
+                    ...proposal,
+                    id: 'i3',
+                    section: 'rx_item',
+                    text: 'Sample Nobody',
+                    sure: 'low',
+                    flags: ['not_in_list', 'warning'],
+                    medicine: {
+                        ...heard,
+                        heardName: 'Sample Nobody',
+                        byDoctor: false,
+                        says: [{ bn: 'সাবধান', en: 'Take care' }],
+                    },
+                    lines: [
+                        {
+                            speaker: 'patient',
+                            atMs: 70_000,
+                            text: 'I want Sample Nobody',
+                        },
+                    ],
+                },
+                {
+                    ...proposal,
+                    id: 'i4',
+                    section: 'not_to_take',
+                    text: 'Sample Stop',
+                    flags: ['warning'],
+                    lines: [
+                        {
+                            speaker: 'doctor',
+                            atMs: 80_000,
+                            text: 'Sample Stop ar khaben na',
+                        },
+                    ],
+                },
+            ],
+        },
+        care_plan: {
+            id: 'd-care_plan',
+            state: 'ready',
+            againLeft: 3,
+            items: [
+                {
+                    ...proposal,
+                    id: 'i5',
+                    section: 'follow_up',
+                    text: '[?] দিন পর আসবেন',
+                    flags: ['warning'],
+                },
+            ],
+        },
+    },
+    urls: {
+        transcript: '/console/consults/c1/work/ai/transcript',
+        recording: '/console/consults/c1/recording',
+    },
 };
