@@ -165,7 +165,7 @@ it('shows the latest value that joined the alert beside the first one, on the co
 });
 
 it('gives the doctor app no way to the record: neither the value nor the report has an id there', function (): void {
-    $fields = ['name_bn', 'name_en', 'number', 'unit', 'ref_low', 'ref_high', 'observed_at', 'source'];
+    $fields = ['name_bn', 'name_en', 'number', 'unit', 'ref_low', 'ref_high', 'observed_at', 'source', 'is_report_withdrawn'];
     AlertFixtures::danger($this->user, $this->person, '36.5');
     $app = ($this->api)($this->doctor, 'GET', "/{$this->alert->id}")->assertOk();
 
