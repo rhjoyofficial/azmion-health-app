@@ -157,6 +157,11 @@ it('lets whoever has it or a lead say that it turned out worse, never less bad',
     $closed = IncidentFixtures::closed($this->lead, ['severity' => 'low']);
     steps24_do($this->lead, $closed, 'raise', ['severity' => 'death', 'note' => $why])->assertSessionHasErrors('form');
     expect(steps24_one($this->lead, $closed)['urls']['raise'])->toBeNull();
+
+    // Of a patient whose data is deleted nobody says anything new.
+    DB::table('persons')->where('id', $this->person->id)->update(['erased_at' => now()]);
+    steps24_do($this->lead, $incident, 'raise', ['severity' => 'death', 'note' => $why])->assertSessionHasErrors('form');
+    expect($incident->refresh()->severity)->toBe('severe')->and(steps24_one($this->lead, $incident)['urls']['raise'])->toBeNull();
 });
 
 it('gives it to the first of two, and the second sees the name', function (): void {
@@ -180,6 +185,7 @@ it('shows a supervisor the incidents of their own shift alone, and lets them do 
     foreach ([$other, $none] as $hidden) {
         SupportFixtures::get($sup, steps24_url($sup, $hidden))->assertNotFound();
         steps24_do($sup, $hidden, 'take')->assertNotFound();
+        steps24_do($sup, $hidden, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertNotFound();
     }
     expect(steps24_one($sup, $own)['urls']['raise'])->toBeNull();
     steps24_do($sup, $own, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertSessionHasErrors('form');

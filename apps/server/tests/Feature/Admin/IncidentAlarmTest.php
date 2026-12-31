@@ -79,6 +79,22 @@ it('tells them when it turns out that bad later, and only the first time', funct
     expect(($this->told)())->toHaveCount(2);
 });
 
+it('rings once for a double press, and stands on the desk and in the list with the new value', function (): void {
+    $incident = ($this->report)('low');
+    $other = ($this->report)('low');
+    $url = "/admin/incidents/{$incident->id}/raise";
+    $list = fn (string $filter): array => array_column(SupportFixtures::page($this->admin, "/admin/incidents?filter[{$filter}")['incidents']['data'], 'number');
+    $data = ['version' => ETag::of('incidents', $incident->id), 'severity' => 'severe', 'note' => 'The patient came to a hospital.'];
+    expect($list('waits]=1'))->toBe([]);
+    SupportFixtures::post($this->lead, $url, $data)->assertSessionHasNoErrors();
+    SupportFixtures::post($this->lead, $url, $data);
+    SupportFixtures::post($this->lead, $url, [...$data, 'version' => ETag::of('incidents', $incident->id)])->assertSessionHasErrors('form');
+    ComplaintFixtures::settle();
+
+    expect(($this->told)())->toHaveCount(2)->and(DB::table('incident_events')->where('incident_id', $incident->id)->count())->toBe(2)
+        ->and($list('waits]=1'))->toBe([$incident->number])->and($list('severity]=severe'))->toBe([$incident->number])->and($list('severity]=low'))->toBe([$other->number]);
+});
+
 it('leads to the incident', function (): void {
     $incident = ($this->report)('severe');
     $notice = Notification::query()->where('template_key', 'staff.incident_waits')->where('user_id', $this->lead->id)->sole();
@@ -95,7 +111,7 @@ it('tells no one whom it is about, and everybody when nobody else is left', func
     $about();
     expect(($this->told)())->toBe([$this->admin->id]);
 
-    $this->admin->update(['status' => 'suspended']);
+    $this->admin->forceFill(['status' => 'suspended'])->save();
     app()->forgetScopedInstances();
     $about();
     expect(array_count_values(($this->told)()))->toEqual([$this->admin->id => 1, $this->lead->id => 1]);
