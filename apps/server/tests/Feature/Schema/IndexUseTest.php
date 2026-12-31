@@ -8,6 +8,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Perks\Models\TokenLot;
 use App\Modules\Services\Models\ServiceOrder;
@@ -40,6 +41,11 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         // Since plan-WP-14 a second index has the same condition (lots whose last day is over).
         IndexPlan::clean('token_lots');
         TokenLot::factory()->count(40)->create();
+    }
+    if ($index === 'doctor_earnings_doctor_index') {
+        // Since plan-WP-19 a second index is sorted by the time alone. With the earnings of other doctors the one of the doctor is cheaper.
+        IndexPlan::clean('doctor_earnings');
+        DoctorEarning::factory()->count(40)->create();
     }
     $plan = IndexPlan::of($sql, $bindings);
 

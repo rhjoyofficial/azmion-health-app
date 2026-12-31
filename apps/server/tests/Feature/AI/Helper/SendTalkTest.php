@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\ExportBundle;
 use App\Models\User;
 use App\Modules\DoctorPortal\DataRights\ChatSection;
+use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -180,6 +181,18 @@ it('shows the answer to whoever may act for the person, tells them without a hea
     $told = DB::table('notifications')->where('template_key', 'chat.answered')->get();
     expect($told->pluck('user_id')->sort()->values()->all())->toBe(collect([$this->scene->user->id, $acts->id])->sort()->values()->all())
         ->and(json_encode($told))->not->toContain('tablets')->not->toContain('visit.');
+});
+
+it('asks for the right to send a talk before it shows an answer', function (): void {
+    $this->scene->say('Can I stop taking my tablets?');
+    $chatId = ($this->send)()->assertCreated()->json('id');
+    $acts = BookingFixtures::caregiver($this->scene->person, ['act_for']);
+    expect([send21_visit($this->scene->user, $chatId)->status(), send21_visit($acts, $chatId)->status()])->toBe([200, 200]);
+
+    DB::table('role_permissions')->where('permission_id', DB::table('permissions')->where('key', 'ai.helper.send_to_doctor')->value('id'))->delete();
+    app(PermissionSet::class)->flush();
+
+    expect([send21_visit($this->scene->user, $chatId)->status(), send21_visit($acts, $chatId)->status()])->toBe([403, 403]);
 });
 
 it('says "not answered yet" after the time, and promises none before', function (): void {
