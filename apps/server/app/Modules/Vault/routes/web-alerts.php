@@ -20,4 +20,5 @@ Route::prefix('console/critical-alerts')->middleware(['auth', 'device-session', 
         Route::post('{alert}/take-over', 'takeOver')->name('take-over');
         Route::post('{alert}/outcome', 'outcome')->name('outcome');
         Route::post('{alert}/phone', 'phone')->name('phone');
+        Route::post('{alert}/call', 'call')->name('call')->withoutMiddleware('throttle:api')->middleware('throttle:booking_write');
     });

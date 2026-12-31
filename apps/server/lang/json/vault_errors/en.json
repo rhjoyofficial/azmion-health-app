@@ -47,6 +47,8 @@
     "vault_errors.already_taken_over": "Another doctor has this alert now. Look at it again.",
     "vault_errors.cannot_take_over": "The doctor who took this alert is still working on it.",
     "vault_errors.alert_finished": "This alert is finished.",
+    "vault_errors.alert_call_not_held": "You have not spoken with the patient in the app yet. Choose another outcome.",
+    "vault_errors.alert_call_held": "Another doctor has already spoken with the patient in the app.",
     "vault_errors.acknowledge_first": "Take the alert first, then write the outcome.",
     "vault_errors.alert_of_another_doctor": "Another doctor has this alert.",
     "vault_errors.alert_note_required": "Write a note for this outcome."

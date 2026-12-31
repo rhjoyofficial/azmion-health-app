@@ -6,6 +6,7 @@ namespace App\Modules\Calls\Actions\Room;
 
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Calls\Actions\Rules\StricterMode;
 use App\Modules\Calls\Enums\CallRole;
@@ -31,6 +32,7 @@ final class StartCall
         private readonly MayEnter $mayEnter,
         private readonly ConsentHolds $consent,
         private readonly ConsentTalk $talk,
+        private readonly CallBooking $bookings,
         private readonly OwnDoctor $ownDoctor,
         private readonly ConsultRows $rows,
         private readonly OpenSession $sessions,
@@ -59,7 +61,8 @@ final class StartCall
             if ($this->consent->passIsOffered($consult->booking_id)) {
                 throw new CallProblem('pass_offered');
             }
-            if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id) && ! $this->talk->isPossible($consult)) {
+            if (! $this->consent->holds($consult->booking_id, $consult->consent_record_id) && ! $this->talk->isPossible($consult)
+                && ! $this->bookings->facts($consult->booking_id)->isAfterAlert) {
                 throw new CallProblem('consent_due');
             }
             if ($consult->started_at === null) {

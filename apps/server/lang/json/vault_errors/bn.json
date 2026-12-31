@@ -47,6 +47,8 @@
     "vault_errors.already_taken_over": "সতর্কতাটি এখন অন্য একজন ডাক্তারের কাছে। আবার দেখে নিন।",
     "vault_errors.cannot_take_over": "যে ডাক্তার সতর্কতাটি নিয়েছেন, তিনি এটি নিয়ে কাজ করছেন।",
     "vault_errors.alert_finished": "এই সতর্কতার কাজ শেষ হয়েছে।",
+    "vault_errors.alert_call_not_held": "অ্যাপে রোগীর সাথে এখনো কথা হয়নি। অন্য একটি ফলাফল বেছে নিন।",
+    "vault_errors.alert_call_held": "আরেকজন ডাক্তার অ্যাপে রোগীর সাথে কথা বলেছেন।",
     "vault_errors.acknowledge_first": "আগে সতর্কতাটি নিন, তারপর ফল লিখুন।",
     "vault_errors.alert_of_another_doctor": "সতর্কতাটি অন্য একজন ডাক্তারের কাছে আছে।",
     "vault_errors.alert_note_required": "এই ফলের জন্য একটি নোট লিখুন।"
