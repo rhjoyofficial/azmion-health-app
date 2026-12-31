@@ -6,14 +6,14 @@ namespace App\Modules\Education\Http\Requests\Watch;
 
 use App\Core\Http\InvalidListQuery;
 use App\Core\Ui\UiPreferences;
-use Illuminate\Foundation\Http\FormRequest;
+use App\Modules\Education\Http\Requests\VideoRequest;
 use Illuminate\Support\Str;
 
 /**
  * What the list of a signed-in person may ask for: one language (that of the page when none is named), a topic, words of the title and a
  * place in the list. A bad part is an InvalidListQuery: the page opens again without it, the app gets a 422 (as every list).
  */
-final class WatchListRequest extends FormRequest
+final class WatchListRequest extends VideoRequest
 {
     /** @return array<string, mixed> */
     public function rules(): array

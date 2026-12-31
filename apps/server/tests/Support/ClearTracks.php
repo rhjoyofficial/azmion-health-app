@@ -15,10 +15,12 @@ use Illuminate\Support\Str;
 /** Files as the recorder leaves them in `intake`: the right first and last bytes, and between them something to look for afterwards. */
 final class ClearTracks
 {
+    private const string OWN = 'intake-';
+
     /** From here on this test has a folder of its own for what lies in clear: the tests that run beside it look through theirs, and tidy it up. */
     public static function alone(): void
     {
-        $mine = 'intake-'.Str::uuid7();
+        $mine = self::OWN.Str::uuid7();
         config(['core.files.disks.intake' => $mine, "filesystems.disks.{$mine}" => ['root' => $mine] + config()->array('filesystems.disks.s3')]);
         app()->forgetInstance(BucketDisks::class);
     }
@@ -44,8 +46,15 @@ final class ClearTracks
         return $key;
     }
 
+    /**
+     * Never into the folder that all tests share: BringBackupInJob deletes there what its own database does not know, and the clock of these
+     * tests is ahead of the store, so to a test that runs beside this one every file of ours is old.
+     */
     public static function put(string $key, string $bytes): void
     {
+        if (! str_starts_with(config()->string('core.files.disks.intake'), self::OWN)) {
+            self::alone();
+        }
         $base = config('filesystems.disks.'.config('core.files.disks.intake'));
         Storage::build(['bucket' => config('core.files.buckets.'.Intake::BUCKET), 'throw' => true] + (is_array($base) ? $base : []))->put($key, $bytes);
     }
