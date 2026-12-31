@@ -17,7 +17,7 @@ beforeEach(function (): void {
 });
 
 it('starts with the people who are here for long enough, and finds them by an index among 200,000', function (): void {
-    DB::statement("INSERT INTO persons (id, display_name, birth_date, created_at, updated_at) SELECT uuidv7(), 'P', '1980-01-01', now() - (n % 1500) * interval '1 day', now() FROM generate_series(1, 200000) n");
+    DB::statement("INSERT INTO persons (id, display_name, birth_date, sex, preferred_language, created_at, updated_at) SELECT uuidv7(), 'P', '1980-01-01', 'female', 'bn', now() - (n % 1500) * interval '1 day', now() FROM generate_series(1, 200000) n");
     $asked = [];
     DB::listen(function (QueryExecuted $query) use (&$asked): void {
         if (str_contains($query->sql, 'AS past')) {
@@ -43,6 +43,8 @@ it('ends ten years with 2,000 values and 300 papers in one go, and asks the data
     $ofSmall = $queries;
     expect(HealthRecordFixtures::left($small['person']))->toBe([]);
 
+    // Each person has a transaction of their own; here they share that of the test, so what the first one tightened is loosened again.
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
     $big = HealthRecordFixtures::whole('Karim Ali');
     $person = $big['person']->id;
     DB::statement("INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption, owner_person_id)

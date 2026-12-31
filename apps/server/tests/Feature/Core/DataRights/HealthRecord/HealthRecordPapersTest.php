@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Payments\Models\DoctorEarning;
+use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\SealCheck;
@@ -41,6 +42,7 @@ it('keeps the paper of an order as long as the order, with what was ordered and 
     $kept = (string) $order->prescription_version_id;
     $item = (string) DB::table('service_order_items')->where('order_id', $order->id)->value('prescription_item_id');
     DB::table('prescription_shares')->where('version_id', $kept)->existsOr(fn () => throw new LogicException('the pharmacy got no share'));
+    $doctor = (string) DB::table('prescription_versions')->where('id', $kept)->value('signed_by_doctor_id');
     HealthRecordFixtures::older('5 years 1 hour');
     expect(HealthRecordFixtures::nights()->deleted)->toBe(1);
 
@@ -51,7 +53,7 @@ it('keeps the paper of an order as long as the order, with what was ordered and 
         ->and(DB::table('prescription_items')->where('id', $item)->first(['prior_evidence_vault_item_id', 'instructions_bn']))->toEqual((object) ['prior_evidence_vault_item_id' => null, 'instructions_bn' => null])
         ->and([$model->diagnosis_enc, $model->patient_words_enc, $model->record_words_enc, $model->safety_facts_enc])->toBe(array_fill(0, 4, '(erased text)'))
         ->and(array_filter([$paper?->diagnosis_code, $paper?->chief_complaint_enc, $paper?->findings_enc, $paper?->advice_bn, $paper?->advice_en, $paper?->check_number_enc, $paper?->pdf_file_id]))->toBe([])
-        ->and($paper?->signed_by_doctor_id)->toBe($this->record['prescription']->doctor_id)
+        ->and($paper?->signed_by_doctor_id)->toBe($doctor)
         ->and(HealthRecordFixtures::left($this->record['person']))->toBe(['prescriptions' => 1])
         ->and(DB::table('files')->whereIn('id', $this->record['files'])->whereNull('deleted_at')->count())->toBe(0)
         ->and(DB::table('deletion_logs')->where('record_id', $kept)->value('method'))->toBe('anonymised')
@@ -62,12 +64,23 @@ it('keeps the paper of an order as long as the order, with what was ordered and 
         ->and(HealthRecordFixtures::night()->only(['due', 'deleted']))->toBe(['due' => 0, 'deleted' => 0]);
 });
 
+it('puts no paper that ended back into the papers of the patient', function (): void {
+    $order = w25p_ordered();
+    HealthRecordFixtures::older('9 years');
+    HealthRecordFixtures::nights();
+    app()->call([new FillPatientRowsJob, 'handle']);
+
+    expect(DB::table('prescription_versions')->where('id', $order->prescription_version_id)->whereNotNull('emptied_at')->exists())->toBeTrue()
+        ->and(DB::table('vault_items')->where('person_id', $this->record['person']->id)->count())->toBe(0)
+        ->and(DB::table('prescription_starts')->count())->toBe(0);
+});
+
 it('goes through all when a prescription has more versions than the one that was ordered', function (): void {
     $first = w25p_ordered()->prescription_version_id;
     $second = (string) Str::uuid7();
     HealthRecordFixtures::pastGuards(function () use ($first, $second): void {
-        DB::statement("INSERT INTO prescription_versions SELECT (jsonb_populate_record(v, jsonb_build_object('id', ?::text, 'version_no', 2, 'amend_reason', 'A word was wrong', 'pdf_file_id', NULL))).* FROM prescription_versions v WHERE id = ?", [$second, $first]);
         DB::table('prescription_versions')->where('id', $first)->update(['status' => 'superseded']);
+        DB::statement("INSERT INTO prescription_versions SELECT (jsonb_populate_record(v, jsonb_build_object('id', ?::text, 'version_no', 2, 'status', 'signed', 'amend_reason', 'A word was wrong', 'pdf_file_id', NULL))).* FROM prescription_versions v WHERE id = ?", [$second, $first]);
         DB::table('prescriptions')->where('current_version_id', $first)->update(['current_version_id' => $second, 'status' => 'amended']);
     });
     HealthRecordFixtures::older('9 years');
@@ -97,7 +110,7 @@ it('does not take a paper that ended for a lost one, and still finds one that is
     expect($problems())->not->toContain($ended)->toContain("version {$lost}: stands in the list of")->toContain('is gone from the database');
     // A line of another rule is no answer: only the end of the record takes a signed paper.
     DB::table('deletion_logs')->insert(['data_type' => 'prescription_versions', 'record_id' => $lost, 'person_id' => $other['person']->id, 'method' => 'deleted', 'trigger' => 'retention',
-        'rule_key' => 'retention.finance.years', 'rule_value' => '6', 'job_run_id' => (string) Str::uuid7(), 'deleted_at' => now()]);
+        'rule_key' => 'retention.finance.years', 'rule_value' => '6', 'job_run_id' => (string) Str::uuid7(), 'files_deleted' => 0, 'deleted_at' => now()]);
     expect($problems())->toContain("version {$lost}: stands in the list of");
 });
 
