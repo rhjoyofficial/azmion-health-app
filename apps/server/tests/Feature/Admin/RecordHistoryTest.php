@@ -42,7 +42,7 @@ const RECORD_HISTORY_ACTIONS = [
         'data_request.created', 'data_request.assigned', 'data_request.updated', 'data_request.cancelled',
         'export.retried', 'export.failed', 'export.downloaded', 'export.ended',
         'deletion.accepted', 'deletion.accept_undone', 'deletion.kept', 'deletion.confirmed_by_person',
-        'deletion.last_notice_sent', 'deletion.last_notice_void', 'deletion.stopped', 'deletion.resumed', 'deletion.erased',
+        'deletion.last_notice_sent', 'deletion.last_notice_void', 'deletion.stopped', 'deletion.resumed', 'deletion.restored', 'deletion.erased',
     ],
     'staff_profiles' => ['staff.profile_changed', 'staff.bmdc_changed'],
     'rule_sets' => [

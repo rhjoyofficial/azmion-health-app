@@ -328,3 +328,37 @@ it('answers their sign-in as that of a number whose account was deleted', functi
     expect($answer->status())->toBe(409)->and($answer->json('code') ?? $answer->json('type') ?? $answer->getContent())->toContain('number_had_account')
         ->and(app(WayBack::class)->of($this->user->id))->toBeNull();
 });
+
+it('takes the way back also from a deletion that was already accepted in the copy, once, and keeps its days', function (bool $isChild): void {
+    [$login, $person, $order] = $isChild ? w25q_child() : [$this->user, $this->person, $this->order];
+    $request = DeletionFixtures::off($person, $login);
+    $dates = $request->only(['requested_by', 'accepted_by', 'switched_off_at', 'erase_after']);
+    // They stood before "keep my account" when the system was lost.
+    $ticket = $isChild ? null : (string) FlowsFixtures::apiSignIn($login->refresh())->assertJsonPath('gate', 'switched_off')->json('ticket');
+    w25q_lost($person);
+    expect(w25q_replay())->toBe(1)->and($request->refresh()->origin)->toBe('request')
+        ->and(w25q_replay(confirmed: true))->toBe(0)->and(w25q_replay(confirmed: true))->toBe(0)
+        ->and($request->refresh()->only(['status', 'origin']))->toBe(['status' => 'switched_off', 'origin' => 'restore'])->and($request->only(array_keys($dates)))->toEqual($dates)
+        ->and(DataRightsRequest::query()->where('person_id', $person->id)->count())->toBe(1);
+    $audits = AccessFixtures::audits('deletion.restored');
+    expect($audits)->toHaveCount(1)->and($audits[0]->subject_id)->toBe($request->id);
+
+    if ($isChild) {
+        PeopleFixtures::api('post', "/api/v1/data-requests/{$request->id}/keep", [], PeopleFixtures::app($login))->assertStatus(409);
+    } else {
+        $kept = $this->postJson('/api/v1/auth/gates/keep-account', ['ticket' => $ticket, 'choice' => 'keep']);
+        expect($kept->status())->toBeGreaterThanOrEqual(400)->toBeLessThan(500);
+        FlowsFixtures::apiSignIn($login->refresh())->assertStatus(409);
+    }
+    RightsFixtures::panel($this->admin, stepUp: true);
+    $this->post("/admin/data-requests/{$request->id}/undo-accept", ['reason' => 'I think this was wrong']);
+    expect($request->refresh()->status)->toBe('switched_off')->and(w25q_isSeen($person))->toBeFalse();
+
+    w25q_close($order);
+    foreach ([$request->erase_after->subDays(6), $request->erase_after->addHour()] as $moment) {
+        $this->clock->set($moment);
+        app(Partitions::class)->ensureAll();
+        w25q_hourly();
+    }
+    expect($person->refresh()->erased_at)->not->toBeNull()->and($request->refresh()->status)->toBe('done');
+})->with(['with a login' => [false], 'a child of a family' => [true]]);
