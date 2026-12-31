@@ -12,7 +12,9 @@ use App\Modules\Admin\Actions\Quality\FinishReview;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Support\MedicalLeads;
 use App\Modules\Admin\Support\ReviewRefused;
+use App\Modules\AI\Contracts\AidsOfCase;
 use App\Modules\Calls\Contracts\OwnConsults;
+use App\Modules\Calls\Enums\CaseKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,7 +47,7 @@ final class QualityReviewController
         ]);
     }
 
-    public function show(Request $request, string $review, OwnConsults $own): Response
+    public function show(Request $request, string $review, OwnConsults $own, AidsOfCase $aids): Response
     {
         $one = QualityReview::query()->whereKey($review)->where('reviewer_id', self::actor($request)->id)->firstOrFail();
         $consult = $this->consults([$one->consult_id])[$one->consult_id];
@@ -66,6 +68,7 @@ final class QualityReviewController
                 'save' => $isShut ? null : PublicUrl::to(self::LIST."/{$one->id}"),
                 'open' => $isShut || $consult['recordingId'] === null ? null : PublicUrl::to("/admin/recordings/{$consult['recordingId']}/open"),
                 'close' => $consult['recordingId'] === null ? null : PublicUrl::to("/admin/recordings/{$consult['recordingId']}/close"),
+                'aids' => $aids->linkFor(self::actor($request), CaseKind::QualitySample, $one->id, $one->consult_id),
                 'list' => PublicUrl::to(self::LIST),
             ],
         ]);

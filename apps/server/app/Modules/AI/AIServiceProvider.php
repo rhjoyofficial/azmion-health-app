@@ -8,6 +8,7 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Events\AiListeningChanged;
 use App\Modules\AI\Actions\Brief\ShowBrief;
+use App\Modules\AI\Contracts\AidsOfCase;
 use App\Modules\AI\Contracts\AiWork;
 use App\Modules\AI\DataRights\AiDraftsSection;
 use App\Modules\AI\Enums\AiKind;
@@ -15,6 +16,7 @@ use App\Modules\AI\Listeners\FollowTheCall;
 use App\Modules\AI\Listeners\FollowTheVisit;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\AI\Settings\VendorModeIsTheCeiling;
+use App\Modules\AI\Support\LinkOfCase;
 use App\Modules\AI\Work\BriefWork;
 use App\Modules\AI\Work\ConsultDraftWork;
 use App\Modules\AI\Work\EvaluationWork;
@@ -42,6 +44,7 @@ final class AIServiceProvider extends ServiceProvider
     {
         $this->app->tag([AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class], SettingsService::CROSS_CHECKS);
         $this->app->bind(VisitBrief::class, ShowBrief::class);
+        $this->app->bind(AidsOfCase::class, LinkOfCase::class);
         $this->app->tag(AiDraftsSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag([VoiceNoteWork::class, BriefWork::class, TrackWork::class, EvaluationWork::class], AiWork::TAG);
         foreach (AiKind::drafts() as $kind) {

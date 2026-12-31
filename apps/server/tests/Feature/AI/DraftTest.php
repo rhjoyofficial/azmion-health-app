@@ -5,13 +5,16 @@ declare(strict_types=1);
 use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\AI\Jobs\DueDraftsJob;
+use App\Modules\AI\Jobs\WriteDraftsJob;
 use App\Modules\AI\Models\AiDraft;
 use App\Modules\AI\Models\AiDraftItem;
 use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Models\TranscriptSegment;
 use App\Modules\Prescriptions\Models\Medicine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AiServiceFake;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
@@ -139,6 +142,60 @@ it('finds a piece again that nobody was told about', function (): void {
 
     expect($this->talk->lines())->toHaveCount(1)->and(draft20_tasks())->toHaveCount(3);
 });
+
+/** Every minute, some minutes later. */
+function draft20_later(): void
+{
+    test()->clock->advance('2 minutes');
+    app()->forgetScopedInstances();
+    app()->call([new DueDraftsJob, 'handle']);
+}
+
+it('writes the drafts anew for a piece that came after them, also when nobody was told about it', function (): void {
+    $this->talk->piece('doctor');
+    $this->talk->over();
+    $this->clock->advance('2 minutes');
+    $this->talk->sealed('patient');
+    draft20_later();
+    $twice = ['care_plan_draft' => ['succeeded', 'succeeded'], 'rx_draft' => ['succeeded', 'succeeded'], 'soap_draft' => ['succeeded', 'succeeded']];
+
+    expect($this->talk->lines())->toHaveCount(2)->and(draft20_tasks())->toBe($twice);
+    $asked = count($this->ai->said());
+    draft20_later();
+    // Nothing new: nobody is asked, and no job is made for it either.
+    Queue::fake();
+    draft20_later();
+    Queue::assertNothingPushed();
+    expect(draft20_tasks())->toBe($twice)->and($this->ai->said())->toHaveCount($asked);
+});
+
+it('writes the drafts anew for a late piece that was heard while the word to write them was lost', function (): void {
+    $this->talk->piece('doctor');
+    $this->talk->over();
+    $this->clock->advance('2 minutes');
+    $real = Bus::getFacadeRoot();
+    Bus::fake([WriteDraftsJob::class]);
+    $this->talk->piece('patient');
+    Bus::assertDispatched(WriteDraftsJob::class);
+    Bus::swap($real);
+    expect($this->talk->lines())->toHaveCount(2)->and(draft20_tasks()['soap_draft'])->toBe(['succeeded']);
+
+    draft20_later();
+    expect(draft20_tasks()['soap_draft'])->toBe(['succeeded', 'succeeded']);
+});
+
+it('leaves a late piece alone once the consult is closed or somebody does not want it any more', function (string $why): void {
+    $this->talk->piece('doctor');
+    $this->talk->over();
+    $this->clock->advance('2 minutes');
+    $this->talk->sealed('patient');
+    $why === 'closed' ? $this->talk->closed() : app(SetAiListening::class)->handle($this->user, $this->person->id, false);
+    $asked = array_filter($this->ai->said(), fn (string $call): bool => $call === 'POST /v1/jobs');
+    draft20_later();
+
+    expect(array_filter($this->ai->said(), fn (string $call): bool => $call === 'POST /v1/jobs'))->toHaveCount(count($asked))
+        ->and(DB::table('ai_jobs')->where('kind', 'soap_draft')->count())->toBe(1);
+})->with(['closed', 'a no']);
 
 it('writes nothing when there is no recording, when nothing was said, and when somebody does not want it', function (string $why): void {
     if ($why === 'silence') {

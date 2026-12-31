@@ -110,6 +110,7 @@ const review: QualityReviewPage = {
         save: '/admin/quality-reviews/v1',
         open: '/admin/recordings/c1/open',
         close: '/admin/recordings/c1/close',
+        aids: null,
         list: '/admin/quality-reviews',
     },
 };
@@ -231,6 +232,25 @@ describe('the reviews', () => {
 });
 
 describe('a review', () => {
+    it('leads to what the AI wrote when the reader may open it, and says nothing of it otherwise', () => {
+        const words = w('en', 'recording_office.reviews.aids');
+        const url = '/admin/consults/n1/ai?case=quality_sample&case_id=v1';
+        const { unmount } = renderKit(<QualityReview {...review} />, {
+            locale: 'en',
+        });
+        expect(screen.queryByRole('link', { name: words })).toBeNull();
+        unmount();
+
+        renderKit(
+            <QualityReview {...review} urls={{ ...review.urls, aids: url }} />,
+            { locale: 'en' },
+        );
+        expect(screen.getByRole('link', { name: words })).toHaveAttribute(
+            'href',
+            url,
+        );
+    });
+
     it('is not saved with an open question, and then sends every answer', async () => {
         renderKit(<QualityReview {...review} />, { locale: 'en' });
         await userEvent.click(button('recording_office.reviews.save'));

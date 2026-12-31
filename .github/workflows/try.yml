@@ -26,7 +26,7 @@ on:
         required: false
         type: string
       checks:
-        description: Pint, Larastan, lint, format and types of the whole tree
+        description: The yardsticks of the spec, Pint, Larastan, lint, format and types of the whole tree
         required: false
         default: false
         type: boolean
@@ -165,6 +165,16 @@ jobs:
     steps:
       - *paths
       - *checkout
+
+      - name: Spec yardsticks match the spec text (spec/02 columns, spec/08 settings, spec/03 permissions)
+        if: inputs.checks
+        working-directory: .
+        run: |
+          python3 scripts/spec-columns.py --check
+          python3 scripts/spec-settings.py --check
+          python3 scripts/spec-permissions.py --check
+          python3 scripts/ai-contract.py --check
+
       - *php
       - *node
       - *pnpm
