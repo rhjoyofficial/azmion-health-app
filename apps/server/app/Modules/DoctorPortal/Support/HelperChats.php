@@ -64,6 +64,12 @@ final readonly class HelperChats
         return $chat;
     }
 
+    /** The talk goes, its case stays: the words of the person were copied into it. */
+    public function forgetTalk(string $talkId): void
+    {
+        DoctorChat::query()->where('ai_chat_session_id', $talkId)->update(['ai_chat_session_id' => null]);
+    }
+
     /** @return 'normal'|'beyond_normal'|'danger'|null the level this line stands for; null: an ordinary line */
     public static function levelOf(DoctorChatMessage $line): ?string
     {

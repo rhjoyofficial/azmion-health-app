@@ -347,5 +347,10 @@
     "accounts_export.value.perk_code.returned": "ফেরত দেওয়া হয়েছে, কোডটি আবার ব্যবহার করা যাবে",
     "accounts_export.value.perk_credit.waiting": "এখনও অপেক্ষায়",
     "accounts_export.value.perk_credit.counted": "গোনা হয়েছে",
-    "accounts_export.value.perk_credit.dropped": "গোনা হয়নি"
+    "accounts_export.value.perk_credit.dropped": "গোনা হয়নি",
+    "accounts_export.section.ai_chats": "হেল্পারের সঙ্গে আলাপ",
+    "accounts_export.label.helper_talk": "আলাপ",
+    "accounts_export.label.helper_own_words": "আপনি লিখেছেন",
+    "accounts_export.label.helper_our_words": "হেল্পার উত্তর দিয়েছে",
+    "accounts_export.value.helper_talk_of_others": "এই মানুষটির দেখাশোনা করেন এমন কেউ তাঁর বিষয়ে হেল্পারের সঙ্গে কথা বলেছেন। সেই কথাগুলো শুধু তিনিই দেখতে পারেন।"
 }

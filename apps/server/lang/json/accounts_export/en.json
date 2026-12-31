@@ -347,5 +347,10 @@
     "accounts_export.value.perk_code.returned": "given back, the code can be used again",
     "accounts_export.value.perk_credit.waiting": "still waiting",
     "accounts_export.value.perk_credit.counted": "counted",
-    "accounts_export.value.perk_credit.dropped": "did not count"
+    "accounts_export.value.perk_credit.dropped": "did not count",
+    "accounts_export.section.ai_chats": "Talks with the helper",
+    "accounts_export.label.helper_talk": "Talk",
+    "accounts_export.label.helper_own_words": "You wrote",
+    "accounts_export.label.helper_our_words": "The helper answered",
+    "accounts_export.value.helper_talk_of_others": "Somebody who looks after this person has talked with the helper about them. Only they can see their words."
 }
