@@ -111,6 +111,8 @@ const ADMIN_NAV_LEAVES = [
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
     // WP-25: what was deleted after its time (AD-58).
     'deletions' => ['reports > deletions', '/admin/deletions', ['foundation.backups.read_status']],
+    // WP-25: the list of misuse (AD-24).
+    'fraud' => ['reports > fraud', '/admin/fraud', ['foundation.fraud.work']],
     // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
     'audit-log' => ['reports > audit-log', '/admin/audit', ['foundation.audit.read']],
     'recording-views' => ['reports > recording-views', '/admin/recording-views', ['foundation.audit.read']],

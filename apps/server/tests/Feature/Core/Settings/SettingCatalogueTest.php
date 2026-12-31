@@ -144,6 +144,9 @@ const CATALOGUE_DEPARTURES = [
     'support.open_hours' => 'plan-WP-15 decisions 22, 23 and 41: when our people read and call back',
     'support.auto_close_days' => 'plan-WP-15 decisions 21 and 41: when a chat closes by itself',
     'support.alarm_phones' => 'plan-WP-15 decisions 34 and 41: who is woken by a danger word',
+    'fraud.codes_per_day' => 'plan-WP-25 decision 21: so many codes asked for one number in a day raise a line for a person to look at',
+    'fraud.codes_per_network_day' => 'plan-WP-25 decision 21: the same for a network, which many phones share',
+    'fraud.quiet_days' => 'plan-WP-25 decision 23: how long a decided line stays quiet',
     'retention.brake_rows' => 'plan-WP-25 decision 9: above so many rows the nightly deletion stops',
     'retention.brake_percent' => 'plan-WP-25 decision 9: above such a part of the table it stops',
     'retention.brake_least_rows' => 'plan-WP-25 decision 9: so few rows never stop it',
@@ -590,8 +593,8 @@ it('holds 405 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(405)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(405)
+    expect($rows)->toHaveCount(408)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(408)
         ->and($problems)->toBe([]);
 });
 
@@ -766,8 +769,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // 18b, plan-WP-18 decision 48: eight, vault.values_open of class role, the others none.
         // plan-WP-14: five, four of class money and one of class none.
         // plan-WP-21: five of the helper, all of class none.
-        // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 282, 'role' => 45, 'spec' => 1]);
+        // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none. The three of the list of misuse, too.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 285, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {

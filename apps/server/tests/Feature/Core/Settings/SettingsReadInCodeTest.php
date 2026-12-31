@@ -90,7 +90,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
 // plan-WP-25: the rules of the nightly deletion name five of these: five less.
-const SETTINGS_NOT_READ_YET_MAX = 95;
+const SETTINGS_NOT_READ_YET_MAX = 94;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -102,7 +102,6 @@ const SETTINGS_NOT_READ_YET = [
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
-    'fraud.max_accounts_per_device',
     'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'low_data.video_off_by_default',
