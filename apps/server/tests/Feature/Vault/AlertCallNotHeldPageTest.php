@@ -149,7 +149,7 @@ it('asks once for a whole page of the list', function (): void {
     $one = $asked();
     foreach (range(1, 3) as $_) {
         $more = Booking::factory()->create(['person_id' => $this->person->id, 'doctor_id' => $first->doctor_id, 'kind' => 'alert_followup', 'slot_id' => null, 'critical_alert_id' => $this->alert->id,
-            'fee_taka' => 0, 'status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $this->doctor->id]);
+            'scheduled_start' => now(), 'fee_taka' => 0, 'status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by' => $this->doctor->id]);
         DB::table('booking_status_history')->insert(['booking_id' => $more->id, 'from_status' => 'confirmed', 'to_status' => 'cancelled', 'changed_by' => $this->doctor->id, 'reason' => 'alert_call_not_held', 'changed_at' => now()]);
     }
 
