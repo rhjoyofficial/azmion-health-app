@@ -45,6 +45,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/ai/consult',
         'admin/ai/index',
         'admin/areas/index',
+        'admin/audit/index',
+        'admin/audit/recordings',
         'admin/bookings/cannot-come',
         'admin/bookings/index',
         'admin/bookings/show',

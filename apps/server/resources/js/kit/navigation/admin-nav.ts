@@ -437,6 +437,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/message-log',
                 permissions: ['support.message_log.read'],
             },
+            // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
+            {
+                key: 'audit-log',
+                labelKey: 'admin_nav.audit_log',
+                href: '/admin/audit',
+                permissions: ['foundation.audit.read'],
+            },
+            {
+                key: 'recording-views',
+                labelKey: 'admin_nav.recording_views',
+                href: '/admin/recording-views',
+                permissions: ['foundation.audit.read'],
+            },
         ],
     },
     {
