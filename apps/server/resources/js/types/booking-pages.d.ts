@@ -730,6 +730,8 @@ export type BookingRow = {
     booking: BookingFacts;
     /** Why: "your doctor cannot come" stands on the row. Who: side; reader. Basis: D31. */
     doctorCannotCome: boolean;
+    /** Why: "did not take place" in place of "cancelled". Never why: that stands on the page, for whoever may know it. Who: side; reader. Basis: WP-24 D24. */
+    callNotHeld: boolean;
     /** Why: opens it. Who: side; reader. Basis: route table. */
     url: string;
     /** Why: what only the side may know. ABSENT for a reader. Who: side. Basis: D2. */
@@ -875,6 +877,16 @@ export type NewDoctorPage = {
     bookingUrl: string;
 };
 
+/** A call that did not take place, in the words of the server: they say no more than the viewer may know. */
+export type CallNotHeld = {
+    /** Why: what happened, in one sentence. Who: side; reader. Basis: WP-24 D24. */
+    title: string;
+    /** Why: the sentence below it; null when the title is all. Who: side. Basis: WP-24 D24. */
+    body: string | null;
+    /** Why: the emergency page of the person, for whoever still feels unwell; null when the body is null. Who: side. Basis: WP-24 D24, BR-10. */
+    emergencyUrl: string | null;
+};
+
 /** patient/booking/show. */
 export type BookingShowPage = {
     /** Why: the bar "acting for", from the person in the address and never from the picked one (BookingParts::nameInBar()); null for the own person and a reader: pass the null on to the layout. Who: side; reader. Basis: FR-ACC-04. */
@@ -883,6 +895,8 @@ export type BookingShowPage = {
     booking: BookingFacts;
     /** Why: "your doctor cannot come": two buttons, or the plain fact for a reader. Asked now, not read from the mark. Who: side; reader. Basis: D31. */
     doctorCannotCome: boolean;
+    /** Why: the call did not take place, and nobody is said to have cancelled it. Who: side; reader. Basis: WP-24 D24. */
+    callNotHeld: CallNotHeld | null;
     /** Why: "moved from 17 Jan". Oldest first. Who: side; reader. Basis: D28. */
     earlier: EarlierTime[];
     /** Why: back to the list. Who: side; reader. Basis: route table. */

@@ -8,7 +8,15 @@ import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import { cancelled, doctorOut, own, shared, show } from './mine-fixtures';
+import {
+    alertCall,
+    callNotHeld,
+    cancelled,
+    doctorOut,
+    own,
+    shared,
+    show,
+} from './mine-fixtures';
 import BookingShow from './show';
 
 // oxlint-disable-next-line typescript/unbound-method
@@ -45,6 +53,8 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
     it.each([
         ['one that is to come', show],
         ['a cancelled one', cancelled],
+        ['a call after an alert that was not held', alertCall],
+        ['a call that was not held', callNotHeld],
         ['one whose doctor cannot come', doctorOut],
         ['one that was only shared', shared],
     ])('has no axe violation: %s', async (_name, props) => {
@@ -54,6 +64,66 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
         await expectNoAxeViolations(container);
     });
 });
+
+describe.each(['bn', 'en'] as const)(
+    'a call that was not held, %s',
+    (locale) => {
+        const link = (key: string) =>
+            screen.queryByRole('link', { name: w(locale, key) });
+        // The badge alone, for nobody cancelled it.
+        const saysNoCancel = (container: HTMLElement) => {
+            expect(
+                screen.getByText(w(locale, 'booking_mine.not_held.state')),
+            ).toBeVisible();
+            expect(container).not.toHaveTextContent(
+                locale === 'bn' ? 'বাতিল' : /cancel/i,
+            );
+        };
+
+        it('says that the doctor tried, and what to do now, to whoever may know of the value', () => {
+            const { container } = renderKit(<BookingShow {...alertCall} />, {
+                locale,
+            });
+
+            expect(
+                screen.getByText(alertCall.callNotHeld!.title),
+            ).toBeVisible();
+            expect(
+                screen.getByText(alertCall.callNotHeld!.body!),
+            ).toBeVisible();
+            expect(link('booking_mine.list.book')).toHaveAttribute(
+                'href',
+                '/app/people/p1/book',
+            );
+            expect(link('booking_find.danger_line.help')).toHaveAttribute(
+                'href',
+                '/app/people/p1/emergency',
+            );
+            expect(link('booking_find.danger_line.call')).toHaveAttribute(
+                'href',
+                'tel:999',
+            );
+            expect(link('booking_mine.show.book_again')).toBeNull();
+            saysNoCancel(container);
+        });
+
+        it.each([
+            ['the side', callNotHeld],
+            ['a reader', { ...callNotHeld, own: undefined }],
+        ])('says one sentence to everybody else: %s', (_who, props) => {
+            const { container } = renderKit(<BookingShow {...props} />, {
+                locale,
+            });
+
+            expect(
+                screen.getByText(callNotHeld.callNotHeld!.title),
+            ).toBeVisible();
+            expect(link('booking_find.danger_line.help')).toBeNull();
+            expect(link('booking_find.danger_line.call')).toBeNull();
+            saysNoCancel(container);
+        });
+    },
+);
 
 it('leads to the review of the consult only when the server says so', () => {
     const link = () =>
