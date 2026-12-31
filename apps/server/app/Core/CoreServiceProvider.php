@@ -34,6 +34,10 @@ use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\DataRights\Defaults\NoBlockers;
 use App\Core\DataRights\Defaults\NothingLive;
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\HealthRecordRule;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\Retention\Console\RunRetention;
 use App\Core\DataRights\Retention\RetentionRule;
@@ -91,6 +95,7 @@ use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
+use App\Core\Settings\Checks\LooksKeptAsLongAsTheRecord;
 use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
 use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
@@ -175,6 +180,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->tag([
             ReplayBelowRecordingRetention::class,      // 1
             VideoRetentionWithinRecordings::class,     // 2
+            LooksKeptAsLongAsTheRecord::class,         // plan-WP-25 decision 7
             RecordingFloorBelowVideoFloor::class,      // plan-WP-16 decision 25
             ConsultWindowCoversFollowUp::class,        // 3
             QueueWaitAllowsThreeOffers::class,         // 4
@@ -231,6 +237,12 @@ final class CoreServiceProvider extends ServiceProvider
 
             return new RetentionRules($rules);
         });
+
+        // When a health record is over: every module says what it knows about the use of it.
+        $this->app->when(HealthRecordYears::class)->needs('$modules')->give(static fn (Application $app): array => iterator_to_array($app->tagged(UsesHealthRecord::TAG), false));
+
+        $this->app->when(HealthRecordRule::class)->needs('$parts')->give(static fn (Application $app): array => iterator_to_array($app->tagged(HealthRecordPart::TAG), false));
+        $this->app->tag([HealthRecordRule::class], RetentionRule::TAG);
 
         // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
         // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.

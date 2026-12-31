@@ -8,6 +8,7 @@ use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
 use Database\Factories\Prescriptions\PrescriptionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +39,12 @@ final class Prescription extends Model
     use HasFactory, ModuleRecord;
 
     protected $table = 'prescriptions';
+
+    /** One that ended with its health record and stays only for an order is on no page and in no list any more. */
+    protected static function booted(): void
+    {
+        self::addGlobalScope('not_emptied', static fn (Builder $papers) => $papers->whereNull('prescriptions.emptied_at'));
+    }
 
     protected $guarded = [];
 

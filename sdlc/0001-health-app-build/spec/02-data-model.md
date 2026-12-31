@@ -228,6 +228,7 @@ One row per stored object; DB keeps bucket + key, never a URL (FR-FND-10).
 | wrapped_data_key | text | NULL | envelope key, encrypted with the app key |
 | original_name_enc | text | NULL | |
 | owner_person_id | uuid | NULL | FK persons RESTRICT |
+| ended_person_id | uuid | NULL | FK persons RESTRICT; the health record this file belonged to has ended and its content still has to go; the job finds it here until it could (plan-WP-25 decision 7) |
 | uploaded_by | uuid | NULL | FK users SET NULL |
 | deleted_at | timestamptz | NULL | object removed from storage |
 Constraints: UNIQUE (bucket, object_key).
@@ -277,6 +278,7 @@ Every patient profile: adults with a login and dependants without one (DR-01).
 | created_by | uuid | NOT NULL | FK users RESTRICT |
 | is_sample | boolean | NOT NULL | |
 | deleted_at | timestamptz | NULL | profile removed by the holder (records kept per retention) |
+| of_age_on | date | NULL | the 18th birthday of somebody who was a child when they were erased; CHECK (of_age_on IS NULL OR erased_at IS NOT NULL). The years of a health record begin there (plan-WP-25 decision 7) |
 | erased_at | timestamptz | NULL | tombstone (RT-11): display_name set to 'Erased person', birth_date, upazila and blood group set NULL, `person_identities` row deleted; kept finance, consent and audit rows still point here |
 Move at 16 into an EXISTING login (RT-43): if the young person's phone already has a login with its own profile, the move is a MERGE after a phone code to that number: the dependant profile (the one with the clinical history) becomes the login's profile, the other profile's records are re-pointed to it, and the other profile becomes a tombstone; one `audit_logs` row per re-pointed table. A patient registered on a family member's phone (health worker, FL-37) is created as a profile without login in that phone owner's family, never as a second login on the same number.
 Indexes: (upazila_id) (Q: coverage and area reports); (birth_date) WHERE user_id IS NULL (Q: daily own-account age job).
@@ -501,7 +503,7 @@ erDiagram
 | acting_for | boolean | NOT NULL | true when booked_by is not the person's own login |
 | assisted_by_user_id | uuid | NULL | health worker (FR-BKG-14) FK users RESTRICT |
 | kind | text | NOT NULL | CHECK IN ('scheduled','instant','follow_up','referral','report_followup','alert_followup'); `alert_followup` = free audio consult a duty doctor opens from a critical alert (RT-25) |
-| critical_alert_id | uuid | NULL | FK critical_alerts RESTRICT; CHECK (kind <> 'alert_followup' OR critical_alert_id IS NOT NULL) |
+| critical_alert_id | uuid | NULL | FK critical_alerts RESTRICT; CHECK (kind <> 'alert_followup' OR critical_alert_id IS NOT NULL OR the booking is over): the visit stays for its money when the health record ended |
 | mode | text | NOT NULL | CHECK IN ('video','audio') |
 | label | text | NOT NULL | CHECK IN ('first','follow_up','bmdc_follow_up') (FR-BKG-13) |
 | speciality_id | uuid | NOT NULL | FK specialities RESTRICT |
@@ -587,6 +589,7 @@ erDiagram
 | checklist_done_at | timestamptz | NULL | CHECK (status <> 'closed' OR checklist_done_at IS NOT NULL) (FR-CALL-11) |
 | service_outcome | text | NULL | CHECK IN ('enough','not_enough') after any drop (FR-CALL-04) |
 | service_outcome_note | text | NULL | |
+| words_gone_at | timestamptz | NULL | the health record of this consult ended: its words, notes and chat are gone, the row stays for the money and the doctor's numbers (plan-WP-25 decision 7) |
 | followup_window_until | timestamptz | NULL | closed_at + setting days (FR-RX-12) |
 | quality_summary | jsonb | NULL | avg bitrate, drops, audio fallback seconds (FR-CALL-10) |
 | recording_mode | text | NOT NULL | CHECK IN ('off','audio_only','audio_video'); snapshot at creation of the lookup in 08 section 2.7: `recording_mode_rules` (speciality + consult type, then speciality, then consult type) else `recordings.default_mode`; an audio consult records audio only (FR-CALL-09, CR-10) |
@@ -659,6 +662,7 @@ erDiagram
 | status | text | NOT NULL | CHECK IN ('draft','signed','amended','cancelled') (status of the latest version) |
 | current_version_id | uuid | NULL | FK prescription_versions (DEFERRABLE) |
 | qr_token | text | NOT NULL | UNIQUE; 128-bit random, base32; the QR verify URL carries only this (FR-RX-06) |
+| emptied_at | timestamptz | NULL | its health record ended and it stays only for an order at a pharmacy, without diagnosis, words, PDF or the medicines nobody ordered; no page and no list shows it (plan-WP-25 decision 7) |
 Indexes: (person_id, created_at DESC) (Q: my prescriptions); (consult_id).
 
 ### `prescription_versions` · FHIR: Composition (+ Provenance for the signature) · Sensitive: S · Retention: health records
@@ -682,6 +686,7 @@ FR-RX-01, 02, 06, 07, 08, 14; BR-13.
 | signature_method | text | NULL | CHECK IN ('session','session_plus_biometric') |
 | content_hash | bytea | NULL | SHA-256 of the canonical signed content |
 | pdf_file_id | uuid | NULL | FK files RESTRICT |
+| emptied_at | timestamptz | NULL | its health record ended and it stays only for an order at a pharmacy, without diagnosis, words, PDF or the medicines nobody ordered; no page and no list shows it (plan-WP-25 decision 7) |
 | paper_size | text | NOT NULL | snapshot of setting (A4 default) |
 | amend_reason | text | NULL | CHECK (version_no = 1 OR amend_reason IS NOT NULL) |
 | cancel_reason | text | NULL | CHECK (status <> 'cancelled' OR cancel_reason IS NOT NULL) |
@@ -707,7 +712,7 @@ Indexes: (prescription_id, version_no DESC).
 | dose_noon | numeric(3,1) | NULL | dose marks, noon; CHECK (dose_noon >= 0) |
 | dose_night | numeric(3,1) | NULL | dose marks, night; CHECK (dose_night >= 0). CHECK: the three dose marks are all NULL or all set. When set, `dose` is written from them ("1-0-1") so the text and the marks never differ |
 | list_tag_snapshot | text | NOT NULL | CHECK IN ('O','A','B1','B2') (blocked can never be saved) |
-| prior_evidence_vault_item_id | uuid | NULL | FK vault_items RESTRICT; an earlier prescription from outside the platform that the doctor checked (RT-33) |
+| prior_evidence_vault_item_id | uuid | NULL | FK vault_items NO ACTION DEFERRABLE (both end together with the health record); an earlier prescription from outside the platform that the doctor checked (RT-33) |
 | prior_evidence_confirmed | boolean | NOT NULL | default false; CHECK (NOT prior_evidence_confirmed OR prior_evidence_vault_item_id IS NOT NULL); counts as prior evidence for the B-2 rule (08 section 3.4) |
 | sort | smallint | NOT NULL | |
 Index (version_id, sort).

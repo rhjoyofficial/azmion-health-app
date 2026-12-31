@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\AI\Jobs\EndOldAiWordsJob;
-use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Calls\Jobs\DeleteOldRecordingsJob;
 use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Education\Jobs\CleanVideoFilesJob;
@@ -27,7 +26,6 @@ return [
     'jobs' => [
         // A closed account is one that waits for its deletion, and that comes within days, not after the year of this setting.
         'retention.accounts.years_after_close' => RunDueDeletionsJob::class,
-        'retention.health_records.years_after_last_activity' => PurgeIntakeAfterYearsJob::class,
         'retention.recordings.years' => DeleteOldRecordingsJob::class,
         'retention.recordings_video.years' => DeleteOldRecordingsJob::class,
         'retention.transcripts.years' => EndOldAiWordsJob::class,
@@ -49,13 +47,12 @@ return [
         CleanVideoFilesJob::class => ['kind' => 'reports'],
     ],
     'not_yet' => [
-        'retention.health_records.years_after_last_activity' => 'the forms, recordings of voice notes and messages of a call go; notes, prescriptions, papers, values and chats wait for their doors',
         'retention.ai_chat.days' => 'chats of the helper (WP-21)',
         'retention.ai_chat_danger.years' => 'chats of the helper with a danger sign (WP-21)',
         'retention.consent_records.years_after_close' => 'consents',
         'retention.audit_logs.years' => 'the audit trail, by whole months',
         'retention.access_logs.years' => 'who opened a record, by whole months',
-        'retention.finance.years' => 'payments, ledger and papers; the accountant is asked first',
+        'retention.finance.years' => 'payments, ledger and papers, and the orders at a partner with the emptied prescription they were made from (prescriptions.emptied_at); the accountant is asked first',
         'retention.complaints.years' => 'complaints, through SupportRetentionDoor',
         'retention.support.years' => 'chats and tasks of support, through SupportRetentionDoor',
         'retention.incidents.years' => 'incidents (WP-24)',

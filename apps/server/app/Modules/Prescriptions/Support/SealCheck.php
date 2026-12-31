@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Support;
 
 use App\Core\Audit\AuditSubjectReader;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
@@ -116,8 +117,12 @@ final readonly class SealCheck
     {
         $problems = [];
         $rows = PrescriptionVersion::query()->whereKey(array_keys($lines))->get(['id', 'seal_key_id', 'content_hash', 'record_hash'])->keyBy('id');
+        $ended = $this->endedWithRecord(array_values(array_diff(array_keys($lines), $rows->keys()->all())));
         foreach ($lines as $id => $line) {
             $row = $rows->get($id);
+            if (isset($ended[$id])) {
+                continue;
+            }
             if ($row === null) {
                 $problems[] = "version {$id}: stands in the list of {$name} and is gone from the database";
             } elseif (self::line($row) !== $line) {
@@ -160,11 +165,15 @@ final readonly class SealCheck
     {
         $cancelled = 0;
         foreach ($this->trail->subjects('prescription_versions', 'prescription.cancelled', $from)->chunk(self::AT_ONCE) as $ids) {
-            $rows = DB::table('prescription_versions as v')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->whereIn('v.id', $ids->unique()->all())
+            $rows = DB::table('prescription_versions as v')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->whereIn('v.id', $ids->unique()->all())->whereNull('v.emptied_at')
                 ->get(['v.id', 'v.status', 'v.cancelled_at', 'p.status as prescription_status', 'p.current_version_id'])->keyBy('id');
+            $ended = $this->endedWithRecord(array_values($ids->unique()->diff($rows->keys())->map(strval(...))->all()));
             foreach ($ids as $id) {
                 $cancelled++;
                 $row = $rows->get($id);
+                if (isset($ended[$id])) {
+                    continue;
+                }
                 if ($row === null || $row->status !== 'cancelled' || $row->cancelled_at === null) {
                     $problems[] = "version {$id}: was cancelled and is ".($row->status ?? 'gone').' now';
                 } elseif ($row->prescription_status !== 'cancelled' || $row->current_version_id !== $id) {
@@ -174,6 +183,19 @@ final readonly class SealCheck
         }
 
         return $cancelled;
+    }
+
+    /**
+     * Among the versions that are gone, those that ended with their health record: the deletion log has a line of that rule for each, and a
+     * copy of the line stands outside. One that is gone without such a line is what this check is for.
+     *
+     * @param  list<string>  $gone
+     * @return array<string, true>
+     */
+    private function endedWithRecord(array $gone): array
+    {
+        return $gone === [] ? [] : array_fill_keys(DB::table('deletion_logs')->where('data_type', 'prescription_versions')->where('rule_key', HealthRecordYears::RULE)
+            ->whereIn('record_id', $gone)->pluck('record_id')->map(strval(...))->all(), true);
     }
 
     private static function line(PrescriptionVersion $version): string

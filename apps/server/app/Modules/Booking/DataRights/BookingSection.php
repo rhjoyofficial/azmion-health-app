@@ -7,6 +7,7 @@ namespace App\Modules\Booking\DataRights;
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * `booking.bookings` (plan-WP-12 decision 48): the bookings of a person in the copy of their data (BookingCopy) and at a deletion.
  *
  * A deletion keeps them: they are part of the health record, which has its own years. The form and the recording go when those
- * years are over (PurgeIntakeAfterYearsJob), so the outcome names their last day. Only the words the office typed when it
+ * years are over (HealthRecordRule), so the outcome names their last day. Only the words the office typed when it
  * cancelled go now: nobody is treated by them, and a name may stand in them.
  */
 final class BookingSection implements PersonDataSection

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Vault;
 
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\NamedFiles;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
@@ -17,7 +20,9 @@ use App\Modules\Vault\Console\EscalateAlertsCommand;
 use App\Modules\Vault\Contracts\PartnerOrderRight;
 use App\Modules\Vault\Contracts\ShareableDoctors;
 use App\Modules\Vault\DataRights\OpenAlertBlocker;
+use App\Modules\Vault\DataRights\VaultRecord;
 use App\Modules\Vault\DataRights\VaultSection;
+use App\Modules\Vault\DataRights\VaultUses;
 use App\Modules\Vault\Defaults\NoPartnerOrders;
 use App\Modules\Vault\Defaults\TableDoctorDirectory;
 use App\Modules\Vault\Listeners\EndSharesOfHiddenItem;
@@ -30,6 +35,7 @@ use App\Modules\Vault\Settings\UploadTargetReadable;
 use App\Modules\Vault\Settings\ValuesOpenNeedsSms;
 use App\Modules\Vault\Support\AlertReceivers;
 use App\Modules\Vault\Support\AlertsWaiting;
+use App\Modules\Vault\Support\FilesPointedAt;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +53,9 @@ final class VaultServiceProvider extends ServiceProvider
         $this->app->tag([ShareCustomMaxCoversPresets::class, UploadTargetReadable::class, FoldWithinAcknowledge::class, ValuesOpenNeedsSms::class], SettingsService::CROSS_CHECKS);
 
         $this->app->tag([VaultSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([VaultUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([VaultRecord::class], HealthRecordPart::TAG);
+        $this->app->bind(NamedFiles::class, FilesPointedAt::class);
         $this->app->tag([OpenAlertBlocker::class], PersonDataRegistry::BLOCKERS);
         $this->app->tag(AlertsWaiting::class, WaitingWork::TAG);
 

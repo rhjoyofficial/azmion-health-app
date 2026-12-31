@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Calls;
 
 use App\Core\Auth\Contracts\ConsultAccessResolver;
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Notify\AskAgain;
@@ -18,11 +20,12 @@ use App\Modules\Calls\Contracts\OwnConsults;
 use App\Modules\Calls\Contracts\RecordingOfComplaint;
 use App\Modules\Calls\Contracts\ServesConsult;
 use App\Modules\Calls\Contracts\WindowIsOver;
+use App\Modules\Calls\DataRights\CallRecord;
 use App\Modules\Calls\DataRights\CallSection;
+use App\Modules\Calls\DataRights\CallUses;
 use App\Modules\Calls\DataRights\OpenCallBlocker;
 use App\Modules\Calls\Events\ConsultCallEnded;
 use App\Modules\Calls\Listeners\SumUpEndedCall;
-use App\Modules\Calls\Retention\OldCallMessages;
 use App\Modules\Calls\Retention\OldCallQuality;
 use App\Modules\Calls\Retention\OldRecordingViews;
 use App\Modules\Calls\Support\CallTablePresence;
@@ -62,7 +65,9 @@ final class CallsServiceProvider extends ServiceProvider
         // The same class, so that "reads the person" and "serves the consult" are one rule.
         $this->app->bind(ServesConsult::class, DoctorOfConsult::class);
         $this->app->tag(CallSection::class, PersonDataRegistry::SECTIONS);
-        $this->app->tag([OldCallMessages::class, OldCallQuality::class, OldRecordingViews::class], RetentionRule::TAG);
+        $this->app->tag([CallUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([CallRecord::class], HealthRecordPart::TAG);
+        $this->app->tag([OldCallQuality::class, OldRecordingViews::class], RetentionRule::TAG);
         $this->app->tag(OpenCallBlocker::class, PersonDataRegistry::BLOCKERS);
         // plan-WP-15 decision 13: asked again when the SMS of a ring leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {

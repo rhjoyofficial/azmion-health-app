@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Vault\Support;
 
+use App\Core\DataRights\HealthRecord\NamedFiles;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * know, or one that is gone, stops the caller and turns the health line `file_references` red. So a migration that adds a
  * column with a file in it adds it here too.
  */
-final class FilesPointedAt
+final class FilesPointedAt implements NamedFiles
 {
     /** Table => columns that hold the id of one file. */
     private const array ONE = [

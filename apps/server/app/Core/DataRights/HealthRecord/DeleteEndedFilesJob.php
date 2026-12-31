@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\DataRights\HealthRecord;
+
+use App\Core\DataRights\ErasureRun;
+use App\Core\DataRights\Retention\DeletionLines;
+use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
+use App\Core\People\Contracts\HeldPeople;
+use App\Core\Queues\QueueName;
+use App\Core\Time\Clock;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * The content of the files of a health record that ended. The record names them in `files.ended_person_id`, so a file the storage does
+ * not let go is found again: by the next try, and by every later night.
+ */
+final class DeleteEndedFilesJob implements ShouldQueue
+{
+    use Queueable;
+
+    private const int AT_ONCE = 200;
+
+    public int $tries = 3;
+
+    /** @var list<int> seconds before the next try: a storage that is down needs a while */
+    public array $backoff = [60, 900];
+
+    public function __construct()
+    {
+        $this->onQueue(QueueName::Maintenance);
+    }
+
+    public function handle(FileStore $files, NamedFiles $named, HeldPeople $held, HealthRecordYears $years, Clock $clock): void
+    {
+        $run = new ErasureRun('retention', HealthRecordYears::RULE, (string) $years->years(), (string) Str::uuid7($clock->now()));
+        $failed = null;
+        $after = null;
+        do {
+            $some = StoredFile::query()->whereNotNull('ended_person_id')->whereNull('deleted_at')
+                ->whereRaw("NOT {$held->sql('files.ended_person_id', '(SELECT p.user_id FROM persons p WHERE p.id = files.ended_person_id)')}")
+                ->when($after !== null, static fn ($rest) => $rest->where('id', '>', $after))->orderBy('id')->limit(self::AT_ONCE)->pluck('id')->all();
+            $after = $some === [] ? null : $some[array_key_last($some)];
+            foreach (array_diff($some, $named->among(array_values($some))) as $id) {
+                try {
+                    DB::transaction(fn () => $this->delete($files, $id, $run, $clock), 2);
+                } catch (Throwable $why) {
+                    $failed = $why;
+                }
+            }
+        } while ($after !== null);
+        if ($failed !== null) {
+            throw $failed;
+        }
+    }
+
+    private function delete(FileStore $files, string $id, ErasureRun $run, Clock $clock): void
+    {
+        $file = StoredFile::query()->whereKey($id)->lockForUpdate()->first();
+        if ($file === null || $file->isDeleted()) {
+            return;
+        }
+        DeletionLines::write($run, 'files', [$id => (string) $file->getAttribute('ended_person_id')], $clock->now());
+        // The object last: when the storage refuses, the row and its line roll back and the file is found again.
+        $files->delete($file, HealthRecordYears::RULE);
+    }
+}

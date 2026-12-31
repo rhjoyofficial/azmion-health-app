@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support;
 
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
@@ -20,6 +21,7 @@ use App\Modules\Foundation\Events\AccountFrozenByOwner;
 use App\Modules\Payments\Contracts\EarningHolds;
 use App\Modules\Support\DataRights\OpenComplaintWarning;
 use App\Modules\Support\DataRights\SupportSection;
+use App\Modules\Support\DataRights\SupportUses;
 use App\Modules\Support\Listeners\ForgetAlarmPhones;
 use App\Modules\Support\Listeners\OpenTaskForLockedOut;
 use App\Modules\Support\Messages\CallAboutBooking;
@@ -84,6 +86,7 @@ final class SupportServiceProvider extends ServiceProvider
         $this->app->bind(ReviewDoor::class, WayToReview::class);
         // Decision 43.
         $this->app->tag([SupportSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([SupportUses::class], UsesHealthRecord::TAG);
         $this->app->tag([OpenComplaintWarning::class], PersonDataRegistry::WARNINGS);
     }
 }

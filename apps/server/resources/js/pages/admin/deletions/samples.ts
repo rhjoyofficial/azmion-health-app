@@ -66,7 +66,7 @@ export const deletionsPage = (
             }),
         }),
         deletionRule({
-            rule: 'calls.messages',
+            rule: 'core.health_record',
             keeps: 5,
             unit: 'years',
             last: null,

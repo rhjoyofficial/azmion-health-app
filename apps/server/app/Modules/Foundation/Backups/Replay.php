@@ -9,6 +9,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Database\Casts\PgArray;
 use App\Core\DataRights\ErasesAgain;
 use App\Core\DataRights\ErasureRun;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\DataRights\Retention\RetentionPlan;
 use App\Core\Files\FileStore;
@@ -76,7 +77,7 @@ final readonly class Replay
         // What a record that stays took with it the first time stays too, its files as well.
         $rest = self::without($lost, $buried['stays'] + $buried['broken']);
         $this->files($rest);
-        $broken = $this->jobs();
+        $broken = $this->jobs(self::wentBy($rest));
         $this->signEverybodyOut();
 
         $emptied = $this->notEmptiedAgain($rest, (string) ($first->row_counts['began'] ?? ''));
@@ -301,9 +302,10 @@ final readonly class Replay
     /**
      * The jobs of the night go by time, so they take the same rows again. Not the one that erases people: it would text them once more.
      *
+     * @param  array<string, int>  $gone  how much the log outside says went by each setting
      * @return list<string> what broke
      */
-    private function jobs(): array
+    private function jobs(array $gone): array
     {
         $broken = [];
         $jobs = array_diff_key($this->plan->jobs(), [self::PEOPLE => true, 'retention.backups.days' => true]);
@@ -315,13 +317,29 @@ final readonly class Replay
                 $broken[] = class_basename($job);
             }
         }
-        foreach ($this->night->run() as $run) {
+        foreach ($this->night->run(gone: $gone) as $run) {
             if ($run->status === 'failed') {
                 $broken[] = $run->rule;
             }
         }
 
         return $broken;
+    }
+
+    /**
+     * How much went by each setting, in what its rule counts: the end of health records counts people, every other rule rows.
+     *
+     * @param  list<array<string, mixed>>  $lost
+     * @return array<string, int>
+     */
+    private static function wentBy(array $lost): array
+    {
+        $gone = [];
+        foreach ($lost as $line) {
+            $gone[(string) $line['rule']][(string) $line[$line['rule'] === HealthRecordYears::RULE ? 'person' : 'record']] = true;
+        }
+
+        return array_map(count(...), $gone);
     }
 
     /**

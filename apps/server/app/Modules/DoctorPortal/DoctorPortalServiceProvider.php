@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\DoctorPortal;
 
 use App\Core\Auth\Contracts\DoctorsDay;
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Modules\DoctorPortal\Actions\Day\ReadMyDay;
 use App\Modules\DoctorPortal\Actions\Notes\SignNotes;
 use App\Modules\DoctorPortal\DataRights\ChatSection;
+use App\Modules\DoctorPortal\DataRights\DoctorRecord;
+use App\Modules\DoctorPortal\DataRights\DoctorUses;
 use App\Modules\DoctorPortal\Events\DoctorChatAnswered;
 use App\Modules\DoctorPortal\Support\ChatNotices;
 use App\Modules\Prescriptions\Contracts\LockNotes;
@@ -31,6 +35,8 @@ final class DoctorPortalServiceProvider extends ServiceProvider
         $this->app->bind(LockNotes::class, SignNotes::class);
         $this->app->bind(DoctorsDay::class, ReadMyDay::class);
         $this->app->tag(ChatSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag([DoctorUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([DoctorRecord::class], HealthRecordPart::TAG);
     }
 
     public function boot(): void

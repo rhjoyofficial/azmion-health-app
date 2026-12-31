@@ -41,8 +41,12 @@ final readonly class RetentionNight
         private Clock $clock,
     ) {}
 
-    /** @return list<RetentionRun> one for each rule that ran; a rule that another process runs at this moment is left out */
-    public function run(?string $only = null, bool $countOnly = false): array
+    /**
+     * @param  array<string, int>  $gone  setting => how much the deletion log outside says went by it since the copy a restore came from. A rule that has no
+     *                                    more than that to take only does again what was done, so the brake lets it (plan-WP-25 decision 14)
+     * @return list<RetentionRun> one for each rule that ran; a rule that another process runs at this moment is left out
+     */
+    public function run(?string $only = null, bool $countOnly = false, array $gone = []): array
     {
         $runs = [];
         foreach ($this->rules->all() as $key => $rule) {
@@ -53,7 +57,7 @@ final readonly class RetentionNight
             if ($run === null) {
                 continue;
             }
-            $this->guarded($run, fn () => $this->night($rule, $run, $countOnly));
+            $this->guarded($run, fn () => $this->night($rule, $run, $countOnly, $gone[$rule->setting()] ?? 0));
             $runs[] = $run;
         }
 
@@ -104,7 +108,7 @@ final readonly class RetentionNight
             ->update(['status' => 'failed', 'reason' => 'no_sign', 'finished_at' => $now]);
     }
 
-    private function night(RetentionRule $rule, RetentionRun $run, bool $countOnly): void
+    private function night(RetentionRule $rule, RetentionRun $run, bool $countOnly, int $gone): void
     {
         $term = new RetentionTerm($run->setting, (int) $run->rule_value, $run->started_at);
         $count = $rule->count($term);
@@ -115,7 +119,7 @@ final readonly class RetentionNight
 
             return;
         }
-        $stop = $rule->isBraked() ? $this->brake->stops($count) : null;
+        $stop = $rule->isBraked() && $count->due > $gone ? $this->brake->stops($count) : null;
         if ($stop !== null) {
             $this->end($run, 'stopped', $stop);
             Log::critical('retention: a rule stopped because too much is due', ['rule' => $run->rule, 'due' => $count->due, 'total' => $count->total, 'run' => $run->id]);

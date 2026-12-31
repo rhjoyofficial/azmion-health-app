@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions;
 
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
@@ -21,7 +23,9 @@ use App\Modules\Prescriptions\Console\PublishMedicines;
 use App\Modules\Prescriptions\Console\VerifySeals;
 use App\Modules\Prescriptions\Contracts\CallFacts;
 use App\Modules\Prescriptions\Contracts\LockNotes;
+use App\Modules\Prescriptions\DataRights\PrescriptionRecord;
 use App\Modules\Prescriptions\DataRights\PrescriptionsSection;
+use App\Modules\Prescriptions\DataRights\PrescriptionUses;
 use App\Modules\Prescriptions\Defaults\CallRowFacts;
 use App\Modules\Prescriptions\Defaults\NoNotesYet;
 use App\Modules\Prescriptions\Events\PrescriptionReplaced;
@@ -62,6 +66,8 @@ final class PrescriptionsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->tag(PrescriptionsSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag([PrescriptionUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([PrescriptionRecord::class], HealthRecordPart::TAG);
         $this->app->afterResolving(AskAgain::class, static function (AskAgain $ask, Application $app): void {
             // What happened to a consult stays true, and so does a report that was sent or answered.
             $ask->about('consult', static fn (): StillTrue => new NothingToAsk);
