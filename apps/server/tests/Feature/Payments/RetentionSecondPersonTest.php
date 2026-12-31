@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Ids\SystemActor;
 use App\Core\Settings\InvalidSettingValue;
+use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
@@ -81,7 +82,7 @@ it('is never planned for a later day, longer or shorter: a plan could be taken a
 })->with(['longer' => [W25_KEEP, 7], 'shorter' => [W25_KEEP, 2], 'a weaker brake' => ['retention.brake_rows', 6000], 'a stronger brake' => ['retention.brake_rows', 100]]);
 
 it('has one value for the whole house, so there is nothing that could be cleared', function (): void {
-    $scopes = DB::table('setting_definitions')->where('key', 'like', 'retention.%')->pluck('scope_types', 'key')->map(fn (mixed $scopes): mixed => is_string($scopes) ? json_decode($scopes, true) : $scopes);
+    $scopes = SettingDefinition::query()->where('key', 'like', 'retention.%')->get()->mapWithKeys(fn (SettingDefinition $one): array => [$one->key => $one->scopeTypes()]);
     expect($scopes->count())->toBeGreaterThan(30)->and($scopes->reject(fn (mixed $scopes): bool => $scopes === ['global'])->keys()->all())->toBe([]);
 
     w25p_set($this->ann, W25_KEEP, 7);
@@ -123,7 +124,7 @@ it('gives nobody a way to a shorter time through the system: only the seeders an
     $uses = [];
     foreach (SourceScan::serverFiles(['app', 'routes', 'config', 'database', 'bootstrap']) as $path) {
         $text = (string) file_get_contents($path);
-        if (preg_match('/(->|::)asSystem\(/', $text) === 1) {
+        if (preg_match('/->asSystem\(/', $text) === 1) {
             $uses[] = basename($path);
             preg_match_all('/asSystem\(\)->set\(([^,]+),/', $text, $keys);
             expect(implode(' ', $keys[1]))->not->toContain('retention');

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\Partitions;
 use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\Retention\Models\RetentionRun;
 use App\Core\DataRights\Retention\RetentionCount;
@@ -13,10 +14,10 @@ use App\Core\DataRights\Retention\RetentionSwept;
 use App\Core\DataRights\Retention\RetentionTerm;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Models\DeviceSession;
-use App\Modules\Foundation\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
@@ -56,6 +57,8 @@ function w25_nextDay(int $hours = 24): void
 
 function w25_set(string $key, int $value): void
 {
+    // The audit log has months for the real year only; the clock of these tests is ahead of it.
+    app(Partitions::class)->ensure('audit_logs', test()->clock->now(), test()->clock->now());
     app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'A test of the retention');
     app()->forgetScopedInstances();
 }

@@ -72,11 +72,6 @@ function w25r_cases(): array
             fn (string $day, Person $person): string => (string) FraudSignal::factory()->create(['subject_type' => 'user', 'subject_id' => $person->user_id, 'created_at' => w25r_day($day)])->id],
         'fraud signals about a person' => ['foundation.fraud_signals', 'fraud_signals', '2025-06-01', '2025-06-03',
             fn (string $day, Person $person): string => (string) FraudSignal::factory()->create(['subject_type' => 'person', 'subject_id' => $person->id, 'created_at' => w25r_day($day)])->id],
-        'views of a video: a year' => ['education.video_views', 'health_video_events', '2026-06-01', '2026-06-03', function (string $day, Person $person): string {
-            w25r_months('health_video_events', $day);
-
-            return (string) HealthVideoEvent::factory()->create(['user_id' => $person->user_id, 'occurred_at' => w25r_day($day)])->id;
-        }],
         'the numbers of the line: a year' => ['calls.quality', 'call_quality_stats', '2026-06-01', '2026-06-03', function (string $day, Person $person): string {
             w25r_months('call_quality_stats', $day);
             $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
@@ -103,6 +98,21 @@ it('takes what is past its time, keeps what is not, and keeps what is under a le
         ->and(DB::table($table)->where('id', $gone)->exists())->toBeFalse();
 })->with(w25r_cases());
 
+function w25r_view(string $day): string
+{
+    w25r_months('health_video_events', $day);
+
+    return (string) HealthVideoEvent::factory()->create(['occurred_at' => w25r_day($day)])->id;
+}
+
+it('takes the views of a video after a year; they lead to nobody, so none can be held and none is listed', function (): void {
+    w25r_view('2026-06-01');
+    $young = w25r_view('2026-06-03');
+
+    expect(w25r_nights('education.video_views')->only(['status', 'due', 'held', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'held' => 0, 'deleted' => 1])
+        ->and(DB::table('health_video_events')->pluck('id')->all())->toBe([$young])->and(DB::table('deletion_logs')->count())->toBe(0);
+});
+
 it('writes a line for each row that leads to a person, with its person', function (): void {
     $person = Person::factory()->create();
     $signal = w25r_cases()['fraud signals: two years'][4]('2025-01-01', $person);
@@ -117,9 +127,10 @@ it('writes a line for each row that leads to a person, with its person', functio
 });
 
 it('takes the messages of a call when the years of that health record are over, not when the message is old', function (): void {
-    $this->clock->set('2032-06-01 20:00:00');
+    $this->clock->set('2020-01-01 20:00:00');
     [$over, $active, $held] = array_map(fn (): Consult => Consult::factory()->inProgress()->create(), [1, 2, 3]);
     Booking::factory()->create(['person_id' => $active->person_id, 'created_at' => '2031-01-01 10:00+00']);
+    $this->clock->set('2032-06-01 20:00:00');
     LegalHold::factory()->onConsult($held->id)->create();
     $gone = [w25r_message($over, '2020-01-01'), w25r_message($over, '2020-02-01')];
     $left = [w25r_message($active, '2020-01-01'), w25r_message($held, '2020-01-01')];
@@ -186,7 +197,7 @@ it('opens a guarded table for its own rule only, and never for a young row', fun
     }), "append-only table {$table}");
     expect($delete($old, 'on')())->toBe(1);
 })->with([
-    'views of a video' => ['health_video_events', 'dorodi.video_events_retention', w25r_cases()['views of a video: a year'][4], '2026-06-01', '2090-01-05'],
+    'views of a video' => ['health_video_events', 'dorodi.video_events_retention', fn (string $day): string => w25r_view($day), '2026-06-01', '2090-01-05'],
     'views of a recording' => ['recording_access_logs', 'dorodi.recording_log_retention', w25r_cases()['who looked at a recording: five years'][4], '2020-06-01', '2090-01-05'],
     'messages of a call' => ['call_messages', 'dorodi.call_messages_retention', function (string $day, Person $person): string {
         return w25r_message(Consult::factory()->inProgress()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]), $day);

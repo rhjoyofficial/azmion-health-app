@@ -39,7 +39,7 @@ function w25d_approval(User $target, User $by, string $status = 'cancelled'): st
 
 function w25d_left(User $user): void
 {
-    DB::table('user_roles')->where('user_id', $user->id)->update(['revoked_at' => now(), 'revoked_by' => test()->admin->id]);
+    DB::table('user_roles')->where('user_id', $user->id)->update(['revoked_at' => now()]);
 }
 
 it('gives a staff member their profile and the changes asked for about them, and nothing of another', function (): void {

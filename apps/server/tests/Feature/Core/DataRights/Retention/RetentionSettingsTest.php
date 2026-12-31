@@ -8,11 +8,14 @@ use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Tests\Support\AccessFixtures;
 
 /*
  * Nothing is forgotten (plan-WP-25 decision 7): every setting that says how long something is kept has a rule of the nightly run, a job
  * of its own that runs, or a line in "not yet" with the day it can first come due.
  */
+
+beforeEach(fn () => AccessFixtures::boot());
 
 /** @return list<string> */
 function w25s_settings(): array

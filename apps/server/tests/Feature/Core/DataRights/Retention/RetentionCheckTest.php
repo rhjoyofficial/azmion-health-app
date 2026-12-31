@@ -11,7 +11,7 @@ use Tests\Support\AccessFixtures;
 /* The health line of the nightly deletion (plan-WP-25 decision 19): nobody would see that it stands still. */
 
 beforeEach(function (): void {
-    $this->clock = AccessFixtures::boot('2027-06-01 20:00:00');
+    $this->clock = AccessFixtures::boot('2027-03-01 20:00:00');
     $this->problem = function (): ?string {
         try {
             app(RetentionCheck::class)->run();
