@@ -15,7 +15,7 @@ import { PriceList } from './parts/price-list';
 import { ShareCard } from './parts/share-card';
 
 type Asks =
-    | { does: 'pause' | 'resume' | 'end'; url: string }
+    | { does: 'pause' | 'resume' | 'end'; url: string; version: string }
     | { does: 'remove'; url: string; login: PartnerLogin };
 
 export default function Partner(props: OfficePartnerPage) {
@@ -31,7 +31,7 @@ export default function Partner(props: OfficePartnerPage) {
     const steps = (['pause', 'resume', 'end'] as const).flatMap((does) => {
         const url = actions[does];
 
-        return url === null ? [] : [{ does, url }];
+        return url === null ? [] : [{ does, url, version: partner.version }];
     });
 
     return (
@@ -171,7 +171,14 @@ export default function Partner(props: OfficePartnerPage) {
 
                     setBusy(true);
                     run(
-                        { method: 'post', url: asks.url, data: { reason } },
+                        {
+                            method: 'post',
+                            url: asks.url,
+                            data:
+                                asks.does === 'remove'
+                                    ? { reason }
+                                    : { reason, version: asks.version },
+                        },
                         {
                             onSuccess: () => setAsks(null),
                             onError: () => setAsks(null),

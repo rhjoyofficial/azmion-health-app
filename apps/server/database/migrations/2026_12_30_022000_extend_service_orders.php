@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\RowVersion;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * - The number comes from a sequence and not from a counter row, as for bookings and prescriptions: nobody waits for anybody.
  * - A partner login that was taken away may come back: one living row for a login, instead of one row for ever for a pair.
  * - Our share of every order (`services.commission_bp`) changes only when a second person agrees, as the limit of the second person does.
+ * - Two people may have the same partner open: every write to `partners` moves its version, and an old page is refused.
  * - An upload of a lab hangs on its order AND on the person of that order (composite foreign key), as the vault item already does.
  */
 return new class extends Migration
@@ -42,6 +44,7 @@ return new class extends Migration
             CREATE UNIQUE INDEX checkouts_one_living_sale_unique ON checkouts (purpose_type, purpose_id)
                 WHERE purpose_type IN ('service_order','package','plan') AND status IN ('open','awaiting_payment','paid','free','partially_refunded');
             SQL);
+        RowVersion::guard('partners');
     }
 
     private const string ORDERS = <<<'SQL'
@@ -367,6 +370,7 @@ return new class extends Migration
         }
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        RowVersion::unguard('partners');
         $this->refundReasons(self::OLD_REFUND_REASONS);
         $this->secondPersonFor("'money.two_person_threshold_taka','tokens.per_taka','tokens.max_earn_bp','invite.reward_tokens','invite.reward_tokens_new_user'");
         DB::unprepared(<<<'SQL'
