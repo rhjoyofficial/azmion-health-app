@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Services\Models\Partner;
@@ -56,6 +57,12 @@ function off22_write(string $path, array $data = [], string $method = 'POST'): T
     $headers = ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'referer' => url("/admin/partners/{$id}")];
 
     return $method === 'PUT' ? test()->flushHeaders()->put("/admin/partners/{$id}{$path}", $data, $headers) : test()->flushHeaders()->post("/admin/partners/{$id}{$path}", $data, $headers);
+}
+
+/** @return array{reason: string, version: string} a reason, and the version of the partner as it is now */
+function off22_now(string $reason): array
+{
+    return ['reason' => $reason, 'version' => ETag::forModel(test()->lab)];
 }
 
 /** @param array<string, mixed> $values */
@@ -182,20 +189,49 @@ it('pauses and goes on, ends only without open orders, and takes the logins alon
     $desk = Svc::partnerLogin($this->lab);
     $order = Svc::sent($this->user, $this->person->id, $this->lab);
     Back::signIn($this->office);
-    off22_write('/pause', ['reason' => 'Holidays.'])->assertSessionHasNoErrors();
+    off22_write('/pause', off22_now('Holidays.'))->assertSessionHasNoErrors();
     expect($this->lab->refresh()->status)->toBe('paused');
-    off22_write('/resume', ['reason' => 'They are back.'])->assertSessionHasNoErrors();
-    off22_write('/end', ['reason' => 'They close.'])->assertSessionHasErrors('form');
+    off22_write('/resume', off22_now('They are back.'))->assertSessionHasNoErrors();
+    off22_write('/end', off22_now('They close.'))->assertSessionHasErrors('form');
     expect($this->lab->refresh()->status)->toBe('active');
 
     $order->update(['status' => 'rejected', 'refund_bp' => 10000, 'refund_reason' => 'partner_declined', 'refund_decided_at' => Svc::now()]);
     off22_write('/end', [])->assertSessionHasErrors('reason');
-    off22_write('/end', ['reason' => 'They close.'])->assertSessionHasNoErrors();
+    off22_write('/end', off22_now('They close.'))->assertSessionHasNoErrors();
     expect($this->lab->refresh()->status)->toBe('ended')
         ->and(PartnerUser::query()->where('user_id', $desk->id)->whereNull('revoked_at')->count())->toBe(0);
-    off22_write('/resume', ['reason' => 'Again.'])->assertSessionHasErrors('form');
+    off22_write('/resume', off22_now('Again.'))->assertSessionHasErrors('form');
     off22_login()->assertSessionHasErrors('form');
     expect(array_filter(off22_page("/{$this->lab->id}")['actions']))->toBe([]);
+});
+
+it('lets only one of two people act on the same page of a partner', function (string $path, string $status, string $left): void {
+    $this->lab->update(['status' => $status]);
+    $page = off22_page("/{$this->lab->id}")['partner']['version'];
+    // The other one was quicker. A plain write counts too: the trigger moves the version, whoever writes.
+    DB::table('partners')->where('id', $this->lab->id)->update(['phone' => '02-1112223']);
+
+    off22_write($path, ['reason' => 'From an old page.', 'version' => $page])->assertStatus(409)->assertSessionHasErrors('stale_write');
+    off22_write($path, ['reason' => 'From no page at all.'])->assertStatus(409);
+    expect($this->lab->refresh()->status)->toBe($status);
+    off22_write($path, ['reason' => 'From the page as it is.', 'version' => off22_page("/{$this->lab->id}")['partner']['version']])->assertSessionHasNoErrors();
+    expect($this->lab->refresh()->status)->toBe($left);
+
+    // Now that page is old for the facts as well.
+    off22_write('', ['name' => 'From an old page', 'upazila_id' => null, 'areas_served' => [], 'phone' => null, 'address' => null, 'version' => $page], 'PUT');
+    expect($this->lab->refresh()->name)->not->toBe('From an old page');
+})->with([
+    'a pause' => ['/pause', 'active', 'paused'],
+    'the way back' => ['/resume', 'paused', 'active'],
+    'the end' => ['/end', 'active', 'ended'],
+]);
+
+it('takes a second tap on the same button as done', function (): void {
+    $page = off22_page("/{$this->lab->id}")['partner']['version'];
+    foreach (['Holidays.', 'Holidays.'] as $why) {
+        off22_write('/pause', ['reason' => $why, 'version' => $page])->assertStatus(303)->assertSessionHasNoErrors();
+    }
+    expect(DB::table('audit_logs')->where('action', 'partner.paused')->count())->toBe(1);
 });
 
 it('asks for the PIN again for a login, the end and the share', function (): void {

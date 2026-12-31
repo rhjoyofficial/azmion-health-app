@@ -191,7 +191,7 @@ describe('one partner', () => {
         });
     });
 
-    it('ends only with a reason', async () => {
+    it('ends only with a reason, and with the version of the page', async () => {
         const user = userEvent.setup();
         show();
         await user.click(screen.getByRole('button', { name: say('end') }));
@@ -201,7 +201,7 @@ describe('one partner', () => {
 
         expect(post.mock.lastCall?.slice(0, 2)).toEqual([
             `${AT}/end`,
-            { reason: 'They close.' },
+            { reason: 'They close.', version: 'v1' },
         ]);
     });
 

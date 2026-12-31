@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Http\ETag;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Services\Actions\CancelOrder;
@@ -134,7 +135,7 @@ it('an order is placed while the office ends the lab: one of them hears of the o
     $places = fn (): string => $said(fn (): string => app(PlaceLabOrder::class)->handle($this->user, $this->person->id, new LabOrder(LabOrder::WALK_IN, $this->lab->id, [$test->id], 400))->status);
     $ends = fn (): string => $said(function () use ($admin): string {
         FactorsFixtures::actWithStepUp($admin);
-        app(SetPartnerStatus::class)->end($admin, $this->lab->id, 'They close their doors.');
+        app(SetPartnerStatus::class)->end($admin, $this->lab->id, 'They close their doors.', ETag::forModel($this->lab));
 
         return 'ended';
     });
