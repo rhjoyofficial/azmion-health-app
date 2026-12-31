@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\ExportBundle;
 use App\Models\User;
 use App\Modules\DoctorPortal\DataRights\ChatSection;
+use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -189,6 +190,7 @@ it('asks for the right to send a talk before it shows an answer', function (): v
     expect([send21_visit($this->scene->user, $chatId)->status(), send21_visit($acts, $chatId)->status()])->toBe([200, 200]);
 
     DB::table('role_permissions')->where('permission_id', DB::table('permissions')->where('key', 'ai.helper.send_to_doctor')->value('id'))->delete();
+    app(PermissionSet::class)->flush();
 
     expect([send21_visit($this->scene->user, $chatId)->status(), send21_visit($acts, $chatId)->status()])->toBe([403, 403]);
 });
