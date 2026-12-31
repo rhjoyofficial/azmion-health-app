@@ -20,5 +20,8 @@ Route::prefix('console/critical-alerts')->middleware(['auth', 'device-session', 
         Route::post('{alert}/take-over', 'takeOver')->name('take-over');
         Route::post('{alert}/outcome', 'outcome')->name('outcome');
         Route::post('{alert}/phone', 'phone')->name('phone');
-        Route::post('{alert}/call', 'call')->name('call')->withoutMiddleware('throttle:api')->middleware('throttle:booking_write');
     });
+
+// A press here makes a consult (plan-WP-19 decision 21), so it has the limit of a booking.
+Route::post('console/critical-alerts/{alert}/call', [CriticalAlertsController::class, 'call'])->whereUuid('alert')->name('console.critical-alerts.call')
+    ->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.VaultPermissions::ANSWER_ALERT, 'throttle:booking_write']);

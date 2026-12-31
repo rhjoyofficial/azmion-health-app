@@ -20,12 +20,12 @@ The health record vault (spec/02 section 8): vault items, upload sessions, the t
 
 - `RaiseCriticalAlert` puts the value before the doctors on duty (`DutyRoster`, read from the shifts of the doctors module), or tells the patient's side at once when nobody is there. `vault:escalate-alerts` runs every minute in the scheduler and needs no queue: who was not answered in time gets the words of the medical lead with 999, helplines and hospitals, a notice and one SMS without a word about health.
 - `AlertDesk` says who may open an alert: a doctor on duty now, a supervisor, and the doctor whose name stands on it until it is finished. Every opening stands in the access log, every look at the phone number in the audit log.
+- `CallAfterAlert` opens the free consult in which the doctor who has an alert calls the patient (plan-WP-19 decision 21): the booking first, because it names the alert, then `critical_alerts.followup_booking_id`. That doctor reads nothing of the record before the patient's yes (`Booking\Support\ConsentHolds`), and a call that never came about ends with the outcome.
 - `not_reached` leaves an alert open. `AlertOutcome` is the one rule for "open"; the index, the lists, the count, the health page and the deletion of an account all use it.
 
 ## For later work packages
 
 - The care call after an escalation is the listener of WP-15 on `CriticalAlertEscalated`; the live board and the push are WP-19 and WP-33.
-- The follow-up booking Action sets `bookings.critical_alert_id` and `critical_alerts.followup_booking_id` in one transaction: the booking first (it names the alert), then the alert.
 - `critical_alerts.rule_id` may point at a rule of a rule set that is no longer active (carried, plan-WP-04 R8): the alert keeps the rule it was raised under.
 - `timeline_entries.ref_type` has no CHECK list; the timeline listeners own the set of source types.
 
