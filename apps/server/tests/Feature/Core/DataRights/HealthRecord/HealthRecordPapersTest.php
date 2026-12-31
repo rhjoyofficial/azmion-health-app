@@ -6,18 +6,16 @@ use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
-use App\Modules\Prescriptions\Support\SealCheck;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\HealthRecordFixtures;
 use Tests\Support\PharmacyFixtures;
 
 /*
- * What is left around a health record that ended (plan-WP-25 decision 7): the paper of an order at a pharmacy, the nightly check of the
- * seals, the page behind the QR code, and the numbers of the doctor and the money.
+ * What is left around a health record that ended (plan-WP-25 decision 7): the paper of an order at a pharmacy, the page behind the QR code, and
+ * the numbers of the doctor and the money. The nightly check of the seals is in HealthRecordSealsTest.
  */
 
 beforeEach(function (): void {
@@ -69,10 +67,13 @@ it('puts no paper that ended back into the papers of the patient', function (): 
     $order = w25p_ordered();
     HealthRecordFixtures::older('9 years');
     HealthRecordFixtures::nights();
-    Exceptions::fake();
+    $queries = 0;
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
     app()->call([new FillPatientRowsJob, 'handle']);
-    // Not even tried: a try each night would fill its list with papers it can do nothing for.
-    Exceptions::assertNothingReported();
+    // One question and no try: it takes the oldest papers first, so those it can do nothing for would keep all others waiting.
+    expect($queries)->toBe(1);
 
     expect(DB::table('prescription_versions')->where('id', $order->prescription_version_id)->whereNotNull('emptied_at')->exists())->toBeTrue()
         ->and(DB::table('vault_items')->where('person_id', $this->record['person']->id)->count())->toBe(0)
@@ -91,31 +92,6 @@ it('goes through all when a prescription has more versions than the one that was
 
     expect(HealthRecordFixtures::nights()->deleted)->toBe(1)
         ->and(DB::table('prescription_versions')->whereNotNull('emptied_at')->pluck('id')->all())->toEqualCanonicalizing([$first, $second]);
-});
-
-it('does not take a paper that ended for a lost one, and still finds one that is gone without a line', function (): void {
-    $other = HealthRecordFixtures::whole('Karim Ali');
-    $signed = fn (array $record): string => (string) HealthRecordFixtures::signedPaper($record['person'])->current_version_id;
-    [$ended, $lost] = [$signed($this->record), $signed($other)];
-    $problems = function (): string {
-        app()->forgetScopedInstances();
-
-        return implode("\n", app(SealCheck::class)->run()['problems']);
-    };
-    // The first look writes both into a list, which is a file and knows nothing of the database.
-    expect($problems())->not->toContain($ended)->not->toContain($lost);
-    HealthRecordFixtures::older('9 years');
-    DB::table('person_allergies')->where('person_id', $other['person']->id)->update(['created_at' => now()]);
-    HealthRecordFixtures::nights();
-    expect(DB::table('prescription_versions')->where('id', $ended)->exists())->toBeFalse()->and(DB::table('prescription_versions')->where('id', $lost)->exists())->toBeTrue()
-        ->and($problems())->not->toContain($ended);
-
-    HealthRecordFixtures::pastGuards(fn () => DB::table('prescription_versions')->where('id', $lost)->delete());
-    expect($problems())->not->toContain($ended)->toContain("version {$lost}: stands in the list of")->toContain('is gone from the database');
-    // A line of another rule is no answer: only the end of the record takes a signed paper.
-    DB::table('deletion_logs')->insert(['data_type' => 'prescription_versions', 'record_id' => $lost, 'person_id' => $other['person']->id, 'method' => 'deleted', 'trigger' => 'retention',
-        'rule_key' => 'retention.finance.years', 'rule_value' => '6', 'job_run_id' => (string) Str::uuid7(), 'files_deleted' => 0, 'deleted_at' => now()]);
-    expect($problems())->toContain("version {$lost}: stands in the list of");
 });
 
 it('answers the QR code of a paper that ended like one that never was', function (bool $wasOrdered): void {
