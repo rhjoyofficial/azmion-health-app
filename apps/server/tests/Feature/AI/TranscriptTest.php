@@ -99,7 +99,7 @@ it('takes the lines of the larger file in the place of the old ones', function (
 
 it('keeps nothing of the short file when the larger one comes while the short one is heard', function (): void {
     $this->ai->results['transcribe_track'] = fn (): array => ['segments' => [TalkFixtures::heard(end($this->ai->sounds) === 'OggS whole' ? 'Whole' : 'Short')]];
-    $piece = $this->talk->sealed('patient', 1, 'OggS short');
+    $piece = $this->talk->sealed('patient', 1, 'OggS');
     $this->ai->meanwhile = function () use ($piece): void {
         $this->ai->meanwhile = null;
         $this->talk->larger($piece, 'OggS whole');

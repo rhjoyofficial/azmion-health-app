@@ -167,6 +167,8 @@ it('writes anew when more was heard, and leaves what the doctor has begun to tak
     $this->talk->over();
     $old = draft20_of('soap');
     draft20_of('care_plan')->items->sole()->update(['decision' => 'kept', 'decided_at' => $this->clock->now()]);
+    // Behind the seconds the two pieces share.
+    $this->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard('And one thing more', 10_000, 12_000)]];
     $this->talk->piece('patient', 2);
 
     expect($old->refresh()->only(['status', 'content_enc']))->toBe(['status' => 'discarded', 'content_enc' => null])->and(draft20_of('soap')->id)->not->toBe($old->id)
