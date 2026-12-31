@@ -11,6 +11,15 @@ import type { AdminReportPage, ReportFileRow } from '@/types/report-pages';
 import ReportFiles from './files';
 import AdminReport from './show';
 
+// oxlint-disable-next-line typescript/unbound-method
+const get = vi.mocked(router.get);
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
+// oxlint-disable-next-line typescript/unbound-method
+const visit = vi.mocked(router.visit);
+// oxlint-disable-next-line typescript/unbound-method
+const reload = vi.mocked(router.reload);
+
 const FIELD = '01900000-0000-7000-8000-000000000001';
 
 const page: AdminReportPage = {
@@ -192,7 +201,7 @@ describe('a report', () => {
         );
         await user.click(screen.getByRole('button', { name: 'Show' }));
 
-        expect(vi.mocked(router.get)).toHaveBeenCalledWith(
+        expect(get).toHaveBeenCalledWith(
             '/admin/reports/money',
             { from: '2027-01-05', to: '2027-01-15', only: {} },
             expect.any(Object),
@@ -218,7 +227,7 @@ describe('a report', () => {
         await user.selectOptions(to, '11/2026');
         await user.click(screen.getByRole('button', { name: 'Show' }));
 
-        expect(vi.mocked(router.get)).toHaveBeenCalledWith(
+        expect(get).toHaveBeenCalledWith(
             '/admin/reports/consults',
             { from: '2026-11-01', to: '2026-11-30', only: {} },
             expect.any(Object),
@@ -231,10 +240,7 @@ describe('a report', () => {
             screen.getByRole('button', { name: 'Order as Excel' }),
         );
 
-        const sent = [
-            ...vi.mocked(router.visit).mock.calls,
-            ...vi.mocked(router.post).mock.calls,
-        ];
+        const sent = [...visit.mock.calls, ...post.mock.calls];
         expect(JSON.stringify(sent)).toContain('"format":"xlsx"');
         expect(JSON.stringify(sent)).toContain(`"only":{"field":"${FIELD}"}`);
         expect(JSON.stringify(sent)).toContain('/admin/exports');
@@ -286,10 +292,10 @@ describe('the files', () => {
             />,
         );
         vi.advanceTimersByTime(5000);
-        expect(vi.mocked(router.reload)).toHaveBeenCalledTimes(1);
+        expect(reload).toHaveBeenCalledTimes(1);
 
         rerender(<ReportFiles {...files(file())} />);
         vi.advanceTimersByTime(20000);
-        expect(vi.mocked(router.reload)).toHaveBeenCalledTimes(1);
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 });

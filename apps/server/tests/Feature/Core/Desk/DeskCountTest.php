@@ -6,7 +6,6 @@ use App\Core\Desk\DeskCount;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\Support\AccessFixtures;
 
 /*
@@ -62,6 +61,5 @@ it('takes the hours from the settings', function (): void {
     wp24a_things('2027-01-14 06:00:00+00');
     expect(app(SettingsService::class)->int('desk.late_hours'))->toBe(24)
         ->and(app(DeskCount::class)->since(DB::table('desk_things'), 'asked_at', null, 23)->late)->toBe(1)
-        ->and(app(DeskCount::class)->since(DB::table('desk_things'), 'asked_at', null)->late)->toBe(0)
-        ->and(Schema::hasTable('desk_things'))->toBeTrue();
+        ->and(app(DeskCount::class)->since(DB::table('desk_things'), 'asked_at', null)->late)->toBe(0);
 });

@@ -11,6 +11,7 @@ use Tests\Support\ReportFixtures as R;
 /* The report of the complaints (plan-WP-24 decisions 6, 9 and 10): by topic, still open, in time or late. Never who, and never a word of one. */
 
 beforeEach(function (): void {
+    app()->setLocale('en');
     TestClock::install('2027-01-20 06:00:00');
     AccessFixtures::boot('2027-01-20 06:00:00');
 });
@@ -32,7 +33,7 @@ function wp24a_answered(Complaint $complaint, string $at): Complaint
 it('is whole for operations and admins, sums for the medical lead and the approver', function (): void {
     $of = static fn (string $role): ?string => R::report('complaints')->sight(AccessFixtures::staff([$role]))?->value;
 
-    expect(array_map($of, ['OPS', 'ADM', 'ML', 'APR', 'FIN', 'SUP']))->toBe(['rows', 'rows', 'sums', 'sums', null, null]);
+    expect(array_map($of, ['OPS', 'ADM', 'ML', 'APR', 'FIN', 'CE']))->toBe(['rows', 'rows', 'sums', 'sums', null, null]);
 });
 
 it('has a row for each complaint of the own list, and no other', function (): void {

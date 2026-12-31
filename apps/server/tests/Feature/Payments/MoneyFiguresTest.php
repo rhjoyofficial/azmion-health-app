@@ -49,7 +49,7 @@ function wp24a_books(): TestClock
         F::account('2100-doctor-payable-pending', 'doctorA'), F::account('2110-doctor-payable-available', 'doctorA'), F::account('2120-doctor-payable-in-payout', 'doctorA'),
         F::account('2300-partner-payable', 'partner'), F::account('4110-consult-revenue'), F::account('4140-service-commission')];
     // What we bear, so that a part of it can also go back.
-    $borne = [F::account('5150-goodwill'), F::account('5100-perk-discount-expense')];
+    $borne = [F::account('5150-goodwill'), F::account('5100-perk-discount-expense'), F::account('5105-coupon-promo-expense')];
     app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), [
         JournalLine::debit(F::account('1000-bank'), count($owed) * 10_000), ...array_map(static fn (string $id): JournalLine => JournalLine::credit($id, 10_000), $owed)]);
     app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), [

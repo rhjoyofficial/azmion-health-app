@@ -15,13 +15,14 @@ use Tests\Support\ReportFixtures as R;
 /* The report of the consults (plan-WP-24 decisions 6, 7, 9 and 10). */
 
 beforeEach(function (): void {
+    app()->setLocale('en');
     TestClock::install('2027-01-20 06:00:00');
     AccessFixtures::boot('2027-01-20 06:00:00');
 });
 
 it('is whole for operations and admins, sums for the medical lead and the approver, and for nobody else', function (string $role, ?Sight $sight): void {
     expect(R::report('consults')->sight(AccessFixtures::staff([$role])))->toBe($sight);
-})->with([['OPS', Sight::Rows], ['ADM', Sight::Rows], ['ML', Sight::Sums], ['APR', Sight::Sums], ['FIN', null], ['SUP', null]]);
+})->with([['OPS', Sight::Rows], ['ADM', Sight::Rows], ['ML', Sight::Sums], ['APR', Sight::Sums], ['FIN', null], ['CE', null]]);
 
 it('has a row for each consult, each missed one and each cancelled one, on its own day', function (): void {
     $skin = Speciality::factory()->create(['name_en' => 'Skin']);

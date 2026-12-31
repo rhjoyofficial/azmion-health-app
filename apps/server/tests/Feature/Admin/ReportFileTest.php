@@ -10,7 +10,6 @@ use App\Core\Reports\Sight;
 use App\Core\Reports\Unit;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
-use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Admin\Jobs\EndReportFilesJob;
 use App\Modules\Admin\Jobs\MakeReportFileJob;
@@ -37,10 +36,8 @@ use Tests\Support\SupportFixtures;
 const WP24A_ORDER = ['report' => 'consults', 'from' => '2027-01-19', 'to' => '2027-01-19'];
 
 beforeEach(function (): void {
-    $this->clock = TestClock::install('2027-01-20 06:00:00');
-    AccessFixtures::boot('2027-01-20 06:00:00');
-    $this->clock->set('2027-01-20 06:00:00');
-    $this->ops = AccessFixtures::staff(['OPS']);
+    $this->clock = AccessFixtures::boot('2027-01-20 06:00:00');
+    $this->ops = R::english(AccessFixtures::staff(['OPS']));
 });
 
 afterEach(fn () => RightsFixtures::cleanFiles());
@@ -79,7 +76,7 @@ it('makes the file, and it says what the page says', function (): void {
 
     expect($export)->status->toBe('ready')->row_count->toBe(3)->format->toBe('csv')->requested_by->toBe($this->ops->id)
         ->and($export->as_of?->toIso8601ZuluString())->toBe('2027-01-20T06:00:00Z')
-        ->and($export->expires_at?->equalTo(app(TestClock::class)->now()->addDays(app(SettingsService::class)->int('retention.exports.days'))))->toBeTrue();
+        ->and($export->expires_at?->equalTo($this->clock->now()->addDays(app(SettingsService::class)->int('retention.exports.days'))))->toBeTrue();
 
     $answer = wp24a_take($this->ops, $export)->assertOk();
     $lines = wp24a_lines($answer->streamedContent());

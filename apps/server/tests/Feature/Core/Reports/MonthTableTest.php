@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use App\Core\Reports\HidesSmall;
 use App\Core\Reports\MonthTable;
+use Tests\Support\AccessFixtures;
 
 /* The sums of a report for somebody who may recognise nobody (plan-WP-24 decision 9): what is hidden is not in the row at all. */
+
+beforeEach(fn () => AccessFixtures::boot());
 
 const WP24A_NAMES = ['skin' => 'Skin', 'heart' => 'Heart', 'eye' => 'Eye', '' => 'None'];
 

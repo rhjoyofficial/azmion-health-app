@@ -15,6 +15,9 @@ import type {
 } from '@/types/auth-pages';
 import { HomeWork } from './home-work';
 
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
+
 const tile = (key: string, more: Partial<StaffTile> = {}): StaffTile => ({
     key,
     unit: 'count',
@@ -238,7 +241,7 @@ describe('count again', () => {
         );
         await user.click(screen.getByRole('button', { name: 'Count again' }));
 
-        expect(vi.mocked(router.post)).toHaveBeenCalledWith(
+        expect(post).toHaveBeenCalledWith(
             '/admin/metrics/2027-01-10/again',
             {},
             expect.any(Object),

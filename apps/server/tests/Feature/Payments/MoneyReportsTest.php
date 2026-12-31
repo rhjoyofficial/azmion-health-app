@@ -8,6 +8,7 @@ use App\Core\Reports\Sight;
 use App\Core\Reports\Span;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Contracts\MoneyFigures;
 use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
@@ -27,6 +28,7 @@ use Tests\Support\ReportFixtures as R;
 const WP24A_DAY = '2027-01-15';
 
 beforeEach(function (): void {
+    app()->setLocale('en');
     PayFixtures::boot();
     $this->finance = AccessFixtures::staff(['FIN']);
     $this->approver = AccessFixtures::staff(['APR']);
@@ -44,6 +46,7 @@ function wp24a_paidAndBack(): string
     }
     app()->forgetScopedInstances();
     app(CancelBooking::class)->handle($bookings[1]->id, CancelBy::office(OfficeFixtures::office(), true, null, 'The patient called.', MyBookingFixtures::version($bookings[1]->id)));
+    app(SettleBookingDebts::class)->handle($bookings[1]->id);
     PayFixtures::commitChecks();
 
     return $doctorId;
@@ -52,7 +55,7 @@ function wp24a_paidAndBack(): string
 it('gives each report to those whose work it is', function (string $key, array $seen): void {
     $of = static fn (string $role): ?string => R::report($key)->sight(AccessFixtures::staff([$role]))?->value;
 
-    expect(array_filter(array_combine($all = ['OPS', 'FIN', 'ADM', 'ML', 'APR', 'SUP'], array_map($of, $all))))->toBe($seen);
+    expect(array_filter(array_combine($all = ['OPS', 'FIN', 'ADM', 'ML', 'APR'], array_map($of, $all))))->toBe($seen);
 })->with([
     ['money', ['FIN' => 'rows', 'ADM' => 'rows', 'APR' => 'sums']],
     ['refunds', ['FIN' => 'rows', 'ADM' => 'rows']],
