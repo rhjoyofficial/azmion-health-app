@@ -721,7 +721,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // WP-12c: referral.valid_days, class none; plan-WP-15c: two of the reviews, class none.
         // 18b, plan-WP-18 decision 48: eight, vault.values_open of class role, the others none.
         // plan-WP-14: five, four of class money and one of class none.
-        ->toBe(['brand' => 5, 'money' => 67, 'none' => 249, 'role' => 45, 'spec' => 1]);
+        // plan-WP-21: five of the helper, all of class none.
+        ->toBe(['brand' => 5, 'money' => 67, 'none' => 254, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {

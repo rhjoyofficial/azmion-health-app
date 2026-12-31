@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\ErasureContext;
+use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\ExportBundle;
+use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\AI\DataRights\ChatsSection;
 use App\Modules\AI\Jobs\EndOldTalksJob;
 use App\Modules\Support\Models\Complaint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\HelperScene;
@@ -26,13 +31,6 @@ beforeEach(function (): void {
     $this->scene = HelperScene::signedUp();
     $this->scene->open();
 });
-
-/** Makes the talk old: closed, and quiet for so long. */
-function old21_talk(string $talkId, string $since): void
-{
-    DB::table('ai_chat_sessions')->where('id', $talkId)->update(['started_at' => DB::raw("now() - interval '{$since}' - interval '1 hour'"), 'last_message_at' => DB::raw("now() - interval '{$since}'"),
-        'closed_at' => DB::raw("now() - interval '{$since}'")]);
-}
 
 function old21_run(): EndOldTalksJob
 {
@@ -53,7 +51,7 @@ it('closes a talk that went quiet, stops its open tasks, and deletes nothing of 
 
 it('deletes a talk after its time and says so in the deletion log, without a word of it', function (): void {
     $this->scene->say('Can I stop taking my tablets?');
-    old21_talk($this->scene->talkId, '400 days');
+    HelperScene::grownOld($this->scene->talkId, '400 days');
     $job = old21_run();
 
     expect($job->gone)->toBe(1)->and(DB::table('ai_chat_sessions')->count())->toBe(0)->and(DB::table('ai_chat_messages')->count())->toBe(0)
@@ -63,7 +61,7 @@ it('deletes a talk after its time and says so in the deletion log, without a wor
 
 it('keeps a talk that is not old enough, a danger, a legal hold and an open complaint', function (string $since, bool $isDanger, ?Closure $hold): void {
     $this->scene->say($isDanger ? HelperScene::DANGER : 'Can I stop taking my tablets?');
-    old21_talk($this->scene->talkId, $since);
+    HelperScene::grownOld($this->scene->talkId, $since);
     $hold?->call($this);
 
     expect(old21_run()->gone)->toBe(0)->and(DB::table('ai_chat_sessions')->count())->toBe(1);
@@ -83,7 +81,7 @@ it('keeps a talk that is not old enough, a danger, a legal hold and an open comp
 
 it('deletes a danger after its longer time', function (): void {
     $this->scene->say(HelperScene::DANGER);
-    old21_talk($this->scene->talkId, '6 years');
+    HelperScene::grownOld($this->scene->talkId, '6 years');
 
     expect(old21_run()->gone)->toBe(1)->and(DB::table('deletion_logs')->value('rule_key'))->toBe('retention.ai_chat_danger.years');
 });
@@ -93,7 +91,7 @@ it('leaves the case of the doctor whole when the talk goes', function (): void {
     $this->scene->say('Can I stop taking my tablets?');
     $line = DB::table('ai_chat_messages')->where('role', 'user')->value('id');
     $chatId = $this->scene->call('POST', "talks/{$this->scene->talkId}/send", ['lines' => [$line]])->assertCreated()->json('id');
-    old21_talk($this->scene->talkId, '400 days');
+    HelperScene::grownOld($this->scene->talkId, '400 days');
 
     expect(old21_run()->gone)->toBe(1)->and(DB::table('doctor_chats')->where('id', $chatId)->sole()->ai_chat_session_id)->toBeNull()
         ->and(DB::table('doctor_chat_messages')->where('chat_id', $chatId)->count())->toBe(2);
@@ -111,4 +109,64 @@ it('gives the words of a talk to their writer, and of the talk of another one on
     $copy = (string) json_encode($bundle->sections()['ai.chats']);
 
     expect($own)->not->toBe($theirs)->and($copy)->toContain('Can I stop taking my tablets?')->toContain('helper_talk_of_others')->not->toContain('Which dose');
+});
+
+/** A caregiver writes about the person of the scene; the talk is old. @return array{0: User, 1: string} the writer and the talk */
+function old21_ofCaregiver(HelperScene $scene): array
+{
+    $writer = BookingFixtures::caregiver($scene->person, ['act_for']);
+    $talk = $scene->open($writer);
+    $scene->call('POST', "talks/{$talk}/messages", ['text' => 'Which dose would be right?', 'clientKey' => (string) Str::uuid7()], $writer)->assertCreated();
+    HelperScene::grownOld($talk, '400 days');
+
+    return [$writer, $talk];
+}
+
+it('keeps what a carer wrote about somebody else while the carer is under a legal hold or complains', function (Closure $hold): void {
+    [$writer, $talk] = old21_ofCaregiver($this->scene);
+    $hold->call($this, $writer);
+
+    expect(old21_run()->gone)->toBe(0)->and(DB::table('ai_chat_messages')->where('session_id', $talk)->count())->toBeGreaterThan(0);
+})->with([
+    'a legal hold on the writer' => [function (User $writer): void {
+        LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $writer->id)->value('id')]);
+    }],
+    'a complaint of the writer, about themself' => [function (User $writer): void {
+        Complaint::factory()->create(['person_id' => Person::query()->where('user_id', $writer->id)->value('id'), 'raised_by' => $writer->id, 'status' => 'open']);
+    }],
+    'a complaint of the writer that names nobody' => [function (User $writer): void {
+        Complaint::factory()->create(['person_id' => null, 'raised_by' => $writer->id, 'status' => 'open']);
+    }],
+]);
+
+it('lets the talk go when the hold and the complaint have ended', function (): void {
+    [$writer] = old21_ofCaregiver($this->scene);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $writer->id)->value('id'), 'released_at' => now(), 'released_by' => $writer->id, 'release_reason' => 'The case in court has ended.']);
+    Complaint::factory()->closed()->create(['person_id' => $this->scene->person->id, 'raised_by' => $writer->id]);
+
+    expect(old21_run()->gone)->toBe(1);
+});
+
+it('deletes nothing when an account is deleted, of the person or of the writer: the night does it, and asks about the other one', function (string $erased): void {
+    [$writer, $talk] = old21_ofCaregiver($this->scene);
+    $of = Person::query()->where('user_id', $writer->id)->sole();
+    [$gone, $held] = $erased === 'person' ? [$this->scene->person, $of] : [$of, $this->scene->person];
+    LegalHold::factory()->create(['person_id' => $held->id]);
+    app(ChatsSection::class)->erase($gone->id, new ErasureContext(new ErasureRun('data_rights', 'data_rights.deletion_request', 'request-id', (string) Str::uuid7(), $gone->id), $gone->id, $gone->user_id));
+    DB::table('persons')->where('id', $gone->id)->update(['erased_at' => now()]);
+
+    expect(old21_run()->gone)->toBe(0)->and(DB::table('ai_chat_sessions')->where('id', $talk)->count())->toBe(1);
+    LegalHold::query()->update(['released_at' => now(), 'released_by' => $writer->id, 'release_reason' => 'The case in court has ended.']);
+    expect(old21_run()->gone)->toBe(1);
+})->with(['person', 'writer']);
+
+it('has one door through which a talk goes, and one that asks for it', function (): void {
+    $names = [];
+    foreach (File::allFiles(app_path()) as $file) {
+        if (str_contains($file->getContents(), 'dorodi.ai_chat_retention') || preg_match('~(AiChatSession|AiChatMessage)::[^;]*->(delete|forceDelete)\(~', $file->getContents()) === 1) {
+            $names[] = $file->getFilename();
+        }
+    }
+
+    expect($names)->toBe(['EndOldTalksJob.php']);
 });

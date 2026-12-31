@@ -442,7 +442,8 @@ describe('sample:reset', function (): void {
             // Every other consent is append-only evidence: kept, and so are the profiles it names.
             ->and(DB::table('consent_records')->count())->toBe($consents)
             ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
-            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
+            // With the topics and the medicine texts of the helper (plan-WP-21).
+            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(7)
             ->and($pinned)->toHaveCount(1)
             ->and(DB::table('medicines')->pluck('id')->all())->toBe($pinned)
             ->and(DB::table('medicine_import_batches')->count())->toBe(1);

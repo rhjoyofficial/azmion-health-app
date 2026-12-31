@@ -81,6 +81,13 @@ final class HelperScene
         return test()->flushHeaders()->json($method, "/app/helper/{$address}", $data);
     }
 
+    /** Makes a talk old: closed, and quiet for so long ("400 days"). */
+    public static function grownOld(string $talkId, string $since): void
+    {
+        DB::table('ai_chat_sessions')->where('id', $talkId)->update(['started_at' => DB::raw("now() - interval '{$since}' - interval '1 hour'"), 'last_message_at' => DB::raw("now() - interval '{$since}'"),
+            'closed_at' => DB::raw("now() - interval '{$since}'")]);
+    }
+
     public function open(?User $as = null, ?string $personId = null): string
     {
         return $this->talkId = (string) $this->call('POST', 'talks', ['person' => $personId ?? $this->person->id], $as)->assertCreated()->json('id');
