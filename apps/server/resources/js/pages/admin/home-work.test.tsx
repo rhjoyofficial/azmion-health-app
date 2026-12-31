@@ -236,7 +236,7 @@ describe('count again', () => {
             screen.getByRole('button', { name: 'Count a day again' }),
         );
         await user.type(
-            screen.getByRole('textbox', { name: /Day/ }),
+            await screen.findByRole('textbox', { name: /Day/ }),
             '10/01/2027',
         );
         await user.click(screen.getByRole('button', { name: 'Count again' }));
@@ -246,6 +246,22 @@ describe('count again', () => {
             {},
             expect.any(Object),
         );
+    });
+
+    // The calendar is heavy, and this is the first page of everybody at work: it comes when somebody asks for it.
+    it('brings the choice of the day only when it is opened, and leaves the keyboard where it was', async () => {
+        renderKit(<HomeWork work={{ ...work, againUrl: '/admin/metrics' }} />);
+        const user = userEvent.setup();
+        expect(screen.queryByRole('textbox', { hidden: true })).toBeNull();
+
+        const open = screen.getByRole('button', { name: 'Count a day again' });
+        await user.click(open);
+        const day = await screen.findByRole('textbox', { name: /Day/ });
+        expect(open).toHaveFocus();
+        expect(screen.queryByRole('status')).toBeNull();
+
+        await user.tab();
+        expect(day).toHaveFocus();
     });
 
     it('is not there for anybody else', () => {
