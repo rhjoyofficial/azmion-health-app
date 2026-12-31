@@ -236,10 +236,12 @@ it('leads from an open review to the form of that booking, for whoever may read 
     // A review that is done, or of somebody beside the patient, leads nowhere.
     $login = (string) DB::table('bookings')->where('id', $booking)->value('booked_by_user_id');
     $phone = fn (string $user): array => (array) DB::table('users')->where('id', $user)->first(['phone_enc', 'phone_hash']);
-    $own = $phone($lead->id);
-    DB::table('users')->where('id', $lead->id)->update($phone($login));
+    $before = $phone($login);
+    expect($phone($lead->id)['phone_hash'])->not->toBeNull();
+    DB::table('users')->where('id', $login)->update($phone($lead->id));
     expect($form())->toBeNull();
-    DB::table('users')->where('id', $lead->id)->update($own);
+    DB::table('users')->where('id', $login)->update($before);
+    expect($form())->not->toBeNull();
     $review->update(['status' => 'done', 'scores' => [], 'total_score' => 0, 'completed_at' => now()]);
     expect($form())->toBeNull();
 });
