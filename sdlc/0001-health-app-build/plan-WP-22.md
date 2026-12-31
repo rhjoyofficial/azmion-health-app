@@ -327,7 +327,7 @@ Written on 31 December 2026, when 22a was finished. The numbers go on from the d
 35. **No coupon, tokens or discount step on an order of a partner.** Nobody has decided who would pay for the discount, the partner or we. **The owner decides.**
 36. **Our share of one partner** stands on the partner (`commission_bp`) and changes only with a second person.
 37. **Money that comes back goes the way it was paid:** the wallet part to the wallet, the rest to the card. Open dues of a consult are not put on the bill of a partner.
-38. **A withdrawn report** counts as deleted. The patient, and the doctor who had opened it, see a line about it for 30 days and get a notice in the app, without a word about the content. Values typed from it stay, each with a mark. The wording is **for the medical lead**.
+38. **A withdrawn report** counts as deleted. The doctor who had opened it sees a line about it for 30 days. The patient sees the line without an end, but only when a doctor had opened the report or values were typed from it. Both get a notice in the app, without a word about the content. Values typed from it stay, each with a mark. The wording is **for the medical lead**.
 39. **A report for the wrong person** is written down as an incident each time. The desk that works on incidents comes with WP-24.
 40. **The end of a partner** needs that no order is open. Moving open orders to another partner is not built.
 41. **Caregivers do not see the papers of a lab order**, and a full record does not refuse a report that was paid for.
