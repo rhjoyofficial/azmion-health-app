@@ -98,6 +98,17 @@ it('keeps a deleted file for as many days as every copy, and takes it away then;
         ->and(DB::table('backup_runs')->orderByDesc('started_at')->value('row_counts'))->toContain('"removed": 1');
 });
 
+it('never touches the list of deletions: the door wants every file of it, from the first one on', function (): void {
+    $this->copies->put('deletion-log/0000000001.jsonl', 'the first hour');
+    $file = w25f_store($this->person, 'one');
+    Artisan::call('backup:files');
+    app(FileStore::class)->delete($file);
+    $this->clock->advance('400 days');
+    Artisan::call('backup:files');
+
+    expect($this->copies->exists(w25f_path($file)))->toBeFalse()->and($this->copies->get('deletion-log/0000000001.jsonl'))->toBe('the first hour');
+});
+
 it('takes a deleted file away also after some nights that failed', function (): void {
     $file = w25f_store($this->person, 'one');
     Artisan::call('backup:files');

@@ -624,5 +624,7 @@ test('only EraseAccount builds an erasure run that names a person', function ():
 
     expect($planted)->toHaveCount(3)
         ->and(array_map(fn (string $hit): int => (int) preg_replace('/^.*:(\d+) .*$/', '$1', $hit) - 1, archRunsNamingAPerson([$fixture])))->toBe($planted)
-        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php'])))->toBe([]);
+        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php',
+            // The same erasure once more, after a restore from a copy (plan-WP-25 decision 14).
+            'app/Modules/Accounts/Actions/DataRights/EraseAgain.php'])))->toBe([]);
 });
