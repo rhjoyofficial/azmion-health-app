@@ -15,6 +15,7 @@ use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\DoctorPortal\Models\ConsultNote;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
 
 /* The end of old words (plan-WP-20 decision 23): the text of a call and the words of the drafts go after their year, held ones stay. */
@@ -83,4 +84,19 @@ it('forgets old tasks nothing points at any more', function (): void {
     ($this->end)();
 
     expect(AiJob::query()->whereKey([$old->id, $young->id, $used->ai_job_id])->pluck('id')->sort()->values()->all())->toBe(collect([$young->id, $used->ai_job_id])->sort()->values()->all());
+});
+
+it('ends a part in each run, and the next part in a job of its own', function (): void {
+    $first = ($this->old)();
+    $second = ($this->old)();
+    Queue::fake();
+    $job = new EndOldAiWordsJob;
+    $job->consults = 1;
+    app()->call([$job, 'handle']);
+
+    expect(array_map(static fn (AiDraft $draft): bool => $draft->refresh()->content_enc === null, [$first, $second]))->toBe([true, false]);
+    Queue::assertPushed(EndOldAiWordsJob::class, static fn (EndOldAiWordsJob $next): bool => $next->after === $first->consult_id);
+    app()->call([new EndOldAiWordsJob($first->consult_id), 'handle']);
+    expect($second->refresh()->content_enc)->toBeNull();
+    Queue::assertPushedTimes(EndOldAiWordsJob::class, 1);
 });

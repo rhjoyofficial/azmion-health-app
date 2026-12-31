@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
 use App\Core\Files\Models\StoredFile;
 use App\Models\User;
 use App\Modules\Admin\Models\Incident;
@@ -228,6 +229,29 @@ it('gives staff exactly what their role and the case allow', function (string $r
     'operations have no samples' => ['OPS', CaseKind::QualitySample, null],
     'operations have no incidents' => ['OPS', CaseKind::Incident, null],
     'finance never' => ['FIN', CaseKind::Complaint, null],
+]);
+
+it('opens no recording by an incident the reader wrote down, with any of their logins', function (string $who, bool $opens): void {
+    $scene = watch16_over();
+    $staff = AccessFixtures::staff(['ML']);
+    $other = User::factory()->kind('doctor')->create();
+    if ($who === 'their other login') {
+        $staff->forceFill(['phone_enc' => '+8801712000997', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000997')])->save();
+        $other->forceFill(['phone_enc' => $staff->phone_enc, 'phone_hash' => $staff->phone_hash])->save();
+    }
+    $incident = Incident::factory()->create(['consult_id' => $scene->consultId, ...match ($who) {
+        'they themselves', 'they themselves, who look into it too' => ['reported_by' => $staff->id],
+        default => ['reported_by' => $other->id],
+    }, ...(str_contains($who, 'look into it') ? ['investigator_id' => $staff->id] : [])]);
+    app()->forgetScopedInstances();
+
+    expect(app(MayWatch::class)->asStaff($staff, Recording::query()->sole(), CaseKind::Incident, $incident->id, 'the patient complained') !== null)->toBe($opens);
+})->with([
+    ['they themselves', false],
+    ['they themselves, who look into it too', false],
+    ['their other login', false],
+    ['somebody else', true],
+    ['somebody else, and they look into it', true],
 ]);
 
 it('lets the supervisor of the shift listen on the surface they work on', function (): void {
