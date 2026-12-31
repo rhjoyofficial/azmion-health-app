@@ -938,7 +938,7 @@ export type DataRequestRow = {
     person: PersonRef;
     type: DataRequestType;
     status: DataRequestStatus;
-    origin: 'request' | 'consent_withdrawal' | 'operations';
+    origin: 'request' | 'consent_withdrawal' | 'operations' | 'restore';
     createdAt: string;
     dueAt: string;
     closedAt: string | null;

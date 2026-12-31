@@ -101,9 +101,6 @@ final class AcceptDeletion
      */
     public function again(User $admin, Person $person, DataRightsRequest $request): void
     {
-        if ($request->status === 'waiting_patient') {
-            $request->forceFill(['status' => 'in_progress'])->save();
-        }
         $this->switchOff($admin, $person, $request);
     }
 

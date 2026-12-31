@@ -47,6 +47,9 @@ final class UndoDeletionAccept
         return $this->locks->run($found->person_id, function (Person $person) use ($admin, $found, $reason): DataRightsRequest {
             $request = DataRightsRequest::query()->whereKey($found->id)->lockForUpdate()->firstOrFail();
             Gate::forUser($admin)->authorize('undoAccept', $request);
+            if ($request->getAttribute('origin') === DataRequests::RESTORE) {
+                throw new AccountsProblem('request_step_not_open', 409, self::FIELD);
+            }
             if ($request->status !== 'switched_off') {
                 throw new AccountsProblem(AcceptDeletion::notFrom($request), 409, self::FIELD);
             }

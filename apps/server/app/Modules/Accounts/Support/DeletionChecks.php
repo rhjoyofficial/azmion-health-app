@@ -116,6 +116,8 @@ final class DeletionChecks
         }
         $person = Person::query()->findOrFail($request->person_id);
         $login = $person->user_id === null ? null : User::query()->findOrFail($person->user_id);
+        // After a restore nobody may keep the record, so nobody has to be there who could.
+        $mayBeKept = $request->getAttribute('origin') !== DataRequests::RESTORE;
 
         return match (true) {
             $this->holds->blocks($person->id) => new DeletionStop('legal_hold', 'legal_hold'),
@@ -126,9 +128,9 @@ final class DeletionChecks
             $this->isAcceptedAgain($request) => new DeletionStop('request_cancelled', 'consent_given', cancelsRequest: true),
             ($until = $this->restorableUntil($person)) !== null => new DeletionStop('dependant_restorable', 'dependant_restorable', until: $until),
             $this->exportIsOpen($person->id) => new DeletionStop('export_open', 'export_open'),
-            $login?->status === 'locked' => new DeletionStop('account_locked', 'account_locked'),
+            $mayBeKept && $login?->status === 'locked' => new DeletionStop('account_locked', 'account_locked'),
             $login !== null && self::numberMoveIsOpen($login->id) => new DeletionStop('number_move_open', 'number_move_open'),
-            $login === null && $person->deleted_at === null && $this->keepers($person->id) === [] => new DeletionStop('no_manager', 'no_manager'),
+            $mayBeKept && $login === null && $person->deleted_at === null && $this->keepers($person->id) === [] => new DeletionStop('no_manager', 'no_manager'),
             ($right = $this->requests->askerRight($request)) === AskerRight::Paused && $this->requests->askerIsSwitchedOff($request) => new DeletionStop('requester_switched_off', null),
             $right !== AskerRight::Holds => new DeletionStop('requester_not_entitled', 'requester_not_entitled'),
             default => null,

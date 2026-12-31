@@ -1104,7 +1104,8 @@ export type DataRequestStatusCode =
 export type DataRequestOriginCode =
     | 'request'
     | 'consent_withdrawal'
-    | 'operations';
+    | 'operations'
+    | 'restore';
 
 /** One row of the AD-23 queue (decision 35), sorted by `due_at`. */
 export type AdminDataRequestRow = {

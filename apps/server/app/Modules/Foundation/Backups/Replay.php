@@ -74,20 +74,21 @@ final readonly class Replay
 
         $buried = $this->buried($lost, $confirmed['by'] ?? null);
         // What a record that stays took with it the first time stays too, its files as well.
-        $rest = array_values(array_filter($lost, static fn (array $line): bool => ! isset($buried['kept'][(string) $line['run']])));
+        $rest = self::without($lost, $buried['stays'] + $buried['broken']);
         $this->files($rest);
         $broken = $this->jobs();
         $this->signEverybodyOut();
 
         $emptied = $this->notEmptiedAgain($rest, (string) ($first->row_counts['began'] ?? ''));
+        $left = $this->stillThere($rest);
         $result = new ReplayResult(
-            lost: count($lost), erased: $buried['erased'], held: $buried['held'], waiting: $buried['waiting'], byHand: $buried['by_hand'], failed: $this->stillStanding($rest),
-            left: $this->stillThere($rest), emptied: array_map(count(...), $emptied), broken: $broken,
+            lost: count($lost), erased: $buried['erased'], held: $buried['held'], waiting: $buried['waiting'], byHand: $buried['by_hand'], failed: $this->stillStanding(self::without($lost, $buried['stays'])),
+            left: array_map(count(...), $left), emptied: array_map(count(...), $emptied), broken: $broken,
             copyUntil: $first->data_until, unknownFrom: $knownUntil->lessThan($stoppedAt) ? $knownUntil : null, stoppedAt: $stoppedAt,
         );
         $opens = $result->isClean() || ($confirmed !== null && $result->mayBeConfirmed());
         // What still stands here gets no line that says it is gone: other clean-ups ask the log.
-        $done = array_filter($rest, static fn (array $line): bool => ! in_array($line['record'], $emptied[(string) $line['type']] ?? [], true));
+        $done = array_filter($rest, static fn (array $line): bool => ! in_array($line['record'], ($line['method'] === 'deleted' ? $left : $emptied)[(string) $line['type']] ?? [], true));
         DB::transaction(function () use ($run, $done, $highest, $result, $opens, $confirmed): void {
             if ($opens) {
                 $this->writeBack(array_values($done));
@@ -124,7 +125,8 @@ final readonly class Replay
      *
      * @param  list<array<string, mixed>>  $lost
      * @param  User|null  $confirmedBy  who opens the app with what is left
-     * @return array{erased: int, held: list<string>, waiting: list<string>, by_hand: list<string>, kept: array<string, true>} kept: the runs whose record stays, with all their lines
+     * @return array{erased: int, held: list<string>, waiting: list<string>, by_hand: list<string>, stays: array<string, true>, broken: array<string, true>} the last two:
+     *                                                                                                                                                       ids of lines, of a record and of what hangs on it
      */
     private function buried(array $lost, ?User $confirmedBy): array
     {
@@ -135,20 +137,23 @@ final readonly class Replay
         }
         $rules = array_map(static fn (ErasesAgain $one): array => $one->rules(), $again);
         $rules[EraseLoginAgain::TYPE] = array_merge(...array_values($rules));
+        $runs = [];
+        foreach ($lost as $line) {
+            $runs[(string) $line['run']][] = $line;
+        }
         $lines = self::tombstoned($lost);
         usort($lines, static fn (array $a, array $b): int => ($a['type'] === EraseLoginAgain::TYPE) <=> ($b['type'] === EraseLoginAgain::TYPE));
 
-        $done = ['erased' => 0, 'held' => [], 'waiting' => [], 'by_hand' => [], 'kept' => []];
-        $broken = [];
+        $done = ['erased' => 0, 'held' => [], 'waiting' => [], 'by_hand' => [], 'stays' => [], 'broken' => []];
         foreach ($lines as $line) {
-            [$type, $id, $run, $rule] = [(string) $line['type'], (string) $line['record'], (string) $line['run'], (string) $line['rule']];
+            [$type, $id, $rule] = [(string) $line['type'], (string) $line['record'], (string) $line['rule']];
             // Made and erased after the copy, or done by an earlier line: there is nothing to do. A login goes with its person: also when that one stays.
-            if (! isset($rules[$type]) || ! $this->stands($type, $id) || isset($done['kept'][$run]) || isset($broken[$run])) {
+            if (! isset($rules[$type]) || isset($done['stays'][$line['id']]) || isset($done['broken'][$line['id']]) || ! $this->stands($type, $id)) {
                 continue;
             }
             if (! in_array($rule, $rules[$type], true)) {
                 $done['by_hand'][] = "{$type} {$id}: {$rule}";
-                $done['kept'][$run] = true;
+                $done['stays'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
 
                 continue;
             }
@@ -161,14 +166,50 @@ final readonly class Replay
                     continue;
                 }
                 $done[$outcome->state === 'waiting' ? 'waiting' : 'held'][] = $outcome->why === null ? "{$type} {$id}" : "{$type} {$id}: {$outcome->why}";
-                $done['kept'][$run] = true;
+                $done['stays'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
             } catch (Throwable $stopped) {
                 report($stopped);
-                $broken[$run] = true;
+                $done['broken'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
             }
         }
 
         return $done;
+    }
+
+    /**
+     * The line of a record that stays, and the lines of what hangs on it. A run that buried one record is all of it. A night buries many applications in
+     * one run, and there the module says what belongs to whom.
+     *
+     * @param  array<string, mixed>  $line
+     * @param  list<array<string, mixed>>  $run  all lines of its run
+     * @return array<string, true> ids of lines
+     */
+    private static function withAllOf(array $line, array $run, ?ErasesAgain $module): array
+    {
+        $own = [(string) $line['id'] => true];
+        if ($module === null) {
+            return $own;
+        }
+        $records = array_unique(array_map(static fn (array $of): string => "{$of['type']} {$of['record']}",
+            array_filter(self::tombstoned($run), static fn (array $of): bool => $of['type'] !== EraseLoginAgain::TYPE)));
+        $with = count($records) === 1 ? null : $module->hangsOn((string) $line['record']);
+        foreach ($run as $of) {
+            if ($with === null || in_array($of['record'], $with[(string) $of['type']] ?? [], true)) {
+                $own[(string) $of['id']] = true;
+            }
+        }
+
+        return $own;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     * @param  array<string, true>  $ids
+     * @return list<array<string, mixed>>
+     */
+    private static function without(array $lines, array $ids): array
+    {
+        return array_values(array_filter($lines, static fn (array $line): bool => ! isset($ids[(string) $line['id']])));
     }
 
     /**
@@ -285,7 +326,7 @@ final readonly class Replay
 
     /**
      * @param  list<array<string, mixed>>  $lost
-     * @return array<string, int> table => rows that were deleted and are here again
+     * @return array<string, list<string>> table => ids of rows that were deleted and are here again
      */
     private function stillThere(array $lost): array
     {
@@ -298,9 +339,9 @@ final readonly class Replay
         $left = [];
         foreach ($this->tablesWithId(array_keys($ids)) as $table) {
             $rows = DB::table($table)->whereRaw('id = ANY (?::uuid[])', [PgArray::literal($ids[$table])])
-                ->when($table === 'files', fn ($query) => $query->whereNull('deleted_at'))->count();
-            if ($rows > 0) {
-                $left[$table] = $rows;
+                ->when($table === 'files', fn ($query) => $query->whereNull('deleted_at'))->pluck('id')->map(strval(...))->all();
+            if ($rows !== []) {
+                $left[$table] = array_values($rows);
             }
         }
 

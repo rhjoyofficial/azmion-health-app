@@ -16,6 +16,7 @@ final class NoticeRules
     private const array IN_ANY_CASE = [
         'accounts.deletion_accepted', 'accounts.dependant_deletion_accepted', 'accounts.removed_deletion_accepted',
         'accounts.deletion_last_notice', 'accounts.dependant_deletion_last_notice', 'accounts.removed_deletion_last_notice',
+        'accounts.restored_deletion_accepted', 'accounts.restored_deletion_last_notice',
         'accounts.account_deleted',
         'accounts.deletion_in_progress', 'accounts.removed_deletion_in_progress', 'accounts.dependant_deletion_requested', 'accounts.deletion_kept', 'accounts.deletion_accept_undone',
         'accounts.phone_move_requested', 'accounts.phone_return_requested',

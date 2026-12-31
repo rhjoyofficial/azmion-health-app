@@ -158,7 +158,7 @@ final class DataRequestController
                 'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) === AskerRight::Holds ? $url : null,
                 // Decision 33: the accept and its undo. There is no address that starts the end of a deletion.
                 'acceptDeletion' => $open && AcceptDeletion::startsFrom($row) && Gate::allows('accept', $row) ? $url.'/accept-deletion' : null,
-                'undoAccept' => $row->status === 'switched_off' && Gate::allows('undoAccept', $row) ? $url.'/undo-accept' : null,
+                'undoAccept' => $row->status === 'switched_off' && $row->getAttribute('origin') !== DataRequests::RESTORE && Gate::allows('undoAccept', $row) ? $url.'/undo-accept' : null,
                 'history' => $url.'/history',
                 'back' => PublicUrl::to(self::LIST),
             ],

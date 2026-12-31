@@ -154,6 +154,9 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.dependant_deletion_kept' => ['একজন সদস্যের তথ্য আবার চালু', '{{name}}-এর তথ্য আবার চালু হয়েছে। কিছু মোছা হয়নি।', 'A record is open again', 'The record of {{name}} is open again. Nothing was deleted.'],
         'accounts.removed_deletion_accepted' => ['একজন সদস্যের তথ্য বন্ধ আছে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য এখন বন্ধ আছে। {{date}} তারিখের পর তা স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record is switched off', 'The record of a removed family member is switched off and is deleted for good after {{date}}. To keep it, contact us.'],
         'accounts.removed_deletion_last_notice' => ['একজন সদস্যের তথ্য মুছে যাবে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য {{date}} তারিখের পর স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record will be deleted', 'The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.'],
+        // plan-WP-25 decision 14: a record that was deleted came back from a copy, and waits for its second deletion. Nobody can keep it, so no button.
+        'accounts.restored_deletion_accepted' => ['মোছা তথ্য আবার মুছে যাবে', 'আগে মুছে ফেলা কিছু তথ্য সিস্টেম মেরামতের সময় ফিরে এসেছে। তা বন্ধ আছে, কেউ দেখতে পায় না। {{date}} তারিখের পর তা স্থায়ীভাবে মুছে যাবে। আপনার কিছু করতে হবে না।', 'Deleted data is deleted again', 'Data that was deleted before came back when we repaired our system. It is switched off and nobody sees it. After {{date}} it is deleted for good. You need not do anything.'],
+        'accounts.restored_deletion_last_notice' => ['মোছা তথ্য আবার মুছে যাবে', 'মেরামতের সময় ফিরে আসা তথ্য {{date}} তারিখের পর স্থায়ীভাবে মুছে যাবে। আপনার কিছু করতে হবে না।', 'Deleted data is deleted again', 'The data that came back when we repaired our system is deleted for good after {{date}}. You need not do anything.'],
         // To operations and the admins: the list shows which one, and why.
         'accounts.deletion_stopped' => ['একটি মোছার কাজ থেমে আছে', 'একটি মুছে ফেলার কাজ শেষ করা যায়নি। কিছু মোছা হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion stopped', 'A deletion could not be finished. Nothing was deleted. See the list of data requests.'],
         // To operations and the admins: the person is erased, a file of theirs is still there (review W8F2, H2).
@@ -253,6 +256,14 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.removed_deletion_last_notice' => [
             '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।',
             '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.',
+        ],
+        'accounts.restored_deletion_accepted' => [
+            '{{brand}}: মোছা তথ্য ফিরে এসেছে, বন্ধ আছে। {{date}}-এর পর মুছবে।',
+            '{{brand}}: Deleted data came back in a repair. It is switched off and is deleted for good after {{date}}. You need not do anything.',
+        ],
+        'accounts.restored_deletion_last_notice' => [
+            '{{brand}}: ফিরে আসা মোছা তথ্য {{date}}-এর পর স্থায়ীভাবে মুছবে।',
+            '{{brand}}: The deleted data that came back in a repair is deleted for good after {{date}}. You need not do anything.',
         ],
         'accounts.removed_deletion_in_progress' => [
             '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ দেখছি। রাখতে জানান।',
