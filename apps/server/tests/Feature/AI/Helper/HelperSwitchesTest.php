@@ -32,6 +32,14 @@ it('gives no information while that is off, neither to a question nor to a press
     expect($this->scene->kinds())->toBe(['question', 'refused', 'question', 'refused'])->and($this->scene->lines()[1][2])->toBe('switch_off')->and($this->scene->lines()[3][2])->toBe('switch_off');
 });
 
+it('shows no topics and no medicines on the page while these are off', function (): void {
+    expect($this->scene->page()->inertiaProps('topics'))->not->toBe([]);
+    AiServiceFake::setting('helper.general_info', false);
+    AiServiceFake::setting('helper.medicine_explainer', false);
+
+    expect($this->scene->page()->inertiaProps('topics'))->toBe([])->and($this->scene->page()->inertiaProps('medicines'))->toBe([]);
+});
+
 it('names no kind of doctor while the finder is off, and does not even show the list to the AI', function (): void {
     AiServiceFake::setting('helper.doctor_finder', false);
     $this->scene->ai->results['patient_chat_answer'] = ['topic' => null, 'speciality' => Speciality::factory()->create(['is_active' => true])->slug];
