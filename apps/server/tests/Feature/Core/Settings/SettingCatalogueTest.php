@@ -427,6 +427,7 @@ const CATALOGUE_STEP_UP_ROLE = [
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
 const CATALOGUE_NOT_MONEY_OR_ROLE = [
+    'rate_limits.emergency_access' => 'plan-WP-19: how often a record is opened in an emergency; each opening asks for the second step itself',
     'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
     'doctor_emergency.tell_office_after' => 'an alert count for operations (plan-WP-19 decision 19); no money moves on it',
     'booking.max_unpaid' => 'how many unpaid holds one login may have (plan-WP-12 decision 17); no money moves on it',
