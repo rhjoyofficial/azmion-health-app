@@ -194,8 +194,9 @@ it('reads through the subject index', function (): void {
         [AUDIT_TRAIL_SUBJECT],
     ))->pluck('QUERY PLAN')->implode("\n");
 
-    // Partition indexes are named after the parent's columns; accept any index that serves the query (CLAUDE.md). The empty months are left out.
-    expect($plan)->toMatch('/Index (Only )?Scan using audit_logs_2027_01_\S*subject\S*/');
+    // Partition indexes are named after the parent's columns; accept any index that serves the query (CLAUDE.md), and each way to read it: for one
+    // row PostgreSQL may take the bitmap ("Bitmap Index Scan on") as well. The empty months are left out.
+    expect($plan)->toMatch('/(Index (Only )?Scan using|Bitmap Index Scan on) audit_logs_2027_01_subject\S*/');
 });
 
 it('refuses a filter or a sort the trail does not offer, and a subject id that is not a uuid', function (): void {
