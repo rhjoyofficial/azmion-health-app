@@ -30,7 +30,7 @@ final class PaperOfPrescription
      * for a prescription its consult.
      *
      * @param  list<string>  $itemIds
-     * @return array<string, list<string>> item id => the other ids whose rule hides it
+     * @return array<string, array<string, string>> item id => the type and the id of the others whose rule hides it
      */
     public static function hiddenWith(HiddenItemType $type, array $itemIds): array
     {
@@ -42,7 +42,7 @@ final class PaperOfPrescription
         };
         $found = [];
         foreach ($rows as $row) {
-            $found[(string) $row->id] = [(string) $row->with_prescription, (string) $row->with_consult];
+            $found[(string) $row->id] = [HiddenItemType::Prescription->value => (string) $row->with_prescription, HiddenItemType::Consult->value => (string) $row->with_consult];
         }
 
         return $found;

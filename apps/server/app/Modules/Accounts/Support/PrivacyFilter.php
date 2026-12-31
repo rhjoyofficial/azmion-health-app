@@ -108,16 +108,16 @@ final class PrivacyFilter
         $with = $type === null ? [] : PaperOfPrescription::hiddenWith($type, $ids);
         $kinds = $type === null ? [] : [$type->value, ...($with === [] ? [] : [HiddenItemType::Prescription->value, HiddenItemType::Consult->value])];
         foreach ($kinds === [] || $ids === [] ? [] : PrivacyRule::query()->whereIn('item_type', $kinds)->whereIn('person_id', array_unique(array_column($asked, 1)))
-            ->whereIn('item_id', array_values(array_unique([...$ids, ...array_merge(...array_values($with))])))->toBase()->get(['person_id', 'item_id', 'hidden_from_user_id']) as $rule) {
-            $hidden[$rule->person_id.'|'.$rule->item_id.'|'.($rule->hidden_from_user_id ?? 'everybody')] = true;
+            ->whereIn('item_id', array_values(array_unique([...$ids, ...array_merge(...array_map(array_values(...), array_values($with)))])))->toBase()->get(['person_id', 'item_type', 'item_id', 'hidden_from_user_id']) as $rule) {
+            $hidden[$rule->person_id.'|'.$rule->item_type.'|'.$rule->item_id.'|'.($rule->hidden_from_user_id ?? 'everybody')] = true;
         }
 
         return array_map(function (array $one) use ($type, $hidden, $with): bool {
             [$viewer, $personId, $itemId] = $one;
             $seesAll = $this->seesAll($viewer, $personId);
             $person = strtolower($personId);
-            $rules = [strtolower($itemId), ...$with[strtolower($itemId)] ?? []];
-            $isHidden = array_any($rules, static fn (string $id): bool => isset($hidden["{$person}|{$id}|everybody"]) || isset($hidden["{$person}|{$id}|{$viewer->id}"]));
+            $rules = $type === null ? [] : [$type->value => strtolower($itemId), ...$with[strtolower($itemId)] ?? []];
+            $isHidden = array_any($rules, static fn (string $id, string $kind): bool => isset($hidden["{$person}|{$kind}|{$id}|everybody"]) || isset($hidden["{$person}|{$kind}|{$id}|{$viewer->id}"]));
 
             return $type === null || $seesAll === null || (! $seesAll && $isHidden);
         }, $asked);
