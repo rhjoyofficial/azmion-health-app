@@ -111,10 +111,8 @@ final readonly class RegisterController
 
             return self::problem('look_up_first');
         } catch (AuthProblem $refused) {
-            // The number got an account a moment ago: its holder is asked. Every other refusal is an end.
-            if ($refused->problem !== 'number_taken') {
-                $this->steps->forget($request);
-            }
+            // The number changed since the code was sent: a new code asks for what is true now. Every other refusal is an end.
+            $refused->problem === 'help_new_code' ? $this->steps->typed($request, $state['person']) : $this->steps->forget($request);
 
             throw $refused;
         } catch (ValidationException|AccountsProblem $refused) {

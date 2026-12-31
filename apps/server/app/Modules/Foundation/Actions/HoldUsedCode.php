@@ -30,6 +30,6 @@ final readonly class HoldUsedCode
         $code = OtpCode::query()->whereKey($codeId)->where('purpose', $purpose->value)->where('asked_by_user_id', $askedBy->id)
             ->where('consumed_at', '>', $since->format('Y-m-d H:i:s.uP'))->first();
 
-        return $code?->consumed_at === null ? null : new UsedCode($code->id, (string) $code->getAttribute('phone_hash'), $code->consumed_at);
+        return $code?->consumed_at === null ? null : new UsedCode($code->id, (string) $code->getAttribute('phone_hash'), $code->consumed_at, $code->asks_for);
     }
 }

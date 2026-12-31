@@ -20,6 +20,9 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             ALTER TABLE otp_codes
                 ADD COLUMN asked_by_user_id uuid NULL,
+                ADD COLUMN asks_for text NULL, -- what the text of the code said, so what the code is a yes to
+                ADD CONSTRAINT otp_codes_asks_for_check CHECK (
+                    asks_for IS NULL OR (asks_for IN ('register','family') AND purpose = 'sign_up' AND asked_by_user_id IS NOT NULL)),
                 ADD CONSTRAINT otp_codes_asked_by_user_id_foreign FOREIGN KEY (asked_by_user_id) REFERENCES users (id) ON DELETE RESTRICT,
                 ADD CONSTRAINT otp_codes_asked_by_check CHECK (
                     purpose = 'sign_up' OR (purpose IN ('assist_session','consent_proof')) = (asked_by_user_id IS NOT NULL));
@@ -110,6 +113,8 @@ return new class extends Migration
                 DROP COLUMN code_id,
                 DROP COLUMN phone_hash;
             ALTER TABLE otp_codes
+                DROP CONSTRAINT otp_codes_asks_for_check,
+                DROP COLUMN asks_for,
                 DROP CONSTRAINT otp_codes_asked_by_check,
                 DROP CONSTRAINT otp_codes_asked_by_user_id_foreign,
                 DROP COLUMN asked_by_user_id;

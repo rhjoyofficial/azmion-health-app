@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id
+ * @property string|null $asks_for register|family, of a sign-up that a health worker began
  * @property CarbonImmutable|null $consumed_at
  */
 #[UseFactory(OtpCodeFactory::class)]

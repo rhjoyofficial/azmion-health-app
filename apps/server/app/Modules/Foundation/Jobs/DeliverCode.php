@@ -134,20 +134,21 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
 
         $minutes = $settings->int('otp.valid_minutes');
         $code = $hasher->generate();
-        $text = $this->text($phoneHash, $code, $minutes);
+        $asksFor = $stored !== CodePurpose::SignUp || $this->askedBy() === null ? null : ($this->isOfActivePatient($phoneHash) ? 'family' : 'register');
+        $text = $this->text($asksFor, $code, $minutes);
         $pot = $this->pot($stored, $phoneHash);
         $template = 'otp.'.$stored->value;
         // A second try was let through, and paid, by the first one.
         $refused = $standIn || $last !== null ? null : $this->refusal($outbox, $pots, $clock, $pot, SmsLength::parts($text));
 
         if ($refused !== null) {
-            $this->keepOrStandIn($hasher, $clock, $phoneHash, $stored, $accountId, $minutes);
+            $this->keepOrStandIn($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $asksFor);
             $outbox->codeNotMade($this->phone, $template, $pot, $key, $refused);
 
             return;
         }
 
-        $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $standIn ? bin2hex(random_bytes(32)) : $code);
+        $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $standIn ? bin2hex(random_bytes(32)) : $code, $asksFor);
         if ($standIn) {
             return;
         }
@@ -196,7 +197,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
      * lives at most: past that a stand-in takes its place, so a secret cannot be kept alive by asking again. Every number meets
      * the same, and guessing gets no better, because `rate_limits.otp_verify` counts the tries of the number above the code.
      */
-    private function keepOrStandIn(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes): void
+    private function keepOrStandIn(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes, ?string $asksFor): void
     {
         $now = $clock->now();
         $kept = OtpCode::query()->where('phone_hash', Bytea::literal($phoneHash))->where('audience', $this->surface->audience())
@@ -204,14 +205,14 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             ->where('created_at', '>=', $now->subMinutes(self::LIVES * $minutes - $minutes)->format('Y-m-d H:i:s.uP'))
             ->toBase()->update(['attempts' => 0, 'expires_at' => $now->addMinutes($minutes)->format('Y-m-d H:i:s.uP'), 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
         if ($kept === 0) {
-            $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, bin2hex(random_bytes(32)));
+            $this->replace($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, bin2hex(random_bytes(32)), $asksFor);
         }
     }
 
     /** Ends the older live codes and writes this one. */
-    private function replace(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes, string $code): void
+    private function replace(OtpHasher $hasher, Clock $clock, string $phoneHash, CodePurpose $stored, ?string $accountId, int $minutes, string $code, ?string $asksFor): void
     {
-        DB::transaction(function () use ($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $code): void {
+        DB::transaction(function () use ($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $code, $asksFor): void {
             $now = $clock->now();
             $at = $now->format('Y-m-d H:i:s.uP');
             $family = $this->purpose->storedValues();
@@ -239,6 +240,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
                 'audience' => $this->surface->audience(),
                 'code_hash' => $hasher->hash($id, $code),
                 'asked_by_user_id' => $this->askedBy(),
+                // Written with the code, from the same look at the number as its text.
+                'asks_for' => $asksFor,
                 'attempts' => 0,
                 'expires_at' => $now->addMinutes($minutes),
                 'created_at' => $now,
@@ -304,15 +307,15 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         return $user instanceof User && $user->status === 'active' ? $user : null;
     }
 
-    private function text(string $phoneHash, string $code, int $minutes): string
+    private function text(?string $asksFor, string $code, int $minutes): string
     {
         $brand = BrandTheme::for(Request::create('/'))->name($this->locale);
         $asker = in_array($this->purpose, [CodePurpose::AssistSession, CodePurpose::SignUp], true) ? User::query()->find($this->askedBy()) : null;
         $texts = match (true) {
             $asker === null => self::TEXT,
-            $this->purpose === CodePurpose::AssistSession => self::ASSIST_TEXT,
-            $this->isOfActivePatient($phoneHash) => self::FAMILY_TEXT,
-            default => self::REGISTER_TEXT,
+            $asksFor === 'family' => self::FAMILY_TEXT,
+            $asksFor === 'register' => self::REGISTER_TEXT,
+            default => self::ASSIST_TEXT,
         };
 
         return strtr($texts[$this->locale] ?? $texts['bn'], [

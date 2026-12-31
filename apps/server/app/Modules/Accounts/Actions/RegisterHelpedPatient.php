@@ -71,13 +71,18 @@ final readonly class RegisterHelpedPatient
      * @param  array<string, string|null>  $fields  column of `persons` => value
      * @param  array{ticks: array<string, bool>, versions: array<string, int>, shown: string}  $consent
      * @param  array{relationship: Relationship, declared: bool, version: int|null}|null  $family  what the holder said about the person; null: not asked yet
-     * @return string|null the person; null: the number has an account by now, so the holder must say who the person is to them
+     * @return string|null the person; null: the number has an account, and its holder must say who the person is to them
      *
-     * @throws AuthProblem|AccountsProblem
+     * @throws AuthProblem|AccountsProblem help_new_code: the number got an account since the code was sent, or lost it
      */
     public function handle(User $worker, UsedCode $code, string $phone, array $fields, array $consent, ?array $family): ?string
     {
-        if ($this->familyOf($worker, $code->phoneHash) === null) {
+        $hasAccount = $this->familyOf($worker, $code->phoneHash) !== null;
+        // The yes was to what the text of the code said. The number changed since then: a new code must ask again.
+        if ($code->asksFor !== ($hasAccount ? 'family' : 'register')) {
+            throw new AuthProblem('help_new_code', 409);
+        }
+        if (! $hasAccount) {
             return $this->ownLogin($code, $phone, $fields, $consent);
         }
         $holder = $this->holder($code->phoneHash);
@@ -108,7 +113,7 @@ final readonly class RegisterHelpedPatient
                 return $personId;
             });
         } catch (UniqueConstraintViolationException) {
-            throw new AuthProblem('number_taken', 409);
+            throw new AuthProblem('help_new_code', 409);
         }
     }
 
