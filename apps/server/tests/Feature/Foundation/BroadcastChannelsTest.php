@@ -63,6 +63,8 @@ const BROADCAST_LISTENERS = [
     'js/kit/queue/live.tsx' => ['useEcho(`bookings.${bookingId}`, \'.queue.moved\'', 'useEcho(`doctors.${doctorId}`, \'.offer.changed\''],
     // WP-16a: the page of a call on the channel the server names to those who may enter (plan-WP-16, step 1); three kinds of news, no content.
     'js/kit/call/live.tsx' => ['useEcho(channel, EVENTS.state, ', 'useEcho(channel, EVENTS.messages, ', 'useEcho(channel, EVENTS.papers, '],
+    // WP-21a: a talk with the helper on its own channel, which the server opens to whoever may read the talk; it says only "ask again".
+    'js/kit/helper/live.tsx' => ['useEcho(`ai-chat-sessions.${talkId}`, MOVED, '],
 ];
 
 it('only the files of this list listen, each on its own line, and nothing else names a channel in resources/js', function (): void {
