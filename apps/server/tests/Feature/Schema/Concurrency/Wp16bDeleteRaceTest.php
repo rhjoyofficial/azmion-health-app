@@ -9,7 +9,6 @@ use App\Modules\Calls\Actions\Recording\DeleteOldRecording;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Support\Actions\Complaints\FileComplaint;
 use App\Modules\Support\Models\Complaint;
-use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\FakeRecorder;
@@ -22,7 +21,6 @@ use Tests\Support\RacePair;
 
 beforeEach(function (): void {
     $this->pair = new RacePair;
-    $this->pair->committed(fn () => (new PermissionCatalogueSeeder)->run());
     $this->scene = $scene = CallScene::inARace($this->pair);
     FakeRecorder::bind($scene->server);
     app()->instance(StepUpGate::class, new class implements StepUpGate

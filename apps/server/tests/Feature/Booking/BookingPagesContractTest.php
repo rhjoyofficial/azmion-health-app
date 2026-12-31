@@ -208,6 +208,7 @@ const WP12A_FIELDS = [
         'consent' => 'ConsentStep | null',
         'bookAgainUrl' => 'string | null',
         'callUrl' => 'string | null',
+        'recordingUrl' => 'string | null',
     ],
     'DoctorActed' => [
         'kind' => 'DoctorActedKind',
@@ -292,6 +293,7 @@ const WP12A_FIELDS = [
         'patientCanWrite' => 'boolean',
         'listUrl' => 'string',
         'callUrl' => 'string | null',
+        'recordingUrl' => 'string | null',
     ],
     'DoctorOnList' => [
         'name' => 'string | null',

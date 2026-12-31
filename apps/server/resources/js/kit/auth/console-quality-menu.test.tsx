@@ -30,7 +30,7 @@ function openMenu(
 }
 
 const entry = (locale: 'bn' | 'en' = 'en') =>
-    screen.queryByRole('link', { name: w(locale, 'recording.quality.title') });
+    screen.queryByRole('link', { name: w(locale, 'nav.console.quality') });
 
 describe('"The quality of my calls" in the menu', () => {
     it.each(['bn', 'en'] as const)(

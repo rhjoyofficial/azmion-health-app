@@ -190,13 +190,15 @@ it('leaves a copy dropped that was dropped while its last film was made', functi
     watch16_as($scene->patient);
     $this->postJson(watch16_url($scene))->assertOk();
     $copy = RecordingReplay::query()->sole();
-    test()->joiner->lives();
-    app()->call([new ComposeReplayJob($copy->id), 'handle']);
-    test()->joiner->fails = $fails;
-    test()->joiner->meanwhile = fn () => app(DropCopies::class)->one($copy->id, 'a larger file of a piece was sealed');
-    test()->joiner->lives();
-    app()->call([new ComposeReplayJob($copy->id), 'handle']);
-    expect($copy->refresh()->status)->toBe('expired');
+    // The first film is made in peace, the copy is dropped during the second.
+    test()->joiner->meanwhile = function () use ($copy, $fails): void {
+        test()->joiner->meanwhile = function () use ($copy, $fails): void {
+            test()->joiner->fails = $fails;
+            app(DropCopies::class)->one($copy->id, 'a larger file of a piece was sealed');
+        };
+    };
+    watch16_compose();
+    expect(count(test()->joiner->orders))->toBe(2)->and($copy->refresh()->status)->toBe('expired');
 })->with(['it works' => [null], 'it fails' => ['unreadable']]);
 
 it('gives staff exactly what their role and the case allow', function (string $role, CaseKind $case, ?CopyKind $kind): void {
