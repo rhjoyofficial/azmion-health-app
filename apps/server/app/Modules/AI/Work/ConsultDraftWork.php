@@ -115,7 +115,7 @@ final class ConsultDraftWork implements AiWork
         foreach (AnswerForm::rows(['items' => $answer['items']], 'items', self::MOST_ITEMS, ['section', 'text', 'medicine', 'source_lines', 'confidence_bp'], mayBeEmpty: true) as $row) {
             $named = array_unique(AnswerForm::numbers($row, 'source_lines', self::MOST_SOURCES));
             $sources = array_values(array_intersect_key($talk, array_flip($named)));
-            $section = AnswerForm::word($row, 'section', self::SECTIONS[$this->kind->value]);
+            $section = AnswerForm::word($row, 'section', self::SECTIONS[$this->kind->value] ?? []);
             $text = AnswerForm::text($row, 'text', self::LONGEST);
             $line = [
                 'section' => $section, 'text' => $text, 'sure' => AnswerForm::number($row, 'confidence_bp', 10000),
