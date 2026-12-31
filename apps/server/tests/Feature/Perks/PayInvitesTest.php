@@ -122,6 +122,7 @@ it('waits for a consult that was counted in the first hours of this month in Dha
     ($this->pay)();
     expect(($this->got)())->toBe(0)->and(InviteRedemption::query()->sole()->qualified_at)->toBeNull();
 
+    Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subHour()->utc()]); // As the next month sees it.
     ($this->pay)(month: $this->month->addMonth());
     expect(($this->got)())->toBe(6000);
 });
