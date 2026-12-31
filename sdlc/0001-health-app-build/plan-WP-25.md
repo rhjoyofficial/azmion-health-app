@@ -282,4 +282,18 @@ All three are settings or environment values and do not stop the build. A second
 | B16 | Scanner down, unscanned files pass | MEDIUM | 25: they wait |
 | B17 | A rule for later years is forgotten | MEDIUM | 7: test and red line a year before |
 
+## As built, 25a-2 (backups and the way back), 31 Dec
+
+Runbook and proof: `infra/local/backup/README.md` and `try.sh` (its own containers on a PC, with the app's schema and sample data). Different from above, and why:
+
+- **Settings:** `retention.backups.days` (35, never below 14) instead of `backup.keep_days`, so the rules for shorter times hold for it too; `backup.full_weekday`, `backup.drill_weekday`.
+- **Commands:** the app never holds the key of the copies. A script on the server makes them and asks the app at both ends: `backup:begin`, `backup:end`, `backup:files`, `restore:check`, `restore:door`, `restore:replay`.
+- **13, the list of deletions goes out every hour,** not every night, and also when nothing was deleted: else a lost file looks like a quiet hour. `deletion_shipments` has `number`, `until`, `rows`, both hashes and `timeline` (the line of the running log).
+- **14, what a replay does with a line.** `tombstoned`: the module that writes such lines does it again (`Core\DataRights\ErasesAgain`: people, applications of doctors; the login is Foundation's own), only for the rules it names. A profile that moved into another account is no deletion: it is reported to be done by hand. Afterwards every buried record is looked at; one that still stands keeps the door shut, and nobody can confirm it away. `anonymised`: done again with its person or by the jobs; what has no new line in the log is counted as `emptied`. `deleted`: the jobs, then a look at every id.
+- **Until when is everything known?** Only the list outside answers that. The audit trail does not count: we write in it ourselves, also after the restore. How far the copy reaches is kept by the first replay and never moved.
+- **The door** shuts for a gap, for a last file that is not ours, for a line it does not know, and for a database on a new line of its running log (every restore begins one), also when nothing outside is newer. A place that cannot be reached shuts nothing, is red, and lets no server start.
+- **Who is told:** every active admin by a notice, at once, then once a day, and once when it is well again. Not the alarm phones: they stay for danger to a patient.
+- **Not here, for group B:** `acknowledged_by`, `service_alarms`, the page AD-59, free room, the check that somebody restored by hand every three months.
+- **Known limits:** public pictures and films of the health videos lie open in the copies, as they do on the site. On a PC the health line "backups" is red, because the development database keeps no running log. Somebody with an open order or an application in review in the copy cannot be erased again before that is closed by hand; the door stays shut until then.
+
 **Gate:** accepted (status line). Main reads the plan, then 25a can start with the backups at once; FR-FND-07 is proven only when 15b is merged.

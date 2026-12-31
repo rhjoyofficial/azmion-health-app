@@ -40,11 +40,23 @@ Take your time with step 1. Nothing here writes over the old database.
 4. **Point the database at the new volume** and start only the database.
 5. **Files:** if the file store is lost too, copy `files/<bucket>/` from the copies back into the buckets, as they are.
 6. **Delete again what was deleted since:** `php artisan restore:replay --stopped-at=2027-01-15T14:05+06:00`. It erases people again who were erased after the copy, signs everybody out, and opens the app itself when nothing is left.
-7. **It stays shut?** It prints what is left. A gap in the list of deletions, or a person who could not be erased, cannot be waved through. An hour that nobody knows about, a row that is still there or a person under a legal hold can: `--by=<mail of an admin> --reason="..."`, and it stands in the audit trail.
-8. **Go through the lost time by hand:** who withdrew a consent, ended a share, locked an account; which doctor was suspended. The list of sent messages of the SMS company helps.
+7. **It stays shut?** It prints what is left.
+   - `failed`: somebody who was erased and still stands here. Nobody can wave this through. Mostly something is open in the copy that was closed later: an order that runs, an application that is being looked at. The log of the app names it. Close that by hand with a developer, then run the command again.
+   - A gap in the list of deletions: the same. Bring the missing file back from the second place, then run it again.
+   - `by_hand`: a profile that had moved into another account (`accounts.own_account_move`). It is no deletion. The move has to be made again; until then the family sees the record once more.
+   - `emptied`: rows whose words were taken out after the copy and are here again, for example of a doctor who left. Do the step again (mark the doctor as left).
+   - `held`, `left`, `broken`, `unknown_from`: a legal hold, rows that a job takes tonight, a job that broke, and the time nobody knows about.
+
+   All but the first two an admin may take on themselves: `--by=<mail of an admin> --reason="..."`. It stands in the audit trail.
+8. **Go through the lost time by hand,** from `copy_until` to `stopped_at` in the answer of the command. Everything people ended in that time is back: a share that was taken back is open again, a consent that was withdrawn counts again, a caregiver who was removed can read again, a locked account or a suspended doctor is active again. With the running log these are at most 5 minutes; without it, it is everything since the copy, and **this list is not known to anybody**: say so to the admin who opens. The messages the SMS company sent help to find some of them.
 9. Start the workers and the scheduler, look at the health page, and have the next copy made at once: `sh nightly.sh`.
 
-If somebody forgets step 6, the app shuts itself: `restore:door` looks every minute whether the list outside knows deletions that this database has never heard of.
+If somebody forgets step 6, the app shuts itself. `restore:door` looks every minute, and knows two cases:
+
+- **Shut, and every admin gets the notice:** the database goes on with a new line of its running log (it came back from a copy), the list outside knows deletions this database has never heard of, a file of the list is missing between others, or our last file is not as we wrote it.
+- **Not shut, but red on the health page and the same notice:** the place outside cannot be reached, or its folder is empty. A disk that is away for a moment must not close a clinic that works. But no server starts on it: `restore:door --start` says no then.
+
+The notice by mail waits for the workers, and they stand still while the app is shut. So the watcher outside (below) is the one who really tells.
 
 ## For the owner, before real patients
 
@@ -52,7 +64,7 @@ If somebody forgets step 6, the app shuts itself: `restore:door` looks every min
 - [ ] Build the image (`docker build -t dorodi-postgres-backup:18.7 infra/local/backup`), write `pgbackrest.conf` and `backup.env` into a folder that only root can open, start the database with `archive_mode=on`, `archive_command=pgbackrest --stanza=dorodi archive-push %p`, `archive_timeout=300`, then `setup.sh` once.
 - [ ] Give the app its folder of the copies (`BACKUP_ROOT`) on a volume of its own.
 - [ ] Start `nightly.sh` every night with the timer of the machine, at a quiet hour. It reads its environment from `backup.env`.
-- [ ] Let `php artisan restore:door` run before a web server or a worker starts; exit code 1 means it must not start.
+- [ ] Let `php artisan restore:door --start` run before a web server or a worker starts; exit code 1 means it must not start.
 - [ ] Keys written down at two places (see "The key").
 - [ ] A watcher outside that asks `/up` every minute and calls by its own way.
 - [ ] Once before launch, and then every three months: bring a copy from the second machine back by hand, with the keys from paper.

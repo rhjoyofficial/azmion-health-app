@@ -81,11 +81,11 @@ else no 'no file in the sample data'; fi
 
 sh "$here/restore.sh" $T-data >/dev/null 2>&1; expect 'a restore never goes over a volume that is there' "$?" 1
 
-# Somebody with a running order cannot be erased, before a loss or after it (README, "Coming back", step 6), so this takes one without.
+# Somebody with a running order cannot be erased, before a loss or after it (README, "Coming back", step 7), so this takes one without.
 # The loss: a person is erased after the copy, and then the database is gone with its last minutes.
 person=$(q "SELECT p.id FROM persons p JOIN users u ON u.id = p.user_id WHERE u.account_kind = 'patient' AND p.erased_at IS NULL AND u.phone_hash IS NOT NULL AND NOT EXISTS (SELECT 1 FROM service_orders o WHERE o.person_id = p.id AND o.status NOT IN ('completed','cancelled','rejected')) ORDER BY p.id LIMIT 1")
 before=$(q 'SELECT now()'); sleep 2; stopped=$(date -u +%Y-%m-%dT%H:%M+00:00)
-app tinker --execute "app(App\\Core\\DataRights\\ErasesAgain::class)->eraseAgain('$person') or print('held'); app()->call([new App\\Modules\\Foundation\\Jobs\\ShipDeletionLogJob, 'handle']);" | tail -15
+app tinker --execute "app(App\\Modules\\Accounts\\Actions\\DataRights\\EraseAgain::class)->eraseAgain('$person', new App\\Core\\DataRights\\ErasureRun('data_rights', 'data_rights.deletion_request', 'try', (string) Str::uuid7())) or print('held'); app()->call([new App\\Modules\\Foundation\\Jobs\\ShipDeletionLogJob, 'handle']);" | tail -15
 expect 'the person is erased' "$(q "SELECT erased_at IS NOT NULL FROM persons WHERE id = '$person'")" t
 q "INSERT INTO service_checks (service, checked_at, ok) VALUES ('web', now(), true)" >/dev/null
 docker exec -u postgres $T-db pgbackrest --stanza=dorodi check
