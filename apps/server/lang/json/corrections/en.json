@@ -1,0 +1,19 @@
+{
+    "corrections.title": "Please correct my record",
+    "corrections.intro": "Patients say that something in a paper you signed is wrong. Correct it in the consult and say so here, or say no with the reason.",
+    "corrections.none": "Nothing waits",
+    "corrections.none_message": "No patient asks you for a correction now.",
+    "corrections.asked": "Asked on {asked}, answer by {due}",
+    "corrections.papers": "Your consults with this patient",
+    "corrections.paper": "Consult of {date}",
+    "corrections.off": "The patient has switched the account off. Nothing can be answered now.",
+    "corrections.answer": "Your answer",
+    "corrections.answer.corrected": "I corrected it",
+    "corrections.answer.refused": "No, it stays as it is",
+    "corrections.answer_missing": "Choose your answer.",
+    "corrections.words": "What the patient will read",
+    "corrections.words_hint": "Say in plain words what you changed, or why not.",
+    "corrections.words_short": "Please write at least {count} letters.",
+    "corrections.send": "Send the answer",
+    "corrections.saved": "The answer is sent."
+}

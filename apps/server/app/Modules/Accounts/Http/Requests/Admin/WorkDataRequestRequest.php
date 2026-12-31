@@ -43,7 +43,8 @@ final class WorkDataRequestRequest extends FormRequest
         return [
             'assign' => ['sometimes', 'string', 'in:me'],
             'retry_export' => ['sometimes', 'accepted'],
-            'status' => ['required_without_all:assign,retry_export', 'string', 'in:'.implode(',', TransitionDataRequest::statuses())],
+            'doctor_of' => ['sometimes', 'required', 'string', 'max:40'],
+            'status' => ['required_without_all:assign,retry_export,doctor_of', 'string', 'in:'.implode(',', TransitionDataRequest::statuses())],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'outcome' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'version' => ['sometimes', 'nullable', 'string', 'max:64'],

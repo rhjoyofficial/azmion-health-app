@@ -209,6 +209,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'console_day',
         'console_vault',
         'console_videos',
+        // WP-19: requests about signed papers.
+        'corrections',
         'data',
         'doctors',
         'duty_desk',

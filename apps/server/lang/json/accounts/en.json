@@ -1185,5 +1185,11 @@
     "accounts.phone_move.toast.returned_changed": "The number is back and the account is open. Some things changed since the move and were not undone: read them here and ask the owner.",
     "accounts.phone_move.toast.returned_off": "The number is back. The account stays switched off, because its owner asked for the deletion before the number was moved. Read here what else changed since the move, and ask the owner.",
     "accounts.phone_move.toast.returned_undone": "The number is back and the account is open. The accept of the owner's own deletion was undone, because nobody else could look after the dependants of the family: that request is in progress again. Read here what else changed since the move, and ask the owner.",
-    "accounts.phone_move.toast.warned": "The warning was sent to the old number."
+    "accounts.phone_move.toast.warned": "The warning was sent to the old number.",
+    "accounts.admin.request.signer.title": "Give it to the doctor",
+    "accounts.admin.request.signer.description": "For a signed note or prescription. Only the doctor who signed it can correct it.",
+    "accounts.admin.request.signer.number": "Number of the booking or the prescription",
+    "accounts.admin.request.signer.hint": "It stands on the paper, for example BK-2027-000123.",
+    "accounts.admin.request.signer.missing": "Write the number.",
+    "accounts.admin.request.signer.give": "Give it to the doctor"
 }

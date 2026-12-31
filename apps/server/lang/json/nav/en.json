@@ -145,5 +145,6 @@
     "nav.console.shift_complaints": "Complaints of my shifts",
     "nav.console.performance": "My numbers",
     "nav.console.unfinished": "Not finished",
-    "nav.console.incident": "Something went wrong"
+    "nav.console.incident": "Something went wrong",
+    "nav.console.corrections": "Please correct my record"
 }

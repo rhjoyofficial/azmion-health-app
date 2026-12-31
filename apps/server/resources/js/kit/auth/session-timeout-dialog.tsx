@@ -20,6 +20,7 @@ import {
     Clapperboard,
     ClipboardList,
     ClipboardX,
+    FilePen,
     FileText,
     FlaskConical,
     FolderHeart,
@@ -587,6 +588,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/quality',
             permission: 'calls.recordings.watch',
         },
+        // WP-19: requests about papers this doctor signed.
+        {
+            key: 'corrections',
+            labelKey: 'nav.console.corrections',
+            icon: FilePen,
+            href: '/console/corrections',
+            permission: 'accounts.data_rights.process',
+        },
         // WP-19: "something went wrong", for the medical lead.
         {
             key: 'incident',
@@ -759,6 +768,7 @@ export function AuthWorkArea({
         | 'support'
         | 'complaints'
         | 'questions'
+        | 'corrections'
         | 'incident'
         | 'shift-complaints'
         | 'security';

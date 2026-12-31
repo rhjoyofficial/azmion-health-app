@@ -134,19 +134,22 @@ export default function DataRequest({
     const atForm = startedAt === 'form' && actions.update !== null;
     const accept = actions.acceptDeletion ?? null;
     const undo = actions.undoAccept ?? null;
+    const giveUrl = actions.giveToSigner ?? null;
     // The errors that stand somewhere of their own on the page as it is now; OtherErrors says the rest, so
     // a refusal at a field is not lost when its field is gone.
     const shownAtFields = [
         ...(actions.update === null ? [] : FORM_FIELDS),
         ...(accept === null ? [] : ['typed']),
         ...(undo === null ? [] : ['reason']),
+        ...(giveUrl === null ? [] : ['doctor_of']),
         // The refusal of an accept or an undo stands in its own box above the request.
         'acceptDeletion',
         'undoAccept',
     ];
     const [busy, setBusy] = useState<
-        'update' | 'assign' | 'retry' | 'accept' | 'undo' | null
+        'update' | 'assign' | 'give' | 'retry' | 'accept' | 'undo' | null
     >(null);
+    const [paperNumber, setPaperNumber] = useState('');
     const refusal = [
         ...linesOf(shared.acceptDeletion),
         ...linesOf(shared.undoAccept),
@@ -164,7 +167,7 @@ export default function DataRequest({
     const patch = (
         url: string,
         data: Record<string, string | number | boolean | null>,
-        kind: 'update' | 'assign' | 'retry',
+        kind: 'update' | 'assign' | 'give' | 'retry',
         onSuccess?: (page: { props: unknown }) => void,
     ) => {
         setBusy(kind);
@@ -490,6 +493,64 @@ export default function DataRequest({
                     </p>
                 </AdminCard>
             ) : null}
+            {giveUrl === null ? null : (
+                <AdminCard
+                    title={t('accounts.admin.request.signer.title')}
+                    description={t('accounts.admin.request.signer.description')}
+                >
+                    <form
+                        noValidate
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+
+                            if (paperNumber.trim() === '') {
+                                setErrors({
+                                    doctor_of: t(
+                                        'accounts.admin.request.signer.missing',
+                                    ),
+                                });
+
+                                return;
+                            }
+
+                            patch(
+                                giveUrl,
+                                { doctor_of: paperNumber.trim() },
+                                'give',
+                                () => setPaperNumber(''),
+                            );
+                        }}
+                    >
+                        <FormField
+                            label={t('accounts.admin.request.signer.number')}
+                            hint={t('accounts.admin.request.signer.hint')}
+                            error={errors.doctor_of}
+                            required
+                        >
+                            {(control) => (
+                                <TextInput
+                                    {...control}
+                                    autoComplete="off"
+                                    maxLength={40}
+                                    value={paperNumber}
+                                    onChange={(event) =>
+                                        setPaperNumber(event.target.value)
+                                    }
+                                />
+                            )}
+                        </FormField>
+                        <Button
+                            type="submit"
+                            variant="secondary"
+                            className="self-start"
+                            loading={busy === 'give'}
+                        >
+                            {t('accounts.admin.request.signer.give')}
+                        </Button>
+                    </form>
+                </AdminCard>
+            )}
             {actions.update ? (
                 <AdminCard title={t('accounts.admin.request.work.title')}>
                     <form

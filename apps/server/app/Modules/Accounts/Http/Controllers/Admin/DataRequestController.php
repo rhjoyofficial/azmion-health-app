@@ -155,6 +155,8 @@ final class DataRequestController
             'actions' => [
                 'update' => $next === [] ? null : $url,
                 'assignToMe' => $open && $row->assigned_to !== $reader->id ? $url : null,
+                // plan-WP-19 decision 27: a request about a signed paper goes to the doctor who signed it.
+                'giveToSigner' => $open && $row->type === 'correction' && Gate::allows('create', DataRightsRequest::class) ? $url : null,
                 'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) === AskerRight::Holds ? $url : null,
                 // Decision 33: the accept and its undo. There is no address that starts the end of a deletion.
                 'acceptDeletion' => $open && AcceptDeletion::startsFrom($row) && Gate::allows('accept', $row) ? $url.'/accept-deletion' : null,
@@ -170,6 +172,8 @@ final class DataRequestController
         $staff = self::actor($request);
         if ($request->has('assign')) {
             $work->assignToMe($staff, $req);
+        } elseif ($request->has('doctor_of')) {
+            $work->giveToSigner($staff, $req, (string) $request->input('doctor_of'));
         } elseif ($request->has('retry_export')) {
             $work->retryExport($staff, $req);
         } else {
