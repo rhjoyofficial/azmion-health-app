@@ -30,7 +30,7 @@ beforeEach(function (): void {
     [$this->user, $this->person] = BookingFixtures::signedUp();
     $booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-17 09:00'));
     Perks::coupon();
-    Perks::tokens($this->user->id, 6000, '2027-02-01 00:00:00+00');
+    Perks::tokens($this->user->id, 6000);
     Perks::paid($this->user, $booking->id, 430, 'WELCOME50', 20);
 });
 

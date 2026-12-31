@@ -332,6 +332,8 @@
     "settings_catalogue.helper.own_condition_to_duty_doctor.description": "The patient helper may forward a patient's own condition to the duty doctor.",
     "settings_catalogue.helper.report_reader.label": "Helper: report reader",
     "settings_catalogue.helper.report_reader.description": "The patient helper may read and explain reports.",
+    "settings_catalogue.helper.rewording.label": "Helper: approved texts in simpler words",
+    "settings_catalogue.helper.rewording.description": "The AI may say an approved text in simpler words. Turn it on only after the test phrases were passed: a \"not\" that the AI turns round is not always found. Off, the patient reads the approved text itself, and the AI is not asked for other words.",
     "settings_catalogue.helper.medicine_explainer.label": "Helper: medicine explainer",
     "settings_catalogue.helper.medicine_explainer.description": "The patient helper may explain medicines.",
     "settings_catalogue.helper.triage.label": "Helper: triage",
@@ -870,5 +872,13 @@
     "settings_catalogue.reviews.min_to_show.label": "Reviews before a rating shows",
     "settings_catalogue.reviews.min_to_show.description": "A doctor with fewer published reviews than this shows no rating and no words at all.",
     "settings_catalogue.reviews.group_size.label": "Reviews counted together",
-    "settings_catalogue.reviews.group_size.description": "The rating of a doctor changes once a month, and only when so many reviews have come or gone. So nobody can work out who gave which stars."
+    "settings_catalogue.reviews.group_size.description": "The rating of a doctor changes once a month, and only when so many reviews have come or gone. So nobody can work out who gave which stars.",
+    "settings_catalogue.retention.brake_rows.label": "Deletion brake: rows",
+    "settings_catalogue.retention.brake_rows.description": "The nightly deletion stops and takes nothing when one rule wants more rows than this. An admin looks first.",
+    "settings_catalogue.retention.brake_percent.label": "Deletion brake: part",
+    "settings_catalogue.retention.brake_percent.description": "The nightly deletion stops and takes nothing when one rule wants more than this part of its table (percent).",
+    "settings_catalogue.retention.brake_least_rows.label": "Deletion brake: always allowed",
+    "settings_catalogue.retention.brake_least_rows.description": "So few rows never stop the nightly deletion, however small the table is.",
+    "settings_catalogue.retention.service_checks.days.label": "Service check retention",
+    "settings_catalogue.retention.service_checks.days.description": "Days the minute checks of our services are kept."
 }

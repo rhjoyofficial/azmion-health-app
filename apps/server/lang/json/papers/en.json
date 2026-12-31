@@ -37,5 +37,6 @@
     "papers.with_order": "{what}, order {number}",
     "papers.purpose.service_order": "Dorodi service",
     "papers.line.partner_service": "Dorodi service",
-    "papers.line.discount": "Discount"
+    "papers.line.discount": "Discount",
+    "papers.purpose.doctor_chat": "Health consultation in writing"
 }

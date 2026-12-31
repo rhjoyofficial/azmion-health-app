@@ -28,6 +28,18 @@ final class PayAddress
         return "/app/people/{$personId}/orders/{$orderId}";
     }
 
+    /** The same page for a talk that goes to a doctor on duty for a fee (WP-21). */
+    public static function chat(string $personId, string $chatId): string
+    {
+        return "/app/people/{$personId}/doctor-chats/{$chatId}/pay";
+    }
+
+    /** The talk itself: its page is in the DoctorPortal module. */
+    public static function chatPage(string $chatId): string
+    {
+        return "/app/doctor-chats/{$chatId}";
+    }
+
     /** The same page for an open amount, paid alone. */
     public static function due(string $dueId): string
     {

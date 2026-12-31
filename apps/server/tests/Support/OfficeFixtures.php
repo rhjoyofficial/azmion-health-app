@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Booking\CancelBooking;
@@ -26,14 +27,18 @@ final class OfficeFixtures
 
     public const string SEARCH = 'X-Dorodi-Search';
 
-    /** A booking that is paid, made by the Actions. The start is Dhaka wall clock. */
-    public static function confirmed(User $booker, string $personId, string $doctorId, string $start): Booking
+    /**
+     * A booking that is paid, made by the Actions. The start is Dhaka wall clock. With $clock a second goes by before it is paid: two steps
+     * at one frozen moment stand in the order of their ids, and the first of these ids holds the real time.
+     */
+    public static function confirmed(User $booker, string $personId, string $doctorId, string $start, ?TestClock $clock = null): Booking
     {
         // A request binds itself to one person; each booking here is a request of its own.
         app()->forgetScopedInstances();
         // Who books for a child holds the role of the family first.
         PeopleFixtures::sync(Person::query()->where('user_id', $booker->id)->firstOrFail());
         $booking = BookingFixtures::held($booker, $personId, BookingFixtures::slot($doctorId, $start));
+        $clock?->advance('1 second');
         app(ConfirmBooking::class)->handle($booking->id, PaidBy::free(), $booker);
 
         return $booking->refresh();

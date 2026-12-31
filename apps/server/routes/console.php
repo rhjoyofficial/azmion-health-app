@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
+use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
@@ -40,6 +41,7 @@ use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
+use App\Modules\DoctorPortal\Jobs\EndUnpaidChatsJob;
 use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
@@ -188,6 +190,8 @@ Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping
 Schedule::job(new SettleSaleDebtsJob)->everyFiveMinutes()->withoutOverlapping();
 // plan-WP-22: orders at partners whose time to pay is over.
 Schedule::job(new EndUnpaidOrdersJob)->everyMinute()->withoutOverlapping();
+// plan-WP-21 point 17: talks for a doctor on duty that nobody paid.
+Schedule::job(new EndUnpaidChatsJob)->everyMinute()->withoutOverlapping();
 // Decision 14: a partner that does not answer is reminded, and then its order ends with the money back.
 Schedule::job(new SilentPartnersJob)->everyFiveMinutes()->withoutOverlapping();
 // plan-WP-22 decision 6: an order at a pharmacy whose prescription was replaced or cancelled.
@@ -298,6 +302,9 @@ Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
 
 // Decision 23: old words of calls and drafts, and old tasks.
 Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// What is past its days or years, rule by rule (plan-WP-25 decision 7). Beside the other lines of its minute, because it may take long.
+Schedule::command('retention:run')->dailyAt(RetentionNight::AT)->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

@@ -40,7 +40,7 @@ final class HelperTalksController
 
     public function send(Request $request, string $talk, #[CurrentUser] User $user, HelperInput $input): JsonResponse
     {
-        return self::shown($input->send($user, $talk, $request->input('client_key'), $request->input('text'), $request->input('topic'), $request->input('medicine')), 201);
+        return self::shown($input->send($user, $talk, $request->input('client_key'), $request->input('text'), $request->input('topic'), $request->input('medicine'), $request->input('value')), 201);
     }
 
     public function toDoctor(Request $request, string $talk, #[CurrentUser] User $user, SendTalkToDoctor $send): JsonResponse

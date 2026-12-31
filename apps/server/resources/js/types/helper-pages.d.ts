@@ -20,6 +20,7 @@ export type HelperLine = {
         | 'doctor_kind'
         | 'medicine'
         | 'which_medicine'
+        | 'value'
         | 'sent'
         | 'beyond_normal'
         | 'danger'
@@ -33,6 +34,7 @@ export type HelperLine = {
         | 'diagnosis_request'
         | 'out_of_scope'
         | 'not_own_medicine'
+        | 'not_own_value'
         | 'better_doctor'
         | 'no_approved_text'
         | 'unsafe_reply'
@@ -62,8 +64,14 @@ export type HelperTalk = {
     lines: HelperLine[];
     /** Why: there are older ones. */
     hasMore: boolean;
-    /** Why: the button "send to a doctor on duty". `chatId`: the newest case of this talk, to open it. */
-    doctor: { canSend: boolean; isOnDuty: boolean; chatId: string | null };
+    /** Why: the button "send to a doctor on duty". `chatId`: the newest case of this talk, to open it; none that nobody paid. */
+    doctor: {
+        canSend: boolean;
+        isOnDuty: boolean;
+        /** Why: said before it is sent. 0: free, as a danger always is. */
+        feeTaka: number;
+        chatId: string | null;
+    };
     /** Why: 999, helplines, hospitals. Only at the level `danger`. */
     help: HelpNow | null;
 };
@@ -83,7 +91,15 @@ export type DoctorAnswer = {
     /** Why: names the case in the address of older lines. */
     id: string;
     /** Why: `late` says "not answered yet, you can book". No time is promised before. */
-    state: 'waiting' | 'late' | 'answered' | 'closed';
+    state:
+        | 'unpaid'
+        | 'unpaid_ended'
+        | 'waiting'
+        | 'late'
+        | 'answered'
+        | 'closed';
+    /** Why: no doctor sees it before it is paid. Null: nothing is open. */
+    fee: { taka: number; payBy: string | null; payUrl: string } | null;
     /** Why: at most 50, the oldest first. */
     lines: {
         id: string;
@@ -124,6 +140,8 @@ export type HelperPage = {
     topics: { code: string; titleBn: string; titleEn: string }[];
     /** Why: the buttons "what is it for". */
     medicines: { id: string; name: string }[];
+    /** Why: the buttons "read this value out", the newest of each kind. Empty while the switch is off. */
+    values: { id: string; nameBn: string; nameEn: string; at: string }[];
     /** Why: how long one line may be. */
     longest: number;
     /** Why: the talk that is open. */

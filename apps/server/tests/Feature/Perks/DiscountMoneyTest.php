@@ -42,7 +42,7 @@ beforeEach(function (): void {
     $this->booking = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-17 09:00'));
     $this->coupon = Perks::coupon();
     Perks::loyalty($this->user->id);
-    $this->lot = Perks::tokens($this->user->id, 60000, '2027-02-01 00:00:00+00');
+    $this->lot = Perks::tokens($this->user->id, 60000);
     Pay::wallet($this->user->id, 30);
     $this->pay = fn (): Payment => Perks::paid($this->user, $this->booking->id, 350, 'WELCOME50', 20, useWallet: true);
     $this->back = function (int $bp): void {
@@ -205,6 +205,8 @@ describe('money goes back', function (): void {
 
     it('not because of the patient: the tokens that come back last a month at least', function (): void {
         ($this->pay)();
+        // They would have ended in two weeks. The database spends no token of a lot that is over by its own clock, so its end is written after the payment.
+        Perks::past('token_lots', $this->lot->id, ['expires_at' => '2027-02-01 00:00:00+00']);
         ($this->byHand)(380, 380);
 
         expect(TokenLot::query()->where('source', 'refund_reissue')->sole()->expires_at->toDateString())->toBe('2027-02-14');

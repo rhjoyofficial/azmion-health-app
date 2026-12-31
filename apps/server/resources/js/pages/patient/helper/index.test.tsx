@@ -221,12 +221,12 @@ it('shows the lines that go to a doctor and leaves out what is not ticked', asyn
 it.each([
     [
         'nobody is on duty',
-        { canSend: true, isOnDuty: false, chatId: null },
+        { canSend: true, isOnDuty: false, feeTaka: 0, chatId: null },
         /No doctor is on duty/,
     ],
     [
         'it was sent already',
-        { canSend: true, isOnDuty: true, chatId: 'c1' },
+        { canSend: true, isOnDuty: true, feeTaka: 0, chatId: 'c1' },
         'See what you sent to a doctor',
     ],
 ])('says so when %s', (_state, doctor, words) => {
@@ -236,4 +236,51 @@ it.each([
     expect(
         screen.queryByRole('button', { name: 'Send this to a doctor on duty' }),
     ).not.toBeInTheDocument();
+});
+
+it('says what sending costs before it is sent', async () => {
+    const doctor = { canSend: true, isOnDuty: true, chatId: null };
+    const open = async (feeTaka: number) => {
+        const { unmount } = renderKit(
+            <Helper
+                {...helperPage({
+                    talk: helperTalk({ doctor: { ...doctor, feeTaka } }),
+                })}
+            />,
+        );
+        await userEvent.click(
+            screen.getByRole('button', {
+                name: 'Send this to a doctor on duty',
+            }),
+        );
+        const { textContent } = screen.getByText(/Only your own lines go/);
+        unmount();
+
+        return textContent;
+    };
+
+    expect(await open(0)).toContain('It is free.');
+    const costs = await open(200);
+    expect(costs).toContain('200');
+    expect(costs).not.toContain('It is free.');
+});
+
+it('reads a value of a report out when its button is pressed, and shows no such button without one', async () => {
+    requestJson.mockResolvedValue(sent(helperTalk()));
+    const { unmount } = renderKit(<Helper {...helperPage()} />);
+    expect(screen.queryByText(/Values from the reports/)).toBeNull();
+    unmount();
+
+    const values = [
+        {
+            id: 'v1',
+            nameBn: 'HbA1c',
+            nameEn: 'HbA1c',
+            at: '2027-01-10T05:00:00Z',
+        },
+    ];
+    renderKit(<Helper {...helperPage({ values, talk: helperTalk() })} />);
+    await userEvent.click(button('HbA1c'));
+
+    expect(bodies()).toEqual([expect.objectContaining({ value: 'v1' })]);
 });

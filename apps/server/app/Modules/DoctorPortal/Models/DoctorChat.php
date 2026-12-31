@@ -26,7 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $fee_taka
  * @property string $status
  * @property string|null $assigned_doctor_id
- * @property string|null $checkout_id
+ * @property string|null $checkout_id the basket that paid it, written in the step to `waiting`
+ * @property CarbonImmutable|null $pay_by only with a fee
  * @property CarbonImmutable|null $assigned_at
  * @property string|null $claimed_shift_id
  * @property string|null $release_reason
@@ -50,6 +51,7 @@ final class DoctorChat extends Model
     {
         return [
             'fee_taka' => 'integer',
+            'pay_by' => 'immutable_datetime',
             'release_reason' => 'encrypted',
             'assigned_at' => 'immutable_datetime',
             'answered_at' => 'immutable_datetime',

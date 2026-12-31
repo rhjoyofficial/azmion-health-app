@@ -27,7 +27,7 @@ const CARD =
     'flex min-w-0 flex-col gap-4 rounded-lg border border-border-default bg-surface-card p-4';
 
 export default function Helper(page: HelperPage) {
-    const { barName, person, isOpen, rule, topics, medicines } = page;
+    const { barName, person, isOpen, rule, topics, medicines, values } = page;
     const { talksUrl, doctorsUrl, emergencyUrl, longest } = page;
     const { t, locale } = useI18n();
     const [draft, setDraft] = useState('');
@@ -210,6 +210,15 @@ export default function Helper(page: HelperPage) {
                                 label: name,
                             }))}
                             onPress={(medicine) => void send({ medicine })}
+                        />
+                        <Choices
+                            title={t('helper_page.values')}
+                            isBusy={isBusy}
+                            choices={values.map(({ id, nameBn, nameEn }) => ({
+                                id,
+                                label: locale === 'bn' ? nameBn : nameEn,
+                            }))}
+                            onPress={(value) => void send({ value })}
                         />
                     </>
                 )}

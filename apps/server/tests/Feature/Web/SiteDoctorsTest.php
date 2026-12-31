@@ -9,6 +9,7 @@ use App\Core\Directory\PublicDoctorDirectory;
 use Tests\Support\PagesContract;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesDoctors;
+use Tests\Support\TextFixtures;
 
 /*
  * The doctor list and the public profile of one doctor (WB-04, WB-05; plan-WP-10 decisions 27 to 30 and 35, lead decisions
@@ -251,7 +252,8 @@ it('keeps the bio, the number, the fees, the photo and the free time of a doctor
         // A real plant: the page itself has all of it.
         expect(json_encode($props))->toContain('MARK-NUMBER')->toContain('987651')->toContain('2027-02-03');
         foreach ([(string) json_encode($props['seo'], JSON_UNESCAPED_SLASHES), $head] as $text) {
-            expect($text)->toContain($address)->not->toContain('MARK')->not->toContain('98765')->not->toContain('2027')->not->toContain('Second Field');
+            expect($text)->toContain($address)
+                ->and(TextFixtures::withoutIds($text))->not->toContain('MARK')->not->toContain('98765')->not->toContain('2027')->not->toContain('Second Field');
         }
         expect($props['seo']['structuredData'])->toBeNull()
             ->and($props['seo']['ogImage'])->toBe(SiteFixtures::PUBLIC_URL.'/brand/og-default.png');

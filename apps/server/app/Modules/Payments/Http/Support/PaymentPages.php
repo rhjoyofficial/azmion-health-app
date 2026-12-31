@@ -33,15 +33,21 @@ final class PaymentPages
     /**
      * @param  User  $payer  whoever looks
      * @param  PersonBasis|null  $basis  null: whoever pays an own due of before may have no way to the person any more
-     * @param  string  $purposeId  the booking, or the order at a partner
+     * @param  string  $purposeId  the booking, the order at a partner, or the talk for a doctor on duty
      * @param  string|null  $dueId  an open amount that is paid alone
      * @return array<string, mixed> PayPage
      */
-    public function pay(User $payer, CheckoutOffer $offer, ?PersonBasis $basis, string $purposeId, ?string $dueId = null): array
+    public function pay(User $payer, CheckoutOffer $offer, ?PersonBasis $basis, string $purposeId, ?string $dueId = null, bool $isChat = false): array
     {
         $running = $offer->runs;
         $personId = $offer->facts->personId;
         $isOrder = $offer->facts->sale !== null;
+        $payAddress = match (true) {
+            $dueId !== null => PayAddress::due($dueId),
+            $isOrder => PayAddress::order($personId, $purposeId),
+            $isChat => PayAddress::chat($personId, $purposeId),
+            default => PayAddress::pay($personId, $purposeId),
+        };
 
         return [
             'barName' => in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver], true) ? $this->names->ofPerson($personId) : null,
@@ -51,7 +57,7 @@ final class PaymentPages
             'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
             'walletTaka' => $offer->walletTaka,
             'usesWallet' => $offer->usesWallet,
-            ...$this->price($payer, $offer, $dueId === null && ! $isOrder ? $purposeId : null),
+            ...$this->price($payer, $offer, $dueId === null && ! $isOrder ? $payAddress : null),
             'isPaidByAnother' => $offer->isPaidByAnother,
             'running' => $offer->running,
             'runningUrl' => match (true) {
@@ -61,37 +67,34 @@ final class PaymentPages
             },
             'stopUrl' => $running === null ? null : self::address($running->id).'/stop',
             'isPractice' => $offer->isPractice,
-            'payUrl' => match (true) {
-                ! $offer->isOpen => null,
-                $dueId !== null => PayAddress::due($dueId),
-                $isOrder => PayAddress::order($personId, $purposeId),
-                default => PayAddress::pay($personId, $purposeId),
-            },
+            'payUrl' => $offer->isOpen ? $payAddress : null,
             'bookingUrl' => match (true) {
                 $dueId !== null => WalletPages::WALLET,
                 $isOrder => PayAddress::orderPage($personId, $purposeId),
+                $isChat => PayAddress::chatPage($purposeId),
                 default => self::booking($personId, $purposeId),
             },
             'isDueAlone' => $dueId !== null,
             'isOrder' => $isOrder,
+            'isChat' => $isChat,
         ];
     }
 
     /**
      * The sums of both ways to pay, and what a code and tokens do to them.
      *
-     * @param  string|null  $bookingId  null: a due is paid alone, or an order at a partner is paid, and nothing makes that less
+     * @param  string|null  $payAddress  the page this belongs to; null: a due is paid alone, or an order at a partner is paid, and nothing makes that less
      * @return array<string, mixed> PriceAnswer
      */
-    public function price(User $payer, CheckoutOffer $offer, ?string $bookingId): array
+    public function price(User $payer, CheckoutOffer $offer, ?string $payAddress): array
     {
         $discount = $offer->discount;
 
         return [
             'withWallet' => $offer->withWallet?->toArray(),
             'withoutWallet' => $offer->withoutWallet->toArray(),
-            'discount' => $bookingId === null || ! $payer->can('perks.rewards.use') ? null : [
-                'url' => PayAddress::pay($offer->facts->personId, $bookingId).'/quote',
+            'discount' => $payAddress === null || ! $payer->can('perks.rewards.use') ? null : [
+                'url' => $payAddress.'/quote',
                 'takesCodes' => $this->settings->bool('coupons.enabled'),
                 'code' => $discount->couponCode,
                 'codeTaka' => $discount->couponTaka,
@@ -116,6 +119,7 @@ final class PaymentPages
             'stateUrl' => self::address($payment->id).'/state',
             'bookingUrl' => $sees ? $this->page($basket) : null,
             'isOrder' => Purposes::isOrder($basket),
+            'isChat' => Purposes::isChat($basket),
             'payAgainUrl' => $sees && in_array($end, ['failed', 'over', 'wrong_sum'], true) && $this->mayStart($payment) ? $this->purposes->payAddress($basket) : null,
             'paymentUrl' => self::address($basket->id),
         ];
@@ -155,6 +159,7 @@ final class PaymentPages
             'isPaperBeingMade' => $this->papers->isBeingMade($basket->id),
             'bookingUrl' => $this->purposes->of($basket->purpose_type)->mayPay($payer, $basket->purpose_id) ? $this->page($basket) : null,
             'isOrder' => Purposes::isOrder($basket),
+            'isChat' => Purposes::isChat($basket),
             'askRefundUrl' => $payment->mayAsk() && ! $isAsked ? self::address($basket->id).'/refund-request' : null,
             'isRefundAsked' => $isAsked,
             'refundAnswer' => $asked?->answer,
@@ -229,6 +234,9 @@ final class PaymentPages
     {
         if (Purposes::isOrder($basket)) {
             return PayAddress::orderPage($basket->person_id, $basket->purpose_id);
+        }
+        if (Purposes::isChat($basket)) {
+            return PayAddress::chatPage($basket->purpose_id);
         }
         $bookingId = $this->purposes->bookingOf($basket);
 

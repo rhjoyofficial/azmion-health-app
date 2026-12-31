@@ -243,5 +243,9 @@
     "payments.pay.tokens_part_until": "এর মধ্যে {tokens} টোকেনের মেয়াদ {day} পর্যন্ত।",
     "payments.pay.tokens": "আমার টোকেন ব্যবহার করুন",
     "payments.pay.tokens_worth": "আপনার টোকেন দিয়ে এর {taka} পর্যন্ত দেওয়া যায়।",
-    "payments.pay.price_lost": "নতুন পরিমাণ আসেনি। আবার চেষ্টা করুন।"
+    "payments.pay.price_lost": "নতুন পরিমাণ আসেনি। আবার চেষ্টা করুন।",
+    "payments.pay.to_chat": "আপনার প্রশ্নে ফিরে যান",
+    "payments.pay.over_chat_body": "আপনার প্রশ্নটি খুলে আবার দেখুন।",
+    "payments.open_chat": "আপনার প্রশ্ন খুলুন",
+    "payments.wait.paid_chat_body": "আপনার প্রশ্ন দায়িত্বরত ডাক্তারদের কাছে গেছে।"
 }

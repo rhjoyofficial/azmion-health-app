@@ -8,6 +8,7 @@ use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\PatientIds;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonSide;
@@ -190,6 +191,21 @@ function pasRemovedQuestions(Closure $ask): array
 
     return array_values(array_filter($asked, fn (string $sql): bool => str_contains($sql, 'then_in')));
 }
+
+it('leaves out nobody whom a viewer stands by when it lists their side', function (): void {
+    [$viewers, $people] = pasWorld();
+    $yes = 0;
+    foreach ($viewers as $name => $viewer) {
+        app()->forgetScopedInstances();
+        $side = app(PatientIds::class)->sideOf($viewer)['persons'];
+        foreach ($people as $who => $person) {
+            $stands = app(PersonAccess::class)->standsBy($viewer, $person->id);
+            expect(in_array($person->id, $side, true))->toBe($stands, "{$name} and {$who}");
+            $yes += $stands ? 1 : 0;
+        }
+    }
+    expect($yes)->toBeGreaterThan(40);
+});
 
 it('gives every viewer the answer of before about every person, in every scope and at four moments', function (): void {
     [$viewers, $people] = pasWorld();

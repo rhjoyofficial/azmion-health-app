@@ -51,6 +51,8 @@ const RECPAGE16_DOORS = [
     'GET admin/recording-requests' => ['OPS', 'ML', 'ADM'],
     'POST admin/recording-requests/{recordingRequest}/decide' => ['ML', 'ADM'],
     'POST admin/recording-requests/{recordingRequest}/deliver' => ['OPS'],
+    // Who looked at recordings, in numbers: the right to read the audit log (WP-24b).
+    'GET admin/recording-views' => ['ML', 'ADM'],
     'GET admin/quality-reviews' => ['ML'],
     'GET admin/quality-reviews/{review}' => ['ML'],
     'POST admin/quality-reviews/{review}' => ['ML'],

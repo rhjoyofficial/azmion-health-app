@@ -11,6 +11,8 @@ use App\Modules\DoctorPortal\Actions\Notes\SignNotes;
 use App\Modules\DoctorPortal\DataRights\ChatSection;
 use App\Modules\DoctorPortal\Events\DoctorChatAnswered;
 use App\Modules\DoctorPortal\Support\ChatNotices;
+use App\Modules\DoctorPortal\Support\DoctorChatPurpose;
+use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Prescriptions\Contracts\LockNotes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -31,6 +33,7 @@ final class DoctorPortalServiceProvider extends ServiceProvider
         $this->app->bind(LockNotes::class, SignNotes::class);
         $this->app->bind(DoctorsDay::class, ReadMyDay::class);
         $this->app->tag(ChatSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(DoctorChatPurpose::class, CheckoutPurpose::TAG);
     }
 
     public function boot(): void
