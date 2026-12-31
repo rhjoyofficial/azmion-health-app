@@ -120,18 +120,5 @@
     "recording_office.emergency.note_hint": "Needed unless it was right.",
     "recording_office.emergency.save": "Save",
     "recording_office.emergency.saved": "It is saved.",
-    "recording_office.emergency.home": "{count} emergency accesses wait too long",
-    "recording_office.severity.near_miss": "Nearly happened, no harm",
-    "recording_office.severity.low": "Slight",
-    "recording_office.severity.moderate": "Moderate",
-    "recording_office.severity.severe": "Severe",
-    "recording_office.severity.death": "Somebody died",
-    "recording_office.incident_kind.medication": "Medicine",
-    "recording_office.incident_kind.wrong_person": "Wrong person",
-    "recording_office.incident_kind.delay": "Came too late",
-    "recording_office.incident_kind.communication": "Was not told or misunderstood",
-    "recording_office.incident_kind.emergency_access": "Emergency access",
-    "recording_office.incident_kind.technical": "The app or the call failed",
-    "recording_office.incident_kind.privacy": "Privacy",
-    "recording_office.incident_kind.other": "Something else"
+    "recording_office.emergency.home": "{count} emergency accesses wait too long"
 }

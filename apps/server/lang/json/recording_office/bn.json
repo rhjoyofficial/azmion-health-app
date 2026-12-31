@@ -120,18 +120,5 @@
     "recording_office.emergency.note_hint": "ঠিক না হলে লিখতেই হবে।",
     "recording_office.emergency.save": "সংরক্ষণ করুন",
     "recording_office.emergency.saved": "সংরক্ষণ করা হয়েছে।",
-    "recording_office.emergency.home": "{count}টি জরুরি প্রবেশ দেখা বাকি আছে",
-    "recording_office.severity.near_miss": "ঘটতে যাচ্ছিল, ক্ষতি হয়নি",
-    "recording_office.severity.low": "সামান্য",
-    "recording_office.severity.moderate": "মাঝারি",
-    "recording_office.severity.severe": "গুরুতর",
-    "recording_office.severity.death": "কেউ মারা গেছেন",
-    "recording_office.incident_kind.medication": "ওষুধ",
-    "recording_office.incident_kind.wrong_person": "ভুল ব্যক্তি",
-    "recording_office.incident_kind.delay": "দেরি",
-    "recording_office.incident_kind.communication": "জানানো হয়নি বা ভুল বোঝা হয়েছে",
-    "recording_office.incident_kind.emergency_access": "জরুরি প্রবেশ",
-    "recording_office.incident_kind.technical": "অ্যাপ বা কল কাজ করেনি",
-    "recording_office.incident_kind.privacy": "গোপনীয়তা",
-    "recording_office.incident_kind.other": "অন্য কিছু"
+    "recording_office.emergency.home": "{count}টি জরুরি প্রবেশ দেখা বাকি আছে"
 }

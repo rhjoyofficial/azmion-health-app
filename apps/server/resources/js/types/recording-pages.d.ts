@@ -167,3 +167,14 @@ export type EmergencyReviewsPage = {
     noteMin: number;
     noteMax: number;
 };
+
+/** components `console/incidents/new` and `admin/incidents/new` (DC-20, plan-WP-19 decision 26). POST `saveUrl` { kind, severity, words, consult_id }. */
+export type IncidentFormPage = {
+    /** The consult it is about, when the writer came from one that is theirs to name. */
+    consultId: string | null;
+    kinds: string[];
+    severities: string[];
+    wordsMin: number;
+    wordsMax: number;
+    saveUrl: string;
+};

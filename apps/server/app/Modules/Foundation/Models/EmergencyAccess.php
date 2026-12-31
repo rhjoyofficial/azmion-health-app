@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -37,7 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $review_note_enc
  */
 #[UseFactory(EmergencyAccessFactory::class)]
-final class EmergencyAccess extends Model
+final class EmergencyAccess extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<EmergencyAccessFactory> */
     use HasFactory, ModuleRecord;
@@ -48,6 +50,12 @@ final class EmergencyAccess extends Model
 
     // Append-only except the review columns: no updated_at column.
     public const UPDATED_AT = null;
+
+    /** Words of the program and the number of an incident. The reason and the note are never given to the audit log. */
+    public function auditFields(): array
+    {
+        return ['actor_role' => AuditField::Clear, 'context_type' => AuditField::Clear, 'review_outcome' => AuditField::Clear, 'incident' => AuditField::Clear];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -169,6 +169,12 @@ export const adminNav: NavNode[] = [
                 href: '/admin/emergency-access',
                 permissions: ['foundation.emergency_access.review'],
             },
+            {
+                key: 'incident',
+                labelKey: 'admin_nav.incident',
+                href: '/admin/incidents/new',
+                permissions: ['admin.incidents.report'],
+            },
             // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
             {
                 key: 'doctor-applications',

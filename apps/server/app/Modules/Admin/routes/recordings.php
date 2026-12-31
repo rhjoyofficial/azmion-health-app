@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Actions\Incidents\ReportIncident;
 use App\Modules\Admin\Http\Controllers\EmergencyReviewController;
+use App\Modules\Admin\Http\Controllers\IncidentReportController;
 use App\Modules\Admin\Http\Controllers\OwnQualityController;
 use App\Modules\Admin\Http\Controllers\QualityReviewController;
 use App\Modules\Admin\Http\Controllers\RecordingRequestController;
@@ -30,6 +32,11 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
         Route::get('/', [EmergencyReviewController::class, 'index'])->name('index');
         Route::post('{access}/review', [EmergencyReviewController::class, 'store'])->whereUuid('access')->name('review');
     });
+    // An incident of anybody of the office (plan-WP-19 decision 26). The log itself is WP-24.
+    Route::prefix('incidents')->middleware('can:'.ReportIncident::REPORT)->name('incidents.')->group(function (): void {
+        Route::get('new', [IncidentReportController::class, 'admin'])->name('create');
+        Route::post('/', [IncidentReportController::class, 'store'])->middleware('throttle:booking_write')->name('store');
+    });
     Route::prefix('quality-reviews')->middleware('can:'.RecordingOffice::REVIEW)->name('quality-reviews.')->group(function (): void {
         Route::get('/', [QualityReviewController::class, 'index'])->name('index');
         Route::get('{review}', [QualityReviewController::class, 'show'])->whereUuid('review')->name('show');
@@ -39,3 +46,8 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
 
 Route::get('console/quality', OwnQualityController::class)->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.CallPermissions::WATCH, 'throttle:api'])
     ->name('console.quality');
+
+Route::prefix('console/incidents')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.ReportIncident::REPORT, 'throttle:api'])->name('console.incidents.')->group(function (): void {
+    Route::get('new', [IncidentReportController::class, 'console'])->name('create');
+    Route::post('/', [IncidentReportController::class, 'store'])->middleware('throttle:booking_write')->name('store');
+});

@@ -255,7 +255,7 @@ function Review({
                     onChange={setSeverity}
                     options={severities.map((value) => ({
                         value,
-                        label: t(`recording_office.severity.${value}`),
+                        label: t(`incident.severity.${value}`),
                     }))}
                 />
             ) : null}

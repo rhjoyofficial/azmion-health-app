@@ -96,7 +96,8 @@ final class ReportIncident
         }, 3);
     }
 
-    private function consult(User $by, string $consultId): ConsultState
+    /** @throws NotFoundHttpException a consult that is not theirs to name */
+    public function consult(User $by, string $consultId): ConsultState
     {
         $consult = Str::isUuid($consultId) ? $this->consults->find(strtolower($consultId)) : null;
         if ($consult === null || ! $this->mayName($by, $consult)) {
