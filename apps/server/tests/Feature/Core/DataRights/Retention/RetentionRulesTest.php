@@ -145,9 +145,9 @@ it('takes the messages of a call when the years of that health record are over, 
 
 it('keeps the last good backup and the last good drill, however old they are', function (): void {
     $run = fn (string $kind, string $day, string $status = 'ok'): string => (string) BackupRun::factory()->create(['kind' => $kind, 'status' => $status, 'started_at' => w25r_day($day), 'finished_at' => w25r_day($day)])->id;
-    $run('db_dump', '2025-01-01');
-    $run('db_dump', '2025-01-02', 'failed');
-    $left = [$run('db_dump', '2025-02-01'), $run('db_dump', '2025-02-02', 'failed'), $run('restore_drill', '2024-01-01'), $run('bucket_sync', '2026-06-03'), $run('bucket_sync', '2026-07-01')];
+    $run('db_full', '2025-01-01');
+    $run('db_full', '2025-01-02', 'failed');
+    $left = [$run('db_full', '2025-02-01'), $run('db_full', '2025-02-02', 'failed'), $run('restore_drill', '2024-01-01'), $run('files_copy', '2026-06-03'), $run('files_copy', '2026-07-01')];
 
     expect(w25r_nights('foundation.backup_runs')->only(['status', 'due', 'deleted']))->toBe(['status' => 'done', 'due' => 2, 'deleted' => 2])
         ->and(BackupRun::query()->pluck('id')->all())->toEqualCanonicalizing($left);

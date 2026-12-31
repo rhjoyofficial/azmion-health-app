@@ -231,7 +231,7 @@ it('names on the own person the dependants nobody else could keep, and the days 
         PeopleFixtures::web($who);
         [$component, $props] = PeopleFixtures::page('/app/account/data-rights');
         expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
-            ->and($props['deletionWaitDays'])->toBe(60)
+            ->and($props['deletionWaitDays'])->toBe(60)->and($props['copyDays'])->toBe(35)
             ->and(array_filter(array_slice($props['people'], 1), fn (array $person): bool => array_key_exists('soleManagerOf', $person)))->toBe([]);
 
         return $props['people'][0]['soleManagerOf'];
