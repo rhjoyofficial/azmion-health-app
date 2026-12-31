@@ -276,7 +276,7 @@ Order: lead, A to D side by side, stitching, then 21b in two groups (E pay and v
 - A caregiver sees values only with the right to the vault, and every login needs `vault.records.read`.
 - **Rewording (19):** no third task. `patient_chat_answer` gets the approved texts and may give the text of its topic back in simpler words. `RewordedText` lets them pass only with the same numbers, no new number word, no dose word, no medicine of our list, 60 to 140 percent of the length, and, more than the plan asked, as many words for "no", the same danger signs, the same doctor, hospital and "now", the same script, no address. Everything else: the approved text itself.
 - What this check cannot see: a medicine written in Bangla letters, and a Bangla "not" grown into its verb. Before a real AI is connected the medical lead reads a set of its answers. The texts of medicines are not reworded.
-- **Rewording has no switch of its own:** it goes off with `helper.general_info`. Whether the medical lead wants one is asked.
+- **Rewording has a switch of its own, `helper.rewording`, off by default** (main, 31 Dec): the check does not see every "not" that is turned round. The medical lead may turn it on after the test phrases of point 20 were passed. Off, no text goes to the AI, words that are on their way are not shown, and the patient reads the approved text itself.
 - **Test sets (20):** the phrases have to come from people who did not write the matcher, so none were made here.
 
 ## Tried (29 Dec 2026, own database from the structure of today, made-up rows, removed again)

@@ -332,6 +332,8 @@
     "settings_catalogue.helper.own_condition_to_duty_doctor.description": "রোগী হেল্পার রোগীর নিজের অবস্থা ডিউটি ডাক্তারের কাছে পাঠাতে পারে।",
     "settings_catalogue.helper.report_reader.label": "হেল্পার: রিপোর্ট পড়া",
     "settings_catalogue.helper.report_reader.description": "রোগী হেল্পার রিপোর্ট পড়ে বুঝিয়ে দিতে পারে।",
+    "settings_catalogue.helper.rewording.label": "হেল্পার: অনুমোদিত লেখা সহজ ভাষায়",
+    "settings_catalogue.helper.rewording.description": "এআই অনুমোদিত লেখা সহজ ভাষায় বলতে পারে। পরীক্ষার বাক্যগুলোতে উত্তীর্ণ হওয়ার পরেই চালু করুন: এআই \"না\" উল্টে দিলে তা সব সময় ধরা পড়ে না। বন্ধ থাকলে রোগী অনুমোদিত লেখাটিই পড়েন, আর এআইকে অন্য ভাষায় বলতে বলা হয় না।",
     "settings_catalogue.helper.medicine_explainer.label": "হেল্পার: ওষুধ বোঝানো",
     "settings_catalogue.helper.medicine_explainer.description": "রোগী হেল্পার ওষুধ বুঝিয়ে দিতে পারে।",
     "settings_catalogue.helper.triage.label": "হেল্পার: ট্রায়াজ",

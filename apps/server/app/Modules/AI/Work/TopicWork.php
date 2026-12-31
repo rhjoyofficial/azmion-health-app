@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Which of our approved texts fits (plan-WP-21 decision 7)? The AI gives back a code out of the lists it was given, and may say the text of
- * that topic in simpler words (point 19): RewordedText lets them pass or not. A code that stands on no list is no answer: "we have no
+ * that topic in simpler words (point 19, `helper.rewording`, off by default): RewordedText lets them pass or not. A code that stands on no list is no answer: "we have no
  * approved text about this".
  */
 final class TopicWork extends HelperWork
@@ -55,8 +55,8 @@ final class TopicWork extends HelperWork
     public function inputs(string $subjectId, AiAbout $about): AiInputs
     {
         $language = HelperReplies::language((string) $this->talkOf($subjectId)?->user_id);
-
-        $left = self::MOST_TEXT;
+        // Without the switch no text leaves, and the AI has nothing to say in other words.
+        $left = $this->mayReword() ? self::MOST_TEXT : 0;
 
         return new AiInputs([...$this->asked($subjectId),
             'topics' => array_values($this->topics->all()->take(self::MOST_TOPICS)->map(static function (HelperTopic $topic) use ($language, &$left): array {
@@ -84,7 +84,7 @@ final class TopicWork extends HelperWork
         $kindId = $topic !== null || $result['speciality'] === null || ! $this->mayFindDoctors() ? null
             : DB::table('specialities')->where('is_active', true)->where('slug', $result['speciality'])->value('id');
         match (true) {
-            $topic !== null => $this->replies->topic($talk, $topic, $job->id, $this->reworded->passed($topic->{'body_'.HelperReplies::language($talk->user_id)}, $said)),
+            $topic !== null => $this->replies->topic($talk, $topic, $job->id, $this->mayReword() ? $this->reworded->passed($topic->{'body_'.HelperReplies::language($talk->user_id)}, $said) : null),
             $kindId !== null => $this->replies->doctorKind($talk, (string) $kindId, $job->id),
             default => $this->replies->refused($talk, Refusal::NoApprovedText, $job->id),
         };
@@ -95,6 +95,12 @@ final class TopicWork extends HelperWork
     {
         return $this->mayFindDoctors() ? array_values(DB::table('specialities')->where('is_active', true)->orderBy('sort')->orderBy('slug')->get(['slug', "name_{$language} as name"])
             ->map(static fn (object $kind): array => ['code' => (string) $kind->slug, 'name' => (string) $kind->name])->all()) : [];
+    }
+
+    /** Asked when the question leaves and again when the answer comes. */
+    private function mayReword(): bool
+    {
+        return $this->settings->fresh('helper.rewording') === true;
     }
 
     private function mayFindDoctors(): bool

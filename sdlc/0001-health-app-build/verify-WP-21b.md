@@ -9,7 +9,7 @@
 | What | Why it is open | Who closes it |
 |---|---|---|
 | The test sets of point 20: 200 danger phrases, 200 near ones, 100 refusals, 100 ordinary questions | They must come from people who did not write the matcher. **None were made** | owner, clinician |
-| Rewording has no switch of its own; it goes off with `helper.general_info` | The plan names none | medical lead |
+| Rewording is switched off (`helper.rewording`) | The check does not see every "not" that is turned round; it may go on after the test phrases were passed | medical lead |
 | A set of reworded answers, read by a doctor | Only the practice AI has answered | medical lead, before a real AI |
 | The fee of a talk | It stands at 0, so nothing costs money until the office sets one | owner |
 | Reading values is switched off (`helper.report_reader`) | As the plan says | medical lead |
@@ -27,6 +27,7 @@
 | Without the right to the vault: no button, no value, neutral words in old lines | `ReadValueTest`; red first |
 | Name and number of a value stand in no stored line and not in what goes to a doctor | `ReadValueTest` |
 | Words of the AI are shown only when they pass; otherwise the approved text itself | `RewordedTextTest`; red first |
+| With the switch off no text goes to the AI, and words on their way are not shown | `RewordedTextTest`; red first |
 
 "Red first" means: the test ran without the code and failed for the reason it is there for.
 

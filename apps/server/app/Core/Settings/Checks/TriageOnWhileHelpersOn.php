@@ -22,6 +22,7 @@ final class TriageOnWhileHelpersOn implements CrossSettingCheck
         'helper.doctor_finder',
         'helper.own_condition_to_duty_doctor',
         'helper.report_reader',
+        'helper.rewording',
         'helper.medicine_explainer',
     ];
 
