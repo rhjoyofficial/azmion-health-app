@@ -39,7 +39,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'last_notice_at' => 'WP-08 51', 'last_notice_to' => 'WP-08 51', 'stopped_at' => 'WP-08 51', 'stopped_by' => 'WP-08 51',
     ],
     // plan-WP-08: the download limit of an export (decision 30).
-    'export_jobs' => ['download_count' => 'WP-08 30'],
+    // plan-WP-24, migration 024010: the shape of the file, the moment it speaks of, why it failed, and one running order for one question (11).
+    'export_jobs' => ['download_count' => 'WP-08 30', 'format' => 'WP-24 11', 'as_of' => 'WP-24 8', 'failed_reason' => 'WP-24 8', 'params_hash' => 'WP-24 11'],
     // plan-WP-08: the support-checked number move with two people (decision 37).
     'phone_change_requests' => [
         'new_phone_enc' => 'WP-08 37', 'approved_by' => 'WP-08 37', 'approved_at' => 'WP-08 37', 'name_matched' => 'WP-08 37',
