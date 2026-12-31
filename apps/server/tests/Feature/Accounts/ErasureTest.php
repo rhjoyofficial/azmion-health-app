@@ -611,6 +611,8 @@ const ERASE_TYPED = [
     // WP-15c, decision 39: the words of a review are deleted, the stars stay as a number (ReviewDataTest).
     'reviews' => ['comment', 'comment_enc'],
     // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).
+    // WP-25: what staff noted when they decided about a line of misuse; it stays with the line for its years, and the page asks for no name.
+    'fraud_signals' => ['decided_note'],
     'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
     // WP-19: the words of a chat stay with the health record; why a doctor gave it back is emptied (ChatsTest).
     'doctor_chat_messages' => ['body_enc'], 'doctor_chats' => ['release_reason'],

@@ -741,7 +741,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(405)
+        ->and(count(catalogueRows()))->toBe(408)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -1001,7 +1001,7 @@ it('seeds exactly the 405 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(405)
+    expect($stored)->toHaveCount(408)
         ->and($problems)->toBe([]);
 });
 
