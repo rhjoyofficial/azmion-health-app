@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Audit;
 
 use App\Core\Audit\Models\AuditLog;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Core\Ids\SystemActor;
@@ -17,7 +18,7 @@ use InvalidArgumentException;
 /**
  * The history of one record for the AuditTrail panel (plan-WP-06 decision 27, R22): newest first, cursor pages,
  * only that record's rows. It has no route: each module adds the route and the policy that decide who may see a
- * trail (first WP-09), then returns this envelope as an Inertia prop.
+ * trail (first WP-09), then returns this envelope as an Inertia prop. The one list over many records is search().
  *
  *   $reader->forSubject('bookings', $booking->id, ListQuery::from($request))
  *
@@ -36,6 +37,7 @@ use InvalidArgumentException;
  * @phpstan-type AuditTrailActor array{kind: 'user'|'system', label: string|null, role: string|null}
  * @phpstan-type AuditTrailChange array{field: string, kind: 'clear'|'hidden', before: mixed, after: mixed}
  * @phpstan-type AuditTrailEntry array{id: string, occurred_at: string, action: string, actor: AuditTrailActor, acting_for: string|null, reason: string|null, changes: list<AuditTrailChange>}
+ * @phpstan-type AuditFound array{id: string, occurred_at: string, action: string, actor: AuditTrailActor, acting_for: string|null, reason: string|null, changes: list<AuditTrailChange>, actor_user_id: string|null, subject_type: string, subject_id: string}
  */
 final class AuditTrailReader
 {
@@ -79,28 +81,54 @@ final class AuditTrailReader
                 ->when($actions !== null, fn ($query) => $query->whereIn('action', $actions ?? [])),
         );
 
-        $rows = $page->data;
-        $labels = $this->actorLabels($rows);
-
-        /** @var list<AuditTrailEntry> $data */
-        $data = [];
-        foreach ($rows as $index => $row) {
-            $data[] = [
-                'id' => $row->id,
-                'occurred_at' => $row->occurred_at->utc()->format('Y-m-d\TH:i:s.v\Z'),
-                'action' => $row->action,
-                'actor' => $labels[$index],
-                'acting_for' => $row->acting_for_person_id,
-                'reason' => $row->reason,
-                'changes' => $this->changes($row->before ?? [], $row->after ?? []),
-            ];
-        }
-
         // A template type is widened on inference ('user' becomes string): state the element type.
         /** @var Paginated<AuditTrailEntry> $trail */
-        $trail = new Paginated($data, $page->meta, $page->links);
+        $trail = new Paginated($this->entries($page->data), $page->meta, $page->links);
 
         return $trail;
+    }
+
+    /**
+     * The rows of a time, over every record (AD-56), newest first by cursor. It gives everything a row holds for a trail, and what it is
+     * about: the caller shapes each row for its reader and sends none of it on as it is. A time with an end bounds the months that are
+     * read; every way in has an index with the time in it.
+     *
+     * @return Paginated<AuditFound>
+     */
+    public function search(AuditSearch $asked, ListQuery $list): Paginated
+    {
+        $without = PgArray::literal($asked->withoutIds);
+        $page = $list->filters([])->sorts()->defaultSort('-occurred_at')->cursor(
+            AuditLog::query()
+                ->select([...self::COLUMNS, 'subject_type', 'subject_id'])
+                ->where('occurred_at', '>=', AuditRowHash::time($asked->from))
+                ->where('occurred_at', '<', AuditRowHash::time($asked->until))
+                ->when($asked->actorUserId !== null, fn ($query) => $query->where('actor_user_id', $asked->actorUserId))
+                ->when($asked->action !== null, fn ($query) => $query->where('action', $asked->action))
+                ->when($asked->subjectType !== null, fn ($query) => $query->where('subject_type', $asked->subjectType))
+                ->when($asked->subjectId !== null, fn ($query) => $query->where('subject_id', $asked->subjectId))
+                ->when($asked->subjectTypes !== null, fn ($query) => $query->whereIn('subject_type', $asked->subjectTypes ?? []))
+                ->when($asked->withoutIds !== [], fn ($query) => $query->whereRaw('subject_id <> ALL (?::uuid[])', [$without])
+                    ->whereRaw('(actor_user_id IS NULL OR actor_user_id <> ALL (?::uuid[]))', [$without])
+                    ->whereRaw('(acting_for_person_id IS NULL OR acting_for_person_id <> ALL (?::uuid[]))', [$without])
+                    // However deep it stands: a search of the log says there what was looked for.
+                    ->whereRaw(<<<'SQL'
+                        NOT EXISTS (
+                            SELECT 1 FROM (VALUES (before), (after)) AS kept (fields), jsonb_path_query(kept.fields, 'strict $.**') AS one (value)
+                            WHERE jsonb_typeof(one.value) = 'string' AND lower(one.value #>> '{}') = ANY (?::text[])
+                        )
+                        SQL, [$without])),
+        );
+
+        $data = [];
+        foreach ($this->entries($page->data) as $index => $entry) {
+            $row = $page->data[$index];
+            $data[] = [...$entry, 'actor_user_id' => $this->isSystem($row->actor_user_id) ? null : $row->actor_user_id, 'subject_type' => $row->subject_type, 'subject_id' => $row->subject_id];
+        }
+        /** @var Paginated<AuditFound> $found */
+        $found = new Paginated($data, $page->meta, $page->links);
+
+        return $found;
     }
 
     /**
@@ -117,6 +145,29 @@ final class AuditTrailReader
         }
 
         return $this->forSubject($subject->getTable(), $key, $list, $actions);
+    }
+
+    /**
+     * @param  list<AuditLog>  $rows
+     * @return list<AuditTrailEntry>
+     */
+    private function entries(array $rows): array
+    {
+        $labels = $this->actorLabels($rows);
+        $data = [];
+        foreach ($rows as $index => $row) {
+            $data[] = [
+                'id' => $row->id,
+                'occurred_at' => $row->occurred_at->utc()->format('Y-m-d\TH:i:s.v\Z'),
+                'action' => $row->action,
+                'actor' => $labels[$index],
+                'acting_for' => $row->acting_for_person_id,
+                'reason' => $row->reason,
+                'changes' => $this->changes($row->before ?? [], $row->after ?? []),
+            ];
+        }
+
+        return $data;
     }
 
     /**

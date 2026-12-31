@@ -76,5 +76,7 @@
     "admin_nav.partner_orders": "Orders",
     "admin_nav.reviews": "Reviews",
     "admin_nav.consult_notes": "Notes of the doctors",
-    "admin_nav.deletions": "Deletions"
+    "admin_nav.deletions": "Deletions",
+    "admin_nav.audit_log": "Audit log",
+    "admin_nav.recording_views": "Looks at recordings"
 }
