@@ -23,6 +23,7 @@ use Tests\Support\DutyFixtures as Duty;
 use Tests\Support\DutyPagesContract;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures;
+use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures as Q;
 use Tests\Support\RosterFixtures;
 
@@ -70,6 +71,14 @@ function board_form(Booking $booking): string
     return $file->id;
 }
 
+/** This login and the patient of the booking are two logins of one human: one phone number. */
+function board_same_human(User $staff, Booking $booking): void
+{
+    [$number] = PeopleFixtures::patient('A Number');
+    PayFixtures::samePhone($staff, $number);
+    PayFixtures::samePhone(User::query()->findOrFail($booking->booked_by_user_id), $number);
+}
+
 it('gives a duty doctor counts and whether an offer waits, and nothing of anybody', function (): void {
     $first = Q::inLine();
     Q::inLine();
@@ -100,15 +109,15 @@ it('names for the supervisor who is there and who waits with whom, and writes th
         ->and(OfficeFixtures::reads($this->leader))->toBe([[$booking->person_id, 'staff_permission', 'SUP', $booking->id]]);
 });
 
-it('says that no shift runs, and is closed to everybody who is no doctor of a shift', function (): void {
+it('says that no shift runs, and is closed to everybody who is no doctor', function (): void {
     $off = RosterFixtures::doctor(['DUT'], 'Off Duty');
     Q::inLine();
     expect(($this->board)(Q::login($off)))->toMatchArray(['shift' => null, 'counts' => ['waiting' => 0, 'offered' => 0, 'assigned' => 0, 'doctors' => 0], 'isSupervisor' => false, 'rows' => [], 'members' => []]);
     $this->clock->set('2027-01-15 11:00:00');
     expect(($this->board)($this->leader))->toMatchArray(['shift' => null, 'isSupervisor' => false, 'rows' => []]);
 
-    OfficeFixtures::signIn(RosterFixtures::login(RosterFixtures::doctor([], 'Own Patients')), Surface::Console);
-    expect(OfficeFixtures::visit(BOARD)->status())->toBe(403);
+    // A doctor with own patients alone has the page of their offers, and no shift on it.
+    expect(($this->board)(RosterFixtures::login(RosterFixtures::doctor([], 'Own Patients'))))->toMatchArray(['shift' => null, 'isSupervisor' => false, 'rows' => [], 'members' => []]);
     OfficeFixtures::signIn($this->lead);
     expect(OfficeFixtures::visit(BOARD)->status())->toBeIn([302, 303, 403, 404]);
 });
@@ -168,7 +177,7 @@ it('gives the supervisor the form and the voice note after a reason, and writes 
         ->and(OfficeFixtures::reads($this->leader))->toBe([[$booking->person_id, 'staff_permission', 'SUP', $booking->id]])
         ->and((array) DB::table('audit_logs')->where('action', 'booking.form_read')->sole(['actor_user_id', 'subject_id', 'reason']))
         ->toBe(['actor_user_id' => $this->leader->id, 'subject_id' => $booking->id, 'reason' => FORM_WHY]);
-    expect(OfficeFixtures::visit($this->answer->json('voice.url'))->status())->toBe(200)->and(OfficeFixtures::reads($this->leader))->toHaveCount(2);
+    expect(OfficeFixtures::visit($this->answer->json('voice.url'))->getStatusCode())->toBe(200)->and(OfficeFixtures::reads($this->leader))->toHaveCount(2);
 });
 
 it('gives the medical lead the form of any booking, also when it is over', function (): void {
@@ -178,7 +187,7 @@ it('gives the medical lead the form of any booking, also when it is over', funct
 
     expect(($this->ask)($this->lead, $booking, isLead: true))->toBe(200)
         ->and(OfficeFixtures::reads($this->lead))->toBe([[$booking->person_id, 'staff_permission', 'ML', $booking->id]])
-        ->and(OfficeFixtures::visit($this->answer->json('voice.url'))->status())->toBe(200)
+        ->and(OfficeFixtures::visit($this->answer->json('voice.url'))->getStatusCode())->toBe(200)
         ->and(($this->ask)($this->leader, $booking))->toBe(404);
 });
 
@@ -197,7 +206,7 @@ it('is closed to', function (Closure $who, bool $isLead): void {
 
     expect(($this->ask)($user, $booking, isLead: $isLead))->toBeIn([302, 303, 403, 404])->and($this->answer->json('answers'))->toBeNull();
     $link = app(FileStore::class)->link(StoredFile::query()->findOrFail($file), $isLead ? 'admin.booking-forms.voice-note' : 'console.duty.forms.voice-note');
-    expect(OfficeFixtures::visit($link)->status())->toBeIn([302, 303, 403, 404])
+    expect(OfficeFixtures::visit($link)->getStatusCode())->toBeIn([302, 303, 403, 404])
         ->and(OfficeFixtures::reads())->toBe([])->and(DB::table('audit_logs')->where('action', 'booking.form_read')->count())->toBe(0);
 })->with([
     'a duty doctor of the shift' => [fn (): User => Q::login($this->one), false],
@@ -212,12 +221,12 @@ it('is closed to', function (Closure $who, bool $isLead): void {
         return $this->leader;
     }, false],
     'a supervisor who is the patient at home' => [function (Booking $booking): User {
-        PayFixtures::samePhone($this->leader, User::query()->findOrFail($booking->booked_by_user_id));
+        board_same_human($this->leader, $booking);
 
         return $this->leader;
     }, false],
     'a medical lead who is the patient at home' => [function (Booking $booking): User {
-        PayFixtures::samePhone($this->lead, User::query()->findOrFail($booking->booked_by_user_id));
+        board_same_human($this->lead, $booking);
 
         return $this->lead;
     }, true],

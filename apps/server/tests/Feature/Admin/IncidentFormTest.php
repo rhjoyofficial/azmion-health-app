@@ -51,7 +51,7 @@ it('takes no other kind, no other weight, no short text and no consult of somebo
     foreach ([['kind' => 'blame'], ['severity' => 'terrible'], ['words' => 'too short'], ['kind' => null], ['consult_id' => 'x']] as $wrong) {
         $this->postJson('/console/incidents', [...$this->said, ...$wrong])->assertStatus(422);
     }
-    $other = Consult::factory()->create(['booking_id' => Booking::factory()->instant()->create(['person_id' => $this->person->id])->id, 'person_id' => $this->person->id, 'doctor_id' => null]);
+    $other = Consult::factory()->create();
     foreach ([$other->id, (string) Str::uuid7(), 'x'] as $unknown) {
         expect(OfficeFixtures::visit("/console/incidents/new?consult={$unknown}")->status())->toBe(404);
     }

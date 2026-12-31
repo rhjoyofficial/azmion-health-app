@@ -143,7 +143,7 @@ it('leads there from a consult whose record is not open, and from no other', fun
     // Passed on, and the patient has not said yes to this doctor: only then there is something to ask for.
     $this->clock->advance('1 second');
     BookingIntervention::factory()->pass(QueueFixtures::FEE, QueueFixtures::FEE)->create([
-        'booking_id' => $booking->id, 'new_doctor_id' => AlertFixtures::doctorId($this->doctor), 'created_at' => $this->clock->now(), 'updated_at' => $this->clock->now(),
+        'booking_id' => $booking->id, 'doctor_id' => AlertFixtures::doctorId(AlertFixtures::also($this->shift)), 'new_doctor_id' => AlertFixtures::doctorId($this->doctor), 'created_at' => $this->clock->now(), 'updated_at' => $this->clock->now(),
     ]);
     app()->forgetScopedInstances();
     expect($urls()['history'])->toBeNull()->and($urls()['emergency'])->toBe(EMERGENCY_DOOR."/ask?place=consult&place_id={$consult}");

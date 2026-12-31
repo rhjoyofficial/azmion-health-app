@@ -117,6 +117,6 @@ it('opens nothing for its writer, and the recording for whoever looks into it', 
     $incident = ($this->report)($lead = FactorsFixtures::user(['ML'], kind: 'staff'), $consult->id);
     $cases = app(CasesOfRecordings::class);
 
-    expect($cases->isOpenFor(CaseKind::Incident, $incident->id, $consult->id, $lead))->toBeFalse()
-        ->and($cases->isOpenFor(CaseKind::Incident, $incident->id, $consult->id, FactorsFixtures::user(['ML'], kind: 'staff')))->toBeTrue();
+    expect($cases->isOpenFor($lead, $consult->id, CaseKind::Incident, $incident->id))->toBeFalse()
+        ->and($cases->isOpenFor(FactorsFixtures::user(['ML'], kind: 'staff'), $consult->id, CaseKind::Incident, $incident->id))->toBeTrue();
 });

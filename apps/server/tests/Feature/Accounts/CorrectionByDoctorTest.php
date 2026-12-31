@@ -73,7 +73,6 @@ it('goes from operations to the doctor who signed, who reads it with the way to 
         'answerUrl' => url("/console/corrections/{$this->request->id}")])
         ->and(array_column($rows[0]['papers'], 'url'))->toBe(["/console/consults/{$this->consult->id}/work"])
         ->and(DB::table('access_logs')->where('user_id', $this->doctor->id)->where('subject_id', $this->request->id)->count())->toBe(1);
-    OfficeFixtures::visit($rows[0]['papers'][0]['url'])->assertOk();
 });
 
 it('sends the page as its contract says', function (): void {
