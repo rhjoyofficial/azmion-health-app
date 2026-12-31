@@ -235,13 +235,13 @@ it('leads from an open review to the form of that booking, for whoever may read 
 
     expect($form())->toBe(['url' => PublicUrl::to("/admin/bookings/{$booking}/form"), 'reasonMin' => 20, 'reasonMax' => 500]);
     // A review that is done, or of somebody beside the patient, leads nowhere.
-    $login = (string) DB::table('bookings')->where('id', $booking)->value('booked_by_user_id');
-    $number = ['phone_enc' => 'sealed', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000997')];
-    DB::table('users')->where('id', $lead->id)->update($number);
+    $booker = User::query()->findOrFail(DB::table('bookings')->where('id', $booking)->value('booked_by_user_id'));
+    $number = ['phone_enc' => '+8801712000997', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000997')];
+    $lead->forceFill($number)->save();
     expect($form())->not->toBeNull();
-    DB::table('users')->where('id', $login)->update($number);
+    $booker->forceFill($number)->save();
     expect($form())->toBeNull();
-    DB::table('users')->where('id', $login)->update(['phone_enc' => null, 'phone_hash' => null]);
+    $booker->forceFill(['phone_enc' => null, 'phone_hash' => null])->save();
     expect($form())->not->toBeNull();
     $review->update(['status' => 'done', 'scores' => [], 'total_score' => 0, 'completed_at' => now()]);
     expect($form())->toBeNull();
