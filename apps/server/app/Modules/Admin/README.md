@@ -9,6 +9,12 @@ Areas, CMS entries and versions, incidents with their events, quality reviews, r
 - A recording request is approved, delivered or closed only with its approver (`approved_by` RESTRICT); a replay belongs to the request's recording (composite FK; an expired replay clears only the replay link).
 - `incident_events` is append-only; `daily_metrics` is keyed by its natural key, has no model and its `value` is signed (a metric, not money).
 
+## The audit log (WP-24b)
+
+- `Support/Audit/AuditThings` lists the kinds of things. Open: values and reason are shown. Every other kind, also one that nobody has listed, shows its kind and id alone. A new table whose changes the office should read goes into `OPEN`; `AuditThingsTest` refuses it when a patient stands behind it.
+- A search goes by POST and leaves one row `audit_log.searched`; its filter stays in the session, so no reason and no typed id stands in an address.
+- An id of a person or of a patient's login finds nothing, exactly as an unknown id does. Rows about the reader's own side are left out in the SQL.
+
 ## For later work packages
 
 - `daily_metrics` is written by a job with a plain upsert (no model, decision 16).
