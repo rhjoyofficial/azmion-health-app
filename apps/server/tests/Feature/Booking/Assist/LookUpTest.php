@@ -66,7 +66,7 @@ describe('the answer', function (): void {
     })->with([
         'nobody' => [fn () => $this->phone = LOOK_UP_UNKNOWN],
         'locked' => [fn () => User::query()->whereKey($this->user->id)->update(['status' => 'locked'])],
-        'closed' => [fn () => User::query()->whereKey($this->user->id)->update(['status' => 'closed'])],
+        'closed' => [fn () => User::query()->whereKey($this->user->id)->update(['status' => 'closed', 'closed_at' => now()])],
         'switched off' => [fn () => DeletionFixtures::off($this->person)],
         'one of our staff' => [fn () => $this->phone = (string) Help::worker()->phone_enc],
     ]);
@@ -78,7 +78,7 @@ describe('the answer', function (): void {
             app()->forgetScopedInstances();
             DB::flushQueryLog();
             DB::enableQueryLog();
-            lookUpAsk($this, $phone);
+            lookUpAsk($this, $phone)->assertStatus(303);
             DB::disableQueryLog();
 
             return count(DB::getQueryLog());
@@ -91,7 +91,7 @@ describe('the answer', function (): void {
 
     it('never tells the number, the whole name or an id', function (): void {
         lookUpAsk($this, $this->phone);
-        $page = json_encode($this->withHeaders(SettingsFixtures::inertia())->get('/hw')->json('props'), JSON_THROW_ON_ERROR);
+        $page = json_encode($this->withHeaders(SettingsFixtures::inertia())->get('/hw')->assertOk()->json('props'), JSON_THROW_ON_ERROR);
 
         expect($page)->not->toContain(substr($this->phone, 3))->not->toContain('Rahima')->not->toContain($this->person->id)->not->toContain($this->user->id);
     });
