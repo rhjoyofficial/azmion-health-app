@@ -15,6 +15,7 @@ use App\Modules\DoctorPortal\Models\DoctorTemplate;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Slot;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Prescriptions\Models\Medicine;
 use App\Modules\Support\Models\SupportTask;
@@ -39,7 +40,7 @@ function portalMissingId(): string
 function portalBasket(DoctorChat $chat, string $status): string
 {
     $id = Checkout::factory()->create(['person_id' => $chat->person_id, 'purpose_type' => 'doctor_chat', 'purpose_id' => $chat->id,
-        'subtotal_taka' => $chat->fee_taka, 'total_taka' => $chat->fee_taka])->id;
+        'subtotal_taka' => $status === 'free' ? 0 : $chat->fee_taka, 'total_taka' => $status === 'free' ? 0 : $chat->fee_taka])->id;
     if ($status !== 'open') {
         DB::table('checkouts')->where('id', $id)->update(['status' => $status, 'money_paid_taka' => $status === 'paid' ? $chat->fee_taka : 0]);
     }
@@ -257,6 +258,7 @@ describe('doctor_chats: status and frozen keys (RT-47)', function (): void {
         schemaRefuses(fn () => $chat->fresh()?->update([
             'status' => 'assigned', 'assigned_doctor_id' => Doctor::factory()->create()->id, 'assigned_at' => CarbonImmutable::now()]), 'status may not move from awaiting_payment to assigned');
 
+        Payment::factory()->paid()->create(['checkout_id' => $basket, 'amount_taka' => 100]);
         DB::table('checkouts')->where('id', $basket)->update(['status' => 'paid', 'money_paid_taka' => 100]);
         schemaAccepts($move);
     });

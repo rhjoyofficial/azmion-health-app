@@ -7,11 +7,11 @@ use App\Models\User;
 use App\Modules\DoctorPortal\Jobs\EndUnpaidChatsJob;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Support\DoctorChatPurpose;
-use App\Modules\Payments\Actions\Checkout\StartedPayment;
 use App\Modules\Payments\Actions\Checkout\StartPayment;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\PaymentProblem;
+use App\Modules\Payments\Support\StartedPayment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -85,7 +85,7 @@ function paid21_page(User $as, string $chatId): array
     app()->forgetScopedInstances();
     PeopleFixtures::web($as);
 
-    return PeopleFixtures::page("/app/doctor-chats/{$chatId}")['chat'];
+    return PeopleFixtures::page("/app/doctor-chats/{$chatId}")[1]['chat'];
 }
 
 /** What the doctor on duty is answered: the claim of a case. */
@@ -102,7 +102,7 @@ describe('before the money', function (): void {
         AiServiceFake::setting('doctor_chat.fee_taka', 300);
 
         expect($chat->only(['status', 'fee_taka', 'checkout_id', 'assigned_doctor_id']))->toBe(['status' => 'awaiting_payment', 'fee_taka' => 200, 'checkout_id' => null, 'assigned_doctor_id' => null])
-            ->and($chat->pay_by?->equalTo(app(Clock::class)->now()->addMinutes(15)))->toBeTrue()
+            ->and($chat->pay_by?->equalTo(app(Clock::class)->now()->addMinutes(10)))->toBeTrue()
             ->and(paid21_claim($this, $chat->id))->not->toBe(200)
             ->and($chat->refresh()->status)->toBe('awaiting_payment');
     });
@@ -247,7 +247,7 @@ describe('who may pay', function (): void {
         }
         app()->forgetScopedInstances();
         PeopleFixtures::web($this->scene->user);
-        $props = PeopleFixtures::page($page);
+        $props = PeopleFixtures::page($page)[1];
 
         expect($props['payUrl'])->toBe($page)->and($props['bookingUrl'])->toBe("/app/doctor-chats/{$chat->id}")->and($props['isChat'])->toBeTrue()
             ->and($props['withoutWallet']['to_pay_taka'])->toBe(200)->and($props['discount']['url'] ?? null)->toBe("{$page}/quote")
