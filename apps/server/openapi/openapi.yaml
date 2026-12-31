@@ -6046,7 +6046,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: language, in: query, description: 'That of the person when none is named.', schema: { type: string, enum: [bn, en] } }
+                - {
+                      name: language,
+                      in: query,
+                      description: 'That of the person when none is named.',
+                      schema: { type: string, enum: [bn, en] },
+                  }
             responses:
                 '200':
                     description: The topics.
@@ -6059,7 +6064,10 @@ paths:
                                 properties:
                                     data:
                                         type: array
-                                        items: { $ref: '#/components/schemas/VideoTopic' }
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/VideoTopic',
+                                            }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -6074,9 +6082,24 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: language, in: query, description: 'That of the person when none is named.', schema: { type: string, enum: [bn, en] } }
-                - { name: topic, in: query, description: 'The key of a topic.', schema: { type: string } }
-                - { name: q, in: query, description: 'A part of the title.', schema: { type: string, minLength: 2, maxLength: 60 } }
+                - {
+                      name: language,
+                      in: query,
+                      description: 'That of the person when none is named.',
+                      schema: { type: string, enum: [bn, en] },
+                  }
+                - {
+                      name: topic,
+                      in: query,
+                      description: 'The key of a topic.',
+                      schema: { type: string },
+                  }
+                - {
+                      name: q,
+                      in: query,
+                      description: 'A part of the title.',
+                      schema: { type: string, minLength: 2, maxLength: 60 },
+                  }
                 - { $ref: '#/components/parameters/Cursor' }
             responses:
                 '200':
@@ -6090,9 +6113,18 @@ paths:
                                 properties:
                                     data:
                                         type: array
-                                        items: { $ref: '#/components/schemas/VideoCard' }
-                                    meta: { $ref: '#/components/schemas/CursorMeta' }
-                                    links: { $ref: '#/components/schemas/CursorLinks' }
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/VideoCard',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -6134,7 +6166,12 @@ paths:
                 - bearer: []
             parameters:
                 - { $ref: '#/components/parameters/Id' }
-                - { name: quality, in: query, description: 'The version that plays first; without it the one of the low-data setting.', schema: { type: string, enum: [standard, low_data] } }
+                - {
+                      name: quality,
+                      in: query,
+                      description: 'The version that plays first; without it the one of the low-data setting.',
+                      schema: { type: string, enum: [standard, low_data] },
+                  }
             responses:
                 '200':
                     description: The addresses. Never cached.
@@ -6172,7 +6209,8 @@ paths:
                             required: [event]
                             properties:
                                 event: { type: string, enum: [complete] }
-                                quality: { type: string, enum: [standard, low_data] }
+                                quality:
+                                    { type: string, enum: [standard, low_data] }
             responses:
                 '204':
                     description: Counted.
@@ -6203,7 +6241,17 @@ paths:
                             properties:
                                 reason:
                                     type: string
-                                    enum: [person_shown, unsafe_advice, wrong_information, advertising, copyright, offensive, not_health, other]
+                                    enum:
+                                        [
+                                            person_shown,
+                                            unsafe_advice,
+                                            wrong_information,
+                                            advertising,
+                                            copyright,
+                                            offensive,
+                                            not_health,
+                                            other,
+                                        ]
                                 note: { type: [string, 'null'], maxLength: 500 }
             responses:
                 '204':
@@ -6223,7 +6271,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: file, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: file,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '200':
                     description: The film.
@@ -6249,7 +6302,12 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: video, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: video,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '200':
                     description: The subtitles.
@@ -6269,8 +6327,18 @@ paths:
             security:
                 - bearer: []
             parameters:
-                - { name: video, in: path, required: true, schema: { type: string, format: uuid } }
-                - { name: width, in: path, required: true, schema: { type: integer } }
+                - {
+                      name: video,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - {
+                      name: width,
+                      in: path,
+                      required: true,
+                      schema: { type: integer },
+                  }
             responses:
                 '200':
                     description: The picture.
@@ -9137,7 +9205,8 @@ components:
         VideoCard:
             type: object
             additionalProperties: false
-            required: [id, title, seconds, published_on, publisher, topic, cover]
+            required:
+                [id, title, seconds, published_on, publisher, topic, cover]
             properties:
                 id: { type: string, format: uuid }
                 title: { type: string }
@@ -9175,7 +9244,22 @@ components:
         Video:
             type: object
             additionalProperties: false
-            required: [id, title, seconds, published_on, publisher, topic, cover, language, description, health_note, bytes, captions_url, doctor_id]
+            required:
+                [
+                    id,
+                    title,
+                    seconds,
+                    published_on,
+                    publisher,
+                    topic,
+                    cover,
+                    language,
+                    description,
+                    health_note,
+                    bytes,
+                    captions_url,
+                    doctor_id,
+                ]
             properties:
                 id: { type: string, format: uuid }
                 title: { type: string }
@@ -9221,13 +9305,23 @@ components:
                         standard: { type: integer }
                         low_data: { type: integer }
                 captions_url: { type: [string, 'null'] }
-                doctor_id: { type: [string, 'null'], format: uuid, description: 'Whom to book; null for a video of the company.' }
+                doctor_id:
+                    {
+                        type: [string, 'null'],
+                        format: uuid,
+                        description: 'Whom to book; null for a video of the company.',
+                    }
         VideoStream:
             type: object
             additionalProperties: false
             required: [quality, standard, low_data]
             properties:
-                quality: { type: string, enum: [standard, low_data], description: 'The version to begin with.' }
+                quality:
+                    {
+                        type: string,
+                        enum: [standard, low_data],
+                        description: 'The version to begin with.',
+                    }
                 standard: { type: string }
                 low_data: { type: string }
         CursorMeta:

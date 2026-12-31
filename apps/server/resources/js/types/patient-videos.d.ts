@@ -16,7 +16,11 @@ export type PatientVideosPageProps = {
     /** Only active topics with a video in this language. */
     topics: { key: string; name: string }[];
     /** In force, checked. The list always stands in one language: that of the page until another one is chosen. */
-    filters: { q: string | null; topic: string | null; language: VideoLanguage };
+    filters: {
+        q: string | null;
+        topic: string | null;
+        language: VideoLanguage;
+    };
     /** The bare list. Query names: q, topic, language, cursor. */
     listHref: string;
     /** The place where the next page begins; null on the last page. */
