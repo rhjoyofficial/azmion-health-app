@@ -25,7 +25,8 @@ final class DailyMetricsJob implements ShouldQueue
 
     public function __construct()
     {
-        $this->onQueue(QueueName::Default);
+        // With the other long runs: the default queue hands a job out again after 90 seconds.
+        $this->onQueue(QueueName::Reports);
     }
 
     public function handle(DailyMetrics $metrics, Clock $clock): void
