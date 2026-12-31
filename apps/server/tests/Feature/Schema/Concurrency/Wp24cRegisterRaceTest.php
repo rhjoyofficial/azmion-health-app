@@ -39,7 +39,7 @@ beforeEach(function (): void {
         (new NotificationTemplateSeeder)->run();
         (new ConsentDocumentSeeder)->run();
         [$first, $second] = [Help::worker(), Help::worker()];
-        $code = fn (string $worker): string => OtpCode::factory()->create(['purpose' => 'sign_up', 'audience' => 'staff', 'asked_by_user_id' => $worker,
+        $code = fn (string $worker): string => OtpCode::factory()->create(['purpose' => 'sign_up', 'audience' => 'staff', 'asked_by_user_id' => $worker, 'asks_for' => 'register',
             'phone_hash' => BlindIndex::of(BlindIndex::PHONE, REGISTER_RACE_PHONE), 'consumed_at' => CarbonImmutable::now()])->id;
 
         return [$first, $second, [$first->id => $code($first->id), $second->id => $code($second->id)], AccountsFlowsFixtures::versions()];
@@ -79,7 +79,7 @@ it('makes one login of two clicks with one code', function (string $level): void
 it('makes one login of two workers, each with a right code', function (string $level): void {
     $second = $this->pair->raceThenAgain($level, ($this->register)($this->first), ($this->register)($this->second));
 
-    // The slower one hears that the number is taken. Asked once more they learn that it has an account, whose holder must say who the person is.
-    expect($second['waited'])->toBeTrue()->and($second['error'] === 'number_taken' || ($second['error'] === null && $second['value'] === null))->toBeTrue()
+    // The code of the slower one spoke of a login of one's own, and the number has one by now.
+    expect([$second['waited'], $second['error']])->toBe([true, 'help_new_code'])
         ->and(($this->left)())->toBe([1, 1, [$this->first->id]]);
 })->with(RacePair::LEVELS);

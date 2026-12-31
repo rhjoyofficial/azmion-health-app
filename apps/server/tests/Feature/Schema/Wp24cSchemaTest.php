@@ -105,6 +105,18 @@ describe('the code', function (): void {
         schemaRefuses($code('assist_session', '01942a2f-7f00-7000-8000-00000000000a'), 'otp_codes_asked_by_user_id_foreign');
     });
 
+    it('says what the yes is to, at a sign-up that a worker began and nowhere else', function (): void {
+        $staff = User::factory()->kind('staff')->create()->id;
+        $code = fn (string $purpose, ?string $by, ?string $asksFor) => fn () => OtpCode::factory()->create(['purpose' => $purpose, 'asked_by_user_id' => $by, 'asks_for' => $asksFor]);
+
+        foreach (['register', 'family'] as $asksFor) {
+            schemaAccepts($code('sign_up', $staff, $asksFor));
+            schemaRefuses($code('sign_up', null, $asksFor), 'otp_codes_asks_for_check');
+            schemaRefuses($code('assist_session', $staff, $asksFor), 'otp_codes_asks_for_check');
+        }
+        schemaRefuses($code('sign_up', $staff, 'anything'), 'otp_codes_asks_for_check');
+    });
+
     it('is needed for a session that a look-up opened, not for a patient registered here', function (): void {
         schemaRefuses(fn () => AssistSession::factory()->create(['code_id' => null]), 'the code that opens it is not the one of this number');
         schemaAccepts(fn () => AssistSession::factory()->registeredHere()->create());
@@ -214,6 +226,7 @@ it('goes back and comes again', function (): void {
     $migration->down();
     expect(Schema::hasColumn('assist_sessions', 'phone_hash'))->toBeFalse()->and(Schema::hasColumn('assist_sessions', 'code_id'))->toBeFalse()
         ->and(Schema::hasColumn('otp_codes', 'asked_by_user_id'))->toBeFalse()
+        ->and(Schema::hasColumn('otp_codes', 'asks_for'))->toBeFalse()
         ->and(DB::scalar("SELECT indexdef FROM pg_indexes WHERE indexname = 'assist_sessions_one_open_unique'"))->toContain('(health_worker_user_id, person_id)')
         ->and(DB::scalar("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'assist_sessions'::regclass AND NOT tgisinternal"))->toBe(0);
 

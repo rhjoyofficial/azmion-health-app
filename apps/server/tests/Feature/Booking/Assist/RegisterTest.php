@@ -121,6 +121,13 @@ describe('a number without an account', function (): void {
         expect(fn () => app(VerifyPin::class)->handle($login->fresh(), '481953'))->not->toThrow(Exception::class);
         FlowsFixtures::webSignIn($login->fresh(), 'app', '481953')->assertRedirect(url('/app'));
         $this->assertAuthenticatedAs($login);
+
+        // From here it is their profile, as after a sign-up of one's own: what the worker typed wrongly is put right.
+        $person = Person::query()->where('user_id', $login->id)->sole();
+        PeopleFixtures::form('put', "/app/people/{$person->id}/profile", ['name' => 'Rahima Akter', 'birth_date' => '13/05/1991', 'sex' => 'other', 'version' => PeopleFixtures::version($person)])
+            ->assertSessionHasNoErrors();
+        $person->refresh();
+        expect([$person->display_name, $person->birth_date->format('Y-m-d'), $person->sex])->toBe(['Rahima Akter', '1991-05-13', 'other']);
     });
 
     it('lets the patient put right what the worker typed wrongly', function (): void {
@@ -172,13 +179,20 @@ describe('a number without an account', function (): void {
     });
 
     it('is not made a second time when somebody else was quicker', function (): void {
-        $code = Help::registerCode($this->phone);
+        $code = Help::registerCode($this->phone, ['name' => 'Tuni', 'birth_date' => '01/05/2020']);
         PeopleFixtures::patient('Somebody Else')[0]->forceFill(['phone_enc' => $this->phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $this->phone)])->save();
 
-        Help::send('patients/verify', Help::agreed($code))->assertStatus(303);
+        // The code said "wants to register you". That is no yes to a person in one's family.
+        expect(registerRefusal(Help::send('patients/verify', Help::agreed($code))))->toBe('help_new_code')
+            ->and(Person::query()->count())->toBe(1)->and(Help::page()['step'])->toBe('agree')
+            ->and(registerRefusal(Help::send('patients/verify', Help::agreed($code))))->toBe('code_invalid');
 
-        // The number has an account by now, so the page asks to whose family the person belongs, and nothing was made.
-        expect(User::query()->where('account_kind', 'patient')->count())->toBe(1)->and(Person::query()->count())->toBe(1)->and(Help::page()['step'])->toBe('family');
+        $this->clock->advance('1 minute');
+        Help::send('patients/code')->assertSessionMissing('auth_problem');
+        expect((string) MessageLog::query()->where('template_key', 'otp.sign_up')->latest('id')->first()->body_enc)->toContain('পরিবারে');
+        Help::send('patients/verify', Help::agreed((string) FlowsFixtures::code($this->phone)))->assertSessionMissing('auth_problem');
+        Help::send('patients/family', ['relationship' => 'daughter'])->assertSessionHasNoErrors()->assertSessionMissing('auth_problem');
+        expect(Person::query()->where('display_name', 'Tuni')->sole()->user_id)->toBeNull()->and(User::query()->where('account_kind', 'patient')->count())->toBe(1);
     });
 });
 
@@ -313,6 +327,22 @@ describe('a number that has an account', function (): void {
         $mother = Person::query()->where('display_name', 'Amena Khatun')->sole();
         expect(registerConsents($mother->id))->toHaveCount(3)->and(registerConsents($mother->id)['dependant_permission'][1])->toBe('patient_otp');
     });
+
+    it('makes no login of its own from a code that spoke of a family', function (bool $afterTheCode): void {
+        $code = Help::registerCode($this->phone);
+        $leave = fn () => $this->holder->forceFill(['phone_enc' => '+8801911000009', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801911000009')])->save();
+        if ($afterTheCode) {
+            Help::send('patients/verify', Help::agreed($code))->assertSessionMissing('auth_problem');
+            $leave();
+            $answer = Help::send('patients/family', ['relationship' => 'mother']);
+        } else {
+            $leave();
+            $answer = Help::send('patients/verify', Help::agreed($code));
+        }
+
+        expect(registerRefusal($answer))->toBe('help_new_code')->and(registerLogin($this->phone))->toBeNull()->and(Person::query()->count())->toBe(1)
+            ->and(AssistSession::query()->count())->toBe(0)->and(Help::page()['step'])->toBe('agree');
+    })->with(['before the code is read out' => [false], 'at the family step' => [true]]);
 
     it('opens nothing for a family step that comes too late or twice', function (): void {
         $code = Help::registerCode($this->phone, ['name' => 'Tuni', 'birth_date' => '01/05/2020']);
