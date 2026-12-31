@@ -256,6 +256,15 @@ Order: lead, A to D side by side, stitching, then 21b in two groups (E pay and v
 - `StoreHelperAnswer` and `AnswerHelperJob` are not classes of their own: the tasks run through `RunTask` of plan-20. The contract `SomebodyWaits` makes it hold the talk first and write "a doctor should look at this" at every end without an answer.
 - `ai_chat_messages.source_type` knows `speciality` too: the answer "this kind of doctor" names its row.
 - `CheckDangerSigns` (WP-12) no longer takes "none of these" for the same answer as a danger that the AI saw a moment before.
+- **Which medicine a typed question names is found when the line is sent**, not in the worker: the reader is there then, their right is asked, and one line of the access log says who looked. The worker reads no prescription.
+- **A line about a medicine stores neutral words and `prescription_item_id`.** The name and the text are read at each opening, by the right of that moment, also for the own question. So a right that ends takes the name out of old lines as well (security check of 31 Dec).
+- **A closed talk cannot be sent to a doctor**, and a talk has one case at a time: the button opens the case that is there.
+- **`doctor_chat.fee_taka` must be 0** while the talk can be sent (setting check `DoctorChatIsFree`): there is no way yet to pay for a case.
+- "Not answered yet" is said by the page of the case, not by a notice. The notice `chat.answered` stands in the app alone, never in an SMS.
+- **Decision 24, wider:** a legal hold or an open complaint keeps a talk when it stands on the person OR on whoever wrote the talk. The night locks the rows of both people in the order of their ids; a complaint changes the closed talks (trigger, migration 021010), so filing or opening one again meets the night at every isolation level.
+- An account deletion deletes no talk, of the person or of the writer: the night does it when the time is over. Nobody can have one talk removed before; the plan has no such button.
+- `GET /api/v1/helper?person_id=` gives the apps what `GET /app/helper` gives the website: the rule, the topics and the own medicines. Without it an app has no buttons. The other addresses are those of spec/05. A press carries `client_key` in the body and needs no `Idempotency-Key`: a header that is missing would say no before the words of a danger were read.
+- In a talk that knows a danger the page has no field to write any more, only 999, the hospitals, sending to a doctor, and "it is no emergency", which begins a new talk.
 - The five settings carry the numbers of this plan; `doctor_chat.answer_hours` was not made by WP-19, so it stands here.
 
 ## Tried (29 Dec 2026, own database from the structure of today, made-up rows, removed again)
