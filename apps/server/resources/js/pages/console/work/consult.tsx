@@ -153,6 +153,14 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
                                     {t(`booking.label.${consult.label}`)}
                                 </Badge>
                             </div>
+                            {urls.incident === null ? null : (
+                                <a
+                                    href={urls.incident}
+                                    className="inline-flex min-h-touch items-center self-start text-label text-text-link underline underline-offset-4"
+                                >
+                                    {t('work_page.incident')}
+                                </a>
+                            )}
                         </header>
                     )}
                     {consult.closedForDoctor ? (

@@ -12,6 +12,9 @@ final class WorkPermissions
     /** Only with a seat on a running shift, for a patient of that shift (OpenEmergencyAccess). */
     public const string EMERGENCY_OPEN = 'foundation.emergency_access.open';
 
+    /** M11: "something went wrong" (plan-WP-19 decision 26); whose consult it is, ReportIncident asks. */
+    public const string INCIDENT = 'admin.incidents.report';
+
     public const string TEMPLATES = 'doctor_portal.templates.manage_own';
 
     public const string HISTORY = 'doctor_portal.patient_history.read';

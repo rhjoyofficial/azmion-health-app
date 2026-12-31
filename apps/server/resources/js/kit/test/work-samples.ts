@@ -93,6 +93,7 @@ export const workPage: WorkPage = {
         urls: {
             history: '/console/consults/c1/history',
             emergency: null,
+            incident: '/console/incidents/new?consult=c1',
             notes: '/console/consults/c1/notes',
             correct: '/console/consults/c1/notes/correct',
             back: '/console/bookings/b1',

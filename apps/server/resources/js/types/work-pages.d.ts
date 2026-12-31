@@ -36,6 +36,8 @@ export type WorkConsult = {
         history: string | null;
         /** The question of an emergency access; null while the record is open, or when this is no patient of the shift. */
         emergency: string | null;
+        /** The form "something went wrong", about this consult. */
+        incident: string | null;
         notes: string;
         correct: string;
         back: string;

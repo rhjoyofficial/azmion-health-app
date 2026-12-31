@@ -71,6 +71,7 @@ final readonly class ShowWorkspace
                 // Only while there is something to ask for: a patient of the shift whose record is not open to this doctor.
                 'emergency' => ! $opens && $consult->dutyShiftId !== null && in_array($consult->status, ConsultStatus::OPEN, true)
                     ? EmergencyWindows::askUrl($doctor, 'consult', $consult->id) : null,
+                'incident' => $doctor->can(WorkPermissions::INCIDENT) ? "/console/incidents/new?consult={$consult->id}" : null,
                 'notes' => "{$at}/notes",
                 'correct' => "{$at}/notes/correct",
                 'back' => "/console/bookings/{$consult->bookingId}",
