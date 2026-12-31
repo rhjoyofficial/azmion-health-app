@@ -69,7 +69,7 @@ final readonly class PayBesideController
 
         return AuthPages::render('admin/hw/wait', [
             'state' => PaymentPages::state($row), 'stateUrl' => $help->at("payments/{$row->id}/state"), 'bookingUrl' => $booking, 'isOrder' => false, 'isChat' => false,
-            'payAgainUrl' => in_array(PaymentEnd::of($row), ['failed', 'over', 'wrong_sum'], true) && $isStill ? $booking : null, 'paymentUrl' => $booking,
+            'payAgainUrl' => in_array(PaymentEnd::of($row), ['failed', 'over', 'wrong_sum'], true) && $isStill ? $booking : null, 'paymentUrl' => null,
         ]);
     }
 

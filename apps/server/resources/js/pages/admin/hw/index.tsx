@@ -2,6 +2,7 @@
 // the patient reads out, for whom it is, and the sessions that are open. The page never shows the number again, and "not
 // found" has one sentence whatever the reason. A phone in the hand is the usual screen. Who has no account yet is registered here
 // (decision 27, parts.tsx).
+import { Link } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -309,6 +310,16 @@ export default function HelpAPatient({
                                         })}
                                     </p>
                                 </div>
+                                <Button asChild>
+                                    <Link
+                                        href={one.url}
+                                        aria-label={t('assist.go_on_with', {
+                                            name: one.name,
+                                        })}
+                                    >
+                                        {t('assist.go_on')}
+                                    </Link>
+                                </Button>
                                 <Button
                                     variant="secondary"
                                     loading={busy === one.endUrl}
