@@ -328,6 +328,7 @@ const SAME_FILE: Record<string, string[]> = {
     'kit/accounts/consent-row.tsx': ['word'],
     'kit/accounts/scope-picker.tsx': ['scopeKey(scope, shared)'],
     'kit/admin/staff-invite-form.tsx': ['pair'],
+    'kit/ai/proposals.tsx': ['key'],
     'kit/auth/code-step.tsx': [
         'key',
         'areaKey[surface]',
