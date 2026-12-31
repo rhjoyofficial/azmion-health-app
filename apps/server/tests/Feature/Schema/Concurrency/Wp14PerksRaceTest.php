@@ -261,17 +261,24 @@ describe('earning', function (): void {
         expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])->and(($this->tokens)())->toBe([[500, 500, null]]);
     })->with(RacePair::LEVELS);
 
+    it('R18: two consults of one person count in the same moment: the step knows both', function (string $level): void {
+        [$one, $two] = ($this->credits)(500, 400);
+        $answer = $this->pair->raceThenAgain($level, ($this->count)($one), ($this->count)($two));
+        expect($answer)->toBe(['waited' => true, 'value' => $this->user->id, 'error' => null])
+            ->and($this->pair->on(fn (): array => [(int) DB::table('loyalty_status')->value('spend_taka_window'), (int) DB::table('loyalty_status')->value('paid_consults_window')]))->toBe([900, 2]);
+    })->with(RacePair::LEVELS);
+
     it('R8: two friends count at the last reward of the inviter: one is paid', function (string $level): void {
         $this->pair->committed(fn () => Pay::set('invite.max_rewards', 1));
         [$one] = ($this->friends)([$this->user, $this->user]);
         $answer = $this->pair->raceThenAgain($level, ($this->pay)($one->invite_code_id), ($this->pay)($one->invite_code_id));
-        expect($answer['waited'])->toBeTrue()->and(($this->paid)())->toBe(1);
+        expect($answer)->toBe(['waited' => true, 'value' => 'asked', 'error' => null])->and(($this->paid)())->toBe(1);
     })->with(RacePair::LEVELS);
 
     it('R10: one phone and two inviters: one reward', function (string $level): void {
         [$one, $two] = ($this->friends)([$this->user, $this->pair->committed(fn (): User => User::factory()->create())], 'one phone');
         $answer = $this->pair->raceThenAgain($level, ($this->pay)($one->invite_code_id), ($this->pay)($two->invite_code_id));
-        expect($answer['waited'])->toBeTrue()->and(($this->paid)())->toBe(1);
+        expect($answer)->toBe(['waited' => true, 'value' => 'asked', 'error' => null])->and(($this->paid)())->toBe(1);
     })->with(RacePair::LEVELS);
 
     it('R11: tokens end while a consult of the same person counts: both are done', function (string $level, bool $endFirst): void {
