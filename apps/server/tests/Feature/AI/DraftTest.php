@@ -62,10 +62,10 @@ function draft20_says(string $kind, array $items): void
     test()->ai->results[$kind] = ['items' => $items, 'not_heard' => []];
 }
 
-/** The doctor names one medicine in the call. @param array<string, mixed> $medicine */
+/** The doctor names one medicine in the call, with everything the draft has of it. @param array<string, mixed> $medicine */
 function draft20_heard(array $medicine): AiDraftItem
 {
-    test()->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard('Take this one')]];
+    test()->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard(implode(', ', array_filter(['Take '.$medicine['heard_name'], $medicine['strength'], $medicine['dose'], $medicine['times'], $medicine['days'] === null ? null : "{$medicine['days']} days"])))]];
     draft20_says('rx_draft', [TalkFixtures::proposal('rx_item', 'One medicine', [1], $medicine)]);
     test()->talk->piece('doctor');
     test()->talk->over();
@@ -199,7 +199,7 @@ it('marks a line that names no line of this call, whatever number the AI made up
     $item = draft20_of('soap')->items->sole();
 
     expect($item->source_segment_ids)->toHaveCount($real)->and($item->flags)->toBe($flags);
-})->with([[[], 0, ['no_source']], [[2], 0, ['no_source']], [[999, 1, 1], 1, []]]);
+})->with([[[], 0, ['no_source']], [[2], 0, ['no_source']], [[999, 1, 1], 1, ['warning']], [[1, 1], 1, []]]);
 
 it('refuses a part that does not belong to the draft', function (string $kind, string $section): void {
     draft20_says($kind, [TalkFixtures::proposal($section, 'Something', [1], $section === 'rx_item' ? TalkFixtures::medicine('X') : null)]);

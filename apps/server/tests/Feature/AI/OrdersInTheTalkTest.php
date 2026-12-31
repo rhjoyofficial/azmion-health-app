@@ -32,7 +32,7 @@ beforeEach(function (): void {
     RxFixtures::rules(['paracetamol', 'cetirizine']);
     $this->ai = VisitAiFixtures::service();
     TalkFixtures::writes($this->ai);
-    $this->ai->results['transcribe_track'] = fn (array $task): array => ['segments' => [$task['inputs']['speaker'] === 'patient' ? TalkFixtures::heard(ORDERS20, 9000) : TalkFixtures::heard('No sleeping tablets')]];
+    $this->ai->results['transcribe_track'] = fn (array $task): array => ['segments' => [$task['inputs']['speaker'] === 'patient' ? TalkFixtures::heard(ORDERS20, 9000) : TalkFixtures::heard('No sleeping tablets. Take Sample Citra for 3 days')]];
     [$user, $person] = BookingFixtures::signedUp();
     $this->talk = TalkFixtures::on(VisitAiFixtures::visit($user, $person->id, RosterFixtures::doctor(['DUT'])->id));
     $this->finish = function (): void {
