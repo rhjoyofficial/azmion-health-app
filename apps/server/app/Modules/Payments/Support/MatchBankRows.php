@@ -71,7 +71,9 @@ final class MatchBankRows
     private function refund(BankRow $row, Collection $payments, Collection $back): array
     {
         $payment = $payments->get($row->number);
-        $about = $back->filter(static fn (Refund|WalletPayout $one): bool => in_array($row->number, [$one->gateway_refund_no, $one->gateway_refund_ref], true)
+        // An earlier try that was paid late: the try that ended with its number at the bank is meant too (RecordRefundAnswer::arrivedEarlier).
+        $numbers = [$row->number, ...$back->where('gateway_refund_no', $row->number)->pluck('gateway_refund_ref')->filter()];
+        $about = $back->filter(static fn (Refund|WalletPayout $one): bool => $one->gateway_refund_no === $row->number || in_array($one->gateway_refund_ref, $numbers, true)
             || ($payment !== null && $one->payment_id === $payment->id));
         $free = $about->reject(fn (Refund|WalletPayout $one): bool => isset($this->taken[$one->id]));
         $equal = $free->first(static fn (Refund|WalletPayout $one): bool => self::sentPaisa($one) === -$row->amountPaisa);
@@ -92,14 +94,17 @@ final class MatchBankRows
         }, 'kind' => DifferenceKind::RefundAmount];
     }
 
-    /** What we sent to the bank; 0: nothing left us. */
+    /**
+     * What we sent to the bank; 0: nothing left us. The whole part for the card is sent, never less (OpenRefund::decide; RefundStoriesTest looks
+     * at it after every step). `to_send_taka` says what is still to go, so it is 0 after the arrival.
+     */
     private static function sentPaisa(Refund|WalletPayout $one): int
     {
         $isSent = in_array(RefundStatus::tryFrom($one->status), self::SENT, true);
 
         return match (true) {
             ! $isSent => 0,
-            $one instanceof Refund => $one->to_send_taka * 100,
+            $one instanceof Refund => $one->cash_taka * 100,
             default => $one->amount_taka * 100,
         };
     }
@@ -124,6 +129,12 @@ final class MatchBankRows
                 // Three questions, each with its own index.
                 $found = $found->concat((clone $query)->whereIn($column, $values)->get());
             }
+        }
+
+        // Our number of an earlier try leads to the try that took over its number at the bank.
+        $taken = $found->whereInstanceOf(Refund::class)->where('status', RefundStatus::Failed->value)->pluck('gateway_refund_ref')->filter()->diff($numbers)->all();
+        if ($taken !== []) {
+            $found = $found->concat(Refund::query()->whereIn('gateway_refund_ref', $taken)->get());
         }
 
         return $found->unique('id')->sortBy('id')->values();

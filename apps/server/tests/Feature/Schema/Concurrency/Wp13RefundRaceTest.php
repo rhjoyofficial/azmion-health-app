@@ -7,6 +7,7 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Foundation\Support\PermissionKeys;
+use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
 use App\Modules\Payments\Actions\Refunds\AnswerRequest;
 use App\Modules\Payments\Actions\Refunds\AskBankAboutRefund;
@@ -15,6 +16,7 @@ use App\Modules\Payments\Actions\Refunds\RefundByHand;
 use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Actions\Refunds\SendRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Actions\Refunds\TellPanel;
 use App\Modules\Payments\Contracts\BankPage;
 use App\Modules\Payments\Contracts\BankRefund;
 use App\Modules\Payments\Contracts\PaymentGateway;
@@ -192,6 +194,35 @@ it('two people of finance choose two ways for a refund that stands still: one of
     $wallet = fn (): string => app(RetryRefund::class)->intoWallet($this->ben, $id, 'The patient said yes on the phone.')->status;
     $answer = $againFirst ? $this->pair->raceThenAgain($level, $again, $wallet) : $this->pair->raceThenAgain($level, $wallet, $again);
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'refund_not_parked'])->and(($this->end)()[1])->toBe($againFirst ? [1100 => 500, 2210 => 500] : [1100 => 500, 2200 => 500]);
+})->with(RacePair::LEVELS)->with(['again first' => true, 'the wallet first' => false]);
+
+it('the bank has paid the first try late, and two people press two ways at once: it arrived once, and nothing goes into the wallet', function (string $level, bool $againFirst): void {
+    $this->pair->committed(function (): void {
+        Pay::set('refunds.retry_count', 1);
+        Pay::set('refunds.on_its_way_days', 1);
+    });
+    $refund = ($this->due)();
+    $this->pair->on(fn () => Back::play(PracticeRefund::OnItsWay));
+    $this->pair->on(($this->sends)($refund));
+    $this->clock->advance('25 hours');
+    $this->pair->on(function () use ($refund): void {
+        Back::ask($refund->id);
+        $asked = app(TellPanel::class)->ask($this->ann, $refund->id, false, 'Not in the panel today.');
+        app(DecideApproval::class)->handle($this->ben, $asked->id, true);
+        Back::play(PracticeRefund::Refunded);
+    });
+    $id = $this->pair->on(fn (): string => Refund::query()->where('status', 'approved')->sole()->id);
+    $again = fn () => app(RetryRefund::class)->again($this->ann, $id);
+    $wallet = fn (): string => app(RetryRefund::class)->intoWallet($this->ben, $id, 'The patient said yes on the phone.')->status;
+    [$first, $second] = $againFirst ? [$again, $wallet] : [$wallet, $again];
+    $said = null;
+    $answer = $this->pair->raceThenAgain($level, function () use ($first, &$said): void {
+        $said = RacePair::outcome($first)['error'];
+    }, $second);
+    // Whoever does the work once more after a serialization error finds it ended.
+    expect($said)->toBe('bank_says_arrived')->and($answer['waited'])->toBeTrue()->and($answer['error'])->toBeIn(['bank_says_arrived', 'refund_not_parked'])
+        ->and(array_column(($this->end)()[0], 1))->toBe(['failed', 'succeeded'])->and(($this->end)()[1])->toBe([])
+        ->and($this->pair->on(fn (): int => Back::taken()))->toBe(1);
 })->with(RacePair::LEVELS)->with(['again first' => true, 'the wallet first' => false]);
 
 it('a held payment is let through while somebody, or the clock, sends it back: one of the two', function (string $level, string $other, bool $releaseFirst): void {
