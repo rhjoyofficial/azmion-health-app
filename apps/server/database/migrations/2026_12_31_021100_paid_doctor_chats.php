@@ -69,7 +69,7 @@ return new class extends Migration
             END;
             $$;
 
-            CREATE FUNCTION doctor_chats_paid_check() RETURNS trigger
+            CREATE OR REPLACE FUNCTION doctor_chats_paid_check() RETURNS trigger
             LANGUAGE plpgsql AS $$
             DECLARE
                 checkout_status text;
