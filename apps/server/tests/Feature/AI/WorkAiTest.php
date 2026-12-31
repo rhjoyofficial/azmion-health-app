@@ -97,11 +97,11 @@ it('gives the doctor each draft with its lines, how sure the AI is as a word, an
 
 it('gives a medicine of the list as the editor of a prescription takes it, and one that is forbidden without it', function (): void {
     $found = Medicine::factory()->create(['brand_name' => 'Sample Parax', 'strength' => '500 mg']);
-    Medicine::factory()->create(['brand_name' => 'Sample Never', 'generic_name' => 'diazepam']);
+    Medicine::factory()->create(['brand_name' => 'Sample Zepam', 'generic_name' => 'diazepam']);
     DB::table('ingredients')->where('name', 'diazepam')->update(['never_remote' => true]);
-    $this->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard('Sample Parax for 5 days, Sample Never, Sample Nobody')]];
+    $this->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard('Sample Parax for 5 days, Sample Zepam, Sample Nobody')]];
     $this->ai->results['rx_draft'] = ['items' => array_map(static fn (string $name): array => TalkFixtures::proposal('rx_item', $name, [1], TalkFixtures::medicine($name, days: 5, dose: '9')),
-        ['Sample Parax', 'Sample Never', 'Sample Nobody']), 'not_heard' => []];
+        ['Sample Parax', 'Sample Zepam', 'Sample Nobody']), 'not_heard' => []];
     ($this->ended)();
     [$parax, $never, $nobody] = array_column(workAi()['drafts']['prescription']['items'], 'medicine');
 

@@ -92,7 +92,7 @@ it('counts nothing before the consult is closed', function (): void {
 it('reads a prescription only when it is signed', function (): void {
     RxFixtures::boot();
     RxFixtures::rules(['paracetamol']);
-    [$consult] = RxFixtures::writing();
+    [$consult] = RxFixtures::treating();
     RxFixtures::save($consult, [RxFixtures::lineInput()])->assertOk();
     expect(app(SignedWords::class)->of($consult->id))->toBeNull();
 });
@@ -112,8 +112,8 @@ it('shows the medical lead the numbers of each doctor in a month, and nobody els
     $props = $page->viewData('page')['props'];
 
     expect($props['rows'])->toBe([
-        ['doctorName' => 'Farhana Haque', 'kind' => 'prescription', 'drafts' => 1, 'kept' => 1, 'edited' => 1, 'removed' => 0, 'added' => 2],
-        ['doctorName' => 'Farhana Haque', 'kind' => 'soap', 'drafts' => 2, 'kept' => 7, 'edited' => 2, 'removed' => 0, 'added' => 4],
+        ['doctorName' => 'Dr. Farhana Haque', 'kind' => 'prescription', 'drafts' => 1, 'kept' => 1, 'edited' => 1, 'removed' => 0, 'added' => 2],
+        ['doctorName' => 'Dr. Farhana Haque', 'kind' => 'soap', 'drafts' => 2, 'kept' => 7, 'edited' => 2, 'removed' => 0, 'added' => 4],
     ])->and($page->getContent())->not->toContain('Gall bladder')
         ->and(DB::table('audit_logs')->where('action', 'ai.changes_read')->count())->toBe(1);
     foreach (['OPS', 'FIN', 'CE'] as $role) {

@@ -31,14 +31,15 @@ it('shows the patient nothing of what the AI heard or wrote', function (): void 
     $talk->over();
     OfficeFixtures::signIn($user, Surface::PatientWeb);
     $this->withoutVite();
-    $opened = 0;
-    foreach (['/app', '/app/bookings', "/app/bookings/{$booking->id}", "/app/consults/{$talk->consultId}/recording", "/app/people/{$person->id}/recordings",
+    $opened = [];
+    foreach (['/app', "/app/people/{$person->id}/bookings", "/app/people/{$person->id}/bookings/{$booking->id}", "/app/people/{$person->id}/consults/{$talk->consultId}/recording", "/app/people/{$person->id}/recordings",
         "/console/consults/{$talk->consultId}/work/ai", "/console/consults/{$talk->consultId}/work/ai/transcript"] as $url) {
         app()->forgetScopedInstances();
         $page = $this->get($url);
-        $opened += (int) $page->isOk();
+        $opened[] = $page->isOk();
         expect((string) $page->getContent())->not->toContain(TalkFixtures::SAID)->not->toContain(TalkFixtures::NOTE)->not->toContain('ai_draft');
     }
 
-    expect($opened)->toBeGreaterThanOrEqual(3);
+    // The three pages of the visit open, so the words were looked for in them; the doors of the doctor stay shut.
+    expect(array_slice($opened, 0, 3))->toBe([true, true, true])->and(array_slice($opened, 5))->toBe([false, false]);
 });
