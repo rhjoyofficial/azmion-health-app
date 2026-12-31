@@ -11,8 +11,6 @@ use App\Core\Http\Paginated;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
-use App\Modules\Accounts\Support\HiddenItemType;
-use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Doctors\Support\BookedWith;
 use App\Modules\Prescriptions\Checks\RunningLine;
 use App\Modules\Prescriptions\Http\Support\WordsJson;
@@ -30,7 +28,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final readonly class EarlierPrescriptions
 {
     public function __construct(
-        private PrivacyFilter $privacy,
         private RunningMedicines $running,
         private PrescriptionWords $words,
         private BookedWith $doctors,
@@ -83,7 +80,6 @@ final readonly class EarlierPrescriptions
     {
         /** @var Builder<Prescription> */
         return Prescription::query()->whereIn('prescriptions.status', ['signed', 'amended'])
-            ->whereNotIn('prescriptions.consult_id', $this->privacy->hiddenFromDoctor($doctor->id, $personId, HiddenItemType::Consult))
             ->withoutHiddenFor($doctor, $personId);
     }
 }

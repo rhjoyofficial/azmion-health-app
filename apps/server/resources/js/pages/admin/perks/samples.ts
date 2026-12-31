@@ -1,5 +1,12 @@
 // What the office pages about discounts show in the tests.
-import type { CouponRow, CouponsPage, StepRow } from '@/types/perks-pages';
+import type {
+    CouponRow,
+    CouponsPage,
+    EarnRuleRow,
+    EarnRulesPage,
+    PerkNumbersPage,
+    StepRow,
+} from '@/types/perks-pages';
 
 export const at = '/admin/perks/coupons/c-1';
 
@@ -95,5 +102,103 @@ export const steps = {
         isPaused: true,
         makeUrl: '/admin/perks/steps/shop',
         rows: [regular],
+    },
+};
+export const january: EarnRuleRow = {
+    id: 'r-1',
+    version: 'W/"0123456789abcdef0123456789abcdef"',
+    name: 'Double in January',
+    isOn: false,
+    isOver: false,
+    isWaiting: false,
+    tokensPerTaka: 2,
+    fixedTokens: null,
+    exampleTaka: 500,
+    exampleTokens: 1000,
+    bookingKind: null,
+    mode: null,
+    speciality: null,
+    isForDoctor: false,
+    doctor: null,
+    minTaka: null,
+    maxTaka: null,
+    priority: 100,
+    from: '2027-01-15',
+    until: null,
+    onUrl: '/admin/perks/earn-rules/r-1/on',
+    offUrl: null,
+};
+export const narrow: EarnRuleRow = {
+    ...january,
+    id: 'r-2',
+    name: 'One doctor',
+    isOn: true,
+    tokensPerTaka: null,
+    fixedTokens: 3000,
+    bookingKind: 'instant',
+    mode: 'audio',
+    speciality: 'Cardiology',
+    isForDoctor: true,
+    doctor: 'Rima Sultana',
+    minTaka: 600,
+    maxTaka: 900,
+    until: '2027-01-31',
+    onUrl: null,
+    offUrl: '/admin/perks/earn-rules/r-2/off',
+};
+export const rules: EarnRulesPage = {
+    rules: {
+        data: [
+            january,
+            narrow,
+            {
+                ...january,
+                id: 'r-3',
+                name: 'It waits',
+                isWaiting: true,
+                minTaka: 600,
+                onUrl: null,
+            },
+            {
+                ...narrow,
+                id: 'r-4',
+                name: 'It is over',
+                isOver: true,
+                doctor: null,
+            },
+        ],
+        meta: { limit: 20, has_more: false, next_cursor: null },
+    },
+    makeUrl: '/admin/perks/earn-rules',
+    today: '2027-01-15',
+    defaultPerTaka: 1,
+    mostBp: 1000,
+    specialities: [{ id: 's-9', name: 'Cardiology' }],
+};
+export const numbers: PerkNumbersPage = {
+    tokens: {
+        open: 1234567,
+        worthTaka: 10288,
+        putAside: 2400,
+        given: 2000000,
+        spent: 700000,
+        ended: 65433,
+        perTaka: 120,
+        perTakaPaid: 1,
+        mostBp: 1000,
+    },
+    days: 30,
+    sources: [
+        { source: 'service_purchase', tokens: 90000 },
+        { source: 'invite', tokens: 12000 },
+        { source: 'refund_reissue', tokens: 2400 },
+    ],
+    inviteDays: 90,
+    invites: {
+        isOpen: false,
+        friends: 40,
+        counted: 12,
+        passedOver: 3,
+        inviters: 21,
     },
 };

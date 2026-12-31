@@ -401,6 +401,7 @@ export type WaitingAsk =
     | 'partner_share'
     | 'coupon'
     | 'step'
+    | 'earn_rule'
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */

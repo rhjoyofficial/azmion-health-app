@@ -1,4 +1,4 @@
-// What the pages of discounts share (plan-WP-14 decisions 8 and 9): the two tabs, a discount in words, the
+// What the pages of discounts share (plan-WP-14 decisions 8 and 9): the tabs, a discount in words, the
 // fields of a form, and the form itself with the PIN and the refusals of the server.
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
@@ -18,10 +18,16 @@ import type { PerkPurpose } from '@/types/perks-pages';
 
 export const COUPONS = '/admin/perks/coupons';
 export const STEPS = '/admin/perks/steps';
+export const RULES = '/admin/perks/earn-rules';
+export const TOKENS = '/admin/perks/tokens';
 
 const PURPOSES: PerkPurpose[] = ['booking', 'doctor_chat', 'package', 'plan'];
 
-export function PerkTabs({ current }: { current: 'coupons' | 'steps' }) {
+export function PerkTabs({
+    current,
+}: {
+    current: 'coupons' | 'steps' | 'earn_rules' | 'tokens';
+}) {
     const { t } = useI18n();
 
     return (
@@ -33,6 +39,8 @@ export function PerkTabs({ current }: { current: 'coupons' | 'steps' }) {
                 [
                     ['coupons', COUPONS],
                     ['steps', STEPS],
+                    ['earn_rules', RULES],
+                    ['tokens', TOKENS],
                 ] as const
             ).map(([key, href]) => (
                 <Link

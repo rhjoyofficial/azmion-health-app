@@ -126,6 +126,7 @@
     "complaints_desk.recording.reason": "এই অভিযোগের জন্য এটি কেন দরকার?",
     "complaints_desk.recording.short": "কমপক্ষে {min} অক্ষর লিখুন।",
     "complaints_desk.recording.go": "রেকর্ডে যান",
+    "complaints_desk.aids": "এই পরামর্শ নিয়ে এআই যা লিখেছে",
     "complaints_desk.toast.taken": "আপনি নিয়েছেন।",
     "complaints_desk.toast.seen": "আপনি দেখেছেন, তা লেখা হয়েছে।",
     "complaints_desk.toast.noted": "নোট সেভ হয়েছে।",
