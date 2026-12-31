@@ -9,15 +9,14 @@ use Illuminate\Support\Facades\DB;
 /*
  * What makes the nightly deletion take more needs a second person (plan-WP-25 decision 9): a shorter time in a `retention.*` setting, a
  * higher number in its brake (App\Core\Settings\Checks\KeepsLess asks the same in the app). The system actor is let through there: only
- * the console writes as it, never a request. The rest of the function is the body of 022000.
+ * the console writes as it, never a request. It has a function and a trigger of its own:
+ * setting_changes_second_person belongs to 013010, 014010 and 022000, and one of them that runs again would have put this rule away.
  *
  * Whoever writes it: such a setting has one value for the whole house and is never planned for later, in neither direction. Then the value
  * in force is all there is to compare with. A plan that stands already stops this migration; it takes none away by itself.
  */
 return new class extends Migration
 {
-    private const string KEYS = "'money.two_person_threshold_taka','services.commission_bp','tokens.per_taka','tokens.max_earn_bp','invite.reward_tokens','invite.reward_tokens_new_user'";
-
     public function up(): void
     {
         $planned = DB::table('setting_changes as c')->where('c.key', 'like', 'retention.%')->where('c.action', '<>', 'cancel')->whereRaw('c.effective_from > now()')
@@ -51,53 +50,39 @@ return new class extends Migration
             END;
             \$\$;
             SQL);
-        $this->guard(' AND NOT setting_change_keeps_less(NEW)', <<<'SQL'
-                IF NEW.key LIKE 'retention.%' AND (NEW.action <> 'set' OR NEW.scope_type <> 'global') THEN
+        DB::unprepared(<<<'SQL'
+            CREATE OR REPLACE FUNCTION setting_changes_retention() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.action <> 'set' OR NEW.scope_type <> 'global' THEN
                     RAISE EXCEPTION 'setting % has one value for the whole house: it is set, never cleared or set for a part', NEW.key
                         USING ERRCODE = 'check_violation';
                 END IF;
-                IF NEW.key LIKE 'retention.%' AND NEW.effective_from > NEW.changed_at THEN
+                IF NEW.effective_from > NEW.changed_at THEN
                     RAISE EXCEPTION 'setting % counts at once and is never planned for later', NEW.key
                         USING ERRCODE = 'check_violation';
                 END IF;
-            SQL);
-    }
-
-    public function down(): void
-    {
-        $this->guard('', '');
-        DB::unprepared('DROP FUNCTION setting_change_keeps_less(setting_changes)');
-    }
-
-    /**
-     * @param  literal-string  $free  more of what one person may change alone
-     * @param  literal-string  $first  what is refused before that is asked
-     */
-    private function guard(string $free, string $first): void
-    {
-        $keys = self::KEYS;
-        DB::unprepared(<<<SQL
-            CREATE OR REPLACE FUNCTION setting_changes_second_person() RETURNS trigger
-            LANGUAGE plpgsql AS \$\$
-            BEGIN
-                {$first}
-                IF NEW.key <> ALL (ARRAY[{$keys}]){$free} THEN
-                    RETURN NEW;
-                END IF;
-                IF NEW.effective_from > NEW.changed_at THEN
-                    RAISE EXCEPTION 'setting % needs a second person and counts at once, never from a later day', NEW.key
-                        USING ERRCODE = 'check_violation';
-                END IF;
                 -- decided_at is the time of the transaction that decided (money_approvals_guard), so an old agreement opens nothing.
-                IF NOT EXISTS (SELECT 1 FROM money_approvals a WHERE a.kind = 'setting_value' AND a.status = 'approved'
-                    AND a.payload ->> 'key' = NEW.key AND a.payload -> 'value' = coalesce(NEW.new_value, 'null'::jsonb)
+                IF setting_change_keeps_less(NEW) AND NOT EXISTS (SELECT 1 FROM money_approvals a WHERE a.kind = 'setting_value' AND a.status = 'approved'
+                    AND a.payload ->> 'key' = NEW.key AND a.payload -> 'value' = NEW.new_value
                     AND a.decided_by = NEW.changed_by AND a.decided_at = now()) THEN
                     RAISE EXCEPTION 'setting % needs the agreement of a second person in the same transaction', NEW.key
                         USING ERRCODE = 'check_violation';
                 END IF;
                 RETURN NEW;
             END;
-            \$\$;
+            $$;
+            CREATE TRIGGER setting_changes_retention BEFORE INSERT ON setting_changes
+                FOR EACH ROW WHEN (NEW.key LIKE 'retention.%') EXECUTE FUNCTION setting_changes_retention();
+            SQL);
+    }
+
+    public function down(): void
+    {
+        DB::unprepared(<<<'SQL'
+            DROP TRIGGER setting_changes_retention ON setting_changes;
+            DROP FUNCTION setting_changes_retention();
+            DROP FUNCTION setting_change_keeps_less(setting_changes);
             SQL);
     }
 };

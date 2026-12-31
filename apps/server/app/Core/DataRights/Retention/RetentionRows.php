@@ -67,7 +67,7 @@ final readonly class RetentionRows
             $this->lockPeople($ids);
             $this->openDoor(true);
             $gone = DB::select("DELETE FROM {$this->table} old WHERE old.id = ANY (?::uuid[]) AND {$this->moment} < ? AND {$which} AND NOT {$this->held()}
-                RETURNING old.id, coalesce({$this->person()}, (SELECT owner.id FROM persons owner WHERE owner.user_id = {$this->login()})) AS person_id",
+                RETURNING old.id, coalesce({$this->personSql()}, (SELECT owner.id FROM persons owner WHERE owner.user_id = {$this->loginSql()})) AS person_id",
                 [PgArray::literal($ids), $term->beforeSql(), ...$bindings]);
             $this->openDoor(false);
             if ($this->isListed) {
@@ -81,23 +81,23 @@ final readonly class RetentionRows
     /** @return array{string, list<mixed>} the condition and what is bound in it */
     private function which(?Builder $among): array
     {
-        return $among === null ? [$this->which, []] : ["{$this->which} AND {$this->person()} IN ({$among->toSql()})", $among->getBindings()];
+        return $among === null ? [$this->which, []] : ["{$this->which} AND {$this->personSql()} IN ({$among->toSql()})", $among->getBindings()];
     }
 
     /** @return literal-string */
     private function held(): string
     {
-        return $this->person === null && $this->login === null ? 'FALSE' : $this->people->sql($this->person(), $this->login());
+        return $this->person === null && $this->login === null ? 'FALSE' : $this->people->sql($this->personSql(), $this->loginSql());
     }
 
     /** @return literal-string */
-    private function person(): string
+    private function personSql(): string
     {
         return $this->person ?? self::NOBODY;
     }
 
     /** @return literal-string */
-    private function login(): string
+    private function loginSql(): string
     {
         return $this->login ?? self::NOBODY;
     }
@@ -113,8 +113,8 @@ final readonly class RetentionRows
             return;
         }
         $people = self::ids(DB::select("SELECT p.id FROM persons p WHERE p.id IN (
-                SELECT {$this->person()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[]))
-            OR p.user_id IN (SELECT {$this->login()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[])) ORDER BY p.id FOR UPDATE", [PgArray::literal($ids), PgArray::literal($ids)]));
+                SELECT {$this->personSql()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[]))
+            OR p.user_id IN (SELECT {$this->loginSql()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[])) ORDER BY p.id FOR UPDATE", [PgArray::literal($ids), PgArray::literal($ids)]));
         if ($people !== []) {
             DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ANY (?::uuid[])', [PgArray::literal($people)]);
         }

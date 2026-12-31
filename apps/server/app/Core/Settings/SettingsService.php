@@ -262,6 +262,10 @@ final class SettingsService
             throw InvalidSettingValue::because($key, $problem);
         }
         $isLess = ! $this->asSystem && str_starts_with($key, KeepsLess::TIMES) && KeepsLess::than($key, $value, $this->fresh($key));
+        if ($isLess && ! $this->agreedByTwo) {
+            // Nobody is asked to agree to a value that the other checks refuse; they run again under the lock.
+            $this->runCrossChecks($key, $value, $scope, $effectiveFrom);
+        }
         if (! $this->agreedByTwo && ($isLess || in_array($key, self::SECOND_PERSON_KEYS, true))) {
             throw InvalidSettingValue::secondPerson($key, $this->app->make(SecondPerson::class)->ask($key, $value, $actorId, $reason));
         }
