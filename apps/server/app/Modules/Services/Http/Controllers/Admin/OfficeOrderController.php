@@ -6,7 +6,7 @@ namespace App\Modules\Services\Http\Controllers\Admin;
 
 use App\Core\Ui\Words;
 use App\Models\User;
-use App\Modules\Foundation\Http\Support\AuthPages;
+use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Services\Actions\Office\MarkPhoned;
 use App\Modules\Services\Actions\Office\StopOrder;
 use App\Modules\Services\Http\Requests\OfficeWithdrawRequest;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Services\Http\Support;
 
-use App\Core\Area\AreaTree;
+use App\Core\Areas\AreaTree;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\GivePharmacyConsent;
 use App\Modules\Accounts\Support\ConsentPages;

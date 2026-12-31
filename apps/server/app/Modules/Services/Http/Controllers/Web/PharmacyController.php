@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Services\Http\Controllers\Web;
 
-use App\Modules\Accounts\Http\Support\AccountPages;
-use App\Modules\Foundation\Http\Support\AuthPages;
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Payments\Support\PayAddress;
 use App\Modules\Services\Actions\SendToPharmacy;
 use App\Modules\Services\Http\Requests\PharmacyRequest;
