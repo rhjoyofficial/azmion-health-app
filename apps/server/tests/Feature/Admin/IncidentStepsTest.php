@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\IncidentFixtures;
 use Tests\Support\PeopleFixtures;
@@ -159,6 +160,7 @@ it('lets whoever has it or a lead say that it turned out worse, never less bad',
     expect(steps24_one($this->lead, $closed)['urls']['raise'])->toBeNull();
 
     // Of a patient whose data is deleted nobody says anything new.
+    DeletionFixtures::off($this->person);
     DB::table('persons')->where('id', $this->person->id)->update(['erased_at' => now()]);
     steps24_do($this->lead, $incident, 'raise', ['severity' => 'death', 'note' => $why])->assertSessionHasErrors('form');
     expect($incident->refresh()->severity)->toBe('severe')->and(steps24_one($this->lead, $incident)['urls']['raise'])->toBeNull();
