@@ -8,6 +8,8 @@ use App\Core\Http\ListQuery;
 use App\Models\User;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\PrivacyFilter;
+use App\Modules\DoctorPortal\Actions\Chats\ClaimChat;
+use App\Modules\DoctorPortal\Actions\Chats\GiveBackChat;
 use App\Modules\DoctorPortal\Actions\Emergency\OpenEmergencyAccess;
 use App\Modules\DoctorPortal\Actions\Emergency\ReadInEmergency;
 use App\Modules\DoctorPortal\Models\DoctorChat;
@@ -20,14 +22,17 @@ use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\WriteAlertOutcome;
 use App\Modules\Vault\Policies\VaultItemPolicy;
 use App\Modules\Vault\Support\AlertOutcome;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AlertFixtures;
 use Tests\Support\BookingFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\MessageFixtures;
+use Tests\Support\PayFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures;
 use Tests\Support\RosterFixtures;
@@ -127,7 +132,7 @@ it('is refused, and leaves nothing behind', function (string $answer, Closure $a
     'with the id of the patient' => ['not found', fn (): string => ($this->open)($this->doctor, id: $this->person->id)],
     'with an alert as if it were a consult' => ['not found', fn (): string => ($this->open)($this->doctor, place: EmergencyPlace::Consult)],
     'for a patient who is switched off' => ['not found', function (): string {
-        DB::table('users')->where('id', $this->user->id)->update(['status' => 'deactivated']);
+        DeletionFixtures::off($this->person);
 
         return ($this->open)($this->doctor);
     }],
@@ -143,15 +148,17 @@ it('is not for the own family, with any login of the same phone', function (): v
 it('opens nothing when nobody else can be told', function (): void {
     // The one admin left is the doctor themselves, with the login of the office.
     DB::table('users')->where('id', $this->lead->id)->update(['status' => 'locked']);
-    $this->admin->forceFill(['phone_hash' => $this->doctor->phone_hash, 'phone_enc' => $this->doctor->phone_enc])->save();
+    [$atHome] = PeopleFixtures::patient('At Home');
+    PayFixtures::samePhone($this->admin, $atHome);
+    PayFixtures::samePhone($this->doctor, $atHome);
+    $this->doctor->refresh();
 
     expect(($this->open)($this->doctor))->toBe('emergency_nobody_to_tell')->and(($this->rows)())->toBe(0)->and(($this->told)())->toBe([]);
 });
 
 it('opens nothing when the notice cannot be written', function (): void {
-    DB::table('notification_templates')->where('key', 'staff.emergency_access')->delete();
-    app('cache')->flush();
-    expect(fn () => ($this->open)($this->doctor))->toThrow(Throwable::class);
+    DB::statement("ALTER TABLE notifications ADD CONSTRAINT none_of_these CHECK (template_key <> 'staff.emergency_access')");
+    expect(fn () => ($this->open)($this->doctor))->toThrow(QueryException::class, 'none_of_these');
 
     expect(($this->rows)())->toBe(0)->and(app(EmergencyAccessResolver::class)->hasOpenWindow($this->doctor, $this->person->id))->toBeFalse();
 });
@@ -170,10 +177,17 @@ it('is open for a patient in a consult, in the line and in a chat of this shift,
         return (string) DB::table('consults')->where('booking_id', $booking->id)->value('id');
     }, fn (string $id) => DB::table('consults')->where('id', $id)->update(['duty_shift_id' => null])],
     'the line' => [EmergencyPlace::QueueEntry, fn (): string => QueueFixtures::entry(QueueFixtures::inLine())->id,
-        fn (string $id) => DB::table('queue_entries')->where('id', $id)->update(['status' => 'left', 'left_at' => now()])],
-    'a chat' => [EmergencyPlace::DoctorChat, fn (): string => DoctorChat::factory()->create(['person_id' => $this->person->id, 'origin' => 'doctor_chat', 'status' => 'assigned',
-        'assigned_doctor_id' => AlertFixtures::doctorId($this->doctor), 'assigned_at' => now(), 'claimed_shift_id' => $this->shift->id])->id,
-        fn (string $id) => DB::table('doctor_chats')->where('id', $id)->update(['claimed_shift_id' => null])],
+        fn (string $id) => DB::table('queue_entries')->where('id', $id)->update(['status' => 'left', 'ended_at' => now()])],
+    'a chat' => [EmergencyPlace::DoctorChat, function (): string {
+        $chat = DoctorChat::factory()->create(['person_id' => $this->person->id])->id;
+        ($this->as)($this->doctor);
+        app(ClaimChat::class)->handle($this->doctor, $chat);
+
+        return $chat;
+    }, function (string $id): void {
+        ($this->as)($this->doctor);
+        app(GiveBackChat::class)->byDoctor($this->doctor, $id, null);
+    }],
 ]);
 
 it('shows the record, and writes every look with the id of the emergency', function (): void {
@@ -226,7 +240,7 @@ it('ends by itself, the page and every link to a paper with it', function (): vo
 it('closes at once when the doctor may not work any more, on every door to the record', function (Closure $stop): void {
     $old = RxFixtures::signedFor($this->person->id, 'paracetamol');
     ($this->open)($this->doctor);
-    $doors = function (): array {
+    $doors = function () use ($old): array {
         ($this->as)($this->doctor, false);
         $read = app(ReadInEmergency::class);
         $list = ListQuery::from(Request::create('/'));
