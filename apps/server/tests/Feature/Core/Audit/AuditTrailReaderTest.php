@@ -178,16 +178,24 @@ it('labels actors through the bound AuditActorLabels, once per page (no N+1)', f
 
 it('reads through the subject index', function (): void {
     auditTrailWrite('record.created', PlainSubject::fixture(AUDIT_TRAIL_SUBJECT), [], ['status' => 'draft']);
+    // 2,000 rows of other records in the same month: in a table of one row the index of the time costs as much as the index of the subject,
+    // and PostgreSQL may take either. With real rows the index of the time would read the whole log for one record.
+    DB::statement(<<<'SQL'
+        INSERT INTO audit_logs (occurred_at, action, subject_type, subject_id, row_hash)
+        SELECT timestamptz '2027-01-01 00:00:00+00' + n * interval '15 minutes', 'record.changed', 'plain_subjects',
+            ('01955555-0000-7000-8000-' || lpad(n::text, 12, '0'))::uuid, decode('00', 'hex')
+        FROM generate_series(1, 2000) AS n
+        SQL);
+    DB::statement('ANALYZE audit_logs');
 
-    DB::statement('SET LOCAL enable_seqscan = off');
     $plan = collect(DB::select(
         "EXPLAIN SELECT id, occurred_at FROM audit_logs WHERE subject_type = 'plain_subjects' AND subject_id = ?
          ORDER BY occurred_at DESC, id DESC LIMIT 21",
         [AUDIT_TRAIL_SUBJECT],
     ))->pluck('QUERY PLAN')->implode("\n");
 
-    // Partition indexes are named after the parent's columns; accept any index that serves the query (CLAUDE.md).
-    expect($plan)->toMatch('/Index (Only )?Scan using \S*subject\S*/');
+    // Partition indexes are named after the parent's columns; accept any index that serves the query (CLAUDE.md). The empty months are left out.
+    expect($plan)->toMatch('/Index (Only )?Scan using audit_logs_2027_01_\S*subject\S*/');
 });
 
 it('refuses a filter or a sort the trail does not offer, and a subject id that is not a uuid', function (): void {
