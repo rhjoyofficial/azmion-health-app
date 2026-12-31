@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Database\Factories\Vault;
 
 use App\Core\RuleSets\RuleSetKind;
+use App\Models\User;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Models\Observation;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -41,13 +43,24 @@ final class CriticalAlertFactory extends Factory
         ];
     }
 
-    /** Acknowledged by the duty doctor, who called the patient. */
+    /** In the hands of the doctor who took it first. */
+    public function taken(?string $doctorId = null): static
+    {
+        return $this->state(function (array $attributes) use ($doctorId): array {
+            $doctorId ??= Doctor::factory()->create()->id;
+
+            return ['acknowledged_at' => now(), 'acknowledged_by' => $doctorId, 'assigned_doctor_id' => $doctorId];
+        });
+    }
+
+    /** Taken by the duty doctor, who called the patient. */
     public function handled(string $note = 'Called the patient, advised a repeat test today.'): static
     {
-        return $this->state(fn (array $attributes) => [
-            'acknowledged_at' => now(),
+        return $this->taken()->state(fn (array $attributes) => [
             'outcome' => 'contacted_patient',
             'outcome_note_enc' => $note,
+            'outcome_at' => now(),
+            'outcome_by' => User::factory(),
         ]);
     }
 }

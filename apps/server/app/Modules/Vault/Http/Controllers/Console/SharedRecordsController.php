@@ -9,6 +9,8 @@ use App\Core\Http\Paginated;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Vault\Actions\Shares\ListSharedWithDoctor;
+use App\Modules\Vault\Actions\Values\ListValues;
+use App\Modules\Vault\Http\Resources\ObservationResource;
 use App\Modules\Vault\Http\Resources\SharedRecordResource;
 use App\Modules\Vault\Support\ItemPages;
 use App\Modules\Vault\Support\VaultPages;
@@ -58,10 +60,11 @@ final class SharedRecordsController
         ]);
     }
 
-    public function item(Request $request, ItemPages $pages, SettingsService $settings, Clock $clock): Response
+    public function item(Request $request, ItemPages $pages, ListValues $values, SettingsService $settings, Clock $clock): Response
     {
+        $doctor = VaultPages::user($request);
         $personId = strtolower((string) $request->route('person'));
-        ['name' => $name, 'item' => $item, 'endsAt' => $endsAt] = $this->shared->paper(VaultPages::user($request), $personId, strtolower((string) $request->route('item')));
+        ['name' => $name, 'item' => $item, 'endsAt' => $endsAt] = $this->shared->paper($doctor, $personId, strtolower((string) $request->route('item')));
         $paper = SharedRecordResource::paper($item);
 
         return VaultPages::console('shared-records/item', [
@@ -70,6 +73,7 @@ final class SharedRecordsController
             'title' => $paper['title'],
             'occurredOn' => $paper['occurred_on'],
             'pages' => $pages->links($item, 'console.vault.files.show'),
+            'values' => array_map(ObservationResource::shared(...), $values->ofPaperForDoctor($doctor, $item)),
             'linkMinutes' => $settings->int('files.url_minutes'),
             // With the fresh links too: the patient may have moved the end. Rounded up, or the page would ask just before it.
             'secondsLeft' => Inertia::always((int) ceil($clock->now()->diffInMilliseconds($endsAt) / 1000)),

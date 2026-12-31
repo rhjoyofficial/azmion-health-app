@@ -73,6 +73,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/complaints',
                 permissions: ['support.complaints.handle'],
             },
+            // WP-15c: reviews before they are public, and what doctors told us about consults.
+            {
+                key: 'reviews',
+                labelKey: 'admin_nav.reviews',
+                href: '/admin/reviews',
+                permissions: ['support.reviews.moderate'],
+            },
+            {
+                key: 'consult-notes',
+                labelKey: 'admin_nav.consult_notes',
+                href: '/admin/consult-notes',
+                permissions: ['support.complaints.handle'],
+            },
             {
                 key: 'contact',
                 labelKey: 'admin_nav.contact',
@@ -211,7 +224,15 @@ export const adminNav: NavNode[] = [
         key: 'services',
         labelKey: 'admin_nav.services',
         icon: Gift,
-        children: [],
+        children: [
+            // WP-14a: discount codes, loyalty steps and the tiers of the shop.
+            {
+                key: 'perks',
+                labelKey: 'admin_nav.perks',
+                href: '/admin/perks/coupons',
+                permissions: ['perks.settings.manage'],
+            },
+        ],
     },
     {
         key: 'content',

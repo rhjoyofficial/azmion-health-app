@@ -11,7 +11,7 @@ use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
 
 /**
- * The shared prop `menuCounts` of the admin pages: the numbers of WaitingWork that stand in the menu. The prop is there only while
+ * The shared prop `menuCounts` of the admin and the console pages: the numbers of WaitingWork that stand in the menu. The prop is there only while
  * something waits; every other page has no such key. A provider and not a closure, because a closure always leaves its key.
  */
 final class MenuCounts implements ProvidesInertiaProperties
@@ -32,7 +32,7 @@ final class MenuCounts implements ProvidesInertiaProperties
     public function toInertiaProperties(RenderContext $context): array
     {
         $staff = $context->request->user();
-        if (! $staff instanceof User || ! self::isAdminPage($context->request->route())) {
+        if (! $staff instanceof User || ! self::hasCounts($context->request->route())) {
             return [];
         }
 
@@ -45,9 +45,9 @@ final class MenuCounts implements ProvidesInertiaProperties
         return $counts === [] ? [] : ['menuCounts' => $counts];
     }
 
-    /** The door of every admin page. */
-    private static function isAdminPage(mixed $route): bool
+    /** The doors of the pages people work on; a page of a patient has no numbers in its menu. */
+    private static function hasCounts(mixed $route): bool
     {
-        return $route instanceof Route && in_array('surface:admin', $route->gatherMiddleware(), true);
+        return $route instanceof Route && array_intersect(['surface:admin', 'surface:console'], $route->gatherMiddleware()) !== [];
     }
 }

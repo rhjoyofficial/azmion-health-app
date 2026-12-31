@@ -72,7 +72,11 @@ final class DoctorPage
             ...DoctorTabs::props($request, $reader, $doctor, $open),
             'status' => $isOwn || ! $wasApproved || ! DoctorRows::staffHolds($reader, PermissionKeys::DOCTORS_SUSPEND) ? null : $this->status($reader, $doctor),
             'account' => $isOwn ? null : AccountCard::props($reader, $doctor->id),
-            'actions' => ['back' => PublicUrl::to('/admin/doctors')],
+            'actions' => [
+                'back' => PublicUrl::to('/admin/doctors'),
+                // The page of WP-19; it asks the right again.
+                'performance' => $wasApproved && $reader->can('doctor_portal.performance.read') ? PublicUrl::to("/admin/doctors/{$doctor->id}/performance") : null,
+            ],
         ];
     }
 

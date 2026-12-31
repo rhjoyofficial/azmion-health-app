@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-/** The props of the pages about the money of doctors, the bank's file and the books (WP-13c): the types in FILES. */
+/** The props of the pages about the money of doctors, the bank's file and the books (WP-13c), and about discounts (WP-14): the types in FILES. */
 final class DoctorMoneyPagesContract
 {
     /** The file of each type of components, below resources/js. */
-    private const array FILES = ['EarningsPageComponents' => 'types/earnings-pages.d.ts', 'PayoutPageComponents' => 'types/payout-pages.d.ts', 'BankPageComponents' => 'types/bank-pages.d.ts'];
+    private const array FILES = ['EarningsPageComponents' => 'types/earnings-pages.d.ts', 'PayoutPageComponents' => 'types/payout-pages.d.ts', 'BankPageComponents' => 'types/bank-pages.d.ts',
+        'PerkPageComponents' => 'types/perks-pages.d.ts'];
 
     /** What every page gets (App\Core\Ui\SharedUiProps, HandleInertiaRequests). */
     private const array SHARED = ['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'pickedPerson', 'menuCounts', 'unreadNotices'];

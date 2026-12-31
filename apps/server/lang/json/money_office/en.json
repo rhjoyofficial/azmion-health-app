@@ -386,6 +386,7 @@
     "money_office.left_share.to_doctor_of": "{name}: give the rest to the doctor",
     "money_office.left_share.payment": "See the payment",
     "money_office.left_share.patient_body": "Once a second person agrees, {taka} goes back to the patient.",
+    "money_office.left_share.patient_body_discount": "Once a second person agrees, {taka} is taken back. We had paid a part of this consult with a discount: that part comes back to us, the rest goes to the patient.",
     "money_office.left_share.doctor_body": "Once a second person agrees, {name} can withdraw {taka}.",
     "money_office.left_share.ask": "Ask for a second person",
     "money_office.left_share.hint": "10 to 500 letters, for the second person. Write nothing about an illness.",
@@ -640,5 +641,13 @@
     "money_office.why_not.recovered": "You changed the number or the second step of this doctor. Somebody else has to decide.",
     "money_office.account_problem.hold_own_recovery": "Another account: you changed the number or the second step of this doctor, so somebody else has to ask for it.",
     "money_office.account_problem.payout_on_hold": "Another account: the payouts are stopped, and they have to go on first.",
-    "money_office.account_problem.left_account_phone_new": "Another account: the office changed the phone number a short time ago. It can be changed when the waiting time is over."
+    "money_office.account_problem.left_account_phone_new": "Another account: the office changed the phone number a short time ago. It can be changed when the waiting time is over.",
+    "money_office.line.perk_discount": "Bionic shop discount",
+    "money_office.line.loyalty_discount": "Loyalty discount",
+    "money_office.line.coupon_discount": "Discount code",
+    "money_office.line.token_discount": "Paid with tokens",
+    "money_office.asks.coupon": "Switch on a discount code, at most",
+    "money_office.asks.step": "Switch on or raise a discount step",
+    "money_office.signal.look": "Look closer",
+    "money_office.signal.line": "In {days} days our discounts paid most of {consults} of {all} consults: {taka}, by {payers} different payers."
 }

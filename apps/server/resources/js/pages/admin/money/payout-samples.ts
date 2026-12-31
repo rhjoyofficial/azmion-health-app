@@ -27,6 +27,7 @@ export const wanted: OfficeWithdrawalRow = {
     },
     problem: null,
     isOwnSide: false,
+    signal: null,
     decideUrl: `${HOME}/withdrawals/w-1/decide`,
     stopUrl: `${HOME}/payout-holds/d-1`,
 };

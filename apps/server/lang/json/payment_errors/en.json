@@ -78,5 +78,21 @@
     "payment_errors.left_account_over": "Nothing is left to pay to this doctor, so the account does not need to change.",
     "payment_errors.left_account_phone_new": "The office changed the phone number of this doctor a short time ago. The account can be changed when the waiting time is over, so that the doctor can speak up first.",
     "payment_errors.bank_file_lines_all_known": "All lines of this file are in the books already. They came with the file for {from} to {to}. Nothing was taken a second time.",
-    "payment_errors.bank_file_lines_known": "Some lines of this file are in the books already, from an earlier file: line {lines}. Nothing of the file was taken. Send it again without these lines, with the sum of the lines that are left."
+    "payment_errors.bank_file_lines_known": "Some lines of this file are in the books already, from an earlier file: line {lines}. Nothing of the file was taken. Send it again without these lines, with the sum of the lines that are left.",
+    "payment_errors.coupons_paused": "Discount codes are paused at the moment. You can pay without one.",
+    "payment_errors.too_many_codes": "Too many wrong codes. Try again in {minutes} minutes, or pay without a code.",
+    "payment_errors.coupon_wrong": "This code does not work. Look at how it is written, or pay without it.",
+    "payment_errors.coupon_used": "You have used this code already.",
+    "payment_errors.coupon_used_up": "This code has been used up by others.",
+    "payment_errors.coupon_min_spend": "This code works from {min_taka} taka on.",
+    "payment_errors.coupon_not_for_this": "This code cannot be used for this booking.",
+    "payment_errors.coupon_code_taken": "There is a code like this already.",
+    "payment_errors.coupon_code_care": "This code names a kind of care. Others could read from it why somebody went to a doctor. Choose another word.",
+    "payment_errors.coupon_over": "The last day of this code is over. Change the last day first.",
+    "payment_errors.coupon_is_on": "This code is on already.",
+    "payment_errors.coupon_fewer_uses": "The number of uses can only go up. Switch the code off if nobody shall use it any more.",
+    "payment_errors.coupon_end_first": "The last day is before the first one.",
+    "payment_errors.step_key_taken": "There is a step with this key already.",
+    "payment_errors.step_is_on": "This step is on already, with these numbers.",
+    "payment_errors.step_twice": "Another step that is on starts from the same number. Switch that one off first."
 }

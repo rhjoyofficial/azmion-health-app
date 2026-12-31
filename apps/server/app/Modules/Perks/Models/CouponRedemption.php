@@ -7,6 +7,7 @@ namespace App\Modules\Perks\Models;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Perks\CouponRedemptionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * never deletes a row; reversed_at is set once (plan-WP-05 decision 7, R2, R4). checkout_id points at Payments: a
  * uuid attribute.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $checkout_id
+ * @property string $coupon_id
+ * @property string|null $device_fingerprint_hash
+ * @property int $discount_taka
+ * @property CarbonImmutable $redeemed_at
+ * @property CarbonImmutable|null $reversed_at
+ * @property string $user_id
+ * @property string|null $reversed_as
  */
 #[UseFactory(CouponRedemptionFactory::class)]
 final class CouponRedemption extends Model

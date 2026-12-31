@@ -18,6 +18,8 @@ use App\Modules\Booking\Events\UnpaidBookingEnded;
 use App\Modules\Doctors\Events\DoctorPhoneChanged;
 use App\Modules\Doctors\Events\ShiftClosed;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
+use App\Modules\Payments\Contracts\ConsultFinal;
+use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\DoctorPayouts;
 use App\Modules\Payments\Contracts\EarningHolds;
 use App\Modules\Payments\Contracts\FeeLookup;
@@ -51,7 +53,9 @@ use App\Modules\Payments\Support\FeeDifferencePurpose;
 use App\Modules\Payments\Support\GatewayDoor;
 use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyBeingChecked;
+use App\Modules\Payments\Support\NoDiscounts;
 use App\Modules\Payments\Support\NoEarningHolds;
+use App\Modules\Payments\Support\NothingEarned;
 use App\Modules\Payments\Support\OwnBookingMoney;
 use App\Modules\Payments\Support\PassMoneyDesk;
 use App\Modules\Payments\Support\PayoutsUnderWay;
@@ -83,6 +87,9 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
         $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);
         $this->app->bind(PassMoney::class, PassMoneyDesk::class);
+        // The module of the perks binds the real one.
+        $this->app->bindIf(Discounts::class, NoDiscounts::class);
+        $this->app->bindIf(ConsultFinal::class, NothingEarned::class);
         // The Support module binds its own answer: an open complaint holds the share (plan-WP-13 decision 37).
         $this->app->bindIf(EarningHolds::class, NoEarningHolds::class);
         $this->app->bind(DoctorPayouts::class, PayoutsUnderWay::class);

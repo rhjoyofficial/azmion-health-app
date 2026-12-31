@@ -17,7 +17,7 @@ final class PayController
 {
     public function store(PayRequest $request, string $booking, StartPayment $start): JsonResponse
     {
-        $started = $start->handle(AccountPages::user($request), 'booking', $booking, $request->useWallet(), $request->totalTaka(), $request->instead());
+        $started = $start->handle(AccountPages::user($request), 'booking', $booking, $request->useWallet(), $request->totalTaka(), $request->instead(), $request->wish());
 
         return self::started($started);
     }

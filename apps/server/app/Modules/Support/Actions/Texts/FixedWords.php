@@ -30,6 +30,9 @@ final class FixedWords
     /** A name in Latin letters is a whole word, also in the plural ("ENT" is not in "enter"); Bangla puts its endings on the word. */
     private const string END = '(?:(?<=\p{Bengali})|s?(?![\p{L}\p{M}\p{N}]))';
 
+    /** @var list<string>|null read once for a list of many texts */
+    private ?array $medicines = null;
+
     /** The first such word in the text, as it stands on our list; null: none. */
     public function firstIn(string $text): ?string
     {
@@ -42,7 +45,20 @@ final class FixedWords
         if (preg_match('/'.self::START.self::ILLNESS.'/u', $text) === 1) {
             return 'রোগ';
         }
-        foreach ($this->names() as $name) {
+
+        return self::named($text, $this->names());
+    }
+
+    /** The first generic name of our medicine list in the text; null: none. For a word that somebody else wrote (a review). */
+    public function medicineIn(string $text): ?string
+    {
+        return self::named(self::plain($text), $this->medicines ??= iterator_to_array($this->generics(), false));
+    }
+
+    /** @param  iterable<string>  $names */
+    private static function named(string $text, iterable $names): ?string
+    {
+        foreach ($names as $name) {
             $plain = self::plain($name);
             // A short look first: the list of medicines is long, and nearly none of it stands in a text.
             if (mb_strlen($plain) >= 3 && str_contains($text, $plain) && preg_match('/'.self::START.preg_quote($plain, '/').self::END.'/u', $text) === 1) {
@@ -60,6 +76,12 @@ final class FixedWords
             yield (string) $speciality->name_en;
             yield (string) $speciality->name_bn;
         }
+        yield from $this->generics();
+    }
+
+    /** @return iterable<string> */
+    private function generics(): iterable
+    {
         foreach (DB::table('medicines')->distinct()->orderBy('generic_name')->pluck('generic_name') as $generic) {
             // "Amoxicillin + Clavulanic Acid (as Potassium)" is two names.
             foreach (explode('+', (string) preg_replace('/\([^)]*\)/u', ' ', (string) $generic)) as $one) {

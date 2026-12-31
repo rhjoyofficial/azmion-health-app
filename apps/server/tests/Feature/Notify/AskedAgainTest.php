@@ -165,7 +165,6 @@ it('sends nothing when nobody bound an answer, and says so in the log', function
     Log::shouldHaveReceived('error')->once()->withArgs(fn (string $event, array $what): bool => $event === 'message.nobody_to_ask' && $what['message'] === $id
         && $what['asked'] === ($about ?? $circle->value) && ! str_contains((string) json_encode($what), $this->user->id));
 })->with([
-    'a dangerous value, until its package binds the circle' => [Circle::Critical, null],
     'a thing that no module answers for' => [Circle::Login, 'something_new'],
 ]);
 
@@ -285,10 +284,10 @@ it('has an answer for every word that a package plans reminders with', function 
     expect(againPlannedWithoutAnswer())->toBe([]);
 });
 
-it('has an answer for every circle but the one of a dangerous value', function (): void {
+it('has an answer for every circle', function (): void {
     $without = array_filter(Circle::cases(), fn (Circle $circle): bool => ! app(AskAgain::class)->answersFor($circle));
 
-    expect(array_values($without))->toBe([Circle::Critical]);
+    expect(array_values($without))->toBe([]);
 });
 
 it('asks again before every try and only about the row it holds', function (): void {

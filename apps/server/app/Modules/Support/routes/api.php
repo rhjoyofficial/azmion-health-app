@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Modules\Support\Http\Controllers\Api\DoctorReviewsController;
 use App\Modules\Support\Http\Controllers\Api\EmergencyInfoController;
 use App\Modules\Support\Http\Controllers\Api\NoticesController;
 use App\Modules\Support\Http\Controllers\Api\OwnComplaintsController;
+use App\Modules\Support\Http\Controllers\Api\OwnReviewController;
 use App\Modules\Support\Http\Controllers\Api\OwnSupportController;
 use App\Modules\Support\Support\SupportPermissions;
 use Illuminate\Support\Facades\Route;
@@ -41,3 +43,13 @@ Route::prefix('complaints')->middleware([...$ownApp, 'can:'.SupportPermissions::
     Route::post('{complaint}/accept', [OwnComplaintsController::class, 'accept'])->middleware($write)->name('accept');
     Route::post('{complaint}/reopen', [OwnComplaintsController::class, 'reopen'])->middleware($write)->name('reopen');
 });
+
+// WP-15c, reviews: the public number of a doctor for everybody (decision 38), the own review of a consult for the patient's side (35, 39).
+Route::get('doctors/{id}/reviews', DoctorReviewsController::class)->middleware('throttle:public')->name('api.doctors.reviews');
+
+Route::prefix('consults/{consult}/reviews')->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current', 'auth-page', 'can:'.SupportPermissions::RATINGS_GIVE])
+    ->name('api.review.')->whereUuid('consult')->group(function () use ($write): void {
+        Route::get('/', [OwnReviewController::class, 'show'])->middleware('throttle:api')->name('show');
+        Route::post('/', [OwnReviewController::class, 'give'])->middleware($write)->name('give');
+        Route::delete('/', [OwnReviewController::class, 'takeBack'])->middleware('throttle:support_write')->name('take-back');
+    });

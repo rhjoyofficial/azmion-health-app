@@ -32,5 +32,21 @@
     "vault_errors.share_ended": "This share has already ended.",
     "vault_errors.share_end_changed": "The end of this share has changed: it now ends on {time}. Look at My shares again, then choose.",
     "vault_errors.search_length": "Type {min} to {max} characters.",
-    "vault_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes."
+    "vault_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes.",
+    "vault_errors.values_not_open": "Values cannot be entered here yet. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.not_plausible": "Please check this number: this box takes {min} to {max} {unit}. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.unit_not_checked": "This value cannot be checked in {unit}. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.danger_check_not_ready": "This value cannot be checked right now. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.value_type_unknown": "This kind of value cannot be entered here now. Open the page again. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.range_wrong": "Please check the normal range of the report: the first number cannot be larger than the second. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.observed_in_future": "The time of the measurement cannot be in the future. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.observed_before_birth": "The day of the measurement cannot be before the day of birth. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
+    "vault_errors.value_has_alert": "A doctor was shown this value, so it cannot be deleted. If it is wrong, tell the doctor.",
+    "vault_errors.already_acknowledged": "Another doctor has already taken this alert.",
+    "vault_errors.already_taken_over": "Another doctor has this alert now. Look at it again.",
+    "vault_errors.cannot_take_over": "The doctor who took this alert is still working on it.",
+    "vault_errors.alert_finished": "This alert is finished.",
+    "vault_errors.acknowledge_first": "Take the alert first, then write the outcome.",
+    "vault_errors.alert_of_another_doctor": "Another doctor has this alert.",
+    "vault_errors.alert_note_required": "Write a note for this outcome."
 }

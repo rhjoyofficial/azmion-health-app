@@ -152,6 +152,9 @@ final class MoneySample extends SamplePart
         }
         $this->delete($tally, 'files', static fn (Builder $q) => $q->whereIn('id', $files));
         // The doors of the guards ask the parents (2026_12_24_013016), so the children go first; of a chain of tries the last one.
+        foreach (['perk_credits', 'perk_returns', 'coupon_redemptions'] as $table) {
+            $this->delete($tally, $table, static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
+        }
         foreach ($refunds as $id) {
             $this->delete($tally, 'refunds', static fn (Builder $q) => $q->where('id', $id));
         }

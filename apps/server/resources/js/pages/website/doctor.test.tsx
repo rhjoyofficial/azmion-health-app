@@ -183,6 +183,36 @@ it('books at the address of the server, and leads back to the list', () => {
     ).toHaveAttribute('href', '/en/doctors');
 });
 
+it.each(['bn', 'en'] as const)(
+    'shows what patients say when the server sends it, %s',
+    async (locale) => {
+        const shared = siteProps(locale);
+        setPageProps(shared, `/${locale}/doctors/x`);
+        const { container } = renderKit(
+            <Doctor
+                {...siteDoctorProps(locale)}
+                reviews={{
+                    average: '4.2',
+                    reviews: 12,
+                    words: ['Clear advice.', 'সময়মতো কল করেছেন।'],
+                }}
+            />,
+            { locale },
+        );
+        const section = main().getByRole('region', {
+            name: messagesFor(locale)['site.doctor.reviews'],
+        });
+
+        expect(section).toHaveTextContent('4.2');
+        expect(
+            within(section)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toEqual(['Clear advice.', 'সময়মতো কল করেছেন।']);
+        await expectNoAxeViolations(container);
+    },
+);
+
 it('has no review, no rating and no slot picker (G8), and no promise (G9)', () => {
     show();
 

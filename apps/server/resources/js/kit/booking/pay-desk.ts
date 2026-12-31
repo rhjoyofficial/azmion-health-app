@@ -36,6 +36,9 @@ export type PayChoice = {
     use_wallet: boolean;
     /** Whole taka by card or bKash, as it stands on the button. */
     total: number;
+    /** The discount code that is in this sum, and whether tokens are. */
+    coupon?: string | null;
+    use_tokens?: boolean;
     /** Only after the question about somebody else who is paying. */
     instead: boolean;
 } & Partial<PassYes>;

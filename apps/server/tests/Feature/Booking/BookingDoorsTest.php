@@ -138,6 +138,8 @@ it('has a key and a limiter before every route of the module, and the person whe
         'console.bookings.index' => 'can:booking.intake.read throttle:api',
         'console.bookings.show' => 'can:booking.intake.read throttle:api',
         'console.bookings.voice-notes.show' => 'can:booking.intake.read throttle:api signed',
+        'console.consults.referral.index' => 'can:booking.referrals.create throttle:api',
+        'console.consults.referral.store' => 'can:booking.referrals.create throttle:booking_write',
         'console.duty.accept' => 'throttle:api can:doctor_portal.offers.respond',
         'console.duty.decline' => 'throttle:api can:doctor_portal.offers.respond',
         'console.duty.finish' => 'throttle:api can:doctor_portal.offers.respond',

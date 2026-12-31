@@ -7,6 +7,9 @@ namespace App\Modules\Payments\Actions\Checkout;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Payments\Contracts\Discount;
+use App\Modules\Payments\Contracts\Discounts;
+use App\Modules\Payments\Contracts\DiscountWish;
 use App\Modules\Payments\Contracts\PurposeFacts;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
@@ -14,6 +17,7 @@ use App\Modules\Payments\Gateway\GatewayBinding;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\BasketDiscounts;
 use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\DueLine;
 use App\Modules\Payments\Support\GatewayDoor;
@@ -35,14 +39,21 @@ final class QuoteCheckout
         private readonly GatewayDoor $door,
         private readonly Purposes $purposes,
         private readonly PriceLines $prices,
+        private readonly Discounts $discounts,
+        private readonly BasketDiscounts $cuts,
         private readonly WalletBalance $wallet,
         private readonly MoneyBeingChecked $checked,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
 
-    /** @throws NotFoundHttpException no such thing, or this login may not pay for it */
-    public function handle(User $payer, string $purposeType, string $purposeId): CheckoutOffer
+    /**
+     * @param  DiscountWish|null  $wish  null: what the payment that runs now was started with, else no code and no tokens
+     *
+     * @throws NotFoundHttpException no such thing, or this login may not pay for it
+     * @throws PaymentProblem as Discounts::quote(), about the code
+     */
+    public function handle(User $payer, string $purposeType, string $purposeId, ?DiscountWish $wish = null): CheckoutOffer
     {
         $purpose = $this->purposes->of($purposeType);
         if (! $purpose->mayPay($payer, $purposeId)) {
@@ -63,14 +74,17 @@ final class QuoteCheckout
         $running = $own !== null && $attempt !== null ? CheckoutOffer::THIS : ($holder !== null ? CheckoutOffer::DUE : null);
         $runs = $running === CheckoutOffer::THIS ? $own : ($holder !== null && $this->purposes->of($holder->purpose_type)->mayPay($payer, $holder->purpose_id) ? $holder : null);
 
+        $wish ??= $own !== null && $attempt !== null ? $this->discounts->wishOf($own->id) : new DiscountWish;
+        $discount = $this->cuts->quote($payer->id, $purposeType, $facts, $model, $wish, $own?->id);
+
         return new CheckoutOffer(
             facts: $facts,
             isOpen: $gateway !== null,
             isPractice: $gateway?->name() === GatewayBinding::PRACTICE,
             walletTaka: $walletTaka,
-            withWallet: $this->withWallet($facts, $model, $lines, $walletTaka, $gateway?->minimumTaka() ?? GatewayBinding::MINIMUM_TAKA),
+            withWallet: $this->withWallet($facts, $model, $lines, $walletTaka, $gateway?->minimumTaka() ?? GatewayBinding::MINIMUM_TAKA, $discount),
             // A sum below the smallest one of the bank is shown as it is; the press then says what the smallest one is.
-            withoutWallet: $this->prices->quote($facts, $model, $lines, 0, 0),
+            withoutWallet: $this->withoutWallet($facts, $model, $lines, $gateway?->minimumTaka() ?? GatewayBinding::MINIMUM_TAKA, $discount),
             isPaidByAnother: $living !== null && $own === null && $attempt !== null,
             running: $running,
             runs: $runs,
@@ -78,22 +92,33 @@ final class QuoteCheckout
             usesWallet: $running === CheckoutOffer::THIS && $own->wallet_used_taka > 0,
             checkedUntil: $this->checked->untilOf($purposeType, [$purposeId])[$purposeId] ?? null,
             firstGoesBack: $this->checked->firstGoesBack($purposeType, $purposeId),
+            discount: $discount,
         );
     }
 
     /** @param list<DueLine> $dues */
-    private function withWallet(PurposeFacts $facts, string $model, array $dues, int $walletTaka, int $minimumTaka): ?Quote
+    private function withWallet(PurposeFacts $facts, string $model, array $dues, int $walletTaka, int $minimumTaka, Discount $discount): ?Quote
     {
         if ($walletTaka <= 0) {
             return null;
         }
         try {
-            $quote = $this->prices->quote($facts, $model, $dues, $walletTaka, $minimumTaka);
+            $quote = $this->prices->quote($facts, $model, $dues, $walletTaka, $minimumTaka, $discount);
         } catch (PaymentProblem) {
             return null;
         }
 
         return $quote->walletTaka > 0 ? $quote : null;
+    }
+
+    /** @param list<DueLine> $dues */
+    private function withoutWallet(PurposeFacts $facts, string $model, array $dues, int $minimumTaka, Discount $discount): Quote
+    {
+        try {
+            return $this->prices->quote($facts, $model, $dues, 0, $minimumTaka, $discount);
+        } catch (PaymentProblem) {
+            return $this->prices->quote($facts, $model, $dues, 0, 0, $discount);
+        }
     }
 
     private function attemptOf(Checkout $basket): ?Payment
