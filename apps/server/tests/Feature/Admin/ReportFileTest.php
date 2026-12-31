@@ -36,8 +36,9 @@ use Tests\Support\SupportFixtures;
 const WP24A_ORDER = ['report' => 'consults', 'from' => '2027-01-19', 'to' => '2027-01-19'];
 
 beforeEach(function (): void {
+    $this->withoutVite();
     $this->clock = AccessFixtures::boot('2027-01-20 06:00:00');
-    $this->ops = R::english(AccessFixtures::staff(['OPS']));
+    $this->ops = AccessFixtures::staff(['OPS']);
 });
 
 afterEach(fn () => RightsFixtures::cleanFiles());

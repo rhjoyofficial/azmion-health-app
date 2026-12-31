@@ -20,6 +20,7 @@ use Tests\Support\SupportFixtures;
 const WP24A_REPORTS = ['consults', 'money', 'refunds', 'payouts', 'doctors', 'doctors_work', 'complaints'];
 
 beforeEach(function (): void {
+    $this->withoutVite();
     TestClock::install('2027-01-20 06:00:00');
     AccessFixtures::boot('2027-01-20 06:00:00');
 });
@@ -53,7 +54,7 @@ it('begins with this month so far, and for sums with the last month that is over
 });
 
 it('sends days nobody can have back to the page with words', function (string $role, array $asked, string $word): void {
-    SupportFixtures::in(R::english(AccessFixtures::staff([$role])));
+    SupportFixtures::in(AccessFixtures::staff([$role]));
     $answer = OfficeFixtures::visit('/admin/reports/consults?'.http_build_query($asked));
     $words = json_decode((string) file_get_contents(lang_path('json/reports/en.json')), true)["reports.wrong.{$word}"];
 

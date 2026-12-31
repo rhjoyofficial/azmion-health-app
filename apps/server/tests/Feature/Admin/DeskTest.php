@@ -38,6 +38,7 @@ use Tests\Support\SupportFixtures;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     TestClock::install('2027-01-15 06:00:00');
     AccessFixtures::boot();
     PayFixtures::books();

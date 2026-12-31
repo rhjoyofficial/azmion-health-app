@@ -15,19 +15,10 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Slot;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /** Reports and what they speak of (plan-WP-24). */
 final class ReportFixtures
 {
-    /** Reads our pages in English. */
-    public static function english(User $user): User
-    {
-        DB::table('users')->where('id', $user->id)->update(['locale' => 'en']);
-
-        return $user->refresh();
-    }
-
     public static function report(string $key): Report
     {
         return app(Reports::class)->get($key) ?? throw new \LogicException("no report {$key}");
