@@ -50,12 +50,16 @@ export function useHeldSeconds(payBy: string, serverNow: string): number {
         const look = () => setNow(clocks());
         const timer = window.setInterval(look, 500);
 
-        // A phone that comes out of the pocket must not show the old time.
+        // A phone that comes out of the pocket must not show the old time, nor a page that the back button brings back as it was.
         document.addEventListener('visibilitychange', look);
+        window.addEventListener('focus', look);
+        window.addEventListener('pageshow', look);
 
         return () => {
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', look);
+            window.removeEventListener('focus', look);
+            window.removeEventListener('pageshow', look);
         };
     }, [isOver]);
 

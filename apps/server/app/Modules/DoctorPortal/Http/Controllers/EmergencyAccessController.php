@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\DoctorPortal\Http\Controllers;
 
-use App\Modules\Prescriptions\Http\Support\SignedInUser;
 use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -14,6 +13,7 @@ use App\Modules\DoctorPortal\Actions\Emergency\ReadInEmergency;
 use App\Modules\DoctorPortal\Http\Requests\EmergencyAccessRequest;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\Support\StepUpPrompt;
+use App\Modules\Prescriptions\Http\Support\SignedInUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,8 +60,8 @@ final class EmergencyAccessController
         $window = $this->read->window(SignedInUser::of($request), $access);
 
         return Inertia::render('console/emergency/show', [
-            'expiresAt' => $window->expiresAt->toIso8601String(),
-            'secondsLeft' => max(0, (int) floor($clock->now()->diffInSeconds($window->expiresAt))),
+            'serverNow' => $clock->now()->toIso8601ZuluString('millisecond'),
+            'expiresAt' => $window->expiresAt->toIso8601ZuluString('millisecond'),
             'historyUrl' => "/console/emergency-access/{$window->id}/history",
         ]);
     }

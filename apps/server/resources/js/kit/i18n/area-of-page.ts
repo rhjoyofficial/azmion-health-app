@@ -32,6 +32,8 @@ const AREA_OF_FOLDER: Record<string, WordSurface> = {
     'patient/orders': 'patient_orders',
     'patient/reviews': 'patient_review',
     'console/calls': 'console_call',
+    // The record in an emergency is the part "patient" of the workspace.
+    'console/emergency': 'console_work',
     'console/work': 'console_work',
     website: 'site',
     patient: 'patient',

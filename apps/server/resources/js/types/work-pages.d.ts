@@ -432,8 +432,8 @@ export type EmergencyAskPage = {
 
 /** component `console/emergency/show` */
 export type EmergencyShowPage = {
+    /** Both by the clock of the server: the one of the phone may be wrong. */
+    serverNow: string;
     expiresAt: string;
-    /** Counted by the server; the clock of the phone may be wrong. */
-    secondsLeft: number;
     historyUrl: string;
 };

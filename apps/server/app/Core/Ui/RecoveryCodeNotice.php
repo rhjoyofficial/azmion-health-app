@@ -148,6 +148,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'console/duty/queue',
         'console/earnings/account',
         'console/earnings/index',
+        'console/emergency/ask',
+        'console/emergency/show',
         'console/fee-offers/index',
         'console/home',
         'console/office/prescription',

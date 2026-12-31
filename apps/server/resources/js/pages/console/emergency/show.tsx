@@ -1,8 +1,8 @@
-// The record behind an open emergency access (plan-WP-19 decision 22): only for reading, no download and no print. The clock is the one of
-// the server; when it is over the record leaves the page, and the server would answer nothing more anyway.
+// The record behind an open emergency access (plan-WP-19 decision 22): only for reading, no download and no print. The clock is a
+// deadline and no counter: a page that slept knows at once that the time is over, and the record leaves it.
 import { Head, Link } from '@inertiajs/react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
-import { useCountdown } from '@/kit/auth/code-step';
+import { useHeldSeconds } from '@/kit/booking/held-seconds';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -10,11 +10,12 @@ import { HistoryPart } from '@/pages/console/work/parts/history';
 import type { EmergencyShowPage } from '@/types/work-pages';
 
 export default function EmergencyRecord({
-    secondsLeft,
+    serverNow,
+    expiresAt,
     historyUrl,
 }: EmergencyShowPage) {
     const { t } = useI18n();
-    const { left } = useCountdown(secondsLeft);
+    const left = useHeldSeconds(expiresAt, serverNow);
     const title = t('work_emergency.record');
 
     return (
