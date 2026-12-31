@@ -102,8 +102,8 @@ it('opens for an admin and a medical lead, for a month that is one, in pages', f
 
 it('reads the month from an index', function (): void {
     DB::statement(<<<'SQL'
-        INSERT INTO recording_access_logs (recording_id, user_id, role, purpose, started_at)
-        SELECT uuidv7(), uuidv7(), 'PAT', 'patient_replay', timestamptz '2025-01-01 00:00:00+00' + n * interval '30 minutes' FROM generate_series(1, 35000) AS n
+        INSERT INTO recording_access_logs (recording_id, user_id, role, purpose, reason, basis_type, basis_id, started_at)
+        SELECT uuidv7(), uuidv7(), 'OPS', 'incident', 'A sample of a reason', 'incident', uuidv7(), timestamptz '2025-01-01 00:00:00+00' + n * interval '30 minutes' FROM generate_series(1, 35000) AS n
         SQL);
     DB::statement('ANALYZE recording_access_logs');
     DB::enableQueryLog();
@@ -113,5 +113,5 @@ it('reads the month from an index', function (): void {
     DB::disableQueryLog();
     $plan = collect(DB::select('EXPLAIN '.$sent[0]['query'], $sent[0]['bindings']))->pluck('QUERY PLAN')->implode("\n");
 
-    expect($plan)->toContain('recording_access_logs_started_at_index')->not->toContain('Seq Scan on recording_access_logs');
+    expect($plan)->toContain('recording_access_logs_office_index')->not->toContain('Seq Scan on recording_access_logs');
 });

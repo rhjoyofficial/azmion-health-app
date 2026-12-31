@@ -68,6 +68,10 @@ it('asks for a time of at most 31 days, and for a kind of thing with its id', fu
 })->with([
     'no first day' => [['from' => ''], 'from'],
     'no last day' => [['to' => ''], 'to'],
+    'a first day that is none' => [['from' => '2027-02-31', 'to' => '2027-03-04'], 'from'],
+    'a first day in words' => [['from' => 'yesterday'], 'from'],
+    'a first day that is a list' => [['from' => ['2027-01-01']], 'from'],
+    'a last day that is none' => [['to' => '2027-13-40'], 'to'],
     'the wrong way round' => [['from' => '2027-01-20', 'to' => '2027-01-19'], 'to'],
     '32 days' => [['from' => '2027-01-01', 'to' => '2027-02-01'], 'to'],
     'a thing without its id' => [['kind' => 'settings'], 'id'],

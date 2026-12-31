@@ -35,7 +35,7 @@ final class AuditLogFixtures
         return $row;
     }
 
-    /** @param  array<string, string>  $asked */
+    /** @param  array<string, mixed>  $asked */
     public static function ask(array $asked = []): TestResponse
     {
         return OfficeFixtures::post(self::PAGE.'/search', ['from' => '2027-01-01', 'to' => '2027-01-31', ...$asked], self::PAGE);
@@ -44,7 +44,7 @@ final class AuditLogFixtures
     /**
      * What the page shows for a search, as the signed in reader gets it.
      *
-     * @param  array<string, string>  $asked
+     * @param  array<string, mixed>  $asked
      * @return array<string, mixed>
      */
     public static function search(array $asked = []): array
@@ -58,7 +58,7 @@ final class AuditLogFixtures
         return json_decode((string) json_encode(OfficeFixtures::visit($url)->assertOk()->viewData('page')), true)['props'];
     }
 
-    /** @param  array<string, string>  $asked @return list<string> the actions of the rows, in their order */
+    /** @param  array<string, mixed>  $asked @return list<string> the actions of the rows, in their order */
     public static function actions(array $asked = []): array
     {
         return array_column(self::search($asked)['rows']['data'], 'action');
