@@ -50,6 +50,7 @@ final readonly class MoneyNumber implements Number
 
         $slices = [];
         foreach ($this->rows($span, in_array(Part::Field->value, $asked, true)) as $row) {
+            /** @var array<string, string|null> $all */
             $all = ['day' => $row['day'], 'month' => substr($row['day'], 0, 7), 'field' => $row['field']];
             if (array_diff_assoc($only, array_map(strval(...), $all)) !== []) {
                 continue;

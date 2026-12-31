@@ -281,7 +281,7 @@ export type AdminHomePageProps = {
     /** POST { role } */
     actions: { setActiveRole: string };
     /** Null where the module that counts is not there. */
-    work: StaffHomeWork | null;
+    work?: StaffHomeWork | null;
 };
 
 /** The numbers and the desk of the first page (AD-04, AD-05; plan-WP-24 decisions 4, 5 and 9). */

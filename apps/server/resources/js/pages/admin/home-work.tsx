@@ -306,7 +306,10 @@ function CountAgain({ url }: { url: string }) {
                     required
                 >
                     {(control) => (
-                        <DateInput {...control} onValueChange={setDay} />
+                        <DateInput
+                            {...control}
+                            onValueChange={(result) => setDay(result.value)}
+                        />
                     )}
                 </FormField>
                 <Button type="submit" className="self-start" loading={busy}>

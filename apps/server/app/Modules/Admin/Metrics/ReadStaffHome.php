@@ -39,7 +39,8 @@ final readonly class ReadStaffHome implements StaffHome
         $lines = [];
         foreach ($this->app->tagged(DeskWork::TAG) as $work) {
             /** @var DeskWork $work */
-            foreach ($work->linesFor($staff) as $key => $ask) {
+            $asks = $work->linesFor($staff);
+            foreach ($asks as $key => $ask) {
                 [$isRead, $line] = CarefulRead::of($ask);
                 if (! $isRead || $line instanceof DeskLine) {
                     $lines[] = ['key' => $key, 'isUnread' => ! $isRead, 'count' => $line?->count, 'hasMore' => $line->hasMore ?? false,
