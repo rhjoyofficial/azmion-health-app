@@ -153,6 +153,14 @@ it('shows of a thing of a patient its kind and its id alone, and of a person not
     expect((string) json_encode($page['rows']))->not->toContain($this->person->id)->not->toContain($this->patient->id)->not->toContain('fever');
 });
 
+it('takes a login that is not known as one of the office for a patient', function (): void {
+    $gone = (string) Str::uuid7();
+    AuditLogFixtures::row('account.locked', 'users', $gone, ['by' => $gone, 'role' => 'OPS', 'after' => ['status' => 'locked']]);
+    $row = AuditLogFixtures::search(['action' => 'account.locked'])['rows']['data'][0];
+
+    expect($row['thing'])->toBe(['kind' => 'users', 'id' => null])->and($row['changes'])->toBe([])->and($row['actor']['kind'])->toBe('patient');
+});
+
 it('answers the id of a person as an unknown one, wherever it is typed, and keeps it in the log', function (array $asked): void {
     foreach (['persons' => $this->person->id, 'users' => $this->patient->id, 'bookings' => $this->person->id, 'settings' => $this->patient->id] as $type => $id) {
         AuditLogFixtures::row('thing.changed', $type, $id, ['by' => $this->patient->id]);
