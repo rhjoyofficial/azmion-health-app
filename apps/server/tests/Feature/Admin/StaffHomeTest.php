@@ -95,6 +95,18 @@ it('opens the list a number was counted from, for whoever may read that list', f
         ->and(wp24a_tiles(AccessFixtures::staff(['ADM']))['bookings_coming']['url'])->toBeNull();
 });
 
+it('opens the report a number stands in, for the same day and only for whoever sees all of it', function (): void {
+    $urls = static fn (string $role): array => array_filter(array_column(wp24a_home(AccessFixtures::staff([$role]))['tiles'], 'url', 'key'));
+    [$consults, $money] = ['/admin/reports/consults?from=2027-01-15&to=2027-01-15', '/admin/reports/money?from=2027-01-15&to=2027-01-15'];
+
+    expect($urls('FIN'))->toBe(array_fill_keys(WP24A_MONEY, $money))
+        ->and($urls('ADM'))->toBe([...array_fill_keys(['consults_done', 'wait_average', 'no_shows', 'bookings_cancelled'], $consults), ...array_fill_keys(WP24A_MONEY, $money)])
+        ->and($urls('ML'))->toBe([]);
+    foreach ([$consults => 'done', $money => 'paid'] as $url => $column) {
+        expect(SupportFixtures::page(AccessFixtures::staff(['ADM']), $url)['sums'])->toHaveKey($column);
+    }
+});
+
 it('hides a small number from the medical lead, and what belongs to it', function (int $many, string $state, ?int $value): void {
     wp24a_done($many, '2027-01-15T05:00:00Z');
     DB::table('daily_metrics')->insert([['day' => '2027-01-14', 'metric' => 'consults_done', 'dimension' => '', 'value' => 4], ['day' => '2027-01-14', 'metric' => 'wait_seconds', 'dimension' => '', 'value' => 480]]);
@@ -124,6 +136,14 @@ it('hides the money of a month with only a few consults from the approver', func
     foreach (['consults_done', ...WP24A_MONEY] as $key) {
         expect($tiles[$key])->toMatchArray(['state' => 'small', 'value' => null]);
     }
+});
+
+it('hides the sum of a month that its report hides: five subjects with one each would tell all five', function (): void {
+    foreach (['technical', 'payment', 'refund', 'privacy', 'other'] as $topic) {
+        Complaint::factory()->create(['created_at' => '2026-12-10T05:00:00Z', 'category' => $topic]);
+    }
+
+    expect(wp24a_tiles(AccessFixtures::staff(['APR']))['complaints_came'])->toMatchArray(['state' => 'small', 'value' => null]);
 });
 
 it('leaves the tile that cannot be read and shows the rest', function (): void {
