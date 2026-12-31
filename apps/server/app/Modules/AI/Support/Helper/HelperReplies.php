@@ -63,9 +63,10 @@ final readonly class HelperReplies
         return $this->say($talk, $why->value, ['triage_class' => 'normal', 'refused' => true, 'refusal_reason' => $why->value, 'ai_job_id' => $jobId]);
     }
 
-    public function topic(AiChatSession $talk, HelperTopic $topic, ?string $jobId = null): AiChatMessage
+    /** @param  string|null  $inSimplerWords  only words that RewordedText let pass */
+    public function topic(AiChatSession $talk, HelperTopic $topic, ?string $jobId = null, ?string $inSimplerWords = null): AiChatMessage
     {
-        return $this->keep($talk, $topic->{'body_'.self::language($talk->user_id)}, [
+        return $this->keep($talk, $inSimplerWords ?? $topic->{'body_'.self::language($talk->user_id)}, [
             'triage_class' => 'normal', 'capability' => 'health_info', 'source_type' => 'helper_topic', 'source_id' => $topic->id, 'ai_job_id' => $jobId,
         ]);
     }
