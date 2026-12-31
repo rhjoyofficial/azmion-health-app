@@ -85,8 +85,8 @@ it('ends ten years with 2,000 values and 300 papers in one go, and asks the data
     $queries = 0;
     HealthRecordFixtures::night();
 
-    // The lines of the log go 500 at a time, and each file is a transaction of its own after the record is gone.
-    $ofFiles = 300 * 8;
+    // The lines of the log go 500 at a time, and each file is a transaction of its own after the record is gone, with its locks and questions.
+    $ofFiles = 300 * 10;
     expect(HealthRecordFixtures::left($big['person']))->toBe([])->and(DB::table('observations')->count())->toBe(0)
         ->and(DB::table('files')->where('object_key', 'like', 'big/%')->whereNull('deleted_at')->count())->toBe(0)
         ->and($queries)->toBeLessThan($ofSmall + 20 + $ofFiles);

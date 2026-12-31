@@ -1713,6 +1713,10 @@
             "video_seconds": {
                 "nullable": false,
                 "type": "int4"
+            },
+            "words_gone_at": {
+                "nullable": true,
+                "type": "timestamptz"
             }
         },
         "has_id": true
@@ -4650,6 +4654,10 @@
                 "nullable": false,
                 "type": "bool"
             },
+            "of_age_on": {
+                "nullable": true,
+                "type": "date"
+            },
             "own_account_moved_at": {
                 "nullable": true,
                 "type": "timestamptz"
@@ -4990,6 +4998,10 @@
                 "nullable": true,
                 "type": "text"
             },
+            "emptied_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
             "findings_enc": {
                 "nullable": true,
                 "type": "text"
@@ -5097,6 +5109,10 @@
             "doctor_id": {
                 "nullable": false,
                 "type": "uuid"
+            },
+            "emptied_at": {
+                "nullable": true,
+                "type": "timestamptz"
             },
             "number": {
                 "nullable": false,
