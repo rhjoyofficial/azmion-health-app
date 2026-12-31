@@ -51,7 +51,7 @@ final class NoticeFixtures
     {
         $surface = match ($user->account_kind) {
             'doctor' => Surface::Console,
-            'staff' => Surface::Admin,
+            'staff', 'partner' => Surface::Admin,
             default => Surface::PatientWeb,
         };
         app('auth')->forgetGuards();

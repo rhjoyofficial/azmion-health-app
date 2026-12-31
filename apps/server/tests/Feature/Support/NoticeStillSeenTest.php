@@ -12,6 +12,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -23,6 +24,7 @@ use Tests\Support\FlowsFixtures;
 use Tests\Support\NoticeFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\ServiceFixtures;
 use Tests\Support\VaultFixtures;
 
 uses(RefreshDatabase::class);
@@ -342,6 +344,25 @@ it('tells of a report that was taken back who answers for the person, and the do
     DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
     app()->forgetScopedInstances();
     wp15b_titleOnly($this->doctorLogin, 'vault.report_withdrawn.doctor');
+});
+
+it('tells of an order whoever may open it: the side of the patient, and the partner while the login works there', function (): void {
+    $lab = ServiceFixtures::lab();
+    $order = ServiceFixtures::unpaid($this->user, $this->person->id, 500, $lab);
+    ServiceOrder::query()->whereKey($order->id)->update(['status' => 'cancelled']);
+    $desk = ServiceFixtures::partnerLogin($lab);
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+    $payer = BookingFixtures::caregiver($this->person, ['payments']);
+    foreach ([$this->user, $caregiver, $payer] as $one) {
+        NoticeFixtures::row($one, 'order.ended', ['type' => 'service_order', 'id' => $order->id, 'person' => $this->person->id]);
+    }
+    NoticeFixtures::row($desk, 'order.stopped', ['type' => 'partner_order', 'id' => $order->id]);
+
+    wp15b_whole($this->user, 'order.ended', "/app/people/{$this->person->id}/orders/{$order->id}");
+    wp15b_whole($caregiver, 'order.ended', "/app/people/{$this->person->id}/orders/{$order->id}");
+    wp15b_titleOnly($payer, 'order.ended');
+    // It was never sent to the lab, so the lab knows nothing of it.
+    wp15b_titleOnly($desk, 'order.stopped');
 });
 
 it('shows the receiver what names no person', function (): void {
