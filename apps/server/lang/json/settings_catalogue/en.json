@@ -1,4 +1,5 @@
 {
+    "settings_catalogue.group.desk": "Work desk",
     "settings_catalogue.group.brand": "Brand",
     "settings_catalogue.group.lang": "Language",
     "settings_catalogue.group.system": "System",
@@ -889,5 +890,11 @@
     "settings_catalogue.backup.full_weekday.label": "Weekday of the full copy",
     "settings_catalogue.backup.full_weekday.description": "The other nights copy what changed (ISO: 1 = Monday, 7 = Sunday).",
     "settings_catalogue.backup.drill_weekday.label": "Weekday of the restore test",
-    "settings_catalogue.backup.drill_weekday.description": "On this day a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday)."
+    "settings_catalogue.backup.drill_weekday.description": "On this day a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday).",
+    "settings_catalogue.reports.max_rows.label": "Rows in one report file",
+    "settings_catalogue.reports.max_rows.description": "Rows a file of a report may have. Above it the page asks for fewer days.",
+    "settings_catalogue.reports.max_days.label": "Days in one report",
+    "settings_catalogue.reports.max_days.description": "Days that one report may cover.",
+    "settings_catalogue.desk.late_hours.label": "Work is late after",
+    "settings_catalogue.desk.late_hours.description": "Hours after which work on the desk is late when it has no date of its own."
 }

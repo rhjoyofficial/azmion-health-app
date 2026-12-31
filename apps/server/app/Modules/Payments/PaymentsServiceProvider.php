@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Payments;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Reports\Number;
+use App\Core\Reports\Report;
 use App\Core\Settings\Contracts\SecondPerson;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Booking\Contracts\HeldMoney;
@@ -23,6 +26,7 @@ use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\DoctorPayouts;
 use App\Modules\Payments\Contracts\EarningHolds;
 use App\Modules\Payments\Contracts\FeeLookup;
+use App\Modules\Payments\Contracts\MoneyFigures;
 use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
@@ -35,6 +39,7 @@ use App\Modules\Payments\Events\RefundDecided;
 use App\Modules\Payments\Events\RefundDone;
 use App\Modules\Payments\Events\WithdrawalMoved;
 use App\Modules\Payments\Gateway\GatewayBinding;
+use App\Modules\Payments\Http\Support\MoneyDesk;
 use App\Modules\Payments\Listeners\LetGoOfEndedBooking;
 use App\Modules\Payments\Listeners\MakePapers;
 use App\Modules\Payments\Listeners\PayClosedShift;
@@ -45,7 +50,12 @@ use App\Modules\Payments\Listeners\TellAboutMoney;
 use App\Modules\Payments\Listeners\TellAboutWithdrawal;
 use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
+use App\Modules\Payments\Numbers\MoneyNumber;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Payments\Reports\DoctorsReport;
+use App\Modules\Payments\Reports\MoneyReport;
+use App\Modules\Payments\Reports\PayoutsReport;
+use App\Modules\Payments\Reports\RefundsReport;
 use App\Modules\Payments\Support\AskForPayerDoor;
 use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
@@ -62,6 +72,7 @@ use App\Modules\Payments\Support\PassMoneyDesk;
 use App\Modules\Payments\Support\PayoutsUnderWay;
 use App\Modules\Payments\Support\SettingSecondPerson;
 use App\Modules\Services\Events\OrderEnded;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -85,6 +96,18 @@ final class PaymentsServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(MoneyDesk::class, DeskWork::TAG);
+        foreach (array_keys(MoneyNumber::KINDS) as $kind) {
+            $this->app->bind("payments.number.{$kind}", static fn (Application $app): MoneyNumber => new MoneyNumber($app->make(MoneyFigures::class), $kind));
+            $this->app->tag("payments.number.{$kind}", Number::TAG);
+        }
+
+        foreach (['payments.report.doctors' => true, 'payments.report.doctors_work' => false] as $name => $withMoney) {
+            $this->app->bind($name, static fn (Application $app): DoctorsReport => $app->make(DoctorsReport::class, ['withMoney' => $withMoney]));
+        }
+        $this->app->tag([MoneyReport::class, RefundsReport::class, PayoutsReport::class, 'payments.report.doctors', 'payments.report.doctors_work'], Report::TAG);
+
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
         $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);

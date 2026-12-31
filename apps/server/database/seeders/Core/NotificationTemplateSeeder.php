@@ -664,6 +664,7 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.last_payout_paid' => ['আপনার বাকি আয় পাঠানো হয়েছে', 'টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'The rest of your earnings was sent', 'The money was sent to your account. It can take a day or two until the bank shows it.'],
         'doctor.last_payout_failed' => ['আপনার বাকি আয় পৌঁছায়নি', 'টাকা আপনার অ্যাকাউন্টে পাঠানো যায়নি। টাকা আপনারই আছে। আমাদের অফিসে ফোন করুন।', 'The rest of your earnings did not arrive', 'The money could not be sent to your account. It is still yours. Please call our office.'],
         'money.finance_refund_stuck' => ['একটি ফেরত আটকে আছে', 'ব্যাংক একটি টাকা ফেরত নিচ্ছে না। টাকার পাতায় দেখুন।', 'A refund is stuck', 'The bank does not take a refund. See the money pages.'],
+        'money.finance_batch_due' => ['আজ টাকা পাঠানোর দিন', 'অনুমোদিত অনুরোধগুলো এখনো কোনো তালিকায় নেই। টাকার পাতায় তালিকা বানান।', 'A payout batch is due today', 'Requests that were agreed to stand in no batch yet. Make one on the money pages.'],
     ];
 
     /**

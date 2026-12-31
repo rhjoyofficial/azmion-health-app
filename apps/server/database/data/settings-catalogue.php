@@ -3445,4 +3445,29 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Weekday on which a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday).',
     ],
+    // plan-WP-24, 24a.
+    [
+        'key' => 'reports.max_rows', 'spec_row' => null, 'type' => 'int',
+        'default' => 200000,
+        'min' => 1000, 'max' => 1000000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rows a file of a report may have. Above it the page asks for fewer days.',
+    ],
+    [
+        'key' => 'reports.max_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 366,
+        'min' => 31, 'max' => 1100, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days that one report may cover.',
+    ],
+    [
+        'key' => 'desk.late_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 720, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours after which work on the desk is late when it has no date of its own.',
+    ],
 ];

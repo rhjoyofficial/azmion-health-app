@@ -1,4 +1,5 @@
 {
+    "settings_catalogue.group.desk": "কাজের তালিকা",
     "settings_catalogue.group.brand": "ব্র্যান্ড",
     "settings_catalogue.group.lang": "ভাষা",
     "settings_catalogue.group.system": "সিস্টেম",
@@ -889,5 +890,11 @@
     "settings_catalogue.backup.full_weekday.label": "সম্পূর্ণ কপির বার",
     "settings_catalogue.backup.full_weekday.description": "অন্য রাতে শুধু যা বদলেছে তা কপি হয় (ISO: ১ = সোমবার, ৭ = রবিবার)।",
     "settings_catalogue.backup.drill_weekday.label": "ব্যাকআপ ফিরিয়ে দেখার বার",
-    "settings_catalogue.backup.drill_weekday.description": "এই দিনে একটি কপি ফিরিয়ে দেখা হয় পড়া যায় কি না (ISO: ১ = সোমবার, ৭ = রবিবার)।"
+    "settings_catalogue.backup.drill_weekday.description": "এই দিনে একটি কপি ফিরিয়ে দেখা হয় পড়া যায় কি না (ISO: ১ = সোমবার, ৭ = রবিবার)।",
+    "settings_catalogue.reports.max_rows.label": "এক রিপোর্ট ফাইলের সারি",
+    "settings_catalogue.reports.max_rows.description": "একটি রিপোর্ট ফাইলে সর্বোচ্চ কত সারি থাকতে পারে। এর বেশি হলে পাতা কম দিন বেছে নিতে বলে।",
+    "settings_catalogue.reports.max_days.label": "এক রিপোর্টের দিন",
+    "settings_catalogue.reports.max_days.description": "একটি রিপোর্ট সর্বোচ্চ কত দিনের হতে পারে।",
+    "settings_catalogue.desk.late_hours.label": "কাজ দেরি ধরা হবে",
+    "settings_catalogue.desk.late_hours.description": "কাজের তালিকায় যে কাজের নিজের তারিখ নেই, সেটি কত ঘণ্টা পর দেরি হিসেবে ধরা হবে।"
 }

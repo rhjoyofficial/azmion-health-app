@@ -56,11 +56,17 @@ final class ApplicationQueue
         private readonly Clock $clock,
     ) {}
 
+    /** @return Builder<Doctor> who wait for an answer to their application */
+    public static function waiting(): Builder
+    {
+        return Doctor::query()->whereNull('erased_at')->whereIn('status', self::WAITING);
+    }
+
     /** @return list<array{key: string, count: int, url: string}> */
     public function tabs(): array
     {
         $counts = [
-            self::APPLICATIONS => $this->sent()->whereIn('status', self::WAITING)->count(),
+            self::APPLICATIONS => self::waiting()->count(),
             self::RENEWALS => $this->waitingCredentials()->count(),
             self::PROFILE_CHANGES => $this->changed()->count(),
             self::DOCUMENTS_MISSING => $this->lacking()->count(),

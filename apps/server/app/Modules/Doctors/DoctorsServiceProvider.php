@@ -8,6 +8,7 @@ use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SurfaceLanding;
 use App\Core\DataRights\ErasesAgain;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Directory\VideoDoctors;
@@ -28,6 +29,7 @@ use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Doctors\Support\ApplicantLanding;
+use App\Modules\Doctors\Support\ApplicationsDesk;
 use App\Modules\Doctors\Support\DoctorDataSection;
 use App\Modules\Doctors\Support\DoctorDirectoryAdapter;
 use App\Modules\Doctors\Support\DoctorDisplayName;
@@ -66,6 +68,9 @@ final class DoctorsServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(ApplicationsDesk::class, DeskWork::TAG);
+
         // WP-09 group A: the speciality and doctor targets of a setting override (plan-WP-09 decision 6).
         $this->app->singleton(DoctorScopeTargets::class);
         $this->app->tag([DoctorScopeTargets::class], ScopeTargets::TAG);

@@ -21,6 +21,7 @@ const props: AdminHomePageProps = {
     activeRole: 'ADM',
     actions: { setActiveRole: '/admin/active-role' },
     lateEmergencies: null,
+    work: null,
 };
 
 function shared(sampleMode = false) {

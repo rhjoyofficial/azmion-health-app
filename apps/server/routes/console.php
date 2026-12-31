@@ -17,7 +17,9 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Actions\Recordings\RecordingRequests;
+use App\Modules\Admin\Jobs\DailyMetricsJob;
 use App\Modules\Admin\Jobs\DrawSampleJob;
+use App\Modules\Admin\Jobs\EndReportFilesJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
@@ -67,6 +69,7 @@ use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
 use App\Modules\Payments\Jobs\NightlySumsJob;
+use App\Modules\Payments\Jobs\PayoutDueJob;
 use App\Modules\Payments\Jobs\PayShiftJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\ReleaseEarningsJob;
@@ -221,6 +224,8 @@ Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dha
 // Decisions 37 and 51: the shares whose days are over are ready to withdraw, and the hours of a shift whose own job was lost.
 Schedule::job(new PayShiftJob)->dailyAt('02:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new ReleaseEarningsJob)->dailyAt('05:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+// plan-WP-24 decision 13: on a day of the payout plan finance hears that a batch is due.
+Schedule::job(new PayoutDueJob)->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping(10);
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
@@ -331,3 +336,8 @@ Schedule::job(new TellOfEmergencyAccessJob)->everyMinute()->withoutOverlapping()
 Schedule::job(new LateEmergencyReviewsJob)->dailyAt('09:10')->timezone('Asia/Dhaka')->withoutOverlapping();
 // The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
 Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The numbers of the first page of the admin panel (plan-WP-24 decision 4): the last three days anew.
+Schedule::job(new DailyMetricsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping(15);
+// The files of reports whose days are over.
+Schedule::job(new EndReportFilesJob)->hourlyAt(40)->withoutOverlapping(15);

@@ -30,6 +30,13 @@ final class ExportJobFactory extends Factory
         ];
     }
 
+    /** plan-WP-24: a report as a file, ordered by somebody of the staff. It names no person. */
+    public function report(): static
+    {
+        return $this->state(fn (): array => ['kind' => 'admin_report', 'person_id' => null, 'format' => 'csv',
+            'params' => ['report' => 'consults'], 'params_hash' => random_bytes(32)]);
+    }
+
     /** plan-WP-08 decision 34: a finished export, downloaded $times times. */
     public function downloaded(int $times = 1): static
     {

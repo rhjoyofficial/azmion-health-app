@@ -645,6 +645,8 @@ const ERASE_NOBODY_WROTE = [
     'money_approvals' => ['account_enc'],
     // WP-16: why somebody could not come in or was taken out, each a word of a list in the database.
     'call_participants' => ['removed_reason', 'tried_reason'],
+    // WP-24: why a report was not made, a word of ours.
+    'export_jobs' => ['failed_reason'],
     // WP-15c: why a review is not shown, a word of the list of the desk (ReviewReasons).
     'reviews' => ['reject_reason'],
     // WP-22: why money goes back, a step of the history and why a lab took a report back, each a word of a list.

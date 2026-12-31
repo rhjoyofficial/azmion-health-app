@@ -272,6 +272,20 @@ return [
             'nice' => 0,
         ],
 
+        // Reports of the staff as files (plan-WP-24 decision 11): the same shape as "my data", and a worker of its own beside it.
+        'supervisor-report-files' => [
+            'connection' => 'redis-reports',
+            'queue' => [QueueName::ReportFiles->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 300,
+            'nice' => 0,
+        ],
+
         // Films: one worker, because there is one film cutter and one folder for it (plan-WP-23 decisions 6 and 7).
         'supervisor-media' => [
             'connection' => 'redis-media',

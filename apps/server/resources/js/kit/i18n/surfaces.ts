@@ -309,6 +309,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'partner_desk',
         'partners',
         'perks_admin',
+        'reports',
         'reviews_desk',
         'roster',
         'roster_swaps',
@@ -318,6 +319,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'rx_page',
         'schedule',
         'site_videos',
+        'staff_home',
         'support_office',
         // WP-22: a lab adds a report; what is wrong with a file is said as to a patient.
         'vault_pages',
