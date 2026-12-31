@@ -49,11 +49,11 @@ final class AnswerForm
      * @param  array<string, mixed>  $row
      * @return list<int>
      */
-    public static function numbers(array $row, string $name): array
+    public static function numbers(array $row, string $name, int $most): array
     {
         $numbers = $row[$name];
 
-        return is_array($numbers) && array_is_list($numbers) && array_filter($numbers, is_int(...)) === $numbers ? $numbers : throw new UnreadableAnswer($name);
+        return is_array($numbers) && array_is_list($numbers) && count($numbers) <= $most && array_filter($numbers, is_int(...)) === $numbers ? $numbers : throw new UnreadableAnswer($name);
     }
 
     /** @param  array<string, mixed>  $row */

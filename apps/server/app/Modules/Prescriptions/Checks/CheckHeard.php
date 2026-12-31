@@ -19,6 +19,7 @@ use App\Modules\Prescriptions\Support\FactsAsked;
 use App\Modules\Prescriptions\Support\Patient;
 use App\Modules\Prescriptions\Support\SafetyFacts;
 use App\Modules\Prescriptions\Support\WritingRules;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -33,6 +34,9 @@ final class CheckHeard
 {
     /** Strengths and forms of one brand. */
     private const int MOST = 20;
+
+    /** Of names alone: one brand and those that begin like it. */
+    private const int MOST_NAMES = 100;
 
     public function __construct(
         private readonly CaseReader $reader,
@@ -74,6 +78,25 @@ final class CheckHeard
         }
 
         return $found;
+    }
+
+    /**
+     * How else a medicine of this name may be called: its brand as the list has it and what is in it. And the longer brands that begin with
+     * the same words, which are other medicines.
+     *
+     * @return array{names: list<string>, longer: list<string>}
+     */
+    public function names(string $heard): array
+    {
+        $name = self::plain($heard);
+        $all = $this->active()->where(static fn (Builder $q) => $q->where('brand_name', 'ilike', addcslashes($name, '\\%_'))
+            ->orWhere('brand_name', 'ilike', addcslashes($name, '\\%_').' %'))->orderByRaw('length(brand_name)')->orderBy('id')->limit(self::MOST_NAMES)->get();
+        [$same, $longer] = $all->partition(static fn (Medicine $one): bool => mb_strtolower($one->brand_name) === mb_strtolower($name));
+
+        return [
+            'names' => array_values($same->flatMap(static fn (Medicine $one): array => [$one->brand_name, $one->generic_name])->unique()->all()),
+            'longer' => array_values($longer->pluck('brand_name')->unique()->all()),
+        ];
     }
 
     /** Is a pregnancy asked for this patient at all? */
@@ -124,9 +147,7 @@ final class CheckHeard
      */
     private function named(array $heard): array
     {
-        $name = trim((string) preg_replace('/\s+/u', ' ', $heard['name']));
-        $all = Medicine::query()->with('ingredients')->where('is_active', true)->whereNotNull('contents_closed_at')
-            ->where('brand_name', 'ilike', addcslashes($name, '\\%_'))->orderBy('strength')->orderBy('id')->limit(self::MOST)->get();
+        $all = $this->active()->with('ingredients')->where('brand_name', 'ilike', addcslashes(self::plain($heard['name']), '\\%_'))->orderBy('strength')->orderBy('id')->limit(self::MOST)->get();
         if ($heard['strength'] === null) {
             return [$all, $all->count() === 1];
         }
@@ -134,6 +155,17 @@ final class CheckHeard
         $said = $all->filter(static fn (Medicine $one): bool => $plain($one->strength) === $plain($heard['strength']))->values();
 
         return $said->isEmpty() ? [$all, false] : [$said, $said->count() === 1];
+    }
+
+    /** @return Builder<Medicine> */
+    private function active(): Builder
+    {
+        return Medicine::query()->where('is_active', true)->whereNotNull('contents_closed_at');
+    }
+
+    private static function plain(string $name): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $name));
     }
 
     private static function contentKey(Medicine $medicine): string

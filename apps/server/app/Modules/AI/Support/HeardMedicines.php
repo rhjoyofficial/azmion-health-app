@@ -44,25 +44,58 @@ final class HeardMedicines
 
     /**
      * @param  list<Line>  $lines
+     * @param  list<list<array{speaker: string, text: string, ...}>>  $cited  the lines of the talk each of them names
      * @return list<Line>
      */
-    public function match(string $consultId, array $lines): array
+    public function match(string $consultId, array $lines, array $cited): array
     {
         $heard = [];
         foreach ($lines as $place => $line) {
             if (isset($line['more']['medicine'])) {
-                $heard[$place] = ['name' => $line['more']['medicine']['heard_name'], 'strength' => $line['more']['medicine']['strength'], 'days' => $line['more']['medicine']['days']];
+                $medicine = $this->proven($line['more']['medicine'], $cited[$place]);
+                // The words of the AI around it are not kept: a name or a number in them would stand there unproven.
+                $lines[$place]['text'] = $medicine['heard_name'];
+                $lines[$place]['more']['medicine'] = $medicine;
+                $heard[$place] = ['name' => $medicine['heard_name'], 'strength' => $medicine['strength'], 'days' => $medicine['days']];
             }
         }
         foreach ($heard === [] ? [] : $this->check->of($consultId, $heard) as $place => $found) {
             $medicine = $lines[$place]['more']['medicine'] ?? [];
-            // Several strengths, a finding of the checker, or nobody but the patient named it: the doctor looks twice.
-            $isDoubtful = $found['state'] === 'several' || ($found['says'] !== [] && ! $found['isForbidden']) || ($medicine['by_doctor'] ?? false) !== true;
-            $lines[$place]['flags'] = [...($lines[$place]['flags'] ?? []), ...($found['state'] === 'unknown' ? ['not_in_list'] : []), ...($found['isForbidden'] ? ['not_allowed'] : []), ...($isDoubtful ? ['warning'] : [])];
+            // Several strengths, a finding of the checker, or not proven to be the doctor's own words: the doctor looks twice.
+            $isDoubtful = $found['state'] === 'several' || ($found['says'] !== [] && ! $found['isForbidden']) || $medicine['by_doctor'] !== true || $medicine['unclear'] !== [];
+            $lines[$place]['flags'] = array_values(array_unique([...($lines[$place]['flags'] ?? []), ...($found['state'] === 'unknown' ? ['not_in_list'] : []),
+                ...($found['isForbidden'] ? ['not_allowed'] : []), ...($isDoubtful ? ['warning'] : [])]));
             $lines[$place]['more']['medicine'] = [...$medicine, 'medicine_id' => $found['medicineId'], 'name' => $found['name'], 'says' => $found['says']];
         }
 
         return array_values($lines);
+    }
+
+    /**
+     * Whose words are these? The doctor's when their own line has the name, or the name of what is in it. Then every value must stand in a
+     * line of the doctor too; else it must stand in one of the cited lines. What stands in none is left out and named.
+     *
+     * @param  array<string, mixed>  $medicine
+     * @param  list<array{speaker: string, text: string, ...}>  $cited
+     * @return array<string, mixed>
+     */
+    private function proven(array $medicine, array $cited): array
+    {
+        $doctor = new SaidWords(array_column(array_filter($cited, static fn (array $one): bool => $one['speaker'] === 'doctor'), 'text'));
+        $known = $this->check->names($medicine['heard_name']);
+        // "Napa Extra" is not "Napa".
+        $isDoctors = array_any([$medicine['heard_name'], ...$known['names']], $doctor->hasName(...)) && ! array_any($known['longer'], $doctor->hasName(...));
+        $said = $isDoctors ? $doctor : new SaidWords(array_column($cited, 'text'));
+        $unclear = [];
+        foreach (['strength', 'dose', 'times', 'days'] as $name) {
+            $value = $medicine[$name];
+            if ($value !== null && ! (is_int($value) ? $said->hasDays($value) : $said->hasValue($value))) {
+                $medicine[$name] = null;
+                $unclear[] = $name;
+            }
+        }
+
+        return [...$medicine, 'by_doctor' => $isDoctors, 'unclear' => $unclear];
     }
 
     public function asksPregnancy(string $personId): bool
