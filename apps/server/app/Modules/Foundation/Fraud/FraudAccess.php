@@ -48,8 +48,12 @@ final readonly class FraudAccess
 
     public function find(User $staff, string $id, bool $lock = false): FraudSignal
     {
-        return FraudSignal::query()->when($lock, static fn ($query) => $query->lockForUpdate())->whereKey(Str::isUuid($id) ? $id : throw new NotFoundHttpException)
-            ->whereIn('signal', $this->signals($staff))->first() ?? throw new NotFoundHttpException;
+        $lines = FraudSignal::query()->where('id', Str::isUuid($id) ? $id : throw new NotFoundHttpException)->whereIn('signal', $this->signals($staff));
+        if ($lock) {
+            $lines->lockForUpdate();
+        }
+
+        return $lines->first() ?? throw new NotFoundHttpException;
     }
 
     /** @return list<string> the logins a line is about; none for a number or a network, which anybody can use */

@@ -3386,7 +3386,7 @@ return [
         'default' => 20,
         'min' => 1, 'max' => 1000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'When more codes than this are asked for one phone number in a day, a line stands on the list of misuse. It stops nobody.',
     ],
     [
@@ -3394,7 +3394,7 @@ return [
         'default' => 300,
         'min' => 1, 'max' => 1000000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'The same for one network, which thousands of phones of a mobile operator share.',
     ],
     [
@@ -3402,7 +3402,7 @@ return [
         'default' => 90,
         'min' => 1, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'So many days a line of misuse stays quiet after a decision, unless what was counted grows by half.',
     ],
     // plan-WP-25 decision 9: the brake of the nightly deletion, and how long the service checks stay.

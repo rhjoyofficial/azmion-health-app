@@ -49,7 +49,7 @@ final class RaiseFraudSignal
                 RETURNING id", [$signal, $subjectType, $subjectId, $deviceHash === null ? null : Bytea::literal($deviceHash), $score,
                 json_encode((object) $details, JSON_THROW_ON_ERROR), $amount, $at, $at, $at]);
 
-            return FraudSignal::query()->findOrFail($id);
+            return FraudSignal::query()->where('id', $id)->sole();
         });
     }
 }

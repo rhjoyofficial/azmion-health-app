@@ -37,7 +37,10 @@ final readonly class CodeFlood
         }
     }
 
-    /** @param  'number'|'network'  $of  @param array<string, string> $more */
+    /**
+     * @param  'number'|'network'  $of
+     * @param  array<string, string>  $more
+     */
     private function count(int $most, string $of, string $hash, array $more): void
     {
         $asked = RateLimiter::hit("fraud:codes:{$of}:".bin2hex($hash), self::DAY);

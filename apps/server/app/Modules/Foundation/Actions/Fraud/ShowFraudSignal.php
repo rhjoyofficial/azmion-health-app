@@ -95,7 +95,7 @@ final readonly class ShowFraudSignal
      */
     private function labels(array $logins): array
     {
-        $labels = array_values($this->names->labels(array_map(static fn (string $login): array => ['user_id' => $login, 'role' => null], $logins)));
+        $labels = $this->names->labels(array_map(static fn (string $login): array => ['user_id' => $login, 'role' => null], $logins));
 
         return array_map(static fn (string $login, ?string $label): string => $label ?? substr($login, -8), $logins, $labels);
     }
