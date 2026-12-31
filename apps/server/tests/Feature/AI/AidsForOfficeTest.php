@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingsService;
+use App\Core\Crypto\BlindIndex;
 use App\Models\User;
+use App\Modules\Admin\Models\Incident;
+use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Support\Models\Complaint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
@@ -21,7 +25,7 @@ use Tests\Support\VisitAiFixtures;
 
 /*
  * The medical lead looks at what the AI wrote about one consult: with a written reason, every look in both logs, never
- * for a consult of their own side, and what was said only behind a delivered request for the recording (plan-WP-20 decision 24).
+ * for a consult of their own side, and what was said only by the rule of the recording (plan-WP-20 decision 24).
  */
 
 beforeEach(function (): void {
@@ -39,12 +43,29 @@ beforeEach(function (): void {
 
 afterEach(fn () => ApplyFixtures::forgetObjects());
 
-/** @return array<string, mixed> what the lead gets for a good reason */
-function aids20_open(string $at): array
+/** @param  array<string, string>  $case */
+function aids20_ask(string $at, array $case = []): TestResponse
 {
     app()->forgetScopedInstances();
 
-    return test()->postJson($at, ['reason' => 'A complaint about this consult'])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json();
+    return test()->postJson($at, ['reason' => 'A complaint about this consult', ...$case]);
+}
+
+/**
+ * @param  array<string, string>  $case
+ * @return array<string, mixed> what the lead gets for a good reason
+ */
+function aids20_open(string $at, array $case = []): array
+{
+    return aids20_ask($at, $case)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json();
+}
+
+/** The drafts are there, and no sentence of the talk anywhere in the answer. */
+function aids20_isShut(string $at): void
+{
+    $answer = aids20_open($at);
+    expect($answer['talk'])->toBeNull()->and($answer['ai']['drafts']['soap']['items'][0]['text'])->toBe(TalkFixtures::NOTE)
+        ->and(json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))->not->toContain(TalkFixtures::SAID);
 }
 
 it('shows nothing before there is a reason, then the drafts, and writes down who looked and why', function (): void {
@@ -60,28 +81,70 @@ it('shows nothing before there is a reason, then the drafts, and writes down who
         ->and(DB::table('audit_logs')->where('action', 'ai.aids_read')->value('reason'))->toBe('A complaint about this consult');
 });
 
-it('shows what was said only while a request for the recording is delivered, never for a reason alone', function (): void {
-    OfficeFixtures::signIn(AccessFixtures::staff(['ML']));
-    $recordingId = DB::table('recordings')->where('consult_id', $this->talk->consultId)->value('id');
-    $isShut = function (): void {
-        $answer = aids20_open($this->at);
-        expect($answer['talk'])->toBeNull()->and(json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))->not->toContain(TalkFixtures::SAID);
+it('shows what was said by the rule of the recording: an open case of this consult that this reader works on', function (string $kind): void {
+    $lead = AccessFixtures::staff(['ML']);
+    OfficeFixtures::signIn($lead);
+    aids20_isShut($this->at);
+    $case = match ($kind) {
+        'quality_sample' => QualityReview::factory()->create(['consult_id' => $this->talk->consultId, 'reviewer_id' => $lead->id]),
+        'complaint' => Complaint::factory()->create(['consult_id' => $this->talk->consultId, 'category' => 'doctor_conduct', 'assigned_to' => $lead->id]),
+        'incident' => Incident::factory()->create(['consult_id' => $this->talk->consultId]),
     };
-    $isShut();
-    RecordingRequest::factory()->create(['recording_id' => $recordingId]);
-    $isShut();
-    RecordingRequest::query()->delete();
-    RecordingRequest::factory()->approved()->create(['recording_id' => $recordingId]);
-    $isShut();
-    RecordingRequest::query()->delete();
-    RecordingRequest::factory()->delivered()->create(['recording_id' => $recordingId, 'delivered_at' => $this->clock->now()]);
-    $open = aids20_open($this->at);
+    // The case has to be named: that there is one opens nothing.
+    aids20_isShut($this->at);
+    $open = aids20_open($this->at, ['case' => $kind, 'case_id' => $case->id]);
+    $line = DB::table('audit_logs')->where('action', 'ai.aids_read')->orderByDesc('occurred_at')->orderByDesc('id')->first();
 
     expect($open['talk']['data'][0]['text'])->toBe(TalkFixtures::SAID)->and($open['ai']['drafts']['soap']['items'][0]['lines'][0]['text'])->toBe(TalkFixtures::SAID)
-        ->and(DB::table('audit_logs')->where('action', 'ai.aids_read')->orderByDesc('occurred_at')->orderByDesc('id')->value('after'))->toContain('"with_talk":true');
-    $this->clock->advance(app(SettingsService::class)->int('recordings.request_days').' days');
+        ->and(json_decode((string) $line->after, true))->toMatchArray(['consult_id' => $this->talk->consultId, 'with_talk' => true, 'case' => $kind, 'case_id' => $case->id])
+        ->and($line->reason)->toBe('A complaint about this consult')
+        // The patient sees in the list of their own record who it was.
+        ->and(DB::table('access_logs')->where('person_id', $this->person->id)->where('user_id', $lead->id)->where('basis', 'staff_permission')->count())->toBe(3);
+})->with(['quality_sample', 'complaint', 'incident']);
+
+it('opens it by no case of somebody else, of another consult, that is closed, or that the reader wrote down themselves', function (string $why): void {
+    $lead = AccessFixtures::staff(['ML']);
+    $consultId = $this->talk->consultId;
+    [$kind, $case] = match ($why) {
+        'the review of another reader' => ['quality_sample', QualityReview::factory()->create(['consult_id' => $consultId, 'reviewer_id' => AccessFixtures::staff(['ML'])->id])],
+        'a review that is done' => ['quality_sample', QualityReview::factory()->done()->create(['consult_id' => $consultId, 'reviewer_id' => $lead->id])],
+        'the complaint of another handler' => ['complaint', Complaint::factory()->create(['consult_id' => $consultId, 'category' => 'doctor_conduct', 'assigned_to' => AccessFixtures::staff(['ML'])->id])],
+        'a closed incident' => ['incident', Incident::factory()->closed()->create(['consult_id' => $consultId])],
+        'an incident of another consult' => ['incident', Incident::factory()->create(['consult_id' => Consult::factory()->create()->id])],
+        'their own incident' => ['incident', Incident::factory()->create(['consult_id' => $consultId, 'reported_by' => $lead->id])],
+        'an incident of their other login' => ['incident', Incident::factory()->create(['consult_id' => $consultId, 'reported_by' => $this->doctor->user_id])],
+        'a request of the patient' => ['recording_request', RecordingRequest::factory()->approved()->create(['recording_id' => DB::table('recordings')->where('consult_id', $consultId)->value('id')])],
+    };
+    if ($why === 'an incident of their other login') {
+        // Not the doctor of this consult: that would be their own side.
+        $other = User::factory()->kind('doctor')->create();
+        $case->forceFill(['reported_by' => $other->id])->save();
+        $lead->forceFill(['phone_enc' => '+8801712000999', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000999')])->save();
+        $other->forceFill(['phone_enc' => $lead->phone_enc, 'phone_hash' => $lead->phone_hash])->save();
+    }
+    OfficeFixtures::signIn($lead);
+
+    aids20_ask($this->at, ['case' => $kind, 'case_id' => $case->id])->assertUnprocessable()->assertJsonPath('code', 'case_unknown');
+    expect(DB::table('audit_logs')->where('action', 'ai.aids_read_refused')->sole()->reason)->toBeNull()
+        ->and(DB::table('access_logs')->where('person_id', $this->person->id)->count())->toBe(0);
+})->with(['the review of another reader', 'a review that is done', 'the complaint of another handler', 'a closed incident', 'an incident of another consult', 'their own incident', 'an incident of their other login', 'a request of the patient']);
+
+it('opens nothing for the office because the patient may watch again', function (): void {
     OfficeFixtures::signIn(AccessFixtures::staff(['ML']));
-    $isShut();
+    RecordingRequest::factory()->delivered()->create(['recording_id' => DB::table('recordings')->where('consult_id', $this->talk->consultId)->value('id'), 'delivered_at' => $this->clock->now()]);
+
+    aids20_isShut($this->at);
+});
+
+it('follows the same rule where there is a text and the recording is gone, and is shut when the consent was taken back in the call', function (): void {
+    $lead = AccessFixtures::staff(['ML']);
+    OfficeFixtures::signIn($lead);
+    $case = ['case' => 'quality_sample', 'case_id' => QualityReview::factory()->create(['consult_id' => $this->talk->consultId, 'reviewer_id' => $lead->id])->id];
+    DB::table('recordings')->where('consult_id', $this->talk->consultId)->update(['status' => 'deleted', 'deleted_at' => $this->clock->now()]);
+    expect(aids20_open($this->at, $case)['talk']['data'][0]['text'])->toBe(TalkFixtures::SAID);
+    DB::table('call_sessions')->where('id', $this->talk->session->id)->update(['end_reason' => 'consent_withdrawn']);
+
+    aids20_ask($this->at, $case)->assertUnprocessable()->assertJsonPath('code', 'case_unknown');
 });
 
 it('refuses the lead a consult of their own side, before anything is read, and writes that down without the reason', function (string $side): void {

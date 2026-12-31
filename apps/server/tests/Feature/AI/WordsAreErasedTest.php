@@ -60,7 +60,7 @@ it('deletes the text of the calls of the person, and of nobody else', function (
 
     $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
 
-    expect(ErasureFixtures::outcome($request)['transcript_segments'])->toBe(['1 deleted'])->and(TranscriptSegment::query()->pluck('id')->all())->toBe([$ofAnother]);
+    expect($request->stopped_by)->toBeNull()->and(ErasureFixtures::outcome($request)['transcript_segments'])->toBe(['1 deleted'])->and(TranscriptSegment::query()->pluck('id')->all())->toBe([$ofAnother]);
 });
 
 it('says in the copy of the data that such notes exist, and shows none of their words', function (): void {
