@@ -25,11 +25,12 @@ use Tests\Support\VisitAiFixtures;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     $this->clock = FlowsFixtures::boot();
     BookingFixtures::shop();
     TalkFixtures::writes(VisitAiFixtures::service());
     [$user, $this->person] = BookingFixtures::signedUp();
-    $this->talk = TalkFixtures::on(VisitAiFixtures::visit($user, $this->person->id, RosterFixtures::doctor(['DUT'], 'Farhana Haque')->id));
+    $this->talk = TalkFixtures::on(VisitAiFixtures::visit($user, $this->person->id, ($this->doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque'))->id));
     $this->talk->piece('doctor');
     $this->talk->over();
     app()->forgetScopedInstances();
@@ -85,17 +86,17 @@ it('shows what was said only while a request for the recording is delivered, nev
 
 it('refuses the lead a consult of their own side, before anything is read, and writes that down without the reason', function (string $side): void {
     [$holder, , , $child] = RightsFixtures::family();
-    $doctor = RosterFixtures::doctor(['DUT'], 'Rahim Khan');
-    $consult = Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create([
+    $consult = $side === 'doctor' ? Consult::query()->findOrFail($this->talk->consultId) : Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create([
         'person_id' => $side === 'family manager' ? $child->id : $this->person->id, 'status' => 'completed',
-    ])->id, 'doctor_id' => $doctor->id]);
+    ])->id]);
     // The same human with another login: what counts is the number of the phone, as with money.
     $login = match ($side) {
-        'doctor' => RosterFixtures::login($doctor),
+        'doctor' => User::query()->findOrFail($this->doctor->user_id),
         'patient' => User::query()->findOrFail($this->person->user_id),
         'family manager' => $holder,
         'caregiver' => RightsFixtures::caregiver($this->person),
     };
+    expect($login->phone_hash)->not->toBeNull();
     $lead = AccessFixtures::staff(['ML']);
     $lead->forceFill(['phone_enc' => $login->phone_enc, 'phone_hash' => $login->phone_hash])->save();
     OfficeFixtures::signIn($lead);

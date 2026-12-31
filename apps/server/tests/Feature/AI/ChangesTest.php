@@ -100,6 +100,7 @@ it('reads a prescription only when it is signed', function (): void {
 /* The page of the medical lead. */
 
 it('shows the medical lead the numbers of each doctor in a month, and nobody else', function (): void {
+    $this->withoutVite();
     AccessFixtures::boot();
     $doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
     foreach ([['soap', 3, '2027-01-03'], ['soap', 4, '2027-01-31 17:59:59'], ['soap', 9, '2027-01-31 18:00:00'], ['prescription', 1, '2027-01-10']] as [$kind, $kept, $at]) {
