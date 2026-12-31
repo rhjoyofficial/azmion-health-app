@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Accounts\Actions\DataRights\AnswerCorrection;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\SignIn\Surface;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
 use Tests\Support\DeletionFixtures;
@@ -22,14 +24,20 @@ use Tests\Support\RxFixtures;
 
 const CORRECTION_ASKED = 'The paper says left knee, it was the right one.';
 
+/** The doctor who is signed in writes the note of this consult and closes it, which signs the note. */
+function correction_signed(string $consultId): void
+{
+    test()->putJson("/console/consults/{$consultId}/notes", ['version' => null, 'subjective' => 'Left knee', 'objective' => '', 'assessment' => '', 'plan' => ''])->assertOk();
+    RxFixtures::post("/console/consults/{$consultId}/close", ['kind' => 'no_prescription', 'reason' => 'The talk was enough for her'])->assertOk();
+}
+
 beforeEach(function (): void {
     $this->withoutVite();
     $this->clock = RxFixtures::bootWithRoles();
     [$this->consult, $this->doctor] = RxFixtures::writing();
     $this->person = Person::query()->findOrFail($this->consult->person_id);
     $this->user = User::query()->findOrFail($this->person->user_id);
-    $this->putJson("/console/consults/{$this->consult->id}/notes", ['version' => null, 'subjective' => 'Left knee', 'objective' => '', 'assessment' => '', 'plan' => ''])->assertOk();
-    RxFixtures::post("/console/consults/{$this->consult->id}/close", ['kind' => 'no_prescription', 'reason' => 'The talk was enough for her'])->assertOk();
+    correction_signed($this->consult->id);
     $this->number = (string) DB::table('bookings')->where('id', $this->consult->booking_id)->value('number');
     $this->ops = AccessFixtures::staff(['OPS'], 'Ops One');
     $this->clock->advance('1 hour');
@@ -131,8 +139,26 @@ it('is nobody else\'s to read or to answer', function (Closure $who): void {
     'the patient' => [fn (): User => $this->user],
 ]);
 
+it('asks in the step itself whose request it is, and whether they may still work', function (Closure $who): void {
+    ($this->give)();
+    $user = $who->call($this);
+    app()->forgetScopedInstances();
+    $this->actingAs($user);
+
+    expect(fn () => app(AnswerCorrection::class)->handle($user, $this->request->id, false, 'We talked about the left knee, I have read it again.'))->toThrow(NotFoundHttpException::class)
+        ->and($this->request->refresh()->status)->toBe('in_progress');
+})->with([
+    'another doctor' => [fn (): User => RxFixtures::writing()[1]],
+    'the doctor, suspended since' => [function (): User {
+        DB::table('doctors')->where('user_id', $this->doctor->id)->update(['status' => 'suspended', 'is_bookable' => false]);
+
+        return $this->doctor;
+    }],
+]);
+
 it('is given by operations only, for a correction, and by a number of this patient', function (): void {
     [$other] = RxFixtures::writing();
+    correction_signed($other->id);
     $foreign = (string) DB::table('bookings')->where('id', $other->booking_id)->value('number');
     expect([($this->give)(number: 'BK-0000-000000'), ($this->give)(number: $foreign)])->toBe([422, 422]);
 
