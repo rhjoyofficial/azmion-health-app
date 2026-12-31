@@ -68,5 +68,7 @@
     "admin_nav.contact": "Contact page",
     "admin_nav.recording_rules": "Recording rules",
     "admin_nav.recording_requests": "Recording requests",
-    "admin_nav.quality_reviews": "Quality of calls"
+    "admin_nav.quality_reviews": "Quality of calls",
+    "admin_nav.reviews": "Reviews",
+    "admin_nav.consult_notes": "Notes of the doctors"
 }

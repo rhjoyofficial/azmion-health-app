@@ -68,5 +68,7 @@
     "admin_nav.contact": "যোগাযোগ পাতা",
     "admin_nav.recording_rules": "কল রেকর্ডের নিয়ম",
     "admin_nav.recording_requests": "রেকর্ডের অনুরোধ",
-    "admin_nav.quality_reviews": "কলের মান"
+    "admin_nav.quality_reviews": "কলের মান",
+    "admin_nav.reviews": "রিভিউ",
+    "admin_nav.consult_notes": "ডাক্তারদের মন্তব্য"
 }

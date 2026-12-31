@@ -212,10 +212,12 @@ return [
             'nice' => 0,
         ],
 
-        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them.
+        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them. They go on
+        // in maintenance mode: the escalation of a dangerous value runs then too, and its SMS must not wait (plan-WP-18 decision 35).
         'supervisor-critical' => [
             'connection' => 'redis',
             'queue' => [QueueName::Critical->value],
+            'force' => true,
             'balance' => false,
             'maxProcesses' => 1,
             'maxTime' => 0,

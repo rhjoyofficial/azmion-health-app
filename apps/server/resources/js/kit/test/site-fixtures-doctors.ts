@@ -291,6 +291,7 @@ export function siteDoctorProps(
             ],
             ...changes,
         },
+        reviews: null,
         bookHref: '/app',
     };
 }

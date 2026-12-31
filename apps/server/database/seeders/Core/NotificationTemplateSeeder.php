@@ -189,6 +189,11 @@ final class NotificationTemplateSeeder extends Seeder
         'vault.share.received' => ['আপনার সাথে রেকর্ড শেয়ার করা হয়েছে', 'একজন রোগী আপনার সাথে রেকর্ড শেয়ার করেছেন। দেখতে "আমার সাথে শেয়ার করা" খুলুন।', 'Records shared with you', 'A patient shared records with you. Open Shared with me to see them.'],
         // To everybody who answers for the person: no PIN was asked, so they must hear of it (CR-29).
         'vault.share.started' => ['কাগজ শেয়ার করা হয়েছে', 'স্বাস্থ্য রেকর্ড থেকে কাগজ শেয়ার করা হয়েছে। দেখতে বা বন্ধ করতে "আমার শেয়ার" খুলুন।', 'Papers were shared', 'Papers were shared from the health records. Open My shares to see or stop it.'],
+        // The alerts of 18b (decisions 31, 35 and 36). To a doctor on duty: nothing clinical, in any language.
+        'vault.critical_alert.raised' => ['একটি জরুরি সতর্কতা অপেক্ষায় আছে', 'একটি জরুরি সতর্কতা একজন ডাক্তারের অপেক্ষায় আছে। সতর্কতার তালিকা খুলুন।', 'A critical value alert is waiting', 'A critical value alert is waiting. Open the alert list.'],
+        // To the patient's side: no doctor has answered.
+        'vault.critical_alert.escalated' => ['এখনই এই বার্তাটি খুলুন', 'কোনো ডাক্তার এখনো উত্তর দেননি। এই বার্তাটি এখনই খুলুন। খারাপ লাগলে ৯৯৯ নম্বরে কল করুন অথবা এখনই হাসপাতালে যান।', 'Open this message now', 'No doctor has answered yet. Open this message now. If you feel unwell, call 999 or go to a hospital now.'],
+        'vault.critical_alert.doctor_acted' => ['একজন ডাক্তার আপনার বার্তা দেখেছেন', 'আপনি যা লিখেছিলেন, একজন ডাক্তার তা দেখেছেন। বিস্তারিত জানতে খুলুন।', 'A doctor has looked at it', 'A doctor has looked at what you entered. Open it to read more.'],
     ];
 
     /**
@@ -481,6 +486,8 @@ final class NotificationTemplateSeeder extends Seeder
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
+        // plan-WP-18 decision 36 (d): one part in either language, and no word about health.
+        'vault.critical_alert.escalated' => ['{{brand}}: আপনার অ্যাকাউন্টে জরুরি বার্তা আছে। সাইন ইন করুন।', '{{brand}}: an important message is waiting in your account. Please sign in.'],
     ];
 
     /**
@@ -530,6 +537,16 @@ final class NotificationTemplateSeeder extends Seeder
         // Decision 32: the contact page, to the admins.
         'staff.contact_spam' => ['যোগাযোগ পাতার একটি অভিযোগ স্প্যাম ধরা হয়েছে', 'একজন অ্যাডমিন এটি স্প্যাম বলে শেষ করেছেন। আপনিও একবার দেখুন।', 'A complaint of the contact page was called spam', 'An admin ended it as spam. Have a look at it too.'],
         'staff.contact_late' => ['যোগাযোগ পাতার একটি বার্তার উত্তর দেরি হচ্ছে', 'এক দিন পার হয়েছে, কেউ উত্তর দেননি। আজই দেখুন।', 'A message of the contact page is late', 'A day is over and nobody has answered. Look at it today.'],
+    ];
+
+    /**
+     * plan-WP-15 decisions 35 and 36, in-app only: "how was it?" to whoever may answer, and what waits too long to the admins. No name.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array REVIEWS = [
+        'review.ask' => ['আপনার পরামর্শ কেমন হলো?', 'চাইলে তারা দিন ও দু কথা লিখুন। এক মিনিটের কম লাগবে।', 'How was your consult?', 'If you like, give stars and write a few words. It takes less than a minute.'],
+        'staff.reviews_late' => ['রিভিউ অপেক্ষায় পড়ে আছে', '{{count}}টি রিভিউ সাত দিনের বেশি সময় ধরে অপেক্ষায় আছে। তালিকাটি দেখুন।', 'Reviews wait too long', '{{count}} reviews have waited for more than seven days. Look at the list.'],
     ];
 
     /**
@@ -691,7 +708,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

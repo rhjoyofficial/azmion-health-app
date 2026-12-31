@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\PersonConditionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A health condition of a person (spec/02 person_conditions). The code (ICD-11) is plain, the text encrypted.
  * consult_id is a plain uuid until the consults table exists (WP-04).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable|null $onset_on
  */
 #[UseFactory(PersonConditionFactory::class)]
 final class PersonCondition extends Model

@@ -69,11 +69,11 @@ it('refuses a value that breaks the critical value rules, naming the field', fun
     'no code' => [['code' => null], 'code'],
 ]);
 
-it('refuses a second entry for the same code and unit, and takes the same code in another unit', function (): void {
+it('refuses a second entry for the same code and unit', function (): void {
     $this->rules->writeEntry($this->draft, null, ($this->entry)());
 
     expect(($this->errors)(fn () => $this->rules->writeEntry($this->draft, null, ($this->entry)(['low_critical' => '2.5']))))->toContain('code')
-        ->and($this->rules->writeEntry($this->draft, null, ($this->entry)(['unit' => 'mEq/L'])))->toBeString();
+        ->and($this->rules->writeEntry($this->draft, null, ($this->entry)(['code' => 'glucose'])))->toBeString();
 });
 
 it('changes and removes a value of the draft, and refuses an order because the list has none', function (): void {

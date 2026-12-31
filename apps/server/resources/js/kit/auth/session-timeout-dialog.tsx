@@ -15,14 +15,17 @@ import {
     BellRing,
     CalendarDays,
     CalendarClock,
+    ChartColumn,
     CircleHelp,
     Clapperboard,
     ClipboardList,
+    ClipboardX,
     FileText,
     FolderHeart,
     House,
     MessageCircle,
     MessageSquareWarning,
+    MessagesSquare,
     Pill,
     ShieldCheck,
     Star,
@@ -505,6 +508,37 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/bookings',
             permission: 'booking.intake.read',
         },
+        // WP-19: the questions of patients that wait for an answer in writing.
+        {
+            key: 'chats',
+            labelKey: 'nav.console.inbox',
+            icon: MessagesSquare,
+            href: '/console/chats',
+            permission: 'doctor_portal.chats.answer',
+        },
+        // WP-19: a supervisor ends what a doctor left open.
+        {
+            key: 'unfinished',
+            labelKey: 'nav.console.unfinished',
+            icon: ClipboardX,
+            href: '/console/office/unfinished',
+            permission: 'prescriptions.consults.close_for_doctor',
+        },
+        // WP-19: what a doctor writes often.
+        {
+            key: 'templates',
+            labelKey: 'nav.console.templates',
+            icon: ClipboardList,
+            href: '/console/templates',
+            permission: 'doctor_portal.templates.manage_own',
+        },
+        {
+            key: 'performance',
+            labelKey: 'nav.console.performance',
+            icon: ChartColumn,
+            href: '/console/performance',
+            permission: 'doctor_portal.performance.read',
+        },
         // WP-17: reports that patients sent after a consult.
         {
             key: 'reports',
@@ -536,6 +570,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             permission: 'calls.recordings.watch',
         },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
+        // WP-18b: the doctors on duty; the number of the waiting ones stands beside it.
+        {
+            key: 'critical-alerts',
+            labelKey: 'console_vault.alerts.title',
+            icon: BellRing,
+            href: '/console/critical-alerts',
+            permission: 'vault.critical_alerts.acknowledge',
+        },
         {
             key: 'shared-records',
             labelKey: 'console_vault.people.title',
@@ -665,6 +707,10 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'chats'
+        | 'templates'
+        | 'performance'
+        | 'unfinished'
         | 'payments'
         | 'vault'
         | 'account'
@@ -675,6 +721,7 @@ export function AuthWorkArea({
         | 'quality'
         | 'prescriptions'
         | 'reports'
+        | 'critical-alerts'
         | 'shared-records'
         | 'credentials'
         | 'profile'

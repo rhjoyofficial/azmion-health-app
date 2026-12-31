@@ -18,6 +18,7 @@ use App\Modules\Payments\Support\NightCheck;
 use App\Modules\Support\Support\DangerWordsCheck;
 use App\Modules\Support\Support\LateComplaintsCheck;
 use App\Modules\Vault\Support\FileReferencesCheck;
+use App\Modules\Vault\Support\OverdueAlertsCheck;
 
 return [
 
@@ -32,6 +33,7 @@ return [
         RealtimeCheck::class,
         CallServerCheck::class,
         FileReferencesCheck::class,
+        OverdueAlertsCheck::class,
         StorageRoomCheck::class,
         FilmCutterCheck::class,
         NightCheck::class,

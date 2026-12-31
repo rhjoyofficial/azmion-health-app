@@ -54,18 +54,19 @@ it('gives the doctor the page with the checklist, the age and the sex', function
     expect(CallPagesContract::mismatches('CallPage', $props))->toBe([])
         ->and($props['patient'])->toBe(['name' => 'Rahima Begum', 'age' => 36, 'sex' => 'female'])
         ->and([$props['enoughMinutes'], $props['urls']['ringAnswer'], $props['urls']['invitations'], $props['urls']['end'], $props['urls']['prescription']])
-        ->toBe([5, null, null, "{$this->room}/end", "/console/consults/{$this->scene->consultId}/prescription"])
+        ->toBe([5, null, null, "{$this->room}/end", "/console/consults/{$this->scene->consultId}/work"])
         ->and($props['state']['doctor']['checklist'])->toBe([['key' => 'said_name_degree', 'state' => 'open'], ['key' => 'confirmed_age_identity', 'state' => 'open']]);
 });
 
-it('tells the next doctor no more than the name before the patient has said yes to them', function (): void {
+it('tells the next doctor no more than first name and age before the patient has said yes to them', function (): void {
     DB::table('persons')->where('id', $this->scene->person->id)->update(['sex' => 'female']);
     $next = RosterFixtures::doctor(['DUT'], 'Nasrin Jahan');
     $this->scene->passTo($next);
     OfficeFixtures::signIn(RosterFixtures::login($next), Surface::Console);
     $props = CallPagesContract::props($this->room);
 
-    expect($props['patient'])->toBe(['name' => 'Rahima Begum', 'age' => null, 'sex' => null])->and($props['state']['doctor']['consentDue'])->toBeTrue();
+    expect($props['patient'])->toBe(['name' => 'Rahima', 'age' => 36, 'sex' => null])->and($props['state']['doctor']['consentDue'])->toBeTrue()
+        ->and((string) json_encode($props))->not->toContain('Begum');
 });
 
 it('gives a guest a page without an id of the person or of the booking', function (): void {

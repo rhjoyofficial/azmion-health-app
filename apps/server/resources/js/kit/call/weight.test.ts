@@ -66,6 +66,7 @@ function reachedBy(page: string, kinds: RegExp[]): string[] {
 
 const CALL_PAGES = [
     'pages/console/calls/call.tsx',
+    'pages/console/work/consult.tsx',
     'pages/patient/calls/call.tsx',
 ];
 /** The player of a recording lies beside the call and is light: it may be anywhere, the call itself may not. */

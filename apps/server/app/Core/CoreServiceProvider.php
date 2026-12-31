@@ -81,6 +81,7 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
@@ -188,6 +189,7 @@ final class CoreServiceProvider extends ServiceProvider
             RxCheckAddress::class,
             DocumentIssuer::class,
             PaymentCheckPlan::class,
+            DoctorSignalNumbers::class,
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
             SmsByNotice::class,

@@ -230,7 +230,7 @@ describe('critical_value_rules', function (): void {
     it('accepts a low limit only, a high limit only, and decimal limits', function (): void {
         schemaAccepts(function (): void {
             CriticalValueRule::factory()->create(['high_critical' => null]);
-            CriticalValueRule::factory()->create(['low_critical' => null, 'code' => 'GLU', 'unit' => 'mmol/L']);
+            CriticalValueRule::factory()->create(['low_critical' => null, 'code' => 'glucose', 'unit' => 'mmol/L']);
         });
         $rule = CriticalValueRule::factory()->create(['low_critical' => '2.7500']);
         expect($rule->fresh()?->low_critical)->toBe('2.7500');
@@ -242,15 +242,13 @@ describe('critical_value_rules', function (): void {
         schemaRefuses(fn () => CriticalValueRule::factory()->create([
             'rule_set_id' => $rule->rule_set_id, 'code' => $rule->code, 'unit' => $rule->unit,
         ]), 'critical_value_rules_rule_set_id_code_unit_unique');
-        schemaAccepts(fn () => CriticalValueRule::factory()->create([
-            'rule_set_id' => $rule->rule_set_id, 'code' => $rule->code, 'unit' => 'mEq/L',
-        ]));
+        schemaAccepts(fn () => CriticalValueRule::factory()->create(['rule_set_id' => $rule->rule_set_id, 'code' => 'glucose']));
     });
 
     it('lets a draft rule set take, change and lose entries', function (): void {
         $rule = CriticalValueRule::factory()->create();
 
-        schemaAccepts(fn () => CriticalValueRule::factory()->create(['rule_set_id' => $rule->rule_set_id, 'code' => 'NA']));
+        schemaAccepts(fn () => CriticalValueRule::factory()->create(['rule_set_id' => $rule->rule_set_id, 'code' => 'sodium']));
         schemaAccepts(fn () => $rule->update(['high_critical' => '6.8000']));
         schemaAccepts(fn () => $rule->delete());
         expect(CriticalValueRule::query()->where('rule_set_id', $rule->rule_set_id)->count())->toBe(1);
@@ -260,7 +258,7 @@ describe('critical_value_rules', function (): void {
         $rule = CriticalValueRule::factory()->create();
         vaultMoveRuleSet($rule->rule_set_id, $status);
 
-        schemaRefuses(fn () => CriticalValueRule::factory()->create(['rule_set_id' => $rule->rule_set_id, 'code' => 'NA']), 'its entries are frozen');
+        schemaRefuses(fn () => CriticalValueRule::factory()->create(['rule_set_id' => $rule->rule_set_id, 'code' => 'sodium']), 'its entries are frozen');
         schemaRefuses(fn () => DB::table('critical_value_rules')->where('id', $rule->id)->update(['high_critical' => '7']), 'its entries are frozen');
         schemaRefuses(fn () => DB::table('critical_value_rules')->where('id', $rule->id)->delete(), 'its entries are frozen');
     })->with(['in_review', 'active', 'retired']);
@@ -268,7 +266,7 @@ describe('critical_value_rules', function (): void {
     it('refuses moving an entry out of, or into, a frozen rule set', function (): void {
         $frozen = CriticalValueRule::factory()->create();
         vaultMoveRuleSet($frozen->rule_set_id, 'in_review');
-        $draft = CriticalValueRule::factory()->create(['code' => 'NA']);
+        $draft = CriticalValueRule::factory()->create(['code' => 'sodium']);
 
         schemaRefuses(fn () => DB::table('critical_value_rules')->where('id', $frozen->id)
             ->update(['rule_set_id' => CriticalValueRuleFactory::sampleRuleSetId()]), 'its entries are frozen');
@@ -308,14 +306,16 @@ describe('critical_value_rules', function (): void {
 
 describe('critical_alerts', function (): void {
     it('refuses values outside the spec rules', function (array $values, string $constraint): void {
-        schemaRefuses(fn () => CriticalAlert::factory()->create($values), $constraint);
+        $factory = CriticalAlert::factory();
+        // Only a taken alert may have an outcome, so a wrong word is seen on a taken one.
+        schemaRefuses(fn () => ($constraint === 'critical_alerts_outcome_check' ? $factory->taken() : $factory)->create($values), $constraint);
     })->with([
-        'outcome' => [['acknowledged_at' => '2026-12-13 10:00:00+00', 'outcome' => 'ignored'], 'critical_alerts_outcome_check'],
+        'outcome' => [['outcome' => 'ignored', 'outcome_at' => '2026-12-13 10:00:00+00', 'outcome_by' => fn () => User::factory()], 'critical_alerts_outcome_check'],
         'escalation' => [['escalated_at' => '2026-12-13 10:00:00+00', 'escalation' => 'timeout'], 'critical_alerts_escalation_check'],
         'escalated without a reason' => [['escalated_at' => '2026-12-13 10:00:00+00', 'escalation' => null], 'critical_alerts_escalation_pair_check'],
         'a reason without escalating' => [['escalated_at' => null, 'escalation' => 'no_shift'], 'critical_alerts_escalation_pair_check'],
-        'outcome before acknowledging' => [['acknowledged_at' => null, 'outcome' => 'false_alarm'], 'critical_alerts_outcome_ack_check'],
-        'a note without an outcome' => [['acknowledged_at' => '2026-12-13 10:00:00+00', 'outcome_note_enc' => 'Called twice'], 'critical_alerts_outcome_ack_check'],
+        'outcome before acknowledging' => [['outcome' => 'false_alarm', 'outcome_at' => '2026-12-13 10:00:00+00', 'outcome_by' => fn () => User::factory()], 'critical_alerts_outcome_ack_check'],
+        'a note without an outcome' => [['outcome_note_enc' => 'Called twice'], 'critical_alerts_outcome_ack_check'],
         'missing observation' => [['observation_id' => vaultMissingId()], 'critical_alerts_observation_id_foreign'],
         'missing rule' => [['rule_id' => vaultMissingId()], 'critical_alerts_rule_id_foreign'],
         'missing duty shift' => [['duty_shift_id' => vaultMissingId()], 'critical_alerts_duty_shift_id_foreign'],
@@ -329,7 +329,7 @@ describe('critical_alerts', function (): void {
                 'duty_shift_id' => DutyShift::factory(), 'assigned_doctor_id' => Doctor::factory(), 'doctor_chat_id' => DoctorChat::factory(),
             ]);
             foreach (['advised_emergency', 'false_alarm', 'other'] as $outcome) {
-                CriticalAlert::factory()->create(['acknowledged_at' => now(), 'outcome' => $outcome]);
+                CriticalAlert::factory()->handled()->create(['outcome' => $outcome]);
             }
             foreach (['no_shift', 'not_acknowledged'] as $escalation) {
                 CriticalAlert::factory()->create(['escalated_at' => now(), 'escalation' => $escalation]);

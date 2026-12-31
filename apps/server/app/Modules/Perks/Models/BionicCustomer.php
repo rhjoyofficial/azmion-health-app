@@ -6,6 +6,7 @@ namespace App\Modules\Perks\Models;
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Perks\BionicCustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A customer of the Bionic shop, imported from the shop side (spec/02 bionic_customers, FR-BNC-01, 03). Shop facts come
  * IN (tier, type); the phone is kept only as a blind index (BlindIndex::PHONE). The tier and type keys are FKs.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $customer_type_key
+ * @property CarbonImmutable $imported_at
+ * @property bool $is_sample
+ * @property string $perk_tier_key
+ * @property string $phone_hash
+ * @property string $shop_customer_ref
  */
 #[UseFactory(BionicCustomerFactory::class)]
 final class BionicCustomer extends Model

@@ -61,6 +61,12 @@ const SPEC_COLUMN_DEPARTURES = [
     // upload lost its files (decision 19).
     'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7'],
     'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19'],
+    // plan-WP-18, 18b: what the danger check answered and which alert a value joined; who took an alert first, who answered, whom it reached.
+    'observations' => ['deleted_at' => 'WP-18 26', 'danger_check' => 'WP-18 25', 'folded_into_alert_id' => 'WP-18 28'],
+    'critical_alerts' => [
+        'acknowledged_by' => 'WP-18 33', 'outcome_at' => 'WP-18 34', 'outcome_by' => 'WP-18 34', 'earlier_outcomes_enc' => 'WP-18 34',
+        'patient_sms_at' => 'WP-18 36', 'nobody_told_at' => 'WP-18 35',
+    ],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
         'pending_secret_enc' => 'WP-07 13', 'totp_last_step' => 'WP-07 13', 'confirmed_at' => 'WP-07 13',
@@ -140,6 +146,10 @@ const SPEC_COLUMN_DEPARTURES = [
     'settlement_imports' => ['column_map' => 'WP-13 43', 'file_sha256' => 'WP-13 43', 'net_paisa' => 'WP-13 43', 'journal_entry_id' => 'WP-13 43'],
     'settlement_rows' => ['kind' => 'WP-13 43', 'amount_paisa' => 'WP-13 43', 'fee_paisa' => 'WP-13 43', 'refund_id' => 'WP-13 43', 'wallet_payout_id' => 'WP-13 43', 'repeat_no' => 'WP-13 43'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
+    // plan-WP-14: the shop tier of a basket, how a use ended, and who switched a coupon on, and when (014000, 014010).
+    'checkouts' => ['perk_tier_id' => 'WP-14 1'],
+    'coupon_redemptions' => ['reversed_as' => 'WP-14 5'],
+    'coupons' => ['switched_on_by' => 'WP-14 8', 'switched_on_at' => 'WP-14 8'],
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,
     // 7, 9); to_enc is a number that is no login, while the row is open; whom a planned reminder is about.
@@ -167,6 +177,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'resolved_at' => 'WP-15 27', 'reopened_count' => 'WP-15 27', 'soon_told_at' => 'WP-15 27', 'late_told_at' => 'WP-15 27',
     ],
     'complaint_events' => ['changed' => 'WP-15 27', 'seq' => 'WP-15 27'],
+    // plan-WP-15, migration 015030: whose review it is, what was written, why only the stars count, when it was taken down and counted.
+    'reviews' => ['doctor_id' => 'WP-15 35', 'comment_enc' => 'WP-15 36', 'words_left_out' => 'WP-15 36', 'taken_down_at' => 'WP-15 36', 'counted_at' => 'WP-15 38'],
     // plan-WP-16, migration 016000: the gate, the looks, the one open question of a call; who is connected, could not come in or was
     // taken out; the tries on a code and its terms; the doctor who heard a spoken yes.
     'call_sessions' => [
@@ -213,6 +225,8 @@ const SPEC_COLUMN_DEPARTURES = [
     ],
     'medication_reminders' => ['step_days' => 'WP-17 37', 'week_days' => 'WP-17 37', 'month_day' => 'WP-17 37', 'minutes_before' => 'WP-17 37'],
     'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24', 'doctor_changed_at' => 'WP-16 19'],
+    'consult_notes' => ['closed_unsigned_at' => 'WP-19 9'],
+    'doctor_chats' => ['claimed_shift_id' => 'WP-19 24', 'release_reason' => 'WP-19 24'],
 ];
 
 /** Spec columns with another name: health data is encrypted, and an encrypted column says so (plan-WP-17 decision 20). */

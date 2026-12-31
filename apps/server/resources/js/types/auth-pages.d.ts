@@ -9,6 +9,7 @@
 // recovery codes panel (shown once); both pages are history-encrypted and sent with no-store (R20).
 
 import type { Relationship } from './accounts-pages';
+import type { WorkDay } from './work-pages';
 
 /** Where the page is: patient website, doctor console, admin panel. */
 export type AuthSurface = 'patient_web' | 'console' | 'admin';
@@ -279,10 +280,10 @@ export type AdminHomePageProps = {
     actions: { setActiveRole: string };
 };
 
-/** Console home placeholder until WP-19 (component `console/home`). */
+/** The home of the console: the day of the doctor (component `console/home`, plan-WP-19 decision 1). */
 export type ConsoleHomePageProps = {
-    /** Shown on the state block: what comes in a later release. */
-    comingIn: string;
+    /** Null for a login that has no day of patients. */
+    day: WorkDay | null;
 };
 
 /** One person the viewer may pick (PA-17, plan-WP-08 decisions 2 and 50). */

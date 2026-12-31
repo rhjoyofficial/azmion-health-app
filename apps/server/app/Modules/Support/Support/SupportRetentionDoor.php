@@ -7,14 +7,15 @@ namespace App\Modules\Support\Support;
 use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Models\ContactMessage;
+use App\Modules\Support\Models\Review;
 use App\Modules\Support\Models\SupportThread;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The one class that ends a chat, a complaint or a message of the contact page after its years, with its lines (plan-WP-15 decision 40).
- * It opens `dorodi.support_retention` for one case at a time. WP-25 calls it, with the years of `retention.support.years` and
- * `retention.complaints.years`; the short life of the other messages of the contact page is EndContactMessagesJob.
+ * The one class that ends a chat, a complaint, a review or a message of the contact page after its years, with its lines (plan-WP-15 decision 40).
+ * It opens `dorodi.support_retention` for one case at a time. WP-25 calls it, with the years of `retention.support.years`,
+ * `retention.complaints.years` and `retention.reviews.years`; the short life of the other messages of the contact page is EndContactMessagesJob.
  *
  * LegalHolds is asked first, for the person of the case, of the login that filed it and of whoever has the number of the sender. The
  * database asks again, and also whether the case ended more than a year ago: `support_case_may_go()` (015020).
@@ -46,6 +47,17 @@ final class SupportRetentionDoor
             }
 
             return $complaint->delete() === true && ($message === null || $message->delete() === true);
+        });
+    }
+
+    /** Its years begin when it was given. The number of the doctor loses its stars with the next monthly step, as if it was taken back. */
+    public function endReview(string $id): bool
+    {
+        return $this->end(function () use ($id): bool {
+            $review = Review::query()->whereKey($id)->lockForUpdate()->first();
+            $person = $review === null ? null : DB::table('consults')->where('id', $review->consult_id)->value('person_id');
+
+            return $review !== null && ! $this->isHeld(is_string($person) ? $person : null, $review->author_user_id) && $review->delete() === true;
         });
     }
 

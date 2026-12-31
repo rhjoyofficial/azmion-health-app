@@ -14,6 +14,7 @@ use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
+use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Calls\Contracts\ComplaintBasis;
 use App\Modules\Foundation\Events\AccountFrozenByOwner;
 use App\Modules\Payments\Contracts\EarningHolds;
@@ -31,6 +32,7 @@ use App\Modules\Support\RuleData\HospitalEntries;
 use App\Modules\Support\Support\DangerWords;
 use App\Modules\Support\Support\OpenComplaints;
 use App\Modules\Support\Support\SharesHeldByComplaints;
+use App\Modules\Support\Support\WayToReview;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -52,7 +54,7 @@ final class SupportServiceProvider extends ServiceProvider
         if ($this->app->routesAreCached()) {
             return;
         }
-        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php', 'complaints.php'] as $file) {
+        foreach (['web.php', 'console.php', 'admin.php', 'support-own.php', 'support-desk.php', 'complaints.php', 'reviews.php'] as $file) {
             Route::middleware('web')->group(__DIR__.'/routes/'.$file);
         }
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
@@ -78,6 +80,8 @@ final class SupportServiceProvider extends ServiceProvider
         $this->app->bind(EarningHolds::class, SharesHeldByComplaints::class);
         // plan-WP-16 decisions 29 and 33: it keeps the recording, and whoever handles it may hear it.
         $this->app->bind(ComplaintBasis::class, OpenComplaints::class);
+        // Decisions 35 and 37: the page of a booking leads to them.
+        $this->app->bind(ReviewDoor::class, WayToReview::class);
         // Decision 43.
         $this->app->tag([SupportSection::class], PersonDataRegistry::SECTIONS);
         $this->app->tag([OpenComplaintWarning::class], PersonDataRegistry::WARNINGS);

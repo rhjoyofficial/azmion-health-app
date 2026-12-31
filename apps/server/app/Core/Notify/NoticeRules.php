@@ -121,6 +121,10 @@ final class NoticeRules
             // The code of an invitation into a call, for the login it was sent to: it counts for minutes only.
             'call.invited' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Login),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
+            // No doctor has answered a dangerous value (plan-WP-18 decision 36): at any hour, nobody can switch it off, and our people call when it is not opened.
+            'vault.critical_alert.escalated' => new NoticeRule(null, Pot::Critical, Circle::Critical, mustArrive: true),
+            // In the app alone: the list of a doctor on duty refreshes by itself, and to the patient a doctor has spoken.
+            'vault.critical_alert.raised', 'vault.critical_alert.doctor_acted' => null,
             default => null,
         };
     }

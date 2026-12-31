@@ -62,11 +62,13 @@ final class RefundByHand
             $leaves = $money->leavingTaka($taka);
             $needsSecond = $leaves > 0 && collect($payers)->contains(fn (string $payerId): bool => $this->people->needsSecond($payerId, $leaves));
             $id = (string) Str::uuid7();
+            $part = $money->byHand($taka);
             $order = new ConsultRefund(
                 bookingId: $bookingId, sourceType: 'refund_by_hand', sourceId: $id, reason: $hand->reason, causeRef: $id, backTaka: $taka, ownBaseTaka: $taka,
-                baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $taka), weAlone: $hand->weAlone, bp: HandRefundDesk::shareOf($taka, $money->priceTaka),
+                baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $part['base']), weAlone: $hand->weAlone, bp: HandRefundDesk::shareOf($taka, $money->patientPriceTaka()),
                 toCard: $this->desk->goesToCard($debt), requestedBy: $by->id, approvedBy: $needsSecond ? null : $by->id, needsSecond: $needsSecond,
                 snapshot: ['back_taka' => $taka, 'we_alone' => $hand->weAlone, 'note' => $hand->note, 'price_taka' => $money->priceTaka, 'checkout_id' => $hand->checkoutId],
+                discounts: $part['discounts'],
             );
             if ($needsSecond) {
                 $this->refund->ask($order, $money);

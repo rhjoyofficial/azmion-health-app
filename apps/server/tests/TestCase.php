@@ -4,6 +4,7 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
+use PDO;
 use Tests\Support\ReleasesSavepoints;
 
 abstract class TestCase extends BaseTestCase
@@ -23,6 +24,30 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->releaseSavepoints();
+    }
+
+    /**
+     * Laravel closes its connections after every test, but a PDO that a race test keeps on itself ($this->a) stays open
+     * until PHP collects its garbage. In a long run that comes too seldom: PostgreSQL has 100 places, and with all of them
+     * taken every later test fails with "too many clients already". So the test lets go of them here.
+     * tests/Feature/Core/Database/ConnectionsLeftBehindTest.php holds this promise.
+     */
+    protected function tearDown(): void
+    {
+        try {
+            parent::tearDown();
+        } finally {
+            foreach (get_object_vars($this) as $name => $value) {
+                if (self::holdsPdo($value)) {
+                    unset($this->{$name});
+                }
+            }
+        }
+    }
+
+    private static function holdsPdo(mixed $value): bool
+    {
+        return $value instanceof PDO || (is_array($value) && array_any($value, self::holdsPdo(...)));
     }
 
     /**

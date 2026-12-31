@@ -790,6 +790,8 @@ export type BookingOwnPart = {
     callUrl: string | null;
     /** Why: the page of the recording, also when its time is over, for there they may ask for it; null: there is none. Who: side. Basis: WP-16 29. */
     recordingUrl: string | null;
+    /** Why: "how was it?" while a review can be given, and the review that is there; null otherwise. Who: side, no caregiver. Basis: WP-15 D35. */
+    reviewUrl: string | null;
 };
 
 /** One line on the page of the booking. It says that the doctor could not come, never why. */
@@ -991,6 +993,8 @@ export type ConsoleBookingPage = {
     callUrl: string | null;
     /** Why: the page of the recording; null: there is none. Who: doctor. Basis: WP-16 29. */
     recordingUrl: string | null;
+    /** Why: the doctor's own words about a consult they gave, once; null before its end and 30 days after it. Who: doctor. Basis: WP-15 D37. */
+    note: { isSent: boolean; url: string } | null;
 };
 
 // ---------------------------------------------------------------- The doctor cannot come (WP-19b)

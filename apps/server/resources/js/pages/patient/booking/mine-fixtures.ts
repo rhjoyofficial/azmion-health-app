@@ -90,6 +90,7 @@ export const own: BookingOwnPart = {
     bookAgainUrl: null,
     callUrl: '/app/people/p1/consults/c1/call',
     recordingUrl: null,
+    reviewUrl: null,
 };
 
 export const show: BookingShowPage = {
@@ -140,6 +141,7 @@ export const cancelled: BookingShowPage = {
         bookAgainUrl: '/app/people/p1/book?doctor=d1',
         callUrl: null,
         recordingUrl: null,
+        reviewUrl: null,
     },
 };
 

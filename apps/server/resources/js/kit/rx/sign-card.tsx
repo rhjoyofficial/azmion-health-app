@@ -13,6 +13,7 @@ import { AGAIN_AFTER_MS } from './use-rx-draft';
 import type { RxSaved } from './use-rx-draft';
 import { useOnce } from './use-once';
 import { WordsView } from './words-view';
+import type { RxClosing } from './writing';
 
 type Look = {
     /** The version of the draft these words were made of. */
@@ -25,6 +26,7 @@ export function SignCard({
     isSaved,
     save,
     page,
+    closing,
     onSigned,
 }: {
     saved: RxSaved | null;
@@ -35,6 +37,7 @@ export function SignCard({
         RxWritingPage,
         'consult' | 'actions' | 'missingForSigning' | 'ownStepUp'
     >;
+    closing?: RxClosing;
     onSigned: () => void;
 }) {
     const { t } = useI18n();
@@ -142,6 +145,18 @@ export function SignCard({
 
         setError(null);
         setDoubt(null);
+
+        // The signature closes the consult, and with it everything else that is written in it.
+        if (
+            closing !== undefined &&
+            consult.status === 'ended' &&
+            !(await closing.before())
+        ) {
+            setError(closing.failed);
+
+            return;
+        }
+
         const result = await run(saved.actions.sign, {
             wordsHash: look.preview.wordsHash,
             closeReason: needsReason ? reason.trim() : null,
@@ -206,7 +221,7 @@ export function SignCard({
             ) : null}
             <Button
                 variant={isFresh ? 'secondary' : 'primary'}
-                className="self-start"
+                className="h-auto min-h-touch max-w-full self-start py-2 whitespace-normal"
                 loading={isLooking}
                 onClick={() => void preview()}
             >
@@ -257,6 +272,12 @@ export function SignCard({
                             )}
                         </FormField>
                     ) : null}
+                    {closing === undefined ||
+                    consult.status !== 'ended' ? null : (
+                        <p className="text-body text-text-primary">
+                            {closing.hint}
+                        </p>
+                    )}
                     <Button
                         className="self-start"
                         disabled={!maySign || doubt === 'unknown'}

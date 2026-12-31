@@ -73,10 +73,11 @@
     "nav.console.queue": "সারি",
     "nav.console.schedule": "সময়সূচি",
     "nav.console.quality": "আমার কলের মান",
+    "nav.console.templates": "আমার টেমপ্লেট",
     "nav.console.consults": "পরামর্শ",
     "nav.console.prescriptions": "প্রেসক্রিপশন",
     "nav.console.reports": "রোগীদের রিপোর্ট",
-    "nav.console.inbox": "ইনবক্স",
+    "nav.console.inbox": "চ্যাট",
     "nav.console.videos": "আমার ভিডিও",
     "nav.console.settings": "সেটিংস",
     "nav.patient.home": "হোম",
@@ -140,5 +141,7 @@
     "nav.support": "সাপোর্ট",
     "nav.complaints": "অভিযোগ",
     "nav.console.questions": "আপনার কাছে প্রশ্ন",
-    "nav.console.shift_complaints": "আমার শিফটের অভিযোগ"
+    "nav.console.shift_complaints": "আমার শিফটের অভিযোগ",
+    "nav.console.performance": "আমার হিসাব",
+    "nav.console.unfinished": "শেষ হয়নি"
 }

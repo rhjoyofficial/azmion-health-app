@@ -151,5 +151,9 @@
     "booking_office.own.referral.referral": "Sent by another doctor",
     "booking_office.own.referral.second_opinion": "Comes for a second opinion",
     "booking_office.own.referral_from": "{doctor}, {date}",
-    "booking_office.own.referral_nameless": "A former doctor of ours"
+    "booking_office.own.referral_nameless": "A former doctor of ours",
+    "booking_office.own.note": "Anything to tell us about this consult?",
+    "booking_office.own.note_hint": "Only our office and the medical lead read it. The patient does not. You can send it once.",
+    "booking_office.own.note_send": "Send the note",
+    "booking_office.own.note_sent": "We have your note."
 }

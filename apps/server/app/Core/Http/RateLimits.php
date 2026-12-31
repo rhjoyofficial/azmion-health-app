@@ -249,7 +249,7 @@ final class RateLimits
      * The visitor's address as a count sees it. One phone or home gets a whole IPv6 network (/64), so its addresses count as
      * one; an IPv4 address written in the IPv6 form is that IPv4 address.
      */
-    private static function ip(Request $request): string
+    public static function ip(Request $request): string
     {
         $ip = (string) $request->ip();
         $bytes = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false ? false : inet_pton($ip);

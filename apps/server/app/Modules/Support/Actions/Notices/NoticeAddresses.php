@@ -48,6 +48,8 @@ final class NoticeAddresses
             'app' => '/app/people/{id}/vault/shares',
             'console' => '/console/shared-records/{id}',
         ],
+        // A dangerous value: what no doctor has answered yet, and to the doctors on duty the alert itself.
+        'critical_alert' => ['app' => '/app/people/{person}/vault/alerts/{id}', 'console' => '/console/critical-alerts/{id}'],
         'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
         'doctor_document_type' => ['console' => '/console/credentials'],
         'doctor_fee_offer' => [
@@ -76,6 +78,8 @@ final class NoticeAddresses
         // For whoever handles it; a supervisor has the login of a doctor.
         'complaint_case' => ['admin' => '/admin/complaints/{id}', 'console' => '/console/shift-complaints/{id}'],
         'complaint_question' => ['console' => '/console/questions/{id}'],
+        'consult_review' => ['app' => '/app/consults/{id}/review'],
+        'review' => ['admin' => '/admin/reviews'],
         'contact_message' => ['admin' => '/admin/support/contact/{id}'],
         'support_task' => ['admin' => '/admin/support/tasks?filter[task]={id}'],
         // One page for all three: the wallet shows the dues of its owner too, also of somebody they may not see any more.

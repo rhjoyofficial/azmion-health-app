@@ -10,7 +10,7 @@ use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\Recording;
 
-/** The address of the call of a booking, while somebody may still come into its room and calls are switched on. "A doctor now" has none before a doctor said yes. And the address of its recording. */
+/** The address of the call of a booking, while somebody may still come into its room and calls are switched on. "A doctor now" has none before a doctor said yes. A doctor comes to the workspace, where the call is one part (plan-WP-19 decision 4). And the address of its recording. */
 final readonly class WayToCall implements CallDoor
 {
     public function __construct(private PracticeLock $lock, private MayWatch $may) {}
@@ -26,7 +26,7 @@ final readonly class WayToCall implements CallDoor
     {
         $consult = $this->openConsult($bookingId);
 
-        return $consult === null ? null : "/console/consults/{$consult}/call";
+        return $consult === null ? null : "/console/consults/{$consult}/work";
     }
 
     public function recordingForPatient(User $viewer, string $bookingId, string $personId): ?string

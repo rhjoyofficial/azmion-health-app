@@ -519,6 +519,21 @@ describe('sharing page', () => {
         expect(rows[1]).toHaveTextContent('Hidden from everyone else');
     });
 
+    it('says beside a hidden number, and only there, that the picture of its paper still shows it', () => {
+        const picture = messagesFor('en')['accounts.sharing.hidden.picture'];
+        const view = renderKit(<Sharing {...props} />);
+        expect(screen.queryByText(picture)).not.toBeInTheDocument();
+        view.unmount();
+
+        renderKit(
+            <Sharing
+                {...props}
+                hidden={[{ ...props.hidden[0]!, itemType: 'observation' }]}
+            />,
+        );
+        expect(screen.getByText(picture)).toBeInTheDocument();
+    });
+
     it('"Show again" says who will see it, and shows it with a DELETE after the confirm', async () => {
         const user = userEvent.setup();
         renderKit(<Sharing {...props} />);

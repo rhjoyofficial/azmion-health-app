@@ -35,6 +35,8 @@ use App\Modules\Calls\Jobs\DeleteOldRecordingsJob;
 use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
+use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
+use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -69,9 +71,12 @@ use App\Modules\Prescriptions\Jobs\MakePapersJob;
 use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
+use App\Modules\Support\Jobs\AskForReviewsJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
 use App\Modules\Support\Jobs\ComplaintClockJob;
+use App\Modules\Support\Jobs\CountReviewsJob;
 use App\Modules\Support\Jobs\EndContactMessagesJob;
+use App\Modules\Support\Jobs\LateReviewsJob;
 use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
 use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
@@ -199,6 +204,11 @@ Schedule::job(new ForgetInvitedNumbersJob)->dailyAt('03:55')->timezone('Asia/Dha
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 
+// The critical value alerts no doctor has answered (plan-WP-18 decision 35). In the scheduler itself, so no queue stands between an alert and
+// its escalation; the lock ends after two minutes, because a run that crashed must not silence the next ones for a day. In maintenance mode too:
+// nobody can open the desk or the app then, and a dangerous value waits for no release.
+Schedule::command('vault:escalate-alerts')->everyMinute()->withoutOverlapping(2)->evenInMaintenanceMode();
+
 // The vault (plan-WP-18 decisions 9 and 19): uploads whose day is over, the files of deleted papers, and files no row names. The
 // sweep looks at the files of the last week; at night after Friday it looks at all of them.
 Schedule::job(new ExpireUploadSessionsJob)->hourlyAt(10)->withoutOverlapping();
@@ -233,6 +243,10 @@ Schedule::job(new CloseQuietThreadsJob)->hourlyAt(50)->withoutOverlapping();
 Schedule::job(new ComplaintClockJob)->hourlyAt(5)->withoutOverlapping();
 // Decision 40: what came through the contact page and is no complaint.
 Schedule::job(new EndContactMessagesJob)->dailyAt('03:35')->timezone('Asia/Dhaka')->withoutOverlapping();
+// Reviews (decisions 35, 36 and 38): "how was it?", what waits too long, and the public number once a month.
+Schedule::job(new AskForReviewsJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new LateReviewsJob)->dailyAt('09:05')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new CountReviewsJob)->monthlyOn(1, '00:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The AI (plan-WP-20 decision 15): tasks whose worker was killed are taken up again.
 Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
@@ -244,3 +258,8 @@ Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone(
 
 // Messages, notices and planned reminders whose days are over (plan-WP-15 decision 40). Last in this file: nothing of its minute waits for it.
 Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')->withoutOverlapping(120);
+
+// Doctor chats (plan-WP-19 decision 24): what a doctor left without an answer waits for the next shift.
+Schedule::job(new GiveBackChatsJob)->everyMinute()->withoutOverlapping();
+// The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
+Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();

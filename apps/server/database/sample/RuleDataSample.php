@@ -173,6 +173,14 @@ final class RuleDataSample extends SamplePart
             ['glucose', 'mmol/L', '3.0', '25.0', 'নমুনা: রক্তে সুগার বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: blood sugar is at a dangerous level. See a doctor now.'],
             ['haemoglobin', 'g/dL', '7.0', null, 'নমুনা: হিমোগ্লোবিন খুব কম। এখনই ডাক্তার দেখান।', 'Sample: haemoglobin is very low. See a doctor now.'],
             ['potassium', 'mmol/L', '2.8', '6.0', 'নমুনা: পটাশিয়াম বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: potassium is at a dangerous level. See a doctor now.'],
+            // One line for every value that needs limits, else the list is not published (plan-WP-18 decision 25 b). Practice numbers.
+            ['sodium', 'mmol/L', '120', '160', 'নমুনা: সোডিয়াম বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: sodium is at a dangerous level. See a doctor now.'],
+            ['creatinine', 'mg/dL', null, '10', 'নমুনা: ক্রিয়েটিনিন বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: creatinine is at a dangerous level. See a doctor now.'],
+            ['systolic', 'mmHg', '80', '200', 'নমুনা: রক্তচাপ বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: blood pressure is at a dangerous level. See a doctor now.'],
+            ['diastolic', 'mmHg', '40', '120', 'নমুনা: রক্তচাপ বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: blood pressure is at a dangerous level. See a doctor now.'],
+            ['pulse', '/min', '40', '140', 'নমুনা: নাড়ির গতি বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: the pulse is at a dangerous level. See a doctor now.'],
+            ['temperature', '°F', '95', '104', 'নমুনা: শরীরের তাপমাত্রা বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: body temperature is at a dangerous level. See a doctor now.'],
+            ['oxygen', '%', '90', null, 'নমুনা: রক্তে অক্সিজেন খুব কম। এখনই ডাক্তার দেখান।', 'Sample: oxygen in the blood is very low. See a doctor now.'],
         ];
         $rows = [];
         foreach ($values as [$code, $unit, $low, $high, $bn, $en]) {
