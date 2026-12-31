@@ -54,7 +54,7 @@ it('gives out no cell that a program would work out', function (string $format, 
     $read = wp24a_written($this->folder, $format, [[$text, 1]]);
 
     expect($read[0][0])->not->toBeInstanceOf(Cell\FormulaCell::class)->and($read[0][0]->getValue())->toBe("'{$text}");
-})->with(['csv', 'xlsx'])->with(['=HYPERLINK("http://bad.example","open")', '+8801712345678', '-1+1', '@SUM(A1:A9)', "\t=1+1"]);
+})->with(['csv', 'xlsx'])->with(['=HYPERLINK("http://bad.example","open")', '+8801712345678', '-1+1', '@SUM(A1:A9)', "\t=1+1", "\r=1+1"]);
 
 it('begins a CSV with the mark Excel needs for Bangla', function (): void {
     wp24a_written($this->folder, 'csv', [['দিন']]);
