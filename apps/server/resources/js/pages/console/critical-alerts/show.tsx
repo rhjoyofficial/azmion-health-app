@@ -139,9 +139,7 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
                         person={props.person}
                         numberUrl={numberUrl}
                         busy={busy}
-                        onCall={
-                            callUrl === null ? null : () => send(callUrl)
-                        }
+                        onCall={callUrl === null ? null : () => send(callUrl)}
                     />
                     <Value
                         title={t(
