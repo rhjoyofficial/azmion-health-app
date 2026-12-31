@@ -104,6 +104,9 @@ const ADMIN_NAV_LEAVES = [
     'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
+    // WP-24: the reports, and each of them as a file.
+    'reports-run' => ['reports > reports-run', '/admin/reports', ['admin.reports.run']],
+    'report-files' => ['reports > report-files', '/admin/exports', ['admin.reports.export']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
