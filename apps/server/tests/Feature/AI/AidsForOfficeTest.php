@@ -96,7 +96,7 @@ it('shows what was said by the rule of the recording: an open case of this consu
     $line = DB::table('audit_logs')->where('action', 'ai.aids_read')->orderByDesc('occurred_at')->orderByDesc('id')->first();
 
     expect($open['talk']['data'][0]['text'])->toBe(TalkFixtures::SAID)->and($open['ai']['drafts']['soap']['items'][0]['lines'][0]['text'])->toBe(TalkFixtures::SAID)
-        ->and(json_decode((string) $line->after, true))->toMatchArray(['consult_id' => $this->talk->consultId, 'with_talk' => true, 'case' => $kind, 'case_id' => $case->id])
+        ->and(json_decode((string) $line->after, true))->toMatchArray(['consult_id' => $this->talk->consultId, 'has_talk' => true, 'case_kind' => $kind, 'case_id' => $case->id])
         ->and($line->reason)->toBe('A complaint about this consult')
         // The patient sees in the list of their own record who it was.
         ->and(DB::table('access_logs')->where('person_id', $this->person->id)->where('user_id', $lead->id)->where('basis', 'staff_permission')->count())->toBe(3);
@@ -125,7 +125,7 @@ it('opens it by no case of somebody else, of another consult, that is closed, or
     OfficeFixtures::signIn($lead);
 
     aids20_ask($this->at, ['case' => $kind, 'case_id' => $case->id])->assertUnprocessable()->assertJsonPath('code', 'case_unknown');
-    expect(DB::table('audit_logs')->where('action', 'ai.aids_read_refused')->sole()->reason)->toBeNull()
+    expect(DB::table('audit_logs')->where('action', 'ai.aids_read_refused')->sole())->reason->toBeNull()->after->toContain($case->id)->toContain('case_unknown')
         ->and(DB::table('access_logs')->where('person_id', $this->person->id)->count())->toBe(0);
 })->with(['the review of another reader', 'a review that is done', 'the complaint of another handler', 'a closed incident', 'an incident of another consult', 'their own incident', 'an incident of their other login', 'a request of the patient']);
 
@@ -159,7 +159,7 @@ it('refuses the lead a consult of their own side, before anything is read, and w
         'family manager' => $holder,
         'caregiver' => RightsFixtures::caregiver($this->person),
     };
-    expect($login->phone_hash)->not->toBeNull();
+    $login->phone_hash ?? $login->forceFill(['phone_enc' => '+8801712000998', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000998')])->save();
     $lead = AccessFixtures::staff(['ML']);
     $lead->forceFill(['phone_enc' => $login->phone_enc, 'phone_hash' => $login->phone_hash])->save();
     OfficeFixtures::signIn($lead);

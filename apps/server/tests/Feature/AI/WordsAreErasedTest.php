@@ -55,7 +55,7 @@ it('deletes the text of the calls of the person, and of nobody else', function (
     $line = fn (string $consultId): string => TranscriptSegment::factory()->create(['call_participant_id' => CallParticipant::factory()->create([
         'call_session_id' => CallSession::factory()->create(['consult_id' => $consultId])->id,
     ])->id])->id;
-    $line(Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'completed'])->id])->id);
+    $line(Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'completed'])->id, 'service_outcome' => 'enough'])->id);
     $ofAnother = $line(Consult::factory()->closed()->create()->id);
 
     $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
