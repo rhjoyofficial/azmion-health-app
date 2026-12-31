@@ -24,7 +24,7 @@
 | No diagnosis, no dose, no "may I stop" | `RefusalTest`, `ExplainMedicineTest` |
 | A name and a text of a medicine stand in a line only while the reader may see the prescription at that moment | `ExplainMedicineTest`, "shows no name and no text of a medicine any more once the right to it has ended"; red first |
 | Every reading of prescriptions for the helper goes through one door, `OwnMedicines`, and into the access log; hidden medicines look like none | `ExplainMedicineTest`, three tests; red first |
-| Another patient, the other parent, the staff and a number that does not exist get the same 404 | `TalkAccessTest`, `HelperPageTest` |
+| Another patient, the other parent, the staff and a number that does not exist get the same 404, at every door | `TalkAccessTest`, `HelperDoorsTest`, `OfficeDoorsTest` |
 | What goes to the doctor is shown before, nothing goes twice, the case stays whole when the talk goes | `SendTalkTest`, `EndOldTalksTest` |
 | No word of a talk stands in a log, a notice, an SMS or on the live line | `NoWordsOutsideTest` |
 | Old talks go in the night. A danger, a legal hold or an open complaint keeps them, on the person **or on whoever wrote the talk** | `EndOldTalksTest`; red first |
@@ -60,8 +60,12 @@ PA-75 (first time, talk, danger), PA-76 (what goes to the doctor) and PA-77 (lat
 | 52931637347 | `bf9d16355` | all page tests | 504 files passed. The PHP part was cut off by the time limit and counts for nothing |
 | 52937829431 | `a1ff10fc9`, last state of the base merged | accounts, foundation, sample data, settings, notices, checks | 4,378 passed, 3 skipped; checks clean |
 | 52937939274 | `a1ff10fc9` | support, admin, doctors' portal, calls, unit tests, schema of WP-19 | 4,242 passed, 7 skipped |
+| 52942951696 | `a7d335a9d`, `wp/join-12` merged | AI, core, schema, website, failed writes, sample data, architecture, checks | 9,587 passed, 3 skipped, 2 failed; checks clean |
+| 52943055684 | `a7d335a9d` | accounts, support, bookings, foundation, doctors' portal, all page tests | green; 509 page test files |
+| 52966923658 | `32e124b17`, the last state of `wp/join-12` merged | AI, settings, website, failed writes, the lists in the tests, architecture, checks | 2,977 passed, 3 skipped; checks clean |
 | on this PC | `bf9d16355` | `helper.browser.test.tsx`, in two parts | 40 passed |
 
-- 52907206431: the two failures were the lists of the pages with the recovery notice and of the live lines, which did not know the helper. Both are green in 52937829431. The same run with accounts, support and the doctors' portal was repeated later; **bookings ran only here, before the merges.** The check of the pull request runs them again.
+- 52907206431: the two failures were the lists of the pages with the recovery notice and of the live lines, which did not know the helper. Both are green in 52937829431. Bookings ran again in 52943055684, green.
 - 52931505477: one failure was a list of settings that was merged wrongly; it is green in 52937829431. The other, `Wp19SchemaTest`, is not of 21a: on the empty table `slots` PostgreSQL sometimes takes another index. It was green in 52926720939 and 52937939274 and can go red again.
-- After `a1ff10fc9` only this file was added.
+- 52942951696: one failure was a sentence of the page of consents, repaired in `wp/join-12`. The other was the guard over the doors of the office (`OfficeDoorsTest`), which met the doors of the helper. Those are a group of their own now with a rule as strict: every action behind them asks first whose talk it is. `HelperDoorsTest` walks through all of them as a stranger. With the question taken out of one action both went red.
+- After `32e124b17` only this file was changed.
