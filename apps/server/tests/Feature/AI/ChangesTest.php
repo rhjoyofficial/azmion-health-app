@@ -90,7 +90,7 @@ it('counts nothing before the consult is closed', function (): void {
 });
 
 it('reads a prescription only when it is signed', function (): void {
-    RxFixtures::boot();
+    RxFixtures::bootWithRoles();
     RxFixtures::rules(['paracetamol']);
     [$consult] = RxFixtures::treating();
     RxFixtures::save($consult, [RxFixtures::lineInput()])->assertOk();
