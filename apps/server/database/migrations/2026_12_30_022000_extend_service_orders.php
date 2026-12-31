@@ -166,7 +166,7 @@ return new class extends Migration
         END;
         $$;
 
-        CREATE FUNCTION service_order_price_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION service_order_price_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             v_lines bigint;
@@ -187,7 +187,7 @@ return new class extends Migration
         CREATE TRIGGER service_order_price_guard BEFORE UPDATE ON service_orders
             FOR EACH ROW EXECUTE FUNCTION service_order_price_guard();
 
-        CREATE FUNCTION service_order_born_unpriced() RETURNS trigger
+        CREATE OR REPLACE FUNCTION service_order_born_unpriced() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             RAISE EXCEPTION 'service order %: its price is fixed after its lines are written', NEW.id USING ERRCODE = 'check_violation';
@@ -216,7 +216,7 @@ return new class extends Migration
         CREATE UNIQUE INDEX service_order_items_prescription_item_unique ON service_order_items (order_id, prescription_item_id) WHERE prescription_item_id IS NOT NULL;
         CREATE INDEX service_order_items_prescription_item_id_index ON service_order_items (prescription_item_id) WHERE prescription_item_id IS NOT NULL;
 
-        CREATE FUNCTION service_order_items_frozen() RETURNS trigger
+        CREATE OR REPLACE FUNCTION service_order_items_frozen() RETURNS trigger
         LANGUAGE plpgsql AS $$
         DECLARE
             v_order uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.order_id ELSE NEW.order_id END;
@@ -241,7 +241,7 @@ return new class extends Migration
         CREATE TRIGGER service_order_items_frozen BEFORE INSERT OR UPDATE OR DELETE ON service_order_items
             FOR EACH ROW EXECUTE FUNCTION service_order_items_frozen();
 
-        CREATE FUNCTION service_order_items_prescription_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION service_order_items_prescription_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             IF EXISTS (SELECT 1 FROM prescription_items WHERE id = NEW.prescription_item_id)
@@ -266,7 +266,7 @@ return new class extends Migration
                 'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value',
                 'coupon_cost','step_terms','partner_share'));
 
-        CREATE FUNCTION partners_share_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION partners_share_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             IF TG_OP = 'INSERT' THEN
@@ -305,7 +305,7 @@ return new class extends Migration
         -- Q: what a lab took back lately, for the doctors who had read it.
         CREATE INDEX vault_items_withdrawn_index ON vault_items (withdrawn_at DESC) WHERE withdrawn_at IS NOT NULL;
 
-        CREATE FUNCTION vault_items_withdrawn_guard() RETURNS trigger
+        CREATE OR REPLACE FUNCTION vault_items_withdrawn_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
         BEGIN
             IF (NEW.withdrawn_at, NEW.withdrawn_reason) IS DISTINCT FROM (OLD.withdrawn_at, OLD.withdrawn_reason) THEN

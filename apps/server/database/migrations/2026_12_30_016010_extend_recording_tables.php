@@ -210,7 +210,7 @@ return new class extends Migration
             -- Race C8: whoever begins to need a recording (a complaint, an incident, a request, a review) changes its row, the one the
             -- deletion locks. So one of the two waits for the other at every isolation level, whatever code writes the case. The names
             -- begin small, so they fire after the foreign keys have locked the person and the consult: the order of the deletion.
-            CREATE FUNCTION recordings_needed_by_case() RETURNS trigger
+            CREATE OR REPLACE FUNCTION recordings_needed_by_case() RETURNS trigger
             LANGUAGE plpgsql AS $$
             DECLARE
                 it jsonb := to_jsonb(NEW);
