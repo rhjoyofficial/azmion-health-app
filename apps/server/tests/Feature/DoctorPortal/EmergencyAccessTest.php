@@ -17,6 +17,7 @@ use App\Modules\DoctorPortal\Support\EmergencyPlace;
 use App\Modules\DoctorPortal\Support\WorkProblem;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\EmergencyAccess;
+use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\WriteAlertOutcome;
@@ -119,6 +120,11 @@ it('is refused, and leaves nothing behind', function (string $answer, Closure $a
         return ($this->open)($this->doctor);
     }],
     'by a doctor without a shift' => ['not found', fn (): string => ($this->open)(QueueFixtures::login(RosterFixtures::doctor(['DUT'], 'Off Duty')))],
+    'by a doctor of the shift whose right was taken away' => ['not found', function (): string {
+        DB::table('user_roles')->where('user_id', $this->doctor->id)->whereNull('revoked_at')->whereIn('role_id', DB::table('roles')->where('code', 'DUT')->select('id'))->update(['revoked_at' => now()]);
+
+        return ($this->open)($this->doctor->refresh());
+    }],
     'by the patient' => ['not found', fn (): string => ($this->open)($this->user)],
     'by an admin' => ['not found', fn (): string => ($this->open)($this->admin)],
     'for an alert that is finished' => ['not found', function (): string {
@@ -154,6 +160,14 @@ it('opens nothing when nobody else can be told', function (): void {
     $this->doctor->refresh();
 
     expect(($this->open)($this->doctor))->toBe('emergency_nobody_to_tell')->and(($this->rows)())->toBe(0)->and(($this->told)())->toBe([]);
+});
+
+it('does not count the opener as somebody who was told, also when the login has no phone number', function (): void {
+    DB::table('users')->whereIn('id', [$this->lead->id, $this->admin->id])->update(['status' => 'locked']);
+    UserRole::factory()->code('ADM')->create(['user_id' => $this->doctor->id]);
+    DB::table('users')->where('id', $this->doctor->id)->update(['email' => 'both@example.test', 'phone_enc' => null, 'phone_hash' => null]);
+
+    expect(($this->open)($this->doctor->refresh()))->toBe('emergency_nobody_to_tell')->and(($this->rows)())->toBe(0);
 });
 
 it('opens nothing when the notice cannot be written', function (): void {

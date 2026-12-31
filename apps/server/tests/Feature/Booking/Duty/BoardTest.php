@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
@@ -23,7 +24,6 @@ use Tests\Support\DutyFixtures as Duty;
 use Tests\Support\DutyPagesContract;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures;
-use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures as Q;
 use Tests\Support\RosterFixtures;
 
@@ -74,9 +74,9 @@ function board_form(Booking $booking): string
 /** This login and the patient of the booking are two logins of one human: one phone number. */
 function board_same_human(User $staff, Booking $booking): void
 {
-    [$number] = PeopleFixtures::patient('A Number');
-    PayFixtures::samePhone($staff, $number);
-    PayFixtures::samePhone(User::query()->findOrFail($booking->booked_by_user_id), $number);
+    $patient = User::query()->findOrFail($booking->booked_by_user_id);
+    $patient->forceFill(['phone_enc' => '+8801799000111', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801799000111')])->save();
+    PayFixtures::samePhone($staff, $patient);
 }
 
 it('gives a duty doctor counts and whether an offer waits, and nothing of anybody', function (): void {

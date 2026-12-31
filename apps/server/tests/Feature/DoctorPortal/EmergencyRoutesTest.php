@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
-use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\EmergencyAccess;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
+use App\Modules\Vault\Actions\Alerts\CallAfterAlert;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AlertFixtures;
 use Tests\Support\DutyFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\FakeCallServer;
+use Tests\Support\FakeSmsGateway;
 use Tests\Support\MessageFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PagesContract;
@@ -137,15 +140,19 @@ it('leads there from a consult whose record is not open, and from no other', fun
     $booking = QueueFixtures::taken(QueueFixtures::inLine(), Doctor::query()->findOrFail(AlertFixtures::doctorId($this->doctor)));
     $consult = (string) DB::table('consults')->where('booking_id', $booking->id)->value('id');
     ($this->in)();
-    $urls = fn (): array => $this->get("/console/consults/{$consult}/work")->assertOk()->viewData('page')['props']['consult']['urls'];
+    $urls = function () use (&$consult): array {
+        return $this->get("/console/consults/{$consult}/work")->assertOk()->viewData('page')['props']['consult']['urls'];
+    };
     expect($urls()['history'])->not->toBeNull()->and($urls()['emergency'])->toBeNull();
 
-    // Passed on, and the patient has not said yes to this doctor: only then there is something to ask for.
-    $this->clock->advance('1 second');
-    BookingIntervention::factory()->pass(QueueFixtures::FEE, QueueFixtures::FEE)->create([
-        'booking_id' => $booking->id, 'doctor_id' => AlertFixtures::doctorId(AlertFixtures::also($this->shift)), 'new_doctor_id' => AlertFixtures::doctorId($this->doctor), 'created_at' => $this->clock->now(), 'updated_at' => $this->clock->now(),
-    ]);
+    // The call after a danger value: the patient has not chosen this doctor and has said no yes, so there is something to ask for.
+    FakeCallServer::bind();
+    FakeSmsGateway::bind();
+    MessageFixtures::setting('calls.enabled', true);
     app()->forgetScopedInstances();
+    app(AcknowledgeAlert::class)->handle($this->doctor, $this->alert->id);
+    $consult = app(CallAfterAlert::class)->handle($this->doctor, $this->alert->id);
+    ($this->in)();
     expect($urls()['history'])->toBeNull()->and($urls()['emergency'])->toBe(EMERGENCY_DOOR."/ask?place=consult&place_id={$consult}");
 });
 
