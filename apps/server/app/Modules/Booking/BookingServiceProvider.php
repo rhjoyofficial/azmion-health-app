@@ -29,6 +29,7 @@ use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Listeners\TellTheBoards;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Numbers\AlertCallsNotHeld;
 use App\Modules\Booking\Numbers\BookingsCancelled;
 use App\Modules\Booking\Numbers\BookingsComing;
 use App\Modules\Booking\Numbers\NoShows;
@@ -66,7 +67,7 @@ final class BookingServiceProvider extends ServiceProvider
     public function register(): void
     {
         // plan-WP-24: what this module gives to the first page of the admin panel.
-        $this->app->tag([BookingsComing::class, NoShows::class, BookingsCancelled::class], Number::TAG);
+        $this->app->tag([BookingsComing::class, NoShows::class, BookingsCancelled::class, AlertCallsNotHeld::class], Number::TAG);
 
         // WP-16 binds its own; `If`, so the order of the providers does not matter. PaymentDoor and OwnMoney are bound by Payments.
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);

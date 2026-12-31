@@ -17,6 +17,7 @@ use App\Core\Reports\Sight;
 use App\Core\Reports\Unit;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Booking\Numbers\AlertCallsNotHeld;
 use App\Modules\Booking\Numbers\BookingsCancelled;
 use App\Modules\Calls\Numbers\ConsultNumber;
 use App\Modules\Foundation\Support\PermissionSet;
@@ -24,8 +25,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The consults of a time (plan-WP-24 decision 6): done, nobody came, cancelled, each on its own day. A row for each by the number of its
- * booking, or for whoever sees sums only a row for each month and speciality.
+ * The consults of a time (plan-WP-24 decision 6): done, nobody came, cancelled, or a call after an alert that was not held, each on its own
+ * day. A row for each by the number of its booking, or for whoever sees sums only a row for each month and speciality.
  */
 final readonly class ConsultsReport implements Report
 {
@@ -39,6 +40,7 @@ final readonly class ConsultsReport implements Report
         'patient_absent' => ['no_shows', ['by' => 'patient']],
         'doctor_absent' => ['no_shows', ['by' => 'doctor']],
         'cancelled' => ['bookings_cancelled', []],
+        'alert_not_held' => ['alert_calls_not_held', []],
     ];
 
     private const array MODES = ['video', 'audio'];
@@ -94,7 +96,7 @@ final readonly class ConsultsReport implements Report
                 'day' => $row->day, 'booking' => $row->number, 'field' => $fields[$row->speciality_id] ?? null, 'doctor' => $doctors[$row->doctor_id] ?? null,
                 'mode' => Words::get("booking.mode.{$row->mode}"), 'kind' => Words::get("booking.kind.{$row->kind}"),
                 'outcome' => Words::get("reports.outcome.{$row->outcome}".($row->by_side === null ? '' : "_by_{$row->by_side}")),
-                'done' => $is('done'), 'patient_absent' => $is('patient_absent'), 'doctor_absent' => $is('doctor_absent'), 'cancelled' => $is('cancelled'),
+                'done' => $is('done'), 'patient_absent' => $is('patient_absent'), 'doctor_absent' => $is('doctor_absent'), 'cancelled' => $is('cancelled'), 'alert_not_held' => $is('alert_not_held'),
                 'wait' => $row->wait_s === null ? null : (int) $row->wait_s, 'length' => $row->length_s === null ? null : (int) $row->length_s,
             ];
         }
@@ -176,7 +178,7 @@ final readonly class ConsultsReport implements Report
             ->selectRaw(self::day('n.detected_at'))->selectRaw("n.party || '_absent' AS outcome, NULL::text AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s");
         $cancelled = DB::table('bookings as b')->where('b.status', 'cancelled')
             ->select(['b.cancelled_at as at', 'b.id', 'b.number', 'b.speciality_id', 'b.doctor_id', 'b.mode', 'b.kind'])
-            ->selectRaw(self::day('b.cancelled_at'))->selectRaw("'cancelled' AS outcome, ".BookingsCancelled::BY.' AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s');
+            ->selectRaw(self::day('b.cancelled_at'))->selectRaw('CASE WHEN '.AlertCallsNotHeld::IS." THEN 'alert_not_held' ELSE 'cancelled' END AS outcome, CASE WHEN NOT ".AlertCallsNotHeld::IS.' THEN '.BookingsCancelled::BY.' END AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s');
 
         return $only($done, 'c.ended_at', 'c.mode')->unionAll($only($absent, 'n.detected_at', 'b.mode'))->unionAll($only($cancelled, 'b.cancelled_at', 'b.mode'));
     }
