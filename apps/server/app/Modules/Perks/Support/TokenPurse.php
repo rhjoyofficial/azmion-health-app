@@ -9,6 +9,7 @@ use App\Core\Ledger\EntryKind;
 use App\Core\Ledger\JournalLine;
 use App\Core\Ledger\LedgerAccounts;
 use App\Core\Ledger\LedgerPoster;
+use App\Core\Ledger\SharedBalances;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
@@ -84,6 +85,19 @@ final readonly class TokenPurse
     public function heldFor(string $basketId): int
     {
         return (int) TokenHold::query()->where('checkout_id', $basketId)->whereNull('closed_at')->sum('tokens');
+    }
+
+    /**
+     * All tokens there ever were, from the token book: given, spent, ended, and what is still open.
+     *
+     * @return array{given: int, spent: int, ended: int, open: int}
+     */
+    public function book(): array
+    {
+        $balances = new SharedBalances($this->accounts);
+        [$given, $spent, $ended] = array_map($balances->of(...), [self::ISSUED, self::REDEEMED, self::ENDED]);
+
+        return ['given' => $given, 'spent' => $spent, 'ended' => $ended, 'open' => $given - $spent - $ended];
     }
 
     public function letGo(string $basketId): void

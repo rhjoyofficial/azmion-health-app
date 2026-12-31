@@ -62,6 +62,20 @@ final class ETag
         return is_string($version) ? $version : null;
     }
 
+    /**
+     * The versions of many rows with one question, for a list.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, string> by id; an id without a row is missing
+     */
+    public static function ofMany(string $table, array $ids): array
+    {
+        [$from, $column] = self::names($table, 'id');
+        $rows = $ids === [] ? [] : DB::select("SELECT {$column}::text AS id, ".self::versionSql($table, $column)." AS version FROM {$from} WHERE {$column} = ANY (?::uuid[])", ['{'.implode(',', $ids).'}']);
+
+        return array_column($rows, 'version', 'id');
+    }
+
     /** The version of a saved model's row, read from the database (never from the model's own `updated_at`). */
     public static function forModel(Model $model): string
     {

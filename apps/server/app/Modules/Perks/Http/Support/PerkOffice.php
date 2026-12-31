@@ -11,12 +11,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
-/** What the two pages of the office share: their addresses, who asks and the sentence after a press. */
+/** What the pages of the office share: their addresses, who asks and the sentence after a press. */
 final class PerkOffice
 {
     public const string COUPONS = '/admin/perks/coupons';
 
     public const string STEPS = '/admin/perks/steps';
+
+    public const string RULES = '/admin/perks/earn-rules';
 
     /** What a discount may be for. Money put into a wallet, an old debt and the price of a pass never cost less (plan-WP-14 decision 1). */
     public const array PURPOSES = ['booking', 'doctor_chat', 'package', 'plan'];

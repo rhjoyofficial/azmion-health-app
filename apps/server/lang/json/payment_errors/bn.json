@@ -99,5 +99,8 @@
     "payment_errors.coupon_end_first": "শেষ দিনটি প্রথম দিনের আগে।",
     "payment_errors.step_key_taken": "এই পরিচয় শব্দের একটি স্তর আগে থেকেই আছে।",
     "payment_errors.step_is_on": "এই স্তরটি এই হিসাবেই আগে থেকে চালু আছে।",
-    "payment_errors.step_twice": "চালু থাকা আরেকটি স্তর একই সংখ্যা থেকে শুরু হয়। আগে সেটি বন্ধ করুন।"
+    "payment_errors.step_twice": "চালু থাকা আরেকটি স্তর একই সংখ্যা থেকে শুরু হয়। আগে সেটি বন্ধ করুন।",
+    "payment_errors.earn_rule_is_on": "এই নিয়মটি আগে থেকেই চালু আছে।",
+    "payment_errors.earn_rule_over": "এই নিয়মের শেষ দিন পার হয়ে গেছে। নতুন একটি তৈরি করুন।",
+    "payment_errors.doctor_unknown": "এই বিএমডিসি নম্বরের কোনো ডাক্তার নেই।"
 }
