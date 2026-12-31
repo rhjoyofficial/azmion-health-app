@@ -51,7 +51,11 @@ return new class extends Migration
             SQL);
     }
 
-    /** The guard of 2026_12_12_000250 with this list of columns that a review fills, each once. */
+    /**
+     * The guard of 2026_12_12_000250 with this list of columns that a review fills, each once.
+     *
+     * @param  literal-string  $columns
+     */
     private function reviewColumns(string $columns): void
     {
         DB::unprepared(<<<SQL

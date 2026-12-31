@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Foundation\EmergencyAccessFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,22 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * reviewed_by, reviewed_at, review_outcome, review_note_enc and patient_notified_at, each once.
  * person_id points at an Accounts person: a uuid attribute, not a relation (module rule).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $user_id
+ * @property string $actor_role
+ * @property string $person_id
+ * @property string $context_type
+ * @property string $context_id
+ * @property string $reason
+ * @property CarbonImmutable $opened_at
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable $admin_alerted_at
+ * @property CarbonImmutable|null $patient_notified_at
+ * @property string|null $reviewed_by
+ * @property CarbonImmutable|null $reviewed_at
+ * @property string|null $review_outcome
+ * @property string|null $review_note_enc
  */
 #[UseFactory(EmergencyAccessFactory::class)]
 final class EmergencyAccess extends Model
