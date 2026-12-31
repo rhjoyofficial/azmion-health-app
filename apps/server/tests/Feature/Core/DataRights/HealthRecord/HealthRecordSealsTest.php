@@ -90,6 +90,8 @@ it('is silent about a paper that went with its record, and about one that stays 
     expect(Artisan::output())->toContain('2 ended with their health record since the last list');
 
     // The next list starts the count anew.
+    // The end of a record asks all keys at once, and in the one transaction of a test that stays so.
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
     HealthRecordFixtures::signedPaper(HealthRecordFixtures::whole('Salma Khatun')['person']);
     w25s_look();
     $this->clock->advance('24 hours');

@@ -55,7 +55,7 @@ it('leaves the file of a person whose legal hold is placed after the list was re
     expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])->and(w25f_gone())->toBe([0, 0]);
 })->with(RacePair::LEVELS);
 
-// At READ COMMITTED only, where the app runs: a new name leaves the row of the file as it is, so a stricter level has nothing that tells it.
+// At READ COMMITTED only: the app never sets another level (config/database.php), and there each question sees what was committed before it. A new name leaves the row of the file as it is, so a stricter level has nothing that tells it.
 it('leaves a file that got a name again after the list was read', function () use ($job): void {
     $answer = $this->pair->race('READ COMMITTED', fn () => VaultItem::factory()->create(['person_id' => $this->person->id, 'file_id' => $this->file]), $job);
 
