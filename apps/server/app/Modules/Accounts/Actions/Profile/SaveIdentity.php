@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class SaveIdentity
 {
+    private const int COUNTED_DAYS = 30;
+
     private const string NID_UNIQUE = 'person_identities_nid_hash_unique';
 
     public function __construct(
@@ -102,13 +104,18 @@ final class SaveIdentity
         [$count, $minutes] = RateLimits::accountPair('nid_save');
         $key = "nid_save:{$actor->id}";
         $tries = RateLimiter::hit($key, $minutes * 60);
+        // For the list of misuse: every try of thirty days, so that one decision there does not silence a login that goes on.
+        $all = RateLimiter::hit("nid_tries:{$actor->id}", self::COUNTED_DAYS * 86400);
         if ($tries <= $count) {
             return;
         }
-        if ($tries === $count + 1) {
-            DB::transaction(function () use ($actor): void {
-                $this->audit->audit('identity.nid_limit_hit', $actor);
-                $this->fraud->handle('other', 'users', $actor->id, 50, ['kind' => 'nid_tries']);
+        $isFirst = $tries === $count + 1;
+        if ($isFirst || ($tries - 1) % max(1, $count) === 0) {
+            DB::transaction(function () use ($actor, $all, $isFirst): void {
+                if ($isFirst) {
+                    $this->audit->audit('identity.nid_limit_hit', $actor);
+                }
+                $this->fraud->handle('other', 'users', $actor->id, 50, ['kind' => 'nid_tries'], $all);
             });
         }
 

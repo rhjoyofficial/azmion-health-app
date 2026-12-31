@@ -10,7 +10,10 @@ use App\Core\Reports\Span;
 use App\Core\Reports\Unit;
 use Illuminate\Support\Facades\DB;
 
-/** What was cancelled, on the day of the cancelling and not of the consult (plan-WP-24 decision 6). */
+/**
+ * What was cancelled, on the day of the cancelling and not of the consult (plan-WP-24 decision 6). A call after an alert that was not held is
+ * no cancellation of anybody: AlertCallsNotHeld counts those.
+ */
 final readonly class BookingsCancelled implements Number
 {
     /**
@@ -41,7 +44,7 @@ final readonly class BookingsCancelled implements Number
 
     public function of(Span $span, array $by = [], array $only = []): array
     {
-        return (new RowTally(DB::table('bookings as b')->where('b.status', 'cancelled'), 'b.cancelled_at',
+        return (new RowTally(DB::table('bookings as b')->where('b.status', 'cancelled')->whereRaw('NOT '.AlertCallsNotHeld::IS), 'b.cancelled_at',
             ['by' => self::BY, 'field' => 'b.speciality_id', 'doctor' => 'b.doctor_id', 'mode' => 'b.mode', 'kind' => 'b.kind']))->of($span, $by, $only);
     }
 }

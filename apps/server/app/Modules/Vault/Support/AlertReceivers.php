@@ -10,6 +10,7 @@ use App\Core\Notify\MessageAbout;
 use App\Models\User;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Booking\Contracts\AlertDoor;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Models\Observation;
 use Carbon\CarbonImmutable;
@@ -19,7 +20,7 @@ use Carbon\CarbonImmutable;
  * caregiver who typed the value, or one that joined the alert, while their link is live and that value is not hidden from them. Asked when it
  * is written, and again when the SMS leaves.
  */
-final readonly class AlertReceivers implements MayStillHear, StillTrue
+final readonly class AlertReceivers implements AlertDoor, MayStillHear, StillTrue
 {
     /** What the messages are about. The notices write the word out: a test reads it there. */
     public const string ABOUT = 'critical_alert';
@@ -43,6 +44,19 @@ final readonly class AlertReceivers implements MayStillHear, StillTrue
         }
 
         return array_values(array_filter($users, static fn (User $user): bool => $user->status !== 'erased'));
+    }
+
+    /** The same people, and with them a caregiver who typed nothing: whoever may read the value may know that a doctor called because of it. */
+    public function mayKnow(User $viewer, string $alertId): bool
+    {
+        $alert = CriticalAlert::query()->find($alertId);
+        $first = $alert?->observation()->first();
+        if ($alert === null || $first === null) {
+            return false;
+        }
+
+        return array_any($this->families->managersOfId($first->person_id), static fn (User $user): bool => $user->id === $viewer->id)
+            || $alert->joined()->get()->prepend($first)->contains(fn (Observation $value): bool => $this->access->seesValue($viewer, $value));
     }
 
     public function mayStillHear(string $userId, ?string $personId, ?MessageAbout $about): bool

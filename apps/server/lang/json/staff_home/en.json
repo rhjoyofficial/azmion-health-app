@@ -17,6 +17,8 @@
     "staff_home.number.no_shows.what": "A patient or a doctor who did not come, on the day it was found. Without those the office took back.",
     "staff_home.number.bookings_cancelled.name": "Cancelled",
     "staff_home.number.bookings_cancelled.what": "Bookings cancelled on this day, whenever the consult would have been.",
+    "staff_home.number.alert_calls_not_held.name": "Calls after an alert, not held",
+    "staff_home.number.alert_calls_not_held.what": "Calls after a dangerous value that did not take place on this day. They are not among the cancelled bookings.",
     "staff_home.number.complaints_came.name": "Complaints",
     "staff_home.number.complaints_came.what": "Complaints that came on this day.",
     "staff_home.number.money_paid.name": "Paid by patients",

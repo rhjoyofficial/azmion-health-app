@@ -572,7 +572,7 @@ it('counts what it keeps by every column that leads to the person, and says so a
     [$user, $person] = PeopleFixtures::patient();
     // They opened the record of somebody else, passed a limit once, and a hold lay on a consult of theirs.
     DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => $user->id, 'role' => 'PAT', 'person_id' => $child->id, 'subject_type' => 'persons', 'subject_id' => $child->id, 'basis' => 'acting_for']);
-    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries']);
+    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries'], 4);
     $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'status' => 'completed'])->id]);
     $hold = LegalHold::factory()->onConsult($consult->id)->create();
     $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
@@ -611,6 +611,8 @@ const ERASE_TYPED = [
     // WP-15c, decision 39: the words of a review are deleted, the stars stay as a number (ReviewDataTest).
     'reviews' => ['comment', 'comment_enc'],
     // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).
+    // WP-25: what staff noted when they decided about a line of misuse; it stays with the line for its years, and the page asks for no name.
+    'fraud_signals' => ['decided_note'],
     'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
     // WP-19: the words of a chat stay with the health record; why a doctor gave it back is emptied (ChatsTest).
     'doctor_chat_messages' => ['body_enc'], 'doctor_chats' => ['release_reason'],

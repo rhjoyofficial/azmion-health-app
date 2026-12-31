@@ -54,7 +54,9 @@ function w25e_rule(string $key = 'foundation.fraud_signals'): array
 function w25e_stopped(int $signals = 11): RetentionRun
 {
     $person = Person::factory()->create();
-    FraudSignal::factory()->count($signals)->create(['subject_type' => 'person', 'subject_id' => $person->id, 'created_at' => '2024-01-01 10:00+00']);
+    FraudSignal::factory()->count($signals)->create(['subject_type' => 'person', 'subject_id' => $person->id, 'created_at' => '2024-01-01 10:00+00',
+        // One subject has one open line at most.
+        'status' => 'dismissed', 'reviewed_at' => '2024-01-02 10:00+00', 'decided_note' => 'A family with one phone', 'quiet_until' => '2024-04-01 10:00+00']);
     foreach (['1 minute', '1 day'] as $wait) {
         test()->clock->advance($wait);
         $run = app(RetentionNight::class)->run('foundation.fraud_signals')[0]->refresh();

@@ -10,7 +10,9 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\NoShowRecord;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Slot;
+use App\Modules\Vault\Models\CriticalAlert;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -61,6 +63,16 @@ it('counts what was cancelled on the day of the cancelling, and says by whom', f
     $byDoctor->newQuery()->whereKey($byDoctor->id)->toBase()->update([...$at, 'pay_by' => null, 'cancelled_by' => DB::table('doctors')->where('id', $byDoctor->doctor_id)->value('user_id')]);
 
     expect(wp24a_booked('bookings_cancelled', Span::day('2027-01-15'), Part::By))->toBe([['doctor', 3], ['office', 1], ['patient', 2], ['system', 1]]);
+});
+
+it('counts a call after an alert that was not held as what it is, and against nobody', function (): void {
+    $doctor = Doctor::factory()->create();
+    Booking::factory()->create(['kind' => 'alert_followup', 'slot_id' => null, 'critical_alert_id' => CriticalAlert::factory(), 'fee_taka' => 0, 'doctor_id' => $doctor->id,
+        'status' => 'cancelled', 'cancelled_at' => '2027-01-15T05:00:00Z', 'cancelled_by' => $doctor->user_id]);
+
+    expect(wp24a_booked('bookings_cancelled', Span::day('2027-01-15')))->toBe([[0]])
+        ->and(wp24a_booked('alert_calls_not_held', Span::day('2027-01-15'), Part::Kind))->toBe([['alert_followup', 1]])
+        ->and(wp24a_booked('alert_calls_not_held', Span::day('2027-01-14')))->toBe([[0]]);
 });
 
 it('counts the consults that are still to come on the day of their time, as the list of the bookings shows them', function (): void {

@@ -71,8 +71,10 @@ use App\Core\Notify\Notifier;
 use App\Core\Notify\ReminderSources;
 use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsGateway;
+use App\Core\People\Contracts\Households;
 use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
+use App\Core\People\Defaults\EverybodyAlone;
 use App\Core\People\Defaults\NobodyOff;
 use App\Core\People\Defaults\NoWayBack;
 use App\Core\RuleSets\Contracts\NamedClinicians;
@@ -267,6 +269,7 @@ final class CoreServiceProvider extends ServiceProvider
         // plan-WP-08 decision 51: who is switched off is the Accounts module's answer.
         $this->app->bindIf(SwitchedOffPeople::class, NobodyOff::class);
         $this->app->bindIf(WayBack::class, NoWayBack::class);
+        $this->app->bindIf(Households::class, EverybodyAlone::class);
         $this->app->bindIf(StillSignedIn::class, NobodySignedIn::class);
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);

@@ -8,6 +8,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
+use App\Modules\Vault\Models\CriticalAlert;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ReportFixtures as R;
@@ -44,7 +45,24 @@ it('has a row for each consult, each missed one and each cancelled one, on its o
         ->and($read['rows'][0])->toMatchArray(['day' => '2027-01-15', 'field' => 'Skin', 'doctor' => 'Dr. Salma Akter', 'mode' => 'Audio', 'kind' => 'Follow-up', 'outcome' => 'Done', 'wait' => 60, 'length' => 600])
         ->and($read['rows'][1])->toMatchArray(['outcome' => 'Doctor did not come', 'wait' => null, 'length' => null])
         ->and($read['rows'][2])->toMatchArray(['outcome' => 'Cancelled by itself'])
-        ->and($read['sums'])->toBe(['done' => 1, 'patient_absent' => 0, 'doctor_absent' => 1, 'cancelled' => 1, 'wait' => 60, 'length' => 600]);
+        ->and($read['sums'])->toBe(['done' => 1, 'patient_absent' => 0, 'doctor_absent' => 1, 'cancelled' => 1, 'alert_not_held' => 0, 'wait' => 60, 'length' => 600]);
+});
+
+it('gives a call after an alert that was not held a line of its own, and no cancellation to the doctor', function (): void {
+    $booked = static fn (array $with): Booking => Booking::factory()->create(['cancelled_at' => '2027-01-15T07:00:00Z', 'status' => 'cancelled', ...$with]);
+    $doctor = Doctor::factory()->create();
+    $call = $booked(['kind' => 'alert_followup', 'slot_id' => null, 'critical_alert_id' => CriticalAlert::factory(), 'fee_taka' => 0, 'doctor_id' => $doctor->id, 'cancelled_by' => $doctor->user_id]);
+    $booked(['cancelled_by' => null]);
+    $staff = AccessFixtures::staff(['OPS']);
+
+    $read = R::read('consults', $staff, '2027-01-15', '2027-01-15');
+    R::holds('consults', $read);
+    expect(array_column($read['rows'], 'outcome', 'booking')[$call->number])->toBe('Call after an alert, not held')
+        ->and($read['sums'])->toMatchArray(['cancelled' => 1, 'alert_not_held' => 1]);
+
+    $calls = R::read('consults', $staff, '2027-01-15', '2027-01-15', ['kind' => 'alert_followup']);
+    R::holds('consults', $calls);
+    expect($calls['sums'])->toMatchArray(['cancelled' => 0, 'alert_not_held' => 1]);
 });
 
 it('is narrowed by speciality, way and kind, and its sums with it', function (): void {
@@ -77,11 +95,11 @@ it('gives sums a row for each month and speciality, without the small ones', fun
     $read = R::read('consults', AccessFixtures::staff(['APR']), '2026-12-01', '2026-12-31');
 
     expect(array_column($read['rows'], 'field'))->toBe(['A skin', 'B heart', 'C eye'])
-        ->and($read['rows'][1])->toBe(['month' => '2026-12', 'field' => 'B heart', 'done' => 8, 'patient_absent' => 0, 'doctor_absent' => 0, 'cancelled' => 0, 'wait_average' => 60, 'length_average' => 600])
+        ->and($read['rows'][1])->toBe(['month' => '2026-12', 'field' => 'B heart', 'done' => 8, 'patient_absent' => 0, 'doctor_absent' => 0, 'cancelled' => 0, 'alert_not_held' => 0, 'wait_average' => 60, 'length_average' => 600])
         // The small one, and the next smallest that would tell it. Nothing says which is which.
         ->and(array_diff_key($read['rows'][0], ['field' => 1]))->toBe(array_diff_key($read['rows'][2], ['field' => 1]))
         ->and($read['rows'][0])->not->toHaveKeys(['done', 'wait_average', 'length_average'])
-        ->and($read['sums'])->toBe(['done' => 16, 'patient_absent' => 0, 'doctor_absent' => 0, 'cancelled' => 0])
+        ->and($read['sums'])->toBe(['done' => 16, 'patient_absent' => 0, 'doctor_absent' => 0, 'cancelled' => 0, 'alert_not_held' => 0])
         ->and(array_keys(R::report('consults')->narrows(Sight::Sums)))->toBe(['field']);
 });
 

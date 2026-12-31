@@ -14,6 +14,7 @@ import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { BeingChecked } from '@/kit/booking/being-checked';
+import { NotHeld } from '@/kit/booking/call-not-held';
 import {
     CancelDialog,
     CancelWords,
@@ -46,6 +47,7 @@ import type {
     EarlierTime,
     MoveOffer,
 } from '@/types/booking-pages';
+
 import { BookingBadge, DoctorLine, ModeText, When } from './parts';
 
 const MOVE_ID = 'another-time';
@@ -116,7 +118,13 @@ function useWrite() {
         /** Only a part is asked for: when that fails too, no other page comes, and nothing typed on this one is lost. */
         look: () =>
             router.reload({
-                only: ['booking', 'doctorCannotCome', 'earlier', 'own'],
+                only: [
+                    'booking',
+                    'doctorCannotCome',
+                    'callNotHeld',
+                    'earlier',
+                    'own',
+                ],
                 onSuccess: (page) => {
                     setLost(null);
                     otherAtTop(page);
@@ -226,6 +234,12 @@ export default function BookingShow(props: BookingShowPage) {
                             </Button>
                         </Alert>
                     ) : null}
+                    {props.callNotHeld ? (
+                        <NotHeld
+                            call={props.callNotHeld}
+                            doctorUrl={own?.bookAgainUrl ?? null}
+                        />
+                    ) : null}
                     {own?.checkedUntil ? (
                         <BeingChecked until={own.checkedUntil} />
                     ) : null}
@@ -246,6 +260,7 @@ export default function BookingShow(props: BookingShowPage) {
                             <BookingBadge
                                 status={booking.status}
                                 isOver={(own?.bookAgainUrl ?? null) !== null}
+                                isNotHeld={props.callNotHeld !== null}
                             />
                         </div>
                         <DoctorLine booking={booking} headingLevel={2} />
@@ -356,7 +371,7 @@ export default function BookingShow(props: BookingShowPage) {
                     {props.earlier.length > 0 ? (
                         <Earlier times={props.earlier} />
                     ) : null}
-                    {own?.bookAgainUrl ? (
+                    {own?.bookAgainUrl && !props.callNotHeld?.body ? (
                         <Button asChild className={`${wrapButton} self-start`}>
                             <Link href={own.bookAgainUrl}>
                                 {t('booking_mine.show.book_again')}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Factories\Foundation;
 
 use App\Modules\Foundation\Models\FraudSignal;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -25,6 +26,8 @@ final class FraudSignalFactory extends Factory
             'score' => 60,
             'details' => ['accounts' => 4],
             'status' => 'open',
+            'amount' => 4,
+            'last_at' => static fn (array $attributes): mixed => $attributes['created_at'] ?? CarbonImmutable::now(),
         ];
     }
 }

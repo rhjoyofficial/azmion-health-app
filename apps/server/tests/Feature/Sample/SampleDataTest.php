@@ -96,16 +96,17 @@ const SAMPLE_DATA_MENUS = [
     // How calls are recorded: the medical lead and admins; who asked to see one again: they decide, operations hands it over; the quality
     // reviews: the medical lead only (plan-WP-16, 16b). The sample admin is medical lead too (LoginsSample).
     // Whoever works with patients can report an incident; an emergency access is looked at by the medical lead and admins (plan-WP-19, 19c).
+    // The list of misuse: operations and admins, and finance for refunds and coupons (foundation.fraud.work, plan-WP-25).
     'HW' => ['home', 'incident', 'security'],
     'PU' => ['home', 'partner-orders', 'incident', 'security'],
     'OPS' => [
         'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes',
         'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'incident', 'doctors', 'duty-roster',
         'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'staff', 'areas', 'helplines', 'hospitals',
-        'reports-run', 'report-files', 'consent-log', 'message-log', 'security',
+        'reports-run', 'report-files', 'consent-log', 'message-log', 'fraud', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
-    'FIN' => ['home', 'service-orders', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'reports-run', 'report-files', 'security'],
+    'FIN' => ['home', 'service-orders', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'reports-run', 'report-files', 'fraud', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews',
@@ -118,7 +119,7 @@ const SAMPLE_DATA_MENUS = [
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'reports-run', 'report-files', 'consent-log', 'message-log',
-        'deletions', 'audit-log', 'recording-views', 'security',
+        'deletions', 'fraud', 'audit-log', 'recording-views', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
     'APR' => ['home', 'money', 'money-papers', 'videos', 'video-reports', 'settings-all', 'reports-run', 'report-files', 'security'],

@@ -206,9 +206,10 @@ FR-FND-07. Columns: service text NOT NULL CHECK IN ('web','api','reverb','liveki
 Indexes: (service, checked_at DESC).
 
 ### `fraud_signals` · Sensitive: P · Retention: `retention.fraud_signals.years`
-FR-FND-12. Columns: signal text NOT NULL CHECK IN ('many_accounts_one_device','repeated_refunds','coupon_abuse','otp_flood','other'), subject_type text NOT NULL, subject_id uuid NOT NULL, device_fingerprint_hash bytea NULL, score smallint NOT NULL CHECK (score BETWEEN 0 AND 100), details jsonb NOT NULL, status text NOT NULL CHECK IN ('open','dismissed','confirmed'), reviewed_by uuid NULL FK users SET NULL, reviewed_at timestamptz NULL.
-Rule: accounts that are active members of the same `family_groups` row are excluded before counting accounts per device (FR-FND-12, FR-ACC-16).
-Indexes: (status, created_at DESC) (Q: fraud queue).
+FR-FND-12. Columns: signal text NOT NULL CHECK IN ('many_accounts_one_device','repeated_refunds','coupon_abuse','otp_flood','other'), subject_type text NOT NULL, subject_id uuid NOT NULL, device_fingerprint_hash bytea NULL, score smallint NOT NULL CHECK (score BETWEEN 0 AND 100), details jsonb NOT NULL, status text NOT NULL CHECK IN ('open','dismissed','confirmed'), reviewed_by uuid NULL FK users SET NULL, reviewed_at timestamptz NULL, amount integer NOT NULL DEFAULT 1, times integer NOT NULL DEFAULT 1, last_at timestamptz NOT NULL DEFAULT now(), decided_note text NULL, quiet_until timestamptz NULL.
+Rule: accounts that are active members of the same `family_groups` row count as one household when accounts per device are counted (FR-FND-12, FR-ACC-16).
+Rule (WP-25): one open row for a subject, found again it counts `times` up; `amount` is what was counted (households, refunds, logins, codes). A decided row has `reviewed_at`, `decided_note` (10 to 500 characters) and `quiet_until`, an open one none of them; until then the subject stays quiet unless `amount` grew by half.
+Indexes: (status, created_at DESC) (Q: fraud queue); UNIQUE (signal, subject_type, subject_id) WHERE status='open'; (signal, subject_type, subject_id, created_at DESC, id DESC) (Q: is this subject still quiet).
 
 ### `idempotency_keys` · Sensitive: - · Retention: 48 h
 Columns: user_id uuid NOT NULL FK users CASCADE, key text NOT NULL, route text NOT NULL, request_hash bytea NOT NULL, response_status smallint NULL, response_body jsonb NULL, locked_until timestamptz NULL, expires_at timestamptz NOT NULL. UNIQUE (user_id, key).

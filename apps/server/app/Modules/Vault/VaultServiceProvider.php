@@ -16,6 +16,7 @@ use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Accounts\Events\ItemHidden;
+use App\Modules\Booking\Contracts\AlertDoor;
 use App\Modules\Vault\Console\EscalateAlertsCommand;
 use App\Modules\Vault\Contracts\PartnerOrderRight;
 use App\Modules\Vault\Contracts\ShareableDoctors;
@@ -63,6 +64,8 @@ final class VaultServiceProvider extends ServiceProvider
             $ask->circle(Circle::Critical, fn (): MayStillHear => $app->make(AlertReceivers::class));
             $ask->about('critical_alert', fn (): StillTrue => $app->make(AlertReceivers::class));
         });
+
+        $this->app->bind(AlertDoor::class, AlertReceivers::class);
 
         // bindIf: the module that owns the doctors binds its own answer, whichever provider comes first.
         $this->app->bindIf(ShareableDoctors::class, TableDoctorDirectory::class);

@@ -20,6 +20,9 @@ use LogicException;
  */
 final class EndAlertCall
 {
+    /** Why it ended, in the history of the booking. */
+    public const string NOT_HELD = 'alert_call_not_held';
+
     public function __construct(
         private readonly CallBooking $bookings,
         private readonly MoveConsult $moveConsult,
@@ -39,7 +42,7 @@ final class EndAlertCall
             return;
         }
         $after = ['cancelled_at' => $this->clock->now(), 'cancelled_by' => $doctor->id];
-        $booking->forceFill($after)->transitionTo(BookingStatus::Cancelled, 'alert_call_not_held', $doctor);
+        $booking->forceFill($after)->transitionTo(BookingStatus::Cancelled, self::NOT_HELD, $doctor);
         $this->moveConsult->handle($bookingId, 'cancelled');
         $this->audit->audit('booking.cancelled', $booking, ['status' => BookingStatus::Confirmed->value], ['status' => $booking->status, ...$after]);
     }
