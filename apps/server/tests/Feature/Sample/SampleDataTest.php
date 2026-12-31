@@ -92,7 +92,7 @@ const SAMPLE_DATA_MENUS = [
     // The support desk and its tasks: operations and admins. Complaints and the contact page: the medical lead too. The phones of the alarm at
     // night: admins only (plan-WP-15b).
     // How calls are recorded: the medical lead and admins; who asked to see one again: they decide, operations hands it over; the quality
-    // reviews: the medical lead only (plan-WP-16, 16b).
+    // reviews: the medical lead only (plan-WP-16, 16b). The sample admin is medical lead too (LoginsSample).
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
@@ -107,7 +107,7 @@ const SAMPLE_DATA_MENUS = [
         'critical-values', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
-        'home', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
