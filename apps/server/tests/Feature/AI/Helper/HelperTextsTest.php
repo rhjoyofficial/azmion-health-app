@@ -60,7 +60,7 @@ it('refuses a topic outside the rules, naming the field', function (array $value
 
 it('keeps what a medicine is for by its content, also when the office writes its other name', function (): void {
     $content = Ingredient::factory()->create(['name' => 'paracetamol']);
-    DB::table('ingredient_names')->insert(['name' => 'acetaminophen', 'ingredient_id' => $content->id]);
+    DB::table('ingredient_names')->insert(['name' => 'acetaminophen', 'ingredient_id' => $content->id, 'is_sample' => true]);
     $draft = ($this->draft)(RuleSetKind::MedicineExplanations);
     $id = $this->rules->writeEntry($draft, null, RuleDataFixtures::validEntry(RuleSetKind::MedicineExplanations, ['content' => ' Acetaminophen ']));
 

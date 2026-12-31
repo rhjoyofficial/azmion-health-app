@@ -17,12 +17,14 @@ const BROADCAST_EVENTS = [
     // plan-WP-16: in a call, "ask again": a state, a bell, a word. No name, no text.
     'app/Modules/Calls/Events/ConsultMoved.php', 'app/Modules/Calls/Events/ConsultRing.php', 'app/Modules/Calls/Events/ConsultRingDeclined.php',
     'app/Modules/Calls/Events/ConsultMessageCreated.php', 'app/Modules/Calls/Events/ConsultFileShared.php',
+    // plan-WP-21: in a talk with the helper, "ask again". Nothing else.
+    'app/Modules/AI/Events/HelperTalkMoved.php',
     // plan-WP-12b: the line of "a doctor now": something moved, an offer came or went.
     'app/Modules/Booking/Events/QueueMoved.php', 'app/Modules/Booking/Events/OfferChanged.php',
 ];
 
 it('registers the channel of the notice centre, the two of "a doctor now", the one of a call and no other', function (): void {
-    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}', 'bookings.{id}', 'doctors.{id}']);
+    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}', 'ai-chat-sessions.{talk}', 'bookings.{id}', 'doctors.{id}']);
 });
 
 it('has one route for the live line, and none that names a login to the live server (user-auth)', function (): void {
