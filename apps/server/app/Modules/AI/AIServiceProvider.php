@@ -18,6 +18,8 @@ use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\AI\Settings\VendorModeIsTheCeiling;
 use App\Modules\AI\Work\BriefWork;
 use App\Modules\AI\Work\EvaluationWork;
+use App\Modules\AI\Work\TopicWork;
+use App\Modules\AI\Work\TriageWork;
 use App\Modules\AI\Work\VoiceNoteWork;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\Events\BookingCancelled;
@@ -40,7 +42,7 @@ final class AIServiceProvider extends ServiceProvider
         $this->app->singleton(HelperTopicEntries::class);
         $this->app->singleton(MedicineExplanationEntries::class);
         $this->app->tag([HelperTopicEntries::class, MedicineExplanationEntries::class], RuleSetService::ENTRY_HANDLERS);
-        $this->app->tag([VoiceNoteWork::class, BriefWork::class, EvaluationWork::class], AiWork::TAG);
+        $this->app->tag([VoiceNoteWork::class, BriefWork::class, TriageWork::class, TopicWork::class, EvaluationWork::class], AiWork::TAG);
     }
 
     public function boot(): void
@@ -51,6 +53,7 @@ final class AIServiceProvider extends ServiceProvider
         Event::listen(AiListeningChanged::class, [FollowTheVisit::class, 'listening']);
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/admin.php');
+            Route::middleware('web')->group(__DIR__.'/routes/helper.php');
         }
     }
 }

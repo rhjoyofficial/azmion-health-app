@@ -100,7 +100,7 @@ return new class extends Migration
                 ADD COLUMN source_type text NULL,
                 ADD COLUMN source_id uuid NULL,
                 ADD CONSTRAINT ai_chat_messages_source_check CHECK ((source_type IS NULL) = (source_id IS NULL)),
-                ADD CONSTRAINT ai_chat_messages_source_type_check CHECK (source_type IN ('helper_topic','medicine_explanation')),
+                ADD CONSTRAINT ai_chat_messages_source_type_check CHECK (source_type IN ('helper_topic','medicine_explanation','speciality')),
                 DROP CONSTRAINT ai_chat_messages_refusal_reason_check,
                 ADD CONSTRAINT ai_chat_messages_refusal_reason_check CHECK (refusal_reason IN ('switch_off','dose_change','diagnosis_request',
                     'out_of_scope','not_own_medicine','better_doctor','no_approved_text','unsafe_reply'));
@@ -113,7 +113,7 @@ return new class extends Migration
             CREATE UNIQUE INDEX doctor_chats_one_live_per_talk_unique ON doctor_chats (ai_chat_session_id)
                 WHERE ai_chat_session_id IS NOT NULL AND status IN ('awaiting_payment','waiting','assigned');
 
-            CREATE FUNCTION ai_chat_messages_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION ai_chat_messages_guard() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.ai_chat_retention', true), '') = OLD.session_id::text
                     AND EXISTS (SELECT 1 FROM ai_chat_sessions s WHERE s.id = OLD.session_id AND s.closed_at IS NOT NULL
@@ -128,7 +128,7 @@ return new class extends Migration
             CREATE TRIGGER ai_chat_messages_append_only BEFORE UPDATE OR DELETE ON ai_chat_messages
                 FOR EACH ROW EXECUTE FUNCTION ai_chat_messages_guard();
 
-            CREATE FUNCTION ai_chat_messages_open_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION ai_chat_messages_open_guard() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 UPDATE ai_chat_sessions SET last_message_at = greatest(last_message_at, NEW.sent_at)
                     WHERE id = NEW.session_id AND closed_at IS NULL;
@@ -177,7 +177,13 @@ return new class extends Migration
         $this->kinds(self::OLD_KINDS, self::OLD_TABLES, '');
     }
 
-    /** The kinds of rule data, in the three places that know them by name (000600, 000590 and 009010). */
+    /**
+     * The kinds of rule data, in the three places that know them by name (000600, 000590 and 009010).
+     *
+     * @param  literal-string  $kinds
+     * @param  literal-string  $tables
+     * @param  literal-string  $entries
+     */
     private function kinds(string $kinds, string $tables, string $entries): void
     {
         DB::unprepared(<<<SQL

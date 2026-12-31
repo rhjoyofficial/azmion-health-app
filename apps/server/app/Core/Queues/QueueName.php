@@ -35,6 +35,9 @@ enum QueueName: string
     /** The talk with the AI service (plan-WP-20): a call may keep a job waiting for 15 seconds, so it has workers of its own. */
     case Ai = 'ai';
 
+    /** Questions of patients who wait at the helper (plan-WP-21): never behind a recording of five minutes. */
+    case AiChat = 'ai-chat';
+
     /** Everything that asks the call server (plan-WP-16): 15 seconds between two looks, so nothing of another kind may stand before it. */
     case Calls = 'calls';
 }

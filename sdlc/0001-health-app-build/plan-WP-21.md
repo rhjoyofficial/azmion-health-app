@@ -248,6 +248,16 @@ Order: lead, A to D side by side, stitching, then 21b in two groups (E pay and v
 - C-13: an adviser reads the explanations before real patients. Lawyer: talks of parents about a child, five years for danger talks.
 - People who write the test phrases and did not write the matcher.
 
+## Departures while building (31 Dec 2026)
+
+- **Two tasks for one question** instead of one: `triage` gives back a level, and only for "normal" `patient_chat_answer` gives back a topic code and a kind of doctor. So nothing that is urgent ever comes near a text.
+- **A line for a closed talk goes into the open one** of the same two and is not refused: otherwise the words of a danger could be told "closed". The database still refuses a line into a closed talk.
+- **Over the limit a danger is always answered, and stored only when the talk does not know one yet.** So nobody can fill the table, and nobody is told "too often" who cannot breathe.
+- `StoreHelperAnswer` and `AnswerHelperJob` are not classes of their own: the tasks run through `RunTask` of plan-20. The contract `SomebodyWaits` makes it hold the talk first and write "a doctor should look at this" at every end without an answer.
+- `ai_chat_messages.source_type` knows `speciality` too: the answer "this kind of doctor" names its row.
+- `CheckDangerSigns` (WP-12) no longer takes "none of these" for the same answer as a danger that the AI saw a moment before.
+- The five settings carry the numbers of this plan; `doctor_chat.answer_hours` was not made by WP-19, so it stands here.
+
 ## Tried (29 Dec 2026, own database from the structure of today, made-up rows, removed again)
 
 SQL in `wp08-scratch/p2021`: up, down, up. Refused as wished: second open talk, delete without the door, delete of an open talk through the door, delete under a legal hold, line into a closed talk, second living case of one talk. Passed: lines, link and talk deleted in this order, the doctor's case stayed. Races: line against closing, two cases at once.

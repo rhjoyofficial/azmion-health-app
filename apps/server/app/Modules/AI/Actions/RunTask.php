@@ -13,6 +13,7 @@ use App\Modules\AI\Client\ServiceTrouble;
 use App\Modules\AI\Client\ServiceUsage;
 use App\Modules\AI\Contracts\AiAbout;
 use App\Modules\AI\Contracts\AiWork;
+use App\Modules\AI\Contracts\SomebodyWaits;
 use App\Modules\AI\Contracts\UnreadableAnswer;
 use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Enums\Trouble;
@@ -40,6 +41,9 @@ final class RunTask
 {
     /** A service that is started again and again gets the same task no more often than this. */
     private const int MOST_SENDS = 3;
+
+    /** Not the end for whoever asked: the same is asked once more. */
+    private const string INPUT_CHANGED = 'input_changed';
 
     private const array OVER = ['succeeded', 'failed', 'unavailable', 'switched_off'];
 
@@ -185,8 +189,21 @@ final class RunTask
     /** What it was made from has changed since: an answer would be about yesterday's words. A new task takes the new ones. */
     private function askAnew(AiJob $job, AiKind $kind): bool
     {
-        $this->end($job, Ending::failed('input_changed'));
-        $this->ask->handle($kind, $job->capability, (string) $job->subject_id);
+        return $this->again($job, $kind, Ending::failed(self::INPUT_CHANGED));
+    }
+
+    private function again(AiJob $job, AiKind $kind, Ending $why, ?ServiceUsage $usage = null): bool
+    {
+        $this->end($job, $why, $usage);
+        $new = $this->ask->handle($kind, $job->capability, (string) $job->subject_id);
+        $work = $this->works->of($kind);
+        if ($work instanceof SomebodyWaits && ($new === null || in_array($new->status, self::OVER, true))) {
+            // The new one got a no at once, so nobody works on it who could tell the person.
+            DB::transaction(function () use ($work, $job, $new): void {
+                $work->hold((string) $job->subject_id);
+                $work->unanswered((string) $job->subject_id, $new->id ?? $job->id);
+            }, 3);
+        }
 
         return false;
     }
@@ -207,11 +224,8 @@ final class RunTask
 
             return $this->end($job, Ending::failed('bad_answer', isFault: true), $said->usage);
         }
-        if ($no?->code === 'input_changed') {
-            $this->end($job, $no, $said->usage);
-            $this->ask->handle($kind, $job->capability, (string) $job->subject_id);
-
-            return false;
+        if ($no?->code === self::INPUT_CHANGED) {
+            return $this->again($job, $kind, $no, $said->usage);
         }
         if ($no !== null) {
             return $this->end($job, $no, $said->usage);
@@ -228,6 +242,9 @@ final class RunTask
         if ($about->consultId !== null) {
             $this->hold->handle($about->consultId);
         }
+        if ($work instanceof SomebodyWaits) {
+            $work->hold((string) $job->subject_id);
+        }
         $row = AiJob::query()->lockForUpdate()->findOrFail($job->id);
         if (in_array($row->status, self::OVER, true)) {
             return null;
@@ -243,7 +260,7 @@ final class RunTask
         }
         // Loose on purpose: two of these are equal when all their values are. Another doctor makes another picture.
         if ($now != $about || $this->paper($row, $vendor, $work, $now, $limit)?->hash !== $row->input_hash) {
-            return Ending::failed('input_changed');
+            return Ending::failed(self::INPUT_CHANGED);
         }
         $work->store($row, $now, $said->result ?? []);
         $this->close($row, 'succeeded', null, $said->usage);
@@ -254,12 +271,19 @@ final class RunTask
     /** Ends the task, whoever comes second finds it ended. */
     private function end(AiJob $job, Ending $how, ?ServiceUsage $usage = null): bool
     {
-        $runs = DB::transaction(function () use ($job, $how, $usage): ?int {
+        $work = $this->works->of(AiKind::from($job->kind));
+        $runs = DB::transaction(function () use ($job, $work, $how, $usage): ?int {
+            if ($work instanceof SomebodyWaits) {
+                $work->hold((string) $job->subject_id);
+            }
             $row = AiJob::query()->lockForUpdate()->find($job->id);
             if ($row === null || in_array($row->status, self::OVER, true)) {
                 return null;
             }
             $this->close($row, $how->status, $how->code, $usage);
+            if ($work instanceof SomebodyWaits && $how->code !== self::INPUT_CHANGED) {
+                $work->unanswered((string) $row->subject_id, $row->id);
+            }
 
             return $row->runs;
         }, 3);

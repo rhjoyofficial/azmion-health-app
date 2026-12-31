@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One message of a helper chat (spec/02 ai_chat_messages). APPEND-ONLY: the database refuses UPDATE, DELETE and
- * TRUNCATE. A refused answer carries its reason, and only a refused one does. danger_check_id and doctor_chat_id
+ * One message of a helper chat (spec/02 ai_chat_messages). APPEND-ONLY: the database refuses UPDATE and TRUNCATE, and
+ * a DELETE outside the door of the retention. A refused answer carries its reason, and only a refused one does. danger_check_id and doctor_chat_id
  * point at other modules: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
@@ -29,6 +29,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $ai_job_id
  * @property string|null $danger_check_id
  * @property string|null $doctor_chat_id
+ * @property string|null $client_key one press of the person: sent again it is the same line
+ * @property string|null $source_type
+ * @property string|null $source_id which approved text was shown
  * @property CarbonImmutable $sent_at
  * @property CarbonImmutable $created_at
  */

@@ -1,0 +1,7 @@
+{
+    "helper_errors.helper_closed": "The helper is closed at the moment. In an emergency call 999. You can see our doctors at any time.",
+    "helper_errors.helper_wait": "Please wait a little before you write again. In an emergency call 999.",
+    "helper_errors.helper_empty": "Write your question first.",
+    "helper_errors.helper_too_long": "This text is too long. Write up to 1,000 letters.",
+    "helper_errors.helper_topic_gone": "This topic has just been changed. Load the page again."
+}

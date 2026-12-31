@@ -185,7 +185,7 @@ final class HelperTopicEntries implements RuleEntries
     {
         $values = array_intersect_key($data, array_flip(['code', 'title_bn', 'title_en', 'body_bn', 'body_en', 'source']));
         foreach (self::PHRASES as $column) {
-            $values[$column] = PgArray::literal(array_map(strval(...), $data[$column] ?? []));
+            $values[$column] = PgArray::literal(array_values(array_map(strval(...), $data[$column] ?? [])));
         }
         $id = array_search($data['speciality'] ?? null, $specialities, true);
 

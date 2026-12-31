@@ -138,6 +138,8 @@ final class CheckDangerSigns
     {
         $newest = DangerSignCheck::query()->where('person_id', $personId)->orderByDesc('created_at')->orderByDesc('id')->first();
         $isSame = $newest !== null && $newest->checked_by_user_id === $user->id && $newest->rule_set_id === $version && $newest->ticked_sign_ids === $known
+            // A danger found in a talk may know no sign of the list: "none of these" after it is another answer.
+            && ($newest->outcome === 'clear') === ($known === [])
             && $newest->created_at > $this->clock->now()->subSeconds(self::SAME_ANSWER_SECONDS);
 
         return $isSame ? $newest : null;

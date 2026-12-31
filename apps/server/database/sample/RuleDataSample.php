@@ -240,26 +240,27 @@ final class RuleDataSample extends SamplePart
 
     /**
      * The topics of the patient helper. No sentence here is medical advice: the texts say that they are samples, the medical lead writes the real ones.
+     * None names a kind of doctor: a published version stays after a reset, and the sample kinds of doctor could not go then.
      *
      * @return array{table: string, rows: list<array<string, mixed>>, fingerprint: array<mixed>}
      */
     private static function helperTopics(): array
     {
         $topics = [
-            ['fever', 'জ্বর', 'Fever', 'জ্বর|গা গরম', 'fever|jor|temperature', 'general-practice'],
-            ['cough_cold', 'কাশি ও সর্দি', 'Cough and cold', 'কাশি|সর্দি', 'cough|cold|kashi|sordi', 'general-practice'],
-            ['stomach', 'পেটের সমস্যা', 'Stomach trouble', 'পেট ব্যথা|গ্যাস', 'stomach|gastric|pet betha', 'internal-medicine'],
-            ['skin', 'চামড়ার সমস্যা', 'Skin trouble', 'চুলকানি|চামড়া', 'itching|skin|chulkani', 'dermatology'],
-            ['blood_pressure', 'রক্তচাপ', 'Blood pressure', 'প্রেশার|রক্তচাপ', 'blood pressure|pressure', 'internal-medicine'],
-            ['child_food', 'শিশুর খাবার', 'Food for a child', 'শিশুর খাবার|বাচ্চার খাবার', 'child food|baby food|bacchar khabar', 'paediatrics'],
+            ['fever', 'জ্বর', 'Fever', 'জ্বর|গা গরম', 'fever|jor|temperature'],
+            ['cough_cold', 'কাশি ও সর্দি', 'Cough and cold', 'কাশি|সর্দি', 'cough|cold|kashi|sordi'],
+            ['stomach', 'পেটের সমস্যা', 'Stomach trouble', 'পেট ব্যথা|গ্যাস', 'stomach|gastric|pet betha'],
+            ['skin', 'চামড়ার সমস্যা', 'Skin trouble', 'চুলকানি|চামড়া', 'itching|skin|chulkani'],
+            ['blood_pressure', 'রক্তচাপ', 'Blood pressure', 'প্রেশার|রক্তচাপ', 'blood pressure|pressure'],
+            ['child_food', 'শিশুর খাবার', 'Food for a child', 'শিশুর খাবার|বাচ্চার খাবার', 'child food|baby food|bacchar khabar'],
         ];
         $rows = [];
-        foreach ($topics as $index => [$code, $bn, $en, $phrasesBn, $phrasesEn, $doctor]) {
+        foreach ($topics as $index => [$code, $bn, $en, $phrasesBn, $phrasesEn]) {
             $rows[] = [
                 'code' => $code, 'title_bn' => "নমুনা: {$bn}", 'title_en' => "Sample: {$en}",
                 'body_bn' => 'এটি একটি নমুনা লেখা, চিকিৎসার পরামর্শ নয়। আসল লেখা প্রধান চিকিৎসক লিখবেন।', 'body_en' => 'This is a sample text and no medical advice. The medical lead writes the real one.',
                 'phrases_bn' => PgArray::literal(explode('|', $phrasesBn)), 'phrases_en' => PgArray::literal(explode('|', $phrasesEn)),
-                'speciality_id' => DB::table('specialities')->where('slug', $doctor)->value('id'), 'source' => 'Sample data', 'sort' => $index + 1,
+                'source' => 'Sample data', 'sort' => $index + 1,
             ];
         }
 
@@ -273,7 +274,8 @@ final class RuleDataSample extends SamplePart
      */
     private static function medicineExplanations(): array
     {
-        $contents = DB::table('ingredients')->whereIn('id', fn (Builder $q) => $q->from('medicine_ingredients')->select('ingredient_id'))->orderBy('name')->pluck('name', 'id')->slice(0, -1)->all();
+        $contents = DB::table('ingredients')->whereIn('id', fn (Builder $q) => $q->from('medicine_ingredients')->select('ingredient_id'))->orderBy('name')->pluck('name', 'id')->all();
+        array_pop($contents);
         $rows = [];
         foreach (array_keys($contents) as $id) {
             $rows[] = [
