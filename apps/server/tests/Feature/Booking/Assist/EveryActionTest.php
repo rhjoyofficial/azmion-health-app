@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\ListQuery;
+use App\Core\Http\Paginated;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Booking\Support\TimeOrder;
+use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ValueSource;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -91,23 +94,35 @@ it('makes the health worker no patient in any Action there is', function (): voi
     AccessFixtures::signIn($beside->worker);
     MoveFixtures::setting('vault.values_open', true);
     $itemId = (string) VaultItem::factory()->create(['person_id' => $beside->person->id])->id;
+    Observation::factory()->create(['person_id' => $beside->person->id]);
     $written = [];
     DB::listen(static function ($query) use (&$written): void {
         if (preg_match('/^\s*(?:insert|delete)\b/i', $query->sql) === 1 && ! str_contains($query->sql, 'audit_') && ! str_contains($query->sql, 'access_log')) {
             $written[] = $query->sql;
         }
     });
+    $freshPin = new class implements StepUpGate
+    {
+        public function isFresh(): bool
+        {
+            return true;
+        }
+    };
     $actions = actionsAboutAPerson();
     $open = [];
 
     foreach ($actions as $method) {
         $name = $method->getDeclaringClass()->getShortName().'::'.$method->getName();
         app()->forgetScopedInstances();
-        $written = [];
+        // Their PIN is fresh: what stops them is the right, not the PIN.
+        app()->instance(StepUpGate::class, $freshPin);
         $given = array_map(fn (ReflectionParameter $one): mixed => anythingFor($one, $beside, $itemId), array_slice($method->getParameters(), 2));
+        // What was made to ask with is not what the Action wrote.
+        $written = [];
         try {
             $answer = $method->invoke(app($method->getDeclaringClass()->getName()), $beside->worker, $beside->person->id, ...$given);
-            // A question that is answered by "no", "nothing" or "nobody".
+            // A question that is answered by "no", "nothing" or "nobody". The person has a paper and a number, so an empty list is a refusal.
+            $answer = $answer instanceof Paginated ? $answer->data : $answer;
             $says = in_array($answer, [null, false, []], true) && (string) $method->getReturnType() !== 'void' ? null : 'let them in';
         } catch (NotFoundHttpException|AccessDeniedHttpException|AuthorizationException|AuthenticationException) {
             $says = null;

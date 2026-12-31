@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BesideFixtures;
+use Tests\Support\BookingFixtures;
 use Tests\Support\HelperFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\PayFixtures;
@@ -111,9 +112,9 @@ it('hides a booking that was made without help, in the list and behind its addre
     DB::table('bookings')->where('id', $own->id)->update(['assisted_by_user_id' => null]);
 
     expect($this->beside->visit()->json('props.bookings'))->toBe([]);
-    foreach (['get' => '', 'put' => '/intake', 'post' => '/pay'] as $method => $what) {
-        ($method === 'get' ? $this->beside->visit("bookings/{$own->id}{$what}") : $this->beside->send("bookings/{$own->id}{$what}", IntakeFixtures::sent(), $method))->assertNotFound();
-    }
+    $this->beside->visit("bookings/{$own->id}")->assertNotFound();
+    $this->beside->send("bookings/{$own->id}/intake", IntakeFixtures::sent(), 'put')->assertNotFound();
+    $this->beside->send("bookings/{$own->id}/pay", ['use_wallet' => false, 'total' => BookingFixtures::FEE])->assertNotFound();
 });
 
 it('refuses the worker as the doctor of the consult, whichever login they use', function (): void {
