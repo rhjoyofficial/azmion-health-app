@@ -55,6 +55,8 @@
 | on this PC | `b81fc15e3` | the AI service: ruff, mypy, pytest | 158 passed |
 | 52977384495 | `4f619a076`, `wp/join-13` `8330178a9` merged | vault, bookings, pages of the interface, architecture, unit tests; all page tests | 480 page files passed; 5,352 passed, 1 skipped, 4 failed: one migration that could not be written twice (repaired), one right that was missing in the base (repaired there), two in `RefundWaysTest` of the base, which fails when the architecture folder runs alone |
 | **52977231215** | `4f619a076` | doctor portal, AI, payments, perks, schema, settings, erasure, legal hold, sample, limits, jobs, notices; page tests; checks | **9,297 passed, 15 skipped; 85 page files passed; Larastan, Pint, types, lint and format clean** |
-| **52982068837** | `4da1ffba3`, the last code, with `a1f4881bf` merged | doctor portal, AI, schema, routes, the migration rule; checks | **6,659 passed, 3 skipped; checks clean** |
+| **52982068837** | `4da1ffba3`, with `a1f4881bf` merged | doctor portal, AI, schema, routes, the migration rule; checks | **6,659 passed, 3 skipped; checks clean** |
+| 52985507717 | `c2c68f62a`, the switch `helper.rewording` | AI, settings, office; checks | 1,690 passed, 3 skipped, 2 failed: two lists that count the settings (repaired); checks clean |
+| **52986578327** | `2e6a3af54`, the last code | the helper, settings; checks | **596 passed; checks clean** |
 
-Between the last two runs only one word of migration `021100` and four commits of the base came in. Red runs before the code: 52970598004 (paid chat), 52972425511 (values), 52972809663 (the two gaps in the values), 52973154522 (wording).
+The switch ignored once (52986532019): the two tests of the switch red, 30 passed. Between 52977231215 and 52982068837 only one word of migration `021100` and four commits of the base came in. Red runs before the code: 52970598004 (paid chat), 52972425511 (values), 52972809663 (the two gaps in the values), 52973154522 (wording).
