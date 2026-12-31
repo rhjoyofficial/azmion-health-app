@@ -15,6 +15,8 @@ use App\Modules\Perks\Models\InviteRedemption;
 use App\Modules\Perks\Support\CodeTries;
 use App\Modules\Perks\Support\CouponDesk;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -68,10 +70,17 @@ final readonly class RedeemInvite implements InviteDoor
         if ($found === null || $found->user_id === $user->id || $this->wasInvitedBy((string) $found->user_id, $user->id)) {
             throw new PaymentProblem('invite_wrong', 422, 'invite_code');
         }
-        DB::transaction(function () use ($user, $found, $deviceHash): void {
-            $invite = InviteRedemption::query()->create(['invite_code_id' => $found->id, 'invitee_user_id' => $user->id, 'device_fingerprint_hash' => $deviceHash]);
-            $this->audit->audit('invite.taken', $invite, after: ['invite_code_id' => $found->id]);
-        });
+        try {
+            DB::transaction(function () use ($user, $found, $deviceHash): void {
+                $invite = InviteRedemption::query()->create(['invite_code_id' => $found->id, 'invitee_user_id' => $user->id, 'device_fingerprint_hash' => $deviceHash]);
+                $this->audit->audit('invite.taken', $invite, after: ['invite_code_id' => $found->id]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new PaymentProblem('invite_taken', 409, 'invite_code');
+        } catch (QueryException $e) {
+            // The other person took the code of this one in the same moment; the database lets one of them.
+            throw $e->getCode() === '23514' ? new PaymentProblem('invite_wrong', 422, 'invite_code') : $e;
+        }
     }
 
     private function wasInvitedBy(string $userId, string $inviterId): bool

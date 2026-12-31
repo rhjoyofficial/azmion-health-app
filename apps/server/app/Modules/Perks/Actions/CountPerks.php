@@ -42,10 +42,11 @@ final readonly class CountPerks
             $debt = $this->bookings->lock($bookingId);
             $isFinal = $debt !== null && ($debt->refundBp === null || $debt->isSettled) && ! $this->holds->of($bookingId);
             $taka = KeptMoney::lock([$basketId])[$basketId]->taka;
-            DB::update('UPDATE perk_credits SET updated_at = updated_at WHERE id = ?', [$creditId]);
+            // Written only while it waits: a counted row is never written again, and another worker may have been quicker.
+            $isMine = DB::update("UPDATE perk_credits SET updated_at = updated_at WHERE id = ? AND state = 'waiting'", [$creditId]) === 1;
             $credit = PerkCredit::query()->findOrFail($creditId);
             $now = $this->clock->now();
-            if ($credit->state !== 'waiting' || $credit->ready_at > $now) {
+            if (! $isMine || $credit->ready_at > $now) {
                 return null;
             }
             if (! $isFinal) {

@@ -132,8 +132,10 @@ final class MoneySample extends SamplePart
         $lots = $ids('token_lots', 'user_id', $logins);
         $invites = $ids('invite_redemptions', 'invitee_user_id', $logins);
         $givenBack = $ids('perk_returns', 'checkout_id', $baskets);
+        // Tokens may come from something that is no basket of theirs, such as the shop.
+        $earned = array_values(DB::table('token_lots as l')->join('journal_entries as e', 'e.id', '=', 'l.earned_entry_id')->whereIn('l.id', $lots)->pluck('e.source_id')->map(strval(...))->all());
         $this->reverseEntries([...$baskets, ...$payments, ...$refunds, ...$dues, ...$bookings, ...$earnings, ...$approvals, ...$causes, ...$interventions, ...$payouts, ...$byHand, ...$hours, ...$requests, ...$items, ...$bankFiles,
-            ...$lots, ...$invites, ...$givenBack]);
+            ...$lots, ...$earned, ...$givenBack]);
 
         $files = DB::table('invoices')->whereIn('id', $papers)->whereNotNull('pdf_file_id')->pluck('pdf_file_id')->merge(DB::table('settlement_imports')->whereIn('id', $bankFiles)->pluck('file_id'))->all();
         $this->delete($tally, 'money_differences', static fn (Builder $q) => $q->whereIn('payment_id', $payments)->orWhereIn('refund_id', $refunds)->orWhereIn('invoice_id', $papers)->orWhereIn('wallet_payout_id', $payouts)
@@ -161,6 +163,9 @@ final class MoneySample extends SamplePart
         $this->delete($tally, 'invite_redemptions', static fn (Builder $q) => $q->whereIn('id', $invites));
         $this->delete($tally, 'invite_codes', static fn (Builder $q) => $q->whereIn('user_id', $logins));
         $this->delete($tally, 'loyalty_status', static fn (Builder $q) => $q->whereIn('user_id', $logins));
+        // The token book is looked at here and not at the COMMIT: then the door is shut and the logins are gone.
+        DB::statement('SET CONSTRAINTS journal_lines_token_book_check IMMEDIATE');
+        DB::statement('SET CONSTRAINTS journal_lines_token_book_check DEFERRED');
         foreach (['perk_credits', 'perk_returns', 'coupon_redemptions'] as $table) {
             $this->delete($tally, $table, static fn (Builder $q) => $q->whereIn('checkout_id', $baskets));
         }

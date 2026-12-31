@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
  *
  * The door is the one of 2026_12_24_013016: only while `dorodi.sample_reset` is on (SampleRunner is its only writer), and only for rows and
  * balances of a sample login. The entries stay and are turned back by an entry of their own, so the book of a sample login ends at 0.
+ * The check of the book waits for the COMMIT, where the door is shut again: MoneySample asks for it while the door stands open.
  */
 return new class extends Migration
 {
