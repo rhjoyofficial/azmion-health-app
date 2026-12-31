@@ -179,5 +179,5 @@ it('knows the video it is opened from, and only a public one', function (): void
     wp15bContactSend(['topic' => 'shown_in_video', 'video' => $public->id])->assertCreated();
     wp15bContactSend(['topic' => 'shown_in_video', 'video' => $hidden->id])->assertCreated();
     wp15bContactSend(['topic' => 'other', 'video' => $public->id])->assertCreated();
-    expect(ContactMessage::query()->orderBy('created_at')->pluck('video_id')->all())->toBe([$public->id, null, null]);
+    expect(ContactMessage::query()->orderBy('created_at')->orderBy('id')->pluck('video_id')->all())->toBe([$public->id, null, null]);
 });

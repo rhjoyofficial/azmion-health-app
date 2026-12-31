@@ -78,7 +78,7 @@ function loseTheAnswer(UploadSession $session, ?Closure $then = null): void
 /** @return list<string> ids of the files that still have their bytes */
 function livePdfs(): array
 {
-    return StoredFile::query()->whereNull('deleted_at')->orderBy('created_at')->pluck('id')->all();
+    return StoredFile::query()->whereNull('deleted_at')->orderBy('created_at')->orderBy('id')->pluck('id')->all();
 }
 
 it('keeps the PDF byte for byte, a signed one too', function (string $kind): void {

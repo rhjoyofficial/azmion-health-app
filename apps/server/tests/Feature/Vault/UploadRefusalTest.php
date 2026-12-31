@@ -48,7 +48,7 @@ function uploadRefusal(UploadSession $session, string $bytes, string $name = 'ph
 function uploadRefusalAudits(UploadSession $session): array
 {
     return DB::table('audit_logs')->where('action', 'vault.upload.refused')->where('subject_id', $session->id)
-        ->orderBy('occurred_at')->pluck('reason')->all();
+        ->orderBy('occurred_at')->orderBy('id')->pluck('reason')->all();
 }
 
 it('ends the upload when a file is not the picture its name says', function (Closure $bytes, string $name, string $reason): void {

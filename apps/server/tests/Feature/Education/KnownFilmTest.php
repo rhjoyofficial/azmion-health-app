@@ -125,7 +125,7 @@ function knownFilmPage(HealthVideo $video): array
 /** @return array<string, mixed>|null what the last row "published" says */
 function knownFilmPublishing(HealthVideo $video): ?array
 {
-    $after = DB::table('audit_logs')->where('subject_id', $video->id)->where('action', 'video.published')->orderByDesc('occurred_at')->value('after');
+    $after = DB::table('audit_logs')->where('subject_id', $video->id)->where('action', 'video.published')->orderByDesc('occurred_at')->orderByDesc('id')->value('after');
 
     return $after === null ? null : json_decode($after, true, flags: JSON_THROW_ON_ERROR);
 }
