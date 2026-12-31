@@ -16,6 +16,8 @@ final class RecordingPagesContract
         'admin/recording-rules' => 'RecordingRulesPage',
         'admin/recording-requests' => 'RecordingRequestsPage',
         'admin/emergency-access' => 'EmergencyReviewsPage',
+        'admin/incidents/new' => 'IncidentFormPage',
+        'console/incidents/new' => 'IncidentFormPage',
         'admin/quality-reviews/index' => 'QualityReviewsPage',
         'admin/quality-reviews/show' => 'QualityReviewPage',
     ];

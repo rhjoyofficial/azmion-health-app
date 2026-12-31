@@ -132,7 +132,11 @@ describe('the emergency accesses', () => {
         ).toBeInTheDocument();
         expect(post).not.toHaveBeenCalled();
 
-        pick('severity.low');
+        fireEvent.click(
+            screen.getByRole('radio', {
+                name: w('en', 'incident.severity.low'),
+            }),
+        );
         save();
         expect(post.mock.calls[0]?.[1]).toEqual({
             outcome: 'needs_followup',

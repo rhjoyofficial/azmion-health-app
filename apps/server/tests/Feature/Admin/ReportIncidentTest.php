@@ -36,7 +36,7 @@ beforeEach(function (): void {
     AlertFixtures::boot();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
     [$this->shift, $this->doctor] = AlertFixtures::duty();
-    $this->consult = fn (array $values = []): Consult => Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id])->id, 'person_id' => $this->person->id, 'doctor_id' => null, ...$values]);
+    $this->consult = fn (array $values = []): Consult => Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id, 'doctor_id' => $values['doctor_id'] ?? null])->id, 'person_id' => $this->person->id, 'doctor_id' => null, ...$values]);
     $this->own = fn (): Consult => ($this->consult)(['doctor_id' => AlertFixtures::doctorId($this->doctor)]);
     $this->report = function (User $by, ?string $consultId = null, string $words = INCIDENT_WORDS): Incident {
         app('auth')->forgetGuards();

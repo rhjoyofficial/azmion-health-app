@@ -91,7 +91,7 @@ it('is no door for anybody but the doctors of a shift', function (Closure $login
     'an admin' => [fn () => OfficeFixtures::office(['ADM']), Surface::Admin],
     'the medical lead' => [fn () => OfficeFixtures::office(['ML']), Surface::Admin],
     'the office' => [fn () => OfficeFixtures::office(['OPS']), Surface::Admin],
-    'the patient' => [fn () => $this->user, Surface::Patient],
+    'the patient' => [fn () => $this->user, Surface::PatientWeb],
 ]);
 
 it('sends a visitor to the sign-in', function (): void {

@@ -148,7 +148,7 @@ it('shows what waits, the oldest first, with who, for whom, why and what was ope
     expect($page['component'])->toBe('admin/emergency-access')->and(array_column($rows, 'accessId'))->toBe([$first->id, $second->id, $own->id])
         ->and(array_column($rows, 'isLate'))->toBe([true, false, false])
         ->and($rows[1])->toMatchArray(['patient' => 'Rahima Begum', 'reason' => 'The patient fainted, I need the allergies.', 'role' => 'duty_doctor', 'place' => 'consult',
-            'seen' => ['record' => 1, 'prescriptions' => 2, 'papers' => 1], 'isOwn' => false, 'reviewUrl' => "/admin/emergency-access/{$second->id}/review"])
+            'seen' => ['record' => 1, 'prescriptions' => 2, 'papers' => 1], 'isOwn' => false, 'reviewUrl' => url("/admin/emergency-access/{$second->id}/review")])
         ->and($rows[1]['doctor'])->not->toBe('')
         ->and($rows[2])->toMatchArray(['isOwn' => true, 'patient' => '', 'reason' => '', 'reviewUrl' => null])
         // Who read the name of the patient here stands in the access log; the own row showed none.
@@ -177,7 +177,7 @@ it('tells what is late every day once, never the human who opened it, and shows 
     ($this->run)(LateEmergencyReviewsJob::class);
     expect(($this->told)('staff.emergency_access_late'))->toHaveCount(4);
 
-    DB::table('users')->where('id', $admin->id)->update(['phone_hash' => DB::raw("(SELECT phone_hash FROM users WHERE id = '{$this->doctor->id}')")]);
+    PayFixtures::samePhone($admin, $this->doctor);
     $this->clock->advance('P1D');
     ($this->run)(LateEmergencyReviewsJob::class);
     expect(($this->told)('staff.emergency_access_late'))->toHaveCount(5);

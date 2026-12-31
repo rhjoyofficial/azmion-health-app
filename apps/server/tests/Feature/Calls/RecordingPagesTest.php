@@ -113,6 +113,9 @@ it('gives each page the props it is written for', function (): void {
         $open($lead, Surface::Admin, '/admin/recording-requests'),
         $open($lead, Surface::Admin, '/admin/quality-reviews'),
         $open($lead, Surface::Admin, '/admin/quality-reviews/'.QualityReview::query()->sole()->id),
+        $open($lead, Surface::Admin, '/admin/emergency-access'),
+        $open($lead, Surface::Admin, '/admin/incidents/new'),
+        $open($scene->doctorLogin, Surface::Console, '/console/incidents/new'),
     ];
     expect(array_column($seen, 0))->toEqualCanonicalizing(array_keys(RecordingPagesContract::PAGES))
         ->and($seen[0][1]['recordings']['data'])->toHaveCount(1)->and($seen[1][1]['urls'])->toBe(['play' => PublicUrl::to($page), 'close' => PublicUrl::to("{$page}/close"), 'request' => null])
