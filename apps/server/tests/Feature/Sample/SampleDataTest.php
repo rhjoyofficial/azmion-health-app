@@ -66,7 +66,7 @@ const SAMPLE_DATA_TABLES = [
     'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers', 'coupons', 'money_approvals',
     'customer_types', 'packages', 'plans', 'corporate_accounts', 'health_video_topics', 'app_versions',
     'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
-    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helper_topics', 'medicine_explanations', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
     'health_videos', 'health_video_renditions',
@@ -94,19 +94,19 @@ const SAMPLE_DATA_MENUS = [
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
-        'home', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
     'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
-        'critical-values', 'videos', 'video-reviews', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
+        'critical-values', 'helper-topics', 'medicine-explanations', 'videos', 'video-reviews', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
         'home', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
+        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
@@ -344,7 +344,7 @@ describe('sample:seed', function (): void {
 
         // One active sample version per rule kind, authored and published by the sample ADM in sample mode (RT-14).
         $sets = DB::table('rule_sets')->where('status', 'active')->get();
-        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helplines', 'hospitals', 'medicine_rules'])
+        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helper_topics', 'helplines', 'hospitals', 'medicine_explanations', 'medicine_rules'])
             ->and($sets->every(fn (object $s): bool => $s->sample_mode && $s->created_by === sampleDataUserOf('ADM')->id && $s->published_by === sampleDataUserOf('ADM')->id))->toBeTrue()
             ->and(DB::table('medicine_rules')->distinct()->pluck('list_tag')->sort()->values()->all())->toBe(['A', 'B1', 'B2', 'O', 'blocked'])
             ->and(DB::table('helplines')->where('number', '999')->where('scope', 'national')->exists())->toBeTrue()
@@ -448,7 +448,7 @@ describe('sample:reset', function (): void {
             ->and(DB::table('medicine_import_batches')->count())->toBe(1);
 
         // Every other table is back to its reference count.
-        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helper_topics', 'medicine_explanations', 'helplines', 'hospitals',
             'critical_value_rules', 'medicines', 'medicine_import_batches',
             // The books are never emptied: an account of a sample patient or doctor stays, and stands at 0 (MoneySampleTest).
             'ledger_accounts'];

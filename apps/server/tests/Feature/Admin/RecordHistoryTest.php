@@ -151,8 +151,10 @@ it('has one history route per record type, each behind the read right of its rec
         'admin/roles/{adminRole}/history' => ['foundation.roles.manage'],
         'admin/rule-data/critical-values/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/danger-signs/{set}/history' => ['admin.clinical_rules.read'],
+        'admin/rule-data/helper-topics/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/helplines/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/hospitals/{set}/history' => ['admin.clinical_rules.read'],
+        'admin/rule-data/medicine-explanations/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/medicine-rules/{set}/history' => ['admin.clinical_rules.read'],
         // Settings keep their own history page behind the setting policy (decision 11), not a permission key.
         'admin/settings/{setting}/history' => ['history,setting'],
@@ -230,6 +232,8 @@ it('shows the trail of one rule data version under its own kind', function (stri
     ['critical-values', RuleSetKind::CriticalValues],
     ['helplines', RuleSetKind::Helplines],
     ['hospitals', RuleSetKind::Hospitals],
+    ['helper-topics', RuleSetKind::HelperTopics],
+    ['medicine-explanations', RuleSetKind::MedicineExplanations],
 ]);
 
 it('answers 404 for a rule data version asked under another kind (C-15: the link the version page draws now opens)', function (): void {

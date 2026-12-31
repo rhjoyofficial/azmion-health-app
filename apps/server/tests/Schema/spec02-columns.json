@@ -60,6 +60,10 @@
                 "nullable": true,
                 "type": "text"
             },
+            "client_key": {
+                "nullable": true,
+                "type": "uuid"
+            },
             "danger_check_id": {
                 "nullable": true,
                 "type": "uuid"
@@ -87,6 +91,14 @@
             "session_id": {
                 "nullable": false,
                 "type": "uuid"
+            },
+            "source_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "source_type": {
+                "nullable": true,
+                "type": "text"
             },
             "triage_class": {
                 "nullable": true,
@@ -3189,6 +3201,56 @@
         },
         "has_id": true
     },
+    "helper_topics": {
+        "append_only": false,
+        "columns": {
+            "body_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "body_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "code": {
+                "nullable": false,
+                "type": "text"
+            },
+            "phrases_bn": {
+                "nullable": false,
+                "type": "_text"
+            },
+            "phrases_en": {
+                "nullable": false,
+                "type": "_text"
+            },
+            "rule_set_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "sort": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "source": {
+                "nullable": false,
+                "type": "text"
+            },
+            "speciality_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "title_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "title_en": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
     "helplines": {
         "append_only": false,
         "columns": {
@@ -3681,6 +3743,40 @@
             "times_local": {
                 "nullable": false,
                 "type": "_time"
+            }
+        },
+        "has_id": true
+    },
+    "medicine_explanations": {
+        "append_only": false,
+        "columns": {
+            "cautions_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "cautions_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "ingredient_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "rule_set_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "source": {
+                "nullable": false,
+                "type": "text"
+            },
+            "used_for_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "used_for_en": {
+                "nullable": false,
+                "type": "text"
             }
         },
         "has_id": true
