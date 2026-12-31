@@ -154,6 +154,6 @@ return new class extends Migration
             }
             $body = str_replace($old, $new, $body);
         }
-        DB::unprepared($body);
+        DB::connection()->getPdo()->exec($body);
     }
 };

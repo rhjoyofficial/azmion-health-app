@@ -68,6 +68,6 @@ SQL;
         if (substr_count($body, $old) !== 1) {
             throw new RuntimeException('journal_lines_token_book_check does not hold the sentence that this migration changes');
         }
-        DB::unprepared(str_replace($old, $new, $body));
+        DB::connection()->getPdo()->exec(str_replace($old, $new, $body));
     }
 };
