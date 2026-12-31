@@ -1045,7 +1045,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 40: VendorModeIsTheCeiling joins (AIServiceProvider, plan-WP-20 "Settings").
     // 42: FoldWithinAcknowledge and ValuesOpenNeedsSms join (VaultServiceProvider, 18b of plan-WP-18 decision 48).
     // 43: DoctorSignalNumbers joins (Core provider, plan-WP-14).
-    expect($checks)->toBe(43)
+    // 44: RecordingFloorBelowVideoFloor joins (Core provider, plan-WP-16 decision 25).
+    expect($checks)->toBe(44)
         ->and($problems)->toBe([]);
 });
 

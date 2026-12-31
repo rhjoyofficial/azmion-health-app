@@ -187,18 +187,18 @@ it('tries a film twice, says that it failed, and lets the next person ask again'
 
 it('leaves a copy dropped that was dropped while its last film was made', function (?string $fails): void {
     $scene = watch16_over();
-    watch16_as($scene->patient);
-    $this->postJson(watch16_url($scene))->assertOk();
-    $copy = RecordingReplay::query()->sole();
-    // The first film is made in peace, the copy is dropped during the second.
-    test()->joiner->meanwhile = function () use ($copy, $fails): void {
-        test()->joiner->meanwhile = function () use ($copy, $fails): void {
-            test()->joiner->fails = $fails;
-            app(DropCopies::class)->one($copy->id, 'a larger file of a piece was sealed');
+    // Asking makes the films at once here, so what happens meanwhile is laid out first: one film in peace, the copy dropped during the second.
+    $joiner = test()->joiner;
+    $joiner->meanwhile = function () use ($joiner, $fails): void {
+        $joiner->meanwhile = function () use ($joiner, $fails): void {
+            $joiner->fails = $fails;
+            app(DropCopies::class)->one(RecordingReplay::query()->sole()->id, 'a larger file of a piece was sealed');
         };
     };
+    watch16_as($scene->patient);
+    $this->postJson(watch16_url($scene))->assertOk();
     watch16_compose();
-    expect(count(test()->joiner->orders))->toBe(2)->and($copy->refresh()->status)->toBe('expired');
+    expect(count($joiner->orders))->toBe(2)->and($joiner->meanwhile)->toBeNull()->and(RecordingReplay::query()->sole()->status)->toBe('expired');
 })->with(['it works' => [null], 'it fails' => ['unreadable']]);
 
 it('gives staff exactly what their role and the case allow', function (string $role, CaseKind $case, ?CopyKind $kind): void {

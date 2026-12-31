@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Booking\GiveBookingConsent;
@@ -167,7 +168,11 @@ final class CallScene
             MessageFixtures::setting('calls.enabled', true);
             [$patient, $person] = BookingFixtures::patient();
 
-            return self::consult($clock, FakeCallServer::bind(), $patient, $child ? BookingFixtures::child($person) : $person, true);
+            $for = $child ? BookingFixtures::child($person) : $person;
+            // The key of whoever acts for a child.
+            app(SyncPatientSideRoles::class)->handle($patient);
+
+            return self::consult($clock, FakeCallServer::bind(), $patient, $for, true);
         });
     }
 
