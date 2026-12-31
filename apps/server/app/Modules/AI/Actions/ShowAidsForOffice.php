@@ -7,25 +7,22 @@ namespace App\Modules\AI\Actions;
 use App\Core\Audit\AccessBasis;
 use App\Core\Audit\AuditLogger;
 use App\Core\Http\ListQuery;
-use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\AI\Actions\Drafts\ShowDrafts;
 use App\Modules\AI\Actions\Transcript\ShowTalk;
 use App\Modules\Calls\Contracts\OwnConsults;
-use App\Modules\Calls\Contracts\RecordingBasis;
+use App\Modules\Calls\Enums\CaseKind;
 use App\Modules\Calls\Support\ConsultStates;
-use App\Modules\Calls\Support\OpenPiece;
+use App\Modules\Calls\Support\MayWatch;
 use App\Modules\DoctorPortal\Support\WorkProblem;
-use Illuminate\Support\Facades\DB;
 
 /**
  * What the AI wrote about one consult, for the medical lead behind a written reason (plan-WP-20, routes of 20b). Every look is a line in
  * the access log of the patient and one with the reason in our own.
  *
- * Two walls (decision 24). Nobody opens a consult of their own side: that is asked before anything is read, and the refusal is written
- * down. And what was said in the call is as sensitive as its recording, so the reason alone opens the drafts without the sentences they
- * come from; the sentences and the whole text open only while a request for the recording is delivered, which took two other people and
- * ends by itself (plan-WP-16 decision 36).
+ * Two walls (decision 24). Nobody opens a consult of their own side: that is asked before anything is read. And what was said in the call
+ * is as sensitive as its recording, so the reason alone opens the drafts without the sentences they come from; the sentences and the whole
+ * text open by the rule of the recording (MayWatch), with an open case that this reader works on. A refusal is written down too.
  */
 final readonly class ShowAidsForOffice
 {
@@ -33,45 +30,49 @@ final readonly class ShowAidsForOffice
 
     public function __construct(
         private OwnConsults $own,
-        private RecordingBasis $requests,
+        private MayWatch $may,
         private ConsultStates $consults,
         private ShowDrafts $drafts,
         private ShowTalk $talk,
         private AuditLogger $audit,
-        private Clock $clock,
     ) {}
 
     /**
      * No transaction here: the line about a refusal has to stay.
      *
-     * @return array{ai: array<string, mixed>, talk: array<string, mixed>|null} talk null: nobody has approved it
+     * @param  CaseKind|null  $case  null: the drafts alone
+     * @return array{ai: array<string, mixed>, talk: array<string, mixed>|null} talk null: no case was named
      *
-     * @throws WorkProblem own_consult
+     * @throws WorkProblem own_consult, case_unknown
      */
-    public function handle(User $lead, string $consultId, string $reason, ListQuery $list): array
+    public function handle(User $lead, string $consultId, string $reason, ?CaseKind $case, string $caseId, ListQuery $list): array
     {
+        $about = ['consult_id' => $consultId, ...($case === null ? [] : ['case' => $case->value, 'case_id' => $caseId])];
         if ($this->own->isOwn($lead, $consultId)) {
-            // Without what they typed: it may say what they already know of the consult.
-            $this->audit->audit('ai.aids_read_refused', $lead, after: ['consult_id' => $consultId, 'why' => 'own_consult']);
-
-            throw new WorkProblem('own_consult', 403);
+            $this->refuse($lead, 'own_consult', 403, $about);
         }
         $consult = $this->consults->get($consultId);
-        $withTalk = $this->mayReadTalk($consultId);
+        if ($case !== null && ! $this->may->opensTalk($lead, $consultId, $case, $caseId)) {
+            $this->refuse($lead, 'case_unknown', 422, $about);
+        }
         // Before anything is shown, and also when there is nothing: somebody looked.
         $this->consults->wasRead($consultId, AccessBasis::StaffPermission);
-        $this->audit->audit('ai.aids_read', $lead, after: ['consult_id' => $consultId, 'with_talk' => $withTalk], reason: $reason);
+        $this->audit->audit('ai.aids_read', $lead, after: [...$about, 'with_talk' => $case !== null], reason: $reason);
         $ai = $this->drafts->of($consult, true);
 
-        return ['ai' => $withTalk ? $ai : self::withoutSentences($ai), 'talk' => $withTalk ? $this->talk->of($consultId, $list) : null];
+        return $case === null ? ['ai' => self::withoutSentences($ai), 'talk' => null] : ['ai' => $ai, 'talk' => $this->talk->of($consultId, $list)];
     }
 
-    private function mayReadTalk(string $consultId): bool
+    /**
+     * Written down without what they typed: it may say what they already know of the consult.
+     *
+     * @param  array<string, string>  $about
+     */
+    private function refuse(User $lead, string $why, int $status, array $about): never
     {
-        $recordingId = DB::table('recordings')->where('consult_id', $consultId)->value('id');
+        $this->audit->audit('ai.aids_read_refused', $lead, after: [...$about, 'why' => $why]);
 
-        return is_string($recordingId) && ! OpenPiece::isShutByPatient($consultId)
-            && $this->requests->deliveredTo($recordingId)?->until->greaterThan($this->clock->now()) === true;
+        throw new WorkProblem($why, $status, $why === 'case_unknown' ? 'case_id' : 'form');
     }
 
     /**

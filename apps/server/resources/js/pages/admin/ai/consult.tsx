@@ -12,7 +12,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import type { AdminAiConsultPage } from '@/types/ai-pages';
 import type { WorkAi, WorkTalk } from '@/types/work-pages';
 
-/** `talk` null: nobody has approved that it is read. */
+/** `talk` null: no open case was named. */
 type Found = { ai: WorkAi; talk: WorkTalk | null };
 
 const KINDS = ['soap', 'prescription', 'care_plan'] as const;
@@ -22,6 +22,7 @@ const nothing = { take: () => null, decide: () => {}, again: () => {} };
 export default function AiOfConsult({
     openUrl,
     reasonMinChars,
+    case: behind,
 }: AdminAiConsultPage) {
     const { t } = useI18n();
     const [reason, setReason] = useState('');
@@ -35,7 +36,15 @@ export default function AiOfConsult({
             cursor === null
                 ? openUrl
                 : `${openUrl}?cursor=${encodeURIComponent(cursor)}`,
-            { method: 'POST', body: { reason } },
+            {
+                method: 'POST',
+                body: {
+                    reason,
+                    ...(behind === null
+                        ? {}
+                        : { case: behind.kind, case_id: behind.id }),
+                },
+            },
         );
         setBusy(false);
 

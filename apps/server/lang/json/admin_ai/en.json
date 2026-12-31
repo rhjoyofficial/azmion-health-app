@@ -56,5 +56,5 @@
     "admin_ai.consult.reason": "Why do you need to read it?",
     "admin_ai.consult.reason_hint": "At least 10 letters. Your name, the time and this reason are kept.",
     "admin_ai.consult.open": "Open",
-    "admin_ai.consult.talk_shut": "What was said in the call opens only while a request for the recording is approved and delivered. A reason alone does not open it."
+    "admin_ai.consult.talk_shut": "What was said in the call opens only from an open case of this consult that you work on: a quality review, a complaint or an incident. A reason alone does not open it."
 }

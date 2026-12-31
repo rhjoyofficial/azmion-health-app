@@ -81,4 +81,9 @@ export type AdminAiChangesPage = {
 };
 
 /** admin/ai/consult: it asks for a reason and holds nothing of the consult. */
-export type AdminAiConsultPage = { openUrl: string; reasonMinChars: number };
+export type AdminAiConsultPage = {
+    openUrl: string;
+    reasonMinChars: number;
+    /** The open case the lead came from; without one there are the drafts alone. */
+    case: { kind: string; id: string } | null;
+};

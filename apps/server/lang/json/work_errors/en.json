@@ -16,5 +16,6 @@
     "work_errors.chat_own_side": "This chat is not for you. Another doctor takes it.",
     "work_errors.chat_answered": "This chat has its answer already.",
     "work_errors.chat_over": "This chat is closed.",
-    "work_errors.own_consult": "You were part of this consult, or it is about somebody of your side. Somebody else has to look at it."
+    "work_errors.own_consult": "You were part of this consult, or it is about somebody of your side. Somebody else has to look at it.",
+    "work_errors.case_unknown": "What was said cannot be opened for this case."
 }
