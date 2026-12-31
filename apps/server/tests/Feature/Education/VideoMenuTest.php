@@ -105,7 +105,7 @@ it('says how many videos wait, to who may approve and to nobody else', function 
     expect(videoMenuCounts('/console'))->toBeNull();
 });
 
-it('costs one small count on a page of the admin panel, only for who may approve, and nothing anywhere else', function (): void {
+it('costs one small count on a page of the admin panel, and one line of the desk on its first page, only for who may approve', function (): void {
     $doctor = VideoFixtures::doctor();
     VideoFixtures::video($doctor, 'in_review');
     /** @return list<string> the questions to the table of the videos while this page is made */
@@ -119,7 +119,11 @@ it('costs one small count on a page of the admin panel, only for who may approve
     };
 
     VideoFixtures::onAdmin('ML');
-    expect($asked('/admin'))->toBe(['select count(*) as "aggregate" from "health_videos" where "status" = ?']);
+    $menu = 'select count(*) as "aggregate" from "health_videos" where "status" = ?';
+    $first = $asked('/admin');
+    // The desk reads its line in one question with an end (plan-WP-24), never one for each video.
+    expect($first)->toHaveCount(2)->toContain($menu)
+        ->and(array_values(array_diff($first, [$menu]))[0])->toContain('count(*) AS many')->toContain('limit ');
     VideoFixtures::onAdmin('CE');
     expect($asked('/admin'))->toBe([]);
     VideoFixtures::onConsole($doctor);
