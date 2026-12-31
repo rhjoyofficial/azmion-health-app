@@ -334,7 +334,18 @@ Not run again here: the race tests of the packages WP-02 to WP-11 (nothing they 
 
 # 23b, watching a video (branch `wp/23b-watch`, 31 Dec 2026)
 
-The results of the tests come here when the trial on GitHub is green.
+| What | Where | Result |
+|---|---|---|
+| Education, the API contract, the pages of the patient, Larastan, Pint, layout, types | GitHub, run 52891251474, commit 6b5af6471 | green: 865 PHP tests, 20 page tests; 42 skipped |
+| The same, and the website, the files that rows point at, own data, settings, menus, history, schema and way back of the three migrations, indexes, sample data, routes, architecture, all page tests of the kit, the website and the video pages | GitHub, run 52887722446, commit 328c570ed | 3,000 PHP and 3,546 page tests green, 6 red: five times one fault of the menu test itself, once a cover without a file in a test. Only tests and the layout of two files changed after it; the six are green in the run above |
+| The pages of the patient in Chromium: 360 and 1440 px, Bangla and English, light and dark, large text, the keyboard alone, low data | this PC, commit ac61faf70, before join-10 was merged | 36 green |
+| The other video pages in Chromium, with the page of the reports | this PC, commit 01c5b712c, before join-10 was merged | all green |
+
+Seen red first for the right reason: a reported film that its doctor took offline before the office answered (four tests of `KnownFilmTest`). `FilmCoverTest` (a film that shows a person leaves no row, no file and no small copy, own cover or not) is green.
+
+Found by the tests and repaired: the videos of a doctor who left never came off, because the database wants to know who took them off. It is the system now, as decision 27 says.
+
+A doctor suspended while a film plays: the next piece answers 404, on the website and in the app (`VideoDoctorRuleTest`, `VideosApiTest`), and the page says in plain words that the video is no longer available (`patient/videos/videos.test.tsx`).
 
 ## The privacy read of `site-videos.d.ts` and `patient-videos.d.ts`, again for doctors' videos
 
