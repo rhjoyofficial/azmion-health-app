@@ -201,7 +201,8 @@ return [
         'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
         'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
-        'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
+        'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => true],
+        'emergency_accesses.review_note_enc' => ['subject' => 'person', 'export' => 'none: words of the office about the work of the doctor', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => true],
         // With them go the lines of `transcript_segments`, the text of the calls, which hang on the consult.
         'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'ai.drafts', 'erase' => 'anonymise:content_enc', 'owner_wp' => 'WP-20', 'implemented' => true],
         'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
@@ -223,7 +224,8 @@ return [
         'health_video_events.user_id' => ['subject' => 'user', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
         'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
         'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
-        // For WP-24, which builds the writer: description_enc, root_cause_enc, actions_enc and incident_events.note_enc are free words too and need rows here;
+        // WP-19 writes the first incidents, always with the person of the consult: nobody with an incident is erased before WP-24 has its part.
+        // For WP-24: description_enc, root_cause_enc, actions_enc and incident_events.note_enc are free words too and need rows here;
         // an incident may name only the consult (person_id empty), and incident_events is append-only, so its words need a way out.
         'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => false],
         // Handled although the page is WP-25's: an erasure keeps it, and foundation.security says so in the outcome (review W8F2, H1).

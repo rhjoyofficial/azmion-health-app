@@ -11,5 +11,6 @@
     "work_emergency.every_look": "প্রতিবার দেখা লিখে রাখা হয়।",
     "work_emergency.over": "সময় শেষ",
     "work_emergency.over_hint": "রেকর্ডটি বন্ধ হয়েছে। আবার খুলতে নতুন কারণ লিখতে হবে।",
-    "work_emergency.back": "ডিউটি ডেস্কে ফিরুন"
+    "work_emergency.back": "ডিউটি ডেস্কে ফিরুন",
+    "work_emergency.lead": "জরুরি প্রয়োজনে রেকর্ড খুলুন"
 }

@@ -61,7 +61,7 @@ final class SecuritySection implements PersonDataSection
         return [
             'users', 'user_roles', 'user_two_factor', 'device_sessions', 'sessions', 'personal_access_tokens', 'auth_tickets', 'otp_codes', 'auth_events',
             'phone_change_requests', 'phone_change_evidence', 'idempotency_keys', 'notifications', 'message_logs', 'scheduled_notifications', 'access_logs', AuditActorReader::TABLE, 'deletion_logs',
-            'fraud_signals',
+            'fraud_signals', 'emergency_accesses',
         ];
     }
 
@@ -110,6 +110,7 @@ final class SecuritySection implements PersonDataSection
         $opened = DB::table('access_logs')->where('person_id', $personId)->when($ctx->userId !== null, fn ($rows) => $rows->orWhere('user_id', $ctx->userId))->count();
         $report->kept('access_logs', $opened, 'who opened the record and which records they opened, retention.access_logs.years, plan-WP-08 decision 31');
         $report->kept(AuditActorReader::TABLE, $this->trail->countOf($personId, $user?->id), 'personal values are keyed hashes, the reasons staff typed stay as typed, retention.'.AuditActorReader::TABLE.'.years, plan-WP-08 decision 33 (R20)');
+        $report->kept('emergency_accesses', DB::table('emergency_accesses')->where('person_id', $personId)->count(), 'who opened the record in an emergency, why, and what the office said of it, retention.access_logs.years, plan-WP-19 decision 22');
         // The page that works on them is WP-25's; what an erasure does with them is settled: nothing, until their years are over.
         $report->kept('fraud_signals', DB::table('fraud_signals')->whereIn('subject_id', array_filter([$personId, $ctx->userId], is_string(...)))->count(), 'a word and counts for review, no name and no number, retention.fraud_signals.years, plan-WP-08 decision 31');
         $report->kept('deletion_logs', DB::table('deletion_logs')->where('person_id', $personId)->count(), 'the proof of the erasure, retention.deletion_logs.years, plan-WP-08 decision 33');

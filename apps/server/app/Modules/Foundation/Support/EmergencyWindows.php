@@ -15,6 +15,7 @@ use App\Modules\Foundation\Models\EmergencyAccess;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -45,6 +46,17 @@ final readonly class EmergencyWindows implements EmergencyAccessResolver
         $this->audit->audit('emergency_access.opened', $row, after: ['actor_role' => $actorRole, 'context_type' => $contextType, 'context_id' => $contextId, 'expires_at' => $row->expires_at]);
 
         return EmergencyWindow::of($row);
+    }
+
+    /**
+     * Where the reason is asked for, as a page of a patient of the shift leads there; null for a login that may not. That the place is of
+     * their shift and still open is asked there again.
+     *
+     * @param  'consult'|'queue_entry'|'critical_alert'|'doctor_chat'  $place
+     */
+    public static function askUrl(User $user, string $place, string $placeId): ?string
+    {
+        return Gate::forUser($user)->allows(self::OPEN) ? "/console/emergency-access/ask?place={$place}&place_id={$placeId}" : null;
     }
 
     /** The open one with this id, of this login. */

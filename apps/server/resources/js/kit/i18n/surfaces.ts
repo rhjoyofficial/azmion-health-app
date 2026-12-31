@@ -235,6 +235,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'videos_common',
         'vault_values',
         'work_chats',
+        // The way to the question of an emergency access stands on the desk, on a danger value and on a chat.
+        'work_emergency',
         'work_numbers',
         'work_office',
         'work_shelf',

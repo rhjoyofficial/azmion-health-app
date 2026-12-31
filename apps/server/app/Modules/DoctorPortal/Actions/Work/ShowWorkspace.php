@@ -8,12 +8,14 @@ use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Support\PatientProfile;
 use App\Modules\Booking\Support\ReferralOffer;
+use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Http\Support\DoctorsCall;
 use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\DoctorPortal\Support\NoteState;
 use App\Modules\DoctorPortal\Support\WorkAccess;
 use App\Modules\DoctorPortal\Support\WorkPermissions;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use App\Modules\Prescriptions\Actions\Drafts\ShowDraft;
 use App\Modules\Prescriptions\Http\Support\RxAddresses;
 
@@ -66,6 +68,9 @@ final readonly class ShowWorkspace
             'reasonMinChars' => $this->settings->int('rx.amend_reason_min_chars'),
             'urls' => [
                 'history' => $opens ? "{$at}/history" : null,
+                // Only while there is something to ask for: a patient of the shift whose record is not open to this doctor.
+                'emergency' => ! $opens && $consult->dutyShiftId !== null && in_array($consult->status, ConsultStatus::OPEN, true)
+                    ? EmergencyWindows::askUrl($doctor, 'consult', $consult->id) : null,
                 'notes' => "{$at}/notes",
                 'correct' => "{$at}/notes/correct",
                 'back' => "/console/bookings/{$consult->bookingId}",

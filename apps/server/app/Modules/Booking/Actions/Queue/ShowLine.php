@@ -20,6 +20,7 @@ use App\Modules\Booking\Support\WholeLine;
 use App\Modules\Doctors\Enums\ShiftKind;
 use App\Modules\Doctors\Support\BookedWith;
 use App\Modules\Doctors\Support\DutySeats;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,6 +109,7 @@ final class ShowLine
                 'offerUrl' => $waits ? "{$here}/offer" : null,
                 'backUrl' => $canTakeBack ? "{$here}/back" : null,
                 'notTakenPlaceUrl' => $canTakeBack ? "{$here}/not-taken-place" : null,
+                'emergencyUrl' => EmergencyWindows::askUrl($user, 'queue_entry', $entry->id),
             ];
         }
         $this->context->setActorRole('SUP');

@@ -162,6 +162,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/quality-reviews',
                 permissions: ['admin.quality_review.run'],
             },
+            // WP-19: what a doctor on duty opened without a yes (AD-30).
+            {
+                key: 'emergency-access',
+                labelKey: 'admin_nav.emergency_access',
+                href: '/admin/emergency-access',
+                permissions: ['foundation.emergency_access.review'],
+            },
             // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
             {
                 key: 'doctor-applications',

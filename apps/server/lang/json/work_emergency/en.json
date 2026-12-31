@@ -11,5 +11,6 @@
     "work_emergency.every_look": "Every look is written down.",
     "work_emergency.over": "The time is over",
     "work_emergency.over_hint": "The record is closed. To open it again you write a new reason.",
-    "work_emergency.back": "Back to the duty desk"
+    "work_emergency.back": "Back to the duty desk",
+    "work_emergency.lead": "Open the record in an emergency"
 }

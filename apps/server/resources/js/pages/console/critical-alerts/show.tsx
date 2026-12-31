@@ -10,6 +10,7 @@ import { requestJson } from '@/kit/admin/request-json';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { unlessExpired } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
+import { EmergencyLead } from '@/kit/duty/emergency-lead';
 import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
 import { formatPhoneLocal } from '@/kit/forms/parse';
@@ -166,6 +167,7 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
                         }
                     />
                 )}
+                <EmergencyLead url={props.emergencyUrl} />
                 <History {...props} />
             </div>
         </AuthWorkArea>

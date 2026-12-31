@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Http\Controllers\EmergencyReviewController;
 use App\Modules\Admin\Http\Controllers\OwnQualityController;
 use App\Modules\Admin\Http\Controllers\QualityReviewController;
 use App\Modules\Admin\Http\Controllers\RecordingRequestController;
 use App\Modules\Admin\Support\RecordingOffice;
 use App\Modules\Calls\Support\CallPermissions;
+use App\Modules\Foundation\Support\EmergencyReviews;
 use Illuminate\Support\Facades\Route;
 
 // Requests for older recordings and the quality review (plan-WP-16 decisions 36 and 38). The film itself plays through the routes of Calls.
@@ -22,6 +24,11 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
             ->middleware(['can:'.RecordingOffice::DECIDE, 'step_up'])->name('decide');
         Route::post('{recordingRequest}/deliver', [RecordingRequestController::class, 'deliver'])->whereUuid('recordingRequest')
             ->middleware(['can:'.RecordingOffice::DELIVER, 'step_up'])->name('deliver');
+    });
+    // Emergency accesses (plan-WP-19 decision 23). A second press gets 409 `emergency_reviewed` from the locked row, so no idempotency key.
+    Route::prefix('emergency-access')->middleware('can:'.EmergencyReviews::REVIEW)->name('emergency-access.')->group(function (): void {
+        Route::get('/', [EmergencyReviewController::class, 'index'])->name('index');
+        Route::post('{access}/review', [EmergencyReviewController::class, 'store'])->whereUuid('access')->name('review');
     });
     Route::prefix('quality-reviews')->middleware('can:'.RecordingOffice::REVIEW)->name('quality-reviews.')->group(function (): void {
         Route::get('/', [QualityReviewController::class, 'index'])->name('index');

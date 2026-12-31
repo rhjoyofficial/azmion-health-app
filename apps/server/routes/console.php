@@ -39,6 +39,8 @@ use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
 use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
+use App\Modules\DoctorPortal\Jobs\LateEmergencyReviewsJob;
+use App\Modules\DoctorPortal\Jobs\TellOfEmergencyAccessJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -295,5 +297,8 @@ Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')-
 
 // Doctor chats (plan-WP-19 decision 24): what a doctor left without an answer waits for the next shift.
 Schedule::job(new GiveBackChatsJob)->everyMinute()->withoutOverlapping();
+// Emergency access (plan-WP-19 decision 23): the patient's side hears of it when it has ended, and what nobody looked at in time is told each morning.
+Schedule::job(new TellOfEmergencyAccessJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new LateEmergencyReviewsJob)->dailyAt('09:10')->timezone('Asia/Dhaka')->withoutOverlapping();
 // The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
 Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();

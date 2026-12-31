@@ -34,6 +34,8 @@ export type WorkConsult = {
     urls: {
         /** Null: the record is not open now. */
         history: string | null;
+        /** The question of an emergency access; null while the record is open, or when this is no patient of the shift. */
+        emergency: string | null;
         notes: string;
         correct: string;
         back: string;
@@ -379,7 +381,13 @@ export type WorkChat = WorkChatTimes & {
         doctor: string | null;
         at: string;
     }[];
-    urls: { answer: string; giveBack: string | null; back: string };
+    urls: {
+        answer: string;
+        giveBack: string | null;
+        /** The question of an emergency access; null when it is not theirs to ask. */
+        emergency: string | null;
+        back: string;
+    };
 };
 
 /** component `console/chats/show` */

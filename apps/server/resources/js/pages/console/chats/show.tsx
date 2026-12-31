@@ -12,6 +12,7 @@ import {
     useUnsaved,
 } from '@/kit/booking/leave-guard';
 import { Badge } from '@/kit/display/badge';
+import { EmergencyLead } from '@/kit/duty/emergency-lead';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FormField } from '@/kit/forms/form-field';
@@ -132,6 +133,7 @@ function Conversation({ chat }: { chat: WorkChat }) {
                         {about.join(', ')}
                     </p>
                 )}
+                <EmergencyLead url={urls.emergency} />
                 {status === 'answered' ? (
                     <Badge tone="success" className="self-start">
                         {t('work_chats.answered')}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Http\Controllers\Console;
 
 use App\Core\Http\ListQuery;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\CallAfterAlert;
 use App\Modules\Vault\Actions\Alerts\ListDutyAlerts;
@@ -75,6 +76,8 @@ final class CriticalAlertsController
             'outcomeUrl' => $detail['may_write_outcome'] ? "{$url}/outcome" : null,
             'numberUrl' => $detail['may_see_number'] ? "{$url}/phone" : null,
             'callUrl' => $shown->mayCall ? "{$url}/call" : null,
+            // After its end the page is no longer theirs to open.
+            'emergencyUrl' => EmergencyWindows::askUrl(VaultPages::user($request), 'critical_alert', $detail['id']),
             'backUrl' => self::BASE,
         ]);
     }

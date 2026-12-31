@@ -981,6 +981,8 @@ export type DutyAlertPageProps = {
     numberUrl: string | null;
     /** Why: POST: the free consult in which they call the patient; null when it is not theirs. Who: the doctor who has it. Basis: plan-WP-19 decision 21. */
     callUrl: string | null;
+    /** Why: the question of an emergency access (RL-03). Who: whoever may open one on their shift. Basis: plan-WP-19 decision 22. */
+    emergencyUrl: string | null;
     /** Why: back to the list. Who: the doctor on duty. Basis: D32. */
     backUrl: string;
 };

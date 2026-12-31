@@ -54,20 +54,39 @@ final class ReportIncident
     public function handle(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, ?string $consultId): Incident
     {
         Gate::forUser($by)->authorize(self::REPORT);
+        $consult = $consultId === null ? null : $this->consult($by, $consultId);
+
+        return $this->write($by, $kind, $severity, $words, $consult?->id, $consult?->personId);
+    }
+
+    /**
+     * About a patient without a consult, for a review that has asked itself whether this reader may know of them.
+     *
+     * @throws AuthorizationException without the key
+     * @throws ReviewRefused incident_words (422), incident_erased (409)
+     */
+    public function onPerson(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, string $personId): Incident
+    {
+        Gate::forUser($by)->authorize(self::REPORT);
+
+        return $this->write($by, $kind, $severity, $words, null, $personId);
+    }
+
+    private function write(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, ?string $consultId, ?string $personId): Incident
+    {
         $words = trim($words);
         if (mb_strlen($words) < self::WORDS_MIN || mb_strlen($words) > self::WORDS_MAX) {
             throw new ReviewRefused('incident_words', 422, 'words');
         }
-        $consult = $consultId === null ? null : $this->consult($by, $consultId);
 
-        return DB::transaction(function () use ($by, $kind, $severity, $words, $consult): Incident {
-            if ($consult !== null && PatientOfConsult::isErased($consult->id)) {
+        return DB::transaction(function () use ($by, $kind, $severity, $words, $consultId, $personId): Incident {
+            if ($personId !== null && PatientOfConsult::isPersonErased($personId)) {
                 throw new ReviewRefused('incident_erased', 409);
             }
             $now = $this->clock->now();
             $incident = Incident::query()->create([
                 'number' => sprintf('IN-%s-%06d', DhakaTime::toDhaka($now)->format('Y'), (int) DB::scalar("SELECT nextval('incident_number_seq')")),
-                'reported_by' => $by->id, 'consult_id' => $consult?->id, 'person_id' => $consult?->personId,
+                'reported_by' => $by->id, 'consult_id' => $consultId, 'person_id' => $personId,
                 'severity' => $severity->value, 'category' => $kind->value, 'description_enc' => $words, 'status' => 'reported',
             ]);
             IncidentEvent::query()->create(['incident_id' => $incident->id, 'from_status' => null, 'to_status' => 'reported', 'by_user_id' => $by->id, 'at' => $now]);

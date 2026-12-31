@@ -141,3 +141,29 @@ export type OwnQualityPage = {
         remark: string | null;
     }>;
 };
+
+/** One emergency access that waits for its review (plan-WP-19 decision 23). The own one comes without the patient and the reason. */
+export type EmergencyReviewRow = {
+    accessId: string;
+    isOwn: boolean;
+    doctor: string;
+    role: string;
+    patient: string;
+    place: string;
+    reason: string;
+    openedAt: string;
+    expiresAt: string;
+    isLate: boolean;
+    /** How often each was opened, from the access log. */
+    seen: { record: number; prescriptions: number; papers: number };
+    /** Null while it is still open, and for the own one. */
+    reviewUrl: string | null;
+};
+
+/** component `admin/emergency-access` */
+export type EmergencyReviewsPage = {
+    accesses: Paginated<EmergencyReviewRow>;
+    severities: string[];
+    noteMin: number;
+    noteMax: number;
+};

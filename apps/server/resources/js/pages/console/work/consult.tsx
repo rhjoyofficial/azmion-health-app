@@ -9,6 +9,7 @@ import { LeaveGuard } from '@/kit/booking/leave-guard';
 import { DoctorCallPart } from '@/kit/call/doctor-part';
 import type { DoctorCallNews } from '@/kit/call/doctor-part';
 import { Badge } from '@/kit/display/badge';
+import { EmergencyLead } from '@/kit/duty/emergency-lead';
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -143,6 +144,7 @@ export default function Workspace({ consult, call, writing, notes }: WorkPage) {
                                     .filter(Boolean)
                                     .join(', ')}
                             </p>
+                            <EmergencyLead url={urls.emergency} />
                             <div className="flex flex-wrap gap-2">
                                 <Badge tone="neutral">
                                     {t(`booking.mode.${consult.mode}`)}

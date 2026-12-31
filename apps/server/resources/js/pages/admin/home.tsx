@@ -6,6 +6,7 @@ import { ChevronRight, UserRoundCog } from 'lucide-react';
 import { useId, useState } from 'react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Button } from '@/kit/actions/button';
+import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { RadioGroup } from '@/kit/forms/radio-group';
 import { Icon } from '@/kit/icons/icon';
@@ -19,6 +20,7 @@ export default function AdminHome({
     roles,
     activeRole,
     actions,
+    lateEmergencies,
 }: AdminHomePageProps) {
     const { t } = useI18n();
     const [role, setRole] = useState<string | undefined>(
@@ -36,6 +38,21 @@ export default function AdminHome({
             <Head title={t('auth.home.title')} />
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
                 <RoleWelcome roleName={(active ?? roles[0])?.name ?? null} />
+                {lateEmergencies === null ? null : (
+                    <Alert
+                        tone="danger"
+                        title={t('recording_office.emergency.home', {
+                            count: lateEmergencies.count,
+                        })}
+                    >
+                        <Link
+                            href={lateEmergencies.url}
+                            className="text-text-link underline"
+                        >
+                            {t('recording_office.emergency.review')}
+                        </Link>
+                    </Alert>
+                )}
                 {roles.length === 0 ? (
                     <StateBlock
                         kind="empty"

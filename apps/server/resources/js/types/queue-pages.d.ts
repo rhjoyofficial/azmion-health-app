@@ -212,6 +212,8 @@ export type LineRow = {
     backUrl: string | null;
     /** Why: POST { reason }, "did not take place", everything goes back; null unless a doctor has the patient. Who: supervisor. Basis: D41. */
     notTakenPlaceUrl: string | null;
+    /** Why: the question of an emergency access (RL-03). Who: supervisor. Basis: plan-WP-19 decision 22. */
+    emergencyUrl: string | null;
 };
 
 /** A doctor who is there and holds nobody. */

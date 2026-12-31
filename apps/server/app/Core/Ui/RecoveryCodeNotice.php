@@ -95,6 +95,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/perks/coupons',
         'admin/perks/steps',
         'admin/prescriptions/show',
+        'admin/emergency-access',
         'admin/quality-reviews/index',
         'admin/quality-reviews/show',
         'admin/recording-requests',
