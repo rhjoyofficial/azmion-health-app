@@ -33,8 +33,8 @@ beforeEach(function (): void {
 
         return $this->postJson("{$this->url}/{$format}");
     };
-    $this->looks = fn (): array => DB::table('audit_logs')->where('action', 'payout_run.bank_list')->orderBy('id')->get(['reason', 'after'])
-        ->map(static fn (object $row): array => [$row->reason, json_decode($row->after, true)])->all();
+    $this->looks = fn (): array => DB::table('audit_logs')->where('action', 'payout_run.bank_list')->orderBy('id')->pluck('after')
+        ->map(static fn (string $after): array => json_decode($after, true))->all();
 });
 
 it('gives every line that is still to be paid, and the sum', function (): void {
@@ -82,7 +82,7 @@ it('writes down each time with the batch and the number of lines, and leaves the
     ($this->ask)()->assertOk();
     ($this->ask)('xlsx')->assertOk();
 
-    expect(($this->looks)())->toBe([['csv', ['items_count' => 1]], ['xlsx', ['items_count' => 1]]])
+    expect(($this->looks)())->toBe([['kind' => 'csv', 'items_count' => 1], ['kind' => 'xlsx', 'items_count' => 1]])
         ->and(Back::written())->not->toContain(Earn::NUMBER)
         ->and(glob(storage_path('framework/cache/bank-list-*')))->toBe([]);
 });

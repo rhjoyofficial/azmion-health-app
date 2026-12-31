@@ -79,7 +79,7 @@ function wp24a_kinds(): array
         'batch_due' => [['FIN'], '/admin/money/withdrawals', fn () => WithdrawalRequest::factory()->approved()->create(['decided_at' => '2027-01-13T05:00:00Z'])],
         'payout_batches' => [['FIN', 'ADM'], '/admin/money/batches', fn () => PayoutRun::factory()->create()],
         'differences' => [['FIN', 'ADM'], '/admin/money/differences', fn () => MoneyDifference::factory()->create()],
-        'wallet_payouts' => [['FIN', 'ADM'], '/admin/money/wallet-payouts', fn () => WalletPayout::factory()->create()],
+        'wallet_payouts' => [['FIN'], '/admin/money/wallet-payouts', fn () => WalletPayout::factory()->create()],
     ];
 }
 
@@ -94,7 +94,7 @@ it('shows a line to whoever does that work, with the page it is done on, and to 
 
         expect($line === null ? null : [$line['count'], $line['isUnread'], $line['url']])->toBe(in_array($role, $roles, true) ? [1, false, $url] : null, "{$key} for {$role}");
         if ($line !== null && $url !== null) {
-            SupportFixtures::get($staff, $url)->assertOk();
+            expect(SupportFixtures::get($staff, $url)->status())->toBe(200, "{$url} for {$role}");
         }
     }
 })->with(array_keys(wp24a_kinds()));
