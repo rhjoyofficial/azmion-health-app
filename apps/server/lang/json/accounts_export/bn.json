@@ -334,5 +334,15 @@
     "accounts_export.value.chat_side.doctor": "একজন ডাক্তার",
     "accounts_export.value.chat_side.system": "দরদী",
     "accounts_export.value.chat_visit_offered": "ডাক্তার সাক্ষাতের প্রস্তাব দিয়েছেন।",
-    "accounts_export.value.chat_file": "একটি ফাইলসহ, যা আপনার স্বাস্থ্য রেকর্ডে আছে"
+    "accounts_export.value.chat_file": "একটি ফাইলসহ, যা আপনার স্বাস্থ্য রেকর্ডে আছে",
+    "accounts_export.section.perks_perks": "টোকেন ও ছাড়ের কোড",
+    "accounts_export.label.perk_tokens": "পাওয়া টোকেন",
+    "accounts_export.label.perk_code": "ব্যবহার করা ছাড়ের কোড",
+    "accounts_export.label.perk_credit": "টোকেন পাওয়ার পরামর্শ",
+    "accounts_export.value.perk_tokens.left": "এখন বাকি:",
+    "accounts_export.value.perk_tokens.until": "মেয়াদ",
+    "accounts_export.value.perk_code.returned": "ফেরত দেওয়া হয়েছে, কোডটি আবার ব্যবহার করা যাবে",
+    "accounts_export.value.perk_credit.waiting": "এখনও অপেক্ষায়",
+    "accounts_export.value.perk_credit.counted": "গোনা হয়েছে",
+    "accounts_export.value.perk_credit.dropped": "গোনা হয়নি"
 }

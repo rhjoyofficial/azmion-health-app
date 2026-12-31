@@ -206,32 +206,34 @@ function Shelf({
                     open === 'keep' ? 'work_shelf.save' : 'work_shelf.title',
                 )}
             >
-                {open === 'take' ? (
-                    <Take
-                        urls={urls}
-                        kinds={kinds}
-                        none={none}
-                        favourites={favourites}
-                        onClose={close}
-                        onTaken={(taken) => {
-                            close();
-                            onTaken(taken);
-                        }}
-                    />
-                ) : open === 'keep' ? (
-                    <Keep
-                        url={urls.templates}
-                        kinds={kinds}
-                        keep={keep}
-                        onKept={(name) => {
-                            close();
-                            onSaid({
-                                tone: 'success',
-                                words: t('work_shelf.kept', { name }),
-                            });
-                        }}
-                    />
-                ) : null}
+                <div className="px-4">
+                    {open === 'take' ? (
+                        <Take
+                            urls={urls}
+                            kinds={kinds}
+                            none={none}
+                            favourites={favourites}
+                            onClose={close}
+                            onTaken={(taken) => {
+                                close();
+                                onTaken(taken);
+                            }}
+                        />
+                    ) : open === 'keep' ? (
+                        <Keep
+                            url={urls.templates}
+                            kinds={kinds}
+                            keep={keep}
+                            onKept={(name) => {
+                                close();
+                                onSaid({
+                                    tone: 'success',
+                                    words: t('work_shelf.kept', { name }),
+                                });
+                            }}
+                        />
+                    ) : null}
+                </div>
             </Sheet>
         </div>
     );

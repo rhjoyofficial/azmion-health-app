@@ -12,7 +12,13 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import type { WorkPage } from '@/types/work-pages';
 import Workspace from './consult';
-import { history, shelf, signedNotes, workPage } from '@/kit/test/work-samples';
+import {
+    history,
+    referral,
+    shelf,
+    signedNotes,
+    workPage,
+} from '@/kit/test/work-samples';
 
 const requestJson = vi.hoisted(() => vi.fn());
 vi.mock('@/kit/admin/request-json', async (original) => ({
@@ -84,6 +90,16 @@ it('has nothing to write before the two have talked', async () => {
 
     expect(screen.getAllByText(en('not_yet')).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText(new RegExp(en('notes.plan')))).toBeNull();
+});
+
+it('offers to send the patient on only when the server says so', () => {
+    const { unmount } = show();
+    const name = en('refer.open');
+    expect(screen.queryByRole('button', { name })).toBeNull();
+    unmount();
+    show({ consult: { ...workPage.consult, referral } });
+
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
 });
 
 it('asks for no record that is not open to this doctor', () => {

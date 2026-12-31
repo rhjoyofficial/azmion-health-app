@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Actions\Checkout;
 
 use App\Core\Time\Clock;
+use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\Checkout;
@@ -17,7 +18,8 @@ use App\Modules\Payments\Support\Purposes;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Gives back what a basket holds while its attempt runs (plan-WP-13 decisions 8 and 14): the wallet part (P4) and the dues it asks for.
+ * Gives back what a basket holds while its attempt runs (plan-WP-13 decisions 8 and 14): the wallet part (P4), the coupon
+ * and the tokens, and the dues it asks for.
  *
  * - release(): the attempt ended. The basket is open again and the patient may try once more. Used by StartPayment and SettlePayment in
  *   their own transaction, under their locks.
@@ -31,6 +33,7 @@ final class LetGoOfBasket
     public function __construct(
         private readonly Baskets $baskets,
         private readonly Purposes $purposes,
+        private readonly Discounts $discounts,
         private readonly Postings $postings,
         private readonly PaymentState $state,
         private readonly Clock $clock,
@@ -41,6 +44,7 @@ final class LetGoOfBasket
     {
         return DB::transaction(function () use ($checkoutId): bool {
             $basket = $this->baskets->lock([$checkoutId])->first();
+            $this->discounts->lock([$checkoutId]);
 
             return $basket !== null && $this->endIfOver($basket);
         }, 3);
@@ -78,6 +82,7 @@ final class LetGoOfBasket
      */
     public function release(Checkout $basket, Payment $attempt): void
     {
+        $this->discounts->letGo($basket->id);
         if ($basket->wallet_used_taka > 0) {
             $this->postings->walletReleased($attempt->id, $basket->payer_user_id, $basket->wallet_used_taka);
         }

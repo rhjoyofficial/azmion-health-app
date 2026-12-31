@@ -17,8 +17,10 @@ use App\Modules\Payments\Actions\Refunds\TellPanel;
 use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
+use App\Modules\Payments\Contracts\AskedTerms;
 use App\Modules\Payments\Contracts\DoctorPayees;
 use App\Modules\Payments\Contracts\PayoutAccount;
+use App\Modules\Payments\Contracts\PerkTerms;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
@@ -49,9 +51,9 @@ final class WaitingRows
     public const int AT_ONCE = 50;
 
     /** Kinds about money that waits. A change of a setting is shown only to whoever may change settings. */
-    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, LeftAccount::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND];
+    private const array MONEY_KINDS = [DecideHeldPayment::KIND, TellPanel::KIND, ItemFailed::KIND, LiftPayoutHold::KIND, LeftShare::KIND, LastPayout::KIND, LeftAccount::KIND, DecideWalletPayout::KIND, AdjustWallet::KIND, WaiveDue::KIND, PerkTerms::COUPON, PerkTerms::STEP];
 
-    public function __construct(private readonly OwnSide $ownSide, private readonly DoctorPayees $payees, private readonly TwoPeople $people, private readonly Clock $clock) {}
+    public function __construct(private readonly OwnSide $ownSide, private readonly DoctorPayees $payees, private readonly TwoPeople $people, private readonly PerkTerms $perks, private readonly Clock $clock) {}
 
     public function count(User $viewer): int
     {
@@ -124,9 +126,10 @@ final class WaitingRows
                 'at' => $refund->created_at, 'endsAt' => null, 'paymentId' => $refund->payment_id, 'side' => self::side($refund->checkout), 'key' => MoneyRights::HAND_REFUND, 'isRefund' => true];
         }
         [$doctors, $recovered] = $this->doctors($viewer, $approvals);
+        $given = $this->perks->lines($approvals->whereIn('kind', [PerkTerms::COUPON, PerkTerms::STEP])->toBase()->map(static fn (MoneyApproval $row): AskedTerms => $row->asTerms()));
         foreach ($approvals as $row) {
             $about = $payments->get($row->subject_id) ?? $onTheirWay->get($row->subject_id);
-            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND, LeftAccount::KIND], true) ? null : $row->amount_taka, 'setting' => self::setting($row), 'whose' => $doctors[$row->id] ?? null, 'approval' => $row->kind === LeftAccount::KIND ? $row : null, 'isRecovered' => isset($recovered[$row->id]),
+            $rows[] = ['id' => $row->id, 'asks' => self::asks($row), 'amountTaka' => in_array($row->kind, [SettingSecondPerson::KIND, LiftPayoutHold::KIND, LeftAccount::KIND, PerkTerms::STEP], true) ? null : $row->amount_taka, 'setting' => $given[$row->id] ?? self::setting($row), 'whose' => $doctors[$row->id] ?? null, 'approval' => $row->kind === LeftAccount::KIND ? $row : null, 'isRecovered' => isset($recovered[$row->id]),
                 'weAlone' => null, 'by' => $row->requested_by, 'note' => $row->reason, 'at' => $row->created_at, 'endsAt' => $row->expires_at,
                 'paymentId' => $about instanceof Refund ? $about->payment_id : $about?->id,
                 // A wallet and a due have no basket of their own: the request names who gets the money.
@@ -226,6 +229,8 @@ final class WaitingRows
             },
             AdjustWallet::KIND => ($row->payload['direction'] ?? null) === 'down' ? 'wallet_down' : 'wallet_up',
             WaiveDue::KIND => 'waive',
+            PerkTerms::COUPON => 'coupon',
+            PerkTerms::STEP => 'step',
             default => 'setting',
         };
     }

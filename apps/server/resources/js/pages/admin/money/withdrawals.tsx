@@ -142,6 +142,24 @@ function WhoAndWhat({ row }: { row: OfficeWithdrawalRow }) {
                     {t(`money_office.payout_problem.${row.problem}`)}
                 </p>
             )}
+            {row.signal === null ? null : (
+                <div className="flex flex-wrap items-center gap-3">
+                    {row.signal.isRed ? (
+                        <Badge tone="danger">
+                            {t('money_office.signal.look')}
+                        </Badge>
+                    ) : null}
+                    <p className="text-body text-text-primary">
+                        {t('money_office.signal.line', {
+                            consults: format.number(row.signal.consults),
+                            all: format.number(row.signal.ofConsults),
+                            days: format.number(row.signal.days),
+                            taka: format.money(row.signal.taka),
+                            payers: format.number(row.signal.payers),
+                        })}
+                    </p>
+                </div>
+            )}
             {row.isOwnSide ? (
                 <p className="text-body text-text-primary">
                     {t('money_office.why_not.own_side')}

@@ -15,6 +15,7 @@ use App\Modules\Payments\Models\PayoutItem;
 use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
 use App\Modules\Payments\Support\DoctorBalance;
+use App\Modules\Payments\Support\DoctorSignal;
 use App\Modules\Payments\Support\LeftAccountChecks;
 use App\Modules\Payments\Support\OwnSide;
 use App\Modules\Payments\Support\PayoutChecks;
@@ -40,6 +41,7 @@ final readonly class PayoutPages
         private OwnSide $ownSide,
         private SettingsService $settings,
         private LeftAccountChecks $accounts,
+        private DoctorSignal $signal,
     ) {}
 
     /**
@@ -57,8 +59,9 @@ final readonly class PayoutPages
         $mayStop = Gate::forUser($viewer)->allows('payments.payout_holds.lift');
         $mayDecide = Gate::forUser($viewer)->allows('payments.withdrawals.decide');
         $waitHours = $this->checks->waitHours();
+        $signals = $this->signal->of($ids);
 
-        return array_values($requests->map(function (WithdrawalRequest $request) use ($doctors, $ready, $stopped, $waitHours, $own, $mayStop, $mayDecide): array {
+        return array_values($requests->map(function (WithdrawalRequest $request) use ($doctors, $ready, $stopped, $waitHours, $own, $mayStop, $mayDecide, $signals): array {
             $doctor = $doctors[$request->doctor_id];
             $isOwn = $own[$doctor->userId];
             $isStopped = $stopped->has($doctor->doctorId);
@@ -66,7 +69,7 @@ final readonly class PayoutPages
             return ['id' => $request->id, 'doctorName' => $doctor->name, 'amountTaka' => $request->amount_taka, 'askedAt' => $request->created_at->toIso8601ZuluString(),
                 'readyTaka' => $ready[$doctor->doctorId] ?? 0, 'account' => self::account($doctor->account),
                 'problem' => $this->checks->problem($doctor, $ready[$doctor->doctorId] ?? 0, $isStopped, $waitHours),
-                'isOwnSide' => $isOwn,
+                'isOwnSide' => $isOwn, 'signal' => $signals[$doctor->doctorId] ?? null,
                 'decideUrl' => $isOwn || ! $mayDecide ? null : MoneyAddress::decideWithdrawal($request->id),
                 'stopUrl' => $isOwn || $isStopped || ! $mayStop ? null : MoneyAddress::payoutHold($doctor->doctorId)];
         })->all());

@@ -5,6 +5,8 @@ import type {
     WorkHistory,
     WorkNotes,
     WorkPage,
+    WorkReferral,
+    WorkReferralTargets,
     WorkShelf,
 } from '@/types/work-pages';
 
@@ -49,6 +51,32 @@ export const signedNotes: WorkNotes = {
     ],
 };
 
+export const referral: WorkReferral = {
+    url: '/console/consults/c1/referral',
+    kinds: ['referral', 'second_opinion'],
+    validDays: 30,
+    reasonMin: 10,
+    reasonMax: 2000,
+};
+
+export const referralTargets: WorkReferralTargets = {
+    specialities: [
+        { id: 's1', name: 'Cardiology' },
+        { id: 's2', name: 'Medicine' },
+    ],
+    doctors: {
+        data: [
+            {
+                id: 'd1',
+                name: 'Dr. Kamal Uddin',
+                line: 'MBBS, FCPS (Medicine)',
+                specialities: ['Cardiology'],
+            },
+        ],
+        nextCursor: null,
+    },
+};
+
 export const workPage: WorkPage = {
     consult: {
         id: 'c1',
@@ -58,6 +86,7 @@ export const workPage: WorkPage = {
         closedForDoctor: false,
         patient: { name: 'Rahima Begum', age: 36, sex: 'female' },
         reasonMinChars: 10,
+        referral: null,
         urls: {
             history: '/console/consults/c1/history',
             notes: '/console/consults/c1/notes',

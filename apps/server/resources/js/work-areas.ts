@@ -1,72 +1,64 @@
-// The pages and the words of every area but the website, as one file of the build (NFR-03). A visitor of the website never needs
-// these lists, and they grow with every work package. app.tsx and kit/i18n/messages.ts ask for this file (lib/other-areas.ts) when
-// a page of another area is on its way; the server names it in the head of such a page (Core\Ui\EarlyFiles), so there it
-// comes together with the scripts and not after them.
+// Where the pages and the words of every area but the website are found (NFR-03). Each area has a list of its own in areas/, because
+// the lists grow with every work package, and nobody should carry the pages of the others. A visitor of the website loads none of
+// this: app.tsx and kit/i18n/messages.ts ask for this file (lib/other-areas.ts) when a page of another area is on its way. The
+// server names it and the list of the area in the head of such a page (Core\Ui\EarlyFiles), so there both come together with
+// the scripts and not after them.
 import type { ComponentType } from 'react';
 import type { Messages } from '@/kit/i18n/i18n';
-import { createMessageLoader } from '@/kit/i18n/messages';
+import { wordSurfaceOf } from '@/kit/i18n/area-of-page';
+import type { WordSurface } from '@/kit/i18n/surfaces';
+import type { Locale } from '@/types/ui-kit';
 
 export { surfaceLoads } from '@/kit/i18n/surfaces';
 
 export type PageModule = { default: ComponentType };
 
-// R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true. The message log
-// (AD-61, plan-WP-07 R22) ships in every build: its route exists only on a developer PC in sample mode.
-export const workPages: Record<string, () => Promise<PageModule>> = {
-    ...import.meta.glob<PageModule>([
-        './pages/**/*.tsx',
-        '!./pages/**/*.test.tsx',
-        // These two app.tsx has.
-        '!./pages/website/**',
-        '!./pages/error.tsx',
-        // Parts of a page, never a page the server names (app-pages.test.ts).
-        '!./pages/**/parts.tsx',
-        '!./pages/**/parts/**',
-        '!./pages/**/cards/**',
-        '!./pages/**/tabs/**',
-        '!./pages/admin/bookings/{ask-refund,no-show}.tsx',
-        '!./pages/admin/doctors/{credential-judge,marks}.tsx',
-        '!./pages/admin/message-texts/{our-name,text-side,use-text-write}.tsx',
-        '!./pages/admin/money/{account-lines,left-account,left-doctors,left-shares,night,payout-parts,request,state-filter,wallet}.tsx',
-        '!./pages/admin/reviews/counts.tsx',
-        '!./pages/admin/roster/{sheets,shift-card,swap-requests}.tsx',
-        '!./pages/admin/specialities/entry-sheet.tsx',
-        '!./pages/console/shifts/{swap-answer,swap-request}.tsx',
-        '!./pages/console/videos/website-card.tsx',
-        '!./pages/patient/videos/report-video.tsx',
-        '!./pages/dev/ui-kit.tsx',
-        '!./pages/dev/ui-kit/**',
-    ]),
-    ...(import.meta.env.VITE_DEV_UI_KIT === 'true'
-        ? import.meta.glob<PageModule>([
-              './pages/dev/**/*.tsx',
-              '!./pages/dev/**/*.test.tsx',
-          ])
-        : {}),
+const LISTS = {
+    patient: () => import('./areas/patient'),
+    console: () => import('./areas/console'),
+    admin: () => import('./areas/admin'),
+    dev: () => import('./areas/dev'),
 };
 
-/**
- * Every word file but those of the website, which kit/i18n/messages.ts has (`{site-words.json}`: see there). Which of them an area
- * loads says kit/i18n/surfaces.ts.
- */
-export const loadWorkMessages = createMessageLoader(
-    // Not `accounts_deletion`: words the server sends to staff as text (CR-28); no page looks them up.
-    import.meta.glob<{ default: Messages }>([
-        '../../lang/json/*/*.json',
-        '!../../lang/json/{site-words.json}/*.json',
-        '!../../lang/json/accounts_deletion/*.json',
-    ]),
-    // The built file URLs, for the retry only (a few short strings, no file is fetched up front).
-    import.meta.glob<string>(
-        [
-            '../../lang/json/*/*.json',
-            '!../../lang/json/{site-words.json}/*.json',
-            '!../../lang/json/accounts_deletion/*.json',
-        ],
-        {
-            query: '?url',
-            import: 'default',
-            eager: true,
-        },
-    ),
-);
+type Area = keyof typeof LISTS;
+
+/** The pages about money of a patient (`patient_money`) stand in the list of the patient, and so on. */
+const areaOf = (surface: WordSurface): Area => {
+    const [area = ''] = surface.split('_');
+
+    return area in LISTS ? (area as Area) : 'dev';
+};
+
+/** What loads the page with this Inertia name ("admin/home"); undefined when its area has no such page. */
+export async function workPage(
+    name: string,
+): Promise<(() => Promise<PageModule>) | undefined> {
+    const { pages } = await LISTS[areaOf(wordSurfaceOf(name))]();
+
+    return pages[`../pages/${name}.tsx`];
+}
+
+/** The words of an area that the website does not have. Which files a page loads says kit/i18n/surfaces.ts. */
+export async function loadWorkMessages(
+    locale: Locale,
+    surface: WordSurface,
+): Promise<Messages> {
+    const { loadWords } = await LISTS[areaOf(surface)]();
+
+    return loadWords(locale, surface);
+}
+
+const AREA_OF_ADDRESS: Record<string, Area> = {
+    app: 'patient',
+    console: 'console',
+    admin: 'admin',
+};
+
+/** The list of the area an address leads to, before the server has said which page it is. Any other address: with the page. */
+export async function loadListOfAddress(path: string): Promise<void> {
+    const area = AREA_OF_ADDRESS[path.split('/')[1] ?? ''];
+
+    if (area !== undefined) {
+        await LISTS[area]();
+    }
+}

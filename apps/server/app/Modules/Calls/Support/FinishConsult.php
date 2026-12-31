@@ -15,6 +15,7 @@ use App\Modules\Calls\Events\ConsultMoved;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Payments\Contracts\ConsultFinal;
 use App\Modules\Payments\Contracts\RefundDoor;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -28,7 +29,7 @@ use LogicException;
  *   not enough   ended, `not_enough` with its sentence, and `refunds.not_enough_service_bp` owed back through the one door
  *   to office    ended without an outcome: the money waits, the consult stands on the list of the office
  *
- * TO CONNECT with WP-14: whoever has written `ended_at` and `service_outcome` last calls ConsultFinal::credit() here.
+ * With an outcome the consult begins to count for what its payer earns (ConsultFinal, plan-WP-14 decision 6). That never stops the end.
  */
 final class FinishConsult
 {
@@ -36,6 +37,7 @@ final class FinishConsult
         private readonly CallStates $states,
         private readonly CallBooking $bookings,
         private readonly RefundDoor $refunds,
+        private readonly ConsultFinal $final,
         private readonly CallNotices $notices,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
@@ -79,6 +81,9 @@ final class FinishConsult
             if ($part > 0) {
                 $this->refunds->owe($consult->booking_id, $part, 'call_not_enough');
             }
+        }
+        if ($outcome !== null) {
+            $this->final->credit($consult->booking_id);
         }
         $this->audit->audit('call.decided', $session, $before, ['decision' => $decision->value, 'service_outcome' => $outcome, 'by_system' => $by === null], $reason);
         ConsultMoved::after($consult);

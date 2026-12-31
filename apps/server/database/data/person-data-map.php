@@ -154,11 +154,12 @@ return [
         'wallet_payouts.account_enc' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'anonymise:account_enc', 'owner_wp' => 'WP-13', 'implemented' => true],
         'wallet_adjustments.user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => true],
         'wallet_adjustments.reason' => ['subject' => 'person', 'export' => 'none: words of the office about the payer; no page of the patient shows them', 'erase' => 'anonymise:reason', 'owner_wp' => 'WP-13', 'implemented' => true],
-        'coupon_redemptions.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'coupon_redemptions.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-14', 'implemented' => true],
+        'perk_credits.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => true],
         'invite_codes.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'delete', 'owner_wp' => 'WP-14', 'implemented' => false],
         'invite_redemptions.invitee_user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
         'loyalty_status.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'delete', 'owner_wp' => 'WP-14', 'implemented' => false],
-        'token_lots.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'token_lots.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-14', 'implemented' => true],
         'scheduled_notifications.user_id' => ['subject' => 'person', 'export' => 'none: pending reminders', 'erase' => 'delete', 'owner_wp' => 'WP-15', 'implemented' => true],
         'scheduled_notifications.person_id' => ['subject' => 'person', 'export' => 'none: pending reminders', 'erase' => 'delete', 'owner_wp' => 'WP-15', 'implemented' => true],
         'complaints.person_id' => ['subject' => 'person', 'export' => 'support.cases', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => true],
@@ -222,7 +223,7 @@ return [
         // Our own people and what they did. Whom of us a complaint is about stays with the complaint, for its years.
         'complaints.about_user_id', 'complaints.assigned_to', 'complaints.urgent_seen_by', 'consent_documents.published_by',
         'contact_messages.assigned_to', 'contact_messages.done_by', 'contact_messages.urgent_seen_by',
-        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by', 'critical_alerts.outcome_by',
+        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'consults.closed_by', 'coupons.created_by', 'coupons.switched_on_by', 'critical_alerts.outcome_by',
         'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
         'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
         // An offer goes with its doctor, whoever made it (plan-WP-11 decision 58).

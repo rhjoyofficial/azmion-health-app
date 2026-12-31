@@ -27,6 +27,8 @@ export type WorkConsult = {
     /** Age and sex only when the record is open to this doctor (after a pass: not before the consent). */
     patient: { name: string | null; age: number | null; sex: string | null };
     reasonMinChars: number;
+    /** Null: this doctor can not send the patient on now. */
+    referral: WorkReferral | null;
     urls: {
         /** Null: the record is not open now. */
         history: string | null;
@@ -36,6 +38,30 @@ export type WorkConsult = {
         templates: string;
         favourites: string;
     };
+};
+
+export type WorkReferralKind = 'referral' | 'second_opinion';
+
+/** DC-28: what the doctor may ask the patient after the call. */
+export type WorkReferral = {
+    url: string;
+    /** Without those that still wait. */
+    kinds: WorkReferralKind[];
+    validDays: number;
+    reasonMin: number;
+    reasonMax: number;
+};
+
+export type WorkReferralDoctor = {
+    id: string;
+    name: string;
+    line: string | null;
+    specialities: string[];
+};
+
+export type WorkReferralTargets = {
+    specialities: { id: string; name: string }[];
+    doctors: WorkList<WorkReferralDoctor>;
 };
 
 export type WorkNoteWords = {

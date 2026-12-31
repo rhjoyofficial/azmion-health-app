@@ -7,6 +7,7 @@ namespace App\Modules\DoctorPortal\Actions\Work;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Support\PatientProfile;
+use App\Modules\Booking\Support\ReferralOffer;
 use App\Modules\Calls\Http\Support\DoctorsCall;
 use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Calls\Support\ConsultStates;
@@ -33,6 +34,7 @@ final readonly class ShowWorkspace
         private ShowDraft $draft,
         private RxAddresses $addresses,
         private SettingsService $settings,
+        private ReferralOffer $referrals,
     ) {}
 
     /** The consult of this page, with the line in the access log. */
@@ -45,7 +47,7 @@ final readonly class ShowWorkspace
     }
 
     /** @return array<string, mixed> WorkConsult */
-    public function consult(ConsultState $consult): array
+    public function consult(User $doctor, ConsultState $consult): array
     {
         $opens = $this->access->opensRecord($consult);
         // Before the yes of the patient the doctor sees the first name and the age alone (plan-WP-19 decision 16).
@@ -59,6 +61,7 @@ final readonly class ShowWorkspace
                 'name' => $profile['name'] ?? null,
                 'age' => $profile['age'] ?? null, 'sex' => $profile['sex'] ?? null,
             ],
+            'referral' => $this->referrals->of($doctor, $consult->id),
             'reasonMinChars' => $this->settings->int('rx.amend_reason_min_chars'),
             'urls' => [
                 'history' => $opens ? "{$at}/history" : null,

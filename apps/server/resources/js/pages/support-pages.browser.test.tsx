@@ -23,6 +23,7 @@ import type { Locale } from '@/types/ui-kit';
 import CaseList from './admin/complaints/list';
 import CaseOne from './admin/complaints/one';
 import Reviews from './admin/reviews/list';
+import DoctorNotes from './admin/reviews/notes';
 import { reviewNumbers, reviewsPage } from './admin/reviews/samples';
 import AlarmPhones from './admin/support/alarm-phones';
 import ContactList from './admin/support/contact';
@@ -125,6 +126,22 @@ const pages: Record<string, { url: string; node: ReactElement }> = {
     reviews: {
         url: '/admin/reviews',
         node: <Reviews {...reviewsPage({ numbers: reviewNumbers })} />,
+    },
+    'consult-notes': {
+        url: '/admin/consult-notes',
+        node: (
+            <DoctorNotes
+                list={pageOf([
+                    {
+                        id: 'n-1',
+                        words: LONG,
+                        doctor: 'Dr. Rahima Khatun',
+                        givenAt: AT,
+                    },
+                    { id: 'n-2', words: null, doctor: null, givenAt: AT },
+                ])}
+            />
+        ),
     },
     inbox: {
         url: '/admin/support',
