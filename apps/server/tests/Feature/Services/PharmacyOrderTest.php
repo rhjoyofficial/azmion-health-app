@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Notify\Models\Notification;
+use App\Modules\Prescriptions\Support\PharmacyPapers;
 use App\Modules\Services\Actions\CancelOrder;
 use App\Modules\Services\Actions\Partner\AnswerOrder;
 use App\Modules\Services\Actions\Partner\OfferPrice;
@@ -132,6 +133,10 @@ it('shows the pharmacy the medicines of this order and not one word more of the 
         ->not->toContain('fever')->not->toContain($this->paper->id)->not->toContain((string) $this->paper->current_version_id)->not->toContain(mb_strtolower($this->paper->number))
         ->and($page['patient']['name'])->toBe($this->person->display_name)
         ->and($page['contact']['address'])->toBe(Rx::ADDRESS);
+    // Neither the contents nor the names of the other two.
+    $names = array_column(app(PharmacyPapers::class)->ofVersion((string) $this->paper->current_version_id)->lines, 'name', 'itemId');
+    expect($names)->toHaveCount(3)->and($all)->toContain(mb_strtolower($names[$this->items[1]]))
+        ->not->toContain(mb_strtolower($names[$this->items[0]]))->not->toContain(mb_strtolower($names[$this->items[2]]));
     pharm22_desk($order);
     expect(DB::table('access_logs')->where('basis', 'partner_order')->where('person_id', $this->person->id)->where('subject_id', $order->id)->count())->toBe(2);
 });
