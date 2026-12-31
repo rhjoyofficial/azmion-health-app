@@ -552,7 +552,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-(08|12|13|14|15|17|18|19) decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12|13|14|15|17|18|19|22) decisions? \d+/');
     }
 });
 

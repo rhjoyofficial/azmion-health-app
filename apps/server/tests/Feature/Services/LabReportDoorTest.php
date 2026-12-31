@@ -330,8 +330,9 @@ it('tells the patient and the doctor who had read it, in the app, with a way to 
         ->and(DB::table('message_logs')->whereIn('template_key', ['vault.report_withdrawn', 'vault.report_withdrawn.doctor'])->count())->toBe(0);
     $body = (string) $told[$this->user->id]->body_enc;
     expect($body)->not->toContain($item->title)->not->toContain($this->lab->name)->not->toContain('Rahima');
-    expect(NoticeFixtures::shown($this->user, 'vault.report_withdrawn'))->toMatchArray(['body' => $body, 'href' => "/app/people/{$this->person->id}/vault/values"])
-        ->and(NoticeFixtures::shown($doctor, 'vault.report_withdrawn.doctor')['href'])->toBe('/console/shared-records');
+    $shown = static fn (User $reader): array => collect(NoticeFixtures::page($reader)['list']['data'])->sole(static fn (array $row): bool => $row['title'] === $told[$reader->id]->title);
+    expect($shown($this->user))->toMatchArray(['body' => $body, 'href' => "/app/people/{$this->person->id}/vault/values"])
+        ->and($shown($doctor)['href'])->toBe('/console/shared-records');
 });
 
 it('says nothing of it to a doctor who may not read records any more', function (): void {
