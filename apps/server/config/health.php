@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\DataRights\Retention\RetentionCheck;
 use App\Core\Health\Checks\AiServiceCheck;
 use App\Core\Health\Checks\CacheCheck;
 use App\Core\Health\Checks\CallServerCheck;
@@ -43,6 +44,7 @@ return [
         CallsCheck::class,
         RecordingsCheck::class,
         QueueRunnerCheck::class,
+        RetentionCheck::class,
     ],
 
     // Each network check gives up after this many seconds.

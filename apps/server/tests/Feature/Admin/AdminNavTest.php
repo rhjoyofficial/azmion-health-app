@@ -109,6 +109,8 @@ const ADMIN_NAV_LEAVES = [
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
+    // WP-25: what was deleted after its time (AD-58).
+    'deletions' => ['reports > deletions', '/admin/deletions', ['foundation.backups.read_status']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 

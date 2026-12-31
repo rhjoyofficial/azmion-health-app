@@ -58,5 +58,6 @@
     "admin_access.forbidden.reset_needs_active_admin": "Only an active admin can reset a second step. The person who asked for this is locked or is not an admin. Nothing was changed.",
     "admin_access.forbidden.admin_grant_needs_active_admin": "Only an active admin can give admin power. The admin who asked for this is locked or is no longer an admin. Nothing was changed.",
     "admin_access.problem.own_number": "This is your own number. Somebody at the partner needs a login of their own.",
-    "admin_access.problem.partner_login_closed": "The login with this number is locked. Unlock it on the staff page first."
+    "admin_access.problem.partner_login_closed": "The login with this number is locked. Unlock it on the staff page first.",
+    "admin_access.problem.run_not_stopped": "Nothing is stopped here: it was released already."
 }

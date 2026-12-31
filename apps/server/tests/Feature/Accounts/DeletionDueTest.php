@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\Partitions;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\NoSmsGateway;
 use App\Core\Notify\Sms\SmsAnswer;
@@ -656,6 +657,40 @@ it('goes the whole way by itself: notice, seven days, erased', function (): void
         ->and($request->closed_at?->diffInDays($request->last_notice_at, true))->toBeGreaterThan(6.0)
         ->and($request->closed_at?->diffInDays($request->switched_off_at, true))->toBeGreaterThan(60.0)
         ->and(AccessFixtures::texts($phone, 'accounts.deletion_last_notice'))->toHaveCount(1);
+});
+
+/*
+ * plan-WP-25: retention.accounts.years_after_close has no rule of its own. This is why: an account is closed only by a deletion, and the
+ * hourly run ends every one of them after its wait, long before that year; one under a legal hold when the hold is over.
+ */
+it('erases every account that is closed, each within its wait, and one under a legal hold when the hold is over', function (): void {
+    // The tables kept by month (audit log, notices) have months for a while ahead only.
+    app(Partitions::class)->ensureAll(6);
+    $people = array_map(fn (): array => PeopleFixtures::patient(), range(1, 4));
+    foreach ($people as [, $person]) {
+        DeletionFixtures::off($person);
+    }
+    $hold = LegalHold::factory()->create(['person_id' => $people[0][1]->id]);
+    $closed = fn (): array => User::query()->where('status', 'closed')->orderBy('id')->pluck('id')->all();
+    expect($closed())->toHaveCount(4);
+    $live = function (int $days): void {
+        for ($day = 0; $day < $days; $day++) {
+            $this->clock->advance('1 day');
+            dueHour(10);
+            dueRun(10);
+            dueHour(11);
+            dueRun(11);
+        }
+    };
+
+    $live(75);
+    expect($closed())->toBe([$people[0][0]->id])->and(dueErased($people[0][1]))->toBeFalse();
+    $live(30);
+    expect($closed())->toBe([$people[0][0]->id]);
+
+    $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
+    $live(9);
+    expect($closed())->toBe([])->and(dueErased($people[0][1]))->toBeTrue();
 });
 
 // ---- stopped, and on again ----

@@ -47,3 +47,7 @@ Tests against a real call server: group `livekit` (`tests/Feature/Calls/RemovedT
 - The end of a consult belongs to WP-17: `Actions/WriteConsultEnd` is called by `ConsultClosing` of the Prescriptions module and by nobody else, inside a transaction that holds booking and consult. `Support/ConsultStates` gives a consult as plain values to a module that may not use these models; it asks nobody's right.
 - `call_drops.refund_id` and `support_task_id` get their FKs in migration 001100 (lead).
 - WP-24: the health worker's way into a call goes through `Support/MayEnter`.
+
+## What goes after its time (plan-WP-25)
+
+`Retention\OldCallQuality`, `OldRecordingViews` (as long as a recording itself) and `OldCallMessages` (when the years of the health record of that patient are over, not when the message is old) are rules of the nightly deletion (`app/Core/README.md`, `DataRights\Retention`). The guards of `recording_access_logs` and `call_messages` each have one door for them, and that of `call_messages` asks for a legal hold once more.

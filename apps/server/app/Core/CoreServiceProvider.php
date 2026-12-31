@@ -35,6 +35,9 @@ use App\Core\Database\PartitionsCommand;
 use App\Core\DataRights\Defaults\NoBlockers;
 use App\Core\DataRights\Defaults\NothingLive;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\DataRights\Retention\Console\RunRetention;
+use App\Core\DataRights\Retention\RetentionRule;
+use App\Core\DataRights\Retention\RetentionRules;
 use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Directory\DoctorNow;
 use App\Core\Directory\EmptyDoctorDirectory;
@@ -116,6 +119,7 @@ use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Queue\Events\JobAttempted;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
@@ -220,6 +224,13 @@ final class CoreServiceProvider extends ServiceProvider
         // the two tags always resolve; WP-12 and WP-13 tag their own beside them.
         $this->app->tag([NoBlockers::class], PersonDataRegistry::BLOCKERS);
         $this->app->tag([NothingLive::class], PersonDataRegistry::REMOVAL_CHECKS);
+        // What deletes after its time (plan-WP-25 decision 7): each module tags its rules.
+        $this->app->bind(RetentionRules::class, function (Application $app): RetentionRules {
+            /** @var list<RetentionRule> $rules */
+            $rules = iterator_to_array($app->tagged(RetentionRule::TAG), false);
+
+            return new RetentionRules($rules);
+        });
 
         // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
         // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.
@@ -287,7 +298,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class, RunMessages::class, RunReminders::class, EndOldMessages::class]);
+            $this->commands([VerifyAuditSeals::class, PartitionsCommand::class, RunMessages::class, RunReminders::class, EndOldMessages::class, RunRetention::class]);
         }
 
         // SampleMode commands (artisan only, never HTTP: RT-07)

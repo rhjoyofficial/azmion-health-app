@@ -93,6 +93,12 @@ function crossCheckSave(string $key, mixed $value, ?SettingScope $scope = null, 
     app(SettingsService::class)->set($key, $value, $scope ?? SettingScope::global(), 'test', $from === null ? null : CarbonImmutable::parse($from));
 }
 
+/** A shorter retention needs a second person (plan-WP-25, RetentionSecondPersonTest); here the other checks are under test, so the system saves it. */
+function crossCheckShorter(string $key, int $value): void
+{
+    app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'test');
+}
+
 function crossCheckRefused(string $key, mixed $value, string $message, ?SettingScope $scope = null, ?string $from = null): void
 {
     expect(fn () => crossCheckSave($key, $value, $scope, $from))->toThrow(InvalidSettingValue::class, $message);
@@ -155,10 +161,10 @@ it('keeps the key lists of the checks equal to the catalogue (a new helper, limi
 // login locked), and the wait of 60 days is longer than the shortest log an admin may choose (30 days).
 it('keeps the security log at least as long as an accepted deletion waits, from either side', function (): void {
     crossCheckRefused('retention.auth_events.days', 59, 'would delete the security log (59 days) before an accepted deletion ends (60 days)');
-    crossCheckSave('retention.auth_events.days', 60);
+    crossCheckShorter('retention.auth_events.days', 60);
     crossCheckRefused('data_rights.deletion_wait_days', 61, 'would delete the security log (60 days) before an accepted deletion ends (61 days)');
     crossCheckSave('data_rights.deletion_wait_days', 30);
-    crossCheckSave('retention.auth_events.days', 30);
+    crossCheckShorter('retention.auth_events.days', 30);
 
     expect($this->settings->int('retention.auth_events.days'))->toBe(30);
 });
@@ -174,8 +180,8 @@ it('refuses replay days not shorter than the recording retention (check 1)', fun
         ->and($check->problem('recordings.patient_replay_days', 1824, SettingScope::global(), $now, $this->settings))->toBeNull();
 
     // Through a save: the shortest retention (1 year) still leaves the longest replay (30 days) below it.
-    crossCheckSave('retention.recordings_video.years', 1);
-    crossCheckSave('retention.recordings.years', 1);
+    crossCheckShorter('retention.recordings_video.years', 1);
+    crossCheckShorter('retention.recordings.years', 1);
     crossCheckSave('recordings.patient_replay_days', 30);
 
     expect($this->settings->int('recordings.patient_replay_days'))->toBe(30);
@@ -494,7 +500,7 @@ it('refuses a low-data video bitrate not below the standard rendition (check 15,
 });
 
 it('refuses an export link that outlives its file (plan-WP-08 decision 47, Accounts module)', function (): void {
-    crossCheckSave('retention.exports.days', 2);
+    crossCheckShorter('retention.exports.days', 2);
     crossCheckRefused('data_rights.export_link_hours', 49, 'would let an export link (49 hours) outlive its file (2 days = 48 hours)');
     crossCheckSave('data_rights.export_link_hours', 48);
     crossCheckRefused('retention.exports.days', 1, 'would let an export link (48 hours) outlive its file (1 days = 24 hours)');

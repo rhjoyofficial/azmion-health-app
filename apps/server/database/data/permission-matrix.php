@@ -1288,4 +1288,11 @@ return [
         'scope' => 'R: as the second person only, with a fresh PIN, never the own payout and never what one asked for oneself',
         'reason' => 'plan-WP-13 decision 44: an admin may be the second person of finance, but marks nothing as paid',
     ],
+    [
+        'key' => 'foundation.retention.release', 'module' => 'M01', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Let a nightly deletion go on that the brake stopped',
+        'letters' => 'N N - N N N N N N N N N N R N',
+        'scope' => 'R: a written reason and a fresh PIN; exactly the rows that run had counted',
+        'reason' => 'plan-WP-25, departure of 31 Dec: foundation.backups.read_status only looks, and what is deleted never comes back',
+    ],
 ];
