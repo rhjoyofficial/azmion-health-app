@@ -616,6 +616,8 @@ const ERASE_TYPED = [
     'doctor_chat_messages' => ['body_enc'], 'doctor_chats' => ['release_reason'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
+    // WP-19: why a doctor opened the record in an emergency and what the office said of it stay with the access log, for its years (EmergencyReviewTest).
+    'emergency_accesses' => ['reason', 'review_note_enc'],
     // WP-22: where they live and who came to them (OrdersAtDeletionTest).
     'service_orders' => ['address_enc', 'visitor_name_enc', 'visitor_phone_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).
@@ -643,6 +645,8 @@ const ERASE_NOBODY_WROTE = [
     'money_approvals' => ['account_enc'],
     // WP-16: why somebody could not come in or was taken out, each a word of a list in the database.
     'call_participants' => ['removed_reason', 'tried_reason'],
+    // WP-24: why a report was not made, a word of ours.
+    'export_jobs' => ['failed_reason'],
     // WP-15c: why a review is not shown, a word of the list of the desk (ReviewReasons).
     'reviews' => ['reject_reason'],
     // WP-22: why money goes back, a step of the history and why a lab took a report back, each a word of a list.

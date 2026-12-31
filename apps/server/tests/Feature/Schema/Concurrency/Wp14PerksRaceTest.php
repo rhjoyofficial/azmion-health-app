@@ -219,7 +219,7 @@ describe('earning', function (): void {
             $credit = Perks::finished($friend);
             app()->forgetScopedInstances();
             app(CountPerks::class)->handle($credit->id);
-            Perks::past('perk_credits', $credit->id, ['counted_at' => CarbonImmutable::now('Asia/Dhaka')->startOfMonth()->subDay()]);
+            Perks::past('perk_credits', $credit->id, ['counted_at' => CarbonImmutable::now('Asia/Dhaka')->startOfMonth()->subDay()->utc()]);
 
             return InviteRedemption::query()->create(['invite_code_id' => InviteCodes::of($inviter->id)->id, 'invitee_user_id' => $friend->id,
                 'device_fingerprint_hash' => $phone === null ? null : hash('sha256', $phone, true)]);

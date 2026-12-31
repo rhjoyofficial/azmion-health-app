@@ -55,6 +55,7 @@ final readonly class ShowDutyAlert
             mayTake: $seat !== null && $isOpen && $alert->acknowledged_at === null,
             mayTakeOver: $seat !== null && ! $isMine && $this->desk->mayBeTakenOver($alert),
             mayWriteOutcome: $isOpen && $alert->acknowledged_at !== null && ($isMine || ($seat !== null && ($seat->isSupervisor || $alert->outcome !== null))),
+            mayCall: $isMine && $seat !== null,
         );
     }
 

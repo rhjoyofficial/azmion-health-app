@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\AI\Jobs\EndOldAiWordsJob;
+use App\Modules\AI\Jobs\EndOldTalksJob;
 use App\Modules\Calls\Jobs\DeleteOldRecordingsJob;
 use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Education\Jobs\CleanVideoFilesJob;
@@ -30,6 +31,8 @@ return [
         'retention.recordings_video.years' => DeleteOldRecordingsJob::class,
         'retention.transcripts.years' => EndOldAiWordsJob::class,
         'retention.ai_jobs.days' => EndOldAiWordsJob::class,
+        'retention.ai_chat.days' => EndOldTalksJob::class,
+        'retention.ai_chat_danger.years' => EndOldTalksJob::class,
         'retention.auth_events.days' => PruneAuthRecords::class,
         'retention.video_reports.years' => CleanVideoFilesJob::class,
         'retention.notifications.days' => 'messages:end-old',
@@ -47,8 +50,6 @@ return [
         CleanVideoFilesJob::class => ['kind' => 'reports'],
     ],
     'not_yet' => [
-        'retention.ai_chat.days' => 'chats of the helper (WP-21)',
-        'retention.ai_chat_danger.years' => 'chats of the helper with a danger sign (WP-21)',
         'retention.consent_records.years_after_close' => 'consents',
         'retention.audit_logs.years' => 'the audit trail, by whole months',
         'retention.access_logs.years' => 'who opened a record, by whole months',

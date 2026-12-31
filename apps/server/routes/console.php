@@ -17,7 +17,9 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Actions\Recordings\RecordingRequests;
+use App\Modules\Admin\Jobs\DailyMetricsJob;
 use App\Modules\Admin\Jobs\DrawSampleJob;
+use App\Modules\Admin\Jobs\EndReportFilesJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
@@ -39,7 +41,10 @@ use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
+use App\Modules\DoctorPortal\Jobs\EndUnpaidChatsJob;
 use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
+use App\Modules\DoctorPortal\Jobs\LateEmergencyReviewsJob;
+use App\Modules\DoctorPortal\Jobs\TellOfEmergencyAccessJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -63,6 +68,7 @@ use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
 use App\Modules\Payments\Jobs\NightlySumsJob;
+use App\Modules\Payments\Jobs\PayoutDueJob;
 use App\Modules\Payments\Jobs\PayShiftJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\ReleaseEarningsJob;
@@ -196,6 +202,8 @@ Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping
 Schedule::job(new SettleSaleDebtsJob)->everyFiveMinutes()->withoutOverlapping();
 // plan-WP-22: orders at partners whose time to pay is over.
 Schedule::job(new EndUnpaidOrdersJob)->everyMinute()->withoutOverlapping();
+// plan-WP-21 point 17: talks for a doctor on duty that nobody paid.
+Schedule::job(new EndUnpaidChatsJob)->everyMinute()->withoutOverlapping();
 // Decision 14: a partner that does not answer is reminded, and then its order ends with the money back.
 Schedule::job(new SilentPartnersJob)->everyFiveMinutes()->withoutOverlapping();
 // plan-WP-22 decision 6: an order at a pharmacy whose prescription was replaced or cancelled.
@@ -213,6 +221,8 @@ Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dha
 // Decisions 37 and 51: the shares whose days are over are ready to withdraw, and the hours of a shift whose own job was lost.
 Schedule::job(new PayShiftJob)->dailyAt('02:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new ReleaseEarningsJob)->dailyAt('05:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+// plan-WP-24 decision 13: on a day of the payout plan finance hears that a batch is due.
+Schedule::job(new PayoutDueJob)->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping(10);
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
@@ -318,5 +328,13 @@ Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')-
 
 // Doctor chats (plan-WP-19 decision 24): what a doctor left without an answer waits for the next shift.
 Schedule::job(new GiveBackChatsJob)->everyMinute()->withoutOverlapping();
+// Emergency access (plan-WP-19 decision 23): the patient's side hears of it when it has ended, and what nobody looked at in time is told each morning.
+Schedule::job(new TellOfEmergencyAccessJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new LateEmergencyReviewsJob)->dailyAt('09:10')->timezone('Asia/Dhaka')->withoutOverlapping();
 // The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
 Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The numbers of the first page of the admin panel (plan-WP-24 decision 4): the last three days anew.
+Schedule::job(new DailyMetricsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping(15);
+// The files of reports whose days are over.
+Schedule::job(new EndReportFilesJob)->hourlyAt(40)->withoutOverlapping(15);

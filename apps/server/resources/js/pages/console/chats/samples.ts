@@ -66,6 +66,8 @@ export const chat: WorkChat = {
     urls: {
         answer: '/console/chats/c1/answer',
         giveBack: '/console/chats/c1/give-back',
+        emergency:
+            '/console/emergency-access/ask?place=doctor_chat&place_id=c2',
         back: '/console/chats',
     },
 };

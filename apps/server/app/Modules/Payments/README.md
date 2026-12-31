@@ -78,3 +78,7 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 - `Contracts/BasketSums`: the sums and the payer of a basket, for a module that may not read our tables.
 - `Contracts/ConsultFinal`: told by the Calls module when a consult has its outcome.
 - `Support/DoctorSignal`: many consults with a discount at one doctor, for the person who approves a withdrawal. It decides nothing.
+
+## Money for the dashboard and the reports (WP-24)
+
+- `Contracts/MoneyFigures`: the one reader of the books for sums of a time. It says what each account and each kind of entry is; a new account or kind needs its place there, or `MoneyFiguresTest` is red. Numbers: paid, back, newly owed, the parts of the doctors, the partners and us. Always: paid + owed = back + doctors + partners + ours.

@@ -1205,6 +1205,8 @@ export type DataRequestPageProps = {
         undoAccept?: string | null;
         /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): an export that failed or ended without a file, while the one who asked still may; null otherwise. */
         retryExport: string | null;
+        /** PATCH { doctor_of }: the booking or prescription number of a signed paper (plan-WP-19 decision 27). Operations and admins, an open correction; null otherwise. Refusals under `doctor_of`. */
+        giveToSigner?: string | null;
         /** GET the record history page (type `data_request`). */
         history: string;
         back: string;

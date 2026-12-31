@@ -13,6 +13,7 @@ use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Models\DoctorChatMessage;
 use App\Modules\DoctorPortal\Support\HelperChats;
 use App\Modules\DoctorPortal\Support\OwnSideChats;
+use App\Modules\Payments\Support\PayAddress;
 use Illuminate\Support\Str;
 
 /** What was sent to a doctor on duty and what the doctor answered, for the side of the person (PA-77). No time is promised. */
@@ -36,6 +37,7 @@ final readonly class ReadOwnChat
         return [[
             'id' => $chat->id,
             'state' => $this->state($chat),
+            'fee' => $chat->status !== 'awaiting_payment' ? null : ['taka' => $chat->fee_taka, 'payBy' => $chat->pay_by?->toIso8601ZuluString(), 'payUrl' => PayAddress::chat($chat->person_id, $chat->id)],
             'lines' => array_values($lines->take(self::LINES)->reverse()->reject(static fn (DoctorChatMessage $one): bool => $one->sender_side === 'system')
                 ->map(static fn (DoctorChatMessage $one): array => [
                     'id' => $one->id, 'isDoctor' => $one->sender_side === 'doctor', 'text' => $one->body_enc,
@@ -46,10 +48,12 @@ final readonly class ReadOwnChat
         ], $chat->person_id, $basis];
     }
 
-    /** @return 'waiting'|'late'|'answered'|'closed' */
+    /** @return 'unpaid'|'unpaid_ended'|'waiting'|'late'|'answered'|'closed' */
     private function state(DoctorChat $chat): string
     {
         return match (true) {
+            $chat->status === 'awaiting_payment' => 'unpaid',
+            $chat->status === 'expired' && $chat->fee_taka > 0 => 'unpaid_ended',
             $chat->answered_at !== null => $chat->status === 'closed' ? 'closed' : 'answered',
             in_array($chat->status, ['closed', 'expired'], true) => 'closed',
             default => $chat->sla_due_at->lessThan($this->clock->now()) ? 'late' : 'waiting',

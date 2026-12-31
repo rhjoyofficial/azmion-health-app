@@ -168,6 +168,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'prescriptions.consults.close_for_doctor',
             // plan-WP-13 decision 44: an admin may be the second person of finance, and only that.
             'payments.payout_items.agree_not_paid',
+            // plan-WP-24, main's word of 31 Dec: to take a report out of the house as a file is a right of its own.
+            'admin.reports.export',
             // plan-WP-19 decisions 9 and 10: the notes of an own consult, own templates and favourites.
             'doctor_portal.notes.write', 'doctor_portal.templates.manage_own',
             // plan-WP-25, departure of 31 Dec: to look at the deletions is not the right to let a stopped one go on.
@@ -177,6 +179,15 @@ describe('the matrix file against spec/03 section 3', function (): void {
             expect($row['description'] ?? '')->not->toBe('')
                 ->and($row['reason'] ?? '')->not->toBe('');
         }
+    });
+
+    it('lets nobody take a report away as a file who may not run one (plan-WP-24)', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+        $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
+
+        expect($holders('admin.reports.export'))->toBe(['OPS', 'FIN', 'ML', 'ADM', 'APR'])
+            ->and(array_diff($holders('admin.reports.export'), $holders('admin.reports.run')))->toBe([])
+            ->and($byKey['admin.reports.export']['touches_health_data'])->toBeTrue();
     });
 
     it('grants the four settings edit keys as spec/03 M11 says (plan-WP-05 decision 17)', function (): void {

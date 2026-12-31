@@ -668,6 +668,7 @@ export type AlertState =
 /** App\Modules\Vault\Support\AlertOutcome. */
 export type AlertOutcomeWord =
     | 'contacted_patient'
+    | 'called_in_app'
     | 'advised_emergency'
     | 'not_reached'
     | 'false_alarm'
@@ -978,6 +979,10 @@ export type DutyAlertPageProps = {
     outcomeUrl: string | null;
     /** Why: POST, answers DutyAlertNumber: the number is never in the props. Who: the doctor who has it. Basis: D38. */
     numberUrl: string | null;
+    /** Why: POST: the free consult in which they call the patient; null when it is not theirs. Who: the doctor who has it. Basis: plan-WP-19 decision 21. */
+    callUrl: string | null;
+    /** Why: the question of an emergency access (RL-03). Who: whoever may open one on their shift. Basis: plan-WP-19 decision 22. */
+    emergencyUrl: string | null;
     /** Why: back to the list. Who: the doctor on duty. Basis: D32. */
     backUrl: string;
 };

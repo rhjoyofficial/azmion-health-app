@@ -9,6 +9,7 @@ use App\Modules\Booking\Actions\Queue\AcceptOffer;
 use App\Modules\Booking\Actions\Queue\DeclineOffer;
 use App\Modules\Booking\Actions\Queue\FinishPatient;
 use App\Modules\Booking\Actions\Queue\OfferByHand;
+use App\Modules\Booking\Actions\Queue\ShowBoard;
 use App\Modules\Booking\Actions\Queue\ShowDutyDesk;
 use App\Modules\Booking\Actions\Queue\ShowLine;
 use App\Modules\Booking\Actions\Queue\TakePatientBack;
@@ -45,6 +46,11 @@ final class DutyDeskController
         $finish->handle(self::doctor($request), strtolower($entry));
 
         return redirect()->route('console.duty.index', status: 303);
+    }
+
+    public function board(Request $request, ShowBoard $board): Response
+    {
+        return Inertia::render('console/duty/board', $board->handle(self::doctor($request), $request));
     }
 
     public function queue(Request $request, ShowLine $line): Response

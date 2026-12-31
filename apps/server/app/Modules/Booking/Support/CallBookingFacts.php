@@ -20,5 +20,7 @@ final readonly class CallBookingFacts
         public bool $actingFor,
         public int $doctorGraceMinutes,
         public int $patientGraceMinutes,
+        /** A doctor calls after a dangerous value: the patient did not book, so they are rung before they have said yes. */
+        public bool $isAfterAlert,
     ) {}
 }

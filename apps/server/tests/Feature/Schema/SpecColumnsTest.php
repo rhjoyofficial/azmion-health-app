@@ -39,7 +39,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'last_notice_at' => 'WP-08 51', 'last_notice_to' => 'WP-08 51', 'stopped_at' => 'WP-08 51', 'stopped_by' => 'WP-08 51',
     ],
     // plan-WP-08: the download limit of an export (decision 30).
-    'export_jobs' => ['download_count' => 'WP-08 30'],
+    // plan-WP-24, migration 024010: the shape of the file, the moment it speaks of, why it failed, and one running order for one question (11).
+    'export_jobs' => ['download_count' => 'WP-08 30', 'format' => 'WP-24 11', 'as_of' => 'WP-24 8', 'failed_reason' => 'WP-24 8', 'params_hash' => 'WP-24 11'],
     // plan-WP-08: the support-checked number move with two people (decision 37).
     'phone_change_requests' => [
         'new_phone_enc' => 'WP-08 37', 'approved_by' => 'WP-08 37', 'approved_at' => 'WP-08 37', 'name_matched' => 'WP-08 37',
@@ -78,6 +79,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'partners' => ['commission_bp' => 'WP-22 20'],
     // plan-WP-18, 18b: what the danger check answered and which alert a value joined; who took an alert first, who answered, whom it reached.
     'observations' => ['deleted_at' => 'WP-18 26', 'danger_check' => 'WP-18 25', 'folded_into_alert_id' => 'WP-18 28'],
+    // plan-WP-19 decision 23: what the reviewer wrote.
+    'emergency_accesses' => ['review_note_enc' => 'WP-19 23'],
     'critical_alerts' => [
         'acknowledged_by' => 'WP-18 33', 'outcome_at' => 'WP-18 34', 'outcome_by' => 'WP-18 34', 'earlier_outcomes_enc' => 'WP-18 34',
         'patient_sms_at' => 'WP-18 36', 'nobody_told_at' => 'WP-18 35',
@@ -244,9 +247,9 @@ const SPEC_COLUMN_DEPARTURES = [
     'medication_reminders' => ['step_days' => 'WP-17 37', 'week_days' => 'WP-17 37', 'month_day' => 'WP-17 37', 'minutes_before' => 'WP-17 37'],
     'consults' => ['close_reason_enc' => 'WP-17 24', 'closed_by' => 'WP-17 24', 'closed_for_doctor' => 'WP-17 24', 'doctor_changed_at' => 'WP-16 19'],
     'consult_notes' => ['closed_unsigned_at' => 'WP-19 9'],
+    'doctor_chats' => ['claimed_shift_id' => 'WP-19 24', 'release_reason' => 'WP-19 24', 'pay_by' => 'WP-21 17'],
     // What a copy is called in its store, until when its data go, and what a restore proved.
     'backup_runs' => ['label' => 'WP-25 1', 'data_until' => 'WP-25 1', 'proof' => 'WP-25 5'],
-    'doctor_chats' => ['claimed_shift_id' => 'WP-19 24', 'release_reason' => 'WP-19 24'],
 ];
 
 /** Spec columns with another name: health data is encrypted, and an encrypted column says so (plan-WP-17 decision 20). */

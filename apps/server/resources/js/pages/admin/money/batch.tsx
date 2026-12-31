@@ -25,6 +25,7 @@ import {
     useDecide,
 } from './parts';
 import { AccountLines } from './account-lines';
+import { BankList } from './bank-list';
 import type { Decide } from './parts';
 import { BatchBadge, useWholeAccount } from './payout-parts';
 
@@ -43,6 +44,7 @@ export default function Batch({
     isMaker,
     approveUrl,
     cancelUrl,
+    bankListUrl,
     listUrl,
 }: BatchPage) {
     const { t } = useI18n();
@@ -120,6 +122,9 @@ export default function Batch({
                     )}
                 </div>
             </section>
+            {bankListUrl === null ? null : (
+                <BankList url={bankListUrl} decide={decide} />
+            )}
             <section className="flex flex-col gap-3">
                 <h2 className="text-h2 text-text-primary">
                     {t('money_office.batch.lines')}

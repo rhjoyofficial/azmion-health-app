@@ -127,7 +127,7 @@ const VPC_FIELDS = [
     'DutyAlertTaken' => ['at' => 'string', 'by' => 'string | null'],
     'DutyAlertHolder' => ['id' => 'string | null', 'name' => 'string | null', 'isYou' => 'boolean'],
     'DutyAlertOutcome' => ['outcome' => 'AlertOutcomeWord', 'note' => 'string | null', 'at' => 'string', 'by' => 'string | null'],
-    'DutyAlertPageProps' => ['state' => 'AlertState', 'secondsLeft' => 'number | null', 'raisedAt' => 'string', 'escalatedAt' => 'string | null', 'escalation' => "'no_shift' | 'not_acknowledged' | 'no_outcome' | 'not_reached' | null", 'isNobodyTold' => 'boolean', 'person' => 'DutyAlertPerson', 'value' => 'DutyAlertValue', 'latest' => 'DutyAlertValue | null', 'limits' => 'ValueRange', 'taken' => 'DutyAlertTaken | null', 'holder' => 'DutyAlertHolder | null', 'outcomes' => 'DutyAlertOutcome[]', 'acknowledgeUrl' => 'string | null', 'takeOverUrl' => 'string | null', 'outcomeUrl' => 'string | null', 'numberUrl' => 'string | null', 'backUrl' => 'string'],
+    'DutyAlertPageProps' => ['state' => 'AlertState', 'secondsLeft' => 'number | null', 'raisedAt' => 'string', 'escalatedAt' => 'string | null', 'escalation' => "'no_shift' | 'not_acknowledged' | 'no_outcome' | 'not_reached' | null", 'isNobodyTold' => 'boolean', 'person' => 'DutyAlertPerson', 'value' => 'DutyAlertValue', 'latest' => 'DutyAlertValue | null', 'limits' => 'ValueRange', 'taken' => 'DutyAlertTaken | null', 'holder' => 'DutyAlertHolder | null', 'outcomes' => 'DutyAlertOutcome[]', 'acknowledgeUrl' => 'string | null', 'takeOverUrl' => 'string | null', 'outcomeUrl' => 'string | null', 'numberUrl' => 'string | null', 'callUrl' => 'string | null', 'emergencyUrl' => 'string | null', 'backUrl' => 'string'],
     'CallNumber' => ['number' => 'string | null', 'whose' => 'string | null', 'isOwn' => 'boolean'],
     'DutyAlertNumber' => ['data' => 'CallNumber'],
 ];
@@ -188,7 +188,7 @@ const VPC_VALUE_SCHEMAS = [
         'escalation' => 'string|null', 'is_nobody_told' => 'boolean', 'person' => 'object', 'person.name' => 'string|null', 'person.age' => 'integer|null', 'person.sex' => 'string|null',
         'value' => 'DutyAlertValue', 'latest' => 'DutyAlertValue|null', 'limits' => 'object', 'limits.low' => 'string|null', 'limits.high' => 'string|null', 'taken' => 'object|null', 'taken.at' => 'string date-time',
         'taken.by' => 'string|null', 'holder' => 'object|null', 'holder.id' => 'string|null uuid', 'holder.name' => 'string|null', 'holder.is_you' => 'boolean', 'outcomes' => 'array of object',
-        'outcomes.outcome' => 'string contacted_patient/advised_emergency/not_reached/false_alarm/other', 'outcomes.note' => 'string|null', 'outcomes.at' => 'string date-time',
+        'outcomes.outcome' => 'string contacted_patient/called_in_app/advised_emergency/not_reached/false_alarm/other', 'outcomes.note' => 'string|null', 'outcomes.at' => 'string date-time',
         'outcomes.by' => 'string|null', 'may_acknowledge' => 'boolean', 'may_take_over' => 'boolean', 'may_write_outcome' => 'boolean', 'may_see_number' => 'boolean',
     ],
     // No id: the doctor on duty has no way to the value and none to the report.

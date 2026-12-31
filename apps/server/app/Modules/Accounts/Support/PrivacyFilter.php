@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Auth\Contracts\ConsultAccessResolver;
+use App\Core\Auth\Contracts\EmergencyAccessResolver;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
@@ -21,7 +22,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * question: the person and the family managers see everything (markedIds() names what is hidden from somebody), anybody
  * else misses what is hidden from everyone or from them.
  *
- * A hidden consult hides its prescriptions and their papers in the records too, in every one of these answers (PaperOfPrescription).
+ * A hidden consult hides its prescriptions and their papers in the records too, and every other paper that was sent in the call, in every one of
+ * these answers (PaperOfPrescription).
  *
  * It fails closed: an unknown item type or table, a person who is not there (erased, removed) or a viewer PersonAccess
  * knows no basis for gets nothing. It takes items away and never gives access: which scope the viewer needs is asked
@@ -31,8 +33,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * same query stands beside the filter and lets rows past it. Put such a choice before it, or in a where() of its own.
  *
  * The doctor of a consult (RL-01 a) has no basis in PersonAccess: Core's ConsultAccessResolver answers for them, and they see everything
- * but the hidden items. It is asked only when PersonAccess says no. Emergency access has no answer here yet, so the filter shows such a
- * doctor nothing; the way out is never to leave the filter out: WP-19 adds it to seesAll().
+ * but the hidden items. It is asked only when PersonAccess says no. The doctor with an open emergency
+ * access is answered the same way by EmergencyAccessResolver (plan-WP-19 decision 22): what is hidden stays hidden in an emergency too.
  *
  *   Prescription::query()->withoutHiddenFor($viewer, $personId)->orderByDesc('issued_at')
  */
@@ -180,7 +182,10 @@ final class PrivacyFilter
             return $basis === PersonBasis::Own || $basis === PersonBasis::FamilyManager;
         }
 
-        return Str::isUuid($personId) && Container::getInstance()->make(ConsultAccessResolver::class)->hasConsultWith($viewer, $personId)
+        $container = Container::getInstance();
+
+        return Str::isUuid($personId)
+            && ($container->make(ConsultAccessResolver::class)->hasConsultWith($viewer, $personId) || $container->make(EmergencyAccessResolver::class)->hasOpenWindow($viewer, $personId))
             && Person::query()->open()->whereKey($personId)->exists() ? false : null;
     }
 

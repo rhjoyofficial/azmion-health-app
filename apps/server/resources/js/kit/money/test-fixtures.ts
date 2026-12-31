@@ -48,6 +48,7 @@ export const payPage: PayPage = {
     bookingUrl: BOOKING_AT,
     isDueAlone: false,
     isOrder: false,
+    isChat: false,
 };
 
 export const waitPage: WaitPage = {
@@ -55,6 +56,7 @@ export const waitPage: WaitPage = {
     stateUrl: STATE_AT,
     bookingUrl: BOOKING_AT,
     isOrder: false,
+    isChat: false,
     payAgainUrl: null,
     paymentUrl: PAYMENT_AT,
 };
@@ -89,6 +91,7 @@ export const paymentPage: MyPaymentPage = {
     isPaperBeingMade: false,
     bookingUrl: BOOKING_AT,
     isOrder: false,
+    isChat: false,
     askRefundUrl: `${PAYMENT_AT}/refund-request`,
     isRefundAsked: false,
     refundAnswer: null,

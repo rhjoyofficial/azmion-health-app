@@ -60,6 +60,8 @@
     "admin_nav.data_requests": "ডেটা অধিকারের অনুরোধ",
     "admin_nav.legal_holds": "আইনি সংরক্ষণ",
     "admin_nav.consent_texts": "সম্মতির লেখা",
+    "admin_nav.reports_run": "সংখ্যা ও যোগফল",
+    "admin_nav.report_files": "রিপোর্টের ফাইল",
     "admin_nav.consent_log": "সম্মতির লগ",
     "admin_nav.doctor_applications": "ডাক্তারদের আবেদন",
     "admin_nav.duty_roster": "ডিউটি রোস্টার",
@@ -76,5 +78,8 @@
     "admin_nav.partner_orders": "অর্ডার",
     "admin_nav.reviews": "রিভিউ",
     "admin_nav.consult_notes": "ডাক্তারদের মন্তব্য",
-    "admin_nav.deletions": "মুছে ফেলা"
+    "admin_nav.deletions": "মুছে ফেলা",
+    "admin_nav.audit_log": "কাজের খাতা",
+    "admin_nav.recording_views": "রেকর্ডিং কে দেখেছেন",
+    "admin_nav.incident": "কিছু ভুল হয়েছে"
 }

@@ -17,6 +17,8 @@ const props: AdminHomePageProps = {
     ],
     activeRole: 'ADM',
     actions: { setActiveRole: '/admin/active-role' },
+    lateEmergencies: null,
+    work: null,
 };
 
 const words = {

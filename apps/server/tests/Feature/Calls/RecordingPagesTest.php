@@ -51,6 +51,8 @@ const RECPAGE16_DOORS = [
     'GET admin/recording-requests' => ['OPS', 'ML', 'ADM'],
     'POST admin/recording-requests/{recordingRequest}/decide' => ['ML', 'ADM'],
     'POST admin/recording-requests/{recordingRequest}/deliver' => ['OPS'],
+    // Who looked at recordings, in numbers: the right to read the audit log (WP-24b).
+    'GET admin/recording-views' => ['ML', 'ADM'],
     'GET admin/quality-reviews' => ['ML'],
     'GET admin/quality-reviews/{review}' => ['ML'],
     'POST admin/quality-reviews/{review}' => ['ML'],
@@ -113,6 +115,9 @@ it('gives each page the props it is written for', function (): void {
         $open($lead, Surface::Admin, '/admin/recording-requests'),
         $open($lead, Surface::Admin, '/admin/quality-reviews'),
         $open($lead, Surface::Admin, '/admin/quality-reviews/'.QualityReview::query()->sole()->id),
+        $open($lead, Surface::Admin, '/admin/emergency-access'),
+        $open($lead, Surface::Admin, '/admin/incidents/new'),
+        $open($scene->doctorLogin, Surface::Console, '/console/incidents/new'),
     ];
     expect(array_column($seen, 0))->toEqualCanonicalizing(array_keys(RecordingPagesContract::PAGES))
         ->and($seen[0][1]['recordings']['data'])->toHaveCount(1)->and($seen[1][1]['urls'])->toBe(['play' => PublicUrl::to($page), 'close' => PublicUrl::to("{$page}/close"), 'request' => null])

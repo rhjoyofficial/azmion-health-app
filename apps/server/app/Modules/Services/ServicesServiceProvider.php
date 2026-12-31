@@ -6,6 +6,7 @@ namespace App\Modules\Services;
 
 use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
@@ -29,6 +30,7 @@ use App\Modules\Services\Support\NoticedOrders;
 use App\Modules\Services\Support\OrderDebts;
 use App\Modules\Services\Support\OrderNotices;
 use App\Modules\Services\Support\OrderPurpose;
+use App\Modules\Services\Support\OrdersDesk;
 use App\Modules\Services\Support\OrderStillSays;
 use App\Modules\Services\Support\PartnerBook;
 use App\Modules\Vault\Contracts\PartnerOrderRight;
@@ -42,6 +44,9 @@ final class ServicesServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(OrdersDesk::class, DeskWork::TAG);
+
         // What the Payments module asks an order (plan-WP-22 "Interfaces").
         $this->app->bind(SaleDebts::class, OrderDebts::class);
         $this->app->bind(PartnerShares::class, PartnerBook::class);

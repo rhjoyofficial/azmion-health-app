@@ -13,6 +13,9 @@ import type {
     CancelOffer,
     Coverage,
     HelpNow,
+    IntakeAnswer,
+    IntakeQuestion,
+    VoiceNote,
 } from './booking-pages';
 
 /** App\Modules\Booking\Support\InstantState; only `open` can be bought. */
@@ -178,6 +181,8 @@ export type DutyDeskPage = {
     offer: DutyOffer | null;
     /** Why: the patient after the yes. Who: duty. Basis: D39. */
     patient: DutyPatient | null;
+    /** Why: the board of the shift; null without one. Who: duty. Basis: plan-WP-19 decision 20. */
+    boardUrl: string | null;
     /** Why: the whole line; null for whoever supervises no running shift. Who: supervisor. Basis: route table. */
     lineUrl: string | null;
 };
@@ -212,6 +217,10 @@ export type LineRow = {
     backUrl: string | null;
     /** Why: POST { reason }, "did not take place", everything goes back; null unless a doctor has the patient. Who: supervisor. Basis: D41. */
     notTakenPlaceUrl: string | null;
+    /** Why: the question of an emergency access (RL-03). Who: supervisor. Basis: plan-WP-19 decision 22. */
+    emergencyUrl: string | null;
+    /** Why: POST { reason }, answers FormAnswer: the form and the voice note. Who: supervisor of the shift. Basis: plan-WP-19 decision 20. */
+    formUrl: string | null;
 };
 
 /** A doctor who is there and holds nobody. */
@@ -254,4 +263,43 @@ export type NoShowBlock = {
     isSettled: boolean;
     /** Why: the payment, where finance gives money back by hand; null before that and without the right. Support asks with `askRefundUrl` of the page. Who: office with `payments.refunds.issue`. Basis: D42, WP-13 D26. */
     refundUrl: string | null;
+};
+
+/** A doctor of the shift, for its supervisor. */
+export type BoardMember = {
+    id: string;
+    name: string;
+    status: DutySwitch;
+};
+
+/** component `console/duty/board` (DC-19, plan-WP-19 decision 20) */
+export type DutyBoardPage = {
+    /** Null: no shift of theirs runs now, and nothing below. */
+    shift: { id: string; endsAt: string } | null;
+    serverNow: string;
+    counts: {
+        waiting: number;
+        offered: number;
+        assigned: number;
+        doctors: number;
+    };
+    /** A patient is offered to this doctor: the desk has the buttons. */
+    hasOffer: boolean;
+    isSupervisor: boolean;
+    /** Empty for a duty doctor (RL-07), and so is `rows`. */
+    members: BoardMember[];
+    rows: LineRow[];
+    /** More patients than fit here: the whole line has them. */
+    hasMore: boolean;
+    reasonMin: number;
+    reasonMax: number;
+    deskUrl: string;
+    lineUrl: string | null;
+};
+
+/** The answer to a written reason: what the patient wrote and said before the consult, and nothing else of the record. */
+export type FormAnswer = {
+    questions: IntakeQuestion[];
+    answers: IntakeAnswer[];
+    voice: VoiceNote | null;
 };

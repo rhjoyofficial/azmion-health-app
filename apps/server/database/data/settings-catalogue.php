@@ -1395,6 +1395,14 @@ return [
         'description' => 'The patient helper may read and explain reports.',
     ],
     [
+        'key' => 'helper.rewording', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The AI may say an approved text in simpler words. Only after the test phrases were passed.',
+    ],
+    [
         'key' => 'helper.medicine_explainer', 'spec_row' => 'helper.medicine_explainer', 'type' => 'bool',
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
@@ -3284,6 +3292,14 @@ return [
         'description' => 'Until when a patient can cancel a paid order alone and get all of the money back.',
     ],
     [
+        'key' => 'rate_limits.emergency_access', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [5, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on opening records by emergency access, per user: [count, minutes].',
+    ],
+    [
         'key' => 'rate_limits.service_orders', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
         'default' => [20, 60],
         'min' => 1, 'max' => 10000, 'allowed' => null,
@@ -3428,5 +3444,30 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Weekday on which a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday).',
+    ],
+    // plan-WP-24, 24a.
+    [
+        'key' => 'reports.max_rows', 'spec_row' => null, 'type' => 'int',
+        'default' => 200000,
+        'min' => 1000, 'max' => 1000000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rows a file of a report may have. Above it the page asks for fewer days.',
+    ],
+    [
+        'key' => 'reports.max_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 366,
+        'min' => 31, 'max' => 1100, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days that one report may cover.',
+    ],
+    [
+        'key' => 'desk.late_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 720, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours after which work on the desk is late when it has no date of its own.',
     ],
 ];

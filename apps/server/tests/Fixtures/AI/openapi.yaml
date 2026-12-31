@@ -241,11 +241,12 @@ components:
     Topic:
       type: object
       additionalProperties: false
-      required: [code, title, phrases]
+      required: [code, title, phrases, text]
       properties:
         code: { type: string, pattern: '^[a-z0-9_]{1,60}$' }
         title: { type: string, maxLength: 200 }
         phrases: { type: array, maxItems: 100, items: { type: string, maxLength: 200 } }
+        text: { type: string, maxLength: 4000 }
     DoctorKind:
       type: object
       additionalProperties: false
@@ -403,12 +404,13 @@ components:
         level: { type: string, enum: [normal, beyond_normal, danger] }
     TopicResult:
       type: object
-      description: 'What it is about: codes out of the lists that were given, or null. There is no field for words of the AI (plan-WP-21 decision 7).'
+      description: 'What it is about: codes out of the lists that were given, or null. The one text is the given text of the topic in simpler words (plan-WP-21 point 19); the server checks it and shows its own text when it does not pass.'
       additionalProperties: false
-      required: [topic, speciality]
+      required: [topic, speciality, text]
       properties:
         topic: { type: string, maxLength: 60, nullable: true }
         speciality: { type: string, maxLength: 100, nullable: true }
+        text: { type: string, maxLength: 4000, nullable: true }
     EvaluationResult:
       type: object
       additionalProperties: false

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Models\User;
+use App\Modules\Booking\Enums\QueueStatus;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Enums\ShiftKind;
@@ -12,6 +14,7 @@ use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Doctors\Support\DoctorsOnDuty;
 use App\Modules\Doctors\Support\DutySeats;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -57,6 +60,27 @@ final class DutyPost
     public static function entry(string $entryId): QueueEntry
     {
         return (Str::isUuid($entryId) ? QueueEntry::query()->find($entryId) : null) ?? throw new NotFoundHttpException;
+    }
+
+    /** Who stands in this place of the line, when it is not over and is one of this shift. Whoever still waits belongs to every shift that runs. */
+    public static function personInLine(string $entryId, string $shiftId): ?string
+    {
+        $entry = self::liveOf($shiftId)->whereKey($entryId)->first(['booking_id']);
+
+        return $entry === null ? null : Booking::query()->findOrFail($entry->booking_id, ['id', 'person_id'])->person_id;
+    }
+
+    /** Is this booking still in the line, or with a doctor of this shift? */
+    public static function isOfShift(string $bookingId, string $shiftId): bool
+    {
+        return self::liveOf($shiftId)->where('booking_id', $bookingId)->exists();
+    }
+
+    /** @return Builder<QueueEntry> */
+    private static function liveOf(string $shiftId): Builder
+    {
+        return QueueEntry::query()->whereIn('status', [QueueStatus::Waiting->value, QueueStatus::Offered->value, QueueStatus::Assigned->value])
+            ->where(static fn ($of) => $of->whereNull('duty_shift_id')->orWhere('duty_shift_id', $shiftId));
     }
 
     /**

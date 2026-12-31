@@ -4,7 +4,7 @@ import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { DeletionRule, DeletionRun } from './types';
+import type { DeletionRule, DeletionRun } from '../types';
 
 const tones: Record<DeletionRun['status'], BadgeTone> = {
     counted: 'neutral',

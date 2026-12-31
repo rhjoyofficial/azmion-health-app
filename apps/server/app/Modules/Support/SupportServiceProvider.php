@@ -6,6 +6,7 @@ namespace App\Modules\Support;
 
 use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\CallsInstead;
@@ -13,6 +14,8 @@ use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\ReminderRound;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
+use App\Core\Reports\Number;
+use App\Core\Reports\Report;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
 use App\Modules\Booking\Contracts\ReviewDoor;
@@ -27,13 +30,17 @@ use App\Modules\Support\Listeners\OpenTaskForLockedOut;
 use App\Modules\Support\Messages\CallAboutBooking;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Support\Messages\ThreadStillSays;
+use App\Modules\Support\Numbers\ComplaintsCame;
+use App\Modules\Support\Numbers\Stars;
 use App\Modules\Support\Reminders\BookingReminders;
+use App\Modules\Support\Reports\ComplaintsReport;
 use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
 use App\Modules\Support\Support\DangerWords;
 use App\Modules\Support\Support\OpenComplaints;
 use App\Modules\Support\Support\SharesHeldByComplaints;
+use App\Modules\Support\Support\SupportDesk;
 use App\Modules\Support\Support\WayToReview;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
@@ -64,6 +71,15 @@ final class SupportServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(SupportDesk::class, DeskWork::TAG);
+        $this->app->tag(ComplaintsCame::class, Number::TAG);
+        foreach (array_keys(Stars::KINDS) as $kind) {
+            $this->app->bind("support.number.{$kind}", static fn (): Stars => new Stars($kind));
+            $this->app->tag("support.number.{$kind}", Number::TAG);
+        }
+        $this->app->tag(ComplaintsReport::class, Report::TAG);
+
         foreach (self::HANDLERS as $handler) {
             $this->app->singleton($handler);
         }

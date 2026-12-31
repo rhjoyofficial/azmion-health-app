@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
@@ -12,6 +13,7 @@ use App\Modules\Payments\Actions\Fees\AnswerFeeOffer;
 use App\Modules\Payments\Actions\Fees\ProposeFee;
 use App\Modules\Payments\Actions\Fees\WithdrawFeeOffer;
 use App\Modules\Payments\Support\DoctorFeesTab;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
@@ -20,6 +22,7 @@ use Tests\Support\FeeFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\OfferTemplates;
 use Tests\Support\SettingsFixtures;
+use Tests\Support\TextFixtures;
 
 /*
  * The privacy of the pages about fees (plan-WP-11 R9), with marked values: what staff typed for the audit log is never told to
@@ -37,6 +40,12 @@ beforeEach(function (): void {
     $this->admin = AccessFixtures::staff(['ADM'], 'Marker Staffname');
     AccessFixtures::signIn($this->admin);
 });
+
+/** What notices say, title and opened body, and what they point to. The body lies sealed in the row itself. @param  Collection<int, Notification>  $notices */
+function feec_notices_say(Collection $notices): string
+{
+    return $notices->map(fn (Notification $one): string => $one->title.' '.$one->body_enc.' '.json_encode($one->data))->implode(' ');
+}
 
 /** A talk that uses every way staff can type a reason. */
 function feec_whole_talk(User $admin, Doctor $doctor): void
@@ -58,7 +67,7 @@ it('tells the doctor a reason only with a no, and never who decided', function (
     feec_whole_talk($this->admin, $this->doctor);
     $this->actingAs($this->login)->withSession(FlowsFixtures::webSession($this->login, Surface::Console));
     $sent = (string) $this->withHeaders(SettingsFixtures::inertia())->get('/console/fee-offers')->assertOk()->getContent();
-    $notices = json_encode(DB::table('notifications')->where('user_id', $this->login->id)->get());
+    $notices = feec_notices_say(Notification::query()->where('user_id', $this->login->id)->get());
 
     foreach ([$sent, $notices] as $text) {
         expect($text)->not->toContain('MARKER')->not->toContain('Marker Staffname')->not->toContain($this->admin->id)->not->toContain('999888');
@@ -69,10 +78,11 @@ it('tells the doctor a reason only with a no, and never who decided', function (
 
 it('tells staff nothing in the notice but that there is news', function (): void {
     app(ProposeFee::class)->byDoctor($this->login, 'video', 777, 'Private words of the doctor');
-    $notice = DB::table('notifications')->where('user_id', $this->admin->id)->where('template_key', 'staff.fee_offer_waiting')->get();
+    $notice = Notification::query()->where('user_id', $this->admin->id)->where('template_key', 'staff.fee_offer_waiting')->get();
 
     expect($notice)->toHaveCount(1)
-        ->and(json_encode($notice))->not->toContain('777')->not->toContain('Private words')->not->toContain($this->doctor->full_name)->not->toContain($this->doctor->id);
+        ->and(TextFixtures::withoutIds(feec_notices_say($notice)))->not->toContain('777')
+        ->and(feec_notices_say($notice))->not->toContain('Private words')->not->toContain($this->doctor->full_name)->not->toContain($this->doctor->id);
 });
 
 it('keeps everything that is not about fees off the fees tab, also for an applicant', function (string $status): void {

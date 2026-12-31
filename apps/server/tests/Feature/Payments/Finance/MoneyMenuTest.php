@@ -96,7 +96,8 @@ it('costs one small count, and nothing for whoever may not decide', function ():
         OfficeFixtures::visit('/admin')->assertOk();
         DB::disableQueryLog();
 
-        return array_values(array_filter(array_column(DB::getQueryLog(), 'query'), static fn (string $sql): bool => str_contains($sql, '"payments"')));
+        // The work desk of the first page asks for its own line, once (DeskCountTest).
+        return array_values(array_filter(array_column(DB::getQueryLog(), 'query'), static fn (string $sql): bool => str_contains($sql, '"payments"') && ! str_contains($sql, 'AS oldest')));
     };
 
     expect($asked($this->ann))->toBe(['select count(*) as "aggregate" from "payments" where "status" = ?'])

@@ -57,6 +57,9 @@ const ADMIN_NAV_LEAVES = [
     'recording-rules' => ['operations > recording-rules', '/admin/recording-rules', ['calls.recording_mode.change']],
     'recording-requests' => ['operations > recording-requests', '/admin/recording-requests', ['calls.recording_requests.approve', 'calls.recording_requests.deliver']],
     'quality-reviews' => ['operations > quality-reviews', '/admin/quality-reviews', ['admin.quality_review.run']],
+    // WP-19 (plan-WP-19 decision 23).
+    'emergency-access' => ['operations > emergency-access', '/admin/emergency-access', ['foundation.emergency_access.review']],
+    'incident' => ['operations > incident', '/admin/incidents/new', ['admin.incidents.report']],
     'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
     'doctors' => ['operations > doctors', '/admin/doctors', [
         'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
@@ -107,10 +110,16 @@ const ADMIN_NAV_LEAVES = [
     'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
+    // WP-24: the reports, and each of them as a file.
+    'reports-run' => ['reports > reports-run', '/admin/reports', ['admin.reports.run']],
+    'report-files' => ['reports > report-files', '/admin/exports', ['admin.reports.export']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
     // WP-25: what was deleted after its time (AD-58).
     'deletions' => ['reports > deletions', '/admin/deletions', ['foundation.backups.read_status']],
+    // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
+    'audit-log' => ['reports > audit-log', '/admin/audit', ['foundation.audit.read']],
+    'recording-views' => ['reports > recording-views', '/admin/recording-views', ['foundation.audit.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 

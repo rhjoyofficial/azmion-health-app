@@ -34,7 +34,7 @@ beforeEach(function (): void {
     BookingFixtures::shop();
     [$this->user, $this->person] = BookingFixtures::signedUp();
     $this->doctor = RosterFixtures::doctor(['DUT'], 'Farhana Haque');
-    $this->booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-17 09:00');
+    $this->booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-17 09:00', $this->clock);
     $this->url = "/admin/bookings/{$this->booking->id}";
     $this->staff = OfficeFixtures::office();
     OfficeFixtures::signIn($this->staff);

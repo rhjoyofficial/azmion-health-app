@@ -9,6 +9,7 @@ use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Perks\Actions\CountPerks;
 use App\Modules\Perks\Models\TokenEarnRule;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -28,7 +29,7 @@ uses(RefreshDatabase::class);
 const RULES14 = '/admin/perks/earn-rules';
 
 beforeEach(function (): void {
-    Pay::boot();
+    $this->clock = Pay::boot();
     [$this->ann, $this->ben, $this->fin] = [OfficeFixtures::office(['ADM'], 'Ann Admin'), OfficeFixtures::office(['ADM'], 'Ben Admin'), OfficeFixtures::office(['FIN'], 'Fay Finance')];
     $this->write = fn (string $path, array $data): TestResponse => Back::write(RULES14.$path, $data, RULES14);
     $this->form = fn (array $with = []): array => ['name' => 'Double in January', 'booking_kind' => null, 'mode' => null, 'speciality_id' => null, 'doctor_bmdc' => null,
@@ -76,6 +77,8 @@ it('makes a rule that is off and asks a second person to switch it on; then a co
         ->and(DB::table('audit_logs')->whereIn('action', ['earn_rule.made', 'earn_rule.changed'])->orderBy('id')->pluck('action')->all())->toBe(['earn_rule.made', 'earn_rule.changed']);
 
     Perks::past('token_earn_rules', $rule->id, ['valid_from' => now()->subYear()]);
+    // The counting asks the clock of the database too, so from here on this test runs today.
+    $this->clock->set(CarbonImmutable::createFromTimestampUTC(time()));
     $credit = Perks::finished(User::factory()->create());
     app()->forgetScopedInstances();
     app(CountPerks::class)->handle($credit->id);

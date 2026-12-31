@@ -2,7 +2,7 @@
 // so this page does not ask again by itself. There is no link to the report: the doctor on duty has no right to it. The number to call
 // comes only when it is asked for, and leaves with the page.
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Phone, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Phone, TriangleAlert, Video } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -10,6 +10,7 @@ import { requestJson } from '@/kit/admin/request-json';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { unlessExpired } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
+import { EmergencyLead } from '@/kit/duty/emergency-lead';
 import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
 import { formatPhoneLocal } from '@/kit/forms/parse';
@@ -30,6 +31,7 @@ import { AlertStateLine } from './parts/alert-state';
 
 const OUTCOMES: AlertOutcomeWord[] = [
     'contacted_patient',
+    'called_in_app',
     'advised_emergency',
     'not_reached',
     'false_alarm',
@@ -54,8 +56,14 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
     const { t } = useI18n();
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState<string>();
-    const { acknowledgeUrl, takeOverUrl, outcomeUrl, numberUrl, holder } =
-        props;
+    const {
+        acknowledgeUrl,
+        takeOverUrl,
+        outcomeUrl,
+        numberUrl,
+        callUrl,
+        holder,
+    } = props;
 
     const send = (url: string, data: Record<string, string | null> = {}) => {
         if (busy) {
@@ -128,7 +136,12 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
                     </Button>
                 )}
                 <div className="grid items-start gap-4 md:grid-cols-2">
-                    <Person person={props.person} numberUrl={numberUrl} />
+                    <Person
+                        person={props.person}
+                        numberUrl={numberUrl}
+                        busy={busy}
+                        onCall={callUrl === null ? null : () => send(callUrl)}
+                    />
                     <Value
                         title={t(
                             props.latest === null
@@ -154,6 +167,7 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
                         }
                     />
                 )}
+                <EmergencyLead url={props.emergencyUrl} />
                 <History {...props} />
             </div>
         </AuthWorkArea>
@@ -163,7 +177,12 @@ export default function CriticalAlert(props: DutyAlertPageProps) {
 function Person({
     person,
     numberUrl,
-}: Pick<DutyAlertPageProps, 'person' | 'numberUrl'>) {
+    busy,
+    onCall,
+}: Pick<DutyAlertPageProps, 'person' | 'numberUrl'> & {
+    busy: boolean;
+    onCall: (() => void) | null;
+}) {
     const { t } = useI18n();
     const facts = [
         person.age === null
@@ -181,6 +200,16 @@ function Person({
                 <p className="text-body text-text-secondary">
                     {facts.join(' · ')}
                 </p>
+            )}
+            {onCall === null ? null : (
+                <div className="flex flex-col items-start gap-2">
+                    <Button icon={Video} loading={busy} onClick={onCall}>
+                        {t('console_vault.alert.call')}
+                    </Button>
+                    <p className="text-caption-regular text-text-secondary">
+                        {t('console_vault.alert.call_hint')}
+                    </p>
+                </div>
             )}
             {numberUrl === null ? null : <ToCall url={numberUrl} />}
         </Card>

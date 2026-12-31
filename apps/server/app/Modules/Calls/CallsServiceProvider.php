@@ -9,9 +9,12 @@ use App\Core\DataRights\HealthRecord\HealthRecordPart;
 use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\Retention\RetentionRule;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Reports\Number;
+use App\Core\Reports\Report;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Booking\Contracts\CallDoor;
@@ -26,9 +29,12 @@ use App\Modules\Calls\DataRights\CallUses;
 use App\Modules\Calls\DataRights\OpenCallBlocker;
 use App\Modules\Calls\Events\ConsultCallEnded;
 use App\Modules\Calls\Listeners\SumUpEndedCall;
+use App\Modules\Calls\Numbers\ConsultNumber;
+use App\Modules\Calls\Reports\ConsultsReport;
 use App\Modules\Calls\Retention\OldCallQuality;
 use App\Modules\Calls\Retention\OldRecordingViews;
 use App\Modules\Calls\Support\CallTablePresence;
+use App\Modules\Calls\Support\ConsultsDesk;
 use App\Modules\Calls\Support\DoctorOfConsult;
 use App\Modules\Calls\Support\DoorOfComplaint;
 use App\Modules\Calls\Support\DropStillOpen;
@@ -55,6 +61,14 @@ final class CallsServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(ConsultsDesk::class, DeskWork::TAG);
+        $this->app->tag(ConsultsReport::class, Report::TAG);
+        foreach (array_keys(ConsultNumber::KINDS) as $kind) {
+            $this->app->bind("calls.number.{$kind}", static fn (): ConsultNumber => new ConsultNumber($kind));
+            $this->app->tag("calls.number.{$kind}", Number::TAG);
+        }
+
         // Who was there, for the no-show rule of Booking; whose doctor reads a person, for every policy (RL-01).
         $this->app->bind(CallPresence::class, CallTablePresence::class);
         $this->app->bind(CallDoor::class, WayToCall::class);

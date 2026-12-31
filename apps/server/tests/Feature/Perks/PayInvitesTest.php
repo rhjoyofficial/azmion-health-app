@@ -58,7 +58,7 @@ beforeEach(function (): void {
         $credit = Perks::finished($friend, $taka);
         app()->forgetScopedInstances();
         app(CountPerks::class)->handle($credit->id);
-        $lastMonth && Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()]);
+        $lastMonth && Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()->utc()]);
 
         return $credit->refresh();
     };
@@ -108,13 +108,24 @@ it('waits for the month to end, for a complaint, and for money that is still her
     ($this->pay)();
     expect(($this->got)())->toBe(0);
     if ($why === 'this month') {
-        Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()]); // As the next month sees it.
+        Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()->utc()]); // As the next month sees it.
     } elseif ($why !== 'complaint') {
         ($this->treated)($friend); // A later consult can still count.
     }
     ($this->pay)(month: $this->month->addMonth());
     expect(($this->got)())->toBe(6000);
 })->with(['this month', 'complaint', 'money went back', 'too little']);
+
+it('waits for a consult that was counted in the first hours of this month in Dhaka', function (): void {
+    $credit = ($this->treated)(($this->friend)());
+    Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->addHour()->utc()]);
+    ($this->pay)();
+    expect(($this->got)())->toBe(0)->and(InviteRedemption::query()->sole()->qualified_at)->toBeNull();
+
+    Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subHour()->utc()]); // As the next month sees it.
+    ($this->pay)(month: $this->month->addMonth());
+    expect(($this->got)())->toBe(6000);
+});
 
 it('pays ten in ninety days, and never again whom it passed over', function (): void {
     Pay::set('invite.max_rewards', 1);

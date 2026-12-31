@@ -95,5 +95,8 @@
     "accounts_errors.sms_unavailable": "Text messages cannot be sent now, so the person would not learn the date. Accept it when they can.",
     "accounts_errors.same_person": "You opened this request. Another admin must accept it.",
     "accounts_errors.own_deletion_request": "This is your own account, or you asked for it yourself. Another admin must accept it.",
-    "accounts_errors.consult_already_begun": "The call has begun or the consult has ended. Nothing was saved."
+    "accounts_errors.consult_already_begun": "The call has begun or the consult has ended. Nothing was saved.",
+    "accounts_errors.signer_unknown": "This patient has no signed paper with this number.",
+    "accounts_errors.signer_gone": "The doctor who signed it does not work here now. Ask the medical lead.",
+    "accounts_errors.correction_not_made": "No correction of a paper of this patient is signed yet. Correct it in the consult first."
 }

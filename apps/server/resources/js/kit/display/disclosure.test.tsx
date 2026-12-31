@@ -51,6 +51,24 @@ describe('Disclosure', () => {
         expect(button).toHaveFocus();
     });
 
+    it('tells whoever asks when it opens and closes', async () => {
+        const user = userEvent.setup();
+        const said: boolean[] = [];
+        renderKit(
+            <Disclosure
+                title={words.en.question}
+                onOpenChange={(open) => said.push(open)}
+            >
+                {words.en.answer}
+            </Disclosure>,
+        );
+        const button = screen.getByRole('button', { name: words.en.question });
+
+        await user.click(button);
+        await user.click(button);
+        expect(said).toEqual([true, false]);
+    });
+
     it('opens on its own: two rows do not touch each other', async () => {
         const user = userEvent.setup();
         renderKit(

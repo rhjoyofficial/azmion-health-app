@@ -34,6 +34,10 @@ const PAY_PATIENT_ROUTES = [
     // An order at a partner (WP-22).
     'GET app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:bookings', 'person:payments'],
     'POST app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:bookings', 'person:payments'],
+    // A talk for a doctor on duty (WP-21): the leave to act in the place of the bookings.
+    'GET app/people/{person}/doctor-chats/{chat}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:act_for', 'person:payments'],
+    'POST app/people/{person}/doctor-chats/{chat}/pay/quote' => ['can:payments.checkout.pay', 'can:perks.rewards.use', 'throttle:api', 'person:act_for', 'person:payments'],
+    'POST app/people/{person}/doctor-chats/{chat}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:act_for', 'person:payments'],
     'GET app/payments' => ['can:payments.payments.read_own', 'throttle:api'],
     'GET app/payments/{checkout}' => ['can:payments.payments.read_own', 'throttle:api'],
     // Never `booking_write`: whoever has used up that hour can still stop.
@@ -80,6 +84,7 @@ const PAY_ADMIN_ROUTES = [
     'GET admin/money/batches/{run}' => ['can_any:payments.payout_runs.create,payments.payout_runs.approve', 'throttle:api'],
     'POST admin/money/batches' => ['can:payments.payout_runs.create', 'step_up', 'throttle:api'],
     'POST admin/money/batches/{run}/approve' => ['can:payments.payout_runs.approve', 'step_up', 'throttle:api'],
+    'POST admin/money/batches/{run}/bank-list/{format}' => ['can:payments.payout_items.mark_paid', 'can:doctors.bank_details.read', 'step_up', 'throttle:exports'],
     'POST admin/money/batches/{run}/cancel' => ['can_any:payments.payout_runs.create,payments.payout_runs.approve', 'step_up', 'throttle:api'],
     'POST admin/money/batches/{run}/items/{item}/paid' => ['can:payments.payout_items.mark_paid', 'step_up', 'throttle:api'],
     'POST admin/money/batches/{run}/items/{item}/failed' => ['can:payments.payout_items.mark_paid', 'step_up', 'throttle:api'],
@@ -110,6 +115,8 @@ const PAY_APP_ROUTES = [
     'POST api/v1/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
     'GET api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api'],
     'POST api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
+    'GET api/v1/doctor-chats/{chat}/checkout' => ['can:payments.checkout.pay', 'throttle:api'],
+    'POST api/v1/doctor-chats/{chat}/checkout' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
     'GET api/v1/payments/{payment}' => ['can:payments.checkout.pay', 'throttle:api'],
     'GET api/v1/me/payments' => ['can:payments.payments.read_own', 'throttle:api'],
     'GET api/v1/me/payments/{checkout}' => ['can:payments.payments.read_own', 'throttle:api'],
@@ -188,12 +195,12 @@ it('has the address of the practice bank only on a computer of ours', function (
         ->and($found)->toHaveKey('GET app/payments');
 })->with([['testing', true], ['local', true], ['staging', false], ['production', false]]);
 
-it('takes ids only where an address holds one, and the three answers of the bank', function (): void {
+it('takes ids only where an address holds one, the three answers of the bank, and the two forms of a list', function (): void {
     foreach (pay13_routes() as $address => $route) {
         expect($route->getName())->not->toBeNull($address);
         foreach ($route->parameterNames() as $name) {
             $rule = '/^('.($route->wheres[$name] ?? '.*').')$/';
-            expect(preg_match($rule, $name === 'result' ? 'success' : '0194b3a0-0000-7000-8000-0000000000aa'))->toBe(1, "{$address} {$name}")
+            expect(preg_match($rule, ['result' => 'success', 'format' => 'csv'][$name] ?? '0194b3a0-0000-7000-8000-0000000000aa'))->toBe(1, "{$address} {$name}")
                 ->and(preg_match($rule, 'index.php'))->toBe(0, "{$address} {$name}");
         }
     }

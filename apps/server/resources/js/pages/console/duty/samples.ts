@@ -38,6 +38,7 @@ export const desk: DutyDeskPage = {
     doctors: 2,
     offer: null,
     patient: null,
+    boardUrl: '/console/duty/board',
     lineUrl: null,
 };
 
@@ -59,6 +60,8 @@ export const waits: LineRow = {
     offerUrl: '/console/duty/queue/e-1/offer',
     backUrl: null,
     notTakenPlaceUrl: null,
+    emergencyUrl: '/console/emergency-access/ask?place=queue_entry&place_id=e1',
+    formUrl: '/console/duty/queue/e1/form',
 };
 
 export const hasDoctor: LineRow = {

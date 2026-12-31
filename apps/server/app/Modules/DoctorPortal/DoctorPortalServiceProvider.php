@@ -15,6 +15,8 @@ use App\Modules\DoctorPortal\DataRights\DoctorRecord;
 use App\Modules\DoctorPortal\DataRights\DoctorUses;
 use App\Modules\DoctorPortal\Events\DoctorChatAnswered;
 use App\Modules\DoctorPortal\Support\ChatNotices;
+use App\Modules\DoctorPortal\Support\DoctorChatPurpose;
+use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Prescriptions\Contracts\LockNotes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -37,6 +39,7 @@ final class DoctorPortalServiceProvider extends ServiceProvider
         $this->app->tag(ChatSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag([DoctorUses::class], UsesHealthRecord::TAG);
         $this->app->tag([DoctorRecord::class], HealthRecordPart::TAG);
+        $this->app->tag(DoctorChatPurpose::class, CheckoutPurpose::TAG);
     }
 
     public function boot(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Core\Time\Clock;
+use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Support\ConsultFacts;
 use App\Modules\DoctorPortal\Support\Interventions;
@@ -24,7 +25,7 @@ final class ConsentHolds
 {
     public function __construct(private readonly Interventions $interventions, private readonly ConsultFacts $consults, private readonly Clock $clock) {}
 
-    /** May the doctor whom the booking has now read? A booking that was never passed on holds. */
+    /** May the doctor whom the booking has now read? A booking that was never passed on holds, but for the call after a dangerous value. */
     public function for(Booking $booking): bool
     {
         return $this->ofMany([$booking->id])[$booking->id];
@@ -38,16 +39,31 @@ final class ConsentHolds
     {
         $passedAt = $this->interventions->lastPassOf($bookingIds);
         $holds = array_fill_keys($bookingIds, true);
+        foreach (self::afterAlertWithoutYes($bookingIds) as $bookingId) {
+            $holds[$bookingId] = false;
+        }
         if ($passedAt === []) {
             return $holds;
         }
         $consults = $this->consults->ofMany(array_keys($passedAt));
         $said = self::saidAt(array_values(array_filter(array_column($consults, 'consentRecordId'))));
         foreach ($passedAt as $bookingId => $at) {
-            $holds[$bookingId] = self::isYounger($said[$consults[$bookingId]['consentRecordId'] ?? ''] ?? null, $at);
+            $holds[$bookingId] = $holds[$bookingId] && self::isYounger($said[$consults[$bookingId]['consentRecordId'] ?? ''] ?? null, $at);
         }
 
         return $holds;
+    }
+
+    /**
+     * A doctor who calls after a dangerous value was not chosen by the patient (plan-WP-19 decision 21): they read nothing before the yes.
+     *
+     * @param  list<string>  $bookingIds
+     * @return list<string>
+     */
+    private static function afterAlertWithoutYes(array $bookingIds): array
+    {
+        return array_values(DB::table('bookings as b')->join('consults as c', 'c.booking_id', '=', 'b.id')->whereIn('b.id', $bookingIds)
+            ->where('b.kind', BookingKind::AlertFollowup->value)->whereNull('c.consent_record_id')->pluck('b.id')->map(strval(...))->all());
     }
 
     /** For the call: is there a consent, and is it younger than the last pass? */

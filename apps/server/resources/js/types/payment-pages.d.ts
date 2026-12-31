@@ -196,6 +196,8 @@ export type PayPage = {
     isDueAlone: boolean;
     /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
     isOrder: boolean;
+    /** A talk for a doctor on duty and not a booking: `bookingUrl` leads to it. */
+    isChat: boolean;
 };
 
 /** Who: payer. It asks `stateUrl` again every few seconds, slower with time. */
@@ -206,6 +208,8 @@ export type WaitPage = {
     bookingUrl: string | null;
     /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
     isOrder: boolean;
+    /** A talk for a doctor on duty and not a booking: `bookingUrl` leads to it. */
+    isChat: boolean;
     /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
     /** The payment under "my payments": where the money is. */
@@ -269,6 +273,8 @@ export type MyPaymentPage = {
     bookingUrl: string | null;
     /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
     isOrder: boolean;
+    /** A talk for a doctor on duty and not a booking: `bookingUrl` leads to it. */
+    isChat: boolean;
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;

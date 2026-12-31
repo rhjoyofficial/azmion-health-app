@@ -888,6 +888,7 @@ const shots: Shot[] = [
                 roles={[...words[locale].roles]}
                 activeRole="ADM"
                 actions={{ setActiveRole: '/admin/active-role' }}
+                lateEmergencies={null}
             />
         ),
     },

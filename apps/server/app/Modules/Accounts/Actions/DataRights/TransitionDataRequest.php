@@ -14,7 +14,9 @@ use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\DeletionNotices;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\LostRequests;
+use App\Modules\Accounts\Support\SignedPapers;
 use App\Modules\Accounts\Support\SwitchedOff;
+use App\Modules\Doctors\Support\ApprovedDoctor;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -131,6 +133,35 @@ final class TransitionDataRequest
             $before = $request->assigned_to;
             $request->forceFill(['assigned_to' => $staff->id])->save();
             $this->audit->audit('data_request.assigned', $request, before: ['assigned_to' => $before], after: ['assigned_to' => $staff->id]);
+        });
+    }
+
+    /**
+     * Operations hand a request about a signed note or prescription to the doctor who signed it (plan-WP-19 decision 27): the number on the
+     * paper names the consult, never the id of an account. The doctor answers; the request is in progress from here.
+     */
+    public function giveToSigner(User $staff, string $requestId, string $number): DataRightsRequest
+    {
+        return $this->locked($staff, $requestId, function (DataRightsRequest $request) use ($staff, $number): void {
+            Gate::forUser($staff)->authorize('create', DataRightsRequest::class);
+            $signer = $request->type !== 'correction' ? null : SignedPapers::signerOf($number, $request->person_id);
+            $doctor = $signer === null ? null : User::query()->find($signer);
+            if ($doctor === null) {
+                throw new AccountsProblem('signer_unknown', 422, 'doctor_of');
+            }
+            if (ApprovedDoctor::idOf($doctor) === null) {
+                throw new AccountsProblem('signer_gone', 409, 'doctor_of');
+            }
+            $before = ['assigned_to' => $request->assigned_to, 'status' => $request->status];
+            $after = ['assigned_to' => $doctor->id, 'status' => 'in_progress'];
+            if ($before === $after) {
+                return;
+            }
+            $request->forceFill($after)->save();
+            $this->audit->audit('data_request.assigned', $request, before: $before, after: $after);
+            if ($before['status'] !== 'in_progress') {
+                $this->requests->tellRequester($request, $staff);
+            }
         });
     }
 

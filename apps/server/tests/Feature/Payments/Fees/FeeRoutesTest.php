@@ -40,13 +40,14 @@ function feec_as_doctor(User $user): void
 /** @return array<string, array{0: string, 1: Closure(object): string, 2: array<string, mixed>}> every write of the fee desk */
 function feec_desk_writes(): array
 {
+    // A price goes only while its day lies ahead of the real clock of the database, so the ones to withdraw begin in ten years.
     $day = '2027-02-01';
 
     return [
         'price of a speciality' => ['post', fn (object $t): string => "/admin/specialities/{$t->speciality->id}/fees", ['booking_kind' => 'instant', 'mode' => 'video', 'fee_taka' => 400]],
         'price of a doctor' => ['post', fn (object $t): string => "/admin/doctors/{$t->doctor->id}/fees", ['booking_kind' => 'scheduled', 'mode' => 'audio', 'fee_taka' => 400, 'speciality_id' => 'SPECIALITY']],
-        'withdraw a price of a speciality' => ['delete', fn (object $t): string => "/admin/specialities/{$t->speciality->id}/fees/".FeeFixtures::price($t->speciality->id, 600, from: '2027-02-01 00:00:00+00', values: ['mode' => 'audio'])->id, []],
-        'withdraw a price of a doctor' => ['delete', fn (object $t): string => "/admin/doctors/{$t->doctor->id}/fees/".FeeFixtures::price($t->speciality->id, 600, $t->doctor->id, '2027-02-01 00:00:00+00')->id, []],
+        'withdraw a price of a speciality' => ['delete', fn (object $t): string => "/admin/specialities/{$t->speciality->id}/fees/".FeeFixtures::price($t->speciality->id, 600, from: '2037-02-01 00:00:00+00', values: ['mode' => 'audio'])->id, []],
+        'withdraw a price of a doctor' => ['delete', fn (object $t): string => "/admin/doctors/{$t->doctor->id}/fees/".FeeFixtures::price($t->speciality->id, 600, $t->doctor->id, '2037-02-01 00:00:00+00')->id, []],
         'offer' => ['post', fn (object $t): string => "/admin/doctors/{$t->doctor->id}/fee-offers", ['mode' => 'video', 'fee_taka' => 700, 'applies_from' => $day]],
         'answer' => ['post', fn (object $t): string => "/admin/doctors/{$t->doctor->id}/fee-offers/".feec_open_offer($t->doctor->id, $t->speciality->id, 'doctor', $t->login)->id.'/answer', ['answer' => 'accept']],
         'withdraw an offer' => ['delete', fn (object $t): string => "/admin/doctors/{$t->doctor->id}/fee-offers/".feec_open_offer($t->doctor->id, $t->speciality->id, 'admin', AccessFixtures::staff(['ADM']))->id, []],
@@ -181,7 +182,7 @@ describe('the fees tab of a doctor', function (): void {
     it('keeps a speciality the doctor no longer has as long as an own price is there, so it can be withdrawn', function (): void {
         $lost = Speciality::factory()->create(['name_en' => 'Skin', 'name_bn' => 'ত্বক']);
         FeeFixtures::price($lost->id, 300);
-        $waiting = FeeFixtures::price($lost->id, 900, $this->doctor->id, '2027-02-01 00:00:00+00');
+        $waiting = FeeFixtures::price($lost->id, 900, $this->doctor->id, '2037-02-01 00:00:00+00');
         FeeFixtures::price(Speciality::factory()->create()->id, 800, $this->doctor->id, '2026-01-01 00:00:00+00', ['valid_to' => '2026-12-01 00:00:00+00']); // over: history
         $tab = ($this->tab)($this->admin);
 

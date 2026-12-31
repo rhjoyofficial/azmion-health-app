@@ -1105,3 +1105,21 @@ export type AccountsPageComponents = {
     'patient/auth/keep-account': KeepAccountPageProps;
     'website/number-move-object': NumberMoveObjectPageProps;
 };
+
+/** A request about a paper this doctor signed (plan-WP-19 decision 27). `details` is HEALTH DATA, in the patient's own words. */
+export type CorrectionRow = {
+    requestId: string;
+    patient: string;
+    details: string;
+    askedAt: string;
+    dueAt: string;
+    /** The consults with this patient in which this doctor signed something; the paper is corrected there. */
+    papers: { at: string; url: string }[];
+    /** POST { answer: 'corrected' | 'refused', words }; null while the patient has switched the account off. */
+    answerUrl: string | null;
+};
+
+/** component `console/corrections/index` */
+export type CorrectionsPage = {
+    requests: Paginated<CorrectionRow>;
+};

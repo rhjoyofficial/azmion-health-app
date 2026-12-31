@@ -97,5 +97,6 @@
     "work_page.refer.refused": "এটি এখন পাঠানো যাচ্ছে না।",
     "work_page.refer.unknown": "কোনো উত্তর আসেনি। আবার চাপুন, একবারই পাঠানো হবে।",
     "work_page.refer.loading": "ডাক্তারদের তালিকা আসছে…",
-    "work_page.refer.failed": "তালিকাটি আনা যায়নি"
+    "work_page.refer.failed": "তালিকাটি আনা যায়নি",
+    "work_page.incident": "এখানে কিছু ভুল হয়েছে"
 }

@@ -52,6 +52,7 @@ const VAULT_ROUTES = [
     'POST console/critical-alerts/{alert}/take-over' => ['answer', 'throttle:api'],
     'POST console/critical-alerts/{alert}/outcome' => ['answer', 'throttle:api'],
     'POST console/critical-alerts/{alert}/phone' => ['answer', 'throttle:api'],
+    'POST console/critical-alerts/{alert}/call' => ['answer', 'throttle:booking_write'],
     'GET console/shared-records' => ['read', 'throttle:api'],
     'GET console/shared-records/{person}' => ['read', 'throttle:api'],
     'GET console/shared-records/{person}/items/{item}' => ['read', 'throttle:api'],
