@@ -6,6 +6,7 @@ use App\Modules\Booking\Http\Controllers\Admin\BesideBookingController;
 use App\Modules\Booking\Http\Controllers\Admin\BookBesideController;
 use App\Modules\Booking\Http\Controllers\Admin\HelpController;
 use App\Modules\Booking\Http\Controllers\Admin\RegisterController;
+use App\Modules\Booking\Http\Middleware\InOpenSession;
 use App\Modules\Booking\Support\BookingPermissions;
 use Illuminate\Support\Facades\Route;
 
@@ -27,9 +28,9 @@ Route::prefix('hw')->middleware(['auth', 'device-session', 'surface:admin', 'idl
             Route::post('family', [RegisterController::class, 'family'])->middleware('throttle:booking_write')->defaults('surface', 'admin')->name('family');
         });
         Route::post('sessions/{session}/end', [HelpController::class, 'end'])->middleware('throttle:api')->defaults('surface', 'admin')->name('sessions.end');
-        // Inside a session (decisions 23 to 27): each of these proves the open session first (HelpSessions), and all of it belongs to the login of
+        // Inside a session (decisions 23 to 27): InOpenSession proves the open session first, and all of it belongs to the login of
         // the patient. Paying is in the Payments module (routes/hw-pay.php), the call in the Calls module (routes/hw-call.php).
-        Route::prefix('sessions/{session}')->name('sessions.')->whereUuid(['doctor', 'check', 'booking'])->group(function (): void {
+        Route::prefix('sessions/{session}')->middleware(InOpenSession::class)->name('sessions.')->whereUuid(['doctor', 'check', 'booking'])->group(function (): void {
             Route::get('/', [BookBesideController::class, 'home'])->middleware('throttle:api')->defaults('surface', 'admin')->name('show');
             Route::get('book', [BookBesideController::class, 'start'])->middleware(['can:'.BookingPermissions::BOOK, 'throttle:api'])->defaults('surface', 'admin')->name('book');
             Route::get('book/doctors', [BookBesideController::class, 'doctors'])->middleware(['can:'.BookingPermissions::SEARCH, 'throttle:api'])->defaults('surface', 'admin')->name('book.doctors');

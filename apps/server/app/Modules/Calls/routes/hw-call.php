@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Http\Middleware\InOpenSession;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Calls\Http\Controllers\CallPageController;
 use App\Modules\Calls\Http\Controllers\NumbersController;
@@ -11,9 +12,9 @@ use App\Modules\Calls\Support\CallPermissions;
 use Illuminate\Support\Facades\Route;
 
 // The call with the patient beside a health worker (plan-WP-24 decision 27): what the call itself needs, inside an open session. No lines, no
-// papers, no guests, no bell. CallRequest asks for the session of the address, MayEnter for the right to come in.
+// papers, no guests, no bell. InOpenSession asks for the session of the address, MayEnter for the right to come in.
 Route::prefix('hw/sessions/{session}/consults/{consult}/call')
-    ->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'auth-page', 'can:'.BookingPermissions::HELP_LOOK_UP, 'can:'.CallPermissions::JOIN])
+    ->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'auth-page', 'can:'.BookingPermissions::HELP_LOOK_UP, 'can:'.CallPermissions::JOIN, InOpenSession::class])
     ->name('hw.sessions.call.')->whereUuid(['session', 'consult'])->group(function (): void {
         Route::get('/', [CallPageController::class, 'helper'])->middleware(['throttle:api', CallPageHeaders::class])->defaults('surface', 'admin')->name('show');
         Route::get('state', [RoomController::class, 'state'])->middleware('throttle:api')->defaults('surface', 'admin')->name('state');

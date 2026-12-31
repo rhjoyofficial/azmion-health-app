@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Http\Support;
 
 use App\Models\User;
-use App\Modules\Booking\Support\HelpSessions;
+use App\Modules\Booking\Http\Middleware\InOpenSession;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\MayEnter;
@@ -36,9 +36,9 @@ final readonly class CallRequest
         if ($doors === CallDoors::Side && $consult->person_id !== strtolower((string) $request->route('person'))) {
             throw new NotFoundHttpException;
         }
-        // The session of the address, open and the worker's own, with this patient; MayEnter asks for itself.
-        $helpId = $doors === CallDoors::Helper ? strtolower((string) $request->route('session')) : null;
-        if ($helpId !== null && app(HelpSessions::class)->open($user, $helpId)->personId() !== $consult->person_id) {
+        // The open session of the address must be with this patient; MayEnter asks for itself.
+        $help = $doors === CallDoors::Helper ? InOpenSession::help($request) : null;
+        if ($help !== null && $help->personId() !== $consult->person_id) {
             throw new NotFoundHttpException;
         }
         $role = app(MayEnter::class)->assert($user, $consult);
@@ -49,6 +49,6 @@ final readonly class CallRequest
             CallDoors::Guest => $role->isGuest(),
         };
 
-        return $fits ? new self($user, $consult, $role, $doors, $helpId) : throw new NotFoundHttpException;
+        return $fits ? new self($user, $consult, $role, $doors, $help?->assist->sessionId) : throw new NotFoundHttpException;
     }
 }

@@ -29,7 +29,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PracticeBankController
 {
-    public function __construct(private readonly GatewayBinding $gateways, private readonly HelpSessions $sessions, private readonly WayBack $back) {}
+    public function __construct(private readonly GatewayBinding $gateways, private readonly WayBack $back) {}
 
     public function show(Request $request, string $payment): Response
     {
@@ -68,6 +68,6 @@ final class PracticeBankController
     private function mayPress(User $user, Checkout $basket): bool
     {
         return $basket->payer_user_id === $user->id
-            || ($user->account_kind === 'staff' && $basket->purpose_type === BookingPurpose::TYPE && $this->sessions->idFor($user, $basket->person_id) !== null);
+            || ($user->account_kind === 'staff' && $basket->purpose_type === BookingPurpose::TYPE && app(HelpSessions::class)->idFor($user, $basket->person_id) !== null);
     }
 }
