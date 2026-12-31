@@ -92,10 +92,38 @@ final readonly class HelpSteps
             'initials' => is_string($kept['initials'] ?? null) ? $kept['initials'] : null,
             'locale' => ($kept['locale'] ?? null) === 'en' ? 'en' : 'bn',
             'code_id' => is_string($kept['code_id'] ?? null) ? $kept['code_id'] : null,
-            // Written by typed() and agreed() alone, from what their requests checked.
-            'person' => is_array($kept['person'] ?? null) ? $kept['person'] : [],
-            'consent' => is_array($kept['consent'] ?? null) ? $kept['consent'] : null,
+            'person' => self::person($kept['person'] ?? null),
+            'consent' => self::consent($kept['consent'] ?? null),
         ];
+    }
+
+    /** @return array<string, string|null> what typed() kept */
+    private static function person(mixed $kept): array
+    {
+        $person = [];
+        foreach (is_array($kept) ? $kept : [] as $column => $value) {
+            $person[(string) $column] = is_string($value) ? $value : null;
+        }
+
+        return $person;
+    }
+
+    /** @return array{ticks: array<string, bool>, versions: array<string, int>, shown: string}|null what agreed() kept */
+    private static function consent(mixed $kept): ?array
+    {
+        if (! is_array($kept) || ! is_array($kept['ticks'] ?? null) || ! is_array($kept['versions'] ?? null) || ! is_string($kept['shown'] ?? null)) {
+            return null;
+        }
+        $ticks = [];
+        foreach ($kept['ticks'] as $key => $isTicked) {
+            $ticks[(string) $key] = $isTicked === true;
+        }
+        $versions = [];
+        foreach ($kept['versions'] as $key => $version) {
+            $versions[(string) $key] = is_int($version) ? $version : 0;
+        }
+
+        return ['ticks' => $ticks, 'versions' => $versions, 'shown' => $kept['shown']];
     }
 
     /** @param  array<string, mixed>  $state */

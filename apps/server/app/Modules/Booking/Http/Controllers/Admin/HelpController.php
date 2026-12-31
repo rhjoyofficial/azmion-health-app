@@ -10,7 +10,6 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountPages;
-use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Accounts\Support\HelpedPeople;
 use App\Modules\Accounts\Support\HelpedPerson;
 use App\Modules\Accounts\Support\HelpedTexts;
@@ -63,7 +62,7 @@ final readonly class HelpController
             'ended' => $ended->of($worker, $request->query('page'), self::PAGE),
             // The lists of the form are long, so they come only with a number that was looked up.
             'form' => $state === [] || ! $mayRegister ? null : [
-                'areas' => ConsentPages::areas(app()->getLocale()), 'languages' => AccountPages::languages($request), 'ownAccountAge' => $settings->int('accounts.own_account_age'),
+                ...AccountPages::areaChoices(), 'languages' => AccountPages::languages($request), 'ownAccountAge' => $settings->int('accounts.own_account_age'),
             ],
             'register' => $step === HelpSteps::AGREE && $state !== [] ? self::typed($state['person']) + ['documents' => $texts->ofSignUp($state['locale'])] : null,
             'family' => $step === HelpSteps::FAMILY && $state !== [] && $state['consent'] !== null ? self::typed($state['person']) + [
