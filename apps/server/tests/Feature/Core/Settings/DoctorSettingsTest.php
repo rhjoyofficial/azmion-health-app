@@ -82,7 +82,8 @@ it('takes a value at each edge and refuses one step past it', function (string $
     $settings = app(SettingsService::class);
 
     foreach ([$low, $high] as $value) {
-        $settings->set($key, $value, SettingScope::global(), 'At the edge');
+        // A shorter retention needs a second person (plan-WP-25, RetentionSecondPersonTest); the edges are what counts here.
+        (str_starts_with($key, 'retention.') ? $settings->asSystem() : $settings)->set($key, $value, SettingScope::global(), 'At the edge');
         expect($settings->fresh($key))->toBe($value);
     }
     foreach ([$low - 1, $high + 1] as $value) {

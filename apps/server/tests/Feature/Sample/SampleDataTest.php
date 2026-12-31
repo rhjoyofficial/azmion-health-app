@@ -110,7 +110,7 @@ const SAMPLE_DATA_MENUS = [
         'home', 'partners', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
-        'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
+        'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'deletions', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
     'APR' => ['home', 'money', 'money-papers', 'videos', 'video-reports', 'settings-all', 'security'],

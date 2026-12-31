@@ -14,6 +14,10 @@ use Tests\Architecture\Support\SourceScan;
 const DOCTOR_DOORS = [
     // Erasing an application (group 3b).
     'dorodi.doctor_erase' => ['app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php'],
+    // Messages of a call, views of a recording and views of a video after their years, by the nightly deletion (plan-WP-25).
+    'dorodi.call_messages_retention' => ['app/Modules/Calls/Retention/OldCallMessages.php'],
+    'dorodi.recording_log_retention' => ['app/Modules/Calls/Retention/OldRecordingViews.php'],
+    'dorodi.video_events_retention' => ['app/Modules/Education/Retention/OldVideoViews.php'],
     // The working data of a doctor who left (group 3b).
     'dorodi.doctor_left' => ['app/Modules/Doctors/Support/LeftDoctorData.php'],
     // The deletion of a person: the words of a doctor's emergency are emptied (plan-WP-19).
