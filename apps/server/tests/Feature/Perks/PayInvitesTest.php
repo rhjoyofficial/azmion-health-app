@@ -116,6 +116,16 @@ it('waits for the month to end, for a complaint, and for money that is still her
     expect(($this->got)())->toBe(6000);
 })->with(['this month', 'complaint', 'money went back', 'too little']);
 
+it('waits for a consult that was counted in the first hours of this month in Dhaka', function (): void {
+    $credit = ($this->treated)(($this->friend)());
+    Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->addHour()->utc()]);
+    ($this->pay)();
+    expect(($this->got)())->toBe(0)->and(InviteRedemption::query()->sole()->qualified_at)->toBeNull();
+
+    ($this->pay)(month: $this->month->addMonth());
+    expect(($this->got)())->toBe(6000);
+});
+
 it('pays ten in ninety days, and never again whom it passed over', function (): void {
     Pay::set('invite.max_rewards', 1);
     foreach ([1, 2] as $_) {

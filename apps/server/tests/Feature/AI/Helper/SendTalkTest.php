@@ -150,6 +150,21 @@ it('counts the talks of a day, but never one with a danger', function (): void {
     expect(send21_cases())->toHaveCount(2);
 });
 
+it('counts the talks of a day from midnight in Dhaka, also in the first hours of that day', function (): void {
+    AiServiceFake::setting('ai.helper.sends_per_day', 1);
+    $night = RosterFixtures::live(RosterFixtures::doctor(['SUP'], 'Night Leader'), [RosterFixtures::doctor(['DUT'], 'Night Doctor')], '2027-01-16 00:30', '2027-01-16 06:00');
+    QueueFixtures::seats($night, 'available');
+    $this->scene->clock->set('2027-01-15 20:00:00'); // 02:00 on the 16th in Dhaka.
+    $this->scene->open();
+    $this->scene->say('Can I stop taking my tablets?');
+    ($this->send)()->assertCreated();
+    $this->scene->call('POST', "talks/{$this->scene->talkId}/end", ['isNotMeant' => false])->assertNoContent();
+    $this->scene->open();
+    $this->scene->say('Can I stop taking my tablets?');
+
+    ($this->send)()->assertStatus(429)->assertJsonPath('code', 'helper_sent_enough');
+});
+
 it('is not there for anybody but the writer', function (): void {
     $this->scene->say('Can I stop taking my tablets?');
     [$stranger] = BookingFixtures::signedUp();
