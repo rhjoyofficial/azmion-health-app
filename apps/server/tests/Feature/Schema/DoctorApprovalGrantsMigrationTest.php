@@ -82,7 +82,7 @@ function wp11k_copyOf(string $system, string $code, string $name): string
 function wp11k_roleAudits(string $code): array
 {
     return DB::table('audit_logs')->where('subject_type', 'roles')->where('subject_id', wp11k_roleId($code))
-        ->where('action', 'role.permissions_changed')->orderBy('occurred_at')->get(['actor_user_id', 'after', 'reason'])->all();
+        ->where('action', 'role.permissions_changed')->orderBy('occurred_at')->orderBy('id')->get(['actor_user_id', 'after', 'reason'])->all();
 }
 
 /** The database as it was before: the catalogue seeded, and the operations role holding both approval keys. */

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Actions\Wallet;
 
-use App\Modules\Payments\Actions\Refunds\AskBankAboutRefund;
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Contracts\RefundOrder;
 use App\Modules\Payments\Gateway\GatewayBinding;
@@ -52,7 +51,7 @@ final class AskBankAboutWalletPayout
         try {
             $answer = $this->gateways->for($payment->gateway)->refundState($order);
         } catch (GatewayFailed $e) {
-            return [$e->why === AskBankAboutRefund::CANCELLED ? 'cancelled' : 'no_answer', null];
+            return [$e->isCancelledRefund() ? 'cancelled' : 'no_answer', null];
         }
 
         return [$answer->state, $answer->bankRef];

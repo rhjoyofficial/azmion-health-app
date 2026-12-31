@@ -16,6 +16,18 @@ final class PayAddress
         return "/app/people/{$personId}/bookings/{$bookingId}/pay";
     }
 
+    /** The same page for an order at a partner (WP-22). */
+    public static function order(string $personId, string $orderId): string
+    {
+        return self::orderPage($personId, $orderId).'/pay';
+    }
+
+    /** The order itself: its page is in the Services module. */
+    public static function orderPage(string $personId, string $orderId): string
+    {
+        return "/app/people/{$personId}/orders/{$orderId}";
+    }
+
     /** The same page for an open amount, paid alone. */
     public static function due(string $dueId): string
     {

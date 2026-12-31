@@ -54,7 +54,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-12 group E: PurgeIntakeAfterYearsJob reads the years of the health record (HealthRecordYears): 158 to 157.
 // The groups of WP-12a joined: BookingWay reads coverage.outside_text, SaveVoiceNote the two limits of a recording: 157 to 154.
 // plan-WP-23 decision 25: its ten definitions join, videos.min_free_gb is read at once (Education FilmRoom), and the groups A to C
-// read the upload, the film cutter and the pages of the videos.
+// read the upload, the film cutter and the pages of the videos. 23b reads how long files and reports stay.
 // All joined, counted from the list: 155.
 // WP-15a: 156. rate_limits.otp_number_day is new and is read by its name at run time like the other limits (Core/Http/RateLimits).
 // The quiet hours are read by Core/Notify/QuietHours: 155.
@@ -86,7 +86,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 115;
+// plan-WP-22: two rate limits, read at run time by name; counted from the list.
+const SETTINGS_NOT_READ_YET_MAX = 114;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -137,13 +138,15 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.call_token', 'rate_limits.call_write', 'rate_limits.call_numbers', 'rate_limits.call_code', 'rate_limits.webhook_calls',
     'rate_limits.danger_check',
     // plan-WP-23 decision 25.
-    'videos.source_keep_days', 'videos.unused_keep_days', 'retention.video_reports.years',
+
     'rate_limits.video_upload', 'rate_limits.video_play', 'rate_limits.video_reports',
     // plan-WP-13 decision 47: read by the groups of 13a (A to E).
     // plan-WP-17 decision 41: read by its groups (A to E).
     'rate_limits.qr_check_number',
     // plan-WP-15 15b.
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    // plan-WP-22: read at run time by name, like the others.
+    'rate_limits.service_orders', 'rate_limits.partner_actions',
     // plan-WP-14: earning (14b) reads the first one.
     'tokens.max_earn_bp', 'rate_limits.coupon_check',
 ];

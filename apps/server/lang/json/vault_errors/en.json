@@ -33,6 +33,7 @@
     "vault_errors.share_end_changed": "The end of this share has changed: it now ends on {time}. Look at My shares again, then choose.",
     "vault_errors.search_length": "Type {min} to {max} characters.",
     "vault_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes.",
+    "vault_errors.report_withdraw_late": "It is too late to take this report back here. Call the office, it can do it.",
     "vault_errors.values_not_open": "Values cannot be entered here yet. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
     "vault_errors.not_plausible": "Please check this number: this box takes {min} to {max} {unit}. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",
     "vault_errors.unit_not_checked": "This value cannot be checked in {unit}. This value was not saved and no doctor has seen it. If the number is right or you feel unwell, call 999 or go to a hospital now.",

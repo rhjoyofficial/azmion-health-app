@@ -31,6 +31,7 @@
     "admin_nav.pages": "ওয়েবসাইটের পেজ",
     "admin_nav.videos": "স্বাস্থ্য ভিডিও",
     "admin_nav.video_reviews": "ভিডিও অনুমোদন",
+    "admin_nav.video_reports": "ভিডিওর রিপোর্ট",
     "admin_nav.settings": "সেটিংস",
     "admin_nav.brand": "ব্র্যান্ড",
     "admin_nav.rules": "নিয়ম",
@@ -69,6 +70,7 @@
     "admin_nav.recording_rules": "কল রেকর্ডের নিয়ম",
     "admin_nav.recording_requests": "রেকর্ডের অনুরোধ",
     "admin_nav.quality_reviews": "কলের মান",
+    "admin_nav.partner_orders": "অর্ডার",
     "admin_nav.reviews": "রিভিউ",
     "admin_nav.consult_notes": "ডাক্তারদের মন্তব্য"
 }

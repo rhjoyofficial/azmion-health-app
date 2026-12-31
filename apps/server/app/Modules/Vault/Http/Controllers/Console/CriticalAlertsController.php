@@ -107,7 +107,7 @@ final class CriticalAlertsController
     }
 
     /**
-     * @param  array<string, string|null>  $value  ObservationResource::duty()
+     * @param  array<string, string|bool|null>  $value  ObservationResource::duty()
      * @return array<string, mixed>
      */
     private static function value(array $value): array
@@ -115,7 +115,7 @@ final class CriticalAlertsController
         return [
             'name' => app()->getLocale() === 'en' ? $value['name_en'] : $value['name_bn'], 'number' => $value['number'], 'unit' => $value['unit'],
             'range' => $value['ref_low'] === null && $value['ref_high'] === null ? null : ['low' => $value['ref_low'], 'high' => $value['ref_high']],
-            'observedAt' => $value['observed_at'], 'isFromReport' => $value['source'] === 'report',
+            'observedAt' => $value['observed_at'], 'isFromReport' => $value['source'] === 'report', 'isReportWithdrawn' => $value['is_report_withdrawn'],
         ];
     }
 

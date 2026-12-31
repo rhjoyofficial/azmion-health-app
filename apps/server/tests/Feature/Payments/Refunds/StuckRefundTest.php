@@ -7,7 +7,10 @@ use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Refunds\TellPanel;
+use App\Modules\Payments\Contracts\GatewayFailed;
+use App\Modules\Payments\Contracts\RefundOrder;
 use App\Modules\Payments\Gateway\PracticeButton;
+use App\Modules\Payments\Gateway\PracticeGateway;
 use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\MoneyDifference;
@@ -115,6 +118,20 @@ describe('the wallet instead of the card', function (): void {
         expect(app(RetryRefund::class)->mayTakeWallet($this->user, $this->refund))->toBeFalse()->and(fn () => ($this->toWallet)())->toThrow(NotFoundHttpException::class);
     })->with(['the card only', 'a person who is removed']);
 });
+
+it('tells the payer that the bank is still checking when a first try carries a number', function (PracticeRefund $how): void {
+    // No code of today makes such a row. The door asks all the same, so a later way that makes one cannot pay twice.
+    Back::play($how);
+    try {
+        app(PracticeGateway::class)->refund(new RefundOrder('R-OWN', (string) $this->payment->gateway_bank_tran_id, 500));
+    } catch (GatewayFailed) {
+        // Taken, and no answer.
+    }
+    $this->refund->forceFill(['gateway_refund_no' => 'R-OWN'])->save();
+
+    expect(($this->word)(fn () => app(RetryRefund::class)->intoWalletByPayer($this->user, $this->refund->id)))->toBe('bank_checks_refund')
+        ->and($this->refund->refresh()->status)->toBe('approved')->and(Pay::balances())->toBe($this->owed);
+})->with(['on its way' => PracticeRefund::OnItsWay, 'nobody knows' => PracticeRefund::NoAnswer]);
 
 describe('finance, after our tries', function (): void {
     it('sends it again, once', function (): void {

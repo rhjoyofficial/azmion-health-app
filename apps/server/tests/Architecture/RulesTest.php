@@ -563,12 +563,13 @@ test('no file filters persons by erased_at itself except the named ones: the res
 
 /*
  * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its methods names
- * the files that may call it. The danger check counts the age, the desk of the alerts shows whose value it is and whom to call (WP-18b, decision 32); the page of a call (WP-16) shows a doctor age and sex.
+ * the files that may call it. The danger check counts the age, the desk of the alerts shows whose value it is and whom to call (WP-18b, decision 32); the page of a call (WP-16) shows a doctor age and sex,
+ * the page of a partner (WP-22) shows a lab name, age and sex for an order that was sent to it.
  */
 const ARCH_FACTS_CALLERS = [
     'forDuty' => ['app/Modules/Vault/Actions/Alerts/ShowAlertPhone.php', 'app/Modules/Vault/Actions/Alerts/ShowDutyAlert.php'],
     'birthDate' => ['app/Modules/Vault/Actions/Values/RecordObservations.php'],
-    'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php'],
+    'forCall' => ['app/Modules/Calls/Http/Support/CallPage.php', 'app/Modules/Services/Support/PatientOfOrder.php'],
 ];
 
 test('PersonFacts is called only by the files named for each method', function (string $method, string $mark): void {

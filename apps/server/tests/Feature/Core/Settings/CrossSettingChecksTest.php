@@ -48,6 +48,8 @@ use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
 use App\Modules\Prescriptions\Enums\DoseUnit;
 use App\Modules\Prescriptions\Settings\RxNumbers;
+use App\Modules\Services\Settings\ReportsWaitForAlarms;
+use App\Modules\Services\Settings\VisitWindows;
 use App\Modules\Vault\Settings\FoldWithinAcknowledge;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
@@ -119,6 +121,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
         // PrescriptionsServiceProvider (plan-WP-17 decision 41).
         RxNumbers::class,
+        // ServicesServiceProvider (plan-WP-22): the parts of the day of a visit, and reports only when an alarm is heard.
+        VisitWindows::class, ReportsWaitForAlarms::class,
         // VaultServiceProvider (plan-WP-18 decisions 28 and 48).
         ShareCustomMaxCoversPresets::class, UploadTargetReadable::class, FoldWithinAcknowledge::class, ValuesOpenNeedsSms::class,
         // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).

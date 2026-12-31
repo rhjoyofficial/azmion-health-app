@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $page_count how many pages were announced (018000)
  * @property bool $from_pdf (018000)
  * @property string|null $original_file_id (018000)
+ * @property string|null $service_order_id the order of a lab; null: an upload of the side of the person (022000)
  */
 #[UseFactory(UploadSessionFactory::class)]
 final class UploadSession extends Model

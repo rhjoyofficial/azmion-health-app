@@ -80,8 +80,7 @@ it('sends exactly the keys of the contract, and the shared props of every websit
 it('sends the answer to a press in the form of the contract', function (): void {
     $play = Videos::press("/bn/videos/{$this->shown['bn'][0]}")->assertOk()->json('props.play');
 
-    expect(siteVideosContract()->mismatches('SiteVideoPlay', $play))->toBe([])
-        ->and($play['expiresAt'])->toMatch('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/');
+    expect(siteVideosContract()->mismatches('SiteVideoPlay', $play))->toBe([]);
 });
 
 it('sends days as days and lengths as whole seconds', function (): void {

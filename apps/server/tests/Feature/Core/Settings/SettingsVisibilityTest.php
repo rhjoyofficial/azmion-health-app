@@ -18,7 +18,7 @@ use Tests\Support\FlowsFixtures;
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
  * matrix: ML edits exactly its 40 clinical keys (27 settings.edit_clinical + 13 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 38; CE edits exactly coverage.outside_text; FIN reads the 67 money keys,
+ * them sensitive, so ML opens the history of 38; CE edits exactly coverage.outside_text; FIN reads the 69 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
@@ -46,7 +46,7 @@ const VISIBILITY_CE_KEYS = ['coverage.outside_text'];
 
 /** spec/08 section 0 money settings (step_up_class money): FIN reads them (spec/05 M11 "FIN (read money keys)"). */
 const VISIBILITY_MONEY_KEYS = [
-    'payments.money_model', 'payments.platform_fee_bp', 'doctor_chat.fee_taka', 'money.two_person_threshold_taka',
+    'payments.money_model', 'payments.platform_fee_bp', 'services.commission_bp', 'services.free_cancel_until', 'doctor_chat.fee_taka', 'money.two_person_threshold_taka',
     'payments.sslcommerz_ipn_ips', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
     'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
     'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.queue_leave_bp', 'refunds.queue_leave_after_doctor_bp', 'refunds.destination',
@@ -127,8 +127,8 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
 
     expect(VISIBILITY_ML_KEYS)->toHaveCount(40)
         ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(40)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(67)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(67)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(69)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(69)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
         ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')
@@ -176,7 +176,7 @@ it('answers every definition for every sample login exactly as the hand-written 
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
         'ML' => ['value' => 40, 'edit' => 40, 'history' => 38, 'listed' => 40],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 67, 'edit' => 0, 'history' => 0, 'listed' => 67],
+        'FIN' => ['value' => 69, 'edit' => 0, 'history' => 0, 'listed' => 69],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

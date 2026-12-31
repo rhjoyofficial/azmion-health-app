@@ -30,6 +30,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * - The payer takes the wallet instead of the card, until it is sent.
  * - Finance, when our own tries are over: send it again, or put it into the wallet with the patient's yes written down.
+ *
+ * Each of them asks the bank about the earlier numbers first, before a row is held (AskBeforeItLeaves), and looks at the row again under the lock.
  */
 final class RetryRefund
 {
@@ -39,20 +41,22 @@ final class RetryRefund
         private readonly OpenRefund $refunds,
         private readonly RefundQueue $queue,
         private readonly TwoPeople $people,
+        private readonly AskBeforeItLeaves $ask,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
 
     /**
-     * @throws PaymentProblem own_money, refund_not_parked (409)
+     * @throws PaymentProblem own_money, refund_not_parked, bank_says_arrived, bank_still_working, bank_gives_no_answer (409)
      * @throws AuthorizationException
      */
     public function again(User $by, string $refundId): void
     {
         Gate::forUser($by)->authorize(MoneyRights::HAND_REFUND);
+        $this->ask->orRefuse($this->parked($by, $refundId));
         DB::transaction(function () use ($by, $refundId): void {
-            $refund = $this->parked($by, $refundId);
+            $refund = $this->parked($by, $refundId, isLocked: true);
             $refund->forceFill(['next_check_at' => $this->clock->now()])->save();
             $this->audit->audit('refund.again', $refund, after: ['next_check_at' => $refund->next_check_at]);
             DB::afterCommit(static fn () => SendRefundJob::dispatch($refundId));
@@ -62,15 +66,17 @@ final class RetryRefund
     /**
      * @param  string  $note  how the patient said yes, 10 letters or more
      *
-     * @throws PaymentProblem own_money, refund_not_parked (409)
+     * @throws PaymentProblem own_money, refund_not_parked, bank_says_arrived, bank_still_working, bank_gives_no_answer (409)
      * @throws AuthorizationException
      */
     public function intoWallet(User $by, string $refundId, string $note): Refund
     {
         Gate::forUser($by)->authorize(MoneyRights::HAND_REFUND);
+        $this->ask->orRefuse($this->parked($by, $refundId));
 
         return DB::transaction(function () use ($by, $refundId, $note): Refund {
-            $new = $this->refunds->follow($this->parked($by, $refundId), intoWallet: true, note: $note);
+            $new = $this->refunds->follow($this->parked($by, $refundId, isLocked: true), intoWallet: true, note: $note);
+            TellPanel::isOver($refundId);
             $this->audit->audit('refund.into_wallet', $new, after: ['wallet_taka' => $new->wallet_taka]);
 
             return $new;
@@ -80,11 +86,16 @@ final class RetryRefund
     /**
      * A second press gets the refund of the first one: it is in the wallet, as was asked.
      *
-     * @throws PaymentProblem refund_sent (409): it is on its way or done
+     * @throws PaymentProblem refund_sent (409): it is on its way or done; bank_checks_refund, bank_says_arrived (409)
      * @throws NotFoundHttpException not the payer, or this refund goes to the card in any case
      */
     public function intoWalletByPayer(User $payer, string $refundId): Refund
     {
+        $seen = $this->ofPayer($payer, $refundId) ?? throw new NotFoundHttpException;
+        if ($seen->status === RefundStatus::Approved->value && $this->isOfChoice($seen)) {
+            $this->ask->orRefuse($seen, isPayer: true);
+        }
+
         return DB::transaction(function () use ($payer, $refundId): Refund {
             $seen = $this->ofPayer($payer, $refundId) ?? throw new NotFoundHttpException;
             $refund = $this->locked($seen);
@@ -131,14 +142,15 @@ final class RetryRefund
         return Refund::query()->whereKey($refundId)->whereHas('checkout', static fn ($basket) => $basket->where('payer_user_id', $payer->id))->first();
     }
 
-    private function parked(User $by, string $refundId): Refund
+    /** Read once before the bank is asked, and once more under the lock: whoever was faster has given it a day, an end or a follower. */
+    private function parked(User $by, string $refundId, bool $isLocked = false): Refund
     {
         $seen = Refund::query()->findOr($refundId, static fn () => throw new NotFoundHttpException);
         $basket = Checkout::query()->findOrFail($seen->checkout_id);
-        $refund = $this->locked($seen);
+        $refund = $isLocked ? $this->locked($seen) : $seen;
         $this->people->assertNotOwn($by, $basket->payer_user_id, $basket->person_id);
 
-        return RefundQueue::isParked($refund) ? $refund : throw new PaymentProblem('refund_not_parked');
+        return RefundQueue::isParked($refund) && Refund::query()->where('retry_of_id', $refund->id)->doesntExist() ? $refund : throw new PaymentProblem('refund_not_parked');
     }
 
     private function locked(Refund $seen): Refund

@@ -18,6 +18,7 @@ final readonly class PurposeFacts
      * @param  bool  $isDifference  the difference to a dearer doctor: a line of its own, and no service charge on top, which was paid with
      *                              the booking
      * @param  list<string>|null  $onlyDues  the open dues that are paid with it; null: every one of the person (decision 31)
+     * @param  SaleFacts|null  $sale  a partner delivers it: then no doctor has a part, and $feeTaka is the whole price
      */
     public function __construct(
         public string $personId,
@@ -29,5 +30,12 @@ final readonly class PurposeFacts
         public bool $byTheHour,
         public bool $isDifference = false,
         public ?array $onlyDues = null,
+        public ?SaleFacts $sale = null,
     ) {}
+
+    /** An order at a partner (plan-WP-22 decision 19). A due of a consult is not dragged into it: it is paid with the next consult, or alone. */
+    public static function ofSale(string $personId, bool $wanted, ?CarbonImmutable $payBy, int $priceTaka, SaleFacts $sale): self
+    {
+        return new self($personId, $wanted, $payBy, $priceTaka, 0, null, false, onlyDues: [], sale: $sale);
+    }
 }

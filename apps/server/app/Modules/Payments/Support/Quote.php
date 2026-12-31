@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Support;
 
 use App\Modules\Payments\Contracts\Discount;
+use App\Modules\Payments\Contracts\SaleFacts;
 
 /** The price lines of one basket (plan-WP-13 decision 4). Always worked out by the server, never taken from a browser. */
 final readonly class Quote
@@ -14,6 +15,7 @@ final readonly class Quote
      * @param  list<DueLine>  $dues
      * @param  int  $walletTaka  what the wallet pays of it
      * @param  bool  $isDifference  the fee is the difference to a dearer doctor; 0: only a due is paid
+     * @param  SaleFacts|null  $sale  the fee is the price of an order at this partner
      */
     public function __construct(
         public string $moneyModel,
@@ -23,6 +25,7 @@ final readonly class Quote
         public int $walletTaka,
         public bool $isDifference = false,
         public Discount $discount = new Discount,
+        public ?SaleFacts $sale = null,
     ) {}
 
     /** The list price of what is bought: without dues, and before our discounts. */
@@ -49,8 +52,14 @@ final readonly class Quote
      */
     public function lines(?string $doctorId): array
     {
-        $lines = $this->isDueAlone() ? [] : [['kind' => $this->feeKind(), 'description' => $this->isDifference ? 'fee difference' : 'consult', 'amount_taka' => $this->feeTaka,
-            'vat_class' => 'exempt', 'payee_type' => $doctorId === null ? 'platform' : 'doctor', 'payee_id' => $doctorId]];
+        $lines = match (true) {
+            $this->isDueAlone() => [],
+            // Finance reads these lines: they do not say which test or which medicine it was.
+            $this->sale !== null => [['kind' => $this->feeKind(), 'description' => 'partner order', 'amount_taka' => $this->feeTaka,
+                'vat_class' => 'none', 'payee_type' => 'partner', 'payee_id' => $this->sale->partnerId]],
+            default => [['kind' => $this->feeKind(), 'description' => $this->isDifference ? 'fee difference' : 'consult', 'amount_taka' => $this->feeTaka,
+                'vat_class' => 'exempt', 'payee_type' => $doctorId === null ? 'platform' : 'doctor', 'payee_id' => $doctorId]],
+        };
         if ($this->chargeTaka > 0) {
             $lines[] = ['kind' => 'platform_fee', 'description' => 'service charge', 'amount_taka' => $this->chargeTaka, 'vat_class' => 'taxable', 'payee_type' => 'platform'];
         }
@@ -96,7 +105,11 @@ final readonly class Quote
 
     private function feeKind(): string
     {
-        return $this->isDifference ? 'fee_difference' : 'doctor_service';
+        return match (true) {
+            $this->sale !== null => 'service_item',
+            $this->isDifference => 'fee_difference',
+            default => 'doctor_service',
+        };
     }
 
     private function isDueAlone(): bool

@@ -24,6 +24,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable $occurred_on the day on the paper
  * @property string|null $original_file_id the kept original PDF (018000)
  * @property CarbonImmutable|null $purged_at title and files are gone (018000)
+ * @property string|null $service_order_id the order of the lab this report came from
+ * @property CarbonImmutable|null $withdrawn_at the lab or the office took the report back (022000)
+ * @property string|null $withdrawn_reason (022000)
+ * @property CarbonImmutable $created_at
  */
 #[UseFactory(VaultItemFactory::class)]
 final class VaultItem extends Model
@@ -42,6 +46,7 @@ final class VaultItem extends Model
             'occurred_on' => 'immutable_date',
             'deleted_at' => 'immutable_datetime',
             'purged_at' => 'immutable_datetime',
+            'withdrawn_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

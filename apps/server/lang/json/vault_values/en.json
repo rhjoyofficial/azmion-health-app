@@ -8,6 +8,7 @@
     "vault_values.form.too_many": "At most {max} numbers can be saved at once.",
     "vault_values.view.dangerous": "Dangerous value",
     "vault_values.view.outside": "Outside the range",
+    "vault_values.view.report_withdrawn": "The report for this value was withdrawn",
     "vault_values.view.range": "Normal range on the report: {low} to {high}",
     "vault_values.view.range_from": "Normal range on the report: {low} or more",
     "vault_values.view.range_to": "Normal range on the report: up to {high}",

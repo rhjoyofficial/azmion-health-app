@@ -16,11 +16,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class LockUpload
 {
-    public function handle(User $actor, string $personId, string $uploadId): UploadSession
+    /** @param string|null $orderId the order of a lab, or null: an upload of the side of the person. The other kind is not there. */
+    public function handle(User $actor, string $personId, string $uploadId, ?string $orderId = null): UploadSession
     {
         // A write, not a FOR UPDATE: only then does a second transaction above READ COMMITTED start again with fresh eyes.
         $held = Str::isUuid($uploadId)
-            ? DB::update('UPDATE upload_sessions SET updated_at = updated_at WHERE id = ? AND person_id = ? AND user_id = ?', [$uploadId, $personId, $actor->id])
+            ? DB::update('UPDATE upload_sessions SET updated_at = updated_at WHERE id = ? AND person_id = ? AND user_id = ? AND service_order_id IS NOT DISTINCT FROM ?', [$uploadId, $personId, $actor->id, $orderId])
             : 0;
 
         return $held === 1 ? UploadSession::query()->findOrFail($uploadId) : throw new NotFoundHttpException;

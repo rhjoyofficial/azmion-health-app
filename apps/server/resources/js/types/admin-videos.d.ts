@@ -110,6 +110,8 @@ export type LibraryVideoPageProps = {
     limits: FilmLimits;
     preview: VideoPreview | null;
     isPublic: boolean;
+    /** What is missing before the public website may show it. The switch refuses while something stands here. */
+    websiteLacks: ('doctors_yes' | 'captions')[];
     submittedAt: IsoTime | null;
     publishedAt: IsoTime | null;
     views: number | null;
@@ -184,6 +186,12 @@ export type LibraryVideoActions = {
     cover: string | null;
     /** POST multipart { captions, version }. */
     captions: string | null;
+    /** DELETE { version }: back to the picture out of the film. Null: it is the cover already, or none is known. */
+    filmCover: string | null;
+    /** DELETE { version }: takes the subtitles away; a film in which somebody speaks leaves the public website with them. */
+    removeCaptions: string | null;
+    /** PUT { is_public }: the public website (AD-68). Only while it is published, and for who may change the website. */
+    website: string | null;
     /** POST: cut the stored original again. */
     tryAgain: string | null;
     /** POST: stop the work; the film is `failed` for good. The page asks first. */
@@ -315,10 +323,57 @@ export type VideoTopicsPageProps = {
     };
 };
 
+export type VideoReportReason =
+    | 'person_shown'
+    | 'unsafe_advice'
+    | 'wrong_information'
+    | 'advertising'
+    | 'copyright'
+    | 'offensive'
+    | 'not_health'
+    | 'other';
+
+/** One video with open reports (plan-WP-23 decision 23). Nothing here says who reported: no page does, for nobody. */
+export type ReportedVideo = {
+    /** Null: its doctor has it back and works on it (decision 32). */
+    title: string | null;
+    href: string;
+    state: VideoState;
+    publisher: VideoPublisher;
+    /** The reader is the doctor of this video: no number, no reason, no note and no answer. */
+    isOwn: boolean;
+    /** Different people. Null: an own video. */
+    people: number | null;
+    /** The hardest first. */
+    reasons: { reason: VideoReportReason; count: number }[];
+    /** Somebody is shown who may not be, or the advice is unsafe: these stand on top. */
+    isUrgent: boolean;
+    firstAt: IsoTime | null;
+    /** Newest first. Null: the reader may not answer, so reads numbers only. */
+    notes: { reason: VideoReportReason; note: string; at: IsoTime }[] | null;
+    moreNotes: number;
+    /** POST { answer: 'dismissed' | 'actioned', reason, person_shown, version } with an Idempotency-Key: one answer for all of them. */
+    answer: string | null;
+    /** Another report makes this one old. */
+    version: string | null;
+    /** It is published: "actioned" takes it off. */
+    canComeOff: boolean;
+    /** person_shown may be sent with "actioned". */
+    canMarkPerson: boolean;
+};
+
+/** component `admin/videos/reports` */
+export type VideoReportsPageProps = {
+    /** Numbered pages, 20 rows. */
+    videos: Paginated<ReportedVideo>;
+    maxNoteLength: number;
+};
+
 /** The four Inertia components of the staff and their props. */
 export type AdminVideoPageComponents = {
     'admin/videos/index': VideoLibraryPageProps;
     'admin/videos/show': LibraryVideoPageProps;
     'admin/videos/review': VideoReviewPageProps;
     'admin/videos/topics': VideoTopicsPageProps;
+    'admin/videos/reports': VideoReportsPageProps;
 };

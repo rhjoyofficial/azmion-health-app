@@ -47,7 +47,7 @@ final class PriceLines
             }
         }
 
-        return new Quote($model, $facts->feeTaka, $charge, $dues, $wallet, $facts->isDifference, $discount);
+        return new Quote($model, $facts->feeTaka, $charge, $dues, $wallet, $facts->isDifference, $discount, $facts->sale);
     }
 
     /** What it costs before our discounts, without dues: they are worked out on this sum. */
@@ -56,10 +56,10 @@ final class PriceLines
         return $facts->feeTaka + self::chargeTaka($facts, self::modelOf($facts, $moneyModel));
     }
 
-    /** At the time of paying a doctor on duty is not known yet: there is nobody to pass the money to. */
+    /** At the time of paying a doctor on duty is not known yet: there is nobody to pass the money to. An order at a partner is always ours to collect. */
     private static function modelOf(PurposeFacts $facts, string $moneyModel): string
     {
-        return $facts->byTheHour ? self::PLATFORM_COLLECTS : $moneyModel;
+        return $facts->byTheHour || $facts->sale !== null ? self::PLATFORM_COLLECTS : $moneyModel;
     }
 
     private static function chargeTaka(PurposeFacts $facts, string $model): int

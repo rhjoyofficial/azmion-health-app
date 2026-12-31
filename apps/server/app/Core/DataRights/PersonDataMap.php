@@ -41,6 +41,7 @@ final class PersonDataMap
         'recording_requests.reason_enc' => ['consults.person_id', 'users.phone_hash'],
         'recording_requests.decision_reason' => ['consults.person_id'],
         'quality_reviews.comments_enc' => ['consults.person_id'],
+        'service_order_items.name_snapshot' => ['service_orders.person_id'],
     ];
 
     /**

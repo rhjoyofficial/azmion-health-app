@@ -21,6 +21,7 @@ import {
     ClipboardList,
     ClipboardX,
     FileText,
+    FlaskConical,
     FolderHeart,
     House,
     MessageCircle,
@@ -424,6 +425,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/app/bookings',
         },
+        // WP-22: tests ordered at a partner, of the person who is picked.
+        {
+            key: 'orders',
+            labelKey: 'nav.patient.orders',
+            icon: FlaskConical,
+            href: '/app/orders',
+            permission: 'services.orders.place',
+        },
         // WP-13: what this login paid; it stands alone and names no person.
         {
             key: 'payments',
@@ -447,6 +456,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Pill,
             href: '/app/prescriptions',
             permission: 'prescriptions.prescriptions.read',
+        },
+        // WP-23b: the health videos, for the login itself.
+        {
+            key: 'videos',
+            labelKey: 'nav.patient.videos',
+            icon: Clapperboard,
+            href: '/app/videos',
+            permission: 'education.videos.watch',
         },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
@@ -707,6 +724,7 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'orders'
         | 'chats'
         | 'templates'
         | 'performance'

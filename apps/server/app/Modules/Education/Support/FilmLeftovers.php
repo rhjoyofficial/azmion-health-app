@@ -37,7 +37,7 @@ final class FilmLeftovers
         $covers = StoredFile::query()->where('bucket', Bucket::PublicMedia->value)
             ->whereRaw('object_key COLLATE "C" LIKE ?', ["video-covers/{$videoId}/%"])
             ->where('created_at', '<', $this->clock->now()->subMinutes(self::COVER_MINUTES))
-            ->whereNotIn('id', array_filter([$video?->cover_file_id]));
+            ->whereNotIn('id', array_values(array_filter([$video?->cover_file_id, $video?->film_cover_file_id])));
 
         $ids = $films->whereNull('deleted_at')->pluck('id')->all();
         foreach ($covers->whereNull('deleted_at')->pluck('id') as $cover) {
