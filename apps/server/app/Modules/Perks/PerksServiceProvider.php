@@ -6,12 +6,14 @@ namespace App\Modules\Perks;
 
 use App\Core\Auth\Contracts\InviteDoor;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Modules\Foundation\Fraud\DeviceLogins;
 use App\Modules\Foundation\Fraud\FraudRule;
 use App\Modules\Payments\Contracts\ConsultFinal;
 use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\PerkTerms;
 use App\Modules\Perks\Actions\RedeemInvite;
 use App\Modules\Perks\DataRights\PerksSection;
+use App\Modules\Perks\Fraud\InvitesOnOneDevice;
 use App\Modules\Perks\Fraud\RewardsOnOneDevice;
 use App\Modules\Perks\Support\AgreedTerms;
 use App\Modules\Perks\Support\ConsultCredits;
@@ -33,6 +35,7 @@ final class PerksServiceProvider extends ServiceProvider
     {
         $this->app->tag(PerksSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(RewardsOnOneDevice::class, FraudRule::TAG);
+        $this->app->tag(InvitesOnOneDevice::class, DeviceLogins::TAG);
     }
 
     public function boot(): void

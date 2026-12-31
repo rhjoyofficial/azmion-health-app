@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Which logins used which device, by the mark an app sends (`device_sessions.device_fingerprint_hash`). The mark is a hint and no proof:
  * whoever installs the app again gets a new one. The website sends none, so a browser is not seen here (plan-WP-25, departure F1).
  */
-final class MarkedDevices
+final class MarkedDevices implements DeviceLogins
 {
     /** Devices of staff, partners and health workers (their logins are staff) are left out: such a phone signs in a whole village. */
     private const string NO_WORKERS = "count(*) FILTER (WHERE u.account_kind IN ('staff','partner')) = 0";
@@ -31,7 +31,7 @@ final class MarkedDevices
 
     private const string PATIENT = "u.account_kind = 'patient' AND u.status IN ('active','locked')";
 
-    /** @return list<string> every login that used this device, the newest first */
+    /** Every login that used this device, the newest first. */
     public function loginsOn(string $hash): array
     {
         return array_values(DB::table('device_sessions')->whereRaw("device_fingerprint_hash = decode(?, 'hex')", [bin2hex($hash)])

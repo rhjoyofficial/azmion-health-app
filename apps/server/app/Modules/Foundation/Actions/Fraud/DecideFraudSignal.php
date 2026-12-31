@@ -26,7 +26,8 @@ final readonly class DecideFraudSignal
     /**
      * @param  'dismissed'|'confirmed'  $as
      *
-     * @throws AccessProblem fraud_decided (409): somebody was quicker; fraud_own_side (409): it is about them or their own family
+     * @throws AccessProblem fraud_decided (409): somebody was quicker; fraud_own_side (409): it is about them or their own family;
+     *                       fraud_admin_only (409): no login was found, so nobody can tell whose family it is
      */
     public function handle(User $staff, string $id, string $as, string $note): FraudSignal
     {
@@ -40,12 +41,17 @@ final readonly class DecideFraudSignal
             if ($line->status !== 'open') {
                 throw new AccessProblem('fraud_decided', 409);
             }
-            if ($this->access->isOwnSide($staff, $line, $this->access->logins($line))) {
+            $logins = $this->access->logins($line);
+            $isNobodyFound = $this->access->isNobodyFound($line, $logins);
+            if ($isNobodyFound && ! $this->access->isAdmin($staff)) {
+                throw new AccessProblem('fraud_admin_only', 409);
+            }
+            if ($this->access->isOwnSide($staff, $line, $logins)) {
                 throw new AccessProblem('fraud_own_side', 409);
             }
             $now = $this->clock->now();
             $line->forceFill(['status' => $as, 'reviewed_by' => $staff->id, 'reviewed_at' => $now, 'decided_note' => trim($note), 'quiet_until' => $now->addDays($this->settings->int('fraud.quiet_days'))])->save();
-            $this->audit->audit('fraud_signal.decided', $line, ['status' => 'open'], ['status' => $as], trim($note));
+            $this->audit->audit('fraud_signal.decided', $line, ['status' => 'open'], $isNobodyFound ? ['status' => $as, 'kind' => 'no_login_found'] : ['status' => $as], trim($note));
 
             return $line;
         }, 2);

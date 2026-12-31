@@ -69,6 +69,7 @@ export const fraudSignalPage = (
     ],
     morePeople: 0,
     isOwnSide: false,
+    isNobodyFound: false,
     decision: null,
     decideUrl: '/admin/fraud/f-1/decide',
     noteMin: 10,

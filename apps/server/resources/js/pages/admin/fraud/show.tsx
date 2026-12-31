@@ -16,6 +16,7 @@ export default function FraudSignal({
     people,
     morePeople,
     isOwnSide,
+    isNobodyFound,
     decision,
     decideUrl,
     noteMin,
@@ -78,7 +79,13 @@ export default function FraudSignal({
             <Found line={line} />
             <AdminCard title={t('admin_fraud.people')}>
                 {isOwnSide ? <p>{t('admin_fraud.own_side')}</p> : null}
-                {!isOwnSide && people.length === 0 ? (
+                {isNobodyFound ? (
+                    <Alert
+                        tone="warning"
+                        title={t('admin_fraud.people.not_found')}
+                    />
+                ) : null}
+                {!isOwnSide && !isNobodyFound && people.length === 0 ? (
                     <p>{t('admin_fraud.people.none')}</p>
                 ) : null}
                 {people.length > 0 ? (

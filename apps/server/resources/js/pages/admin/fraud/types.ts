@@ -51,6 +51,8 @@ export type FraudSignalPage = {
     morePeople: number;
     /** It is about the one who looks, or their family: no names, and no decision. */
     isOwnSide: boolean;
+    /** The line should be about somebody, and no login was found: only an admin decides. */
+    isNobodyFound: boolean;
     decision: FraudDecision | null;
     decideUrl: string | null;
     noteMin: number;

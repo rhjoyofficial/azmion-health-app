@@ -8,6 +8,7 @@ use App\Core\People\Contracts\Households;
 use App\Models\User;
 use App\Modules\Foundation\Models\FraudSignal;
 use App\Modules\Foundation\Support\PermissionSet;
+use Illuminate\Container\Attributes\Tag;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -24,7 +25,11 @@ final readonly class FraudAccess
 
     private const array OF_FINANCE = ['repeated_refunds', 'coupon_abuse'];
 
-    public function __construct(private PermissionSet $permissions, private MarkedDevices $devices, private Households $households) {}
+    /** A line about one of these is about no login: anybody can use a number or a network. */
+    private const array OF_NOBODY = ['number', 'network'];
+
+    /** @param  iterable<DeviceLogins>  $devices */
+    public function __construct(private PermissionSet $permissions, #[Tag(DeviceLogins::TAG)] private iterable $devices, private Households $households) {}
 
     /** @return list<string> */
     public function signals(User $staff): array
@@ -52,9 +57,35 @@ final readonly class FraudAccess
     {
         return match ($line->subject_type) {
             'user', 'users' => [$line->subject_id],
-            'device' => $line->device_fingerprint_hash === null ? [] : $this->devices->loginsOn($line->device_fingerprint_hash),
+            'device' => $line->device_fingerprint_hash === null ? [] : $this->onDevice($line->device_fingerprint_hash),
             default => [],
         };
+    }
+
+    /**
+     * Should the line be about somebody, and nobody was found? That is no "it is not my family": nobody can tell, so only an admin decides.
+     *
+     * @param  list<string>  $logins  those of the line
+     */
+    public function isNobodyFound(FraudSignal $line, array $logins): bool
+    {
+        return $logins === [] && ! in_array($line->subject_type, self::OF_NOBODY, true);
+    }
+
+    public function isAdmin(User $staff): bool
+    {
+        return in_array('ADM', $this->permissions->rolesFor($staff), true);
+    }
+
+    /** @return list<string> */
+    private function onDevice(string $hash): array
+    {
+        $logins = [];
+        foreach ($this->devices as $place) {
+            $logins = [...$logins, ...$place->loginsOn($hash)];
+        }
+
+        return array_values(array_unique($logins));
     }
 
     /** @param  list<string>  $logins  those of the line */

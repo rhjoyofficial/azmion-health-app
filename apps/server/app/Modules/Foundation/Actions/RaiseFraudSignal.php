@@ -23,10 +23,11 @@ final class RaiseFraudSignal
 
     /**
      * @param  array<string, int|string|bool>  $details
+     * @param  int  $amount  what was really counted, over some days: a rule that always says 1 never grows, and one decision would silence it
      * @param  string|null  $deviceHash  the mark of the device, raw bytes, when the subject is one
      * @return FraudSignal|null null: somebody decided about it, and it is quiet
      */
-    public function handle(string $signal, string $subjectType, string $subjectId, int $score, array $details, int $amount = 1, ?string $deviceHash = null): ?FraudSignal
+    public function handle(string $signal, string $subjectType, string $subjectId, int $score, array $details, int $amount, ?string $deviceHash = null): ?FraudSignal
     {
         if ($score < 0 || $score > 100) {
             throw new InvalidArgumentException('a fraud score is 0 to 100');

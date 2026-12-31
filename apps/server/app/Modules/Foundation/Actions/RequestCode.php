@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Actions;
 
+use App\Core\Audit\AuditContext;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Outbox;
@@ -46,6 +47,7 @@ final class RequestCode
         private readonly SmsSender $sms,
         private readonly Outbox $outbox,
         private readonly CodeFlood $flood,
+        private readonly AuditContext $context,
     ) {}
 
     /**
@@ -74,8 +76,9 @@ final class RequestCode
         }
 
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $e164);
-        // For a person to look at, never a refusal: a list that cannot be written stops no code.
-        rescue(fn () => $this->flood->asked($phoneHash, $device?->ip));
+        // For a person to look at, never a refusal: a list that cannot be written stops no code. Most callers tell no device, so the
+        // address of the request counts.
+        rescue(fn () => $this->flood->asked($phoneHash, $device->ip ?? $this->context->ip()));
         $own = self::ownCount($user, $device, $surface, $phoneHash);
         $wait = RateLimits::hitPhone('otp_send', 'per_phone', $phoneHash, $own);
         if ($wait === null) {

@@ -61,5 +61,6 @@
     "admin_access.problem.partner_login_closed": "এই নম্বরের লগইনটি বন্ধ করা আছে। আগে স্টাফ পাতায় সেটি খুলুন।",
     "admin_access.problem.run_not_stopped": "এখানে কিছু থেমে নেই: আগেই ছাড়া হয়েছে।",
     "admin_access.problem.fraud_decided": "এটি আগেই কেউ ঠিক করেছেন।",
-    "admin_access.problem.fraud_own_side": "এটি আপনার বা আপনার পরিবারের কারও বিষয়ে। একজন সহকর্মী সিদ্ধান্ত নেবেন।"
+    "admin_access.problem.fraud_own_side": "এটি আপনার বা আপনার পরিবারের কারও বিষয়ে। একজন সহকর্মী সিদ্ধান্ত নেবেন।",
+    "admin_access.problem.fraud_admin_only": "এই লাইনের কোনো লগইন পাওয়া যায়নি, তাই শুধু একজন অ্যাডমিন সিদ্ধান্ত নেবেন।"
 }

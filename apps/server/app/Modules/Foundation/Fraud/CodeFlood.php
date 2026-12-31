@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Foundation\Actions\RaiseFraudSignal;
 use App\Modules\Foundation\Support\IpPrefix;
 use Illuminate\Support\Facades\RateLimiter;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Somebody asks for many codes for one number, or from one network, in a day: that is money for SMS, and it wakes people up. What was ASKED
@@ -29,7 +30,8 @@ final readonly class CodeFlood
     public function asked(string $phoneHash, ?string $ip): void
     {
         $this->count($this->settings->int('fraud.codes_per_day'), 'number', $phoneHash, []);
-        $network = IpPrefix::of($ip);
+        // Our own machine is what a job or a command looks like.
+        $network = $ip === null || IpUtils::checkIp($ip, ['127.0.0.0/8', '::1']) ? null : IpPrefix::of($ip);
         if ($network !== null) {
             $this->count($this->settings->int('fraud.codes_per_network_day'), 'network', hash('sha256', $network, true), ['network' => $network]);
         }

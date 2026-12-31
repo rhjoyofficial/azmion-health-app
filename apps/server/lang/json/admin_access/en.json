@@ -61,5 +61,6 @@
     "admin_access.problem.partner_login_closed": "The login with this number is locked. Unlock it on the staff page first.",
     "admin_access.problem.run_not_stopped": "Nothing is stopped here: it was released already.",
     "admin_access.problem.fraud_decided": "Somebody decided this line already.",
-    "admin_access.problem.fraud_own_side": "This is about you or somebody in your family. A colleague decides it."
+    "admin_access.problem.fraud_own_side": "This is about you or somebody in your family. A colleague decides it.",
+    "admin_access.problem.fraud_admin_only": "We found no login for this line, so only an admin decides it."
 }

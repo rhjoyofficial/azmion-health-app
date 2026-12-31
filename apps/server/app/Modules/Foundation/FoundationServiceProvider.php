@@ -18,8 +18,10 @@ use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
 use App\Modules\Foundation\DataRights\StaffDataSection;
+use App\Modules\Foundation\Fraud\DeviceLogins;
 use App\Modules\Foundation\Fraud\FraudRule;
 use App\Modules\Foundation\Fraud\ManyAccountsOnOneDevice;
+use App\Modules\Foundation\Fraud\MarkedDevices;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
 use App\Modules\Foundation\Http\Middleware\EnsureSurface;
 use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
@@ -92,6 +94,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class], RetentionRule::TAG);
         // plan-WP-25 decision 21: what the night looks for. Perks adds its own.
         $this->app->tag([ManyAccountsOnOneDevice::class], FraudRule::TAG);
+        $this->app->tag([MarkedDevices::class], DeviceLogins::TAG);
     }
 
     public function boot(): void

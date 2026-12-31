@@ -30,6 +30,8 @@ final readonly class ShowFraudSignal
         $line = $this->access->find($staff, $id);
         $logins = $this->access->logins($line);
         $isOwnSide = $this->access->isOwnSide($staff, $line, $logins);
+        $isNobodyFound = $this->access->isNobodyFound($line, $logins);
+        $mayDecide = $isNobodyFound ? $this->access->isAdmin($staff) : $this->access->mayDecide($staff);
         $this->audit->audit('fraud_signal.opened', $line);
 
         return [
@@ -37,8 +39,9 @@ final readonly class ShowFraudSignal
             'people' => $isOwnSide ? [] : $this->people(array_slice($logins, 0, self::NAMES)),
             'morePeople' => $isOwnSide ? 0 : max(0, count($logins) - self::NAMES),
             'isOwnSide' => $isOwnSide,
+            'isNobodyFound' => $isNobodyFound,
             'decision' => $line->status === 'open' ? null : $this->decision($line),
-            'decideUrl' => $line->status === 'open' && ! $isOwnSide && $this->access->mayDecide($staff) ? "/admin/fraud/{$line->id}/decide" : null,
+            'decideUrl' => $line->status === 'open' && ! $isOwnSide && $mayDecide ? "/admin/fraud/{$line->id}/decide" : null,
             'quietDays' => $this->settings->int('fraud.quiet_days'),
         ];
     }
