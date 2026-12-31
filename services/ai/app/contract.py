@@ -102,7 +102,7 @@ class Topic(Form):
     code: Annotated[str, Field(pattern=r"^[a-z0-9_]{1,60}$")]
     title: Annotated[str, Field(max_length=200)]
     phrases: Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=100)]
-    text: Annotated[str, Field(max_length=4000)] = ""
+    text: Annotated[str, Field(max_length=4000)]
 
 
 class DoctorKind(Form):
@@ -209,7 +209,7 @@ class TopicResult(Form):
     topic: Annotated[str, Field(max_length=60)] | None
     speciality: Annotated[str, Field(max_length=100)] | None
     # The text of the topic in simpler words. The program that asked holds it against the text and may throw it away.
-    text: Annotated[str, Field(max_length=4000)] | None = None
+    text: Annotated[str, Field(max_length=4000)] | None
 
 
 class EvaluationResult(Form):
