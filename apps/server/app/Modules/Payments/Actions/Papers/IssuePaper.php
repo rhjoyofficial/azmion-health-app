@@ -29,7 +29,8 @@ use LogicException;
 final class IssuePaper
 {
     /** The word of each kind of line, `papers.line.*`. A new kind has none until somebody decides how a paper names it. */
-    private const array WORDS = ['doctor_service' => 'consult', 'platform_fee' => 'service_charge', 'due' => 'due', 'fee_difference' => 'fee_difference'];
+    private const array WORDS = ['doctor_service' => 'consult', 'platform_fee' => 'service_charge', 'due' => 'due', 'fee_difference' => 'fee_difference',
+        'service_item' => 'partner_service'];
 
     /** What we paid of it. One line for all of them: a paper names no code and no step, for others see it too. */
     private const array DISCOUNTS = ['perk_discount', 'loyalty_discount', 'coupon_discount', 'token_discount'];

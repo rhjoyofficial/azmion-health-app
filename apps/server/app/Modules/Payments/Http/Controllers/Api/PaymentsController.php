@@ -41,7 +41,8 @@ final class PaymentsController
         return self::offer($quote->handle(AccountPages::user($request), 'booking', $booking, $request->wish()), $purposes);
     }
 
-    private static function offer(CheckoutOffer $offer, Purposes $purposes): JsonResponse
+    /** @throws PaymentProblem nothing_to_pay (409) */
+    public static function offer(CheckoutOffer $offer, Purposes $purposes): JsonResponse
     {
         if (! $offer->facts->wanted) {
             throw new PaymentProblem('nothing_to_pay');
@@ -94,7 +95,8 @@ final class PaymentsController
 
         return self::data([
             ...self::row($payment),
-            'booking_id' => $page['bookingUrl'] === null ? null : Str::afterLast($page['bookingUrl'], '/'),
+            'booking_id' => $page['bookingUrl'] === null || $page['isOrder'] ? null : Str::afterLast($page['bookingUrl'], '/'),
+            'order_id' => $page['bookingUrl'] === null || ! $page['isOrder'] ? null : Str::afterLast($page['bookingUrl'], '/'),
             'lines' => $page['lines'],
             'refunds' => array_map(static fn (array $one): array => self::snake([...array_diff_key($one, ['toWalletUrl' => true]), 'mayTakeWallet' => $one['toWalletUrl'] !== null]), $page['refunds']),
             'may_ask_refund' => $page['askRefundUrl'] !== null,

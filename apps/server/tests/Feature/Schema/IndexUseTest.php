@@ -10,6 +10,7 @@ use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Perks\Models\TokenLot;
+use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
 
@@ -30,6 +31,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     if ($index === 'payments_timeout_index') {
         // Since plan-WP-13 a second index has the same condition (one open attempt per basket). With rows the right one is cheaper.
         Payment::factory()->count(40)->create();
+    }
+    if ($index === 'service_orders_person_index') {
+        // Since plan-WP-22 a second index is sorted by the time alone. With rows the one of the person is cheaper.
+        ServiceOrder::factory()->count(40)->create();
     }
     if ($index === 'token_lots_fifo_index') {
         // Since plan-WP-14 a second index has the same condition (lots whose last day is over).
@@ -441,15 +446,27 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         'SELECT * FROM partner_services WHERE partner_id = ?', [INDEX_USE_ID], 'partner_services_partner_code_unique',
     ],
     'partner order queue, own orders only' => [
-        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' ORDER BY created_at DESC LIMIT 20", [INDEX_USE_ID],
+        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' AND sent_at IS NOT NULL ORDER BY sent_at DESC, id DESC LIMIT 20", [INDEX_USE_ID],
         'service_orders_partner_queue_index',
+    ],
+    'partner orders nobody has answered (plan-WP-22 decision 14)' => [
+        "SELECT id FROM service_orders WHERE status = 'requested' AND sent_at IS NOT NULL AND sent_at < now() ORDER BY sent_at LIMIT 100", [], 'service_orders_waiting_index',
+    ],
+    'partner orders whose time to pay is over' => [
+        "SELECT id FROM service_orders WHERE status = 'requested' AND checkout_id IS NULL AND pay_by IS NOT NULL AND pay_by < now() ORDER BY pay_by LIMIT 100", [], 'service_orders_pay_by_index',
+    ],
+    'money of partner orders that is decided and not sent' => [
+        'SELECT id FROM service_orders WHERE refund_bp IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 100', [], 'service_orders_refund_open_index',
+    ],
+    'partner orders, newest first, for the office' => [
+        'SELECT * FROM service_orders ORDER BY created_at DESC, id DESC LIMIT 20', [], 'service_orders_created_index',
     ],
     'my orders' => [
         'SELECT * FROM service_orders WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'service_orders_person_index',
     ],
     // PostgreSQL 18 can also skip-scan the partner queue index on status.
     'admin order tracking' => [
-        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index'],
+        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index', 'service_orders_waiting_index', 'service_orders_pay_by_index'],
     ],
     'my claims' => [
         'SELECT * FROM insurance_claims WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'insurance_claims_person_index',

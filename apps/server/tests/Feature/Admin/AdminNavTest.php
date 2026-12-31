@@ -29,6 +29,10 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-22: the orders of the own partner (AD-62).
+    'partner-orders' => ['operations > partner-orders', '/admin/partner/orders', ['services.partner_orders.manage']],
+    // WP-22: the partners themselves (AD-47).
+    'partners' => ['operations > partners', '/admin/partners', ['services.partners.manage']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
     // WP-16: the calls of a day, and what waits for the office.

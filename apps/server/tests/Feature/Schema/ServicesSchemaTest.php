@@ -162,7 +162,7 @@ describe('partner_users', function (): void {
         schemaRefuses(fn () => PartnerUser::factory()->create(['role' => 'owner']), 'partner_users_role_check');
 
         $row = PartnerUser::factory()->create();
-        schemaRefuses(fn () => PartnerUser::factory()->create(['partner_id' => $row->partner_id, 'user_id' => $row->user_id]), 'partner_users_partner_user_unique');
+        schemaRefuses(fn () => PartnerUser::factory()->create(['partner_id' => $row->partner_id, 'user_id' => $row->user_id]), 'partner_users_one_place_unique');
         schemaRefuses(fn () => PartnerUser::query()->whereKey($row->id)->update(['revoked_at' => $row->created_at->subDay()]), 'partner_users_revoked_check');
     });
 
@@ -180,8 +180,9 @@ describe('partner_users', function (): void {
 
     it('revokes the mirrored scoped role when the partner user is revoked, and nothing else (R17)', function (): void {
         $row = PartnerUser::factory()->create();
-        $second = PartnerUser::factory()->create(['user_id' => $row->user_id]);
-        $other = servicesMirrorRole($second->partner_id, $row->user_id);
+        // Since 022000 a login works at one place: the row that must stay is that of a colleague.
+        $second = PartnerUser::factory()->create(['partner_id' => $row->partner_id]);
+        $other = servicesMirrorRole($second->partner_id, $second->user_id);
         expect(servicesMirrorRole($row->partner_id, $row->user_id))->not->toBeNull();
 
         PartnerUser::query()->whereKey($row->id)->update(['revoked_at' => servicesNow()]);
@@ -305,13 +306,15 @@ describe('service_orders', function (): void {
     })->with(['accepted', 'scheduled', 'in_progress', 'completed', 'cancelled', 'rejected']);
 
     it('moves along the status machine', function (string $from, string $to): void {
-        $order = ServiceOrder::factory()->walkedTo($from)->create();
+        $order = ServiceOrder::factory()->sent()->walkedTo($from)->create();
+        // A paid order that ends says what goes back (plan-WP-22, 022000).
+        $back = in_array($to, ['cancelled', 'rejected'], true) ? ['refund_bp' => 10000, 'refund_reason' => 'order_cancelled', 'refund_decided_at' => CarbonImmutable::now()] : [];
 
-        schemaAccepts(fn () => ServiceOrder::query()->whereKey($order->id)->update(['status' => $to, 'scheduled_for' => CarbonImmutable::now()]));
+        schemaAccepts(fn () => ServiceOrder::query()->whereKey($order->id)->update(['status' => $to, 'scheduled_for' => CarbonImmutable::now(), ...$back]));
     })->with([
         ['requested', 'accepted'], ['requested', 'rejected'], ['requested', 'cancelled'],
         ['accepted', 'scheduled'], ['accepted', 'in_progress'], ['accepted', 'cancelled'],
-        ['scheduled', 'in_progress'], ['scheduled', 'cancelled'], ['in_progress', 'completed'],
+        ['scheduled', 'in_progress'], ['scheduled', 'cancelled'], ['in_progress', 'completed'], ['in_progress', 'cancelled'],
     ]);
 
     it('refuses every other status move (R2)', function (string $from, string $to): void {
@@ -322,7 +325,7 @@ describe('service_orders', function (): void {
     })->with([
         ['requested', 'scheduled'], ['requested', 'in_progress'], ['requested', 'completed'],
         ['accepted', 'requested'], ['accepted', 'completed'], ['accepted', 'rejected'],
-        ['scheduled', 'completed'], ['scheduled', 'accepted'], ['in_progress', 'cancelled'], ['in_progress', 'scheduled'],
+        ['scheduled', 'completed'], ['scheduled', 'accepted'], ['in_progress', 'scheduled'],
         ['completed', 'cancelled'], ['completed', 'in_progress'], ['cancelled', 'requested'], ['rejected', 'accepted'],
     ]);
 
@@ -345,17 +348,17 @@ describe('service_orders', function (): void {
     ]);
 
     it('takes only a checkout for this order and this person, once (composite FKs)', function (): void {
-        $order = ServiceOrder::factory()->create();
+        $order = ServiceOrder::factory()->priced()->create();
         $forOrder = fn (array $values = []) => Checkout::factory()->create([
             'person_id' => $order->person_id, 'purpose_type' => 'service_order', 'purpose_id' => $order->id, ...$values]);
 
         schemaRefuses(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => Checkout::factory()->create(['person_id' => $order->person_id])->id]),
             'service_orders_checkout_purpose_foreign');
-        schemaRefuses(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => $forOrder(['person_id' => Person::factory()])->id]),
+        schemaRefuses(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => $forOrder(['person_id' => Person::factory(), 'status' => 'expired'])->id]),
             'service_orders_checkout_person_foreign');
         $checkout = $forOrder();
         schemaAccepts(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => $checkout->id]));
-        schemaRefuses(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => $forOrder()->id]), 'its checkout is set once');
+        schemaRefuses(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => $forOrder(['status' => 'expired'])->id]), 'its checkout is set once');
         schemaRefuses(fn () => ServiceOrder::query()->whereKey($order->id)->update(['checkout_id' => null]), 'its checkout is set once');
         schemaRefuses(fn () => Checkout::query()->whereKey($checkout->id)->delete(), 'service_orders_checkout');
     });
@@ -374,7 +377,7 @@ describe('service_orders', function (): void {
         $indexes = DB::table('pg_indexes')->where('tablename', 'service_orders')->pluck('indexdef', 'indexname');
 
         expect($constraints)->toContain('service_orders_id_partner_unique', 'service_orders_id_person_unique')
-            ->and($indexes['service_orders_partner_queue_index'] ?? '')->toContain('(partner_id, status, created_at DESC)')
+            ->and($indexes['service_orders_partner_queue_index'] ?? '')->toContain('(partner_id, status, sent_at DESC, id DESC) WHERE (sent_at IS NOT NULL)')
             ->and($indexes['service_orders_person_index'] ?? '')->toContain('(person_id, created_at DESC)')
             ->and($indexes['service_orders_status_index'] ?? '')->toContain('(status)');
     });
@@ -523,7 +526,7 @@ describe('package_purchases', function (): void {
         schemaRefuses(fn () => PackagePurchase::factory()->create([...$base, 'checkout_id' => Checkout::factory()->create(['purpose_type' => 'package', 'purpose_id' => $id])->id]),
             'package_purchases_checkout_person_foreign');
         $purchase = PackagePurchase::factory()->create($base);
-        schemaRefuses(fn () => PackagePurchase::query()->whereKey($purchase->id)->update(['checkout_id' => Checkout::factory()->create(['person_id' => $person->id, 'purpose_type' => 'package', 'purpose_id' => $id])->id]),
+        schemaRefuses(fn () => PackagePurchase::query()->whereKey($purchase->id)->update(['checkout_id' => Checkout::factory()->create(['person_id' => $person->id, 'purpose_type' => 'package', 'purpose_id' => $id, 'status' => 'expired'])->id]),
             'never change');
         schemaRefuses(fn () => Package::query()->whereKey($purchase->package_id)->delete(), 'package_purchases_package_id_foreign');
     });
@@ -566,7 +569,7 @@ describe('plan_subscriptions', function (): void {
     it('never changes plan, holder, company, snapshot or period; the checkout is set once, for this subscription (R2)', function (): void {
         $sub = PlanSubscription::factory()->create();
         $holderPerson = Person::factory()->create(['user_id' => $sub->holder_user_id]);
-        $checkout = fn () => Checkout::factory()->create(['person_id' => $holderPerson->id, 'purpose_type' => 'plan', 'purpose_id' => $sub->id]);
+        $checkout = fn (string $status = 'open') => Checkout::factory()->create(['person_id' => $holderPerson->id, 'purpose_type' => 'plan', 'purpose_id' => $sub->id, 'status' => $status]);
 
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['plan_id' => Plan::factory()->create()->id]), 'never change');
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['holder_user_id' => User::factory()->create()->id]), 'never change');
@@ -574,7 +577,7 @@ describe('plan_subscriptions', function (): void {
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['benefits_snapshot' => DB::raw('\'{"gp_consult_count": 99}\'::jsonb')]), 'never change');
         schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => Checkout::factory()->create()->id]), 'plan_subscriptions_checkout_purpose_foreign');
         schemaAccepts(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => $checkout()->id]));
-        schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => $checkout()->id]), 'its checkout is set once');
+        schemaRefuses(fn () => PlanSubscription::query()->whereKey($sub->id)->update(['checkout_id' => $checkout('expired')->id]), 'its checkout is set once');
         schemaRefuses(fn () => Plan::query()->whereKey($sub->plan_id)->delete(), 'plan_subscriptions_plan_id_foreign');
         $plain = PlanSubscription::factory()->create();
         schemaRefuses(fn () => User::query()->whereKey($plain->holder_user_id)->delete(), 'plan_subscriptions_holder_user_id_foreign');

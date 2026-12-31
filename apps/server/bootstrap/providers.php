@@ -14,6 +14,7 @@ use App\Modules\Foundation\FoundationServiceProvider;
 use App\Modules\Payments\PaymentsServiceProvider;
 use App\Modules\Perks\PerksServiceProvider;
 use App\Modules\Prescriptions\PrescriptionsServiceProvider;
+use App\Modules\Services\ServicesServiceProvider;
 use App\Modules\Support\SupportServiceProvider;
 use App\Modules\Vault\VaultServiceProvider;
 use App\Modules\Web\WebServiceProvider;
@@ -37,6 +38,7 @@ return [
     PaymentsServiceProvider::class,
     PerksServiceProvider::class,
     PrescriptionsServiceProvider::class,
+    ServicesServiceProvider::class,
     DoctorPortalServiceProvider::class,
     SupportServiceProvider::class,
     VaultServiceProvider::class,

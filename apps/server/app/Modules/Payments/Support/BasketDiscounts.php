@@ -12,7 +12,8 @@ use App\Modules\Payments\Contracts\DiscountWish;
 use App\Modules\Payments\Contracts\PurposeFacts;
 use App\Modules\Payments\Models\Checkout;
 
-/** Asks for the discounts of one basket. A dearer doctor and a due alone never cost less (plan-WP-14 decision 5). */
+/** Asks for the discounts of one basket. A dearer doctor and a due alone never cost less (plan-WP-14 decision 5), and
+ * an order at a partner has the price of the partner: who would pay for a discount on it is not decided (plan-WP-22). */
 final readonly class BasketDiscounts
 {
     public function __construct(private Discounts $discounts) {}
@@ -20,7 +21,7 @@ final readonly class BasketDiscounts
     /** @throws PaymentProblem as Discounts::quote() */
     public function quote(string $payerId, string $purposeType, PurposeFacts $facts, string $moneyModel, DiscountWish $wish, ?string $basketId): Discount
     {
-        return $facts->isDifference ? new Discount
+        return $facts->isDifference || $facts->sale !== null ? new Discount
             : $this->discounts->quote(new DiscountedBasket($basketId, $payerId, $facts->personId, $purposeType, PriceLines::listTaka($facts, $moneyModel), $facts->doctorId), $wish);
     }
 

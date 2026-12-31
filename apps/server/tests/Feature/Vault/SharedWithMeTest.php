@@ -142,7 +142,7 @@ it('tells a doctor who is not approved now that there is no reading, and nothing
     $nothing = ['data' => [], 'meta' => ['limit' => 20, 'has_more' => false, 'next_cursor' => null], 'links' => ['next' => null]];
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $props, ownSide: false))->toBe([])
-        ->and($props)->toEqual(['people' => $nothing, 'mayRead' => false])
+        ->and($props)->toEqual(['people' => $nothing, 'mayRead' => false, 'withdrawn' => []])
         ->and(array_intersect_key($partial, $props))->toEqual(['people' => $nothing, 'mayRead' => false])
         ->and((string) ShareFixtures::console($this->doctor, '/console/shared-records')->getContent())->not->toContain('Rahima')->not->toContain($this->person->id)
         ->and(DB::table('access_logs')->count())->toBe(0);

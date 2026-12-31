@@ -86,7 +86,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 112;
+// plan-WP-22: two rate limits, read at run time by name; counted from the list.
+const SETTINGS_NOT_READ_YET_MAX = 114;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -144,6 +145,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.qr_check_number',
     // plan-WP-15 15b.
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
+    // plan-WP-22: read at run time by name, like the others.
+    'rate_limits.service_orders', 'rate_limits.partner_actions',
     // plan-WP-14: earning (14b) reads the first one.
     'tokens.max_earn_bp', 'rate_limits.coupon_check',
 ];

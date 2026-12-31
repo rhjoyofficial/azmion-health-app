@@ -138,6 +138,7 @@ describe('Shared with me', () => {
         renderKit(
             <SharedRecordsIndex
                 mayRead
+                withdrawn={[]}
                 people={{
                     ...states.full.props.people,
                     meta: { limit: 20, has_more: true, next_cursor: 'next-1' },

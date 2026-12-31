@@ -63,6 +63,7 @@ use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\ReleaseEarningsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
+use App\Modules\Payments\Jobs\SettleSaleDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Jobs\TellLateHeldMoneyJob;
 use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
@@ -73,6 +74,7 @@ use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
 use App\Modules\Prescriptions\Jobs\MakePapersJob;
 use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
+use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\AskForReviewsJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
@@ -170,6 +172,9 @@ Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dh
 // Payments (plan-WP-13 decisions 14 and 21): baskets past their end let go, and what a booking owes back becomes a refund.
 Schedule::job(new SweepMoneyJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new SettleSaleDebtsJob)->everyFiveMinutes()->withoutOverlapping();
+// plan-WP-22: orders at partners whose time to pay is over.
+Schedule::job(new EndUnpaidOrdersJob)->everyMinute()->withoutOverlapping();
 // Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
 Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
