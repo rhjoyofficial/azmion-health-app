@@ -20,6 +20,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DoctorOutFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\HelperFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PassMoneyStandIn;
@@ -56,6 +57,7 @@ beforeEach(function (): void {
             'person_id' => $this->person->id, 'checked_by_user_id' => $this->user->id, 'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
             'outcome' => 'emergency_shown', 'emergency_shown_at' => now(), 'continued_to' => null,
         ])->id,
+        'session' => HelperFixtures::session(HelperFixtures::worker(), $this->person)->id,
         'slot' => BookingFixtures::slot($this->doctor, '2027-01-19 10:00'),
         'referral' => ReferralFixtures::waits(ReferralFixtures::over($this->user, $this->person, CalendarFixtures::doctor()), $this->doctor)->id,
     ];
@@ -88,6 +90,8 @@ function wp12a_idor_doors(): array
     $cancel = fn (): array => ['share_bp' => 10_000, 'refund_to' => 'wallet', 'version' => $version];
 
     return [
+        'app.people.assist.show' => ['get', $none],
+        'app.people.assist.end' => ['post', $none],
         'app.people.book' => ['get', $none],
         'app.people.book.doctors' => ['get', $none],
         'app.people.book.times' => ['get', $none],

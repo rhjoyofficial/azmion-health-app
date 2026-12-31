@@ -88,7 +88,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
 // plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
-const SETTINGS_NOT_READ_YET_MAX = 101;
+const SETTINGS_NOT_READ_YET_MAX = 100;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -103,7 +103,7 @@ const SETTINGS_NOT_READ_YET = [
     'doctor_chat.fee_taka',
     'fraud.max_accounts_per_device',
     'helper.medicine_explainer',
-    'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
+    'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage',
     'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
