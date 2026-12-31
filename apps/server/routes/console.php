@@ -201,7 +201,7 @@ Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
 // Decision 48: the account that wallet money went to, when its days are over.
 // Tokens (plan-WP-14): consults count, tokens end, steps are counted again, and inviters are paid in the first days of a month.
 Schedule::job(new FillCreditsJob)->dailyAt('00:35')->timezone('Asia/Dhaka')->withoutOverlapping();
-Schedule::job(new CountPerksJob)->hourlyAt(25)->withoutOverlapping();
+Schedule::job(new CountPerksJob)->hourlyAt(55)->withoutOverlapping();
 Schedule::job(new EndLotsJob)->dailyAt('01:05')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new RecountLoyaltyJob)->dailyAt('01:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new PayInvitesJob)->cron('0 3 1-7 * *')->timezone('Asia/Dhaka')->withoutOverlapping();
