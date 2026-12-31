@@ -6,13 +6,20 @@ use App\Core\Database\Partitions;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
+use App\Core\People\Contracts\WayBack;
+use App\Core\Time\DateFormat;
+use App\Models\User;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\DataRequestRows;
+use App\Modules\Accounts\Support\DeletionChecks;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use App\Modules\Accounts\Support\SwitchedOff;
+use App\Modules\Doctors\Actions\Application\WithdrawApplication;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\ErasureDay;
 use App\Modules\Foundation\Backups\OutsideLog;
 use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
 use App\Modules\Foundation\Models\BackupRun;
@@ -26,8 +33,10 @@ use Tests\Support\ApplicationErasureFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\FlowsFixtures;
 use Tests\Support\LocalBuckets;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
 use Tests\Support\ServiceFixtures as Svc;
 
 /*
@@ -43,6 +52,7 @@ beforeEach(function (): void {
     Storage::fake('outside');
     DeletionFixtures::everythingIsBuilt();
     ErasureFixtures::templates();
+    $this->withoutVite();
     app()->call([new ShipDeletionLogJob, 'handle']);
     [$this->user, $this->person] = BookingFixtures::signedUp();
     $this->order = Svc::unpaid($this->user, $this->person->id, 1000, Svc::lab());
@@ -121,28 +131,19 @@ it('leaves somebody switched off who was so in the copy, and the ordinary run er
     expect($this->person->refresh()->erased_at)->not->toBeNull()->and($this->user->refresh()->status)->toBe('erased')->and($request->refresh()->status)->toBe('done');
 });
 
-it('switches somebody off again who was not yet in the copy, when an admin opens', function (?string $status): void {
+it('closes the request that was open in the copy, and opens one of its own', function (string $status): void {
     $app = PeopleFixtures::app($this->user);
-    if ($status !== null) {
-        DeletionFixtures::asked($this->person, $this->user, ['status' => $status]);
-    }
+    $asked = DeletionFixtures::asked($this->person, $this->user, ['status' => $status]);
     w25q_lost($this->person);
 
-    expect(w25q_replay())->toBe(1)->and(w25q_proof()['waiting'])->toBe(["persons {$this->person->id}: live_order"])
-        ->and(w25q_replay(confirmed: true))->toBe(0)->and(w25q_isSeen($this->person))->toBeFalse()->and($this->user->refresh()->status)->toBe('closed');
+    expect(w25q_replay())->toBe(1)->and($asked->refresh()->status)->toBe($status)
+        ->and(w25q_replay(confirmed: true))->toBe(0)->and(w25q_isSeen($this->person))->toBeFalse()->and($this->user->refresh()->status)->toBe('closed')->and($asked->refresh()->status)->toBe('cancelled');
     PeopleFixtures::api('get', '/api/v1/me/data-requests', [], $app)->assertUnauthorized();
-    $request = DataRightsRequest::query()->where('person_id', $this->person->id)->sole();
+    $request = DataRightsRequest::query()->where('person_id', $this->person->id)->where('status', 'switched_off')->sole();
     // The database gives everybody who is switched off fourteen days, and asks who said yes.
-    expect($request->only(['status', 'accepted_by']))->toBe(['status' => 'switched_off', 'accepted_by' => $this->admin->id])
+    expect($request->only(['origin', 'accepted_by']))->toBe(['origin' => 'restore', 'accepted_by' => $this->admin->id])
         ->and($request->erase_after?->greaterThan($this->clock->now()->addDays(14)))->toBeTrue();
-
-    w25q_close($this->order);
-    $request->forceFill(['last_notice_at' => $this->clock->now(), 'last_notice_to' => [$this->user->id]])->save();
-    $this->clock->set($request->erase_after->addHour());
-    app(Partitions::class)->ensureAll();
-    w25q_hourly();
-    expect($this->person->refresh()->erased_at)->not->toBeNull();
-})->with(['nobody had asked' => [null], 'received' => ['received'], 'in progress' => ['in_progress'], 'waiting for the patient' => ['waiting_patient']]);
+})->with(['received', 'in_progress', 'waiting_patient']);
 
 it('takes no file of somebody who waits, or who is held', function (bool $isHeld): void {
     ErasureFixtures::due($this->clock, $this->person);
@@ -166,29 +167,164 @@ it('asks for the hold before a file goes that a job had taken', function (): voi
         ->and($held->refresh()->deleted_at)->toBeNull()->and($free->refresh()->deleted_at)->not->toBeNull();
 });
 
-it('leaves an application with the reviewers that is with them in the copy', function (): void {
-    $doctor = ApplicationErasureFixtures::application('under_review');
-    $line = ['id' => (string) Str::uuid7(), 'type' => 'doctors', 'record' => $doctor->id, 'person' => null, 'method' => 'tombstoned', 'trigger' => 'retention', 'rule' => 'doctors.draft_keep_days', 'value' => '30',
-        'files' => 0, 'run' => (string) Str::uuid7(), 'at' => '2027-01-15T05:00:00.000000Z'];
-    app(OutsideLog::class)->write(2, $this->clock->now()->addDay(), app(OutsideLog::class)->read(1)['sha256'], [$line]);
+/** The line of an application, and of everything that went with it. @return list<array<string, mixed>> */
+function w25q_application(Doctor $doctor, string $run, string $rule = 'doctors.draft_keep_days', array $records = [], array $files = []): array
+{
+    $line = static fn (string $type, string $record, string $method): array => ['id' => (string) Str::uuid7(), 'type' => $type, 'record' => $record, 'person' => null, 'method' => $method,
+        'trigger' => 'retention', 'rule' => $rule, 'value' => '30', 'files' => $type === 'files' ? 1 : 0, 'run' => $run, 'at' => '2027-01-15T05:00:00.000000Z'];
+    $lines = [$line('doctors', $doctor->id, 'tombstoned'), $line('users', (string) $doctor->user_id, 'tombstoned')];
+    foreach ([...$records, 'files' => $files] as $table => $ids) {
+        array_push($lines, ...array_map(static fn (string $id): array => $line($table, $id, 'deleted'), $ids));
+    }
 
-    expect(w25q_replay())->toBe(1)->and(w25q_proof())->toMatchArray(['waiting' => ["doctors {$doctor->id}: under_review"], 'failed' => []])
-        ->and(w25q_replay(confirmed: true))->toBe(0)->and($doctor->refresh()->status)->toBe('under_review');
+    return $lines;
+}
+
+function w25q_outside(array $lines): void
+{
+    app(OutsideLog::class)->write(2, test()->clock->now()->addDay(), app(OutsideLog::class)->read(1)['sha256'], $lines);
+}
+
+function w25q_hold(Doctor $doctor): void
+{
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($doctor->user);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->value('id'), 'consult_id' => null, 'released_at' => null]);
+}
+
+/** Every application of a night is buried in one run. The one that stays keeps what hangs on it, and hides nobody. */
+it('keeps the papers of the application that is held, and erases the others of the same night', function (bool $isFirst): void {
+    ['doctor' => $held, 'files' => $heldFiles, 'records' => $heldRows] = ApplicationErasureFixtures::everywhere();
+    ['doctor' => $other, 'files' => $otherFiles, 'records' => $otherRows] = ApplicationErasureFixtures::everywhere();
+    w25q_hold($held);
+    $run = (string) Str::uuid7();
+    $ids = static fn (array $files): array => array_map(static fn (StoredFile $file): string => $file->id, $files);
+    $one = w25q_application($held, $run, records: $heldRows, files: $ids($heldFiles));
+    $two = w25q_application($other, $run, records: $otherRows, files: $ids($otherFiles));
+    w25q_outside($isFirst ? [...$one, ...$two] : [...$two, ...$one]);
+
+    expect(w25q_replay())->toBe(1)->and(w25q_proof())->toMatchArray(['held' => ["doctors {$held->id}"], 'failed' => [], 'left' => [], 'erased' => 1])
+        ->and(ApplicationErasureFixtures::isErased($other))->toBeTrue()->and(ApplicationErasureFixtures::isErased($held))->toBeFalse()
+        ->and(User::query()->findOrFail($held->user_id)->status)->not->toBe('erased')->and(User::query()->findOrFail($other->user_id)->status)->toBe('erased')
+        ->and(StoredFile::query()->whereIn('id', $ids($heldFiles))->whereNotNull('deleted_at')->count())->toBe(0)
+        ->and(StoredFile::query()->whereIn('id', $ids($otherFiles))->whereNull('deleted_at')->count())->toBe(0)
+        ->and(w25q_replay(confirmed: true))->toBe(0);
+
+    // The log says "gone" of everything that went, and of nothing that stays.
+    $said = DB::table('deletion_logs')->whereIn('id', array_column([...$one, ...$two], 'id'))->pluck('id')->all();
+    expect(array_values(array_intersect(array_column($one, 'id'), $said)))->toBe([])->and(array_diff(array_column($two, 'id'), $said))->toBe([]);
+})->with(['the held one first' => [true], 'the held one last' => [false]]);
+
+it('names the one application that breaks, erases the others of that night, and takes no file of the broken one', function (): void {
+    // In the copy this one is a doctor who works: nothing of ours erases that.
+    $works = Doctor::factory()->create(['status' => 'approved']);
+    $file = w25q_file(Person::factory()->create());
+    DB::table('doctors')->where('id', $works->id)->update(['photo_file_id' => $file->id]);
+    $other = ApplicationErasureFixtures::application('draft');
+    $run = (string) Str::uuid7();
+    w25q_outside([...w25q_application($works, $run, files: [$file->id]), ...w25q_application($other, $run)]);
+
+    expect(w25q_replay(confirmed: true))->toBe(1)->and(w25q_proof()['failed'])->toContain("doctors {$works->id}")->not->toContain("doctors {$other->id}")
+        ->and(ApplicationErasureFixtures::isErased($other))->toBeTrue()->and($file->refresh()->deleted_at)->toBeNull();
 });
 
-/** One night buries several applications in one run. */
-it('does not let the one that waits hide the others of the same night', function (string $status, bool $isHeld, bool $goes): void {
-    $waits = ApplicationErasureFixtures::application($isHeld ? 'draft' : 'under_review');
-    if ($isHeld) {
-        LegalHold::factory()->create(['person_id' => Person::factory()->create(['user_id' => $waits->user_id])->id, 'consult_id' => null, 'released_at' => null]);
-    }
-    $other = ApplicationErasureFixtures::application($status);
-    $run = (string) Str::uuid7();
-    $line = static fn (Doctor $doctor): array => ['id' => (string) Str::uuid7(), 'type' => 'doctors', 'record' => $doctor->id, 'person' => null, 'method' => 'tombstoned', 'trigger' => 'retention',
-        'rule' => 'doctors.draft_keep_days', 'value' => '30', 'files' => 0, 'run' => $run, 'at' => '2027-01-15T05:00:00.000000Z'];
-    app(OutsideLog::class)->write(2, $this->clock->now()->addDay(), app(OutsideLog::class)->read(1)['sha256'], [$line($waits), $line($other)]);
+it('erases an application again whatever its review status, for each of the four rules', function (string $status, string $rule): void {
+    ['doctor' => $doctor, 'files' => $files] = ApplicationErasureFixtures::everywhere($status);
+    w25q_outside(w25q_application($doctor, (string) Str::uuid7(), $rule));
 
-    expect(w25q_replay())->toBe(1)->and(w25q_proof()[$isHeld ? 'held' : 'waiting'])->toHaveCount(1)->and(w25q_proof()['failed'])->toBe($goes ? [] : ["doctors {$other->id}"])
-        ->and(Doctor::query()->whereKey($other->id)->whereNull('erased_at')->exists())->toBe(! $goes)
-        ->and(w25q_replay(confirmed: true))->toBe($goes ? 0 : 1);
-})->with(['one waits, the other goes' => ['draft', false, true], 'one is held, the other goes' => ['draft', true, true], 'one waits, the other cannot go' => ['approved', false, false]]);
+    expect(w25q_replay())->toBe(0)->and(w25q_proof())->toMatchArray(['erased' => 1, 'waiting' => [], 'failed' => []])->and(ApplicationErasureFixtures::isErased($doctor))->toBeTrue()
+        ->and(User::query()->findOrFail($doctor->user_id)->status)->toBe('erased')
+        ->and(StoredFile::query()->whereIn('id', array_column($files, 'id'))->whereNull('deleted_at')->count())->toBe(0);
+})->with(['applied', 'under_review', 'changes_requested', 'draft'])
+    ->with([WithdrawApplication::RULE, ErasureDay::DRAFT_RULE, ErasureDay::REJECTED_RULE, ErasureDay::OVERRIDE_RULE]);
+
+it('touches nothing of an application with the reviewers that is under a legal hold', function (): void {
+    $doctor = ApplicationErasureFixtures::application('under_review');
+    w25q_hold($doctor);
+    w25q_outside(w25q_application($doctor, (string) Str::uuid7(), WithdrawApplication::RULE));
+
+    expect(w25q_replay())->toBe(1)->and(w25q_proof()['held'])->toBe(["doctors {$doctor->id}"])->and($doctor->refresh()->status)->toBe('under_review')
+        ->and(DB::table('doctor_status_history')->where('doctor_id', $doctor->id)->where('to_status', 'changes_requested')->count())->toBe(0);
+});
+
+/** A parent, their child with an order that runs, and nothing in the copy about a deletion. @return array{0: User, 1: Person, 2: ServiceOrder} */
+function w25q_child(): array
+{
+    [$parent, $own] = BookingFixtures::signedUp();
+    $child = PeopleFixtures::dependant(PeopleFixtures::group($own));
+    $order = Svc::unpaid($parent, $child->id, 1000, Svc::lab());
+    Svc::paid($parent, $order->id, 1000);
+
+    return [$parent->refresh(), $child, $order];
+}
+
+it('goes the whole way for somebody of whom the copy knows no request', function (bool $isChild): void {
+    [$login, $person, $order] = $isChild ? w25q_child() : [$this->user, $this->person, $this->order];
+    $phone = (string) $login->phone_enc;
+    w25q_lost($person);
+    expect(w25q_replay())->toBe(1)->and(w25q_proof()['waiting'])->toBe(["persons {$person->id}: live_order"])
+        // The app stays shut: nothing is written for them yet.
+        ->and(DataRightsRequest::query()->where('person_id', $person->id)->count())->toBe(0)
+        ->and(w25q_replay(confirmed: true))->toBe(0)->and(app()->isDownForMaintenance())->toBeFalse()->and(w25q_isSeen($person))->toBeFalse();
+    $request = DataRightsRequest::query()->where('person_id', $person->id)->sole();
+    expect($request->only(['status', 'origin', 'accepted_by']))->toBe(['status' => 'switched_off', 'origin' => 'restore', 'accepted_by' => $this->admin->id]);
+
+    // Twice confirmed is one wait and one text, with its last day in it.
+    expect(w25q_replay(confirmed: true))->toBe(0);
+    $texts = AccessFixtures::texts($phone, 'accounts.restored_deletion_accepted');
+    expect($texts)->toHaveCount(1)->and($texts[0])->toContain(DateFormat::date($request->erase_after))->not->toContain('রাখুন')
+        ->and(DataRightsRequest::query()->where('person_id', $person->id)->sole()->erase_after?->equalTo($request->erase_after))->toBeTrue();
+
+    w25q_close($order);
+    $this->clock->set($request->erase_after->subDays(6));
+    app(Partitions::class)->ensureAll();
+    w25q_hourly();
+    $request->refresh();
+    expect($request->stopped_by)->toBeNull()->and($request->last_notice_at)->not->toBeNull()->and($person->refresh()->erased_at)->toBeNull()
+        ->and(AccessFixtures::texts($phone, 'accounts.restored_deletion_last_notice'))->toHaveCount(1);
+    $this->clock->set($request->erase_after->addHour());
+    app(Partitions::class)->ensureAll();
+    w25q_hourly();
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    expect($person->refresh()->erased_at)->not->toBeNull()->and($request->refresh()->status)->toBe('done')->and($login->refresh()->status)->toBe($isChild ? 'active' : 'erased');
+})->with(['with a login' => [false], 'a child of a family' => [true]]);
+
+it('is not stopped because nobody of the family is left, or because the login is locked', function (bool $isChild): void {
+    [$login, $person, $order] = $isChild ? w25q_child() : [$this->user, $this->person, $this->order];
+    if ($isChild) {
+        // Whoever looks after the child cannot sign in: nobody could press Keep, and here nobody has to.
+        $login->forceFill(['status' => 'locked'])->save();
+    }
+    w25q_lost($person);
+    w25q_replay(confirmed: true);
+    if (! $isChild) {
+        $login->refresh()->forceFill(['status' => 'locked'])->save();
+    }
+    w25q_close($order);
+    $request = DataRightsRequest::query()->where('person_id', $person->id)->sole();
+    $stop = DB::transaction(fn () => app(DeletionChecks::class)->atEnd($request));
+
+    expect($stop)->toBeNull();
+})->with(['with a login' => [false], 'a child of a family' => [true]]);
+
+it('can be kept or taken back by nobody', function (): void {
+    [$parent, $child] = w25q_child();
+    w25q_lost($child);
+    w25q_replay(confirmed: true);
+    $request = DataRightsRequest::query()->where('person_id', $child->id)->sole();
+    PeopleFixtures::api('post', "/api/v1/data-requests/{$request->id}/keep", [], PeopleFixtures::app($parent))->assertStatus(409);
+    $row = app(DataRequestRows::class)->forPage([$request], $parent)[0];
+    expect($row['switchedOff']['keepUrl'])->toBeNull()->and($row['cancelUrl'])->toBeNull();
+
+    RightsFixtures::panel($this->admin, stepUp: true);
+    $this->post("/admin/data-requests/{$request->id}/undo-accept", ['reason' => 'I think this was wrong']);
+    expect($request->refresh()->status)->toBe('switched_off')->and(w25q_isSeen($child))->toBeFalse();
+});
+
+it('answers their sign-in as that of a number whose account was deleted', function (): void {
+    w25q_lost($this->person);
+    w25q_replay(confirmed: true);
+    $answer = FlowsFixtures::apiSignIn($this->user->refresh());
+
+    expect($answer->status())->toBe(409)->and($answer->json('code') ?? $answer->json('type') ?? $answer->getContent())->toContain('number_had_account')
+        ->and(app(WayBack::class)->of($this->user->id))->toBeNull();
+});

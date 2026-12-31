@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ids\SystemActor;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Family\LeaveFamily;
 use App\Modules\Accounts\Actions\Family\TransferHolder;
@@ -289,6 +290,19 @@ it('leaves a deletion the owner asked for before the wrong move: the account wai
         ->and(AccessFixtures::audits('data_request.cancelled'))->toBe([]);
     // A new PIN first, as after every move, and then the gate where the owner decides.
     FlowsFixtures::apiSignIn($this->user, pin: null)->assertJsonPath('gate', 'pin_reset_required');
+});
+
+// plan-WP-25 decision 14: this person was erased already, and only a copy brought them back. A number that returns opens nothing.
+it('leaves the wait of somebody who came back with a copy as it is, whenever the number was moved', function (): void {
+    $old = (string) $this->user->phone_enc;
+    MoveFixtures::moved($this->user, FlowsFixtures::phone(), ago: '3 days');
+    $own = soOff(row: ['origin' => 'restore', 'requested_by' => SystemActor::ID, 'created_at' => CarbonImmutable::now()->subDays(2)]);
+
+    soApprove(soWayBack($this->user->refresh(), $old));
+    soChecked();
+
+    expect($this->user->refresh()->status)->toBe('closed')->and($own->refresh()->status)->toBe('switched_off')
+        ->and(AccessFixtures::audits('data_request.cancelled'))->toBe([])->and(AccessFixtures::audits('deletion.accept_undone'))->toBe([]);
 });
 
 // Review RW8F1, M1: this approval ended in the refusal of the database, every time.
