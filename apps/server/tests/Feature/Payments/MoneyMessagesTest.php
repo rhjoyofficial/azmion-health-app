@@ -41,7 +41,7 @@ const MONEY_IN_THE_APP = [
     MoneyNotices::RECEIPT_READY,
     MoneyNotices::PAYOUT_SENT, MoneyNotices::PAYOUT_PAID, MoneyNotices::PAYOUT_REFUSED, MoneyNotices::PAYOUT_BACK, MoneyNotices::WALLET_CHANGED,
     MoneyNotices::DUE_ADDED, MoneyNotices::DUE_PAID, MoneyNotices::DUE_WAIVED,
-    MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK,
+    MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK, MoneyNotices::FOR_FINANCE_BATCH_DUE,
 ];
 
 /** To a doctor, in the app alone: the page of their earnings has the rest (plan-WP-13 decision 49). */
