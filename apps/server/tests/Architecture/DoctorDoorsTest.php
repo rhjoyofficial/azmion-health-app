@@ -26,6 +26,8 @@ const DOCTOR_DOORS = [
     'dorodi.sample_reset' => ['app/Core/Sample/SampleRunner.php'],
     // A chat, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
     'dorodi.support_retention' => ['app/Modules/Support/Support/SupportRetentionDoor.php'],
+    // An incident after its years (plan-WP-24).
+    'dorodi.incident_retention' => ['app/Modules/Admin/Support/IncidentRetentionDoor.php'],
 ];
 
 const DOCTOR_DOOR_GUARDS = [
@@ -57,6 +59,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
     // The same guard again with the same door for sample people, and a second one for the end of the years (plan-WP-25, RetentionRulesTest).
     'database/migrations/2026_12_31_025000_create_retention_runs.php',
+    // incident_may_go: an incident that a sample LOGIN wrote down, and what the end of its years ends (plan-WP-24, Wp24IncidentSchemaTest).
+    'database/migrations/2026_12_31_024015_guard_incidents.php',
     // service_orders_delete_guard, service_order_events_guard, service_order_items_frozen: an order of a sample PERSON at a partner goes with
     // sample:reset only (plan-WP-22, ServiceSampleTest).
     'database/migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',

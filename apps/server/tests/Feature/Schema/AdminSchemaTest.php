@@ -16,6 +16,7 @@ use App\Modules\Calls\Models\RecordingReplay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\IncidentFixtures;
 
 /*
  * M11 Admin, the rest after areas (spec/02 section 12, plan-WP-05 group B, decisions 4, 5, 12, 14, 16):
@@ -52,7 +53,7 @@ it('builds a row with every factory of the group, and every named state', functi
         RecordingRequest::factory()->closed()->create();
         QualityReview::factory()->done()->create();
         CmsEntry::factory()->published()->create();
-        Incident::factory()->closed()->create();
+        IncidentFixtures::closed(User::factory()->kind('staff')->create());
     });
 });
 
@@ -247,11 +248,9 @@ describe('incidents', function (): void {
     })->with([
         'severity' => [['severity' => 'critical'], 'incidents_severity_check'],
         'status' => [['status' => 'open'], 'incidents_status_check'],
-        'closed without a time' => [['status' => 'closed'], 'incidents_closed_check'],
         'missing reporter' => [['reported_by' => adminMissingId()], 'incidents_reported_by_foreign'],
         'missing consult' => [['consult_id' => adminMissingId()], 'incidents_consult_id_foreign'],
         'missing person' => [['person_id' => adminMissingId()], 'incidents_person_id_foreign'],
-        'missing investigator' => [['investigator_id' => adminMissingId()], 'incidents_investigator_id_foreign'],
     ]);
 
     it('keeps incident numbers unique', function (): void {
@@ -261,9 +260,8 @@ describe('incidents', function (): void {
     });
 
     it('keeps the description, root cause and actions encrypted', function (): void {
-        $incident = Incident::factory()->closed()->create([
-            'description_enc' => 'Wrong dose shown', 'root_cause_enc' => 'Unit mix-up', 'actions_enc' => 'Unit label fixed',
-        ]);
+        $lead = User::factory()->kind('staff')->create();
+        $incident = IncidentFixtures::step(IncidentFixtures::taken($lead, ['description_enc' => 'Wrong dose shown']), 'action_taken', $lead, ['root_cause_enc' => 'Unit mix-up', 'actions_enc' => 'Unit label fixed']);
         $raw = DB::table('incidents')->where('id', $incident->id)->first();
 
         expect($raw->description_enc)->not->toContain('Wrong dose')
@@ -277,9 +275,10 @@ describe('incidents', function (): void {
         $consult = Consult::factory()->create();
         // A person with nothing else pointing at them, so the refusal can only come from incidents.
         $person = Person::factory()->create();
-        $incident = Incident::factory()->create([
-            'consult_id' => $consult->id, 'person_id' => $person->id, 'investigator_id' => $investigator->id, 'status' => 'investigating',
-        ]);
+        Incident::factory()->create(['person_id' => $person->id]);
+        $incident = Incident::factory()->create(['consult_id' => $consult->id]);
+        // Without a line, which would keep its writer.
+        $incident->update(['status' => 'investigating', 'investigator_id' => $investigator->id]);
 
         schemaRefuses(fn () => User::query()->whereKey($incident->reported_by)->delete(), 'incidents_reported_by_foreign');
         schemaRefuses(fn () => Consult::query()->whereKey($consult->id)->delete(), 'incidents_consult_id_foreign');
@@ -315,10 +314,10 @@ describe('incident_events', function (): void {
         schemaRefuses(fn () => DB::statement('TRUNCATE incident_events'), 'append-only table incident_events');
     });
 
-    it('keeps an incident that has history (its CASCADE meets the append-only rule), and the author (RESTRICT)', function (): void {
+    it('keeps an incident with its history, and the author (RESTRICT)', function (): void {
         $event = IncidentEvent::factory()->create();
 
-        schemaRefuses(fn () => Incident::query()->whereKey($event->incident_id)->delete(), 'append-only table incident_events');
+        schemaRefuses(fn () => Incident::query()->whereKey($event->incident_id)->delete(), 'incidents: rows leave only by retention');
         schemaRefuses(fn () => User::query()->whereKey($event->by_user_id)->delete(), 'incident_events_by_user_id_foreign');
     });
 

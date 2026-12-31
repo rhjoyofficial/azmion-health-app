@@ -191,8 +191,8 @@ it('takes a visit that is found out later once, and it counts as if it had been 
 it('becomes an incident by one button, and our answer stays our work', function (): void {
     Event::fake([ComplaintBecameIncident::class]);
     $case = ComplaintFixtures::taken($this->office, ComplaintFixtures::filed($this->patient));
-    wp15bStep($this->office, $case, 'escalate', ['note' => 'Somebody was hurt'])->assertSessionHasNoErrors();
-    wp15bStep($this->office, $case, 'escalate', ['note' => 'Again'])->assertSessionHasNoErrors();
+    wp15bStep($this->office, $case, 'escalate', ['note' => 'Somebody was hurt after the call', 'kind' => 'delay', 'severity' => 'moderate'])->assertSessionHasNoErrors();
+    wp15bStep($this->office, $case, 'escalate', ['note' => 'The same button once more', 'kind' => 'delay', 'severity' => 'moderate'])->assertSessionHasNoErrors();
     Event::assertDispatchedTimes(ComplaintBecameIncident::class, 1);
     expect(ComplaintFixtures::told(ComplaintNews::ESCALATED))->toBe([$this->admin->id]);
     wp15bStep($this->office, $case, 'resolve', ['body' => 'We are sorry.'])->assertSessionHasNoErrors();

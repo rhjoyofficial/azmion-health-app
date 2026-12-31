@@ -45,7 +45,7 @@ function inc24Consult(array $values = []): array
 {
     $doctor = Doctor::factory()->create();
     $person = Person::factory()->create();
-    $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'doctor_id' => $doctor->id])->id, 'person_id' => $person->id, 'doctor_id' => $doctor->id, ...$values]);
+    $consult = Consult::factory()->create(['booking_id' => Booking::factory()->instant()->create(['person_id' => $person->id, 'doctor_id' => $doctor->id])->id, 'person_id' => $person->id, 'doctor_id' => $doctor->id, ...$values]);
 
     return [$consult, User::query()->findOrFail($doctor->user_id)];
 }
@@ -188,7 +188,7 @@ it('refuses a change of its state or its investigator without a line of the same
     schemaRefuses(function () use ($incident): void {
         $incident->update(['status' => 'action_taken', 'root_cause_enc' => 'x', 'actions_enc' => 'x']);
         inc24Commit();
-    }, 'changed without its line');
+    }, 'is not what the last line says');
     schemaRefuses(function () use ($incident): void {
         IncidentEvent::factory()->create(['incident_id' => $incident->id, 'from_status' => 'investigating', 'to_status' => 'closed']);
         inc24Commit();
@@ -213,6 +213,7 @@ it('is deleted only through the door for the end of its years, never young, open
     schemaRefuses(fn () => DB::table('incident_events')->where('incident_id', $old->id)->delete(), 'append-only table incident_events');
     schemaRefuses(fn () => $door(inc24At('closed')->id), 'closed less than a year ago');
     schemaRefuses(fn () => $door(inc24At('investigating')->id), 'closed less than a year ago');
+    inc24Commit();
     schemaRefuses(fn () => DB::statement('TRUNCATE incidents CASCADE'), 'append-only table');
 
     $held = IncidentFixtures::closed(inc24Staff(), ['person_id' => ($person = Person::factory()->create())->id], CarbonImmutable::now()->subYears(2));

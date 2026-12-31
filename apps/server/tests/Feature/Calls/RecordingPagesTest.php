@@ -17,7 +17,10 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RecordingPagesContract;
@@ -105,6 +108,11 @@ it('gives each page the props it is written for', function (): void {
     RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $scene->patient->id]);
     RecordingModeRule::factory()->create(['speciality_id' => $scene->bookingRow()->speciality_id, 'booking_kind' => null, 'mode' => 'audio_only']);
     $page = "/app/people/{$scene->person->id}/consults/{$scene->consultId}/recording";
+    $sup = FlowsFixtures::login(['DOC', 'SUP']);
+    $shift = CalendarFixtures::shift([CalendarFixtures::doctor()], '2027-01-14 10:00', '2027-01-14 14:00');
+    DB::table('doctors')->where('id', DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('role', 'supervisor')->value('doctor_id'))->update(['user_id' => $sup->id]);
+    DB::table('consults')->where('id', $scene->consultId)->update(['duty_shift_id' => $shift]);
+    $incident = IncidentFixtures::acted($lead, ['consult_id' => $scene->consultId]);
 
     $seen = [
         $open($scene->patient, Surface::PatientWeb, "/app/people/{$scene->person->id}/recordings"),
@@ -117,6 +125,10 @@ it('gives each page the props it is written for', function (): void {
         $open($lead, Surface::Admin, '/admin/quality-reviews/'.QualityReview::query()->sole()->id),
         $open($lead, Surface::Admin, '/admin/emergency-access'),
         $open($lead, Surface::Admin, '/admin/incidents/new'),
+        $open($lead, Surface::Admin, '/admin/incidents'),
+        $open($lead, Surface::Admin, "/admin/incidents/{$incident->id}"),
+        $open($sup, Surface::Console, '/console/incidents'),
+        $open($sup, Surface::Console, "/console/incidents/{$incident->id}"),
         $open($scene->doctorLogin, Surface::Console, '/console/incidents/new'),
     ];
     expect(array_column($seen, 0))->toEqualCanonicalizing(array_keys(RecordingPagesContract::PAGES))

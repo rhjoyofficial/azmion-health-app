@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AlertFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\QueueFixtures;
 use Tests\Support\RosterFixtures;
@@ -121,8 +122,12 @@ it('writes nothing about a patient whose data is deleted', function (): void {
 it('opens nothing for its writer, and the recording for whoever looks into it', function (): void {
     $consult = ($this->own)();
     $incident = ($this->report)($lead = FactorsFixtures::user(['ML'], kind: 'staff'), $consult->id);
-    $cases = app(CasesOfRecordings::class);
+    IncidentFixtures::step($incident, 'investigating', $lead, ['investigator_id' => $lead->id]);
+    $isOpen = fn (User $reader): bool => app(CasesOfRecordings::class)->isOpenFor($reader, $consult->id, CaseKind::Incident, $incident->id);
 
-    expect($cases->isOpenFor($lead, $consult->id, CaseKind::Incident, $incident->id))->toBeFalse()
-        ->and($cases->isOpenFor(FactorsFixtures::user(['ML'], kind: 'staff'), $consult->id, CaseKind::Incident, $incident->id))->toBeTrue();
+    expect($isOpen($lead))->toBeFalse();
+    $other = FactorsFixtures::user(['ML'], kind: 'staff');
+    expect($isOpen($other))->toBeFalse();
+    IncidentFixtures::step($incident, 'investigating', $other, ['investigator_id' => $other->id]);
+    expect($isOpen($other))->toBeTrue();
 });
