@@ -59,6 +59,7 @@ export const helperPage = (over: Partial<HelperPage> = {}): HelperPage => ({
         { code: 'dry_throat', titleBn: 'শুকনো গলা', titleEn: 'A dry throat' },
     ],
     medicines: [{ id: 'm1', name: 'Napa 500 mg' }],
+    values: [],
     longest: 1000,
     talk: null,
     talksUrl: '/app/helper/talks',
