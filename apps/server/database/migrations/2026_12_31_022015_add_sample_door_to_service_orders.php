@@ -30,7 +30,7 @@ return new class extends Migration
                     USING ERRCODE = 'restrict_violation';
             END;
             $$;
-            CREATE FUNCTION service_order_events_guard() RETURNS trigger
+            CREATE OR REPLACE FUNCTION service_order_events_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF TG_OP = 'DELETE' AND coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
