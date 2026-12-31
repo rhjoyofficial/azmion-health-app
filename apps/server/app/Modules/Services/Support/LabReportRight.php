@@ -29,6 +29,7 @@ final class LabReportRight implements PartnerOrderRight
         private readonly PatientOfOrder $patients,
         private readonly AccessLogger $accessLog,
         private readonly SettingsService $settings,
+        private readonly OrderNotices $notices,
         private readonly Clock $clock,
     ) {}
 
@@ -79,6 +80,10 @@ final class LabReportRight implements PartnerOrderRight
     {
         $order = ServiceOrder::query()->findOrFail($orderId);
         $this->moves->change($order, $word, [], $word, $by->id);
+        // A lab can add more than one; that one was taken back is told by the record itself.
+        if ($word === 'report_added') {
+            $this->notices->patient($order, OrderNotices::REPORT, "{$order->id}:".$this->clock->now()->format('U.u'));
+        }
     }
 
     public function partnerNames(array $orderIds): array

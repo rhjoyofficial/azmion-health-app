@@ -77,6 +77,13 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                         {t(`partner_desk.status.${order.status}`)}
                     </Badge>
                 </div>
+                {order.answerBy === null ? null : (
+                    <p className="text-body text-text-primary">
+                        {t('partner_desk.answer_by', {
+                            time: format.dateTime(order.answerBy),
+                        })}
+                    </p>
+                )}
                 <dl className="grid gap-3 sm:grid-cols-2">
                     <Fact label={t('partner_desk.patient')}>
                         {patient.name ?? t('partner_desk.unknown')}

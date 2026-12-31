@@ -41,6 +41,8 @@ final class NoticeRules
             'money.request_answered', 'money.wrong_sum',
         ],
         'support' => [self::SUPPORT_WORDS, 'support.answered'],
+        'order_ended' => ['order.ended'],
+        'partner_waiting' => ['order.waiting'],
     ];
 
     /** Their link or code opens something by itself, so the text is not kept after it left: whoever reads the table later could use it. */
@@ -127,6 +129,10 @@ final class NoticeRules
             'vault.critical_alert.raised', 'vault.critical_alert.doctor_acted',
             // plan-WP-22: a report was taken back; the line about it stays in the record until they come.
             'vault.report_withdrawn', 'vault.report_withdrawn.doctor' => null,
+            // plan-WP-22 decision 14: somebody may be at home for a visit that does not come, and a lab that does not look is woken.
+            'order.ended' => new NoticeRule('order_ended', circle: Circle::Side, night: NoticeNight::GoesForTheMorning),
+            'order.waiting' => new NoticeRule('partner_waiting', night: NoticeNight::Held),
+            'order.accepted', 'order.report_added', 'order.came_in', 'order.stopped' => null,
             default => null,
         };
     }

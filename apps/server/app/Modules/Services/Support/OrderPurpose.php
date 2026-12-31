@@ -34,6 +34,7 @@ final class OrderPurpose implements CheckoutPurpose
         private readonly PersonGuard $guard,
         private readonly StillSignedIn $signedIn,
         private readonly SettingsService $settings,
+        private readonly OrderNotices $notices,
         private readonly Clock $clock,
     ) {}
 
@@ -101,6 +102,7 @@ final class OrderPurpose implements CheckoutPurpose
             $this->moves->change($order, 'paid', [...$bought, 'status' => 'accepted'], by: $payer?->id);
         } else {
             $this->moves->change($order, 'paid', [...$bought, 'sent_at' => $this->clock->now()], 'sent', $payer?->id);
+            $this->notices->partner($order, OrderNotices::CAME_IN);
         }
 
         return PurposeAnswer::Given;

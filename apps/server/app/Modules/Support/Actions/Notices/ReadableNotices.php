@@ -11,6 +11,8 @@ use App\Modules\Booking\Support\NoticedBookings;
 use App\Modules\Prescriptions\Support\NoticedConsults;
 use App\Modules\Prescriptions\Support\NoticedPrescriptions;
 use App\Modules\Prescriptions\Support\NoticedReports;
+use App\Modules\Services\Support\NoticedOrders;
+use App\Modules\Services\Support\OrderNotices;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
 use App\Modules\Vault\Support\VaultNotices;
@@ -25,6 +27,7 @@ use Illuminate\Support\Str;
  * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
  * - the notices about shared papers, and about a report that a lab took back: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
+ * - `order.*`: whoever may open that order on the page it leads to, the patient's side or the partner (NoticedOrders);
  * - `support.*`: the login that wrote to us;
  * - `review.*`: whoever sees the person of the consult;
  * - `security.*`, `staff.*`, and `accounts.*`, `doctor.*` and `system.*` that name no person: the login itself.
@@ -54,6 +57,7 @@ final class ReadableNotices
         private readonly NoticedConsults $consults,
         private readonly NoticedPrescriptions $prescriptions,
         private readonly NoticedReports $reports,
+        private readonly NoticedOrders $orders,
     ) {}
 
     /**
@@ -82,6 +86,10 @@ final class ReadableNotices
         $written = $this->consults->of($reader, self::consults($notices));
         $papers = $this->prescriptions->of($reader, self::idsOf($notices, 'prescription'));
         $reports = $this->reports->of($reader, self::idsOf($notices, 'report'));
+        $orders = [
+            OrderNotices::ORDER => $this->orders->ofSide($reader, self::idsOf($notices, OrderNotices::ORDER, 'order')),
+            OrderNotices::PARTNER_ORDER => $this->orders->ofPartner($reader, self::idsOf($notices, OrderNotices::PARTNER_ORDER, 'order')),
+        ];
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
@@ -107,6 +115,7 @@ final class ReadableNotices
                     VaultNotices::WITHDRAWN_DOCTOR => $this->shares->mayRead($reader),
                     default => false,
                 } ? true : null,
+                'order' => in_array($notice->data['id'] ?? null, $orders[$notice->data['type'] ?? ''] ?? [], true) ? true : null,
                 // It says that a doctor wants another doctor to look: only who may answer it.
                 'referral' => $notice->person_id !== null && $this->people->manages($reader, $notice->person_id) ? true : null,
                 // "How was your consult?", while they may still see whose consult it was.
@@ -157,12 +166,13 @@ final class ReadableNotices
 
     /**
      * @param  list<Notification>  $notices
-     * @param  'prescription'|'report'  $type
+     * @param  string  $type  of the thing
+     * @param  string  $area  the first word of the key
      * @return list<string>
      */
-    private static function idsOf(array $notices, string $type): array
+    private static function idsOf(array $notices, string $type, string $area = 'prescription'): array
     {
-        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === 'prescription' && ($notice->data['type'] ?? null) === $type);
+        $about = array_filter($notices, fn (Notification $notice): bool => self::area($notice) === $area && ($notice->data['type'] ?? null) === $type);
 
         return array_values(array_unique(array_map(fn (Notification $notice): string => (string) ($notice->data['id'] ?? ''), $about)));
     }

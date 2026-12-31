@@ -85,6 +85,8 @@ export type OrderFacts = {
     visitTo: string | null;
     /** Until when it can be paid; null: there is nothing to pay. */
     payBy: string | null;
+    /** Until when the partner answers; then the order ends by itself. Null: nobody waits for it. */
+    answerBy: string | null;
     moneyBack: 'on_its_way' | 'sent' | null;
 };
 
@@ -135,6 +137,8 @@ export type PartnerOrderFacts = {
     sentAt: string | null;
     visitFrom: string | null;
     visitTo: string | null;
+    /** Then the order ends by itself; null: it was answered. */
+    answerBy: string | null;
 };
 
 export type PartnerOrderRow = {
@@ -146,6 +150,8 @@ export type PartnerOrderRow = {
     sentAt: string | null;
     visitFrom: string | null;
     visitTo: string | null;
+    /** Then the order ends by itself; null: it was answered. */
+    answerBy: string | null;
     tests: number;
     url: string;
 };

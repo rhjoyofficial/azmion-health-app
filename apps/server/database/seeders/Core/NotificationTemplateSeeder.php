@@ -456,6 +456,21 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-22: an order at a lab or a pharmacy. To the patient's side, then to the partner. Never what was ordered, and by whom: a phone
+     * may lie in another hand. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array ORDERS = [
+        'order.accepted' => ['আপনার অর্ডার নেওয়া হয়েছে', 'পার্টনার আপনার অর্ডার নিয়েছে। কখন কী হবে, তা অর্ডারের পাতায় দেখুন।', 'Your order was accepted', 'The partner said yes to your order. Open the order to see what happens when.'],
+        'order.ended' => ['আপনার একটি অর্ডার হচ্ছে না', 'অর্ডারটি শেষ হয়ে গেছে, তাই এটি আর হবে না। কারণ এবং আপনার টাকার খবর অর্ডারের পাতায় আছে।', 'One of your orders will not take place', 'The order has ended and will not take place. Open it to see why, and what happens with your money.'],
+        'order.report_added' => ['আপনার রিপোর্ট এসেছে', 'ল্যাব আপনার স্বাস্থ্য রেকর্ডে একটি রিপোর্ট যোগ করেছে। অর্ডারের পাতা থেকে সেটি খুলুন।', 'Your report is here', 'The lab added a report to your health record. Open it from the page of the order.'],
+        'order.came_in' => ['নতুন একটি অর্ডার এসেছে', 'একটি অর্ডার আপনার উত্তরের অপেক্ষায় আছে। খুলে হ্যাঁ বা না বলুন।', 'A new order came in', 'An order waits for your answer. Open it and say yes or no.'],
+        'order.waiting' => ['একটি অর্ডার এখনও অপেক্ষায় আছে', 'এই অর্ডারের উত্তর এখনও দেওয়া হয়নি। সময়মতো উত্তর না দিলে অর্ডারটি নিজে থেকেই শেষ হয়ে যাবে।', 'An order is still waiting', 'This order has no answer yet. Without an answer in time it ends by itself.'],
+        'order.stopped' => ['একটি অর্ডার শেষ হয়ে গেছে', 'এই অর্ডারের কাজ আর করতে হবে না। কারণ অর্ডারের পাতায় আছে।', 'An order has ended', 'There is nothing more to do for this order. Open it to see why.'],
+    ];
+
+    /**
      * The SMS of the notices (plan-WP-15 decisions 5 and 10), key => [bn, en]. Each fits into one part with the longest values.
      * Only the time and "open the app": no doctor, no patient, nothing about an illness. Some are off until an admin switches them
      * on (`notifications.sms_by_notice`). `payment.news` and `support.news` are shared: NoticeRule::$words names them.
@@ -484,6 +499,9 @@ final class NotificationTemplateSeeder extends Seeder
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
+        // plan-WP-22: not what was ordered.
+        'order.ended' => ['{{brand}}: আপনার একটি অর্ডার হচ্ছে না। অ্যাপে দেখুন।', '{{brand}}: one of your orders will not take place. Open the app to see why.'],
+        'order.waiting' => ['{{brand}}: একটি অর্ডার উত্তরের অপেক্ষায়। সাইন ইন করুন।', '{{brand}}: an order is waiting for your answer. Please sign in.'],
         'support.news' => ['{{brand}}: আমাদের একটি বার্তা আছে। অ্যাপে দেখুন।', '{{brand}}: a message from us is waiting. Open the app.'],
         // plan-WP-18 decision 36 (d): one part in either language, and no word about health.
         'vault.critical_alert.escalated' => ['{{brand}}: আপনার অ্যাকাউন্টে জরুরি বার্তা আছে। সাইন ইন করুন।', '{{brand}}: an important message is waiting in your account. Please sign in.'],
@@ -707,7 +725,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

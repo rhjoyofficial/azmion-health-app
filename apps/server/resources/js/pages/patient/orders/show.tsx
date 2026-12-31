@@ -74,6 +74,15 @@ export default function OrderShow(props: OrderShowPage) {
                             {order.partner}
                         </p>
                     )}
+                    {order.answerBy === null ? null : (
+                        <p className="text-body text-text-primary">
+                            {t('services.show.answer_by', {
+                                time: formatDateTime(order.answerBy, {
+                                    digits,
+                                }),
+                            })}
+                        </p>
+                    )}
                     {order.moneyBack === null ? null : (
                         <Alert
                             tone="info"

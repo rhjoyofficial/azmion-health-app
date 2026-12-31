@@ -16,6 +16,7 @@ use App\Modules\Services\Actions\Partner\AnswerOrder;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
 use App\Modules\Services\Models\ServiceOrderItem;
+use App\Modules\Services\Support\AnswerTime;
 use App\Modules\Services\Support\LabOrder;
 use App\Modules\Services\Support\LabReportRight;
 use App\Modules\Services\Support\OrderAccess;
@@ -45,6 +46,7 @@ final class PartnerPages
         private readonly LabReportRight $reports,
         private readonly WhoToCall $calls,
         private readonly AreaTree $areas,
+        private readonly AnswerTime $answer,
         private readonly AccessLogger $accessLog,
         private readonly Clock $clock,
     ) {}
@@ -119,7 +121,8 @@ final class PartnerPages
     private function row(ServiceOrder $order): array
     {
         return ['id' => $order->id, 'number' => $order->number, 'kind' => $order->kind, 'status' => $order->status, 'step' => $order->step,
-            'sentAt' => self::at($order->sent_at), 'visitFrom' => self::at($order->wanted_from), 'visitTo' => self::at($order->wanted_to)];
+            'sentAt' => self::at($order->sent_at), 'visitFrom' => self::at($order->wanted_from), 'visitTo' => self::at($order->wanted_to),
+            'answerBy' => self::at($this->answer->endsAt($order))];
     }
 
     /** @return array{phone: string|null, address: string|null, area: string|null}|null null: the order is over */

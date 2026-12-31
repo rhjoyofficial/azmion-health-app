@@ -67,6 +67,13 @@ export default function PartnerOrders(props: PartnerOrdersPage) {
                                     {format.dateTime(row.visitFrom)}
                                 </p>
                             )}
+                            {row.answerBy === null ? null : (
+                                <p>
+                                    {t('partner_desk.answer_by', {
+                                        time: format.dateTime(row.answerBy),
+                                    })}
+                                </p>
+                            )}
                             {row.sentAt === null ? null : (
                                 <p className="text-text-secondary">
                                     {t('partner_desk.sent_at')}:{' '}
