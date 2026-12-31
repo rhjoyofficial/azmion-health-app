@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Database\Partitions;
+use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\Notify\Models\MessageLog;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
@@ -123,6 +124,9 @@ it('asks for the legal hold again: that person stays, and the door stays shut un
 });
 
 it('takes old rows again, and names what is still there', function (): void {
+    // The first night of a rule only counts, and a database from a copy has had many nights.
+    app(RetentionNight::class)->run();
+    $this->clock->advance('13 hours');
     $old = ServiceCheck::factory()->create(['checked_at' => '2026-06-01 10:00+00']);
     $young = ServiceCheck::factory()->create(['checked_at' => '2027-01-15 05:00+00']);
     w25p_outside([w25p_line('service_checks', $old->id)]);

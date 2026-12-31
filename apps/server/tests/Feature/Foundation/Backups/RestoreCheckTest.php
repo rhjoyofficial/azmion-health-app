@@ -69,10 +69,10 @@ it('stays right when it looks days later: the days after the copy have no seal i
 });
 
 it('names the table whose rows are not all there', function (): void {
-    Person::factory()->create();
+    DB::table('service_checks')->insert(['service' => 'web', 'checked_at' => '2027-01-15 06:00+00', 'ok' => true]);
     $this->tables['gone_table'] = 4;
 
-    expect(w25r_check($this)['problems'])->toBe(['rows' => ['persons' => [$this->tables['persons'], $this->tables['persons'] + 1], 'gone_table' => [4, null]]]);
+    expect(w25r_check($this)['problems'])->toBe(['rows' => ['service_checks' => [0, 1], 'gone_table' => [4, null]]]);
 });
 
 it('sees one changed row of the audit trail', function (): void {
