@@ -8,9 +8,9 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\HelpedPeople;
+use App\Modules\Accounts\Support\HelpedPerson;
 use App\Modules\Booking\Actions\Assist\AskAssistCode;
 use App\Modules\Booking\Actions\Assist\EndAssistSession;
 use App\Modules\Booking\Actions\Assist\LookUpPatient;
@@ -43,16 +43,16 @@ final readonly class HelpController
         $step = $state['step'] ?? HelpSteps::LOOK;
         $open = AssistSession::query()->where('health_worker_user_id', $worker->id)->where('status', 'open')->where('expires_at', '>', $clock->now()->format('Y-m-d H:i:s.uP'))
             ->orderByDesc('created_at')->orderByDesc('id')->limit(50)->get();
-        $names = Person::query()->open()->whereIn('id', $open->pluck('person_id'))->pluck('display_name', 'id');
+        $names = $helped->names(array_values($open->map(fn (AssistSession $one): string => $one->person_id)->all()));
 
         return AuthPages::render('admin/hw/index', [
             'step' => $step,
             'lookup' => $state === [] ? null : ['match' => $state['match'], 'initials' => $state['initials']],
             'people' => $step === HelpSteps::PICK && $state !== []
-                ? array_map(fn (Person $one): array => ['id' => $one->id, 'name' => (string) $one->display_name, 'isHolder' => $one->getAttribute('user_id') !== null], self::choices($helped, $worker, $state['phone']))
+                ? array_map(fn (HelpedPerson $one): array => ['id' => $one->id, 'name' => $one->name, 'isHolder' => $one->isHolder], self::choices($helped, $worker, $state['phone']))
                 : [],
-            'sessions' => $open->filter(fn (AssistSession $one): bool => $names->has($one->person_id))->values()->map(fn (AssistSession $one): array => [
-                'id' => $one->id, 'name' => (string) $names[$one->person_id], 'endsAt' => $one->expires_at->toIso8601ZuluString(), 'endUrl' => self::PAGE."/sessions/{$one->id}/end",
+            'sessions' => $open->filter(fn (AssistSession $one): bool => isset($names[$one->person_id]))->values()->map(fn (AssistSession $one): array => [
+                'id' => $one->id, 'name' => $names[$one->person_id], 'endsAt' => $one->expires_at->toIso8601ZuluString(), 'endUrl' => self::PAGE."/sessions/{$one->id}/end",
             ])->all(),
             'problem' => AuthPages::problem($request),
             'codeMinutes' => AuthPages::codeValidMinutes(),
@@ -141,7 +141,7 @@ final readonly class HelpController
         return self::back();
     }
 
-    /** @return list<Person> */
+    /** @return list<HelpedPerson> */
     private static function choices(HelpedPeople $helped, User $worker, string $phone): array
     {
         return $helped->choices($worker, BlindIndex::of(BlindIndex::PHONE, $phone));

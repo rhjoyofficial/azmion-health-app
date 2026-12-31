@@ -6,7 +6,7 @@ namespace App\Modules\Booking\Http\Support;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\HelpedPerson;
 use Illuminate\Http\Request;
 
 /**
@@ -28,15 +28,15 @@ final readonly class HelpSteps
 
     public function __construct(private SettingsService $settings, private Clock $clock) {}
 
-    /** @param  Person|null  $found  whom the look-up found; the name is kept as its first letters alone */
-    public function lookedUp(Request $request, string $phone, ?Person $found): void
+    /** @param  HelpedPerson|null  $found  whom the look-up found; the name is kept as its first letters alone */
+    public function lookedUp(Request $request, string $phone, ?HelpedPerson $found): void
     {
         $this->put($request, [
             'phone' => $phone,
             'step' => $found === null ? self::LOOK : self::FOUND,
             'match' => $found !== null,
-            'initials' => $found === null ? null : self::initials((string) $found->display_name),
-            'locale' => $found === null ? 'bn' : (string) $found->getAttribute('preferred_language'),
+            'initials' => $found === null ? null : self::initials($found->name),
+            'locale' => $found === null ? 'bn' : $found->language,
             'code_id' => null,
         ], $this->settings->int('sessions.step_up_minutes'));
     }

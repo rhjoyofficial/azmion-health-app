@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Audit\AccessBasis;
+use App\Core\Audit\AccessLogger;
 use App\Core\Database\Casts\Bytea;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
@@ -15,9 +17,21 @@ use App\Modules\Accounts\Models\Person;
  */
 final readonly class HelpedPeople
 {
-    public function __construct(private PersonAccess $access, private PersonsNear $near, private Families $families) {}
+    public function __construct(private PersonAccess $access, private PersonsNear $near, private Families $families, private AccessLogger $log) {}
 
-    public function holder(User $worker, string $phoneHash): ?Person
+    /** Who holds this number. The person who was found sees it under "who opened my record". */
+    public function lookUp(User $worker, string $phoneHash): ?HelpedPerson
+    {
+        $holder = $this->holder($worker, $phoneHash);
+        if ($holder === null) {
+            return null;
+        }
+        $this->log->log($holder->id, $holder, AccessBasis::StaffPermission);
+
+        return HelpedPerson::of($holder);
+    }
+
+    private function holder(User $worker, string $phoneHash): ?Person
     {
         $holder = Person::query()->open()->whereIn('user_id', User::query()->select('id')->where('phone_hash', Bytea::literal($phoneHash))
             ->where('account_kind', 'patient')->where('status', 'active'))->first();
@@ -26,7 +40,7 @@ final readonly class HelpedPeople
         return $holder === null || in_array($holder->id, $near, true) ? null : $holder;
     }
 
-    /** @return list<Person> the holder first, then the children by name; adults with an account of their own need their own phone */
+    /** @return list<HelpedPerson> the holder first, then the children by name; adults with an account of their own need their own phone */
     public function choices(User $worker, string $phoneHash): array
     {
         $holder = $this->holder($worker, $phoneHash);
@@ -39,6 +53,17 @@ final readonly class HelpedPeople
             ->orderBy('display_name')->orderBy('id')->get()
             ->filter(fn (Person $child): bool => ! in_array($child->id, $near, true) && $this->access->basis($login, $child->id, Scope::Manage) === PersonBasis::FamilyManager);
 
-        return [$holder, ...$children->values()->all()];
+        return array_map(HelpedPerson::of(...), [$holder, ...$children->values()->all()]);
+    }
+
+    /**
+     * The names of the people whose sessions are open, for the list of the worker's own ones.
+     *
+     * @param  list<string>  $personIds
+     * @return array<string, string> by person; nobody who is switched off
+     */
+    public function names(array $personIds): array
+    {
+        return Person::query()->open()->whereIn('id', $personIds)->pluck('display_name', 'id')->map(fn (mixed $name): string => (string) $name)->all();
     }
 }

@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Models;
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Foundation\OtpCodeFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,9 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * A one-time code, stored only as a hash (spec/02 otp_codes, RT-50 purposes).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property CarbonImmutable|null $consumed_at
  */
 #[UseFactory(OtpCodeFactory::class)]
 final class OtpCode extends Model

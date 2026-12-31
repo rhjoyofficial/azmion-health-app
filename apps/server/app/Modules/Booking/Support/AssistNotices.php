@@ -15,7 +15,7 @@ use App\Models\User;
 use App\Modules\Accounts\Support\PersonSide;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\AssistSession;
-use App\Modules\Foundation\Models\DeviceSession;
+use App\Modules\Foundation\Support\OpenDevices;
 
 /**
  * "NAME helps you now" (plan-WP-24 decision 22): to everybody who decides for the patient, with the page where it can be ended. The login of
@@ -28,16 +28,16 @@ final readonly class AssistNotices
     /** The type of the thing. */
     public const string LINK = 'assist_session';
 
-    public function __construct(private Notifier $notifier, private PersonSide $side, private AccountDisplayName $names) {}
+    public function __construct(private Notifier $notifier, private PersonSide $side, private AccountDisplayName $names, private OpenDevices $devices) {}
 
     public function started(AssistSession $session, User $worker, string $phoneHash): void
     {
         $values = ['name' => $this->names->for($worker), 'time' => DateFormat::time($session->expires_at)];
         foreach (User::query()->whereIn('id', $this->side->userIds($session->person_id, Scope::Manage))->orderBy('id')->get() as $user) {
             $isTexted = is_string($user->phone_hash) && hash_equals($user->phone_hash, $phoneHash)
-                && ! DeviceSession::query()->where('user_id', $user->id)->whereNull('revoked_at')->whereNull('ended_at')->exists();
+                && ! $this->devices->any($user->id);
             BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, self::STARTED, $values, new NotificationLink(self::LINK, $session->id), $session->person_id,
-                once: implode(':', [self::STARTED, $session->id, $user->id]), validUntil: $session->expires_at, about: new MessageAbout(self::LINK, $session->id), withSms: $isTexted));
+                once: implode(':', [self::STARTED, $session->id, $user->id]), validUntil: $session->expires_at, about: new MessageAbout('assist_session', $session->id), withSms: $isTexted));
         }
     }
 }

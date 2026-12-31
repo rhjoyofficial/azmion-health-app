@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Actions\Assist;
 
-use App\Core\Audit\AccessBasis;
-use App\Core\Audit\AccessLogger;
 use App\Core\Audit\AuditContext;
 use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Http\RateLimits;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\HelpedPeople;
+use App\Modules\Accounts\Support\HelpedPerson;
 use App\Modules\Foundation\Support\CodeProblem;
 
 /**
@@ -22,26 +20,23 @@ use App\Modules\Foundation\Support\CodeProblem;
  */
 final readonly class LookUpPatient
 {
-    public function __construct(private HelpedPeople $people, private AuditLogger $audit, private AccessLogger $access, private AuditContext $context) {}
+    public function __construct(private HelpedPeople $people, private AuditLogger $audit, private AuditContext $context) {}
 
     /**
      * @param  string  $phone  E.164
      *
      * @throws CodeProblem too many look-ups of this number today
      */
-    public function handle(User $worker, string $phone): ?Person
+    public function handle(User $worker, string $phone): ?HelpedPerson
     {
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $phone);
         $wait = RateLimits::hitPhone('hw_lookup', 'per_phone', $phoneHash);
         if ($wait !== null) {
             throw CodeProblem::tooManyAttempts($wait);
         }
-        $found = $this->people->holder($worker, $phoneHash);
         $this->context->setActorRole('HW');
+        $found = $this->people->lookUp($worker, $phoneHash);
         $this->audit->audit('assist.looked_up', $worker, [], ['has_match' => $found !== null]);
-        if ($found !== null) {
-            $this->access->log($found->id, $found, AccessBasis::StaffPermission);
-        }
 
         return $found;
     }

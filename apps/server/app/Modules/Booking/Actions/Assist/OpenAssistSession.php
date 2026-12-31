@@ -16,7 +16,7 @@ use App\Modules\Accounts\Support\HelpedPeople;
 use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Booking\Support\AssistNotices;
 use App\Modules\Booking\Support\BookingProblem;
-use App\Modules\Foundation\Models\OtpCode;
+use App\Modules\Foundation\Actions\HoldUsedCode;
 use App\Modules\Foundation\Support\CodePurpose;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -33,6 +33,7 @@ final readonly class OpenAssistSession
 {
     public function __construct(
         private AccessLock $lock,
+        private HoldUsedCode $codes,
         private HelpedPeople $people,
         private EndAssistSession $end,
         private AssistNotices $notices,
@@ -54,8 +55,7 @@ final readonly class OpenAssistSession
         return DB::transaction(function () use ($worker, $codeId, $personId): AssistSession {
             $person = $this->lock->person($personId);
             $now = $this->clock->now();
-            $code = OtpCode::query()->whereKey($codeId)->where('purpose', CodePurpose::AssistSession->value)->where('asked_by_user_id', $worker->id)
-                ->where('consumed_at', '>', $now->subMinutes($this->settings->int('otp.valid_minutes'))->format('Y-m-d H:i:s.uP'))->lockForUpdate()->first();
+            $code = $this->codes->handle($codeId, CodePurpose::AssistSession, $worker);
             if ($code === null) {
                 throw new BookingProblem('look_up_first');
             }
@@ -64,8 +64,7 @@ final readonly class OpenAssistSession
                 // A second click. Another person needs another code.
                 return $before->person_id === $person->id && $before->status === 'open' ? $before : throw new BookingProblem('look_up_first');
             }
-            $phoneHash = (string) $code->getAttribute('phone_hash');
-            if (! in_array($person->id, array_column($this->people->choices($worker, $phoneHash), 'id'), true)) {
+            if (! in_array($person->id, array_column($this->people->choices($worker, $code->phoneHash), 'id'), true)) {
                 throw new NotFoundHttpException;
             }
 
@@ -75,16 +74,16 @@ final readonly class OpenAssistSession
                 'health_worker_user_id' => $worker->id,
                 'person_id' => $person->id,
                 'opened_by' => 'lookup_code',
-                'phone_hash' => $phoneHash,
+                'phone_hash' => $code->phoneHash,
                 'code_id' => $code->id,
-                'code_verified_at' => $code->getAttribute('consumed_at'),
+                'code_verified_at' => $code->provedAt,
                 'status' => 'open',
                 'expires_at' => $now->addHours($this->settings->int('hw.assist_session_hours')),
                 'created_at' => $now,
             ]);
             $this->audit->audit('assist.opened', $session, [], ['opened_by' => 'lookup_code', 'expires_at' => $session->expires_at->toIso8601ZuluString()]);
             $this->access->log($person->id, $session, AccessBasis::ActingFor);
-            $this->notices->started($session, $worker, $phoneHash);
+            $this->notices->started($session, $worker, $code->phoneHash);
 
             return $session;
         }, 3);
