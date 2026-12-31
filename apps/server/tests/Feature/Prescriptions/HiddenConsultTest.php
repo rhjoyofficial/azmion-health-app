@@ -150,6 +150,8 @@ it('gives one answer for the prescription and for its paper in the records, howe
     $open = ($this->sign)('loratadine');
     $inRecords = fn (Prescription $of): VaultItem => VaultItem::query()->where('prescription_version_id', $of->current_version_id)->sole();
     ($this->hide)($paper->consult_id, $caregiver);
+    // A rule for a consult that nobody has: the id is the one of the open prescription, and it hides nothing.
+    ($this->hide)($open->id, $caregiver);
     $filter = app(PrivacyFilter::class);
 
     foreach (['prescription' => [Prescription::class, $paper->id, $open->id], 'vault_item' => [VaultItem::class, $inRecords($paper)->id, $inRecords($open)->id]] as $type => [$model, $hidden, $shown]) {
