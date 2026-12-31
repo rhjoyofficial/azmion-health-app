@@ -57,6 +57,8 @@
     "payment_errors.bank_says_arrived": "The bank says now that the money has arrived. It is written down as arrived, and nothing went into the wallet.",
     "payment_errors.bank_still_working": "The bank says that the money is still on its way. Nothing has changed. Try again later.",
     "payment_errors.bank_gives_no_answer": "The bank gives no answer now, so nothing has changed. Try again in a while.",
+    "payment_errors.bank_checks_refund": "The bank is still checking this refund. We tell you as soon as we know.",
+    "payment_errors.panel_too_early": "The bank may still answer about the earlier try. Look into its panel when the hours for a held payment are over.",
     "payment_errors.payout_too_early": "The time in which the owner can stop it is not over yet. Pay it after that.",
     "payment_errors.left_account_same": "This is the account we already have. There is nothing to change.",
     "payment_errors.bank_file_paid": "Write the sum in numbers, for example 1250.50",

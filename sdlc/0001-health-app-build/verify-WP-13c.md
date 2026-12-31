@@ -12,6 +12,8 @@
 | The first real report of SSLCommerz | The names of its columns, whether it names a day for each line, and whether two reports overlap by design are not known. A line that is known already refuses the whole file | SSLCommerz and finance |
 | XLSX on the server | The reader needs `xmlreader`, which the production image does not have yet | the release |
 | A period in which the bank takes more than it pays | The file is refused; the books have no entry for it | the accountant |
+| Wallet money to a card | A card payout that arrives after two people said it did not is found by the bank comparison, not prevented | finance |
+| A refund paid under two numbers | When the bank pays an earlier number while the newest one is on its way, both are gone. The file of the bank shows the second one as a difference; nothing prevents it | finance |
 | Three people | Asker, second person and beneficiary are never one. With one finance person, an admin agrees | the owner names them |
 | Paying the doctors | A person of finance makes the transfer by hand from the batch file and marks each line | finance |
 | The new Bangla | Not read by a native reader | a person |
@@ -52,3 +54,23 @@ In parts, while the branch still changed. What a change touches ran again; the w
 **What the last runs found, all repaired:** six buttons were read out with other words than they show; the menu of a doctor loaded the words of the earnings on the page of a call; the parts of the money pages counted as pages; the page of the books read the tables of the ledger itself (`App\Core\Ledger\SharedLines` does it now); a merge had mixed two answers in the API file.
 
 **Not run for this branch here:** the whole PHP suite in one round, the journeys through the real website, the weights of the pages, the load test.
+
+## WP-13d: four money points after the merge (31 December 2026)
+
+Branch `wp/13d-alarms`. All tests were seen red on the code of before, for the reason they name.
+
+1. **A refund could be sent twice.** The bank cancels the first try, two people read "not arrived" in the panel, and the app sends the refund again under a new number. When the bank had paid the first number late, the patient got the money twice. Now every earlier number is asked before anything leaves.
+2. **"We do not know" was read as "no".** When the bank gave no answer about an earlier number, the next try left all the same. Now only a clear no to every number lets it go. Otherwise it waits (one day, two days, then every three), and finance is told once. After `payments.held_hours` two people may look into the panel and let it go; the yes counts for the numbers they looked for, and if the bank says something clear in the meantime, the bank is believed.
+3. **The wallet was a second way out.** Finance could put a refund into the wallet without anybody asking the bank about the earlier tries. All ways now go through one question (`AskBeforeItLeaves`): the job, "send it again", "into the wallet", and the button of the payer. That last one was not open: it takes only a refund that was never sent.
+4. **Two smaller ones.** Held money of a wrong sum or currency has no clock, so after `payments.held_hours` finance is told once more and the difference stands open again. And a refund that had arrived showed as a false difference when the file of the bank came: the line was compared with "still to send", which is 0 by then, and is compared with the part for the card now. A refund that came to nothing for us and is in the file all the same stays a difference, because that one is true.
+
+| The rule | Shown by |
+|---|---|
+| No second sending, no wallet, while an earlier number is on its way or nobody knows; "arrived" under any number ends it, also when another number is silent | `EarlierNumberTest`, `StuckRefundTest` |
+| Every way out of a decided refund is known and asks | `RefundWaysTest`, `EarlierNumberTest` "every way out" |
+| Two people at one moment, two ways: it arrived once, nothing in the wallet | `Wp13RefundRaceTest`, two real connections, both levels |
+| Let go by hand only by two people, after the hours, for the numbers they looked for | `EarlierNumberTest` "nobody knows, for a long time" |
+| Held money of a wrong sum is told again, once | `LateHeldMoneyTest` |
+| The line of the bank about a refund: arrived, only the part for the card, failed but paid, paid late under the first number | `BankFileTest` |
+| All of the part for the card is sent, never less | `RefundStoriesTest`, after every step of 40 random stories |
+| Wallet money on its way to a card, and a silent bank: back into the wallet only through two people | `WalletOutTest` |
