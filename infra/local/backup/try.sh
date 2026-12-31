@@ -81,21 +81,32 @@ else no 'no file in the sample data'; fi
 
 sh "$here/restore.sh" $T-data >/dev/null 2>&1; expect 'a restore never goes over a volume that is there' "$?" 1
 
-# Somebody with a running order cannot be erased, before a loss or after it (README, "Coming back", step 7), so this takes one without.
-# The loss: a person is erased after the copy, and then the database is gone with its last minutes.
+# The loss: two people are erased after the copy, and then the database is gone with its last minutes. The second one has an order that runs in the
+# copy and ended before the erasure, so nobody can erase them again at once (README, "Coming back", step 7).
 person=$(q "SELECT p.id FROM persons p JOIN users u ON u.id = p.user_id WHERE u.account_kind = 'patient' AND p.erased_at IS NULL AND u.phone_hash IS NOT NULL AND NOT EXISTS (SELECT 1 FROM service_orders o WHERE o.person_id = p.id AND o.status NOT IN ('completed','cancelled','rejected')) ORDER BY p.id LIMIT 1")
+waits=$(q "SELECT o.person_id FROM service_orders o JOIN persons p ON p.id = o.person_id WHERE o.status IN ('requested','accepted','scheduled','in_progress') AND p.erased_at IS NULL AND p.user_id IS NOT NULL AND p.id <> '$person' ORDER BY o.id LIMIT 1")
+[ -n "$waits" ] || no 'somebody with an order that runs'
+line_was=$(q 'SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8)')
 before=$(q 'SELECT now()'); sleep 2; stopped=$(date -u +%Y-%m-%dT%H:%M+00:00)
-app tinker --execute "app(App\\Modules\\Accounts\\Actions\\DataRights\\EraseAgain::class)->eraseAgain('$person', new App\\Core\\DataRights\\ErasureRun('data_rights', 'data_rights.deletion_request', 'try', (string) Str::uuid7())) or print('held'); app()->call([new App\\Modules\\Foundation\\Jobs\\ShipDeletionLogJob, 'handle']);" | tail -15
+app tinker --execute "app(App\\Modules\\Accounts\\Actions\\DataRights\\EraseAgain::class)->eraseAgain('$person', new App\\Core\\DataRights\\ErasureRun('data_rights', 'data_rights.deletion_request', 'try', (string) Str::uuid7()), null)->isBuried() or print('not buried'); app()->call([new App\\Modules\\Foundation\\Jobs\\ShipDeletionLogJob, 'handle']);" | tail -15
 expect 'the person is erased' "$(q "SELECT erased_at IS NOT NULL FROM persons WHERE id = '$person'")" t
 q "INSERT INTO service_checks (service, checked_at, ok) VALUES ('web', now(), true)" >/dev/null
 docker exec -u postgres $T-db pgbackrest --stanza=dorodi check
 docker rm -f $T-db >/dev/null; ok 'the database is lost'
+# The list outside also names the second one. Their order ended first, which this script leaves out: a line of the list is all the replay reads.
+app tinker --execute "\$log = app(App\\Modules\\Foundation\\Backups\\OutsideLog::class); \$n = max(\$log->numbers()); \$last = \$log->read(\$n); \$log->write(\$n + 1, now()->toImmutable(), \$last['sha256'], [['id' => (string) Str::uuid7(), 'type' => 'persons', 'record' => '$waits', 'person' => '$waits', 'method' => 'tombstoned', 'trigger' => 'data_rights', 'rule' => 'data_rights.deletion_request', 'value' => '1', 'files' => 0, 'run' => (string) Str::uuid7(), 'at' => now()->utc()->format('Y-m-d\\TH:i:s.u\\Z')]]);" | tail -5
 sh "$here/restore.sh" $T-back "$before" || no 'the restore'
 start_db $T-db-back $T-back -c archive_mode=off
 BACKUP_DB=$T-db-back
+line_is=$(q 'SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8)')
+[ -n "$line_is" ] && [ "$line_is" != "$line_was" ] && ok "a new line of the running log ($line_was, $line_is)" || no "a new line of the running log ($line_was, $line_is)"
 expect 'the erased person is back' "$(q "SELECT erased_at IS NULL FROM persons WHERE id = '$person'")" t
 case $(app restore:door 2>&1) in *'came back from a copy'*) ok 'the app shuts itself' ;; *) no 'the app shuts itself' ;; esac
 app restore:replay --stopped-at="$stopped" | tail -20
 expect 'the person is gone again' "$(q "SELECT erased_at IS NOT NULL FROM persons WHERE id = '$person'")" t
 echo "replay  $(last restore_replay)"
+expect 'who has an order that runs is named, and nobody else is left standing' "$(q "SELECT (proof->'failed')::text || jsonb_array_length(proof->'waiting') || (proof->'waiting'->>0 LIKE 'persons $waits: live_order%') FROM backup_runs WHERE kind = 'restore_replay' ORDER BY started_at DESC LIMIT 1")" '[]1true'
+app tinker --execute "App\\Modules\\Foundation\\Support\\SecurityNotices::activeAdmins()[0]->forceFill(['email' => 'try@example.test'])->save();" | tail -3
+app restore:replay --stopped-at="$stopped" --by=try@example.test --reason='Their order still runs' | tail -4
+expect 'an admin opens, and that person is switched off' "$(q "SELECT r.status || ' ' || u.status FROM persons p JOIN users u ON u.id = p.user_id JOIN data_rights_requests r ON r.person_id = p.id AND r.type = 'deletion' AND r.closed_at IS NULL WHERE p.id = '$waits'") $(last restore_replay)" 'switched_off closed ok'
 finish

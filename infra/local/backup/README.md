@@ -41,20 +41,24 @@ Take your time with step 1. Nothing here writes over the old database.
 5. **Files:** if the file store is lost too, copy `files/<bucket>/` from the copies back into the buckets, as they are.
 6. **Delete again what was deleted since:** `php artisan restore:replay --stopped-at=2027-01-15T14:05+06:00`. It erases people again who were erased after the copy, signs everybody out, and opens the app itself when nothing is left.
 7. **It stays shut?** It prints what is left.
-   - `failed`: somebody who was erased and still stands here. Nobody can wave this through. Mostly something is open in the copy that was closed later: an order that runs, an application that is being looked at. The log of the app names it. Close that by hand with a developer, then run the command again.
+   - `failed`: somebody who was erased and still stands here, and nobody knows why. Nobody can wave this through. The log of the app says what broke; a developer repairs it, then run the command again. (Has operations opened the deletion for them, then another admin than that one has to confirm.)
    - A gap in the list of deletions: the same. Bring the missing file back from the second place, then run it again.
+   - `waiting`: somebody who was erased, and in the copy something of theirs is still open: an order that runs, money on its way, a booking. When an admin opens the app they are switched off, as before their erasure: nobody sees them, and their login leads only to the page "keep my account". The ordinary run erases them when that thing has ended. Look at them the next days: `/admin/data-requests`. Somebody whose acceptance is not in the copy gets the whole wait again and the texts that belong to it, because the system gives nobody less than 14 days. An application that is with the reviewers in the copy stays with them.
    - `by_hand`: a profile that had moved into another account (`accounts.own_account_move`). It is no deletion. The move has to be made again; until then the family sees the record once more.
    - `emptied`: rows whose words were taken out after the copy and are here again, for example of a doctor who left. Do the step again (mark the doctor as left).
    - `held`, `left`, `broken`, `unknown_from`: a legal hold, rows that a job takes tonight, a job that broke, and the time nobody knows about.
 
-   All but the first two an admin may take on themselves: `--by=<mail of an admin> --reason="..."`. It stands in the audit trail.
+   All but `failed` and a gap an admin may take on themselves: `--by=<mail of an admin> --reason="..."`. It stands in the audit trail.
 8. **Go through the lost time by hand,** from `copy_until` to `stopped_at` in the answer of the command. Everything people ended in that time is back: a share that was taken back is open again, a consent that was withdrawn counts again, a caregiver who was removed can read again, a locked account or a suspended doctor is active again. With the running log these are at most 5 minutes; without it, it is everything since the copy, and **this list is not known to anybody**: say so to the admin who opens. The messages the SMS company sent help to find some of them.
 9. Start the workers and the scheduler, look at the health page, and have the next copy made at once: `sh nightly.sh`.
 
 If somebody forgets step 6, the app shuts itself. `restore:door` looks every minute, and knows two cases:
 
 - **Shut, and every admin gets the notice:** the database goes on with a new line of its running log (it came back from a copy), the list outside knows deletions this database has never heard of, a file of the list is missing between others, or our last file is not as we wrote it.
+  The database also goes on with a new line of its log when somebody promotes a second one or upgrades it by hand. Then the app shuts too, although nothing is lost; `restore:replay` settles it in a moment.
 - **Not shut, but red on the health page and the same notice:** the place outside cannot be reached, or its folder is empty. A disk that is away for a moment must not close a clinic that works. But no server starts on it: `restore:door --start` says no then.
+
+**Nothing ever removes a file of `deletion-log/`,** not after 35 days and not later: the door wants each of them, from number 1 on. They are small, one an hour, without a name in them. Whoever clears that folder shuts the app.
 
 The notice by mail waits for the workers, and they stand still while the app is shut. So the watcher outside (below) is the one who really tells.
 
