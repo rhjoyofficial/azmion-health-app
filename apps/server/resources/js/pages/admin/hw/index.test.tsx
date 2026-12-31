@@ -51,10 +51,10 @@ const person = {
     upazilaId: 'u1',
     preferredLanguage: 'bn',
 } as const;
-const text = (key: string, required: boolean) => ({
+const text = <Key extends string>(key: Key, required: boolean) => ({
     key,
     version: 3,
-    locale: 'bn',
+    locale: 'bn' as const,
     required,
     title: `Text ${key}`,
     body: ['One paragraph.'],
