@@ -1,5 +1,5 @@
-// Echo and Pusher weigh as much as a page. The notice centre, the page of support, the two pages of "a doctor now" and the two pages of a
-// call load them after they stand, and no other page of the app holds them.
+// Echo and Pusher weigh as much as a page. The notice centre, the page of support, the two pages of "a doctor now", the two pages of a
+// call and the talk with the helper load them after they stand, and no other page of the app holds them.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vite-plus/test';
@@ -13,9 +13,10 @@ const holding = (pattern: RegExp) =>
         pattern.test(readFileSync(join(root, name), 'utf8')),
     );
 
-it('stands in three files, and only "a doctor now", the day of a doctor and a call load the last two, once they stand', () => {
+it('stands in four files, and only "a doctor now", the day of a doctor, a call and the talk with the helper load the last three, once they stand', () => {
     expect(holding(/from '@\/lib\/echo'/).toSorted()).toEqual([
         'kit/call/live.tsx',
+        'kit/helper/live.tsx',
         'kit/notices/live.tsx',
         'kit/queue/live.tsx',
     ]);
@@ -35,6 +36,7 @@ it('stands in three files, and only "a doctor now", the day of a doctor and a ca
             // One part for the page of the call and the workspace of the doctor (WP-19).
             ['kit/call/doctor-part.tsx', 'pages/patient/calls/call.tsx'],
         ],
+        ['kit/helper/live', ['pages/patient/helper/index.tsx']],
     ] as const) {
         expect(holding(new RegExp(`['"]@/${line}['"]`)).toSorted()).toEqual(
             pages,
