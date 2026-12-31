@@ -109,6 +109,28 @@ it('refuses to be read when a file is missing or was changed', function (Closure
     'the last one is half' => [fn ($disk) => $disk->put(w25o_file(3), substr((string) $disk->get(w25o_file(3)), 0, -20)), 'number 3'],
 ]);
 
+it('refuses to be read when a whole file was written anew, with a right hash of its own', function (): void {
+    foreach (range(1, 3) as $number) {
+        w25o_line('1 minute');
+        w25o_ship();
+    }
+    $old = app(OutsideLog::class)->read(1);
+    $this->disk->delete(w25o_file(1));
+    app(OutsideLog::class)->write(1, $old['until'], $old['previous'], []);
+
+    expect(app(OutsideLog::class)->read(1)['lines'])->toBe([])
+        ->and(fn () => w25o_known())->toThrow(OutsideLogBroken::class, 'number 2');
+});
+
+it('never writes a number twice, whoever asks', function (): void {
+    w25o_line('5 minutes');
+    w25o_ship();
+    $text = $this->disk->get(w25o_file(1));
+
+    expect(fn () => app(OutsideLog::class)->write(1, CarbonImmutable::now(), null, []))->toThrow(OutsideLogBroken::class, 'number 1')
+        ->and($this->disk->get(w25o_file(1)))->toBe($text);
+});
+
 it('says until when it knows everything, and gives only what came since the moment asked for', function (): void {
     w25o_line('5 minutes');
     w25o_ship(2);

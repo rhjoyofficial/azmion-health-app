@@ -355,10 +355,14 @@ it('takes the way back also from a deletion that was already accepted in the cop
     expect($request->refresh()->status)->toBe('switched_off')->and(w25q_isSeen($person))->toBeFalse();
 
     w25q_close($order);
-    foreach ([$request->erase_after->subDays(6), $request->erase_after->addHour()] as $moment) {
-        $this->clock->set($moment);
-        app(Partitions::class)->ensureAll();
-        w25q_hourly();
-    }
+    $phone = (string) $login->refresh()->phone_enc;
+    $this->clock->set($request->erase_after->subDays(6));
+    app(Partitions::class)->ensureAll();
+    w25q_hourly();
+    // The notice gives full days once more, so the last day is read again.
+    expect(AccessFixtures::texts($phone, 'accounts.restored_deletion_last_notice'))->toHaveCount(1);
+    $this->clock->set($request->refresh()->erase_after->addHour());
+    app(Partitions::class)->ensureAll();
+    w25q_hourly();
     expect($person->refresh()->erased_at)->not->toBeNull()->and($request->refresh()->status)->toBe('done');
 })->with(['with a login' => [false], 'a child of a family' => [true]]);
