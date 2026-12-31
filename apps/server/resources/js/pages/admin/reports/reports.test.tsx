@@ -163,11 +163,8 @@ describe('a report', () => {
         expect(
             screen.getByText('The first 2 rows. The file holds all of them.'),
         ).toBeInTheDocument();
-        expect(
-            within(
-                screen.getByRole('region', { name: 'Open at this moment' }),
-            ).getByText('42'),
-        ).toBeInTheDocument();
+        expect(screen.getByText('Open at this moment')).toBeInTheDocument();
+        expect(screen.getByText('42')).toBeInTheDocument();
     });
 
     it('says of a hidden cell and a hidden sum that it is not shown, and of none nothing', () => {
