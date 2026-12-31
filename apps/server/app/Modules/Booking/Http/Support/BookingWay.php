@@ -101,7 +101,7 @@ final class BookingWay
             PersonBasis::Own => '/app/account',
             PersonBasis::FamilyManager => "/app/people/{$personId}",
             PersonBasis::Caregiver => $holds(Scope::Profile) && $holds(Scope::ActFor) ? "/app/people/{$personId}" : null,
-            PersonBasis::Shared => null,
+            PersonBasis::Shared, PersonBasis::Assisted => null,
         };
     }
 }

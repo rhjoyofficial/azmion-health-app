@@ -36,6 +36,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - shared: a live family_share grant for the scope while the two still share a family (the viewer an active holder or
  *   adult of a group where the person is an active member, their own profile not removed), or a live doctor_share of the
  *   viewer's own doctor row.
+ * - assisted: a health worker of our staff while their session with the person is open (plan-WP-24 decision 23, RL-06), for the scopes
+ *   `bookings`, `payments` and, of the profile, name, age and sex. Never for themselves or anybody near them. The guard of the patient's
+ *   pages says no to it (PersonGuard); only the pages of the health worker ask for it by name.
  * - a switched-off person (CR-28, decision 51) answers null to everybody, the person included, for every scope but one: a
  *   manager of a live dependant holds switched_off_record, to see the request with its date and to keep the record.
  * - an account that is locked or closed holds nothing but its own record (the way back of CR-28): a request is stopped long
@@ -69,14 +72,24 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         'nid', 'address',
     ];
 
+    /** All that a session of a health worker opens. */
+    private const array SCOPES_ASSISTED = [Scope::Profile, Scope::Bookings, Scope::Payments];
+
+    /** The right a health worker must still hold at every request, not only when the session was opened. */
+    private const string HELPER_KEY = 'accounts.assist.lookup_phone';
+
     /** So many pairs readAhead() asks for in one statement. */
     private const int AT_ONCE = 500;
 
     /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool}|null> */
     private array $facts = [];
 
+    /** @var array<string, array{open: bool, may: bool}> what helps() has read, by viewer and person */
+    private array $sessions = [];
+
     public function __construct(
         private readonly Clock $clock,
+        private readonly PersonsNear $near,
         private readonly SettingsService $settings,
         private readonly AuditContext $context,
     ) {}
@@ -113,6 +126,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return match (true) {
             in_array($key, $facts['caregiver'], true) => PersonBasis::Caregiver,
             in_array($key, $facts['shared'], true) => PersonBasis::Shared,
+            in_array($scope, self::SCOPES_ASSISTED, true) && $this->helps($viewer, $personId)['may'] => PersonBasis::Assisted,
             default => null,
         };
     }
@@ -133,6 +147,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             $facts['manages'] => PersonBasis::FamilyManager,
             $facts['caregiver'] !== [] => PersonBasis::Caregiver,
             $facts['shared'] !== [] => PersonBasis::Shared,
+            $this->helps($viewer, $personId)['may'] => PersonBasis::Assisted,
             default => null,
         };
     }
@@ -141,7 +156,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
      * Does this login stand on the side of this person: its own record, a child it manages, somebody it cares for with whatever scope, or
      * anything shared with it? Asked where nobody may decide for their own side (Payments\Support\TwoPeople), and it opens nothing. So it
      * says yes where basis() and anyBasis() say no: for a login that is locked or closed, for a person who is switched off, and for a
-     * child that was removed from the family this login manages. Every yes of those two is a yes here.
+     * child that was removed from the family this login manages. Every yes of those two is a yes here: whoever helps a patient as a health
+     * worker stands beside them too while the session is open, whatever the hour.
      */
     public function standsBy(User $viewer, string $personId): bool
     {
@@ -150,19 +166,19 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             return false;
         }
 
-        return $facts['user_id'] === $viewer->id || $facts['side']
+        return $facts['user_id'] === $viewer->id || $facts['side'] || $this->helps($viewer, $personId)['open']
             || ($facts['deleted_at'] !== null && (bool) DB::scalar('SELECT '.FormerFamily::sql(':person', ':viewer'), ['person' => $personId, 'viewer' => $viewer->id]));
     }
 
     /**
-     * The deciding answer (decision 19): as basis(), and a yes as family_manager or caregiver writes the person into
+     * The deciding answer (decision 19): as basis(), and a yes as family_manager, caregiver or health worker writes the person into
      * the request's AuditContext, so every audit row of the request carries acting_for_person_id. One request acts for
      * one person: a second, different one is a bug and throws.
      */
     public function allows(User $viewer, string $personId, Scope $scope, ?string $itemId = null): ?PersonBasis
     {
         $basis = $this->basis($viewer, $personId, $scope, $itemId);
-        if ($basis === PersonBasis::FamilyManager || $basis === PersonBasis::Caregiver) {
+        if (in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver, PersonBasis::Assisted], true)) {
             $current = $this->context->actingForPersonId();
             if ($current !== null && $current !== strtolower($personId)) {
                 throw new LogicException('one request acts for one person only');
@@ -183,6 +199,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     public function forget(): void
     {
         $this->facts = [];
+        $this->sessions = [];
     }
 
     /** ActingForResolver: family_manager or caregiver for exactly this scope. A scope that is not a Scope is no. */
@@ -254,7 +271,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     {
         return match ($basis) {
             PersonBasis::Own => AccessBasis::Own,
-            PersonBasis::FamilyManager, PersonBasis::Caregiver => AccessBasis::ActingFor,
+            PersonBasis::FamilyManager, PersonBasis::Caregiver, PersonBasis::Assisted => AccessBasis::ActingFor,
             PersonBasis::Shared => AccessBasis::Share,
         };
     }
@@ -269,6 +286,39 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         $days = $this->settings->int('accounts.dependant_restore_days');
 
         return CarbonImmutable::parse($deletedAt)->utc()->addDays($days)->greaterThan($this->clock->now());
+    }
+
+    /**
+     * Has this login a session with the person that is not ended (`open`), and does it open anything now (`may`)? A statement of its own,
+     * for a login of our staff only, so a patient's page never pays for it. A `may` asks for itself everything a yes needs, as
+     * managedAtTheRemoval() does: the hour, the login and its right, a person who can be shown. Then a second one, which can only turn
+     * the yes into a no: nobody helps themselves or anybody near them, through whichever login of the same number.
+     *
+     * @return array{open: bool, may: bool}
+     */
+    private function helps(User $viewer, string $personId): array
+    {
+        if ($viewer->account_kind !== 'staff') {
+            return ['open' => false, 'may' => false];
+        }
+        $memo = $viewer->id.'|'.strtolower($personId);
+        if (isset($this->sessions[$memo])) {
+            return $this->sessions[$memo];
+        }
+        $shown = SwitchedOff::openSql('p');
+        $row = DB::selectOne(<<<SQL
+            SELECT s.expires_at > :now AND w.status = 'active' AND w.account_kind = 'staff' AND {$shown} AND EXISTS (
+                SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions k ON k.id = rp.permission_id
+                WHERE ur.user_id = w.id AND ur.revoked_at IS NULL AND k.key = :key
+            ) AS may
+            FROM assist_sessions s JOIN users w ON w.id = s.health_worker_user_id JOIN persons p ON p.id = s.person_id
+            WHERE s.health_worker_user_id = :viewer AND s.person_id = :person AND s.status = 'open'
+            SQL, ['now' => $this->clock->now()->format('Y-m-d H:i:s.uP'), 'key' => self::HELPER_KEY, 'viewer' => $viewer->id, 'person' => $personId]);
+
+        return $this->sessions[$memo] = [
+            'open' => $row !== null,
+            'may' => $row !== null && $row->may && ! in_array(strtolower($personId), $this->near->besidesHelping($viewer), true),
+        ];
     }
 
     /**
