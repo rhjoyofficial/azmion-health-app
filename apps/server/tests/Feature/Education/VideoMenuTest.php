@@ -32,7 +32,7 @@ const VIDEO_MENU_STAFF = ['OPS', 'FIN', 'CE', 'ML', 'ADM', 'APR'];
 function videoMenuOfConsole(): array
 {
     $source = (string) file_get_contents(resource_path('js/kit/auth/session-timeout-dialog.tsx'));
-    preg_match("/key: 'videos',.*?href: '(\/console[^']*)',\s+permission: '([^']+)',\s+\}/s", $source, $entry);
+    preg_match("/key: 'videos',[^}]*?href: '(\/console[^']*)',\s+permission: '([^']+)',\s+\}/s", $source, $entry);
 
     return ['href' => $entry[1] ?? '', 'permission' => $entry[2] ?? ''];
 }

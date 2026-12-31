@@ -51,7 +51,7 @@ function videosApi(string $method, string $url, int $status, string $path = '', 
 function videosApiReal(): HealthVideo
 {
     $video = VideoFixtures::approved(test()->doctor, over: ['title' => 'Sample: sleep']);
-    SiteFixturesVideos::cover($video);
+    app(FileStore::class)->storeGenerated(ObjectPath::healthVideoCoverVariant(SiteFixturesVideos::cover($video, []), 480), 'a picture', 'image/webp');
     VideoVisits::realVersions($video);
     $file = app(FileStore::class)->storeGenerated(ObjectPath::healthVideoCaptions($video->id), "WEBVTT\n\n00:00.000 --> 00:02.000\nSample\n", 'text/vtt');
     VideoVisits::unguarded('health_videos', fn () => DB::table('health_videos')->where('id', $video->id)->update(['caption_file_id' => $file->id]));
