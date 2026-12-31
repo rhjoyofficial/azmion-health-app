@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Backups;
 
+use App\Core\DataRights\AgainOutcome;
 use App\Core\DataRights\ErasureRun;
 use App\Core\People\Contracts\HeldPeople;
 use App\Models\User;
@@ -17,19 +18,18 @@ final readonly class EraseLoginAgain
 
     public function __construct(private HeldPeople $held, private TombstoneLogin $login) {}
 
-    /** @return bool false: a legal hold stands in the way */
-    public function eraseAgain(string $userId, ErasureRun $run): bool
+    public function eraseAgain(string $userId, ErasureRun $run): AgainOutcome
     {
-        return DB::transaction(function () use ($userId, $run): bool {
+        return DB::transaction(function () use ($userId, $run): AgainOutcome {
             $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
             // As with an application (Doctors\Support\ErasureHold): the patient account with the same number may be the same human.
             if ((bool) DB::scalar('SELECT EXISTS (SELECT 1 FROM users mine JOIN users same ON same.id = mine.id OR same.phone_hash = mine.phone_hash
                 CROSS JOIN (SELECT NULL::uuid AS person) nobody WHERE mine.id = ? AND '.$this->held->sql('nobody.person', 'same.id').')', [$userId])) {
-                return false;
+                return AgainOutcome::held();
             }
             $this->login->handle($user, $run);
 
-            return true;
+            return AgainOutcome::buried();
         });
     }
 }

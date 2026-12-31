@@ -38,7 +38,7 @@ final readonly class BackupBook
     /** The kind of tonight's copy: a full one on its day, and whenever there is none of this week. */
     public function beginDatabase(): BackupRun
     {
-        $isFull = $this->isDay('backup.full_weekday') || ! $this->isGood(self::FULL);
+        $isFull = $this->isDay($this->settings->int('backup.full_weekday')) || ! $this->isGood(self::FULL);
 
         return $this->begin($isFull ? self::FULL : self::DIFFERENCE, 'database');
     }
@@ -65,7 +65,7 @@ final readonly class BackupBook
      */
     public function beginDrill(): ?array
     {
-        if (! $this->isDay('backup.drill_weekday') && $this->isGood(self::DRILL)) {
+        if (! $this->isDay($this->settings->int('backup.drill_weekday')) && $this->isGood(self::DRILL)) {
             return null;
         }
         $copy = BackupRun::query()->whereIn('kind', [self::FULL, self::DIFFERENCE])->where('status', 'ok')->orderByDesc('started_at')->first();
@@ -155,8 +155,8 @@ final readonly class BackupBook
         return $this->lastGood($kind)?->started_at->greaterThan($this->clock->now()->subHours(self::WEEK_HOURS)) ?? false;
     }
 
-    private function isDay(string $setting): bool
+    private function isDay(int $weekday): bool
     {
-        return $this->clock->now()->setTimezone('Asia/Dhaka')->dayOfWeekIso === $this->settings->int($setting);
+        return $this->clock->now()->setTimezone('Asia/Dhaka')->dayOfWeekIso === $weekday;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Backups;
 
+use App\Core\Audit\AuditActorReader;
 use App\Core\Audit\AuditLogger;
 use App\Core\Database\Casts\PgArray;
 use App\Core\DataRights\ErasesAgain;
@@ -12,6 +13,7 @@ use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\DataRights\Retention\RetentionPlan;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
+use App\Core\People\Contracts\HeldPeople;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Models\BackupRun;
@@ -42,12 +44,14 @@ final readonly class Replay
         private BackupBook $book,
         private EraseLoginAgain $logins,
         private FileStore $files,
+        private HeldPeople $held,
         private RetentionPlan $plan,
         private RetentionNight $night,
         private Dispatcher $bus,
         private Kernel $console,
         private Container $app,
         private AuditLogger $audit,
+        private AuditActorReader $trail,
         private Clock $clock,
     ) {}
 
@@ -68,20 +72,22 @@ final readonly class Replay
         $run = $this->book->begin(BackupBook::REPLAY, 'database');
         $first = $this->firstOfThisRestore($run, $stoppedAt);
 
-        $buried = $this->buried($lost);
-        $this->files($lost);
+        $buried = $this->buried($lost, $confirmed['by'] ?? null);
+        // What a record that stays took with it the first time stays too, its files as well.
+        $rest = array_values(array_filter($lost, static fn (array $line): bool => ! isset($buried['kept'][(string) $line['run']])));
+        $this->files($rest);
         $broken = $this->jobs();
         $this->signEverybodyOut();
 
-        $emptied = $this->notEmptiedAgain($lost, (string) ($first->row_counts['began'] ?? ''));
+        $emptied = $this->notEmptiedAgain($rest, (string) ($first->row_counts['began'] ?? ''));
         $result = new ReplayResult(
-            lost: count($lost), erased: $buried['erased'], held: $buried['held'], byHand: $buried['by_hand'], failed: $this->stillStanding($lost, $buried['kept']),
-            left: $this->stillThere($lost), emptied: array_map(count(...), $emptied), broken: $broken,
+            lost: count($lost), erased: $buried['erased'], held: $buried['held'], waiting: $buried['waiting'], byHand: $buried['by_hand'], failed: $this->stillStanding($rest),
+            left: $this->stillThere($rest), emptied: array_map(count(...), $emptied), broken: $broken,
             copyUntil: $first->data_until, unknownFrom: $knownUntil->lessThan($stoppedAt) ? $knownUntil : null, stoppedAt: $stoppedAt,
         );
         $opens = $result->isClean() || ($confirmed !== null && $result->mayBeConfirmed());
         // What still stands here gets no line that says it is gone: other clean-ups ask the log.
-        $done = array_filter($lost, static fn (array $line): bool => ! isset($buried['kept'][(string) $line['run']]) && ! in_array($line['record'], $emptied[(string) $line['type']] ?? [], true));
+        $done = array_filter($rest, static fn (array $line): bool => ! in_array($line['record'], $emptied[(string) $line['type']] ?? [], true));
         DB::transaction(function () use ($run, $done, $highest, $result, $opens, $confirmed): void {
             if ($opens) {
                 $this->writeBack(array_values($done));
@@ -106,7 +112,7 @@ final readonly class Replay
             return $first;
         }
         $run->forceFill([
-            'data_until' => DB::scalar('SELECT max(occurred_at) FROM audit_logs WHERE occurred_at <= ?', [$stoppedAt->format('Y-m-d H:i:s.uP')]),
+            'data_until' => $this->trail->lastBefore($stoppedAt),
             'row_counts' => ['began' => (string) DB::scalar('SELECT now()')],
         ])->save();
 
@@ -117,9 +123,10 @@ final readonly class Replay
      * The login comes last: the action of a person or an application empties it too.
      *
      * @param  list<array<string, mixed>>  $lost
-     * @return array{erased: int, held: list<string>, by_hand: list<string>, kept: array<string, true>} kept: the runs whose record stays, with all their lines
+     * @param  User|null  $confirmedBy  who opens the app with what is left
+     * @return array{erased: int, held: list<string>, waiting: list<string>, by_hand: list<string>, kept: array<string, true>} kept: the runs whose record stays, with all their lines
      */
-    private function buried(array $lost): array
+    private function buried(array $lost, ?User $confirmedBy): array
     {
         $again = [];
         foreach ($this->app->tagged(ErasesAgain::TAG) as $one) {
@@ -131,7 +138,7 @@ final readonly class Replay
         $lines = self::tombstoned($lost);
         usort($lines, static fn (array $a, array $b): int => ($a['type'] === EraseLoginAgain::TYPE) <=> ($b['type'] === EraseLoginAgain::TYPE));
 
-        $done = ['erased' => 0, 'held' => [], 'by_hand' => [], 'kept' => []];
+        $done = ['erased' => 0, 'held' => [], 'waiting' => [], 'by_hand' => [], 'kept' => []];
         $broken = [];
         foreach ($lines as $line) {
             [$type, $id, $run, $rule] = [(string) $line['type'], (string) $line['record'], (string) $line['run'], (string) $line['rule']];
@@ -147,12 +154,14 @@ final readonly class Replay
             }
             try {
                 $with = new ErasureRun((string) $line['trigger'], $rule, (string) $line['value'], (string) Str::uuid7());
-                if ($type === EraseLoginAgain::TYPE ? $this->logins->eraseAgain($id, $with) : $again[$type]->eraseAgain($id, $with)) {
+                $outcome = $type === EraseLoginAgain::TYPE ? $this->logins->eraseAgain($id, $with) : $again[$type]->eraseAgain($id, $with, $confirmedBy);
+                if ($outcome->isBuried()) {
                     $done['erased']++;
-                } else {
-                    $done['held'][] = "{$type} {$id}";
-                    $done['kept'][$run] = true;
+
+                    continue;
                 }
+                $done[$outcome->state === 'waiting' ? 'waiting' : 'held'][] = $outcome->why === null ? "{$type} {$id}" : "{$type} {$id}: {$outcome->why}";
+                $done['kept'][$run] = true;
             } catch (Throwable $stopped) {
                 report($stopped);
                 $broken[$run] = true;
@@ -166,14 +175,13 @@ final readonly class Replay
      * Every record that was buried is looked at, whoever should have done it again.
      *
      * @param  list<array<string, mixed>>  $lost
-     * @param  array<string, true>  $kept
      * @return list<string>
      */
-    private function stillStanding(array $lost, array $kept): array
+    private function stillStanding(array $lost): array
     {
         $standing = [];
         foreach (self::tombstoned($lost) as $line) {
-            if (! isset($kept[(string) $line['run']]) && $this->stands((string) $line['type'], (string) $line['record'])) {
+            if ($this->stands((string) $line['type'], (string) $line['record'])) {
                 $standing[] = "{$line['type']} {$line['record']}";
             }
         }
@@ -242,7 +250,8 @@ final readonly class Replay
     {
         $ids = array_column(array_filter($lost, static fn (array $line): bool => $line['type'] === 'files' && $line['method'] === 'deleted'), 'record');
         foreach (array_chunk($ids, 500) as $some) {
-            foreach (StoredFile::query()->whereIn('id', $some)->whereNull('deleted_at')->get() as $file) {
+            // A job took it then; the hold may be back since.
+            foreach (StoredFile::query()->whereIn('id', $some)->whereNull('deleted_at')->whereRaw('NOT '.$this->held->sql('files.owner_person_id', 'files.uploaded_by'))->get() as $file) {
                 rescue(fn () => $this->files->delete($file, 'restore'));
             }
         }

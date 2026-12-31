@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Backups;
 use App\Core\Audit\AuditSealer;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Ledger\BalanceAudit;
 use App\Core\Time\Clock;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Factory as Disks;
@@ -42,7 +43,7 @@ final readonly class RestoreCheck
         $problems = array_filter([
             'rows' => $this->differences($tables, $found),
             'audit' => count($seals['problems']),
-            'ledger' => (int) DB::scalar('SELECT count(*) FROM (SELECT entry_id FROM journal_lines GROUP BY entry_id HAVING sum(debit_amount) <> sum(credit_amount)) wrong'),
+            'ledger' => new BalanceAudit()->unequalEntries(),
             'columns' => $columns['closed'],
             // Without a single one the drill has not shown that our keys fit.
             'nothing_opened' => $columns['opened'] === 0 && ($tables['users'] ?? 0) > 0,

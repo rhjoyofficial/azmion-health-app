@@ -48,6 +48,14 @@ final class AuditActorReader
         return $rows->count();
     }
 
+    /** The time of the last line up to this moment, whoever wrote it: so far a database that came back from a copy reaches (restore:replay). */
+    public function lastBefore(DateTimeInterface $moment): ?string
+    {
+        $at = AuditLog::query()->toBase()->where('occurred_at', '<=', AuditRowHash::time($moment))->max('occurred_at');
+
+        return is_string($at) ? $at : null;
+    }
+
     /** The id of the newest row of this action about this record, for a later row that names the one before it. */
     public function lastId(string $subjectType, string $subjectId, string $action): ?string
     {

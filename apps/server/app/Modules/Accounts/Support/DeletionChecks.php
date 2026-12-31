@@ -89,6 +89,22 @@ final class DeletionChecks
         return $request->status === 'switched_off' ? $this->common($request) : new DeletionStop('request_cancelled', null);
     }
 
+    /**
+     * What of theirs is open and has to end before anybody can erase them, whoever asked and whatever the request says: for an erasure that is done a
+     * second time, after a restore from a copy (EraseAgain).
+     *
+     * @return list<string>
+     */
+    public function openThingsOf(Person $person): array
+    {
+        $family = $person->user_id === null ? [] : [
+            ...(LastKeepers::leftBy($person->id) !== [] ? ['last_adult'] : []),
+            ...($this->successors->isMissingFor($person->id) ? [FamilySuccessor::STOPPED_BY] : []),
+        ];
+
+        return [...$family, ...$this->blockers($person)];
+    }
+
     /** The rows of the table that count at every moment, in its order. */
     private function common(DataRightsRequest $request): ?DeletionStop
     {
