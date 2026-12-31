@@ -7,6 +7,7 @@ namespace App\Modules\Booking\Models;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Booking\AssistSessionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,6 +26,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $person_id
  * @property string $phone_hash the number the code went to: blind index, raw bytes
  * @property string $status open|closed|expired
+ * @property string|null $closed_by worker|patient|consult|time|newer
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable|null $closed_at
+ * @property CarbonImmutable $created_at
  */
 #[UseFactory(AssistSessionFactory::class)]
 final class AssistSession extends Model

@@ -26,7 +26,7 @@ final readonly class AssistNotices
     public const string STARTED = 'assist.started';
 
     /** The type of the thing. */
-    public const string SESSION = 'assist_session';
+    public const string LINK = 'assist_session';
 
     public function __construct(private Notifier $notifier, private PersonSide $side, private AccountDisplayName $names) {}
 
@@ -36,8 +36,8 @@ final readonly class AssistNotices
         foreach (User::query()->whereIn('id', $this->side->userIds($session->person_id, Scope::Manage))->orderBy('id')->get() as $user) {
             $isTexted = is_string($user->phone_hash) && hash_equals($user->phone_hash, $phoneHash)
                 && ! DeviceSession::query()->where('user_id', $user->id)->whereNull('revoked_at')->whereNull('ended_at')->exists();
-            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, self::STARTED, $values, new NotificationLink(self::SESSION, $session->id), $session->person_id,
-                once: implode(':', [self::STARTED, $session->id, $user->id]), validUntil: $session->expires_at, about: new MessageAbout(self::SESSION, $session->id), withSms: $isTexted));
+            BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, self::STARTED, $values, new NotificationLink(self::LINK, $session->id), $session->person_id,
+                once: implode(':', [self::STARTED, $session->id, $user->id]), validUntil: $session->expires_at, about: new MessageAbout(self::LINK, $session->id), withSms: $isTexted));
         }
     }
 }

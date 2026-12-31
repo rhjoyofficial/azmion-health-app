@@ -23,6 +23,7 @@ return new class extends Migration
                 ADD CONSTRAINT otp_codes_asked_by_user_id_foreign FOREIGN KEY (asked_by_user_id) REFERENCES users (id) ON DELETE RESTRICT,
                 ADD CONSTRAINT otp_codes_asked_by_check CHECK (
                     purpose = 'sign_up' OR (purpose IN ('assist_session','consent_proof')) = (asked_by_user_id IS NOT NULL));
+            CREATE INDEX otp_codes_asked_by_user_id_index ON otp_codes (asked_by_user_id) WHERE asked_by_user_id IS NOT NULL;
 
             ALTER TABLE assist_sessions
                 ADD COLUMN phone_hash bytea NOT NULL,

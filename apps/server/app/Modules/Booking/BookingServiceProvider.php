@@ -72,8 +72,8 @@ final class BookingServiceProvider extends ServiceProvider
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('booking', fn (): StillTrue => $app->make(BookingStillSays::class));
             $ask->shownTo('booking', fn (): MayStillHear => new BookingStillShown($app->make(BookingAccess::class)));
-            $ask->about(AssistNotices::SESSION, fn (): StillTrue => $app->make(AssistStillSays::class));
-            $ask->shownTo(AssistNotices::SESSION, fn (): MayStillHear => $app->make(AssistStillSays::class));
+            $ask->about(AssistNotices::LINK, fn (): StillTrue => $app->make(AssistStillSays::class));
+            $ask->shownTo(AssistNotices::LINK, fn (): MayStillHear => $app->make(AssistStillSays::class));
         });
         // plan-WP-19 decision 17: the passes, for the money. What they cost is asked of Payments (PassMoney).
         $this->app->bind(PassDeals::class, PassDesk::class);

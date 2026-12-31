@@ -23,6 +23,7 @@
     "message_texts.channel.sms": "এসএমএস",
     "message_texts.channel.email": "ইমেইল",
     "message_texts.area.accounts": "অ্যাকাউন্ট ও পরিবার",
+    "message_texts.area.assist": "স্বাস্থ্যকর্মীর সাহায্য",
     "message_texts.area.booking": "বুকিং",
     "message_texts.area.call": "ভিডিও কল",
     "message_texts.area.chat": "ডাক্তারের সঙ্গে চ্যাট",

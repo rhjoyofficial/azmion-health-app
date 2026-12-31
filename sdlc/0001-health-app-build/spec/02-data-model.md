@@ -125,7 +125,7 @@ Two-step off rule (FR-FND-04, CR-05): the disable Action refuses unless EVERY ac
 | attempts | smallint | NOT NULL | CHECK (attempts <= 10) |
 | expires_at | timestamptz | NOT NULL | |
 | consumed_at | timestamptz | NULL | |
-| asked_by_user_id | uuid | NULL | FK users RESTRICT. The login that asked for a code sent to somebody else's number, so the code opens only for them (WP-24 decision 20). CHECK: set for `assist_session` and `consent_proof`, open for `sign_up` (a health worker began it), empty for every other purpose |
+| asked_by_user_id | uuid | NULL | FK users RESTRICT, indexed where set. The login that asked for a code sent to somebody else's number, so the code opens only for them (WP-24 decision 20). CHECK: set for `assist_session` and `consent_proof`, open for `sign_up` (a health worker began it), empty for every other purpose |
 Indexes: (phone_hash, purpose, created_at DESC) (Q: latest code to verify; count sends in the window for FR-FND-05, also counted in Redis).
 
 ### `device_sessions` · Sensitive: P · Retention: `retention.device_sessions.days_after_revoke`
