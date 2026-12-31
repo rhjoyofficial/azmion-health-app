@@ -13,6 +13,7 @@ use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\QueueEntry;
+use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\DutyPost;
 use App\Modules\Booking\Support\LineReads;
 use App\Modules\Booking\Support\RuleSnapshot;
@@ -109,6 +110,7 @@ final class ShowLine
                 'offerUrl' => $waits ? "{$here}/offer" : null,
                 'backUrl' => $canTakeBack ? "{$here}/back" : null,
                 'notTakenPlaceUrl' => $canTakeBack ? "{$here}/not-taken-place" : null,
+                'formUrl' => $user->can(BookingPermissions::INTAKE_READ) ? "/console/duty/bookings/{$booking->id}/form" : null,
                 'emergencyUrl' => EmergencyWindows::askUrl($user, 'queue_entry', $entry->id),
             ];
         }

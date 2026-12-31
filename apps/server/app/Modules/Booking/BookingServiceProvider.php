@@ -21,9 +21,12 @@ use App\Modules\Booking\Defaults\NoCall;
 use App\Modules\Booking\Defaults\NoReview;
 use App\Modules\Booking\Defaults\NoVisitBrief;
 use App\Modules\Booking\Defaults\PresenceUnknown;
+use App\Modules\Booking\Events\OfferChanged;
+use App\Modules\Booking\Events\QueueMoved;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
 use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
+use App\Modules\Booking\Listeners\TellTheBoards;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Booking\Support\BookingAccess;
@@ -89,6 +92,7 @@ final class BookingServiceProvider extends ServiceProvider
         Event::listen(RequestHandled::class, HelpWithARefusal::class);
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
         Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
+        Event::listen([DutyStatusChanged::class, QueueMoved::class, OfferChanged::class], TellTheBoards::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([QueueCloseCommand::class]);

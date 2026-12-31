@@ -15,6 +15,25 @@ export function LiveBooking({
     return null;
 }
 
+/** The board of a shift. Whoever joins shows the others their id and no name. */
+export function LiveBoard({
+    shiftId,
+    onNews,
+}: {
+    shiftId: string;
+    onNews: () => void;
+}) {
+    useEcho(
+        `duty-shifts.${shiftId}`,
+        '.board.moved',
+        onNews,
+        [onNews],
+        'presence',
+    );
+
+    return null;
+}
+
 export function LiveOffers({
     doctorId,
     onNews,

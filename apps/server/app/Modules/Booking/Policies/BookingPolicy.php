@@ -33,6 +33,7 @@ final class BookingPolicy extends BasePolicy
         private readonly RunningSupervisor $shifts,
         private readonly BesideThem $beside,
         private readonly OwnMoney $money,
+        private readonly DutyPost $post,
     ) {}
 
     /** The person's side, or somebody the bookings were shared with. */
@@ -73,10 +74,32 @@ final class BookingPolicy extends BasePolicy
         }
         $helps = $doctorId !== null ? $this->shifts->is($doctorId) : $this->holds($user, ['OPS']);
 
-        // The same rule as for the doctor who gets a patient: whoever booked or paid, the patient, and everybody beside them.
-        $isOwn = $helps && $this->beside->among([$user->id], array_values(array_unique([$booking->booked_by_user_id, ...$this->money->payersOf($booking->id)])), $booking->person_id) !== [];
+        return $helps && ! $this->isBeside($user, $booking) ? Response::allow() : $this->notFound();
+    }
 
-        return $helps && ! $isOwn ? Response::allow() : $this->notFound();
+    /**
+     * The form and the voice note, with a written reason (plan-WP-19 decision 20): the supervisor of the shift that runs now, for somebody
+     * who is still in its line or with one of its doctors, never for their own side. ReadFormWithReason asks for the reason.
+     */
+    public function readFormOfShift(User $user, Booking $booking): Response
+    {
+        $doctorId = $user->can(BookingPermissions::INTAKE_READ) && $user->can(BookingPermissions::QUEUE_ASSIGN) ? ApprovedDoctor::idOf($user) : null;
+        $seat = $doctorId === null ? null : $this->post->of($doctorId);
+
+        return $seat !== null && $seat['isSupervisor'] && DutyPost::isOfShift($booking->id, $seat['shiftId']) && ! $this->isBeside($user, $booking)
+            ? Response::allow() : $this->notFound();
+    }
+
+    /** The same for the medical lead: any booking but one of their own side. */
+    public function readFormAsLead(User $user, Booking $booking): Response
+    {
+        return $user->can(BookingPermissions::INTAKE_READ) && $this->holds($user, ['ML']) && ! $this->isBeside($user, $booking) ? Response::allow() : $this->notFound();
+    }
+
+    /** The same rule as for the doctor who gets a patient: whoever booked or paid, the patient, and everybody beside them. */
+    private function isBeside(User $user, Booking $booking): bool
+    {
+        return $this->beside->among([$user->id], array_values(array_unique([$booking->booked_by_user_id, ...$this->money->payersOf($booking->id)])), $booking->person_id) !== [];
     }
 
     /** The office list and one booking of it. */
