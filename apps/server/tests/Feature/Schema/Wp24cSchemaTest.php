@@ -55,16 +55,55 @@ describe('the code', function (): void {
         schemaRefuses(fn () => AssistSession::factory()->create(['code_id' => $open->code_id, 'phone_hash' => $open->phone_hash]), 'assist_sessions_code_id_unique');
     });
 
-    it('is used up, made for this and sent to the number of the session', function (array $code, bool $sameNumber, string $message): void {
-        $row = OtpCode::factory()->create(['purpose' => 'assist_session', 'consumed_at' => CarbonImmutable::now(), ...$code]);
+    it('is used up, made for this, sent to the number of the session and asked for by its worker', function (array $code, bool $sameNumber, bool $sameWorker): void {
+        [$worker, $another] = User::factory()->kind('staff')->count(2)->create()->all();
+        $purpose = $code['purpose'] ?? 'assist_session';
+        $row = OtpCode::factory()->create(['purpose' => $purpose, 'consumed_at' => CarbonImmutable::now(), 'asked_by_user_id' => match (true) {
+            $purpose === 'sign_in' => null,
+            $sameWorker => $worker->id,
+            default => $another->id,
+        }, ...$code]);
         $number = $sameNumber ? $row->phone_hash : random_bytes(32);
 
-        schemaRefuses(fn () => AssistSession::factory()->create(['code_id' => $row->id, 'phone_hash' => $number]), $message);
+        schemaRefuses(fn () => AssistSession::factory()->create(['health_worker_user_id' => $worker->id, 'code_id' => $row->id, 'phone_hash' => $number]),
+            'the code that opens it is not the one of this number');
     })->with([
-        'not used up' => [['consumed_at' => null], true, 'the code that opens it is not the one of this number'],
-        'made for something else' => [['purpose' => 'sign_in'], true, 'the code that opens it is not the one of this number'],
-        'sent to another number' => [[], false, 'the code that opens it is not the one of this number'],
+        'not used up' => [['consumed_at' => null], true, true],
+        'made for something else' => [['purpose' => 'sign_in'], true, true],
+        'sent to another number' => [[], false, true],
+        'asked for by another worker' => [[], true, false],
+        'a sign-up of a look-up' => [['purpose' => 'sign_up'], true, true],
     ]);
+
+    it('is the code of the sign-up for a patient registered here, when this worker began it', function (): void {
+        [$worker, $another] = User::factory()->kind('staff')->count(2)->create()->all();
+        $session = fn (?User $asked) => function () use ($worker, $asked) {
+            $row = OtpCode::factory()->create(['purpose' => 'sign_up', 'consumed_at' => CarbonImmutable::now(), 'asked_by_user_id' => $asked?->id]);
+
+            return AssistSession::factory()->registeredHere()->create(['health_worker_user_id' => $worker->id, 'code_id' => $row->id, 'phone_hash' => $row->phone_hash]);
+        };
+
+        schemaRefuses($session($another), 'the code that opens it is not the one of this number');
+        schemaRefuses($session(null), 'the code that opens it is not the one of this number');
+        schemaAccepts($session($worker));
+    });
+
+    it('names who asked where a worker asks, may name them at a sign-up, and never anywhere else', function (): void {
+        $staff = User::factory()->kind('staff')->create()->id;
+        $code = fn (string $purpose, ?string $by) => fn () => OtpCode::factory()->create(['purpose' => $purpose, 'asked_by_user_id' => $by]);
+
+        foreach (['assist_session', 'consent_proof'] as $purpose) {
+            schemaAccepts($code($purpose, $staff));
+            schemaRefuses($code($purpose, null), 'otp_codes_asked_by_check');
+        }
+        schemaAccepts($code('sign_up', $staff));
+        schemaAccepts($code('sign_up', null));
+        foreach (['sign_in', 'staff_sign_in', 'new_device', 'pin_reset', 'phone_change_old', 'phone_change_new', 'caregiver_invite', 'phone_move_new', 'doctor_sign_up', 'alarm_phone'] as $purpose) {
+            schemaRefuses($code($purpose, $staff), 'otp_codes_asked_by_check');
+            schemaAccepts($code($purpose, null));
+        }
+        schemaRefuses($code('assist_session', '01942a2f-7f00-7000-8000-00000000000a'), 'otp_codes_asked_by_user_id_foreign');
+    });
 
     it('is needed for a session that a look-up opened, not for a patient registered here', function (): void {
         schemaRefuses(fn () => AssistSession::factory()->create(['code_id' => null]), 'the code that opens it is not the one of this number');
@@ -174,6 +213,7 @@ it('goes back and comes again', function (): void {
 
     $migration->down();
     expect(Schema::hasColumn('assist_sessions', 'phone_hash'))->toBeFalse()->and(Schema::hasColumn('assist_sessions', 'code_id'))->toBeFalse()
+        ->and(Schema::hasColumn('otp_codes', 'asked_by_user_id'))->toBeFalse()
         ->and(DB::scalar("SELECT indexdef FROM pg_indexes WHERE indexname = 'assist_sessions_one_open_unique'"))->toContain('(health_worker_user_id, person_id)')
         ->and(DB::scalar("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'assist_sessions'::regclass AND NOT tgisinternal"))->toBe(0);
 
