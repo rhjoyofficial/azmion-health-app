@@ -530,7 +530,7 @@ const menus: Record<AuthSurface, NavNode[]> = {
         // WP-16b: what was said about the own calls, without a name.
         {
             key: 'quality',
-            labelKey: 'recording.quality.title',
+            labelKey: 'nav.console.quality',
             icon: Star,
             href: '/console/quality',
             permission: 'calls.recordings.watch',

@@ -49,7 +49,7 @@ final class SealPiece
         }
         $isReplaced = $this->takeAll($piece);
         if ($piece->file_id === null) {
-            return $piece->status === PieceStatus::Deleted->value;
+            return $piece->refresh()->status === PieceStatus::Deleted->value;
         }
         $isClear = $this->intake->keys(PieceName::folder($pieceId)) === [];
         $isNews = DB::transaction(function () use ($pieceId, $isReplaced, $isClear): bool {
