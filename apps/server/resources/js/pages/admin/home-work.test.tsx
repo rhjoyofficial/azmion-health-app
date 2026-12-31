@@ -8,7 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import type { StaffDeskLine, StaffHomeWork, StaffTile } from '@/types/auth-pages';
+import type {
+    StaffDeskLine,
+    StaffHomeWork,
+    StaffTile,
+} from '@/types/auth-pages';
 import { HomeWork } from './home-work';
 
 const tile = (key: string, more: Partial<StaffTile> = {}): StaffTile => ({
@@ -86,7 +90,7 @@ describe('the numbers', () => {
         const numbers = screen.getByRole('region', { name: 'Today' });
 
         expect(within(numbers).getByText('As of 2:05 pm')).toBeInTheDocument();
-        expect(within(numbers).getByText('12')).toBeInTheDocument();
+        expect(within(numbers).getAllByText('12')).toHaveLength(2);
         expect(within(numbers).getByText('Yesterday: 9')).toBeInTheDocument();
         expect(within(numbers).getByText('3 min 5 s')).toBeInTheDocument();
         expect(
@@ -105,7 +109,9 @@ describe('the numbers', () => {
         expect(
             screen.getByRole('link', { name: 'Still to come' }),
         ).toHaveAttribute('href', '/admin/bookings');
-        expect(screen.queryByRole('link', { name: 'Consults done' })).toBeNull();
+        expect(
+            screen.queryByRole('link', { name: 'Consults done' }),
+        ).toBeNull();
     });
 
     it('explains every number that stands there, and no other', async () => {
@@ -117,7 +123,9 @@ describe('the numbers', () => {
         expect(
             screen.getByText('Paid consults of this day that have not begun.'),
         ).toBeVisible();
-        expect(screen.queryByText('Complaints that came on this day.')).toBeNull();
+        expect(
+            screen.queryByText('Complaints that came on this day.'),
+        ).toBeNull();
     });
 
     it('shows no small number and says why', () => {
@@ -141,7 +149,9 @@ describe('the numbers', () => {
         );
         const numbers = screen.getByRole('region', { name: '12/2026' });
 
-        expect(within(numbers).getByText('Too few to show')).toBeInTheDocument();
+        expect(
+            within(numbers).getByText('Too few to show'),
+        ).toBeInTheDocument();
         expect(
             within(numbers).getByText(
                 'A small number could tell who somebody is, so it is not shown.',
@@ -167,13 +177,16 @@ describe('the desk', () => {
     it('says what waits, how much of it is late, and opens its page', () => {
         renderKit(<HomeWork work={work} />);
 
-        expect(screen.getByRole('link', { name: 'Complaints' })).toHaveAttribute(
-            'href',
-            '/admin/complaints',
-        );
-        expect(within(row('Complaints')).getByText('2 late')).toBeInTheDocument();
         expect(
-            within(row('Complaints')).getByText('The first due 15/01/2027 10:00 am'),
+            screen.getByRole('link', { name: 'Complaints' }),
+        ).toHaveAttribute('href', '/admin/complaints');
+        expect(
+            within(row('Complaints')).getByText('2 late'),
+        ).toBeInTheDocument();
+        expect(
+            within(row('Complaints')).getByText(
+                'The first due 15/01/2027 10:00 am',
+            ),
         ).toBeInTheDocument();
         expect(
             within(row('Phone calls to make')).getByText('More than 1,000'),
