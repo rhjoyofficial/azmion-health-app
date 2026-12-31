@@ -35,6 +35,18 @@ function portalMissingId(): string
     return (string) Str::uuid7();
 }
 
+/** A basket for this chat; the status is written past the money, which other tests look at. */
+function portalBasket(DoctorChat $chat, string $status): string
+{
+    $id = Checkout::factory()->create(['person_id' => $chat->person_id, 'purpose_type' => 'doctor_chat', 'purpose_id' => $chat->id,
+        'subtotal_taka' => $chat->fee_taka, 'total_taka' => $chat->fee_taka])->id;
+    if ($status !== 'open') {
+        DB::table('checkouts')->where('id', $id)->update(['status' => $status, 'money_paid_taka' => $status === 'paid' ? $chat->fee_taka : 0]);
+    }
+
+    return $id;
+}
+
 /** The ON DELETE rule of a foreign key: a = no action, r = restrict, c = cascade, n = set null. */
 function portalDeleteRule(string $constraint): string
 {
@@ -159,7 +171,8 @@ describe('doctor_chats: shape', function (): void {
         'status' => [fn () => DoctorChat::factory()->create(['status' => 'archived']), 'doctor_chats_status_check'],
         'report follow-up without its consult' => [fn () => DoctorChat::factory()->create(['origin' => 'report_followup']), 'doctor_chats_report_followup_check'],
         'negative fee' => [fn () => DoctorChat::factory()->withFee()->create(['fee_taka' => -1, 'status' => 'waiting']), 'doctor_chats_fee_taka_check'],
-        'fee without a checkout' => [fn () => DoctorChat::factory()->create(['fee_taka' => 100, 'status' => 'awaiting_payment']), 'doctor_chats_checkout_check'],
+        'fee without a time to pay' => [fn () => DoctorChat::factory()->withFee()->create(['pay_by' => null]), 'doctor_chats_pay_by_check'],
+        'free chat with a time to pay' => [fn () => DoctorChat::factory()->create(['pay_by' => CarbonImmutable::now()->addHour()]), 'doctor_chats_pay_by_check'],
         'missing person' => [fn () => DoctorChat::factory()->create(['person_id' => portalMissingId()]), 'doctor_chats_person_id_foreign'],
         'missing doctor' => [fn () => DoctorChat::factory()->create()->update(['status' => 'assigned', 'assigned_at' => CarbonImmutable::now(), 'assigned_doctor_id' => portalMissingId()]), 'doctor_chats_assigned_doctor_id_foreign'],
     ]);
@@ -179,11 +192,10 @@ describe('doctor_chats: shape', function (): void {
     });
 
     it('takes only a checkout whose purpose is this chat (composite FK, decision 5)', function (): void {
-        schemaRefuses(fn () => DoctorChat::factory()->create([
-            'fee_taka' => 100,
-            'status' => 'awaiting_payment',
-            'checkout_id' => Checkout::factory()->create(['purpose_type' => 'doctor_chat'])->id,
-        ]), 'doctor_chats_checkout_foreign');
+        $chat = DoctorChat::factory()->withFee()->create();
+        $ofAnother = portalBasket(DoctorChat::factory()->withFee()->create(), 'paid');
+
+        schemaRefuses(fn () => $chat->fresh()?->update(['status' => 'waiting', 'checkout_id' => $ofAnother]), 'doctor_chats_checkout_foreign');
     });
 
     it('needs the doctor and the time once assigned, and the answer time once answered', function (): void {
@@ -209,15 +221,44 @@ describe('doctor_chats: status and frozen keys (RT-47)', function (): void {
         'free chat born closed' => [fn () => DoctorChat::factory()->create(['status' => 'closed'])],
     ]);
 
+    it('is born without a basket, and gets one only in the step in which it is bought', function (): void {
+        $id = (string) Str::uuid7();
+        schemaRefuses(fn () => DoctorChat::factory()->withFee()->create(['id' => $id, 'checkout_id' => Checkout::factory()->create(['purpose_type' => 'doctor_chat', 'purpose_id' => $id])->id]),
+            'gets its checkout when it is paid');
+        $chat = DoctorChat::factory()->withFee()->create();
+        $basket = portalBasket($chat, 'open');
+
+        schemaRefuses(fn () => $chat->fresh()?->update(['checkout_id' => $basket]), 'person, origin, consult, fee and checkout never change');
+        schemaRefuses(fn () => $chat->fresh()?->update(['checkout_id' => $basket, 'status' => 'expired']), 'person, origin, consult, fee and checkout never change');
+        schemaRefuses(fn () => $chat->fresh()?->update(['status' => 'waiting']), 'has no checkout that paid it');
+    });
+
+    it('has one living basket', function (string $status): void {
+        $chat = DoctorChat::factory()->withFee()->create();
+        portalBasket($chat, $status);
+
+        schemaRefuses(fn () => portalBasket($chat, 'open'), 'checkouts_one_living_chat_unique');
+        if ($status === 'open') {
+            DB::table('checkouts')->where('purpose_id', $chat->id)->update(['status' => 'expired']);
+            schemaAccepts(fn () => portalBasket($chat, 'open'));
+        }
+    })->with(['open', 'awaiting_payment', 'paid', 'free']);
+
     it('reaches the doctor only after its checkout is paid', function (): void {
         $chat = DoctorChat::factory()->withFee(100)->create();
+        $basket = portalBasket($chat, 'open');
+        // The money is booked right after the chat moved, in the same transaction: so the database asks at its end.
+        $move = function () use ($chat, $basket): void {
+            $chat->fresh()?->update(['status' => 'waiting', 'checkout_id' => $basket]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        };
 
-        schemaRefuses(fn () => $chat->fresh()?->update(['status' => 'waiting']), "checkout {$chat->checkout_id} is open, not paid");
+        schemaRefuses($move, "checkout {$basket} is open, not paid");
         schemaRefuses(fn () => $chat->fresh()?->update([
             'status' => 'assigned', 'assigned_doctor_id' => Doctor::factory()->create()->id, 'assigned_at' => CarbonImmutable::now()]), 'status may not move from awaiting_payment to assigned');
 
-        DB::table('checkouts')->where('id', $chat->checkout_id)->update(['status' => 'paid', 'money_paid_taka' => 100]);
-        schemaAccepts(fn () => $chat->fresh()?->update(['status' => 'waiting']));
+        DB::table('checkouts')->where('id', $basket)->update(['status' => 'paid', 'money_paid_taka' => 100]);
+        schemaAccepts($move);
     });
 
     it('lets an unpaid chat expire', function (): void {
@@ -253,6 +294,7 @@ describe('doctor_chats: status and frozen keys (RT-47)', function (): void {
     it('never changes its person, origin, consult, fee or checkout', function (string $column): void {
         $chat = DoctorChat::factory()->reportFollowup()->create();
         $paid = DoctorChat::factory()->withFee()->create();
+        $paid->update(['status' => 'waiting', 'checkout_id' => portalBasket($paid, 'paid')]);
         [$row, $value] = match ($column) {
             'person_id' => [$chat, DoctorChat::factory()->reportFollowup()->create()->person_id],
             'origin' => [$chat, 'critical_alert'],

@@ -217,6 +217,7 @@ it('finds each thing by its index', function (string $sql, array $bindings, stri
 })->with([
     'my open talk about this person' => ['SELECT id FROM ai_chat_sessions WHERE user_id = ? AND person_id = ? AND closed_at IS NULL', ['0198c0de-0000-7000-8000-000000000001', '0198c0de-0000-7000-8000-000000000002'], 'ai_chat_sessions_one_open_unique'],
     'talks that are too old' => ["SELECT id FROM ai_chat_sessions WHERE highest_triage = 'normal' AND last_message_at < now() - interval '1 year' ORDER BY last_message_at LIMIT 500", [], 'ai_chat_sessions_retention_index'],
+    'cases whose time to pay is over' => ["SELECT id FROM doctor_chats WHERE status = 'awaiting_payment' AND pay_by <= now() ORDER BY pay_by LIMIT 500", [], 'doctor_chats_pay_by_index'],
     'the case of a talk' => ["SELECT id FROM doctor_chats WHERE ai_chat_session_id = ? AND status IN ('awaiting_payment','waiting','assigned')", ['0198c0de-0000-7000-8000-000000000001'], 'doctor_chats_one_live_per_talk_unique'],
 ]);
 
@@ -245,4 +246,19 @@ it('goes down and up again while the tables are empty, and refuses to go down ov
     DB::rollBack();
     AiChatSession::factory()->create();
     expect(fn () => $migration->down())->toThrow(RuntimeException::class, '2026_12_29_021000 does not go back');
+});
+
+it('takes the paid chat back and makes it again, and stays while a chat waits for its money', function (): void {
+    $migration = require database_path('migrations/2026_12_31_021100_paid_doctor_chats.php');
+    $guard = fn (): string => (string) DB::scalar("SELECT prosrc FROM pg_proc WHERE proname = 'doctor_chats_guard'");
+    $now = $guard();
+
+    $migration->down();
+    expect(DB::table('information_schema.columns')->where('table_name', 'doctor_chats')->where('column_name', 'pay_by')->exists())->toBeFalse()
+        ->and($guard())->not->toBe($now);
+    $migration->up();
+    expect($guard())->toBe($now);
+
+    DoctorChat::factory()->withFee()->create();
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, '2026_12_31_021100 does not go back');
 });
