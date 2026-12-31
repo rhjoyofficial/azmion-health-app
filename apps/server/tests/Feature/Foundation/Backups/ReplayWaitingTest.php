@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Core\Database\Partitions;
+use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Files\ObjectPath;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\LegalHold;
@@ -23,6 +25,7 @@ use Tests\Support\ApplicationErasureFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\LocalBuckets;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\ServiceFixtures as Svc;
 
@@ -35,6 +38,7 @@ use Tests\Support\ServiceFixtures as Svc;
 beforeEach(function (): void {
     $this->clock = Svc::boot();
     config(['core.backup.outside_disk' => 'outside', 'app.maintenance.driver' => 'array']);
+    LocalBuckets::use();
     Storage::fake('outside');
     DeletionFixtures::everythingIsBuilt();
     ErasureFixtures::templates();
@@ -83,6 +87,15 @@ function w25q_close(ServiceOrder $order): void
     $order->refresh()->forceFill(['status' => 'accepted'])->save();
     $order->forceFill(['status' => 'in_progress'])->save();
     $order->forceFill(['status' => 'completed', 'contact_hidden_at' => Svc::now()])->save();
+}
+
+function w25q_file(Person $owner): StoredFile
+{
+    $stream = fopen('php://temp', 'r+b');
+    fwrite($stream, 'sugar 8.1');
+    rewind($stream);
+
+    return app(FileStore::class)->storeGenerated(ObjectPath::vault($owner->id), $stream, 'application/pdf', ownerPersonId: $owner->id);
 }
 
 /** The hourly run, as the worker does it. */
@@ -135,7 +148,7 @@ it('takes no file of somebody who waits, or who is held', function (bool $isHeld
     if ($isHeld) {
         LegalHold::factory()->create(['person_id' => $this->person->id, 'consult_id' => null, 'released_at' => null]);
     }
-    $file = StoredFile::factory()->create(['owner_person_id' => $this->person->id]);
+    $file = w25q_file($this->person);
     w25q_lost($this->person, [['type' => 'files', 'record' => $file->id, 'method' => 'deleted']]);
 
     expect(w25q_replay())->toBe(1)->and(w25q_proof()[$isHeld ? 'held' : 'waiting'])->toHaveCount(1)->and($file->refresh()->deleted_at)->toBeNull();
@@ -143,7 +156,7 @@ it('takes no file of somebody who waits, or who is held', function (bool $isHeld
 
 it('asks for the hold before a file goes that a job had taken', function (): void {
     LegalHold::factory()->create(['person_id' => $this->person->id, 'consult_id' => null, 'released_at' => null]);
-    [$held, $free] = [StoredFile::factory()->create(['owner_person_id' => $this->person->id]), StoredFile::factory()->create()];
+    [$held, $free] = [w25q_file($this->person), w25q_file(Person::factory()->create())];
     $line = static fn (StoredFile $file): array => ['id' => (string) Str::uuid7(), 'type' => 'files', 'record' => $file->id, 'person' => null, 'method' => 'deleted', 'trigger' => 'retention', 'rule' => 'retention.x',
         'value' => '1', 'files' => 1, 'run' => (string) Str::uuid7(), 'at' => '2027-01-15T05:00:00.000000Z'];
     app(OutsideLog::class)->write(2, $this->clock->now()->addDay(), app(OutsideLog::class)->read(1)['sha256'], [$line($held), $line($free)]);
