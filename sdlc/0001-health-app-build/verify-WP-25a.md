@@ -1,0 +1,35 @@
+# Verify: WP-25a Backups with a restore that is proven, and what goes by itself
+
+- Reads `plan-WP-25.md` with "As built". 25a-1 (the nightly deletion) is on main; this file speaks of 25a-2 on the branch `wp/25a-backups`.
+- Everything ran on one PC, in containers of its own, with sample people. **No server, no real backup and no second machine was touched.**
+
+## Open before real people use it
+
+| What | Why it is open | Who closes it |
+|---|---|---|
+| A second machine that fetches the copies | None exists. Until then the copies die with the server | owner |
+| A watcher outside | When the whole app is down nobody is told from inside | owner, group B |
+| Copies hold a deleted person for up to 35 days | The privacy text has to say so | owner and lawyer |
+| Somebody who has to look after dependants alone in the copy cannot be switched off | The database keeps the last adult of a family (003090). The door stays shut until a developer looks | main |
+| A wait whose text failed three times stands still | As in any deletion, but here nobody can take the acceptance back | main |
+
+## What each rule is shown by
+
+| The rule | Shown by |
+|---|---|
+| A copy can be restored, with its counts, its audit seals, its books, its keys and its files | `infra/local/backup/try.sh`, `RestoreCheckTest` |
+| A restore goes into a new volume, never over one that lives | `try.sh` |
+| Another key, another APP_KEY and a missing file are seen | `try.sh` |
+| After a restore the app shuts itself, and stays shut until the deletions were done again | `RestoreDoorTest`, `ReplayTest`, `try.sh` |
+| The files of the list of deletions are never cleared | `FilesCopyTest`, "never touches the list of deletions" |
+| A missing or old copy turns the health page red, and every admin hears it | `WatchBackupsTest`, `BackupBookTest` |
+
+## The three holes the security check found, each red first
+
+| What was wrong | What it does now | Shown by (`ReplayWaitingTest`) |
+|---|---|---|
+| One application that was held or broke hid all others of the same night, because they share a run | The record is the key, with its login, papers and files. The others go; what stays gets no line "gone" | "keeps the papers of the application that is held, and erases the others of the same night"; "names the one application that breaks" |
+| An application that was with the reviewers in the copy stayed there, also when its owner had taken it back | It goes again from every status, for all four rules. Only a legal hold stops it | "erases an application again whatever its review status"; "touches nothing of an application with the reviewers that is under a legal hold" |
+| A child without a login was never erased after the wait, because nobody of the family had asked | A request of its own origin, which nobody can keep or take back | "goes the whole way for somebody of whom the copy knows no request", with a login and as a child; "can be kept or taken back by nobody"; "answers their sign-in as that of a number whose account was deleted"; `SwitchedOffTest`, "leaves the wait of somebody who came back with a copy as it is" |
+
+One text goes out with the new last day, also when the replay runs twice: the same whole-way test.
