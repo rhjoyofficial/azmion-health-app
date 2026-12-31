@@ -55,5 +55,6 @@
     "admin_ai.consult.description": "For the medical lead, with a reason. Every look is written down.",
     "admin_ai.consult.reason": "Why do you need to read it?",
     "admin_ai.consult.reason_hint": "At least 10 letters. Your name, the time and this reason are kept.",
-    "admin_ai.consult.open": "Open"
+    "admin_ai.consult.open": "Open",
+    "admin_ai.consult.talk_shut": "What was said in the call opens only while a request for the recording is approved and delivered. A reason alone does not open it."
 }

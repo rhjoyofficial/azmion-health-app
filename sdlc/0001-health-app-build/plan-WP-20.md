@@ -151,6 +151,7 @@ DR-10 says so too: the draft after the call first, the live text after it.
 21. **What the doctor changed** is counted when note, prescription or consult is finished (events of WP-17 and 19): kept, changed, removed, added, with before and after locked. The page for the medical lead shows numbers only and the sentence "A high number of taken lines can also mean a tired doctor" (spec/07 6.3).
 22. **The patient never sees a draft, the text of the call or a hint:** no route of `/app`, no notice, no export holds them. A test searches the bytes.
 23. **The end of old words.** `EndOldAiWords`, every night, 5,000 rows at a time, asks `LegalHolds` and open complaints first: text of calls and words of drafts after `retention.transcripts.years` (1), `diff_enc` with them; the rows of drafts stay empty, because signed notes and prescriptions point at them; jobs after `retention.ai_jobs.days`, unless something still points at them. (spec/02 says "health records" for drafts, spec/03, 07 and 08 say one year: one year.)
+24. **The office and the words of a call (31 Dec, after a security check).** A lead who was the doctor, the patient, their family or in the room is refused before anything is read (`OwnConsults`, as at the recording); the refusal is written down without the typed reason. The text of a call is as sensitive as its recording. So a reason alone opens the drafts, without the sentences they come from. The sentences and the whole text open only while a request for the recording is delivered (plan-WP-16 decision 36): one person approved it, another delivered it, and it ends by itself.
 
 ### During the call (20c)
 
@@ -173,7 +174,7 @@ DR-10 says so too: the draft after the call first, the live text after it.
 | (none) a switch of the AI | Changed while building (30 Dec 2026): there is no second way to write a setting. The page `/admin/ai` leads to `/admin/settings/{key}` (WP-09), whose PUT already asks for the right of that very key (medical lead: clinical keys only; vendor and money: admin), the reason, the version and the fresh second step | there | there | history of settings, audit |
 | POST `/admin/ai/test` | `ai.switches.change` and `settings.edit` (admin) | nothing | 6 an hour | job, audit; no person's data: a fixed sentence of ours |
 | GET `/admin/ai/changes` (20b) | `ai.draft_diffs.read` | month, doctor | `api` | audit |
-| GET `/admin/consults/{consult}/ai` (20b) | `ai.consult_aids.read`, medical lead | written reason, 10 letters | 30 an hour | access log with the reason |
+| POST `/admin/consults/{consult}/ai` (20b) | `ai.consult_aids.read`, medical lead, never a consult of their own side (decision 24) | written reason, 10 letters (in the body: it may name an illness) | 30 an hour | access log, and our own log with the reason; a refusal too |
 | POST `/admin/ai/evaluations`, GET `.../{id}` (20c) | `ai.evaluation.run` | set version | 6 a day | audit |
 
 The API under `/api/v1` has the names of spec/05 M12, same Actions. Somebody else's consult, one that does not exist and one of a colleague are the same 404.
@@ -295,6 +296,7 @@ A to D work side by side against `openapi.yaml`; B has a stand-in of the service
 - Before any real AI: which company or machine, a contract (no keeping, no training, region, deletion), the price, a key that you type in yourself.
 - People who play the practice calls and agree in writing. **Their voices are real,** so they are for the evaluation only.
 - Medical lead: practice scripts, the words of "Not heard in the call", the bands of "how sure".
+- Owner: may the medical lead read the text of a call behind an open complaint or an incident too, as with the recording? Until you decide: only behind a delivered request for the recording (decision 24).
 - Lawyer: is one tick at sign-up enough for the AI (C-02), must the text be handed out on request.
 
 ## Tried (29 Dec 2026, own database from the structure of today, made-up rows, removed again)

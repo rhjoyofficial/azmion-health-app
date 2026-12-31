@@ -33,10 +33,10 @@ final class AiChangesController
     }
 
     /** A POST, although it only reads: the reason may name an illness, and an address is written down in many places. */
-    public function open(Request $request, string $consult, #[CurrentUser] User $lead, ShowAidsForOffice $show, ListQuery $list): JsonResponse
+    public function open(Request $request, string $consult, #[CurrentUser] User $lead, ShowAidsForOffice $show): JsonResponse
     {
         $reason = $request->validate(['reason' => ['bail', 'required', 'string', 'min:'.ShowAidsForOffice::REASON_LETTERS, 'max:500']])['reason'];
 
-        return new JsonResponse($show->handle($lead, strtolower($consult), $reason, $list), 200, ['Cache-Control' => 'no-store, private']);
+        return new JsonResponse($show->handle($lead, strtolower($consult), $reason, ListQuery::from($request)), 200, ['Cache-Control' => 'no-store, private']);
     }
 }

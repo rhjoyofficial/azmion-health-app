@@ -12,6 +12,9 @@ import { useI18n } from '@/kit/i18n/i18n';
 import type { AdminAiConsultPage } from '@/types/ai-pages';
 import type { WorkAi, WorkTalk } from '@/types/work-pages';
 
+/** `talk` null: nobody has approved that it is read. */
+type Found = { ai: WorkAi; talk: WorkTalk | null };
+
 const KINDS = ['soap', 'prescription', 'care_plan'] as const;
 /** Everything is closed here: these are never called. */
 const nothing = { take: () => null, decide: () => {}, again: () => {} };
@@ -22,15 +25,13 @@ export default function AiOfConsult({
 }: AdminAiConsultPage) {
     const { t } = useI18n();
     const [reason, setReason] = useState('');
-    const [found, setFound] = useState<{ ai: WorkAi; talk: WorkTalk } | null>(
-        null,
-    );
+    const [found, setFound] = useState<Found | null>(null);
     const [isBusy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
 
     const open = async (cursor: string | null) => {
         setBusy(true);
-        const got = await requestJson<{ ai: WorkAi; talk: WorkTalk }>(
+        const got = await requestJson<Found>(
             cursor === null
                 ? openUrl
                 : `${openUrl}?cursor=${encodeURIComponent(cursor)}`,
@@ -49,13 +50,18 @@ export default function AiOfConsult({
         setProblem(null);
         setFound((before) => ({
             ai: got.data.ai,
-            talk: {
-                ...got.data.talk,
-                data: [
-                    ...(cursor === null ? [] : (before?.talk.data ?? [])),
-                    ...got.data.talk.data,
-                ],
-            },
+            talk:
+                got.data.talk === null
+                    ? null
+                    : {
+                          ...got.data.talk,
+                          data: [
+                              ...(cursor === null
+                                  ? []
+                                  : (before?.talk?.data ?? [])),
+                              ...got.data.talk.data,
+                          ],
+                      },
         }));
     };
 
@@ -110,19 +116,25 @@ export default function AiOfConsult({
                         </AdminCard>
                     ))}
                     <AdminCard title={t('ai.work.talk.title')}>
-                        {found.talk.data.length === 0 ? (
+                        {found.talk === null ? (
+                            <p className="text-body text-text-primary">
+                                {t('admin_ai.consult.talk_shut')}
+                            </p>
+                        ) : found.talk.data.length === 0 ? (
                             <p className="text-body text-text-primary">
                                 {t('ai.work.talk.empty')}
                             </p>
                         ) : (
                             <TalkLines talk={found.talk} />
                         )}
-                        {found.talk.nextCursor === null ? null : (
+                        {!found.talk?.nextCursor ? null : (
                             <Button
                                 variant="secondary"
                                 className="self-start"
                                 loading={isBusy}
-                                onClick={() => void open(found.talk.nextCursor)}
+                                onClick={() =>
+                                    void open(found.talk?.nextCursor ?? null)
+                                }
                             >
                                 {t('ai.work.talk.more')}
                             </Button>
