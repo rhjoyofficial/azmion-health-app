@@ -106,10 +106,15 @@ export function LeftShares({
                     decide={decide}
                     open
                     title={t(`money_office.left_share.to_${asked.to}`)}
-                    description={t(`money_office.left_share.${asked.to}_body`, {
-                        taka: format.money(asked.row.leftTaka),
-                        name: asked.row.doctorName,
-                    })}
+                    description={t(
+                        asked.to === 'patient' && asked.row.hasDiscount
+                            ? 'money_office.left_share.patient_body_discount'
+                            : `money_office.left_share.${asked.to}_body`,
+                        {
+                            taka: format.money(asked.row.leftTaka),
+                            name: asked.row.doctorName,
+                        },
+                    )}
                     confirmLabel={t('money_office.left_share.ask')}
                     noteHint={t('money_office.left_share.hint')}
                     onOpenChange={(open) => (open ? null : setAsked(null))}

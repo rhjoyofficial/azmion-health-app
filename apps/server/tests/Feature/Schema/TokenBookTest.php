@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
-use App\Modules\Payments\Models\Refund;
 use App\Modules\Perks\Models\InviteCode;
 use App\Modules\Perks\Models\InviteRedemption;
 use App\Modules\Perks\Models\TokenLot;
@@ -109,15 +108,30 @@ function tokenBookPaidCheckout(string $userId, array $attributes = []): Checkout
     return $checkout;
 }
 
-/** A paid 500 taka checkout of the user with a 20 taka token discount: 2,400 tokens spent at 120 tokens per taka. */
+/**
+ * A paid 500 taka checkout of the user with a 20 taka token discount: 2,400 tokens at 120 per taka, put aside from the
+ * oldest lots of the user and spent (WP-14a). The test itself shrinks the lots and writes the redeem.
+ */
 function tokenBookTokenCheckout(string $userId, string $status = 'paid'): Checkout
 {
-    $attributes = ['subtotal_taka' => 500, 'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120,
-        'tokens_spent' => 2400, 'total_taka' => 480];
+    $checkout = Checkout::factory()->create(['person_id' => tokenBookPersonOf($userId), 'payer_user_id' => $userId, 'subtotal_taka' => 500,
+        'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120, 'tokens_spent' => 2400, 'total_taka' => 480]);
+    if ($status !== 'paid') {
+        return $checkout;
+    }
+    $left = 2400;
+    foreach (TokenLot::query()->where('user_id', $userId)->where('expires_at', '>', DB::raw('now()'))->orderBy('id')->get() as $lot) {
+        $take = min($left, $lot->remaining);
+        if ($take > 0) {
+            DB::table('token_holds')->insert(['checkout_id' => $checkout->id, 'lot_id' => $lot->id, 'tokens' => $take]);
+            $left -= $take;
+        }
+    }
+    DB::table('token_holds')->where('checkout_id', $checkout->id)->update(['closed_as' => 'spent']);
+    Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 480]);
+    $checkout->update(['status' => 'paid', 'money_paid_taka' => 480]);
 
-    return $status === 'paid'
-        ? tokenBookPaidCheckout($userId, $attributes)
-        : Checkout::factory()->create(['person_id' => tokenBookPersonOf($userId), 'payer_user_id' => $userId, ...$attributes]);
+    return $checkout;
 }
 
 /** Row 1t: the redeem entry of a checkout, debiting $from's T2000 (the payer by default). */
@@ -158,10 +172,20 @@ function tokenBookLot(string $userId, string $entryId, int $amount, array $attri
     ]);
 }
 
-/** A refund_reissue lot of $amount tokens for the refund's payer, on its own 'refund' entry (rows 6t / 7t). */
-function tokenBookReissueLot(string $userId, string $refundId, int $amount): TokenLot
+/** What comes back of a token discount (WP-14a): one row that says so. Its lot is written beside it. */
+function tokenBookReturn(Checkout $checkout, int $taka): string
 {
-    $entry = TokenLotFactory::earn($userId, $amount, EntryKind::Refund, 'refund', $refundId);
+    $id = (string) Str::uuid7();
+    DB::table('perk_returns')->insert(['id' => $id, 'checkout_id' => $checkout->id, 'kind' => 'rule', 'cause_ref' => (string) Str::uuid7(),
+        'token_taka' => $taka, 'tokens' => $taka * 120]);
+
+    return $id;
+}
+
+/** A refund_reissue lot of $amount tokens on its own 'refund' entry, whose source is a return (rows 6t / 7t). */
+function tokenBookReissueLot(string $userId, string $returnId, int $amount): TokenLot
+{
+    $entry = TokenLotFactory::earn($userId, $amount, EntryKind::Refund, 'perk_return', $returnId);
 
     return tokenBookLot($userId, $entry, $amount, ['source' => 'refund_reissue', 'shop_order_ref' => null]);
 }
@@ -204,11 +228,8 @@ describe('the full flow holds the book (decision 6, rows 13t, 1t, 14t, 6t, 15)',
         $oldLot->refresh()->update(['remaining' => 0, 'expired_tokens' => 600]);
         tokenBookExpireEntry($oldLot, 600);
 
-        // 6t: a refund releases the 20 taka of token discount: up to 2,400 tokens come back as a new lot.
-        $payment = Payment::query()->where('checkout_id', $redeemCheckout->id)->value('id');
-        $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $redeemCheckout->id, 'payment_id' => $payment, 'token_released_taka' => 20,
-            'completed_at' => CarbonImmutable::now()]);
-        tokenBookReissueLot($user, (string) $refund->id, 2400);
+        // 6t: the 20 taka of token discount come back: 2,400 tokens as a new lot.
+        tokenBookReissueLot($user, tokenBookReturn($redeemCheckout, 20), 2400);
 
         // 15: an invite reward credits the inviter and the invitee, one lot each, on one entry.
         $code = InviteCode::factory()->create(['user_id' => $user]);
@@ -238,8 +259,8 @@ describe('R1 attack (a): an old lot cut and a new lot on an entry that backs no 
         $lot = tokenBookUserWithLot(1000);
         tokenBookCommitChecks();
 
+        schemaRefuses(fn () => $lot->refresh()->update(['remaining' => 900]), 'shrinks only by what was put aside and is spent');
         tokenBookRefusesAtCommit(function () use ($lot): void {
-            $lot->refresh()->update(['remaining' => 900]);
             $entry = tokenBookLotlessEntry(EntryKind::TokenEarn, 'shop_order', (string) Str::uuid7(), 100);
             tokenBookLot((string) $lot->user_id, $entry, 100, ['expires_at' => CarbonImmutable::now()->addYears(5)]);
         }, 'holds 100 tokens but its entry credits 0 to the user\'s T2000');
@@ -256,17 +277,16 @@ describe('R1 attack (a): an old lot cut and a new lot on an entry that backs no 
             });
             expect($setup)->toBeNull();
 
-            $attack = tokenBookOnCommittingConnection(function () use ($lotId, $user, $oldEntry): void {
-                TokenLot::query()->whereKey($lotId)->firstOrFail()->update(['remaining' => 900]);
+            $attack = tokenBookOnCommittingConnection(function () use ($user, $oldEntry): void {
                 tokenBookLot($user, $oldEntry, 100, ['expires_at' => CarbonImmutable::now()->addYears(5)]);
             });
             expect($attack)->toContain('was made in an earlier transaction');
 
-            // Without the new lot the cut alone is refused by the totals at COMMIT.
+            // And the old lot is not cut either: a lot shrinks only by what a paid basket spent.
             $cutOnly = tokenBookOnCommittingConnection(function () use ($lotId): void {
                 TokenLot::query()->whereKey($lotId)->firstOrFail()->update(['remaining' => 900]);
             });
-            expect($cutOnly)->toContain('the lots hold 900 tokens but the T2000 account holds 1000');
+            expect($cutOnly)->toContain('shrinks only by what was put aside and is spent');
         } finally {
             tokenBookCleanupSince($marker);
         }
@@ -278,7 +298,7 @@ describe('R1 attack (b): a refund_reissue lot linked to nothing, uncapped', func
         $user = (string) User::factory()->create()->id;
 
         tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) Str::uuid7(), 50000),
-            'its entry is not the token re-issue of a refund of a checkout paid by user');
+            'its entry is not a return of 50000 tokens to the payer');
     });
 
     it('is refused on a committing connection', function (): void {
@@ -286,37 +306,7 @@ describe('R1 attack (b): a refund_reissue lot linked to nothing, uncapped', func
             tokenBookReissueLot((string) User::factory()->create()->id, (string) Str::uuid7(), 50000);
         });
 
-        expect($error)->toContain('its entry is not the token re-issue of a refund of a checkout paid by user');
-    });
-
-    it('caps a re-issue at token_released_taka x tokens_per_taka_snapshot of that refund', function (): void {
-        $user = (string) User::factory()->create()->id;
-        $lot = tokenBookUserWithLot(2400, ['user_id' => $user]);
-        $checkout = tokenBookTokenCheckout($user);
-        tokenBookRedeemEntry($checkout, 2400);
-        $lot->update(['remaining' => 0]);
-        $payment = Payment::query()->where('checkout_id', $checkout->id)->value('id');
-        $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20,
-            'completed_at' => CarbonImmutable::now()]);
-        tokenBookCommitChecks();
-
-        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2401),
-            're-issues 2401 tokens, more than the refund released (20 taka x 120 tokens per taka)');
-        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2400));
-    });
-
-    it('re-issues only to the payer, and nothing on a rejected refund', function (): void {
-        $user = (string) User::factory()->create()->id;
-        // A checkout with a 20 taka token discount: its live refunds may release at most 20 taka (departure 51), so the
-        // rejected refund is made (and rejected) before the live one.
-        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
-        $rejected = Refund::factory()->walkedTo('rejected')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
-        $refund = Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
-        tokenBookCommitChecks();
-
-        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot((string) User::factory()->create()->id, (string) $refund->id, 10),
-            'its entry is not the token re-issue of a refund of a checkout paid by user');
-        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $rejected->id, 10), 'is rejected, it re-issues no tokens');
+        expect($error)->toContain('its entry is not a return of 50000 tokens to the payer');
     });
 });
 
@@ -327,14 +317,14 @@ describe('R1 attack (c): a token discount with no tokens spent, or tokens spent 
     });
 
     it('refuses at commit a paid checkout that spent tokens with no redeem entry (SET CONSTRAINTS)', function (): void {
-        $user = (string) User::factory()->create()->id;
+        $user = (string) tokenBookUserWithLot(2400)->user_id;
 
         tokenBookRefusesAtCommit(fn () => tokenBookTokenCheckout($user), 'spent 2400 tokens but has 0 token redeem entries');
     });
 
     it('refuses on a committing connection a paid checkout that spent tokens with no redeem entry', function (): void {
         $error = tokenBookOnCommittingConnection(function (): void {
-            tokenBookTokenCheckout((string) User::factory()->create()->id);
+            tokenBookTokenCheckout((string) tokenBookUserWithLot(2400)->user_id);
         });
 
         expect($error)->toContain('spent 2400 tokens but has 0 token redeem entries');
@@ -482,13 +472,14 @@ describe('R1 part: the redeem tie (exactly one redeem of tokens_spent on the pay
 
         tokenBookRefusesAtCommit(function () use ($case, $lot, $user, $thief): void {
             match ($case) {
-                'too few' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user), 2399), $lot->refresh()->update(['remaining' => 601])],
-                'too many' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user), 2401), $lot->refresh()->update(['remaining' => 599])],
-                'from another user' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user), 2400, (string) $thief->user_id),
-                    $thief->refresh()->update(['remaining' => 600])],
-                'checkout still open' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user, 'open'), 2400), $lot->refresh()->update(['remaining' => 600])],
-                'checkout spent nothing' => [tokenBookRedeemEntry(tokenBookPaidCheckout($user), 100), $lot->refresh()->update(['remaining' => 2900])],
+                'too few' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user), 2399), $lot->refresh()->update(['remaining' => 600])],
+                'too many' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user), 2401), $lot->refresh()->update(['remaining' => 600])],
+                'from another user' => [tokenBookRedeemEntry(tokenBookTokenCheckout($user), 2400, (string) $thief->user_id), $lot->refresh()->update(['remaining' => 600])],
+                'checkout still open' => tokenBookRedeemEntry(tokenBookTokenCheckout($user, 'open'), 2400),
+                'checkout spent nothing' => tokenBookRedeemEntry(tokenBookPaidCheckout($user), 100),
             };
+            // Asked first, or the sum of the lots (another rule, WP-14a) sees most of these before it.
+            DB::statement('SET CONSTRAINTS checkouts_token_redeem_check IMMEDIATE');
         }, $message);
     })->with([
         'too few' => ['too few', 'spent 2400 tokens but its redeem entry takes 2399 from the payer\'s T2000'],
@@ -507,7 +498,6 @@ describe('R1 part: the redeem tie (exactly one redeem of tokens_spent on the pay
                 JournalLine::debit(TokenLotFactory::account('T2000-user-tokens', (string) $lot->user_id), 100),
                 JournalLine::credit(TokenLotFactory::account('T3000-tokens-redeemed'), 100),
             ]);
-            $lot->refresh()->update(['remaining' => 900]);
         }, 'a T2000 debit is only a checkout redeem or a lot expiry');
     })->with([EntryKind::TokenEarn, EntryKind::Refund, EntryKind::InviteReward, EntryKind::CheckoutSettled]);
 });
@@ -526,7 +516,6 @@ describe('R1 part: an expiry takes exactly what the lot held, in the transaction
         }, 'expired 1000 tokens but its token_expire entry takes 999 from the owner\'s T2000');
         tokenBookRefusesAtCommit(function () use ($live): void {
             tokenBookExpireEntry($live, 1000);
-            $live->refresh()->update(['remaining' => 0]);
         }, 'which was not expired');
         tokenBookAcceptsAtCommit(function () use ($expired): void {
             $expired->refresh()->update(['remaining' => 0, 'expired_tokens' => 1000]);
@@ -540,20 +529,19 @@ describe('decision 6: the lots of a user hold the user\'s T2000 balance at commi
         $lot = tokenBookUserWithLot(3000);
         tokenBookCommitChecks();
 
-        tokenBookRefusesAtCommit(fn () => $lot->refresh()->update(['remaining' => 2000]), 'the lots hold 2000 tokens but the T2000 account holds 3000');
+        schemaRefuses(fn () => $lot->refresh()->update(['remaining' => 2000]), 'shrinks only by what was put aside and is spent');
         tokenBookRefusesAtCommit(fn () => tokenBookRedeemEntry(tokenBookTokenCheckout((string) $lot->user_id), 2400),
             'the lots hold 3000 tokens but the T2000 account holds 600');
     });
 });
 
 /*
- * Security review of 13 Dec 2026: two token-minting holes in the re-issue rule (plan-WP-05 departure 51).
- * (1) The cap was per refund, so several refunds of one checkout could together give back more tokens than it spent.
- * (2) A re-issue was refused only for a rejected or failed refund, so tokens came back while the refund could still fail.
+ * Security review of 13 Dec 2026: tokens made out of nothing by a re-issue (plan-WP-05 departure 51). Since WP-14a one
+ * `perk_returns` row says what comes back, and refunds carry no tokens; the rows themselves are in Wp14SchemaTest.
  */
 
-/** A paid checkout of the user that spent 2,400 tokens (20 taka at 120) from a lot; returns it and its payment id. */
-function tokenBookRedeemedCheckout(string $user): array
+/** A paid checkout of the user that spent 2,400 tokens (20 taka at 120) from a lot. */
+function tokenBookRedeemedCheckout(string $user): Checkout
 {
     $lot = tokenBookUserWithLot(2400, ['user_id' => $user]);
     $checkout = tokenBookTokenCheckout($user);
@@ -561,76 +549,30 @@ function tokenBookRedeemedCheckout(string $user): array
     $lot->update(['remaining' => 0]);
     tokenBookCommitChecks();
 
-    return [$checkout, (string) Payment::query()->where('checkout_id', $checkout->id)->value('id')];
+    return $checkout;
 }
 
-/**
- * A succeeded refund written with the triggers off: two of them release more token discount than the checkout had,
- * a state the release cap refuses, so the re-issue cap per checkout is proven on its own (defence in depth).
- */
-function tokenBookPlantedRefund(Checkout $checkout, string $payment, int $tokenReleased): Refund
-{
-    DB::statement('SET session_replication_role = replica');
-    try {
-        return Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
-            'token_released_taka' => $tokenReleased, 'completed_at' => CarbonImmutable::now()]);
-    } finally {
-        DB::statement('SET session_replication_role = DEFAULT');
-    }
-}
-
-describe('security review 13 Dec: a re-issue is capped per checkout and needs a succeeded refund', function (): void {
-    it('caps the token release of the live refunds of a checkout at its token discount', function (): void {
+describe('security review 13 Dec: what comes back is capped by checkout and goes to the payer', function (): void {
+    it('gives back at most the tokens that the checkout spent, over all returns together', function (): void {
         $user = (string) User::factory()->create()->id;
-        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
-        $refund = fn (int $taka): Refund => Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
-            'token_released_taka' => $taka]);
+        $checkout = tokenBookRedeemedCheckout($user);
 
-        schemaAccepts(fn () => $refund(10));
-        $second = $refund(10);
-        schemaRefuses(fn () => $refund(1), 'would release 21 taka of token discount, more than the 20 taka');
-        $second->refresh()->update(['status' => 'rejected']);
-        schemaAccepts(fn () => $refund(10));
+        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, tokenBookReturn($checkout, 15), 1800));
+        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, tokenBookReturn($checkout, 6), 720), 'would give back more than its discounts');
+        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, tokenBookReturn($checkout, 5), 600));
+        expect(tokenBookBalance($user))->toBe(2400);
     });
 
-    it('caps the re-issue lots of all refunds of a checkout at the tokens it spent', function (): void {
-        $user = (string) User::factory()->create()->id;
-        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
-        $first = tokenBookPlantedRefund($checkout, $payment, 20);
-        $second = tokenBookPlantedRefund($checkout, $payment, 20);
+    it('gives them back to the payer only', function (): void {
+        $checkout = tokenBookRedeemedCheckout((string) User::factory()->create()->id);
 
-        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, (string) $first->id, 2400));
-        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $second->id, 1),
-            'would re-issue 2401 tokens, more than the 2400 tokens it spent');
+        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot((string) User::factory()->create()->id, tokenBookReturn($checkout, 20), 2400),
+            'its entry is not a return of 2400 tokens to the payer');
     });
 
-    it('re-issues nothing on a refund that has not succeeded yet', function (string $status): void {
-        $user = (string) User::factory()->create()->id;
-        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
-        $refund = Refund::factory()->walkedTo($status)->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
-            'token_released_taka' => 20]);
+    it('gives nothing back for a checkout that is not settled', function (): void {
+        $checkout = tokenBookTokenCheckout((string) User::factory()->create()->id, 'open');
 
-        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2400),
-            "is {$status}, it re-issues no tokens (only a succeeded refund does)");
-    })->with(['requested', 'approved', 'initiated']);
-
-    it('re-issues on a succeeded refund', function (): void {
-        $user = (string) User::factory()->create()->id;
-        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
-        $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
-            'token_released_taka' => 20, 'completed_at' => CarbonImmutable::now()]);
-
-        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2400));
+        schemaRefuses(fn () => tokenBookReturn($checkout, 20), "basket {$checkout->id} is open");
     });
-
-    it('never lets a refund with re-issued tokens move to rejected or failed', function (string $from, string $to): void {
-        $user = (string) User::factory()->create()->id;
-        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
-        $refund = Refund::factory()->walkedTo($from)->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
-            'token_released_taka' => 20]);
-        DB::statement('SET CONSTRAINTS ALL DEFERRED');
-        tokenBookReissueLot($user, (string) $refund->id, 2400);
-
-        schemaRefuses(fn () => $refund->refresh()->update(['status' => $to]), 'has re-issued tokens: it cannot become');
-    })->with([['approved', 'rejected'], ['initiated', 'failed']]);
 });

@@ -11,6 +11,7 @@ use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Support\BasketDiscounts;
 use App\Modules\Payments\Support\LeftShares;
 use App\Modules\Payments\Support\OwnSide;
 use Illuminate\Support\Facades\Gate;
@@ -42,9 +43,10 @@ final readonly class LeftShareRows
         return ['rows' => array_values($earnings->map(static function (DoctorEarning $one) use ($doctors, $baskets, $asked, $sides, $own, $mayRead): array {
             $isOwn = array_any($sides[$one->id], static fn (array $side): bool => $own[OwnSide::key(...$side)]);
             $whyNot = $isOwn ? 'own_side' : ($asked->contains($one->id) ? 'waits' : null);
-            $payment = $baskets->get($one->booking_id)?->payments->firstWhere('status', 'paid');
+            $basket = $baskets->get($one->booking_id);
+            $payment = $basket?->payments->firstWhere('status', 'paid');
 
-            return ['id' => $one->id, 'doctorName' => $doctors[$one->doctor_id]->name, 'leftTaka' => $one->share_taka - $one->clawed_back_taka,
+            return ['id' => $one->id, 'doctorName' => $doctors[$one->doctor_id]->name, 'leftTaka' => $one->share_taka - $one->clawed_back_taka, 'hasDiscount' => $basket !== null && BasketDiscounts::of($basket)->total() > 0,
                 'since' => $one->needs_decision_at?->toIso8601ZuluString(), 'paymentUrl' => $payment === null || ! $mayRead ? null : MoneyAddress::payment($payment->id),
                 'askUrl' => $whyNot === null ? MoneyAddress::leftShare($one->id) : null, 'whyNot' => $whyNot];
         })->all()), 'hasMore' => count($found) > WaitingRows::AT_ONCE];

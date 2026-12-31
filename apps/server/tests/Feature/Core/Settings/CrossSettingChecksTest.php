@@ -12,6 +12,7 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
@@ -101,7 +102,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, AlarmPhones::class, SemanticVersions::class,
-        DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+        DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, DoctorSignalNumbers::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
         SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after

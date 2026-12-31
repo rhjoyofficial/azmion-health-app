@@ -16,6 +16,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A Bionic shop tier and the discount it gives on the service (spec/02 perk_tiers, FR-BNC-02). applies_to is a
  * non-empty subset of the checkout purpose types (plan-WP-05 R4).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property list<string> $applies_to
+ * @property int $discount_bp
+ * @property bool $is_active
+ * @property string $key
+ * @property int|null $max_discount_taka
+ * @property string $name_bn
+ * @property string $name_en
  */
 #[UseFactory(PerkTierFactory::class)]
 final class PerkTier extends Model

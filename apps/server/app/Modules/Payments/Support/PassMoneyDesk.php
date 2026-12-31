@@ -101,8 +101,10 @@ final class PassMoneyDesk implements PassMoney
             throw new InvalidArgumentException("pass {$pass->id} is dearer: settle() is for it");
         }
         $money = $this->books->read($pass);
-        $back = max(0, $money->paidNetTaka() + $money->owedTaka() - $this->books->newPriceTaka($pass, $money));
-        if ($back === 0) {
+        // Money goes back first; a discount only when it alone is more than the new price.
+        $off = $this->books->discountsOff($pass, $money);
+        $back = max(0, $money->paidNetTaka() + $money->owedTaka() - ($this->books->newPriceTaka($pass, $money) - $money->discounts->total() + $off->total()));
+        if ($back === 0 && $off->total() === 0) {
             $this->books->move($pass, $money);
 
             return;
@@ -113,8 +115,9 @@ final class PassMoneyDesk implements PassMoney
         $rows = $this->refund->forConsult(new ConsultRefund(
             bookingId: $pass->bookingId, sourceType: 'booking_intervention', sourceId: $pass->id, reason: 'fee_difference', causeRef: $pass->id, backTaka: $back,
             // It does not touch the base of the refunds to come (decision 20).
-            ownBaseTaka: 0, baseTaka: 0, weAlone: true, bp: $money->priceTaka === 0 ? 10000 : intdiv($back * 10000, $money->priceTaka), toCard: false,
+            ownBaseTaka: 0, baseTaka: 0, weAlone: true, bp: HandRefundDesk::shareOf($back, $money->patientPriceTaka()), toCard: false,
             snapshot: ['old_taka' => $pass->oldTaka, 'new_taka' => $pass->newTaka],
+            discounts: $off,
         ), $money, book: fn (MoneyBack $parts): ?string => $this->books->move($pass, $money, back: $parts));
         if ($rows !== []) {
             // One row per basket. The pass names the first; all of them carry it as their cause.

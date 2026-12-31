@@ -88,3 +88,59 @@ it('counts what is taken back in the same moment once and lets it go once', func
     });
     expect($sum())->toBe($countFirst ? ['reviews' => 5, 'stars' => 22] : ['reviews' => 3, 'stars' => 12]);
 })->with(RacePair::LEVELS)->with(['counting first' => true, 'taking back first' => false]);
+
+/** @return array{reviews: int, stars: int} */
+function wp15cRaceSum(): array
+{
+    return test()->pair->on(fn (): array => (array) DB::table('doctor_ratings')->where('doctor_id', test()->consult->doctor_id)->first(['reviews', 'stars']));
+}
+
+it('counts one that is published in the same moment with the next step, and neither waits for the other', function (string $level, bool $countFirst): void {
+    $id = wp15cRaceGiven();
+    $this->pair->committed(fn () => RatingFixtures::published($this->office, $this->consult->doctor_id, [4, 4, 4]));
+    $count = fn () => app()->call([new CountReviewsJob, 'handle']);
+    $publish = fn () => app(PublishReview::class)->withWords($this->office, $id);
+    $answer = $countFirst ? $this->pair->race($level, $count, $publish) : $this->pair->race($level, $publish, $count);
+    expect($answer)->toBe(['waited' => false, 'value' => null, 'error' => null])->and(wp15cRaceSum())->toBe(['reviews' => 3, 'stars' => 12]);
+
+    $this->clock->advance('31 days');
+    $this->pair->committed(function () use ($count): void {
+        RatingFixtures::published($this->office, $this->consult->doctor_id, [5, 5]);
+        $count();
+    });
+    expect(wp15cRaceSum())->toBe(['reviews' => 6, 'stars' => 27]);
+})->with(RacePair::LEVELS)->with(['counting first' => true, 'publishing first' => false]);
+
+it('counts one once that had been taken down and is published again in the moment it would go', function (string $level, bool $countFirst): void {
+    $id = wp15cRaceGiven();
+    $count = fn () => app()->call([new CountReviewsJob, 'handle']);
+    $others = $this->pair->committed(function () use ($id, $count): array {
+        app(PublishReview::class)->withWords($this->office, $id);
+        $others = RatingFixtures::published($this->office, $this->consult->doctor_id, [4, 4, 4]);
+        $count();
+
+        return $others;
+    });
+    expect(wp15cRaceSum())->toBe(['reviews' => 4, 'stars' => 17]);
+
+    // Three are taken down: enough for a step. One of them was a mistake, and comes back in the moment of the count.
+    $this->clock->advance('31 days');
+    $this->pair->committed(fn () => DB::table('reviews')->whereIn('id', [$id, $others[0]->id, $others[1]->id])
+        ->update(['status' => 'rejected', 'reject_reason' => 'not_genuine', 'comment' => null, 'words_left_out' => null, 'taken_down_at' => now()]));
+    $publish = fn () => app(PublishReview::class)->withWords($this->office, $id);
+    $answer = $countFirst ? $this->pair->raceThenAgain($level, $count, $publish) : $this->pair->raceThenAgain($level, $publish, $count);
+    if (! $countFirst && $level === 'REPEATABLE READ') {
+        // As above: inside the transaction of the pair the count cannot begin again by itself.
+        $this->pair->on($count);
+    }
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])
+        ->and(wp15cRaceSum())->toBe($countFirst ? ['reviews' => 1, 'stars' => 4] : ['reviews' => 4, 'stars' => 17]);
+
+    // Whoever came first: after the next step it is in the number, once.
+    $this->clock->advance('31 days');
+    $this->pair->committed(function () use ($count): void {
+        RatingFixtures::published($this->office, $this->consult->doctor_id, [5, 5]);
+        $count();
+    });
+    expect(wp15cRaceSum())->toBe(['reviews' => 4, 'stars' => 19]);
+})->with(RacePair::LEVELS)->with(['counting first' => true, 'publishing first' => false]);

@@ -60,13 +60,14 @@ function perksAcceptsAtCommit(Closure $write): void
     DB::statement('SET CONSTRAINTS ALL DEFERRED');
 }
 
-/** An open checkout of a fresh payer, ready to carry a coupon discount of $discount taka on a $subtotal taka basket. */
+/** A checkout of a fresh payer at the bank (WP-14a: a use lives with the attempt), with a coupon discount of $discount taka on $subtotal taka. */
 function perksOpenCheckout(int $discount = 50, int $subtotal = 500, array $attributes = []): Checkout
 {
     return Checkout::factory()->create([
         'subtotal_taka' => $subtotal,
         'coupon_discount_taka' => $discount,
         'total_taka' => $subtotal - $discount,
+        'status' => 'awaiting_payment',
         ...$attributes,
     ]);
 }
@@ -75,7 +76,7 @@ function perksOpenCheckout(int $discount = 50, int $subtotal = 500, array $attri
 function perksReverse(CouponRedemption $redemption, string $checkoutStatus = 'cancelled'): void
 {
     Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $checkoutStatus]);
-    $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now()]);
+    $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now(), 'reversed_as' => 'let_go']);
 }
 
 function perksRedeem(Coupon $coupon, Checkout $checkout, int $discount, array $attributes = []): CouponRedemption
@@ -101,7 +102,7 @@ describe('perk_tiers and customer_types', function (): void {
     ]);
 
     it('refuses a NULL purpose in applies_to and a second tier with the same key', function (): void {
-        $tier = PerkTier::factory()->create();
+        $tier = PerkTier::factory()->create(['is_active' => false]);
 
         schemaRefuses(fn () => DB::statement("UPDATE perk_tiers SET applies_to = ARRAY['booking', NULL] WHERE id = ?", [$tier->id]), 'perk_tiers_applies_to_check');
         schemaRefuses(fn () => PerkTier::factory()->create(['key' => $tier->key]), 'perk_tiers_key_unique');
@@ -182,7 +183,8 @@ describe('bionic_links', function (): void {
 
 describe('coupons', function (): void {
     it('refuses coupon values outside the rules (one rule broken per value)', function (array $values, string $constraint): void {
-        schemaRefuses(fn () => Coupon::factory()->create($values), $constraint);
+        // Off: what it costs is asked only when it goes on (Wp14SchemaTest).
+        schemaRefuses(fn () => Coupon::factory()->create(['is_active' => false, ...$values]), $constraint);
     })->with([
         'kind' => [['kind' => 'free'], 'coupons_kind_check'],
         'percent with no value (spec NULL hole)' => [['kind' => 'percent', 'value_bp' => null, 'value_taka' => null], 'coupons_value_check'],
@@ -264,7 +266,7 @@ describe('coupon_redemptions', function (): void {
         $checkout = perksOpenCheckout();
         perksRedeem($coupon, $checkout, 50);
 
-        schemaRefuses(fn () => perksRedeem($coupon, $checkout, 50), 'coupon_redemptions_coupon_checkout_unique');
+        schemaRefuses(fn () => perksRedeem($coupon, $checkout, 50), 'coupon_redemptions_one_live_per_checkout_unique');
         schemaRefuses(fn () => perksRedeem(Coupon::factory()->create(), perksOpenCheckout(), 50, ['user_id' => User::factory()->create()->id]),
             'coupon_redemptions_checkout_payer_foreign');
         $paid = Checkout::factory()->paid()->create();
@@ -280,7 +282,7 @@ describe('coupon_redemptions', function (): void {
     })->with([
         'fixed above its value' => [['value_taka' => 50], 500, 'booking', 51, 'is above the coupon value 50 taka'],
         // 10% of 455 = 45.5, rounded half up = 46.
-        'percent above its value' => [['kind' => 'percent', 'value_bp' => 1000, 'value_taka' => null], 455, 'booking', 47, 'is above the coupon value 46 taka'],
+        'percent above its value' => [['kind' => 'percent', 'value_bp' => 1000, 'value_taka' => null, 'max_discount_taka' => 100], 455, 'booking', 47, 'is above the coupon value 46 taka'],
         'above the maximum discount' => [['kind' => 'percent', 'value_bp' => 5000, 'value_taka' => null, 'max_discount_taka' => 100], 500, 'booking', 101, 'is above its maximum discount 100 taka'],
         'below the minimum spend' => [['min_spend_taka' => 501], 500, 'booking', 50, 'is below the minimum spend 501 taka'],
         'purpose it does not apply to' => [['applies_to' => ['package']], 500, 'booking', 50, 'does not apply to a booking checkout'],
@@ -292,7 +294,7 @@ describe('coupon_redemptions', function (): void {
         perksAcceptsAtCommit(fn () => perksRedeem($coupon, perksOpenCheckout(46, 455), 46));
     });
 
-    it('keeps the coupon discount of a checkout equal to its redemptions at commit, reversed ones included', function (): void {
+    it('keeps the coupon discount of a checkout at the bank equal to its use, and none on a cancelled one, at commit', function (): void {
         $coupon = Coupon::factory()->create(['max_uses_per_user' => 5]);
 
         $checkout = perksOpenCheckout(50);
@@ -300,9 +302,11 @@ describe('coupon_redemptions', function (): void {
         perksReverse($redemption);
         perksAcceptsAtCommit(fn () => null);
 
-        perksRefusesAtCommit(fn () => perksOpenCheckout(50), 'has a coupon discount of 50 taka but its coupon redemptions sum to 0 taka');
-        perksRefusesAtCommit(fn () => perksRedeem($coupon, perksOpenCheckout(50), 40), 'has a coupon discount of 50 taka but its coupon redemptions sum to 40 taka');
-        perksRefusesAtCommit(fn () => $checkout->refresh()->update(['coupon_discount_taka' => 0, 'total_taka' => 500]), 'sum to 50 taka');
+        perksRefusesAtCommit(fn () => perksOpenCheckout(50), 'is awaiting_payment with a coupon discount of 50 taka, but its coupon uses sum to 0');
+        perksRefusesAtCommit(fn () => perksRedeem($coupon, perksOpenCheckout(50), 40), 'but its coupon uses sum to 40');
+        $other = perksOpenCheckout(50);
+        perksRedeem($coupon, $other, 50);
+        perksRefusesAtCommit(fn () => $other->refresh()->update(['coupon_discount_taka' => 0, 'total_taka' => 500]), 'uses sum to 50');
     });
 
     it('re-checks the caps when the checkout changes after the use (R4, every write path)', function (string $change): void {
@@ -342,21 +346,21 @@ describe('coupon_redemptions', function (): void {
         schemaRefuses(fn () => $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now()->addMinute()]), 'reversed_at is set once');
         $early = CouponRedemption::factory()->create();
         Checkout::query()->whereKey($early->checkout_id)->update(['status' => 'cancelled']);
-        schemaRefuses(fn () => DB::statement("UPDATE coupon_redemptions SET reversed_at = redeemed_at - interval '1 second' WHERE id = ?", [$early->id]),
+        schemaRefuses(fn () => DB::statement("UPDATE coupon_redemptions SET reversed_as = 'let_go', reversed_at = redeemed_at - interval '1 second' WHERE id = ?", [$early->id]),
             'coupon_redemptions_reversed_at_check');
     });
 
-    it('reverses a use only once its checkout is cancelled or expired (verifier round 2 LOW B)', function (string $status, ?string $message): void {
+    it('lets a use go while its checkout is not settled (verifier round 2 LOW B, WP-14a V3)', function (string $status, ?string $message): void {
         $redemption = perksRedeem(Coupon::factory()->create(), perksOpenCheckout(), 50);
         // money_paid_taka as a paid checkout holds it (checkouts_paid_amount_check); 0 for the other statuses.
         Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $status, 'money_paid_taka' => $status === 'paid' ? 450 : 0]);
-        $reverse = fn () => $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now()]);
+        $reverse = fn () => $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now(), 'reversed_as' => 'let_go']);
 
         $message === null ? schemaAccepts($reverse) : schemaRefuses($reverse, $message);
     })->with([
-        'open' => ['open', 'is reversed only once its checkout is cancelled or expired (it is open)'],
-        'awaiting payment' => ['awaiting_payment', 'is reversed only once its checkout is cancelled or expired (it is awaiting_payment)'],
-        'paid' => ['paid', 'is reversed only once its checkout is cancelled or expired (it is paid)'],
+        'open' => ['open', null],
+        'awaiting payment' => ['awaiting_payment', null],
+        'paid' => ['paid', 'its basket is paid, it comes back only when everything is given back'],
         'cancelled' => ['cancelled', null],
         'expired' => ['expired', null],
     ]);
@@ -366,7 +370,7 @@ describe('coupon_redemptions', function (): void {
         $first = perksRedeem($coupon, perksOpenCheckout(), 50);
         Checkout::query()->whereKey($first->checkout_id)->update(['status' => 'paid', 'money_paid_taka' => 450]);
 
-        schemaRefuses(fn () => $first->refresh()->update(['reversed_at' => CarbonImmutable::now()]), 'it is paid');
+        schemaRefuses(fn () => $first->refresh()->update(['reversed_at' => CarbonImmutable::now(), 'reversed_as' => 'let_go']), 'its basket is paid');
         schemaRefuses(fn () => perksRedeem($coupon, perksOpenCheckout(), 50), 'is used up: 1 live use(s) of at most 1');
     });
 
@@ -375,8 +379,8 @@ describe('coupon_redemptions', function (): void {
         $redemption = perksRedeem(Coupon::factory()->create(), perksOpenCheckout(50, 50), 50);
         perksReverse($redemption, 'expired');
 
-        schemaRefuses(fn () => Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $status]),
-            'gave back its coupon use');
+        perksRefusesAtCommit(fn () => Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $status]),
+            'but its coupon uses sum to 0');
         schemaAccepts(fn () => Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => 'cancelled']));
     })->with(['paid', 'free']);
 
@@ -551,7 +555,7 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
         'expiry' => [['expires_at' => '2099-01-01 00:00:00+00'], 'only remaining changes'],
         'source' => [['shop_order_ref' => 'OTHER'], 'only remaining changes'],
         'remaining up' => [['remaining' => 1001], 'remaining only goes down'],
-        'remaining below zero' => [['remaining' => -1], 'token_lots_remaining_check'],
+        'remaining below zero' => [['remaining' => -1], 'shrinks only by what was put aside'],
         'expired_at alone' => [['expired_at' => '2026-12-01 00:00:00+00'], 'expired_at is stamped with expired_tokens'],
     ]);
 
@@ -574,12 +578,12 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
         $exact = TokenLot::factory()->create(['expires_at' => (string) DB::scalar('SELECT now()')]);
         $future = TokenLot::factory()->create();
 
-        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 400]), 'is past its expiry');
-        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0]), 'is past its expiry');
-        schemaRefuses(fn () => $exact->refresh()->update(['remaining' => 999]), 'is past its expiry');
-        schemaAccepts(fn () => $future->refresh()->update(['remaining' => 400]));
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 400]), 'shrinks only by what was put aside');
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0]), 'shrinks only by what was put aside');
+        schemaRefuses(fn () => $exact->refresh()->update(['remaining' => 999]), 'shrinks only by what was put aside');
+        schemaRefuses(fn () => $future->refresh()->update(['remaining' => 400]), 'shrinks only by what was put aside');
         schemaAccepts(fn () => $past->refresh()->update(['remaining' => 0, 'expired_tokens' => 1000]));
-        expect($past->refresh()->expired_tokens)->toBe(1000)->and($future->refresh()->remaining)->toBe(400);
+        expect($past->refresh()->expired_tokens)->toBe(1000);
     });
 
     it('never deletes a lot (R2)', function (): void {
@@ -587,7 +591,7 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
 
         schemaRefuses(fn () => $lot->delete(), 'table token_lots: DELETE refused');
         perksCommitChecks();
-        schemaRefuses(fn () => DB::statement('TRUNCATE token_lots'), 'table token_lots: TRUNCATE refused');
+        schemaRefuses(fn () => DB::statement('TRUNCATE token_lots'), 'cannot truncate a table referenced in a foreign key constraint');
     });
 });
 

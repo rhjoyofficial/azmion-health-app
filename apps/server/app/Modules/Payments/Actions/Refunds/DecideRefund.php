@@ -79,10 +79,12 @@ final class DecideRefund
                 return false;
             }
             $taka = min((int) $said['back_taka'], $mayLeave + $money->owedTaka(), HandRefundDesk::leftTaka($money));
+            $part = $money->byHand($taka);
             $rows = $this->refund->forConsult(new ConsultRefund(
                 bookingId: $bookingId, sourceType: 'refund_by_hand', sourceId: (string) $first->cause_ref, reason: $first->reason_code, causeRef: (string) $first->cause_ref,
-                backTaka: $taka, ownBaseTaka: $taka, baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $taka), weAlone: (bool) $said['we_alone'],
-                bp: HandRefundDesk::shareOf($taka, $money->priceTaka), toCard: $first->destination === 'original_method', requestedBy: $first->requested_by, approvedBy: $by->id, needsSecond: true, snapshot: $said,
+                backTaka: $taka, ownBaseTaka: $taka, baseTaka: min($money->priceTaka, ($money->earning->base_taka ?? 0) + $part['base']), weAlone: (bool) $said['we_alone'],
+                bp: HandRefundDesk::shareOf($taka, $money->patientPriceTaka()), toCard: $first->destination === 'original_method', requestedBy: $first->requested_by, approvedBy: $by->id, needsSecond: true, snapshot: $said,
+                discounts: $part['discounts'],
             ), $money, $asked);
             $this->desk->answerRequest((string) $said['checkout_id'], $rows);
 

@@ -19,6 +19,7 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         $ask = 'can:payments.refunds.request';
 
         Route::get('bookings/{booking}/pay', [PaymentsController::class, 'quote'])->middleware([$pay, 'throttle:api'])->name('bookings.pay.show');
+        Route::post('bookings/{booking}/pay/quote', [PaymentsController::class, 'price'])->middleware([$pay, 'can:perks.rewards.use', 'throttle:api'])->name('bookings.pay.quote');
         Route::post('bookings/{booking}/pay', [PayController::class, 'store'])->middleware([$pay, 'throttle:booking_write', Idempotency::class])->name('bookings.pay');
         Route::get('payments/{payment}', [PaymentsController::class, 'state'])->middleware([$pay, 'throttle:api'])->name('payments.state');
         Route::get('me/payments', [PaymentsController::class, 'index'])->middleware([$read, 'throttle:api'])->name('me.payments.index');

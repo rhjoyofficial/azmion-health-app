@@ -3,7 +3,12 @@ import { beforeEach, vi } from 'vite-plus/test';
 import type * as Json from '@/kit/admin/request-json';
 import { besideAnswer, doctorPage } from '@/kit/call/samples';
 import { everyLookOf } from '@/kit/test/every-look';
-import { history, signedNotes, workPage } from '@/kit/test/work-samples';
+import {
+    history,
+    referral,
+    signedNotes,
+    workPage,
+} from '@/kit/test/work-samples';
 import Workspace from './consult';
 
 const requestJson = vi.hoisted(() => vi.fn());
@@ -31,6 +36,12 @@ everyLookOf([
     ['the workspace', <Workspace key="work" {...workPage} />],
     [
         'the workspace after the call',
-        <Workspace key="after" {...workPage} call={null} notes={signedNotes} />,
+        <Workspace
+            key="after"
+            {...workPage}
+            consult={{ ...workPage.consult, status: 'ended', referral }}
+            call={null}
+            notes={signedNotes}
+        />,
     ],
 ]);

@@ -46,7 +46,7 @@ beforeEach(function (): void {
 });
 
 it('stands there with the doctor and the sum, until somebody asks', function (): void {
-    expect(($this->rows)())->toBe([['id' => $this->earning->id, 'doctorName' => ($this->rows)()[0]['doctorName'], 'leftTaka' => 200, 'since' => $this->earning->needs_decision_at->toIso8601ZuluString(),
+    expect(($this->rows)())->toBe([['id' => $this->earning->id, 'doctorName' => ($this->rows)()[0]['doctorName'], 'leftTaka' => 200, 'hasDiscount' => false, 'since' => $this->earning->needs_decision_at->toIso8601ZuluString(),
         'paymentUrl' => "/admin/money/payments/{$this->payment->id}", 'askUrl' => "/admin/money/left-shares/{$this->earning->id}", 'whyNot' => null]]);
 
     ($this->ask)()->assertStatus(303)->assertSessionHasNoErrors();
