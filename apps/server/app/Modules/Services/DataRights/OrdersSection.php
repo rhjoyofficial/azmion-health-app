@@ -26,7 +26,7 @@ final class OrdersSection implements PersonDataSection
     /** What stands in place of the name of a line; the database knows the same words (service_order_items_frozen, 022000). */
     public const string ERASED = '(erased text)';
 
-    private const string MONEY = 'part of the money records, retention.finance.years, plan-WP-22';
+    private const string MONEY = 'part of the money records, retention.finance.years, plan-WP-22 decision 19';
 
     public function __construct(private readonly OrdersCopy $copy) {}
 
