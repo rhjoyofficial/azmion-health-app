@@ -515,6 +515,20 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * To every admin, in the app and by mail (plan-WP-25; main, 31 Dec 2026): what of the backups is red and what to do. No name of a machine,
+     * no folder. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array BACKUPS = [
+        'staff.backup_database_red' => ['ডেটাবেসের ব্যাকআপ হচ্ছে না', 'ডেটাবেসের কপি হয়নি বা শেষ হয়নি। অ্যাপ চলছে, কিছু হারায়নি; কিন্তু এখন সার্ভার নষ্ট হলে নতুন তথ্য ফেরানো যাবে না। যিনি সার্ভার দেখেন তাঁকে আজই জানান। তিনি "ব্যাকআপ" নির্দেশিকা থেকে শুরু করবেন।', 'The database is not being backed up', 'The copy of the database was not made or did not finish. The app works and nothing is lost, but if the server broke now, new data could not be brought back. Tell the person who looks after the server today. The guide "Backups" says where to begin.'],
+        'staff.backup_files_red' => ['ফাইলের ব্যাকআপ হচ্ছে না', 'রিপোর্ট ও প্রেসক্রিপশনের ফাইলের কপি হয়নি, বা কোনো ফাইল পাওয়া যায়নি। যিনি সার্ভার দেখেন তাঁকে আজই জানান। তিনি "ব্যাকআপ" নির্দেশিকা থেকে শুরু করবেন।', 'The files are not being backed up', 'The copy of the files (reports, prescriptions) was not made, or a file was not found. Tell the person who looks after the server today. The guide "Backups" says where to begin.'],
+        'staff.backup_restore_red' => ['ব্যাকআপ ফিরিয়ে দেখা যায়নি', 'প্রতি সপ্তাহে একটি কপি ফিরিয়ে দেখা হয়। এবার তা হয়নি, বা কপিতে ভুল পাওয়া গেছে। এটি ঠিক না হওয়া পর্যন্ত ব্যাকআপের ওপর ভরসা করবেন না। যিনি সার্ভার দেখেন তাঁকে আজই জানান।', 'A backup could not be restored', 'Every week a copy is restored to see that it can be read. This time that did not happen, or something in it was wrong. Do not rely on the backups until it is solved. Tell the person who looks after the server today.'],
+        'staff.backup_deletions_red' => ['মোছার তালিকা বাইরে যাচ্ছে না', 'যা মোছা হয়েছে তার তালিকা প্রতি ঘণ্টায় বাইরে রাখা হয়, যাতে ব্যাকআপ ফেরালে মোছা রোগী ফিরে না আসে। কয়েক ঘণ্টা ধরে তা হচ্ছে না। যিনি সার্ভার দেখেন তাঁকে আজই জানান।', 'The list of deletions is not sent out', 'What was deleted is written down outside every hour, so that a deleted patient does not come back with a restore. For some hours this has not happened. Tell the person who looks after the server today.'],
+        'staff.backup_well' => ['ব্যাকআপ আবার ঠিক আছে', 'ব্যাকআপের যে সমস্যার কথা জানানো হয়েছিল তা আর নেই। আপনার কিছু করতে হবে না।', 'The backups are well again', 'The problem with the backups that we told you about is over. There is nothing for you to do.'],
+    ];
+
+    /**
      * To the staff who read the message log (plan-WP-15 decision 6), in the app and by mail. {{pot}} is the name that the setting
      * `sms.daily_parts` gives it. As SECURITY.
      *
@@ -733,7 +747,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::BACKUPS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -746,7 +760,7 @@ final class NotificationTemplateSeeder extends Seeder
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
         }
-        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::BACKUPS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }
