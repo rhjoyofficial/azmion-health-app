@@ -7,6 +7,7 @@ use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Services\Models\ServiceOrder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -67,13 +68,14 @@ it('puts no paper that ended back into the papers of the patient', function (): 
     $order = w25p_ordered();
     HealthRecordFixtures::older('9 years');
     HealthRecordFixtures::nights();
-    $queries = 0;
-    DB::listen(function () use (&$queries): void {
-        $queries++;
+    $paper = (string) DB::table('prescription_versions')->where('id', $order->prescription_version_id)->value('prescription_id');
+    $touched = false;
+    DB::listen(function (QueryExecuted $query) use (&$touched, $paper): void {
+        $touched = $touched || in_array($paper, $query->bindings, true);
     });
     app()->call([new FillPatientRowsJob, 'handle']);
-    // One question and no try: it takes the oldest papers first, so those it can do nothing for would keep all others waiting.
-    expect($queries)->toBe(1);
+    // Not even tried: it takes the oldest papers first, so those it can do nothing for would keep all others waiting.
+    expect($touched)->toBeFalse();
 
     expect(DB::table('prescription_versions')->where('id', $order->prescription_version_id)->whereNotNull('emptied_at')->exists())->toBeTrue()
         ->and(DB::table('vault_items')->where('person_id', $this->record['person']->id)->count())->toBe(0)

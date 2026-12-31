@@ -7,7 +7,6 @@ use App\Core\Database\Partitions;
 use App\Core\DataRights\HealthRecord\HealthRecordRule;
 use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\Retention\RetentionNight;
-use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\SealCheck;
 use Illuminate\Support\Facades\Artisan;
@@ -69,32 +68,32 @@ function w25s_run(string $rule = HealthRecordRule::KEY, string $status = 'done')
 function w25s_line(string $version, string $run, array $other = []): void
 {
     DB::table('deletion_logs')->insert([...['data_type' => 'prescription_versions', 'record_id' => $version, 'person_id' => test()->record['person']->id, 'method' => 'deleted', 'trigger' => 'retention',
-        'rule_key' => HealthRecordYears::RULE, 'rule_value' => '5', 'job_run_id' => $run, 'files_deleted' => 0, 'deleted_at' => test()->clock->now()], ...$other]);
+        'rule_key' => HealthRecordYears::RULE, 'rule_value' => '5', 'job_run_id' => $run, 'files_deleted' => 0, 'deleted_at' => test()->clock->now()->format('Y-m-d H:i:s.uP')], ...$other]);
 }
 
 it('is silent about a paper that went with its record, and about one that stays emptied for an order, and counts them', function (): void {
-    $order = PharmacyFixtures::sent($this->record['user'], $ordered = HealthRecordFixtures::signedPaper($this->record['person']), PharmacyFixtures::pharmacy($this->record['person']),
+    $other = HealthRecordFixtures::whole('Karim Ali');
+    $order = PharmacyFixtures::sent($other['user'], $ordered = HealthRecordFixtures::signedPaper($other['person']), PharmacyFixtures::pharmacy($other['person']),
         ['itemIds' => [PharmacyFixtures::items((string) $ordered->current_version_id)[0]]]);
     w25s_byForce(fn () => DB::table('service_orders')->where('id', $order->id)->update(['status' => 'cancelled']));
     app(AuditLogger::class)->audit('prescription.cancelled', PrescriptionVersion::query()->findOrFail($this->version));
     $this->clock->advance('24 hours');
     w25s_look();
     w25s_later('1900 days');
-    expect(HealthRecordFixtures::nights()->deleted)->toBe(1);
+    expect(HealthRecordFixtures::nights()->deleted)->toBe(2);
 
     $look = w25s_look();
     expect($look['problems'])->not->toContain($this->version)->not->toContain((string) $ordered->current_version_id)
-        // With the two papers the record itself came with.
-        ->and($look['ended'])->toBe(3)
-        ->and(Artisan::output())->toBeString();
+        ->and($look['ended'])->toBe(2)
+        ->and(DB::table('prescription_versions')->whereNotNull('emptied_at')->pluck('id')->all())->toBe([$ordered->current_version_id]);
     Artisan::call('prescriptions:verify');
-    expect(Artisan::output())->toContain('3 ended with their health record since the last list');
+    expect(Artisan::output())->toContain('2 ended with their health record since the last list');
 
     // The next list starts the count anew.
-    $other = HealthRecordFixtures::signedPaper(HealthRecordFixtures::whole('Karim Ali')['person']);
+    HealthRecordFixtures::signedPaper(HealthRecordFixtures::whole('Salma Khatun')['person']);
     w25s_look();
     $this->clock->advance('24 hours');
-    expect(w25s_look()['ended'])->toBe(0)->and(Prescription::query()->whereKey($other->id)->exists())->toBeTrue();
+    expect(w25s_look()['ended'])->toBe(0);
 });
 
 it('cries about a young paper that is gone, however well its line and its run are forged', function (string $days, bool $isLawful): void {
@@ -144,7 +143,7 @@ it('cries about a paper that was emptied by force, or whose hashes are others th
 ]);
 
 it('cries about a paper that was emptied before it came into a list', function (): void {
-    $young = (string) HealthRecordFixtures::signedPaper($this->record['person'])->current_version_id;
+    $young = (string) HealthRecordFixtures::signedPaper(HealthRecordFixtures::whole('Karim Ali')['person'])->current_version_id;
     w25s_byForce(fn () => DB::table('prescription_versions')->where('id', $young)->update(['emptied_at' => $this->clock->now()]));
 
     expect(w25s_look()['problems'])->toContain("version {$young}: was emptied and stands in no list");

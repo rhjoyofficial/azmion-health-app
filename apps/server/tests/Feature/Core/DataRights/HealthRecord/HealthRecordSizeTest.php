@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\HealthRecord\DeleteEndedFilesJob;
 use App\Core\DataRights\HealthRecord\HealthRecordRule;
 use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\Retention\RetentionTerm;
 use App\Models\User;
+use App\Modules\Prescriptions\Support\EndedPapers;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\HealthRecordFixtures;
@@ -17,17 +19,42 @@ beforeEach(function (): void {
     $this->clock = HealthRecordFixtures::boot();
 });
 
-it('starts with the people who are here for long enough, and finds them by an index among 200,000', function (): void {
-    DB::statement("INSERT INTO persons (id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, created_at, updated_at) SELECT uuidv7(), 'P', '1980-01-01', 'female', 'bn', 0, ?, now() - (n % 1500) * interval '1 day', now() FROM generate_series(1, 200000) n", [User::factory()->create()->id]);
+/** The plan of the one question with these words in it, that $work asks. */
+function w25z_plan(string $words, callable $work): string
+{
     $asked = [];
-    DB::listen(function (QueryExecuted $query) use (&$asked): void {
-        if (str_contains($query->sql, 'AS past')) {
+    DB::listen(function (QueryExecuted $query) use (&$asked, $words): void {
+        if (str_contains($query->sql, $words)) {
             $asked[] = [$query->sql, $query->bindings];
         }
     });
-    app(HealthRecordRule::class)->count(new RetentionTerm(HealthRecordYears::RULE, 5, $this->clock->now()));
+    $work();
+    expect($asked)->toHaveCount(1);
 
-    expect($asked)->toHaveCount(1)->and(IndexPlan::of(...$asked[0]))->toMatch('/(Index Scan using|Index Only Scan using|Bitmap Index Scan on) persons_created_index/');
+    return IndexPlan::of(...$asked[0]);
+}
+
+it('starts with the people who are here for long enough, and finds them by an index among 200,000', function (): void {
+    DB::statement("INSERT INTO persons (id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, created_at, updated_at) SELECT uuidv7(), 'P', '1980-01-01', 'female', 'bn', 0, ?, now() - (n % 1500) * interval '1 day', now() FROM generate_series(1, 200000) n", [User::factory()->create()->id]);
+
+    expect(w25z_plan('AS past', fn () => app(HealthRecordRule::class)->count(new RetentionTerm(HealthRecordYears::RULE, 5, $this->clock->now()))))
+        ->toMatch('/(Index Scan using|Index Only Scan using|Bitmap Index Scan on) persons_created_index/');
+});
+
+it('finds the files that still have to go by an index among 200,000', function (): void {
+    DB::statement("INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption) SELECT uuidv7(), 'vault', 'many/' || n, 'application/pdf', 1000, sha256(n::text::bytea), 'bucket' FROM generate_series(1, 200000) n");
+
+    expect(w25z_plan('"ended_person_id" is not null', fn () => app()->call([new DeleteEndedFilesJob, 'handle'])))
+        ->toMatch('/(Index Scan using|Index Only Scan using|Bitmap Index Scan on) files_ended_index/');
+});
+
+it('finds the line of a paper that is gone by an index among 200,000', function (): void {
+    DB::statement("INSERT INTO deletion_logs (data_type, record_id, method, trigger, rule_key, rule_value, files_deleted, job_run_id, deleted_at)
+        SELECT CASE WHEN n % 10 = 0 THEN 'prescription_versions' ELSE 'observations' END, uuidv7(), 'deleted', 'retention', ?, '5', 0, uuidv7(), now() FROM generate_series(1, 200000) n", [HealthRecordYears::RULE]);
+    $paper = (string) DB::table('deletion_logs')->where('data_type', 'prescription_versions')->value('record_id');
+
+    expect(w25z_plan('FROM deletion_logs l', fn () => app(EndedPapers::class)->lawful([$paper => $this->clock->now()->subYears(6)], [])))
+        ->toMatch('/(Index Scan using|Index Only Scan using|Bitmap Index Scan on) deletion_logs_paper_index/');
 });
 
 it('ends ten years with 2,000 values and 300 papers in one go, and asks the database no more often than for a small record', function (): void {
