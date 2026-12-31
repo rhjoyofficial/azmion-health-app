@@ -111,7 +111,7 @@ return [
         // The time in the line and a missed consult, with the booking.
         'no_show_records.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
-        // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
+        // No key to a person: these hang on their booking. The form and the recording go when the years are over (HealthRecordRule).
         'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // Why the doctor could not come is not in the copy: it is the doctor's own, and may be an illness (plan-WP-19 decision 19).
         'booking_interventions.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
@@ -197,6 +197,8 @@ return [
         'observations.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: values a doctor or a lab wrote and values that raised an alert stay restricted until retention; values the person typed, and values the machine read out of a paper that is emptied, are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'timeline_entries.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: entries of kept items stay restricted until retention; entries of deleted uploads are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'files.owner_person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
+        // The same person once more, from the end of the health record until the content of the file is gone.
+        'files.ended_person_id' => ['subject' => 'person', 'export' => 'none: the file belongs to a record that has ended', 'erase' => 'keep_tombstoned: the content goes with the next run, the row stays without a name', 'owner_wp' => 'WP-25', 'implemented' => true],
         'upload_sessions.person_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],

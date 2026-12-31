@@ -50,4 +50,4 @@ Tests against a real call server: group `livekit` (`tests/Feature/Calls/RemovedT
 
 ## What goes after its time (plan-WP-25)
 
-`Retention\OldCallQuality`, `OldRecordingViews` (as long as a recording itself) and `OldCallMessages` (when the years of the health record of that patient are over, not when the message is old) are rules of the nightly deletion (`app/Core/README.md`, `DataRights\Retention`). The guards of `recording_access_logs` and `call_messages` each have one door for them, and that of `call_messages` asks for a legal hold once more.
+`Retention\OldCallQuality` and `OldRecordingViews` (as long as a recording itself) are rules of the nightly deletion (`app/Core/README.md`, `DataRights\Retention`). The guard of `recording_access_logs` has a door for them. The messages of a call go with the whole health record (`DataRights\CallRecord`).

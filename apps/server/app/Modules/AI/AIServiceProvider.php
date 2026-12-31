@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AI;
 
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
@@ -13,6 +14,7 @@ use App\Modules\AI\Contracts\AidsOfCase;
 use App\Modules\AI\Contracts\AiWork;
 use App\Modules\AI\DataRights\AiDraftsSection;
 use App\Modules\AI\DataRights\ChatsSection;
+use App\Modules\AI\DataRights\HelperUses;
 use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Listeners\FollowTheCall;
 use App\Modules\AI\Listeners\FollowTheVisit;
@@ -52,6 +54,7 @@ final class AIServiceProvider extends ServiceProvider
         $this->app->bind(VisitBrief::class, ShowBrief::class);
         $this->app->bind(AidsOfCase::class, LinkOfCase::class);
         $this->app->tag([AiDraftsSection::class, ChatsSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([HelperUses::class], UsesHealthRecord::TAG);
         $this->app->singleton(HelperTopicEntries::class);
         $this->app->singleton(MedicineExplanationEntries::class);
         $this->app->tag([HelperTopicEntries::class, MedicineExplanationEntries::class], RuleSetService::ENTRY_HANDLERS);

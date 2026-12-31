@@ -11,6 +11,7 @@ use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
 use Database\Factories\Prescriptions\PrescriptionVersionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,6 +58,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $seal_key_id
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $cancelled_by
+ * @property CarbonImmutable|null $emptied_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -67,6 +69,12 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
     use HasFactory, ModuleRecord;
 
     protected $table = 'prescription_versions';
+
+    /** One that ended with its health record and stays only for an order is on no page and in no list any more. */
+    protected static function booted(): void
+    {
+        self::addGlobalScope('not_emptied', static fn (Builder $papers) => $papers->whereNull('prescription_versions.emptied_at'));
+    }
 
     /**
      * What stands in the log as it is: the name and the hash of a list of seals (SealLists), which the nightly check compares, that a
@@ -97,6 +105,7 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
             'record_hash' => Bytea::class,
             'seal' => Bytea::class,
             'cancelled_at' => 'immutable_datetime',
+            'emptied_at' => 'immutable_datetime',
             'version_no' => 'integer',
             'follow_up_after_days' => 'integer',
             'video_seconds_at_sign' => 'integer',

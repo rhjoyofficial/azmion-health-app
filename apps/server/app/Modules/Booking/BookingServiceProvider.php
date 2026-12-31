@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking;
 
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Directory\DoctorNow;
 use App\Core\Notify\AskAgain;
@@ -16,7 +18,9 @@ use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
 use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Contracts\VisitBrief;
+use App\Modules\Booking\DataRights\BookingRecord;
 use App\Modules\Booking\DataRights\BookingSection;
+use App\Modules\Booking\DataRights\BookingUses;
 use App\Modules\Booking\DataRights\LiveBookingBlocker;
 use App\Modules\Booking\DataRights\LiveBookingRemoval;
 use App\Modules\Booking\Defaults\NoAlerts;
@@ -99,6 +103,8 @@ final class BookingServiceProvider extends ServiceProvider
         $this->app->bind(ConsultEnds::class, BookingEnds::class);
         $this->app->tag(BookingPurpose::class, CheckoutPurpose::TAG);
         $this->app->tag(BookingSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag([BookingUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([BookingRecord::class], HealthRecordPart::TAG);
         $this->app->tag(LiveBookingBlocker::class, PersonDataRegistry::BLOCKERS);
         $this->app->tag(LiveBookingRemoval::class, PersonDataRegistry::REMOVAL_CHECKS);
     }

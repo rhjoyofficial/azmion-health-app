@@ -9,7 +9,6 @@ use App\Modules\AI\Jobs\ThrowAwayOldJob;
 use App\Modules\AI\Models\AiDraft;
 use App\Modules\AI\Models\AiDraftItem;
 use App\Modules\AI\Models\AiJob;
-use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\VoiceNote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +18,7 @@ use Tests\Support\AiServiceFake;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\HealthRecordFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RosterFixtures;
@@ -155,7 +155,7 @@ it('takes the words of the AI along when the years of the form and the recording
     $jobs = AiJob::query()->count();
     $this->clock->set('2033-01-20 04:00:00');
     app(Partitions::class)->ensureAll();
-    app()->call([new PurgeIntakeAfterYearsJob, 'handle']);
+    HealthRecordFixtures::nights();
 
     expect([IntakeForm::query()->count(), VoiceNote::query()->count()])->toBe([0, 0])->and(($this->words)())->toBe([])->and(AiJob::query()->count())->toBe($jobs);
 });
