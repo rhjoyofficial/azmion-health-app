@@ -13,6 +13,7 @@ use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\DoctorPortal\Support\NoteState;
 use App\Modules\DoctorPortal\Support\WorkAccess;
+use App\Modules\DoctorPortal\Support\WorkPermissions;
 use App\Modules\Prescriptions\Actions\Drafts\ShowDraft;
 use App\Modules\Prescriptions\Http\Support\RxAddresses;
 

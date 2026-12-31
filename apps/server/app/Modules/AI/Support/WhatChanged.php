@@ -67,7 +67,10 @@ final readonly class WhatChanged
 
     /**
      * @param  Proposal  $one
-     * @param  list<Medicine>  $left  what no proposal accounts for yet
+     * @param  array<int, Medicine>  $left  what no proposal accounts for yet
+     *
+     * @param-out array<int, Medicine>  $left
+     *
      * @return 'kept'|'edited'|'removed'
      */
     private static function medicine(array $one, array &$left): string
@@ -75,7 +78,6 @@ final readonly class WhatChanged
         foreach ($one['medicineId'] === null ? [] : $left as $place => $medicine) {
             if ($medicine['id'] === $one['medicineId']) {
                 unset($left[$place]);
-                $left = array_values($left);
 
                 return $one['days'] === null || $one['days'] === $medicine['days'] ? 'kept' : 'edited';
             }

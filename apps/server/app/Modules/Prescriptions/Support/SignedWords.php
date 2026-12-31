@@ -26,8 +26,8 @@ final class SignedWords
 
         return [
             'versionId' => $version->id,
-            'medicines' => PrescriptionItem::query()->where('version_id', $version->id)->orderBy('sort')->get(['id', 'medicine_id', 'duration_days'])
-                ->map(static fn (PrescriptionItem $item): array => ['id' => $item->medicine_id, 'days' => $item->duration_days])->values()->all(),
+            'medicines' => array_values(PrescriptionItem::query()->where('version_id', $version->id)->orderBy('sort')->get(['id', 'medicine_id', 'duration_days'])
+                ->map(static fn (PrescriptionItem $item): array => ['id' => $item->medicine_id, 'days' => $item->duration_days])->all()),
             'tests' => array_values(PrescriptionTest::query()->where('version_id', $version->id)->orderBy('sort')->get(['id', 'test_name'])->map(static fn (PrescriptionTest $test): string => $test->test_name)->all()),
             'advice' => trim($version->advice_bn."\n".$version->advice_en),
         ];
