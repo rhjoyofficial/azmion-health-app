@@ -293,6 +293,8 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 | D17 | Work desk: about 15 lines | 22 kinds, each from the module that owns the work, each with its way to the list. Consults a doctor has not finished have no page in the admin panel: the line says to phone the doctor |
 | D18 | The file is made on a normal queue and opened by one address | Queue `report-files` with a worker of its own, so a year of money never stands before the own data of a patient. The button asks again whether the right still holds and leads to a signed address of some minutes; that address asks too |
 | D19 | A tile opens the list or the report behind it | The complaints tile opens none: that report shows only what the own list shows, and the number counts all. The approver gets no way to a day |
+| D20 | A plan day reminds of what is agreed to | The desk line also stands after the day, until the batch is made, and then only for withdrawals agreed to by the end of that day. Every second week is counted from the week of the first batch that was not cancelled |
+| D21 | GET for the list for the bank | POST: each time writes an audit row, and an address with whole account numbers behind it should not stand in the history of a browser. The file is in the answer itself (JSON); its folder is empty again before the answer leaves. It holds the lines that are still to be paid, not the paid ones: whoever sends the list twice pays nobody twice |
 
 ## Gate
 
