@@ -64,7 +64,7 @@ At ten times as many orders the last three need a second look.
 
 ## In a real browser
 
-`service-orders.browser.test.tsx`, on this PC on `2535a4a24`: 60 passed. Six pages (sending to a pharmacy, the order at the pharmacy before and after its price, the list, one order and the sums of the office), light and dark, Bangla and English, at 360 and 1440, and at 360 with text of 130 %: nothing wider than the screen, nothing against a screen reader, targets for a finger. Five pictures were looked at by the builder.
+`service-orders.browser.test.tsx`, on this PC on `2535a4a24`: 60 passed. Six pages (sending to a pharmacy, the order at the pharmacy before and after its price, the list, one order and the sums of the office), light and dark, Bangla and English, at 360 and 1440, and at 360 with text of 130 %: nothing wider than the screen, nothing against a screen reader, targets for a finger. Five pictures were looked at by the builder. Run again after the history of the order page had changed, with the pages of `7130a3b89`: 60 passed.
 
 - The first run failed in 7 of 60: links too low for a finger and one button too wide. Both are repaired.
 - The pictures showed the office a history that said "sent to you". The office has its own words now.
