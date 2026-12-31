@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\HealthRecord\HealthRecordRule;
 use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\Retention\RetentionTerm;
+use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\HealthRecordFixtures;
@@ -17,7 +18,7 @@ beforeEach(function (): void {
 });
 
 it('starts with the people who are here for long enough, and finds them by an index among 200,000', function (): void {
-    DB::statement("INSERT INTO persons (id, display_name, birth_date, sex, preferred_language, created_at, updated_at) SELECT uuidv7(), 'P', '1980-01-01', 'female', 'bn', now() - (n % 1500) * interval '1 day', now() FROM generate_series(1, 200000) n");
+    DB::statement("INSERT INTO persons (id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, created_at, updated_at) SELECT uuidv7(), 'P', '1980-01-01', 'female', 'bn', 0, ?, now() - (n % 1500) * interval '1 day', now() FROM generate_series(1, 200000) n", [User::factory()->create()->id]);
     $asked = [];
     DB::listen(function (QueryExecuted $query) use (&$asked): void {
         if (str_contains($query->sql, 'AS past')) {

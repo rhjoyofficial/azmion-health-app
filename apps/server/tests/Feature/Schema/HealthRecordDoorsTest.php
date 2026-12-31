@@ -95,5 +95,10 @@ it('lets nobody change a signed word through the door: an old paper is emptied w
         ->and($change('call_messages', ['body_enc' => 'x']))->toBe('refused')
         ->and($change('prescription_versions', ['diagnosis_enc' => 'x']))->toBe('refused')
         ->and($change('prescription_versions', ['diagnosis_enc' => 'x', 'emptied_at' => now()]))->toBe('refused')
-        ->and($change('prescription_versions', ['signed_at' => now(), 'emptied_at' => now(), 'advice_bn' => null, 'pdf_file_id' => null, 'safety_facts_enc' => null, 'check_number_enc' => null]))->toBe('refused');
+        ->and($change('prescription_versions', ['signed_at' => now(), 'emptied_at' => now(), 'advice_bn' => null, 'pdf_file_id' => null, 'safety_facts_enc' => null, 'check_number_enc' => null]))->toBe('refused')
+        // Of a line only what the patient wrote or proved is emptied; what was signed stays as it was signed.
+        ->and($change('prescription_items', ['name_snapshot' => 'Another medicine']))->toBe('refused')
+        ->and($change('prescription_items', ['duration_days' => 90, 'instructions_bn' => null, 'prior_evidence_vault_item_id' => null, 'prior_evidence_confirmed' => false]))->toBe('refused')
+        ->and($change('prescription_items', ['instructions_bn' => 'x', 'own_words_agree' => true]))->toBe('refused')
+        ->and($change('prescription_items', ['instructions_bn' => null, 'prior_evidence_vault_item_id' => null, 'prior_evidence_confirmed' => false]))->toBe('changed');
 });

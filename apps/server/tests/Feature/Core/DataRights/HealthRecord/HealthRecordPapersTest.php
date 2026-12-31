@@ -9,6 +9,7 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\SealCheck;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\HealthRecordFixtures;
@@ -68,7 +69,10 @@ it('puts no paper that ended back into the papers of the patient', function (): 
     $order = w25p_ordered();
     HealthRecordFixtures::older('9 years');
     HealthRecordFixtures::nights();
+    Exceptions::fake();
     app()->call([new FillPatientRowsJob, 'handle']);
+    // Not even tried: a try each night would fill its list with papers it can do nothing for.
+    Exceptions::assertNothingReported();
 
     expect(DB::table('prescription_versions')->where('id', $order->prescription_version_id)->whereNotNull('emptied_at')->exists())->toBeTrue()
         ->and(DB::table('vault_items')->where('person_id', $this->record['person']->id)->count())->toBe(0)
