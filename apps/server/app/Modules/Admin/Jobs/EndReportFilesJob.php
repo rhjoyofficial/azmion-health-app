@@ -8,6 +8,7 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
+use App\Core\Sheets\SheetFolder;
 use App\Core\Time\Clock;
 use App\Modules\Admin\Models\ReportExport;
 use App\Modules\Admin\Reports\ReportRefused;
@@ -19,7 +20,8 @@ use Illuminate\Support\Str;
 
 /**
  * Every hour: the file of a report whose days are over goes, with a line in `deletion_logs`; and an order nobody works on any more says so,
- * or the same report could never be ordered again (plan-WP-24 decision 11). Accounts does the same for the copies of the own data.
+ * or the same report could never be ordered again (plan-WP-24 decision 11). And what a killed
+ * worker left of a table goes (SheetFolder). Accounts does the same for the copies of the own data.
  */
 final class EndReportFilesJob implements ShouldQueue
 {
@@ -40,8 +42,9 @@ final class EndReportFilesJob implements ShouldQueue
         $this->onQueue(QueueName::ReportFiles);
     }
 
-    public function handle(FileStore $files, SettingsService $settings, Clock $clock): void
+    public function handle(FileStore $files, SettingsService $settings, Clock $clock, SheetFolder $folders): void
     {
+        $folders->sweep();
         $now = $clock->now();
         ReportExport::query()->whereIn('status', ReportExport::WAITING)->where('updated_at', '<', $now->subHours(self::WAITS_HOURS))
             ->update(['status' => 'failed', 'failed_reason' => ReportRefused::STOPPED, 'updated_at' => $now]);

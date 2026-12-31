@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Actions\Payouts;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Sheets\SheetFolder;
 use App\Core\Sheets\SheetWriter;
 use App\Core\Ui\Words;
 use App\Models\User;
@@ -16,19 +17,18 @@ use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * The approved batch as a table for the bank (plan-WP-24 decision 14): the lines that are still to be paid, with the whole account numbers. It goes
- * straight to whoever asked; its folder is empty again before the answer leaves. No bank has given us a form of its own yet.
+ * straight to whoever asked and is kept nowhere. No bank has given us a form of its own yet.
  */
 final readonly class BankList
 {
     private const array HEADS = ['line', 'holder', 'way', 'provider', 'branch', 'number', 'amount', 'reference'];
 
-    public function __construct(private DoctorPayees $doctors, private TwoPeople $people, private AuditLogger $audit) {}
+    public function __construct(private DoctorPayees $doctors, private TwoPeople $people, private AuditLogger $audit, private SheetFolder $folders) {}
 
     /**
      * @param  key-of<SheetWriter::MIME>  $format
@@ -42,6 +42,7 @@ final readonly class BankList
         foreach (ReadItemAccount::KEYS as $key) {
             Gate::forUser($by)->authorize($key);
         }
+        $this->folders->sweep();
 
         return DB::transaction(function () use ($by, $runId, $format): array {
             $run = PayoutRun::query()->lockForUpdate()->findOrFail($runId);
@@ -51,7 +52,7 @@ final readonly class BankList
             }
             $this->audit->audit('payout_run.bank_list', $run, after: ['kind' => $format, 'items_count' => count($rows)]);
 
-            return ['name' => "bank-list-{$run->scheduled_for->toDateString()}.{$format}", 'mime' => SheetWriter::MIME[$format], 'content' => base64_encode(self::written($rows, $format))];
+            return ['name' => "bank-list-{$run->scheduled_for->toDateString()}.{$format}", 'mime' => SheetWriter::MIME[$format], 'content' => base64_encode($this->written($rows, $format))];
         }, 3);
     }
 
@@ -78,21 +79,26 @@ final readonly class BankList
         return $rows;
     }
 
-    /** @param  list<list<int|string|null>>  $rows */
-    private static function written(array $rows, string $format): string
+    /**
+     * A CSV is written in memory alone. The parts of an XLSX need a folder, gone again before the answer leaves.
+     *
+     * @param  list<list<int|string|null>>  $rows
+     */
+    private function written(array $rows, string $format): string
     {
-        $folder = storage_path('framework/cache/bank-list-'.Str::uuid7());
-        File::ensureDirectoryExists($folder, 0700);
-        try {
-            $sheet = SheetWriter::open("{$folder}/list", $format, $folder);
-            $sheet->row(array_map(static fn (string $head): string => Words::get("money_office.bank_list.{$head}"), self::HEADS));
-            array_map($sheet->row(...), $rows);
-            $sheet->row([Words::get('money_office.bank_list.sum'), null, null, null, null, null, (int) array_sum(array_column($rows, 6)), null]);
-            $sheet->close();
+        return $format === 'csv' ? self::table($rows, $format) : $this->folders->during('bank-list', static fn (string $folder): string => self::table($rows, $format, $folder));
+    }
 
-            return File::get("{$folder}/list");
-        } finally {
-            File::deleteDirectory($folder);
-        }
+    /** @param  list<list<int|string|null>>  $rows */
+    private static function table(array $rows, string $format, ?string $folder = null): string
+    {
+        $memory = fopen('php://memory', 'w+b') ?: throw new RuntimeException('no memory for the list');
+        $sheet = SheetWriter::open($memory, $format, $folder);
+        $sheet->row(array_map(static fn (string $head): string => Words::get("money_office.bank_list.{$head}"), self::HEADS));
+        array_map($sheet->row(...), $rows);
+        $sheet->row([Words::get('money_office.bank_list.sum'), null, null, null, null, null, (int) array_sum(array_column($rows, 6)), null]);
+        $sheet->close();
+
+        return stream_get_contents($memory, offset: 0) ?: throw new RuntimeException('the list is empty');
     }
 }

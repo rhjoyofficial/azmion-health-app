@@ -14,6 +14,7 @@ Areas, CMS entries and versions, incidents with their events, quality reviews, r
 - `Metrics/ReadStaffHome`: the tiles and the work desk of whoever signs in. `DailyMetricsJob` (01:30 Dhaka) counts the last three days into `daily_metrics`; `POST /admin/metrics` counts one day again.
 - `Reports/Question` is the one door: which report, which days, which choice, and whether they see rows or sums. `ReadReport` gives the page, `ReportFile` writes the file. Both read at one moment, and nothing else waits for them.
 - A file: `OrderReport` > `MakeReportFileJob` (queue `report-files`) > `ReportFileController`. The right is asked when it is ordered, made and taken. `EndReportFilesJob` takes it away after `retention.exports.days`.
+- While a table is written it stands in `storage/framework/cache/sheets` (`Core/Sheets/SheetFolder`). A killed process leaves its folder there; `EndReportFilesJob` takes away every hour what is older than one hour, and each list for the bank does it too, for a web server with a disk of its own.
 - A new report: write a `Report` in the module that owns the rows, tag it, and add its words to `lang/json/reports`. Its sums must come from somewhere else than its rows, or the look at the end says nothing.
 
 ## For later work packages

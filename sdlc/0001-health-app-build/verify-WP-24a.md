@@ -1,6 +1,6 @@
 # Verify: WP-24a The first page of the office, the work desk, the reports with files, the payout day
 
-- Reads `plan-WP-24.md` with its "Departures while building (24a)", D1 to D22. 24b (incidents, audit log) and 24c (health worker) have their own files later.
+- Reads `plan-WP-24.md` with its "Departures while building (24a)", D1 to D23. 24b (incidents, audit log) and 24c (health worker) have their own files later.
 - Everything ran on made-up data. **No real order, consult or payment was counted, no file went to a real bank, and nothing is live.**
 - PHP ran in one-off containers and on GitHub, on test databases whose names begin with `dorodi_test`.
 
@@ -36,6 +36,7 @@
 | The count of the night can run twice and counts the late ones of three days again | `DailyMetricsTest` |
 | Finance is told once on the day of the plan, only when something waits | `PayoutDueTest`, `PayoutPlanTest` |
 | The list for the bank: only who pays, after the PIN, never money of the own side, only an approved batch, only lines still to be paid, written down each time, kept nowhere | `BankListTest`, `payouts.test.tsx` |
+| What a killed process left of a table goes within the hour, and nothing else does: no other name, nothing younger, nothing behind a link. A CSV for the bank touches no disk | `SheetFolderTest`, `ReportFileTest`, `BankListTest` |
 | Pages in both languages, light and dark, no fault of axe | `reports.test.tsx`, `home-work.test.tsx`, `payouts.test.tsx` |
 
 ## Found while testing, and repaired

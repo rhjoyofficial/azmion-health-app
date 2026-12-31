@@ -22,15 +22,18 @@ final class SheetWriter
 
     private function __construct(private readonly WriterInterface $writer) {}
 
-    /** @param  string  $folder  an own folder for the parts of an XLSX while it is written */
-    public static function open(string $path, string $format, string $folder): self
+    /**
+     * @param  resource|string  $to  the path of a file, or an open stream, which stays open
+     * @param  string|null  $folder  a folder of SheetFolder for the parts of an XLSX while it is written; a CSV needs none
+     */
+    public static function open(mixed $to, string $format, ?string $folder = null): self
     {
         $writer = match ($format) {
             'csv' => new CsvWriter,
-            'xlsx' => new XlsxWriter(new Options(tempFolder: $folder)),
+            'xlsx' => new XlsxWriter(new Options(tempFolder: $folder ?? throw new InvalidArgumentException('an XLSX is written in a folder of its own'))),
             default => throw new InvalidArgumentException("no such format: {$format}"),
         };
-        $writer->openToFile($path);
+        is_string($to) ? $writer->openToFile($to) : $writer->openToStream($to);
 
         return new self($writer);
     }

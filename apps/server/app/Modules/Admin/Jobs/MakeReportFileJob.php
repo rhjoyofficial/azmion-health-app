@@ -8,6 +8,7 @@ use App\Core\Files\FileStore;
 use App\Core\Files\ObjectPath;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
+use App\Core\Sheets\SheetFolder;
 use App\Core\Sheets\SheetWriter;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -18,7 +19,6 @@ use App\Modules\Admin\Reports\ReportRights;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\File;
 use RuntimeException;
 use Throwable;
 
@@ -42,7 +42,7 @@ final class MakeReportFileJob implements ShouldQueue
         $this->onQueue(QueueName::ReportFiles);
     }
 
-    public function handle(ReportRights $rights, ReportFile $file, FileStore $files, SettingsService $settings, Clock $clock): void
+    public function handle(ReportRights $rights, ReportFile $file, FileStore $files, SettingsService $settings, Clock $clock, SheetFolder $folders): void
     {
         $now = $clock->now();
         $isMine = ReportExport::query()->whereKey($this->exportId)->where(fn (Builder $one): Builder => $one->where('status', 'queued')
@@ -53,11 +53,9 @@ final class MakeReportFileJob implements ShouldQueue
         }
 
         $before = app()->getLocale();
-        $folder = storage_path("framework/cache/report-{$export->id}");
         try {
             app()->setLocale((string) $export->params['locale']);
-            File::ensureDirectoryExists($folder, 0700);
-            $this->make($export, $folder, $rights, $file, $files, $settings, $clock);
+            $folders->during('report', fn (string $folder) => $this->make($export, $folder, $rights, $file, $files, $settings, $clock));
         } catch (ReportRefused $refused) {
             // A sum that does not add up is a mistake of ours: somebody must look. The others are said to whoever asked.
             $refused->reason === ReportRefused::SUMS_DIFFER && report($refused);
@@ -68,7 +66,6 @@ final class MakeReportFileJob implements ShouldQueue
             throw $e;
         } finally {
             app()->setLocale($before);
-            File::deleteDirectory($folder);
         }
     }
 
