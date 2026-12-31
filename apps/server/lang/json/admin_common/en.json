@@ -107,6 +107,7 @@
     "admin_common.action.deletion.stopped": "Deletion stopped",
     "admin_common.action.deletion.resumed": "Deletion goes on",
     "admin_common.action.deletion.erased": "Personal data erased",
+    "admin_common.action.restore.replayed": "A backup was brought back",
     "admin_common.history.subject.video": "Video",
     "admin_common.history.field.status": "State",
     "admin_common.history.field.publisher_type": "Whose video",

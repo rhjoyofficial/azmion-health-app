@@ -107,6 +107,7 @@
     "admin_common.action.deletion.stopped": "মুছে ফেলা থামানো হয়েছে",
     "admin_common.action.deletion.resumed": "মুছে ফেলা আবার চলছে",
     "admin_common.action.deletion.erased": "ব্যক্তিগত তথ্য মুছে ফেলা হয়েছে",
+    "admin_common.action.restore.replayed": "ব্যাকআপ ফিরিয়ে আনা হয়েছে",
     "admin_common.history.subject.video": "ভিডিও",
     "admin_common.history.field.status": "অবস্থা",
     "admin_common.history.field.publisher_type": "কার ভিডিও",
