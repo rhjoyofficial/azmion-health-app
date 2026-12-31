@@ -12,6 +12,7 @@ use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ConsultAccessResolver;
 use App\Core\Auth\Contracts\EmergencyAccessResolver;
+use App\Core\Auth\Contracts\InviteDoor;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
@@ -28,6 +29,7 @@ use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoSentInvitations;
 use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
+use App\Core\Auth\NoInvites;
 use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\DataRights\Defaults\NoBlockers;
@@ -240,6 +242,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AccountDisplayName::class, KindRoutedDisplayName::class);
         $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
+        $this->app->bindIf(InviteDoor::class, NoInvites::class);
         $this->app->bindIf(SentInvitations::class, NoSentInvitations::class);
         // plan-WP-08 decision 51: who is switched off is the Accounts module's answer.
         $this->app->bindIf(SwitchedOffPeople::class, NobodyOff::class);

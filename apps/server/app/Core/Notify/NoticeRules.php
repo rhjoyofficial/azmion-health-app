@@ -112,6 +112,8 @@ final class NoticeRules
             // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.
             'money.wallet_payout_sent', 'money.wallet_payout_paid', 'money.wallet_payout_refused', 'money.wallet_payout_back', 'money.wallet_changed',
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,
+            // In the app alone: tokens are no news that an SMS is worth, and another hand may hold the phone.
+            'perks.tokens_arrived' => null,
             // Work for the desk that looks after the AI: in the app alone.
             'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.

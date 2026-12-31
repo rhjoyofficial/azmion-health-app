@@ -23,8 +23,10 @@ use App\Modules\Perks\Models\TokenLot;
 use Carbon\CarbonImmutable;
 use Database\Factories\Perks\BionicLinkFactory;
 use Database\Factories\Perks\TokenLotFactory;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\PerkFixtures as Perks;
 
 /*
  * M14 Bionic perks (spec/02 section 15; plan-WP-05 decisions 5 to 9, 15 and review items R2, R4, R13, R19): what the
@@ -419,11 +421,12 @@ describe('invite_codes and invite_redemptions', function (): void {
     });
 
     it('freezes the code and the invitee, sets qualified_at once, and never deletes (R2)', function (): void {
+        $this->seed(SettingDefinitionSeeder::class);
         $redemption = InviteRedemption::factory()->create();
 
         schemaRefuses(fn () => $redemption->refresh()->update(['invitee_user_id' => User::factory()->create()->id]), 'code and invitee never change');
         schemaRefuses(fn () => $redemption->refresh()->update(['invite_code_id' => InviteCode::factory()->create()->id]), 'code and invitee never change');
-        $redemption->refresh()->update(['qualified_at' => CarbonImmutable::now()]);
+        Perks::inviteCounts($redemption);
         schemaRefuses(fn () => $redemption->refresh()->update(['qualified_at' => null]), 'qualified_at is set once');
         schemaRefuses(fn () => $redemption->refresh()->update(['qualified_at' => CarbonImmutable::now()->addDay()]), 'qualified_at is set once');
         schemaRefuses(fn () => $redemption->delete(), 'table invite_redemptions: DELETE refused');
@@ -432,13 +435,14 @@ describe('invite_codes and invite_redemptions', function (): void {
     });
 
     it('takes as reward only the invite_reward token entry of this redemption, after it qualified, once', function (): void {
+        $this->seed(SettingDefinitionSeeder::class);
         $redemption = InviteRedemption::factory()->create();
         $entryFor = fn (EntryKind $kind, string $sourceType, string $sourceId): string => TokenLotFactory::earn(
             (string) User::factory()->create()->id, 10, $kind, $sourceType, $sourceId);
 
         schemaRefuses(fn () => $redemption->refresh()->update(['reward_entry_id' => $entryFor(EntryKind::InviteReward, 'invite_redemption', $redemption->id)]),
             'invite_redemptions_reward_check');
-        $redemption->refresh()->update(['qualified_at' => CarbonImmutable::now()]);
+        Perks::inviteCounts($redemption);
         schemaRefuses(fn () => $redemption->refresh()->update(['reward_entry_id' => $entryFor(EntryKind::TokenEarn, 'invite_redemption', $redemption->id)]),
             'is not the token-book invite_reward entry of this redemption');
         schemaRefuses(fn () => $redemption->refresh()->update(['reward_entry_id' => $entryFor(EntryKind::InviteReward, 'invite_redemption', (string) Str::uuid7())]),

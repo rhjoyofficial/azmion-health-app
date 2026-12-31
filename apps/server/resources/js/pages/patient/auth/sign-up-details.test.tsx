@@ -26,6 +26,7 @@ const props: SignUpDetailsPageProps = {
     sexes: ['female', 'male', 'other'],
     languages: ['bn', 'en'],
     pinLength: 6,
+    takesInvites: true,
     problem: null,
     actions: { submit: '/app/sign-up/details', back: '/app/sign-up/back' },
 };
@@ -81,6 +82,21 @@ describe('sign-up details', () => {
         expect(
             screen.getByRole('textbox', { name: /Date of birth/ }),
         ).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('asks for an invite code only while invites are taken, and says what the friend will see', () => {
+        const { unmount } = renderKit(<SignUpDetails {...props} />);
+        expect(
+            screen.getByRole('textbox', { name: /Invite code/ }),
+        ).toHaveAccessibleDescription(
+            'Only if somebody gave you one. If the code is not known, your account is made without it. Whoever invited you may see later that a reward came, never your name or why.',
+        );
+        unmount();
+
+        renderKit(<SignUpDetails {...props} takesInvites={false} />);
+        expect(
+            screen.queryByRole('textbox', { name: /Invite code/ }),
+        ).toBeNull();
     });
 
     it('lists the upazilas of the chosen district only', async () => {

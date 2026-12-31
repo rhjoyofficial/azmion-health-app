@@ -149,6 +149,9 @@ export type PriceDiscount = {
     /** So much of it could be paid with tokens; 0: no switch. */
     mostTokenTaka: number;
     mostTokens: number;
+    /** All own tokens that may be used now, and those that end first; `at` is their last moment. */
+    freeTokens: number;
+    firstEnd: { at: string; tokens: number } | null;
 };
 
 export type PriceAnswer = {

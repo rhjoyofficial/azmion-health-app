@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\InviteDoor;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -46,6 +47,7 @@ final class RegisterPatient
         private readonly SettingsService $settings,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
+        private readonly InviteDoor $invites,
     ) {}
 
     /**
@@ -54,10 +56,11 @@ final class RegisterPatient
      * @param  array<string, mixed>  $ticks
      * @param  array<string, mixed>  $versions
      * @param  string  $shownLocale  the language of the texts shown, which is not the language chosen in the form
+     * @param  string|null  $inviteCode  who invited them; an unknown code changes nothing
      *
      * @throws CodeProblem|AuthProblem|ValidationException
      */
-    public function handle(Surface $surface, string $ticket, array $details, array $ticks, array $versions, string $shownLocale, DeviceInfo $device): SignInResult
+    public function handle(Surface $surface, string $ticket, array $details, array $ticks, array $versions, string $shownLocale, DeviceInfo $device, ?string $inviteCode = null): SignInResult
     {
         if (! $surface->isPatientSide()) {
             throw CodeProblem::purposeNotAllowed();
@@ -70,7 +73,7 @@ final class RegisterPatient
         }
 
         try {
-            return DB::transaction(function () use ($surface, $ticket, $details, $ticks, $versions, $shownLocale, $device, $birth): SignInResult {
+            return DB::transaction(function () use ($surface, $ticket, $details, $ticks, $versions, $shownLocale, $device, $birth, $inviteCode): SignInResult {
                 $row = $this->tickets->consume($ticket, TicketKind::SignUp, $surface);
                 $phoneHash = (string) $row->getAttribute('phone_hash');
                 $state = $row->getAttribute('state_enc');
@@ -110,6 +113,7 @@ final class RegisterPatient
 
                 $result = $this->flow->establish($surface, $user, $device, true);
                 $this->consent->handle($user, (string) $person->getKey(), $ticks, $versions, $shownLocale, 'signup', $result->deviceSessionId);
+                $this->invites->take($user, $inviteCode, $device->fingerprintHash);
 
                 return $result;
             });

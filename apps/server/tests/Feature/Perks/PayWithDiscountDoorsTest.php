@@ -89,6 +89,14 @@ it('spends the tokens of whoever pays, never those of the patient', function ():
     expect($toPay)->toBe(490)->and(DB::table('token_holds')->pluck('lot_id')->all())->toBe([$own->id]);
 });
 
+it('says how many tokens there are and when the first end, without those of another payment', function (): void {
+    Perks::tokens($this->user->id, 300, '2027-02-28 18:00:00+00'); // Midnight in Dhaka: good until the end of 28 February.
+    Perks::tokens($this->user->id, 100, '2027-02-28 06:00:00+00');
+    Perks::tokens($this->user->id, 1000, '2027-05-01 06:00:00+00');
+    PeopleFixtures::web($this->user);
+    expect(($this->ask)([])->assertOk()->json('discount'))->toMatchArray(['freeTokens' => 7400, 'firstEnd' => ['at' => '2027-02-28T17:59:59Z', 'tokens' => 400]]);
+});
+
 it('takes nothing but a short text and yes or no', function (array $sent, string $field): void {
     PeopleFixtures::web($this->user);
     ($this->ask)($sent)->assertStatus(422)->assertJsonPath("errors.{$field}", static fn (mixed $words): bool => $words !== null);

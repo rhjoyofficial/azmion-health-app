@@ -1,6 +1,6 @@
 # Perks module (M14)
 
-Bionic shop customers and links, perk tiers, customer types, coupons and their uses, invite codes, token earn rules, token lots, loyalty tiers and loyalty status (spec/02 section 15). WP-05 built the tables and plain models, WP-14a the discounts and their office pages; earning tokens, counting loyalty and invites come with WP-14b. Tokens live in the Core ledger (`reward_tokens` book, `App\Core\Ledger`); only `LedgerPoster` writes it. 120 tokens = 1 taka; a redeem rounds DOWN to whole taka and spends only the tokens needed.
+Bionic shop customers and links, perk tiers, customer types, coupons and their uses, invite codes, token earn rules, token lots, loyalty tiers and loyalty status (spec/02 section 15). WP-05 built the tables and plain models, WP-14a the discounts and their office pages, WP-14b earning, steps and invites; the shop is WP-14c. Tokens live in the Core ledger (`reward_tokens` book, `App\Core\Ledger`); only `LedgerPoster` writes it. 120 tokens = 1 taka; a redeem rounds DOWN to whole taka and spends only the tokens needed.
 
 ## How each token movement is posted (anything else is refused at COMMIT)
 
@@ -39,5 +39,14 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-14.md`. Payments decides wh
 - `Support/CodeTries`: ten wrong codes in ten minutes stop the codes of that login, never the payment. A try is counted before anybody looks and given back when the code is there, so many guesses at the same moment are all counted. A wrong, an ended and a switched-off code get the same answer.
 - `Support/OwnDoctor`: no code and no tokens at one's own consult.
 - `Actions/SaveCoupon`, `Actions/SaveStep`: the only ways to change what we give away. A step goes on, or gives more, only with a second person. A code needs one above `money.two_person_threshold_taka` in 30 days (`Support/AgreedTerms`; the database asks again).
-- `Support/ConsultCredits`: a finished consult writes one waiting row in `perk_credits`, however often its end is told. An error is reported and never stops the end of a call. WP-14b counts the rows after `payouts.earnings_hold_days`.
+- `Support/ConsultCredits`: a finished consult writes one waiting row in `perk_credits`, however often its end is told. An error is reported and never stops the end of a call. `CountPerksJob` counts the rows after `payouts.earnings_hold_days`.
 - `DataRights/PerksSection`: the tokens and the codes in the export of one's own data. The rows stay with the money records.
+
+## Earning (WP-14b)
+
+- `Actions/CountPerks`: one waiting row becomes tokens and a step, or nothing. Lock order: booking, basket, the row, the step, the token book. `FillCredits` writes at night the rows that a finished consult left out; it never writes one that was deleted after its years.
+- `Support/TokenPurse` makes, spends and ends tokens; `EndLotsJob` runs it at night. Nobody is told that tokens will end (plan-WP-14 decision 11).
+- `Actions/RecountLoyalty`: the step of the last `loyalty.window_days`; every night for all who have a row.
+- `Actions/RedeemInvite`, `Actions/PayInvites`: an invite is taken before the first basket and paid in the first days of a month, so that no reward tells the day of a consult. `asked_month` lets each friend be asked once a month. The sign-up reaches it through the Core contract `InviteDoor`.
+- `Payments/Contracts/KeptMoney`: how much of a basket is still here.
+- Answers for the app: `routes/api.php`. The addresses are in `openapi/openapi.yaml`.

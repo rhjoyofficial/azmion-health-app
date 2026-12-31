@@ -56,7 +56,8 @@ if (Test-Path $infraEnv) {
     $lines = [Collections.Generic.List[string]](Get-Content $infraEnv)
     $added = @()
     foreach ($name in $late.Keys) {
-        if ($existing[$name]) { continue }
+        # A setup of 30 or 31 December gave the recorder the id of the first key.
+        if ($existing[$name] -and -not ($name -eq 'RECORDER_S3_KEY' -and $existing[$name] -eq $existing['S3_ACCESS_KEY'])) { continue }
         $at = $lines.FindIndex([Predicate[string]] { param($l) $l -match "^$name=" })
         # Garage takes a key only in its own shape.
         $line = "$name=" + $(if ($name -eq 'RECORDER_S3_KEY') { 'GK' } else { '' }) + (New-Hex $late[$name])
@@ -71,7 +72,8 @@ if (Test-Path $infraEnv) {
     }
 } else {
     $text = Get-Content $infraExample -Raw
-    $text = $text -replace '__random_garage_key__', ('GK' + (New-Hex 16))
+    # A new one for each place: with one id for two keys the store refuses the recorder.
+    $text = [regex]::Replace($text, '__random_garage_key__', { param($m) 'GK' + (New-Hex 16) })
     $text = [regex]::Replace($text, '__random_hex32__', { param($m) New-Hex 32 })
     $text = [regex]::Replace($text, '__random__', { param($m) New-Hex 24 })
     [IO.File]::WriteAllText($infraEnv, $text)

@@ -111,6 +111,19 @@ const chunkGroups = [
         ),
         priority: 10,
     },
+    // The cover of a video goes alone, above the cards: the pages of the staff show covers too, and must not get the website with them.
+    {
+        name: 'video-cover',
+        test: ours('kit/media/cover'),
+        priority: 9,
+    },
+    // The card of a video and the list beside a player: the website and the patient area both show them, and left alone each became a
+    // small file of its own.
+    {
+        name: 'video-cards',
+        test: ours('site/(?:video-card|video-more)'),
+        priority: 8,
+    },
 ];
 
 /**

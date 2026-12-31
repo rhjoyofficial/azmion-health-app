@@ -2,9 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\ListQuery;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Support\DoctorSignal;
+use App\Modules\Perks\Actions\RecountLoyalty;
+use App\Modules\Perks\Jobs\CountPerksJob;
+use App\Modules\Perks\Jobs\EndLotsJob;
+use App\Modules\Perks\Jobs\RecountLoyaltyJob;
+use App\Modules\Perks\Support\InviteCodes;
+use App\Modules\Perks\Support\TokenHistory;
+use App\Modules\Perks\Support\TokenPages;
+use App\Modules\Perks\Support\TokenPurse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
@@ -22,7 +32,7 @@ uses(RefreshDatabase::class);
  * way to the database. The steps are a few rows of the office, so they are not on the list.
  */
 
-const PERK14_TABLES = ['coupons', 'coupon_redemptions', 'token_lots', 'token_holds', 'perk_returns', 'perk_credits', 'loyalty_status', 'bionic_links', 'checkouts', 'doctor_earnings'];
+const PERK14_TABLES = ['coupons', 'coupon_redemptions', 'token_lots', 'token_holds', 'perk_returns', 'perk_credits', 'loyalty_status', 'bionic_links', 'invite_codes', 'invite_redemptions', 'journal_lines', 'checkouts', 'doctor_earnings'];
 
 beforeEach(function (): void {
     Pay::boot();
@@ -61,4 +71,24 @@ it('for the list of the office, and for the signal at a withdrawal', function ()
 
     expect(($this->whole)(fn () => OfficeFixtures::visit('/admin/perks/coupons')->assertOk()))->toBe([])
         ->and(($this->whole)(fn () => app(DoctorSignal::class)->of([$this->booking->doctor_id])))->toBe([]);
+});
+
+it('for what the app shows, for the step and for the end of tokens', function (): void {
+    Perks::paid($this->user, $this->booking->id, 410, 'WELCOME50', 40);
+    InviteCodes::of($this->user->id);
+
+    expect(($this->whole)(function (): void {
+        app(TokenPages::class)->tokens($this->user->id);
+        app(TokenPages::class)->steps($this->user->id);
+        app(TokenPages::class)->invites($this->user->id);
+        app(TokenHistory::class)->of($this->user->id, ListQuery::from(new Request));
+    }))->toBe([])
+        ->and(($this->whole)(fn () => app(RecountLoyalty::class)->handle($this->user->id)))->toBe([])
+        ->and(($this->whole)(fn () => app(TokenPurse::class)->end($this->user->id)))->toBe([]);
+});
+
+it('for the runs of the night and the hour', function (): void {
+    foreach ([new EndLotsJob, new CountPerksJob, new RecountLoyaltyJob] as $job) {
+        expect(($this->whole)(fn () => app()->call([$job, 'handle'])))->toBe([], $job::class);
+    }
 });

@@ -238,6 +238,9 @@
     "payments.pay.code.on_nothing": "Code {code} takes nothing off here: other discounts pay it all already.",
     "payments.pay.code.off": "Take the code off",
     "payments.pay.code.first": "Your code is in the amount now. Look at it, then press again.",
+    "payments.pay.tokens_free": "You can use {tokens} tokens now.",
+    "payments.pay.tokens_until": "They are good until {day}.",
+    "payments.pay.tokens_part_until": "{tokens} of them are good until {day}.",
     "payments.pay.tokens": "Use my tokens",
     "payments.pay.tokens_worth": "Up to {taka} of this can be paid with your tokens.",
     "payments.pay.price_lost": "The new amount did not come. Please try again."

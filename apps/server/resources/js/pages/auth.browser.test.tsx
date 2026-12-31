@@ -519,6 +519,7 @@ const shots: Shot[] = [
                 sexes={['female', 'male', 'other']}
                 languages={['bn', 'en']}
                 pinLength={6}
+                takesInvites
                 problem={null}
                 actions={{
                     submit: '/app/sign-up/details',
