@@ -234,8 +234,7 @@ it('leads from an open review to the form of that booking, for whoever may read 
 
     expect($form())->toBe(['url' => PublicUrl::to("/admin/bookings/{$booking}/form"), 'reasonMin' => 20, 'reasonMax' => 500]);
     // A review that is done, or of somebody beside the patient, leads nowhere.
-    $person = DB::table('bookings')->where('id', $booking)->value('person_id');
-    $login = DB::table('persons')->where('id', $person)->value('user_id');
+    $login = (string) DB::table('bookings')->where('id', $booking)->value('booked_by_user_id');
     $phone = fn (string $user): array => (array) DB::table('users')->where('id', $user)->first(['phone_enc', 'phone_hash']);
     $own = $phone($lead->id);
     DB::table('users')->where('id', $lead->id)->update($phone($login));
