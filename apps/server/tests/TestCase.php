@@ -5,10 +5,12 @@ namespace Tests;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use PDO;
+use Tests\Support\AsksInUtc;
 use Tests\Support\ReleasesSavepoints;
 
 abstract class TestCase extends BaseTestCase
 {
+    use AsksInUtc;
     use ReleasesSavepoints;
 
     /**
@@ -24,6 +26,17 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->releaseSavepoints();
+        $this->watchZones();
+    }
+
+    /** Runs at the end of every test that is green so far: see AsksInUtc. */
+    protected function assertPostConditions(): void
+    {
+        parent::assertPostConditions();
+
+        if (($found = $this->takeNotAskedInUtc()) !== []) {
+            self::fail("The database was given a moment that is not in UTC and reads it as if it were (call ->utc()):\n".implode("\n", array_unique($found)));
+        }
     }
 
     /**
