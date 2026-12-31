@@ -119,6 +119,7 @@ export default function QualityReview(page: QualityReviewPage) {
             {page.form === null ? null : isFormOpen ? (
                 <FormWithReason
                     {...page.form}
+                    heading="h2"
                     name={t('recording_office.reviews.form_whose')}
                     onClose={() => setFormOpen(false)}
                 />
