@@ -52,8 +52,8 @@ final class EndOldAiWordsJob implements ShouldQueue
 
     public int $tasks = 0;
 
-    /** @param  string|null  $after  the last consult of the part before; null: the first part of this night */
-    public function __construct(public readonly ?string $after = null)
+    /** @param  string|null  $afterConsultId  the last consult of the part before; null: the first part of this night */
+    public function __construct(public readonly ?string $afterConsultId = null)
     {
         $this->onQueue(QueueName::Maintenance->value);
     }
@@ -91,7 +91,7 @@ final class EndOldAiWordsJob implements ShouldQueue
             ->union(DB::table('transcript_segments')->select('consult_id')->where('created_at', '<', $before));
 
         return DB::table('consults as c')->joinSub($words, 'w', 'w.consult_id', '=', 'c.id')->whereRaw('NOT '.LegalHolds::sql('c.person_id'))
-            ->when($this->after !== null, fn ($query) => $query->where('c.id', '>', $this->after))->orderBy('c.id')->limit($this->consults)->pluck('c.person_id', 'c.id')->all();
+            ->when($this->afterConsultId !== null, fn ($query) => $query->where('c.id', '>', $this->afterConsultId))->orderBy('c.id')->limit($this->consults)->pluck('c.person_id', 'c.id')->all();
     }
 
     /** @param  array<string, string>  $log */

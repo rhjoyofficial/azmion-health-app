@@ -41,6 +41,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/accounts/lookup',
         'admin/accounts/phone-move',
         'admin/accounts/phone-moves',
+        'admin/ai/changes',
+        'admin/ai/consult',
         'admin/ai/index',
         'admin/areas/index',
         'admin/bookings/cannot-come',
