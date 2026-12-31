@@ -355,9 +355,9 @@ function Said({ lines }: { lines: WorkAiItem['lines'] }) {
 
     return lines.length === 0 ? null : (
         <div className="flex flex-col gap-1">
-            <h4 className="text-label text-text-secondary">
+            <p className="text-label text-text-secondary">
                 {t('ai.work.said')}
-            </h4>
+            </p>
             <ul className="flex flex-col gap-1">
                 {lines.map((line) => (
                     <li
