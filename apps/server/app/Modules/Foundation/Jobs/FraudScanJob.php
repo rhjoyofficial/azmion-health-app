@@ -25,8 +25,6 @@ final class FraudScanJob implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [300, 900];
 
-    public int $timeout = 300;
-
     public function __construct()
     {
         $this->onQueue(QueueName::Maintenance);
