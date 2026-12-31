@@ -31,8 +31,9 @@ use Tests\Support\OfferTemplates;
  * state table" has one case per line of the table of decision 30.
  */
 
-const FEEC_OFFER_DAY = '2027-02-01';
-const FEEC_OFFER_DAY_START = '2027-01-31 18:00:00.000000';
+// The database lets a price go only before its day by the real clock, and an offer reaches 366 days ahead at the most: in January 2028 the clock below has to move.
+const FEEC_OFFER_DAY = '2028-01-10';
+const FEEC_OFFER_DAY_START = '2028-01-09 18:00:00.000000';
 const FEEC_OFFER_NOW = '2027-01-15 06:00:00.000000';
 
 beforeEach(function (): void {
@@ -232,7 +233,7 @@ describe('making an offer', function (): void {
         expect([$offer->made_by_side, $offer->applies_from->format('Y-m-d'), $offer->note])->toBe(['admin', FEEC_OFFER_DAY, 'For the first three months'])
             ->and(AccessFixtures::audits('fee_offer.made')[0]->reason)->toBe('Office reason')
             ->and($notice->template_key)->toBe('doctor.fee_offer_made')
-            ->and($notice->body_enc)->toContain('1,250৳')->toContain('2027')
+            ->and($notice->body_enc)->toContain('1,250৳')->toContain('2028')
             ->and($notice->body_enc)->not->toContain('Office reason')
             ->and($notice->body_enc)->not->toContain('three months');
     });

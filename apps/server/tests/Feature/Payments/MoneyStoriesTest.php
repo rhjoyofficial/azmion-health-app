@@ -67,6 +67,9 @@ final class Pay13Story
 
     private bool $passThrough;
 
+    /** The tokens that end while the story runs, until they have ended. */
+    private ?string $short = null;
+
     public function __construct(public readonly int $seed)
     {
         $this->dice = new Randomizer(new Mt19937($seed));
@@ -93,7 +96,7 @@ final class Pay13Story
             Perks::loyalty($test->user->id, $this->one([300, 1000, 3333]));
         }
         if ($this->chance(70)) {
-            Perks::tokens($test->user->id, 120 * $this->number(1, 60), '2027-01-15 12:00:00+00');
+            $this->short = Perks::tokens($test->user->id, 120 * $this->number(1, 60), '2039-01-01 00:00:00+00')->id;
             Perks::tokens($test->user->id, 120 * $this->number(1, 300) + 7);
         }
         $this->book($test);
@@ -177,15 +180,25 @@ final class Pay13Story
     }
 
     /** Minutes go by: a kept time may run out. */
+    /** Some tokens end at 12:00 of the story. The database asks the real clock, so from that moment their end lies before both clocks. */
+    private function later(object $test, string $by): void
+    {
+        $test->clock->advance($by);
+        if ($this->short !== null && $test->clock->now()->greaterThanOrEqualTo('2027-01-15 12:00:00')) {
+            Perks::past('token_lots', $this->short, ['expires_at' => '2026-12-01 00:00:00+00']);
+            $this->short = null;
+        }
+    }
+
     private function time(object $test): void
     {
-        $test->clock->advance($this->number(1, 25).' minutes');
+        $this->later($test, $this->number(1, 25).' minutes');
         $this->sweep();
     }
 
     private function long(object $test): void
     {
-        $test->clock->advance($this->number(1, 9).' hours');
+        $this->later($test, $this->number(1, 9).' hours');
         $this->sweep();
     }
 
@@ -284,7 +297,7 @@ final class Pay13Story
     private function ends(object $test): void
     {
         $this->said[] = 'the end';
-        $test->clock->advance('3 hours');
+        $this->later($test, '3 hours');
         $this->sweep();
         foreach (Payment::query()->orderBy('id')->pluck('id') as $id) {
             $this->may(fn () => Pay::check($id));
