@@ -6,7 +6,6 @@ use App\Core\Notify\Models\Notification;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Support\IncidentKind;
@@ -17,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ComplaintFixtures;
+use Tests\Support\PeopleFixtures;
 use Tests\Support\SupportFixtures;
 
 uses(RefreshDatabase::class);
@@ -66,7 +66,9 @@ it('leads to the incident', function (): void {
 });
 
 it('tells no one whom it is about, and everybody when nobody else is left', function (): void {
-    $patient = Person::factory()->create(['user_id' => $this->lead->id]);
+    // The lead has a login as a patient on the same phone.
+    [$login, $patient] = PeopleFixtures::patient();
+    $this->lead->forceFill($login->only(['phone_enc', 'phone_hash']))->save();
     SupportFixtures::in($this->office);
     $about = fn () => app(ReportIncident::class)->ofEmergencyAccess($this->office, IncidentSeverity::Severe, ALARM24, $patient->id, EmergencyAccess::factory()->create(['person_id' => $patient->id])->id);
     $about();

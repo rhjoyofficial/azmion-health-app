@@ -23,14 +23,14 @@ beforeEach(function (): void {
     $this->lead = AccessFixtures::staff(['ML'], 'Lina Lead');
 });
 
-it('keeps an incident with its words when the patient is deleted, says so, and leads to no login any more', function (): void {
+it('keeps an incident with its words when the patient is deleted, says so, and the login behind it is empty', function (): void {
     [, $person] = PeopleFixtures::patient('Rahima Begum');
     $incident = IncidentFixtures::acted($this->lead, ['person_id' => $person->id, 'description_enc' => 'The dose was too high.']);
     $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->clock, $person)));
 
     expect($outcome['incidents'][0])->toStartWith('1 kept')->and($outcome['incident_events'][0])->toStartWith('3 kept')
         ->and($incident->refresh())->description_enc->toBe('The dose was too high.')->root_cause_enc->toBe(IncidentFixtures::CAUSE)
-        ->and(DB::table('persons')->where('id', $person->id)->value('user_id'))->toBeNull()
+        ->and((array) DB::table('users')->where('id', $person->user_id)->first(['status', 'phone_hash']))->toBe(['status' => 'erased', 'phone_hash' => null])
         ->and(json_encode(SupportFixtures::page($this->lead, "/admin/incidents/{$incident->id}")))->not->toContain('Rahima');
 });
 
