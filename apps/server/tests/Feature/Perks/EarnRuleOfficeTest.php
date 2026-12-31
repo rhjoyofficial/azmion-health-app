@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
@@ -66,7 +67,7 @@ it('makes a rule that is off and asks a second person to switch it on; then a co
 
     Back::signIn($this->ben);
     expect(Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0])->toMatchArray(['asks' => 'earn_rule', 'amountTaka' => null,
-        'setting' => __('perks_admin.asked.rule', ['name' => 'Double in January', 'gives' => __('perks_admin.gives.rate', ['tokens' => 2]), 'priority' => 100]), 'whyNot' => null]);
+        'setting' => Words::get('perks_admin.asked.rule', ['name' => 'Double in January', 'gives' => Words::get('perks_admin.gives.rate', ['tokens' => 2]), 'priority' => 100]), 'whyNot' => null]);
     ($this->agree)($this->ann)->assertSessionHasErrors(['form' => __('payment_errors.second_person_same')]);
     ($this->agree)($this->fin);
     expect($rule->refresh()->is_active)->toBeFalse();
@@ -104,6 +105,9 @@ it('refuses a press on a page that is old', function (): void {
     ($this->press)($rule, 'off', $old)->assertSessionHasErrors(['stale_write']);
     ($this->write)("/{$rule->id}/off", ['note' => 'Agreed at the meeting.'])->assertSessionHasErrors();
     expect($rule->refresh()->is_active)->toBeTrue();
+    ($this->press)($rule, 'off');
+    ($this->press)($rule, 'on', $old)->assertSessionHasErrors(['stale_write']);
+    expect(MoneyApproval::query()->where('status', 'pending')->count())->toBe(0);
 });
 
 it('is for one kind, one speciality or one doctor, found by the number of the BMDC', function (): void {
