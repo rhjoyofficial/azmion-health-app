@@ -153,7 +153,7 @@ describe('one incident', () => {
             );
         await userEvent.type(
             screen.getByRole('textbox', {
-                name: new RegExp(word('raise_why').replace('?', ''), 'u'),
+                name: new RegExp(word('raise_why').split('?')[0], 'u'),
             }),
             'The patient died on Thursday.',
         );
