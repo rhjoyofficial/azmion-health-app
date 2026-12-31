@@ -1083,7 +1083,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 46: VisitWindows and ReportsWaitForAlarms join (ServicesServiceProvider, plan-WP-22).
     // 47: DoctorChatIsFree joins (Core provider, plan-WP-21).
     // 48: AnswerHoursInOrder joins (ServicesServiceProvider, 22b).
-    expect($checks)->toBe(48)
+    // 47: DoctorChatIsFree is gone, a chat with a doctor can be paid (WP-21b).
+    expect($checks)->toBe(47)
         ->and($problems)->toBe([]);
 });
 

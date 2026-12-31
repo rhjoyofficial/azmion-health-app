@@ -99,7 +99,7 @@ it('says in the talk that it was sent, and opens the same case when it is presse
     $talk = $this->scene->call('GET', "talks/{$this->scene->talkId}")->json();
 
     expect(send21_cases())->toHaveCount(1)->and($this->scene->kinds())->toBe(['question', 'refused', 'sent'])
-        ->and($talk['doctor'])->toBe(['canSend' => true, 'isOnDuty' => true, 'chatId' => $chatId])
+        ->and($talk['doctor'])->toBe(['canSend' => true, 'isOnDuty' => true, 'feeTaka' => 0, 'chatId' => $chatId])
         ->and(HelperPagesContract::mismatches('HelperTalk', $talk))->toBe([]);
 });
 
@@ -198,8 +198,4 @@ it('puts the level in words into the export of the person', function (): void {
     app(ChatSection::class)->export($this->scene->person->id, $bundle);
 
     expect(json_encode($bundle->sections()))->not->toContain('"helper_danger"')->toContain('chat_helper_danger');
-});
-
-it('refuses a price nobody can pay', function (): void {
-    expect(fn () => AiServiceFake::setting('doctor_chat.fee_taka', 100))->toThrow('has to stay 0');
 });
