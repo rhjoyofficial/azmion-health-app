@@ -95,6 +95,8 @@ function w25_rule(string $key, RetentionCount $count, ?Closure $sweep = null, bo
             return $this->count;
         }
 
+        public function finish(RetentionTerm $term): void {}
+
         public function sweep(RetentionTerm $term, ErasureRun $run, ?string $after, int $limit): RetentionSwept
         {
             $this->limits[] = $limit;
