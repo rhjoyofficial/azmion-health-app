@@ -23,6 +23,7 @@ use App\Modules\Perks\Models\TokenLot;
 use Carbon\CarbonImmutable;
 use Database\Factories\Perks\BionicLinkFactory;
 use Database\Factories\Perks\TokenLotFactory;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\PerkFixtures as Perks;

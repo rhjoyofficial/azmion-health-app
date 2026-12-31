@@ -200,7 +200,8 @@ it('R16: the terms change in the moment somebody asks for the code: what is aske
  */
 describe('earning', function (): void {
     beforeEach(function (): void {
-        $this->clock->set(CarbonImmutable::now());
+        // The installed clock stops every now() of PHP, so the real time is asked of PHP itself.
+        $this->clock->set(CarbonImmutable::instance(new DateTimeImmutable));
         $this->credits = fn (int ...$taka): array => $this->pair->committed(function () use ($taka): array {
             return array_map(fn (int $one): PerkCredit => Perks::finished($this->user, $one), $taka);
         });
@@ -236,12 +237,18 @@ describe('earning', function (): void {
         $lot = $this->pair->committed(fn (): TokenLot => Perks::tokens($this->user->id, 6000, now()->addSeconds(3)->toIso8601String()));
         $end = function (): int {
             app()->forgetScopedInstances();
-            sleep(4);
-            $this->clock->set(CarbonImmutable::now());
-
-            return DB::transaction(fn (): int => app(TokenPurse::class)->end($this->user->id));
+            $before = $this->clock->now();
+            $this->clock->set($before->addSeconds(5));
+            try {
+                return DB::transaction(fn (): int => app(TokenPurse::class)->end($this->user->id));
+            } finally {
+                $this->clock->set($before);
+            }
         };
         $start = ($this->start)($this->user, $this->booking, 450, null, 50);
+        if ($endFirst) {
+            sleep(4); // The database asks its own clock whether the last day is over, and that one stands still once the race began.
+        }
         $answer = $endFirst ? $this->pair->raceThenAgain($level, $end, $start) : $this->pair->raceThenAgain($level, $start, $end);
 
         [$held, $left] = $this->pair->on(fn (): array => [(int) DB::table('token_holds')->whereNull('closed_at')->sum('tokens'), $lot->refresh()->remaining]);
