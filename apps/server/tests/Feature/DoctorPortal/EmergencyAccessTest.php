@@ -251,7 +251,11 @@ it('ends by itself, the page and every link to a paper with it', function (): vo
 
 it('closes at once when the doctor may not work any more, on every door to the record', function (Closure $stop): void {
     RxFixtures::rules(['paracetamol']);
+    // The database refuses a signature that is older than five minutes on its own clock, so this one is written at that time.
+    $here = $this->clock->now();
+    $this->clock->set(RxFixtures::databaseNow());
     $old = RxFixtures::signed(RxFixtures::writing(person: $this->person)[0]);
+    $this->clock->set($here);
     ($this->open)($this->doctor);
     $doors = function () use ($old): array {
         ($this->as)($this->doctor, false);
