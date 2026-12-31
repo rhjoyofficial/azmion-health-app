@@ -270,6 +270,21 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 | B20 | Session of a consult next week: the worker expects to join and is locked out | LOW | 24: new code that day, said on the page |
 | B21 | A report over midnight or in the wrong time zone | MED | 2: Dhaka day by `DhakaTime`, tests at 23:59 and 00:01 |
 
+## Departures while building (24a)
+
+| # | What the plan said | What was built, and why |
+|---|---|---|
+| D1 | 024005 makes an index on `consults (ended_at)` | It stands since 2026_12_30 (`consults_ended_index`). 024005 makes the other three. Files are `2026_12_31_024005` and `_024010` |
+| D2 | The shapes live in `Admin/Metrics` and `Admin/Reports` | `App\Core\Reports`: the build forbids Admin to use Support, Vault and Prescriptions, and each module must be able to give a report of its own (decision 12) |
+| D3 | Money has four numbers | Two more, because the books know them by now: the part of the **partners** (WP-22), and what patients **newly owe**. "Paid" is only money that was really paid; a difference kept as a due is not. For every day: paid + owed = back + doctors + partners + ours. Beside them, in no sum: the fee of the payment company and what the bank paid to doctors |
+| D4 | `MoneyFigures` reads ledger lines | The build lets only `Core/Ledger` name its tables: new reader `MovesInTime` there, one query for any time. A correction counts as the entry it takes back, with the other sign |
+| D5 | (brief) money as integer paisa | Whole taka as integers, as the books, the prices and every page hold it (owner, 27 Dec). Paisa exist only in the files of the bank |
+| D6 | "under 5" stands in a small cell, the next smallest is hidden too | All hidden cells carry the same mark. Two marks would tell which one is small. More go when needed: two cells of 1 each, or five of 1 each, still tell themselves; when no second cell exists the sum is hidden too. Over several months a cell is hidden when it is hidden in one of them. Doctors are hidden together with their field, and the second one is taken from the same field |
+| D7 | Whole months for the approver | Whole months that are **over**: a running month asked today and tomorrow would tell the one consult between |
+| D8 | `admin.reports.run` opens page and file | NEW right `admin.reports.export` for the file, with the same roles; it needs `admin.reports.run` too. Main's word of 31 Dec: an export is a right of its own |
+| D9 | 024010: a CHECK for person, format and hash | Also: `failed_reason` is a short code and only stands on a failed one; who asked and what was asked never change (trigger) |
+| D10 | Five new settings | Three here: `reports.max_rows`, `reports.max_days`, `desk.late_hours`. The other two belong to 24b and 24c |
+
 ## Gate
 
 - [x] The owner's word: accepted in advance with the defaults, 29 Dec 2026

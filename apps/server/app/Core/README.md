@@ -261,3 +261,11 @@ Every token movement is one of six postings in the `reward_tokens` book (the hea
 - `Database\ModuleRecord`: every module model uses it (uuid key + public id, microsecond times, visibility denied until the module's Policy WP overrides `scopeVisibleTo()`).
 - `Ids\SystemActor::ID`: the system user, author of rows written by jobs and seeders.
 - `Money\NumberGrouping`: lakh (default, setting `lang.number_grouping`) or international; `MoneyFormat` takes it.
+
+## Numbers and reports (WP-24)
+
+- `Reports\Span`: days of Dhaka, both ends counted. Every number and every report takes one; nobody works out a border of a day by hand.
+- `Reports\Number`: what one number means, once. The tile, the report and the nightly count ask the same class. `Reports\RowTally` counts rows for it, by day and by part. A module gives its own with `Number::TAG`.
+- `Reports\Report`: a report is a class, no table. Page and file come from the same class with the same `Ask`. No name of a patient in a row. A module gives its own with `Report::TAG`.
+- `Reports\SmallCells`: which cells of a table of sums are not shown, so that nobody can work out one person. Ask it before a number reaches a page or a file; what belongs to a hidden cell (money, time, stars) is hidden with it.
+- `Ledger\MovesInTime`: what the entries of a time put on each account, in one query. Only `Payments\Contracts\MoneyFigures` asks it, and everybody who needs a sum of money asks that one.
