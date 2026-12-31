@@ -48,6 +48,12 @@ final class PaperOfPrescription
         return $found;
     }
 
+    /** The prescription behind a paper of the records, or null when the paper is none. */
+    public static function prescriptionOf(string $vaultItemId): ?string
+    {
+        return self::hiddenWith(HiddenItemType::VaultItem, [$vaultItemId])[$vaultItemId][HiddenItemType::Prescription->value] ?? null;
+    }
+
     /** The papers of this person whose prescription, or the consult that wrote it, has a rule; the caller says from whom, on `rule`. */
     public static function withRule(string $personId): Builder
     {
