@@ -178,6 +178,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_common',
         // The lines of the menu, as on every page of the console.
         'admin_nav',
+        // What the AI proposes after the call (WP-20).
+        'ai',
         'auth',
         // Signing asks for the PIN again.
         'auth_errors',
@@ -253,6 +255,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // Staff. The names of settings and permissions come from the server as text.
     admin: [
         'accounts',
+        // The medical lead reads the drafts of a consult (WP-20).
+        'ai',
         'admin_ai',
         'admin_areas',
         'admin_brand',
@@ -287,6 +291,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'money_office',
         'nav',
         'notices',
+        'office_orders',
         'papers',
         // WP-16b.
         'recording',

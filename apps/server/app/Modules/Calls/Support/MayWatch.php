@@ -119,6 +119,17 @@ final class MayWatch
         return new WatchPass($role, $purpose, self::copyOf($role), AccessBasis::StaffPermission, $reason, $case, $caseId);
     }
 
+    /**
+     * The same rule for the text of the call (plan-WP-20 decision 24), which may be there when the recording is not: an open case of this
+     * consult that this reader works on, and never a consult of their own side.
+     */
+    public function opensTalk(User $user, string $consultId, CaseKind $case, string $caseId): bool
+    {
+        $consult = $user->status === 'active' && ! OpenPiece::isShutByPatient($consultId) ? Consult::query()->find($consultId) : null;
+
+        return $consult !== null && $this->roleOn($user, $consult, $case, $caseId) !== null;
+    }
+
     /** The same question again for a viewing that has begun. */
     public function stillMay(User $user, Recording $recording, RecordingAccessLog $viewing): ?WatchPass
     {
@@ -140,10 +151,16 @@ final class MayWatch
     private function roleFor(User $user, Recording $recording, CaseKind $case, string $caseId): ?string
     {
         $consult = $this->watchable($user, $recording);
+
+        return $consult === null ? null : $this->roleOn($user, $consult, $case, $caseId);
+    }
+
+    private function roleOn(User $user, Consult $consult, CaseKind $case, string $caseId): ?string
+    {
         $roles = $this->permissions->rolesFor($user);
         $role = array_find_key(self::STAFF, static fn (array $cases, string $role): bool => in_array($role, $roles, true) && in_array($case, $cases, true));
 
-        return $consult === null || $role === null || $this->own->isOwn($user, $consult->id) || ! $this->cases->isOpenFor($user, $consult->id, $case, $caseId) ? null : $role;
+        return $role === null || $this->own->isOwn($user, $consult->id) || ! $this->cases->isOpenFor($user, $consult->id, $case, $caseId) ? null : $role;
     }
 
     private static function copyOf(string $role): CopyKind

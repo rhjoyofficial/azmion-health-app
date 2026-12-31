@@ -9637,6 +9637,7 @@ components:
                     visit_from,
                     visit_to,
                     pay_by,
+                    answer_by,
                     money_back,
                 ]
             properties:
@@ -9673,6 +9674,12 @@ components:
                         format: date-time,
                         description: 'Null: nothing is to be paid now.',
                     }
+                answer_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Until when the partner answers; then the order ends by itself. Null: nobody waits for its answer.',
+                    }
                 money_back:
                     { type: [string, 'null'], enum: [on_its_way, sent, null] }
         LabOrderWhole:
@@ -9691,6 +9698,7 @@ components:
                     visit_from,
                     visit_to,
                     pay_by,
+                    answer_by,
                     money_back,
                     lines,
                     history,
@@ -9731,6 +9739,12 @@ components:
                         type: [string, 'null'],
                         format: date-time,
                         description: 'Null: nothing is to be paid now.',
+                    }
+                answer_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Until when the partner answers; then the order ends by itself. Null: nobody waits for its answer.',
                     }
                 money_back:
                     { type: [string, 'null'], enum: [on_its_way, sent, null] }

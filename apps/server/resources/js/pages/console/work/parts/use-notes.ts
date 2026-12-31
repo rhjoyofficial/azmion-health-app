@@ -47,6 +47,8 @@ export function useNotes(first: WorkNotes, url: string) {
     const since = useRef<Date | null>(null);
     // The words of a save whose answer never came.
     const unknown = useRef<WorkNoteWords | null>(null);
+    // The draft of the AI the doctor took words from: it goes with the save.
+    const fromDraft = useRef<string | null>(null);
     const again = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
     /** Saves now. True when the server has everything that is typed. */
@@ -105,7 +107,13 @@ export function useNotes(first: WorkNotes, url: string) {
         const send = async (): Promise<boolean> => {
             const answer = await requestJson<WorkNotes>(url, {
                 method: 'PUT',
-                body: { version: version.current, ...sent },
+                body: {
+                    version: version.current,
+                    ...sent,
+                    ...(fromDraft.current === null
+                        ? {}
+                        : { ai_draft_id: fromDraft.current }),
+                },
             });
 
             if (answer.ok) {
@@ -170,7 +178,12 @@ export function useNotes(first: WorkNotes, url: string) {
     }, [save]);
 
     const change = useCallback(
-        (field: keyof WorkNoteWords, words: string) => {
+        (
+            field: keyof WorkNoteWords,
+            words: string,
+            aiDraftId: string | null = null,
+        ) => {
+            fromDraft.current = aiDraftId ?? fromDraft.current;
             now.current = { ...now.current, [field]: words };
             setInput(now.current);
 

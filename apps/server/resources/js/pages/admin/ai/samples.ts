@@ -1,4 +1,4 @@
-import type { AdminAiPage } from '@/types/ai-pages';
+import type { AdminAiChangesPage, AdminAiPage } from '@/types/ai-pages';
 
 export const aiOffice: AdminAiPage = {
     month: '2027-01',
@@ -49,5 +49,24 @@ export const aiOffice: AdminAiPage = {
             url: '/admin/settings/ai.vendor_mode',
         },
     ],
+    changesUrl: '/admin/ai/changes',
     testUrl: '/admin/ai/test',
+};
+
+export const aiChanges: AdminAiChangesPage = {
+    month: '2027-01',
+    previousUrl: '/admin/ai/changes?month=2026-12',
+    nextUrl: null,
+    rows: [
+        {
+            doctorName: 'Farhana Haque',
+            kind: 'soap',
+            drafts: 20,
+            kept: 61,
+            edited: 12,
+            removed: 7,
+            added: 9,
+        },
+    ],
+    moreUrl: '/admin/ai/changes?month=2027-01&after=d1',
 };

@@ -16,6 +16,33 @@
 | `5b986708d` (thrown away: the new tests with the old film maker and without the trigger) | red first | 22 red: 18 of C8 and 2 of the dropped copy for the right reason, 2 of C5 by a fault of the test | `try-w16b-red14` |
 | `e41aeb4ec` (with main `fd6680e19`) | the wide list, all pages, checks | PHP: 3 red, 8 skipped, 4132 passed; pages: 7493 passed; Larastan, lint and format clean. The 3 were faults of tests (C5 twice, a number that was counted wrong) | `try-w16b-green15` |
 | `8d64c1ea4` | the three files with the repaired tests, checks | 32 passed, Larastan, lint and format clean | `try-w16b-green17` |
+| `61cc82de5` | the repairs of the first full round (20 reds): core, calls, education, foundation; accounts, sample, pages of the design list, perks race; checks | 3820 passed, 49 skipped, 1 red; 3119 passed, 3 skipped, 1 red. The two reds are list gaps that `wp/join-11` had repaired already. Larastan, lint, format clean | `try-w16b-green19b`, `try-w16b-green19a` |
+| `356217d61` | the five files that lay clear files into the store, each test 20 times | with the repair 920 passed; without it 104 of 920 red: the test processes deleted each other's files | `try-w16b-r20new`, `try-w16b-r20old` |
+| `2ee3ffad8` | red first: the joiner says that it is free half a second after a film, like the real one | 9 red (the second film is missing), 16 passed | `try-w16b-red20` |
+| `9603a1706` | calls, health, architecture, checks | 633 passed, 7 skipped; Larastan, lint, format clean | `try-w16b-green21` |
+
+### With a real recorder, 31 December
+
+On the PC, tree of `wp/join-11` (`2a8ebf324`) with the repairs below. Every service came from `infra/local/compose.yaml`, in a project of its own with its own database, store and keys. Two pages in Chrome with a made-up camera and microphone. Logs: `out/w16real-*.txt`.
+
+| What | Result |
+|---|---|
+| A call of 6 minutes, the consent given before | In all 12 samples both got the whole sound (500 pieces in 10 seconds). Both pages said "recorded" in each of them. The recorder took at most 28 % of one core and 280 MB |
+| Its recording | 8 pieces, two for each voice and each picture, all sealed, no gap. `ready` 15.5 s after the end, nothing left in `intake` |
+| Watching | Patient and doctor: PIN, then both films with picture and sound; at 5:20, in the second piece, they stood 0.13 and 0.18 s apart. The films came 36 s after the first press, 5 s after the press of the second person |
+| Strangers | Another patient and another doctor: 404 for the page, "play" and the address of the film. Not signed in: sent to the sign-in, 401 for "play". A changed address: 403 |
+| The line in the log | One for each viewing (PAT `patient_replay`, DOC `consult_doctor`), ended after five minutes of silence. The refused ones leave none (decision 35) |
+| Consent by voice | Nothing recorded during the talk; "agreed", asked again on the recording, confirmed; both voices are on it from 1.3 s on. Then the consult began |
+| Consent taken back in this call | Both out at once, 4 pieces sealed, nothing in `intake`. Kept and locked, as decision 24 says: 404 for patient and doctor, before and after the recording settled. It settled after 18 minutes on a loaded PC, 15 of them the rule (`booking.doctor_drop_hold_minutes`); the decision was `to_office` |
+| `send-backup.sh` in its container | Store away: the file stays in `/backup`. Store back: sent, then deleted there. A file younger than a minute stays. Its key cannot read, list or write into another bucket (403) |
+| `check-recorder-reach.ps1` | All 20 lines as they must be: only the call server, its Valkey and the store answer |
+
+What it found, all repaired:
+
+1. **The second film did not come.** Between two films the joiner's sign is gone for half a second; the next job came into that moment and gave up, and the copy lay still for a quarter of an hour. Now it waits up to 5 seconds, outside of any transaction, and a copy that finds nobody is sent again every minute.
+2. **A fresh local setup gave the recorder the id of the first key,** so the store refused all its files (`scripts/setup-local.ps1`).
+
+**Seconds between "Start" and the first sound on both sides,** three calls each, the processor of the PC at 77 to 100 %: with the recorder 4.2, 6.0 and 6.8; without it 2.4, 2.6 and 6.2 (at 100 %). The recorder needs about 0.9 s until it runs. Before that 0.6 to 3.4 s pass until our server asks for it: noted for WP-26. These numbers say nothing yet about a real server.
 
 ### The parts, with their tests
 
@@ -45,8 +72,8 @@
 
 ## Not checked
 
-- **Two browsers and a real recorder in one call**, and the pages of the recording in a real browser. After join-11.
-- **The recorder and its sender from the compose file**, `infra/recorder/send-backup.sh` in the running container, and `scripts/check-recorder-reach.ps1`. After join-11. Until then nobody has shown that the recorder cannot reach the app, its Valkey and PostgreSQL.
+- **The journey was not walked on the last commit.** It ran on the tree named above; the six minute call before the repair of the joiner, the watching and the consent after it. No test in the suite walks it: the scripts lie outside the repo.
+- **The seconds until the first sound on a quiet machine.**
 - **20 rooms at once** (`load`). Only when the PC is free, on the word of the lead.
 - `OwnQueuesTest` shows that each job has its own queue. That a finished piece is sealed within a minute beside a full queue was not measured.
 - iPhone and Android recordings (codec, turned phone), mobile networks.

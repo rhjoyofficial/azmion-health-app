@@ -68,6 +68,10 @@ final class AskAi
         if ($told !== null) {
             return $told;
         }
+        if ($no?->code === MayAnswer::OUTSIDE_NOT_ALLOWED) {
+            // The database keeps no task of a person beside the name of an outside company.
+            return null;
+        }
         $now = $this->clock->now();
         $values = [
             'kind' => $kind->value, 'capability' => $capability, 'vendor_id' => $vendor->id, 'consult_id' => $about->consultId,

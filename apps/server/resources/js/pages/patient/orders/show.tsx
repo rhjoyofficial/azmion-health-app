@@ -74,6 +74,15 @@ export default function OrderShow(props: OrderShowPage) {
                             {order.partner}
                         </p>
                     )}
+                    {order.answerBy === null ? null : (
+                        <p className="text-body text-text-primary">
+                            {t('services.show.answer_by', {
+                                time: formatDateTime(order.answerBy, {
+                                    digits,
+                                }),
+                            })}
+                        </p>
+                    )}
                     {order.moneyBack === null ? null : (
                         <Alert
                             tone="info"
@@ -165,8 +174,22 @@ export default function OrderShow(props: OrderShowPage) {
                             >
                                 <span className="min-w-0 break-words">
                                     {line.name}
+                                    {line.pieces === null ? null : (
+                                        <span className="block text-text-secondary">
+                                            {t('services.show.pieces', {
+                                                count: line.pieces,
+                                            })}
+                                        </span>
+                                    )}
+                                    {line.isAvailable === false ? (
+                                        <span className="block text-text-secondary">
+                                            {t('services.show.missing')}
+                                        </span>
+                                    ) : null}
                                 </span>
-                                <MoneyText taka={line.taka} />
+                                {line.taka === null ? null : (
+                                    <MoneyText taka={line.taka} />
+                                )}
                             </li>
                         ))}
                     </ul>

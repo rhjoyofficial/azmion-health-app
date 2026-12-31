@@ -20,6 +20,8 @@ use App\Modules\Admin\Jobs\DrawSampleJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
+use App\Modules\AI\Jobs\DueDraftsJob;
+use App\Modules\AI\Jobs\EndOldAiWordsJob;
 use App\Modules\AI\Jobs\EndOldTalksJob;
 use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
@@ -81,6 +83,8 @@ use App\Modules\Prescriptions\Jobs\MakePapersJob;
 use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
 use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
+use App\Modules\Services\Jobs\SilentPartnersJob;
+use App\Modules\Services\Jobs\StopOrdersOfEndedPapersJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\AskForReviewsJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
@@ -181,6 +185,10 @@ Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping
 Schedule::job(new SettleSaleDebtsJob)->everyFiveMinutes()->withoutOverlapping();
 // plan-WP-22: orders at partners whose time to pay is over.
 Schedule::job(new EndUnpaidOrdersJob)->everyMinute()->withoutOverlapping();
+// Decision 14: a partner that does not answer is reminded, and then its order ends with the money back.
+Schedule::job(new SilentPartnersJob)->everyFiveMinutes()->withoutOverlapping();
+// plan-WP-22 decision 6: an order at a pharmacy whose prescription was replaced or cancelled.
+Schedule::job(new StopOrdersOfEndedPapersJob)->everyTenMinutes()->withoutOverlapping();
 // Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
 Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
@@ -282,6 +290,11 @@ Schedule::job(new CountReviewsJob)->monthlyOn(1, '00:25')->timezone('Asia/Dhaka'
 Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
 // Decision 11: the brief for the doctor, some time before the consult.
 Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
+// Decision 15: the drafts after a call that nobody has begun.
+Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
+
+// Decision 23: old words of calls and drafts, and old tasks.
+Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

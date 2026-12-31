@@ -16,10 +16,10 @@ final class AnswerForm
      *
      * @throws UnreadableAnswer
      */
-    public static function rows(array $result, string $name, int $most, array $names): array
+    public static function rows(array $result, string $name, int $most, array $names, bool $mayBeEmpty = false): array
     {
         $rows = $result[$name] ?? null;
-        if (array_keys($result) !== [$name] || ! is_array($rows) || ! array_is_list($rows) || $rows === [] || count($rows) > $most) {
+        if (array_keys($result) !== [$name] || ! is_array($rows) || ! array_is_list($rows) || ($rows === [] && ! $mayBeEmpty) || count($rows) > $most) {
             throw new UnreadableAnswer($name);
         }
         foreach ($rows as $row) {
@@ -29,6 +29,31 @@ final class AnswerForm
         }
 
         return $rows;
+    }
+
+    /**
+     * An answer of several parts: exactly these.
+     *
+     * @param  array<string, mixed>  $result
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     *
+     * @throws UnreadableAnswer
+     */
+    public static function parts(array $result, array $names): array
+    {
+        return count($result) === count($names) && array_diff($names, array_keys($result)) === [] ? $result : throw new UnreadableAnswer('parts');
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return list<int>
+     */
+    public static function numbers(array $row, string $name, int $most): array
+    {
+        $numbers = $row[$name];
+
+        return is_array($numbers) && array_is_list($numbers) && count($numbers) <= $most && array_filter($numbers, is_int(...)) === $numbers ? $numbers : throw new UnreadableAnswer($name);
     }
 
     /** @param  array<string, mixed>  $row */

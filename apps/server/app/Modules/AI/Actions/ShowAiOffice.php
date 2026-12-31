@@ -10,12 +10,14 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\AI\Actions\Changes\ShowChanges;
 use App\Modules\AI\Enums\AiKind;
 use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Support\AiUsage;
 use App\Modules\AI\Support\Breaker;
 use App\Modules\AI\Support\MayAnswer;
 use App\Modules\AI\Work\BriefWork;
+use App\Modules\AI\Work\ConsultDraftWork;
 use App\Modules\AI\Work\VoiceNoteWork;
 use Carbon\CarbonImmutable;
 
@@ -29,8 +31,7 @@ final class ShowAiOffice
 
     public const string USAGE = 'ai.usage.read';
 
-    /** What works today. The drafts after the call come with WP-20b. */
-    public const array CAPABILITIES = [BriefWork::SWITCH, VoiceNoteWork::SWITCH];
+    public const array CAPABILITIES = [BriefWork::SWITCH, VoiceNoteWork::SWITCH, ConsultDraftWork::SWITCH];
 
     private const array SETTINGS = [...self::CAPABILITIES, 'ai.brief_minutes_before', 'ai.vendor_mode', 'ai.daily_budget_usd_micros'];
 
@@ -58,6 +59,7 @@ final class ShowAiOffice
             'usage' => $user->can(self::USAGE) ? $this->usage->month($asked) : null,
             'state' => $mayChange ? $this->state() : null,
             'switches' => $mayChange ? $this->switches($user) : null,
+            'changesUrl' => $user->can(ShowChanges::PERMISSION) ? '/admin/ai/changes' : null,
             'testUrl' => $mayChange && $user->can('settings.edit') ? '/admin/ai/test' : null,
         ];
     }

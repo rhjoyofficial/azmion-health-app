@@ -87,7 +87,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
 // plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
-const SETTINGS_NOT_READ_YET_MAX = 102;
+// WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
+const SETTINGS_NOT_READ_YET_MAX = 101;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -113,7 +114,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
     'rate_limits.webhooks',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
-    'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
+    'retention.ai_chat.days', 'retention.ai_chat_danger.years',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',

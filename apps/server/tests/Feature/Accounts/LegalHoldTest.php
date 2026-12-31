@@ -143,9 +143,10 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     // OwnAccountRefusals: before the profile of the sign-up becomes a tombstone (AcceptOwnAccountMove).
     // MayDestroy: every path of the vault that destroys something (plan-WP-18 decision 53).
     // DeleteOldRecording: before the files of a recording go, at the end of its years (plan-WP-16 decision 29).
+    // EndOldAiWordsJob: before the text of a call and the words of the AI go, at the end of their years (plan-WP-20 decision 23).
     // The others count or show holds and destroy nothing.
     expect($askers)->toBe([
-        'DeleteOldRecording', 'DeletionChecks', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgeIntakeAfterYearsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+        'DeleteOldRecording', 'DeletionChecks', 'EndOldAiWordsJob', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgeIntakeAfterYearsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
         // Ends a conversation, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
         'SupportRetentionDoor',
     ]);

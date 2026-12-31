@@ -13,6 +13,7 @@ use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\DoctorPortal\Support\NoteState;
 use App\Modules\DoctorPortal\Support\WorkAccess;
+use App\Modules\DoctorPortal\Support\WorkPermissions;
 use App\Modules\Prescriptions\Actions\Drafts\ShowDraft;
 use App\Modules\Prescriptions\Http\Support\RxAddresses;
 
@@ -70,6 +71,8 @@ final readonly class ShowWorkspace
                 'back' => "/console/bookings/{$consult->bookingId}",
                 'templates' => '/console/templates',
                 'favourites' => '/console/favourites',
+                // What the AI proposes is asked for apart: the page is whole without it.
+                'ai' => $opens && $doctor->can(WorkPermissions::AI) ? "{$at}/work/ai" : null,
             ],
         ];
     }
