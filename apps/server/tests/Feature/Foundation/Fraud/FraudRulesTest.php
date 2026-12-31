@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplyFixtures;
 use Tests\Support\MessageFixtures;
 use Tests\Support\PeopleFixtures;
 
@@ -148,21 +149,19 @@ it('locks nobody and changes no login', function (): void {
 });
 
 it('sees the same coupon or an invite used again on one device, family or not, and not after the window', function (): void {
-    $people = w25d_people(3);
-    w25d_family($people);
     $coupon = Coupon::factory()->create(['valid_from' => '2026-09-01 06:00+00', 'valid_to' => '2027-06-01 06:00+00']);
-    $use = function (int $who, string $at) use ($people, $coupon): void {
-        $one = CouponRedemption::factory()->create(['coupon_id' => $coupon->id, 'redeemed_at' => '2026-12-31 06:00+00']);
-        DB::statement('ALTER TABLE coupon_redemptions DISABLE TRIGGER USER');
-        DB::table('coupon_redemptions')->where('id', $one->id)->update(['user_id' => $people[$who]->user_id, 'redeemed_at' => $at]);
-        DB::statement('ALTER TABLE coupon_redemptions ENABLE TRIGGER USER');
-    };
-    $use(0, '2027-01-14 06:00+00');
-    $use(1, '2026-10-01 06:00+00');
+    $people = array_map(function (string $at) use ($coupon): Person {
+        $user = User::query()->findOrFail(CouponRedemption::factory()->create(['coupon_id' => $coupon->id, 'redeemed_at' => $at])->user_id);
+        w25d_on($user);
+
+        return Person::query()->where('user_id', $user->id)->first() ?? Person::factory()->create(['user_id' => $user->id]);
+    }, ['2026-12-30 06:00+00', '2026-10-01 06:00+00', '2026-12-29 06:00+00']);
+    w25d_family($people);
+    DB::table('device_sessions')->where('user_id', $people[2]->user_id)->update(['device_fingerprint_hash' => null]);
     w25d_scan();
     expect(w25d_lines())->toBe([]);
 
-    $use(2, '2027-01-13 06:00+00');
+    w25d_on(User::query()->findOrFail($people[2]->user_id));
     w25d_scan();
     expect(w25d_lines())->toBe([['signal' => 'coupon_abuse', 'subject_type' => 'device', 'status' => 'open', 'amount' => 2, 'times' => 1]])
         ->and(FraudSignal::query()->sole()->details)->toBe(['days' => 90, 'coupons' => 2, 'invites' => 0]);
@@ -252,6 +251,28 @@ it('sees a network that asks for many different numbers, with a limit of its own
         ->and(FraudSignal::query()->sole()->details)->toBe(['of' => 'network', 'network' => '103.4.145.0/24']);
 });
 
+it('sees the network of a guest who asks on the lost-number page or at the sign-up of a doctor, where no device is told', function (string $path, bool $isJson): void {
+    ApplyFixtures::boot();
+    MessageFixtures::setting('fraud.codes_per_network_day', 2);
+    foreach ([1, 2, 3] as $last) {
+        $this->flushSession();
+        app()->forgetScopedInstances();
+        $this->withServerVariables(['REMOTE_ADDR' => "103.4.145.{$last}"])->call('POST', $path, ['phone' => "0171234567{$last}"], server: $isJson ? ['HTTP_ACCEPT' => 'application/json'] : [])->assertStatus($isJson ? 202 : 303);
+    }
+
+    expect(w25d_lines())->toBe([['signal' => 'otp_flood', 'subject_type' => 'network', 'status' => 'open', 'amount' => 3, 'times' => 1]])
+        ->and(FraudSignal::query()->sole()->details)->toBe(['of' => 'network', 'network' => '103.4.145.0/24']);
+})->with(['lost number' => ['/app/lost-number/code', false], 'sign-up of a doctor' => ['/console/sign-up/code', false]]);
+
+it('counts no network for our own machine, which is what a job or a command looks like', function (?string $ip): void {
+    MessageFixtures::setting('fraud.codes_per_network_day', 1);
+    foreach ([1, 2, 3] as $last) {
+        app(CodeFlood::class)->asked(BlindIndex::of(BlindIndex::PHONE, "+880171234567{$last}"), $ip);
+    }
+
+    expect(w25d_lines())->toBe([]);
+})->with([null, '127.0.0.1', '::1']);
+
 it('asks for the code also when the list cannot be written', function (): void {
     Exceptions::fake();
     SmsBinding::register(app());
@@ -282,6 +303,11 @@ it('is quiet about what somebody decided, until the days are over or the count g
         ->and($raise(w25d_decided($status, 5, '2027-01-15 05:59+00'), 5)?->status)->toBe('open')
         ->and(FraudSignal::query()->where('status', $status)->count())->toBe(2);
 })->with(['dismissed', 'confirmed']);
+
+it('asks every rule how much it counted, so that none is silenced for good by one decision', function (): void {
+    $amount = collect((new ReflectionMethod(RaiseFraudSignal::class, 'handle'))->getParameters())->firstOrFail(static fn (ReflectionParameter $one): bool => $one->getName() === 'amount');
+    expect($amount->isOptional())->toBeFalse();
+});
 
 it('runs every night and stands on the queue for upkeep', function (): void {
     expect((new FraudScanJob)->queue)->toBe('maintenance')->and((new FraudScanJob)->tries)->toBe(2);

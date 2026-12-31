@@ -9,6 +9,8 @@ use App\Modules\Foundation\Actions\Fraud\DecideFraudSignal;
 use App\Modules\Foundation\Fraud\FraudSubject;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\Models\FraudSignal;
+use App\Modules\Perks\Models\InviteCode;
+use App\Modules\Perks\Models\InviteRedemption;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
@@ -107,7 +109,7 @@ it('says of a flood of codes that somebody asked, and names no login, also when 
     $line = FraudSignal::factory()->create(['signal' => 'otp_flood', 'subject_type' => 'number', 'subject_id' => FraudSubject::id(BlindIndex::of(BlindIndex::PHONE, (string) $user->phone_enc)), 'details' => ['of' => 'number'], 'amount' => 21]);
     $page = w25d_show($line);
 
-    expect($page['people'])->toBe([])->and($page['line']['kind'])->toBe('number')->and((string) json_encode($page))->not->toContain('Rahima');
+    expect($page['people'])->toBe([])->and($page['isNobodyFound'])->toBeFalse()->and($page['decideUrl'])->not->toBeNull()->and($page['line']['kind'])->toBe('number')->and((string) json_encode($page))->not->toContain('Rahima');
 });
 
 it('decides once, with a note, for some days, and does nothing else', function (string $as): void {
@@ -178,6 +180,41 @@ it('lets nobody decide about themselves or their own family, and shows them no n
     w25d_decide($line)->assertSessionHasNoErrors();
     expect($line->refresh()->status)->toBe('dismissed');
 })->with(['herself', 'her brother', 'on one phone with others', 'her own number']);
+
+it('knows who took an invite on a device and who invited them, also when nobody is signed in there', function (): void {
+    [$friend] = PeopleFixtures::patient('Rahima Begum');
+    [$inviter, $person] = PeopleFixtures::patient('Karim Ali');
+    $mark = hash('sha256', 'a phone nobody is signed in on', true);
+    $code = InviteCode::factory()->create(['user_id' => $inviter->id]);
+    InviteRedemption::factory()->create(['invite_code_id' => $code->id, 'invitee_user_id' => $friend->id, 'device_fingerprint_hash' => $mark]);
+    $line = FraudSignal::factory()->create(['signal' => 'coupon_abuse', 'subject_type' => 'device', 'subject_id' => FraudSubject::id($mark), 'device_fingerprint_hash' => $mark, 'details' => ['days' => 90, 'coupons' => 0, 'invites' => 2], 'amount' => 2]);
+    $page = w25d_show($line);
+    expect(array_column($page['people'], 'name'))->toEqualCanonicalizing(['Rahima Begum', 'Karim Ali'])->and($page['isNobodyFound'])->toBeFalse()->and($page['decideUrl'])->not->toBeNull();
+
+    // The one who invited is in the family of Ann.
+    [$own, $me] = PeopleFixtures::patient('Ann Private');
+    DB::table('users')->where('id', $own->id)->update(['phone_hash' => DB::raw("(SELECT phone_hash FROM users WHERE id = '{$this->ann->id}')")]);
+    PeopleFixtures::adult(PeopleFixtures::group($me), $person);
+    expect(w25d_show($line)['isOwnSide'])->toBeTrue();
+    w25d_decide($line)->assertSessionHasErrors('form');
+    expect($line->refresh()->status)->toBe('open');
+});
+
+it('leaves a device on which no login can be found to an admin, and says so', function (string $type): void {
+    $mark = hash('sha256', 'a phone nobody knows', true);
+    $line = FraudSignal::factory()->create(['subject_type' => $type, 'subject_id' => FraudSubject::id($mark), 'device_fingerprint_hash' => $mark, 'details' => []]);
+    $page = w25d_show($line);
+    expect($page['isNobodyFound'])->toBeTrue()->and($page['isOwnSide'])->toBeFalse()->and($page['people'])->toBe([])->and($page['decideUrl'])->toBeNull();
+    w25d_decide($line)->assertSessionHasErrors('form');
+    expect($line->refresh()->status)->toBe('open')->and(AccessFixtures::problem(fn () => app(DecideFraudSignal::class)->handle($this->ann, $line->id, 'dismissed', W25D_NOTE)))->toBe('fraud_admin_only');
+
+    RightsFixtures::panel(AccessFixtures::staff(['ADM'], 'Ada Admin'));
+    expect(w25d_show($line)['decideUrl'])->not->toBeNull();
+    w25d_decide($line, note: 'short')->assertSessionHasErrors('note');
+    w25d_decide($line)->assertSessionHasNoErrors();
+    $audit = AccessFixtures::audits('fraud_signal.decided')[0];
+    expect($line->refresh()->status)->toBe('dismissed')->and((string) $audit->after)->toContain('no_login_found');
+})->with(['device', 'a kind nobody taught the page']);
 
 it('asks the database the same number of questions for one login on a device as for twenty', function (): void {
     $few = w25d_device([User::factory()->create()]);

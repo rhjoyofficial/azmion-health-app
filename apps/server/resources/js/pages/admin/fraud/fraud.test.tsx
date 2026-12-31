@@ -115,6 +115,24 @@ it('decides with a note of ten letters', async () => {
     );
 });
 
+it('says plainly when no login was found, and never that all is well', () => {
+    renderKit(
+        <FraudSignal
+            {...fraudSignalPage({
+                people: [],
+                isNobodyFound: true,
+                decideUrl: null,
+            })}
+        />,
+    );
+    expect(
+        screen.getByText(/We found no login for this device any more/),
+    ).toBeVisible();
+    expect(screen.getByText(/Only an admin decides this one/)).toBeVisible();
+    expect(screen.queryByText('This line is about no login.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nothing wrong' })).toBeNull();
+});
+
 it('has no button for who may only read, for the own side, and after a decision', () => {
     const none = () => {
         expect(screen.queryByRole('button', { name: 'Confirmed' })).toBeNull();
