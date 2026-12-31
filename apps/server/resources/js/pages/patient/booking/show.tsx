@@ -270,6 +270,11 @@ export default function BookingShow(props: BookingShowPage) {
                             <Fact label={t('booking_mine.show.number')}>
                                 {booking.number}
                             </Fact>
+                            {booking.helpedBy === undefined ? null : (
+                                <Fact label={t('booking_mine.show.helped_by')}>
+                                    {booking.helpedBy}
+                                </Fact>
+                            )}
                         </dl>
                         {own?.callUrl ? (
                             <Button
