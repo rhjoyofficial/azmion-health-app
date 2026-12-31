@@ -9,6 +9,7 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Perks\Models\TokenLot;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
@@ -34,6 +35,11 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     if ($index === 'service_orders_person_index') {
         // Since plan-WP-22 a second index is sorted by the time alone. With rows the one of the person is cheaper.
         ServiceOrder::factory()->count(40)->create();
+    }
+    if ($index === 'token_lots_fifo_index') {
+        // Since plan-WP-14 a second index has the same condition (lots whose last day is over).
+        IndexPlan::clean('token_lots');
+        TokenLot::factory()->count(40)->create();
     }
     $plan = IndexPlan::of($sql, $bindings);
 
@@ -463,7 +469,7 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         'SELECT * FROM token_lots WHERE user_id = ? AND remaining > 0 ORDER BY expires_at', [INDEX_USE_ID], 'token_lots_fifo_index',
     ],
     'token expiry job' => [
-        'SELECT * FROM token_lots WHERE remaining > 0 AND expires_at <= now()', [], 'token_lots_fifo_index',
+        'SELECT * FROM token_lots WHERE remaining > 0 AND expires_at <= now()', [], 'token_lots_due_index',
     ],
     'earn rule match (CR-09)' => [
         "SELECT * FROM token_earn_rules WHERE transaction_type = 'consult' AND is_active ORDER BY priority DESC", [],

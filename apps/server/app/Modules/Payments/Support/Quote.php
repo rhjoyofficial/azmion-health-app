@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Support;
 
+use App\Modules\Payments\Contracts\Discount;
 use App\Modules\Payments\Contracts\SaleFacts;
 
 /** The price lines of one basket (plan-WP-13 decision 4). Always worked out by the server, never taken from a browser. */
@@ -23,10 +24,11 @@ final readonly class Quote
         public array $dues,
         public int $walletTaka,
         public bool $isDifference = false,
+        public Discount $discount = new Discount,
         public ?SaleFacts $sale = null,
     ) {}
 
-    /** The price of what is bought, without dues. */
+    /** The list price of what is bought: without dues, and before our discounts. */
     public function priceTaka(): int
     {
         return $this->feeTaka + $this->chargeTaka;
@@ -40,7 +42,7 @@ final readonly class Quote
     /** What the bank is asked for. */
     public function toPayTaka(): int
     {
-        return $this->priceTaka() + $this->duesTaka() - $this->walletTaka;
+        return $this->priceTaka() - $this->discount->total() + $this->duesTaka() - $this->walletTaka;
     }
 
     /**
@@ -61,6 +63,9 @@ final readonly class Quote
         if ($this->chargeTaka > 0) {
             $lines[] = ['kind' => 'platform_fee', 'description' => 'service charge', 'amount_taka' => $this->chargeTaka, 'vat_class' => 'taxable', 'payee_type' => 'platform'];
         }
+        foreach ($this->discountLines() as $kind => $taka) {
+            $lines[] = ['kind' => $kind, 'description' => str_replace('_', ' ', $kind), 'amount_taka' => -$taka, 'vat_class' => 'none'];
+        }
         foreach ($this->dues as $due) {
             $lines[] = ['kind' => 'due', 'description' => 'fee difference of before', 'amount_taka' => $due->taka, 'vat_class' => 'none', 'patient_due_id' => $due->dueId];
         }
@@ -78,6 +83,9 @@ final readonly class Quote
         if ($this->chargeTaka > 0) {
             $lines[] = ['kind' => 'platform_fee', 'taka' => $this->chargeTaka];
         }
+        foreach ($this->discountLines() as $kind => $taka) {
+            $lines[] = ['kind' => $kind, 'taka' => -$taka];
+        }
         foreach ($this->dues as $due) {
             $lines[] = ['kind' => 'due', 'taka' => $due->taka];
         }
@@ -86,6 +94,13 @@ final readonly class Quote
         }
 
         return ['lines' => $lines, 'to_pay_taka' => $this->toPayTaka()];
+    }
+
+    /** @return array<string, int> kind of `checkout_lines` => taka, in the order in which they are taken off */
+    private function discountLines(): array
+    {
+        return array_filter(['perk_discount' => $this->discount->perkTaka, 'loyalty_discount' => $this->discount->loyaltyTaka,
+            'coupon_discount' => $this->discount->couponTaka, 'token_discount' => $this->discount->tokenTaka]);
     }
 
     private function feeKind(): string

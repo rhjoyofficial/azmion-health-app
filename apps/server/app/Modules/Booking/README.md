@@ -89,7 +89,8 @@ The seat stands before the booking, and only the place in the line says which se
 - `Support/ReferralStates`: where a referral stands. Its status alone says too little: the last day counts at once, and a booking that ended without a consult counts as none.
 - `Support/ReferralAccess`: only the person and a manager of the family. A caregiver gets the 404 of an unknown id.
 - `Support/ReferralTargets`: to whom it leads, and never back to the doctor who asked.
-- `Actions/Referrals/ProposeReferral`: the only way a referral begins. It asks `Calls\Contracts\ServesConsult`; the form of WP-19 calls it.
+- `Actions/Referrals/ProposeReferral`: the only way a referral begins. It asks `Calls\Contracts\ServesConsult`; the form in the workspace (`Http/Controllers/Console/ConsultReferralController`) and the app call it.
+- `Support/ReferralOffer`: may this doctor ask now, and for which kinds. For the page only; the Action asks everything again.
 - `Actions/Referrals/BookReferral`: `BookConsult` with the right to the kind `referral`. No route takes a kind.
 - The reason is a health word: encrypted, never in the audit, a notice, a title or an address.
 

@@ -37,7 +37,7 @@ return new class extends Migration
         DB::unprepared(self::LINES);
         DB::unprepared(self::PARTNERS_AND_REPORTS);
         $this->refundReasons(self::OLD_REFUND_REASONS.','.self::NEW_REFUND_REASONS);
-        $this->secondPersonFor("'money.two_person_threshold_taka','services.commission_bp'");
+        $this->secondPersonFor("'money.two_person_threshold_taka','tokens.per_taka','tokens.max_earn_bp','invite.reward_tokens','invite.reward_tokens_new_user','services.commission_bp'");
         DB::unprepared(<<<'SQL'
             CREATE UNIQUE INDEX checkouts_one_living_sale_unique ON checkouts (purpose_type, purpose_id)
                 WHERE purpose_type IN ('service_order','package','plan') AND status IN ('open','awaiting_payment','paid','free','partially_refunded');
@@ -254,7 +254,7 @@ return new class extends Migration
         ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
         ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout',
                 'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value',
-                'partner_share'));
+                'coupon_cost','step_terms','partner_share'));
 
         CREATE FUNCTION partners_share_guard() RETURNS trigger
         LANGUAGE plpgsql AS $$
@@ -358,7 +358,7 @@ return new class extends Migration
 
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $this->refundReasons(self::OLD_REFUND_REASONS);
-        $this->secondPersonFor("'money.two_person_threshold_taka'");
+        $this->secondPersonFor("'money.two_person_threshold_taka','tokens.per_taka','tokens.max_earn_bp','invite.reward_tokens','invite.reward_tokens_new_user'");
         DB::unprepared(<<<'SQL'
             DROP INDEX checkouts_one_living_sale_unique;
 
@@ -375,7 +375,8 @@ return new class extends Migration
             ALTER TABLE partners DROP CONSTRAINT partners_commission_bp_check, DROP COLUMN commission_bp;
             ALTER TABLE money_approvals DROP CONSTRAINT money_approvals_kind_check;
             ALTER TABLE money_approvals ADD CONSTRAINT money_approvals_kind_check CHECK (kind IN ('due_waiver','wallet_adjustment','wallet_payout',
-                'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value'));
+                'held_payment','bank_panel','item_failed','left_share','last_payout','left_account','payout_hold_lift','setting_value',
+                'coupon_cost','step_terms'));
 
             DROP TRIGGER service_order_items_prescription_guard ON service_order_items;
             DROP TRIGGER service_order_items_frozen ON service_order_items;

@@ -16,6 +16,7 @@ use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
 use App\Modules\Payments\Actions\Wallet\TellPayoutPanel;
 use App\Modules\Payments\Actions\Withdrawals\LastPayout;
+use App\Modules\Payments\Contracts\PerkTerms;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\MoneyRights;
@@ -42,6 +43,7 @@ final readonly class DecideApproval
         private AdjustWallet $adjust,
         private WaiveDue $waive,
         private PartnerShare $partnerShare,
+        private PerkTerms $perks,
     ) {}
 
     /**
@@ -70,6 +72,7 @@ final readonly class DecideApproval
             LastPayout::KIND => $this->last->decide($by, $row, $agrees),
             LeftAccount::KIND => $this->account->decide($by, $row, $agrees),
             PartnerShare::KIND => $this->partnerShare->decide($by, $row, $agrees),
+            PerkTerms::COUPON, PerkTerms::STEP => $this->perks->decide($by, $row->asTerms(), $agrees),
             default => throw new NotFoundHttpException,
         };
     }

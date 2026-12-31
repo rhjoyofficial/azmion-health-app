@@ -31,12 +31,13 @@ final class PaymentPages
     public function __construct(private readonly OwnPayments $payments, private readonly Purposes $purposes, private readonly PersonNames $names, private readonly MoneyBeingChecked $checked, private readonly RetryRefund $retry, private readonly PaperLinks $papers, private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     /**
+     * @param  User  $payer  whoever looks
      * @param  PersonBasis|null  $basis  null: whoever pays an own due of before may have no way to the person any more
      * @param  string  $purposeId  the booking, or the order at a partner
      * @param  string|null  $dueId  an open amount that is paid alone
      * @return array<string, mixed> PayPage
      */
-    public function pay(CheckoutOffer $offer, ?PersonBasis $basis, string $purposeId, ?string $dueId = null): array
+    public function pay(User $payer, CheckoutOffer $offer, ?PersonBasis $basis, string $purposeId, ?string $dueId = null): array
     {
         $running = $offer->runs;
         $personId = $offer->facts->personId;
@@ -50,8 +51,7 @@ final class PaymentPages
             'serverNow' => $this->clock->now()->format('Y-m-d\TH:i:s.v\Z'),
             'walletTaka' => $offer->walletTaka,
             'usesWallet' => $offer->usesWallet,
-            'withWallet' => $offer->withWallet?->toArray(),
-            'withoutWallet' => $offer->withoutWallet->toArray(),
+            ...$this->price($payer, $offer, $dueId === null && ! $isOrder ? $purposeId : null),
             'isPaidByAnother' => $offer->isPaidByAnother,
             'running' => $offer->running,
             'runningUrl' => match (true) {
@@ -74,6 +74,31 @@ final class PaymentPages
             },
             'isDueAlone' => $dueId !== null,
             'isOrder' => $isOrder,
+        ];
+    }
+
+    /**
+     * The sums of both ways to pay, and what a code and tokens do to them.
+     *
+     * @param  string|null  $bookingId  null: a due is paid alone, or an order at a partner is paid, and nothing makes that less
+     * @return array<string, mixed> PriceAnswer
+     */
+    public function price(User $payer, CheckoutOffer $offer, ?string $bookingId): array
+    {
+        $discount = $offer->discount;
+
+        return [
+            'withWallet' => $offer->withWallet?->toArray(),
+            'withoutWallet' => $offer->withoutWallet->toArray(),
+            'discount' => $bookingId === null || ! $payer->can('perks.rewards.use') ? null : [
+                'url' => PayAddress::pay($offer->facts->personId, $bookingId).'/quote',
+                'takesCodes' => $this->settings->bool('coupons.enabled'),
+                'code' => $discount->couponCode,
+                'codeTaka' => $discount->couponTaka,
+                'usesTokens' => $discount->tokenTaka > 0,
+                'mostTokenTaka' => $discount->mostTokenTaka,
+                'mostTokens' => $discount->mostTokenTaka * $discount->tokensPerTaka,
+            ],
         ];
     }
 

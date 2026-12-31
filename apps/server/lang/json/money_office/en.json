@@ -387,6 +387,7 @@
     "money_office.left_share.to_doctor_of": "{name}: give the rest to the doctor",
     "money_office.left_share.payment": "See the payment",
     "money_office.left_share.patient_body": "Once a second person agrees, {taka} goes back to the patient.",
+    "money_office.left_share.patient_body_discount": "Once a second person agrees, {taka} is taken back. We had paid a part of this consult with a discount: that part comes back to us, the rest goes to the patient.",
     "money_office.left_share.doctor_body": "Once a second person agrees, {name} can withdraw {taka}.",
     "money_office.left_share.ask": "Ask for a second person",
     "money_office.left_share.hint": "10 to 500 letters, for the second person. Write nothing about an illness.",
@@ -648,5 +649,13 @@
     "money_office.reason.prescription_stopped": "The prescription is no longer valid",
     "money_office.asks.partner_share": "Another share of the orders of a partner",
     "money_office.partner_share.of": "Our share: {percent} %",
-    "money_office.partner_share.of_all": "Our share: the one that holds for all partners"
+    "money_office.partner_share.of_all": "Our share: the one that holds for all partners",
+    "money_office.line.perk_discount": "Bionic shop discount",
+    "money_office.line.loyalty_discount": "Loyalty discount",
+    "money_office.line.coupon_discount": "Discount code",
+    "money_office.line.token_discount": "Paid with tokens",
+    "money_office.asks.coupon": "Switch on a discount code, at most",
+    "money_office.asks.step": "Switch on or raise a discount step",
+    "money_office.signal.look": "Look closer",
+    "money_office.signal.line": "In {days} days our discounts paid most of {consults} of {all} consults: {taka}, by {payers} different payers."
 }

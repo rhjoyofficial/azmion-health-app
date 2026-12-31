@@ -38,6 +38,7 @@ export const payPage: PayPage = {
         ],
         to_pay_taka: 550,
     },
+    discount: null,
     isPaidByAnother: false,
     running: null,
     runningUrl: null,

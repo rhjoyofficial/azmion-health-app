@@ -30,6 +30,7 @@ use Database\Sample\MedicineSample;
 use Database\Sample\MoneySample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
+use Database\Sample\PerksSample;
 use Database\Sample\RuleDataSample;
 use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
@@ -62,7 +63,7 @@ const SAMPLE_DATA_ROLES = ['PAT', 'FAD', 'CG', 'DOC', 'DUT', 'SUP', 'HW', 'PU', 
 const SAMPLE_DATA_TABLES = [
     'users', 'user_roles', 'user_two_factor', 'persons', 'family_groups', 'family_members', 'caregiver_links',
     'doctors', 'doctor_specialities', 'doctor_credentials', 'files', 'duty_shifts', 'duty_shift_members',
-    'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers',
+    'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers', 'coupons', 'money_approvals',
     'customer_types', 'packages', 'plans', 'corporate_accounts', 'health_video_topics', 'app_versions',
     'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
     'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
@@ -87,6 +88,7 @@ const SAMPLE_DATA_MENUS = [
     // The calls of a day: operations and admins (calls.quality.read); what waits for a word of the office: whoever puts a missed
     // consult right (booking.no_shows.override, plan-WP-16).
     // Money and its papers: finance, admins and approvers (payments.ledger.read, plan-WP-13).
+    // What we give away: admins, and finance to look (perks.settings.manage, plan-WP-14).
     // The support desk and its tasks: operations and admins. Complaints and the contact page: the medical lead too. The phones of the alarm at
     // night: admins only (plan-WP-15b).
     'HW' => ['home', 'security'],
@@ -96,7 +98,7 @@ const SAMPLE_DATA_MENUS = [
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
-    'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'settings-all', 'ai', 'security'],
+    'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
@@ -104,7 +106,7 @@ const SAMPLE_DATA_MENUS = [
     ],
     'ADM' => [
         'home', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
+        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
@@ -318,6 +320,10 @@ describe('sample:seed', function (): void {
             ->and(DB::table('caregiver_links')->where('status', 'active')->pluck('caregiver_user_id')->all())->toBe(array_fill(0, 2, sampleDataUserOf('CG')->id))
             ->and(DB::table('fee_schedules')->count())->toBe(8 * 4 * 2 + 1) // and the own price of one doctor
             ->and(DB::table('loyalty_tiers')->where('key', 'like', 'sample_%')->count())->toBe(3)
+            // Two sample people switched Silver on; everything else is off (plan-WP-14).
+            ->and(DB::table('loyalty_tiers')->where('is_active', true)->pluck('key')->all())->toBe(['sample_silver'])
+            ->and(DB::table('perk_tiers')->where('is_active', true)->count())->toBe(0)
+            ->and(DB::table('coupons')->where('is_active', true)->pluck('code')->all())->toBe(['SAMPLE50'])
             ->and(DB::table('token_earn_rules')->where('name', 'like', 'Sample%')->count())->toBe(1)
             ->and(DB::table('perk_tiers')->where('key', 'like', 'sample_%')->count())->toBe(2)
             ->and(DB::table('customer_types')->where('key', 'like', 'sample_%')->count())->toBe(2)
@@ -550,7 +556,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -567,7 +573,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
     ]);
 
     it('registers the fifteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class];
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

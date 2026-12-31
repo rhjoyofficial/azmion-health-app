@@ -26,7 +26,7 @@ final class WorkController
 
         // Each part comes alone when the page asks for it alone: after a signature the call goes on where it is.
         return Inertia::render('console/work/consult', [
-            'consult' => fn (): array => $show->consult($opened),
+            'consult' => fn (): array => $show->consult($doctor, $opened),
             'call' => fn (): ?array => $show->call($doctor, $opened),
             'writing' => fn (): ?array => $show->writing($doctor, $opened, app()->getLocale()),
             'notes' => fn (): ?array => $show->notes($opened),

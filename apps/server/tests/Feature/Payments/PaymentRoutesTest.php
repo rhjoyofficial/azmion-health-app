@@ -28,6 +28,8 @@ const PAY_APP = ['api', 'auth:sanctum', 'token-fresh', CheckForAnyAbility::class
 
 const PAY_PATIENT_ROUTES = [
     'GET app/people/{person}/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:bookings', 'person:payments'],
+    // WP-14a: the price with a code or tokens, before anything is kept.
+    'POST app/people/{person}/bookings/{booking}/pay/quote' => ['can:payments.checkout.pay', 'can:perks.rewards.use', 'throttle:api', 'person:bookings', 'person:payments'],
     'POST app/people/{person}/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', 'person:bookings', 'person:payments'],
     // An order at a partner (WP-22).
     'GET app/people/{person}/orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api', 'person:bookings', 'person:payments'],
@@ -104,6 +106,7 @@ const PAY_ADMIN_ROUTES = [
 
 const PAY_APP_ROUTES = [
     'GET api/v1/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:api'],
+    'POST api/v1/bookings/{booking}/pay/quote' => ['can:payments.checkout.pay', 'can:perks.rewards.use', 'throttle:api'],
     'POST api/v1/bookings/{booking}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],
     'GET api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:api'],
     'POST api/v1/service-orders/{order}/pay' => ['can:payments.checkout.pay', 'throttle:booking_write', Idempotency::class],

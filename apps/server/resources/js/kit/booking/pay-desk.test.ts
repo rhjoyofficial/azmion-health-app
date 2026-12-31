@@ -88,7 +88,7 @@ describe('the way to the payment', () => {
 
     it('sends the sum that stands on the button, and "instead" only after its question', () => {
         expect(textOf(PAY)).toMatch(
-            /desk\.press\(\{ use_wallet: useWallet, total, instead \}, \[\]\)/,
+            /desk\.press\(\s*\{\s*use_wallet: useWallet,\s*total,\s*instead,\s*coupon: price\.discount\?\.code \?\? null,\s*use_tokens: price\.wish\.usesTokens,\s*\},\s*\[\],?\s*\)/,
         );
         // `true` once: in the answer to the question.
         expect(textOf(PAY).match(/\bsend\(true\)/g)).toHaveLength(1);

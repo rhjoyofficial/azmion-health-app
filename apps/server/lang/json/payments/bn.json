@@ -227,5 +227,18 @@
     "payments.pay.to_order": "অর্ডারে ফিরে যান",
     "payments.pay.over_order_body": "অর্ডারটি খুলে আবার দেখুন।",
     "payments.open_order": "অর্ডার খুলুন",
-    "payments.wait.paid_order_body": "আপনার অর্ডার পার্টনারের কাছে গেছে।"
+    "payments.wait.paid_order_body": "আপনার অর্ডার পার্টনারের কাছে গেছে।",
+    "payments.line.perk_discount": "বায়োনিক শপের ছাড়",
+    "payments.line.loyalty_discount": "আপনার লয়্যালটি ছাড়",
+    "payments.line.coupon_discount": "ছাড়ের কোড",
+    "payments.line.token_discount": "আপনার টোকেন দিয়ে",
+    "payments.pay.code.label": "ছাড়ের কোড",
+    "payments.pay.code.use": "কোড ব্যবহার করুন",
+    "payments.pay.code.on": "কোড {code}: {taka} কম",
+    "payments.pay.code.on_nothing": "কোড {code} এখানে কিছু কমায় না: অন্য ছাড়েই পুরোটা মিটে গেছে।",
+    "payments.pay.code.off": "কোড সরিয়ে দিন",
+    "payments.pay.code.first": "আপনার কোড এখন হিসাবে ধরা হয়েছে। টাকার পরিমাণ দেখে আবার চাপুন।",
+    "payments.pay.tokens": "আমার টোকেন ব্যবহার করুন",
+    "payments.pay.tokens_worth": "আপনার টোকেন দিয়ে এর {taka} পর্যন্ত দেওয়া যায়।",
+    "payments.pay.price_lost": "নতুন পরিমাণ আসেনি। আবার চেষ্টা করুন।"
 }

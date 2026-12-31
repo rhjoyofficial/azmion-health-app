@@ -27,7 +27,9 @@ import { OtherErrors } from '@/kit/forms/other-errors';
 import { Switch } from '@/kit/forms/switch';
 import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
+import { PriceChoices } from '@/kit/money/price-choices';
 import { PriceLines } from '@/kit/money/price-lines';
+import { usePrice } from '@/kit/money/use-price';
 import type { PaymentProblemFlash, PayPage } from '@/types/payment-pages';
 
 /** What "Look" asks for: all that may change while the page is open. */
@@ -40,6 +42,7 @@ const PARTS = [
     'usesWallet',
     'withWallet',
     'withoutWallet',
+    'discount',
     'isPaidByAnother',
     'running',
     'runningUrl',
@@ -60,8 +63,8 @@ export default function Pay(props: PayPage) {
     );
 }
 
-/** False for a moment after the sum of the SAME way to pay has changed. Whoever switches the wallet has changed it on purpose; the server has not. */
-function useSeen(way: boolean | null, taka: number): boolean {
+/** False for a moment after the sum of the SAME way to pay has changed. Whoever switches the wallet or uses a code has changed it on purpose; the server has not. */
+function useSeen(way: string, taka: number): boolean {
     const [seen, setSeen] = useState({ way, taka });
 
     if (seen.way !== way) {
@@ -91,11 +94,16 @@ function PayDeskPage(props: PayPage) {
     /** Null until the person switches it: then it stands as the payment that runs has it. */
     const [wantsWallet, setWantsWallet] = useState<boolean | null>(null);
     const [asksInstead, setAsksInstead] = useState(false);
+    const price = usePrice(props);
+    /** A code that stands in the field and not in the sum. */
+    const [typed, setTyped] = useState('');
+    /** The press on "Pay" put that code into the sum first: it has to be seen before it is paid. */
+    const [isCodeFirst, setIsCodeFirst] = useState(false);
     const useWallet =
-        (wantsWallet ?? props.usesWallet) && props.withWallet !== null;
-    const quote = (useWallet ? props.withWallet : null) ?? props.withoutWallet;
+        (wantsWallet ?? props.usesWallet) && price.withWallet !== null;
+    const quote = (useWallet ? price.withWallet : null) ?? price.withoutWallet;
     const total = quote.to_pay_taka;
-    const isSeen = useSeen(wantsWallet, total);
+    const isSeen = useSeen(`${wantsWallet} ${price.turn}`, total);
     const taka = formatMoney(total, { digits, grouping });
     const isBusy = desk.phase !== 'idle';
     const isThisRunning = props.running === 'this';
@@ -105,9 +113,30 @@ function PayDeskPage(props: PayPage) {
     useCameBack(() => look(desk.settleIfOut));
 
     const send = (instead: boolean) =>
-        desk.press({ use_wallet: useWallet, total, instead }, []);
+        desk.press(
+            {
+                use_wallet: useWallet,
+                total,
+                instead,
+                coupon: price.discount?.code ?? null,
+                use_tokens: price.wish.usesTokens,
+            },
+            [],
+        );
+    const hasTyped =
+        typed.trim() !== '' &&
+        price.discount !== null &&
+        price.discount.takesCodes &&
+        price.discount.code === null;
     const press = () => {
         desk.clear();
+        setIsCodeFirst(hasTyped);
+
+        if (hasTyped) {
+            price.ask({ ...price.wish, code: typed.trim() });
+
+            return;
+        }
 
         if (props.isPaidByAnother) {
             setAsksInstead(true);
@@ -221,7 +250,17 @@ function PayDeskPage(props: PayPage) {
                                 totalLabel={t('payments.pay.total')}
                                 totalTaka={total}
                             />
-                            {props.withWallet === null ? null : (
+                            <PriceChoices
+                                price={price}
+                                typed={typed}
+                                onType={(next) => {
+                                    desk.clear();
+                                    setIsCodeFirst(false);
+                                    setTyped(next);
+                                }}
+                                disabled={isBusy || isOver}
+                            />
+                            {price.withWallet === null ? null : (
                                 <Switch
                                     label={t('payments.pay.wallet')}
                                     hint={t('payments.pay.wallet_has', {
@@ -323,6 +362,7 @@ function PayDeskPage(props: PayPage) {
                                             isOver ||
                                             !isSeen ||
                                             looking ||
+                                            price.asking ||
                                             desk.doubt !== null
                                         }
                                         className={`${wrapButton} self-start`}
@@ -330,6 +370,17 @@ function PayDeskPage(props: PayPage) {
                                     >
                                         {label}
                                     </Button>
+                                    <p
+                                        role="status"
+                                        className="text-body-strong text-text-primary empty:hidden"
+                                    >
+                                        {isCodeFirst &&
+                                        !price.asking &&
+                                        price.discount !== null &&
+                                        price.discount.code !== null
+                                            ? t('payments.pay.code.first')
+                                            : null}
+                                    </p>
                                 </>
                             )}
                             <PayNews

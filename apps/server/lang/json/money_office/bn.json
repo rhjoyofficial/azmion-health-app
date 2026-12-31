@@ -387,6 +387,7 @@
     "money_office.left_share.to_doctor_of": "{name}: বাকি টাকা ডাক্তারকে দিন",
     "money_office.left_share.payment": "পেমেন্ট দেখুন",
     "money_office.left_share.patient_body": "আরেকজন সম্মতি দিলে {taka} রোগীর কাছে ফেরত যাবে।",
+    "money_office.left_share.patient_body_discount": "দ্বিতীয় একজন রাজি হলে {taka} ফেরত নেওয়া হবে। এই পরামর্শের একটা অংশ আমরা ছাড় দিয়ে মিটিয়েছিলাম: সেই অংশ আমাদের কাছে ফিরবে, বাকিটা রোগী পাবেন।",
     "money_office.left_share.doctor_body": "আরেকজন সম্মতি দিলে {taka} {name} তুলতে পারবেন।",
     "money_office.left_share.ask": "সম্মতির জন্য পাঠান",
     "money_office.left_share.hint": "১০ থেকে ৫০০ অক্ষর, আরেকজনের জন্য। রোগের কথা লিখবেন না।",
@@ -648,5 +649,13 @@
     "money_office.reason.prescription_stopped": "প্রেসক্রিপশনটি আর চালু নেই",
     "money_office.asks.partner_share": "একজন পার্টনারের অর্ডারে আমাদের ভাগ বদলানো",
     "money_office.partner_share.of": "আমাদের ভাগ: {percent} %",
-    "money_office.partner_share.of_all": "আমাদের ভাগ: সব পার্টনারের জন্য যা ঠিক করা আছে"
+    "money_office.partner_share.of_all": "আমাদের ভাগ: সব পার্টনারের জন্য যা ঠিক করা আছে",
+    "money_office.line.perk_discount": "বায়োনিক শপের ছাড়",
+    "money_office.line.loyalty_discount": "লয়্যালটি ছাড়",
+    "money_office.line.coupon_discount": "ছাড়ের কোড",
+    "money_office.line.token_discount": "টোকেন দিয়ে দেওয়া",
+    "money_office.asks.coupon": "ছাড়ের কোড চালু করা, সর্বোচ্চ খরচ",
+    "money_office.asks.step": "ছাড়ের স্তর চালু করা বা বাড়ানো",
+    "money_office.signal.look": "ভালো করে দেখুন",
+    "money_office.signal.line": "গত {days} দিনের {all}টি পরামর্শের মধ্যে {consults}টির বেশির ভাগ টাকা আমাদের ছাড় থেকে এসেছে: {taka}, টাকা দিয়েছেন {payers} জন আলাদা মানুষ।"
 }

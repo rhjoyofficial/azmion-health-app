@@ -18,7 +18,7 @@ use Tests\Support\FlowsFixtures;
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
  * matrix: ML edits exactly its 40 clinical keys (27 settings.edit_clinical + 13 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 38; CE edits exactly coverage.outside_text; FIN reads the 65 money keys,
+ * them sensitive, so ML opens the history of 38; CE edits exactly coverage.outside_text; FIN reads the 69 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
@@ -69,6 +69,8 @@ const VISIBILITY_MONEY_KEYS = [
     'payments.enabled', 'payments.min_minutes_left', 'payments.check_plan', 'payments.unknown_after_minutes', 'payments.held_hours',
     'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'refunds.on_its_way_days', 'documents.issuer',
     'reconciliation.red_after_days',
+    // plan-WP-14: what we give away, and when finance looks at it.
+    'coupons.enabled', 'tokens.max_earn_bp', 'tokens.returned_min_days', 'perks.doctor_signal',
 ];
 
 /** The 14 sample logins: roles held (ADM also holds ML, CR-02) and the surface each signs in on. */
@@ -125,8 +127,8 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
 
     expect(VISIBILITY_ML_KEYS)->toHaveCount(40)
         ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(40)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(65)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(65)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(69)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(69)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
         ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')
@@ -174,7 +176,7 @@ it('answers every definition for every sample login exactly as the hand-written 
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
         'ML' => ['value' => 40, 'edit' => 40, 'history' => 38, 'listed' => 40],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 65, 'edit' => 0, 'history' => 0, 'listed' => 65],
+        'FIN' => ['value' => 69, 'edit' => 0, 'history' => 0, 'listed' => 69],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

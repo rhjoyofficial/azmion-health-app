@@ -32,6 +32,11 @@ final class IssuePaper
     private const array WORDS = ['doctor_service' => 'consult', 'platform_fee' => 'service_charge', 'due' => 'due', 'fee_difference' => 'fee_difference',
         'service_item' => 'partner_service'];
 
+    /** What we paid of it. One line for all of them: a paper names no code and no step, for others see it too. */
+    private const array DISCOUNTS = ['perk_discount', 'loyalty_discount', 'coupon_discount', 'token_discount'];
+
+    private const string DISCOUNT = 'discount';
+
     /** A way to pay, not a thing that was bought. */
     private const string WALLET = 'wallet';
 
@@ -118,9 +123,12 @@ final class IssuePaper
     /** @return list<array{0: string, 1: int, 2: string}> */
     private static function linesOf(Checkout $basket): array
     {
-        return array_values(CheckoutLine::query()->where('checkout_id', $basket->id)->where('kind', '<>', self::WALLET)->orderBy('id')->get()
-            ->map(static fn (CheckoutLine $line): array => [self::WORDS[$line->kind] ?? throw new LogicException("no words for a line of the kind {$line->kind}"),
-                $line->amount_taka, $line->vat_class])->all());
+        [$discounts, $bought] = CheckoutLine::query()->where('checkout_id', $basket->id)->where('kind', '<>', self::WALLET)->orderBy('id')->get()
+            ->partition(static fn (CheckoutLine $line): bool => in_array($line->kind, self::DISCOUNTS, true));
+        $lines = array_values($bought->map(static fn (CheckoutLine $line): array => [self::WORDS[$line->kind] ?? throw new LogicException("no words for a line of the kind {$line->kind}"),
+            $line->amount_taka, $line->vat_class])->all());
+
+        return $discounts->isEmpty() ? $lines : [...$lines, [self::DISCOUNT, (int) $discounts->sum('amount_taka'), 'none']];
     }
 
     /** The payment that bought the basket; null when the wallet paid it all. */
@@ -136,7 +144,7 @@ final class IssuePaper
     /** One line stands for the money back: it has the class of what was bought, when that was one class. */
     private static function vatOf(Checkout $basket): string
     {
-        $classes = array_unique(array_column(self::linesOf($basket), 2));
+        $classes = array_unique(array_column(array_filter(self::linesOf($basket), static fn (array $line): bool => $line[0] !== self::DISCOUNT), 2));
 
         return count($classes) === 1 ? reset($classes) : 'none';
     }

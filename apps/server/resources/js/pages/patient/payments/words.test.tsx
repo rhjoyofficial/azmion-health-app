@@ -89,6 +89,10 @@ const kinds = allOf<PriceLineKind>({
     service_item: true,
     platform_fee: true,
     fee_difference: true,
+    perk_discount: true,
+    loyalty_discount: true,
+    coupon_discount: true,
+    token_discount: true,
     due: true,
     wallet: true,
 });

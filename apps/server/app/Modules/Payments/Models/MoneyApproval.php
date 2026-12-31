@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use App\Modules\Payments\Contracts\AskedTerms;
 use Carbon\CarbonImmutable;
 use Database\Factories\Payments\MoneyApprovalFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -60,6 +61,11 @@ final class MoneyApproval extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    public function asTerms(): AskedTerms
+    {
+        return new AskedTerms($this->id, $this->kind, $this->subject_id, $this->payload ?? []);
     }
 
     /** @return BelongsTo<User, $this> */

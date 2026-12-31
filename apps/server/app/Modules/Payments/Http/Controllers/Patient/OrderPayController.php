@@ -37,7 +37,7 @@ final class OrderPayController
             return redirect(PayAddress::orderPage($personId, $order), 303);
         }
 
-        return AuthPages::render('patient/payments/pay', $pages->pay($offer, BindPerson::basis($request), $order));
+        return AuthPages::render('patient/payments/pay', $pages->pay(AccountPages::user($request), $offer, BindPerson::basis($request), $order));
     }
 
     public function store(PayRequest $request, string $person, string $order, Purposes $purposes, StartPayment $start): Answer

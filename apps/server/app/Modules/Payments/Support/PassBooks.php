@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Support;
 
 use App\Core\Time\Clock;
 use App\Modules\Payments\Contracts\BookingDebts;
+use App\Modules\Payments\Contracts\DiscountParts;
 use App\Modules\Payments\Contracts\PassDeal;
 use App\Modules\Payments\Models\DoctorEarning;
 use LogicException;
@@ -59,15 +60,23 @@ final class PassBooks
         };
     }
 
-    /** The whole price with the new doctor: our service charge of the first payment stays as it was. */
+    /** The whole price with the new doctor, before our discounts: our service charge of the first payment stays as it was. */
     public function newPriceTaka(PassDeal $deal, ConsultMoney $money): int
     {
         return $deal->newTaka + $money->chargeTaka;
     }
 
+    /** A discount never pays more than the new price: so much of it goes back (plan-WP-14 decision 5). */
+    public function discountsOff(PassDeal $deal, ConsultMoney $money): DiscountParts
+    {
+        return $money->discounts->first(max(0, $money->discounts->total() - $this->newPriceTaka($deal, $money)));
+    }
+
     public function newShare(PassDeal $deal, ConsultMoney $money): ConsultShare
     {
-        return new ConsultShare($deal->newDoctorId, PriceLines::shareOf($deal->newTaka, $deal->platformFeeBp, $money->passThrough), $money->passThrough);
+        $ours = $money->doctorShares ? $money->discounts->minus($this->discountsOff($deal, $money))->total() : 0;
+
+        return new ConsultShare($deal->newDoctorId, PriceLines::shareOf($deal->newTaka - $ours, $deal->platformFeeBp, $money->passThrough), $money->passThrough);
     }
 
     /**

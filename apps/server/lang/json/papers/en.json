@@ -36,5 +36,6 @@
     "papers.purpose.fee_difference": "Fee difference of a health consultation",
     "papers.with_order": "{what}, order {number}",
     "papers.purpose.service_order": "Dorodi service",
-    "papers.line.partner_service": "Dorodi service"
+    "papers.line.partner_service": "Dorodi service",
+    "papers.line.discount": "Discount"
 }

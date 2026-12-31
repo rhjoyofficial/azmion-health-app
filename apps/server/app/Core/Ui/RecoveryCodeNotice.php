@@ -90,6 +90,8 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/money/refunds',
         'admin/money/wallet-payouts',
         'admin/money/withdrawals',
+        'admin/perks/coupons',
+        'admin/perks/steps',
         'admin/prescriptions/show',
         'admin/roles/index',
         'admin/roles/show',

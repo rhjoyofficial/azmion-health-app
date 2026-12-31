@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Support;
 
 use App\Models\User;
 use App\Modules\Booking\Support\BookingPermissions;
+use App\Modules\Payments\Contracts\PerkTerms;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -32,6 +33,9 @@ final class MoneyRights
         // Our share of the orders of one partner: whoever looks after the partners, and a second one of them.
         'partner_share' => 'services.partners.manage',
         'setting_value' => 'settings.edit',
+        // What we give away (plan-WP-14 decision 9). `perks.settings.manage` alone does not do: finance holds it too, to look (spec/03 M14).
+        PerkTerms::COUPON => 'settings.edit',
+        PerkTerms::STEP => 'settings.edit',
     ];
 
     /**

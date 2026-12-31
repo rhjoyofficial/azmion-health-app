@@ -10,6 +10,7 @@ use App\Core\Time\Clock;
 use App\Modules\Payments\Actions\Refunds\OpenRefund;
 use App\Modules\Payments\Contracts\BankState;
 use App\Modules\Payments\Contracts\BankTry;
+use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\PurposeAnswer;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\DifferenceKind;
@@ -22,6 +23,7 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyDifference;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\BasketDiscounts;
 use App\Modules\Payments\Support\Baskets;
 use App\Modules\Payments\Support\BuyBasket;
 use App\Modules\Payments\Support\PaymentState;
@@ -54,6 +56,8 @@ final class SettlePayment
         private readonly BuyBasket $buy,
         private readonly OpenRefund $refund,
         private readonly WalletBalance $wallet,
+        private readonly Discounts $discounts,
+        private readonly BasketDiscounts $cuts,
         private readonly Postings $postings,
         private readonly GatewayBinding $gateways,
         private readonly SettingsService $settings,
@@ -120,6 +124,7 @@ final class SettlePayment
                     $seen = Checkout::query()->whereHas('payments', static fn ($query) => $query->whereKey($paymentId))->firstOrFail(['id', 'purpose_type', 'purpose_id']);
                     $this->purposes->of($seen->purpose_type)->lock($seen->purpose_id);
                     $baskets = $this->baskets->lockFor($seen->purpose_type, $seen->purpose_id);
+                    $this->discounts->lock($baskets->modelKeys());
                     $this->baskets->lockDuesIn($baskets->modelKeys());
                     $payment = $this->baskets->lockPayments($baskets->modelKeys())->get($paymentId) ?? throw new LogicException('the payment left its basket');
                     $decide($payment, $baskets);
@@ -224,7 +229,7 @@ final class SettlePayment
         }
         // Before the purpose is asked: nothing may be confirmed by a basket that cannot be closed.
         $dues = $this->duesOf($basket);
-        if ($dues === null || $basket->total_taka !== $payment->amount_taka || ! $this->walletPartIsThere($basket)) {
+        if ($dues === null || $basket->total_taka !== $payment->amount_taka || ! $this->walletPartIsThere($basket) || ! $this->discountsAreThere($basket)) {
             $this->sendBack($payment, $baskets, UnusedReason::BasketChanged);
 
             return;
@@ -342,6 +347,12 @@ final class SettlePayment
     private function walletPartIsThere(Checkout $basket): bool
     {
         return $basket->status === CheckoutStatus::AwaitingPayment->value || $this->wallet->free($basket->payer_user_id) >= $basket->wallet_used_taka;
+    }
+
+    /** Late money takes the coupon and the tokens again under the rules of today, or nothing and all of it goes back (plan-WP-14 decision 2). */
+    private function discountsAreThere(Checkout $basket): bool
+    {
+        return $basket->status === CheckoutStatus::AwaitingPayment->value || $this->cuts->areThere($basket, $this->purposes->of($basket->purpose_type)->facts($basket->purpose_id));
     }
 
     /** @param Collection<string, Checkout> $baskets */

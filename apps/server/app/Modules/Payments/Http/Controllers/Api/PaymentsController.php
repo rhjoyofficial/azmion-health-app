@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
 use App\Modules\Payments\Actions\Checkout\WatchPayment;
+use App\Modules\Payments\Http\Requests\PriceRequest;
 use App\Modules\Payments\Http\Support\PaymentPages;
 use App\Modules\Payments\Support\CheckoutOffer;
 use App\Modules\Payments\Support\OwnPayment;
@@ -30,6 +31,16 @@ final class PaymentsController
         return self::offer($quote->handle(AccountPages::user($request), 'booking', $booking), $purposes);
     }
 
+    /**
+     * The same with a code and tokens. It writes nothing.
+     *
+     * @throws PaymentProblem nothing_to_pay, and what Discounts::quote() says about the code
+     */
+    public function price(PriceRequest $request, string $booking, QuoteCheckout $quote, Purposes $purposes): JsonResponse
+    {
+        return self::offer($quote->handle(AccountPages::user($request), 'booking', $booking, $request->wish()), $purposes);
+    }
+
     /** @throws PaymentProblem nothing_to_pay (409) */
     public static function offer(CheckoutOffer $offer, Purposes $purposes): JsonResponse
     {
@@ -46,6 +57,10 @@ final class PaymentsController
             'uses_wallet' => $offer->usesWallet,
             'with_wallet' => $offer->withWallet?->toArray(),
             'without_wallet' => $offer->withoutWallet->toArray(),
+            'coupon' => $offer->discount->couponCode,
+            'coupon_taka' => $offer->discount->couponTaka,
+            'uses_tokens' => $offer->discount->tokenTaka > 0,
+            'most_token_taka' => $offer->discount->mostTokenTaka,
             'is_paid_by_another' => $offer->isPaidByAnother,
             'running' => $offer->running,
             // Named only to somebody who may see that payment.

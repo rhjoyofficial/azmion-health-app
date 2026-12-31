@@ -8,12 +8,15 @@ use App\Modules\Perks\Models\PerkTier;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Default: an active sample tier giving 5% off bookings, at most 100 taka.
+ * Default: an active sample tier giving 5% off bookings, at most 100 taka, with the second person who agreed to it.
  *
  * @extends Factory<PerkTier>
  */
 final class PerkTierFactory extends Factory
 {
+    /** @use AgreedByTwo<PerkTier> */
+    use AgreedByTwo;
+
     protected $model = PerkTier::class;
 
     /** @return array<string, mixed> */

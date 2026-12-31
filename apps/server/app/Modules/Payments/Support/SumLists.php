@@ -9,7 +9,7 @@ use App\Core\Time\Clock;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The lists that explain six accounts (plan-WP-13 decision 42), each held against its account in one statement: so both sides are read
+ * The lists that explain nine accounts (plan-WP-13 decision 42; the three of the discounts: plan-WP-14; the partners: plan-WP-22), each held against its account in one statement: so both sides are read
  * at one moment, and a payment that comes meanwhile is on both or on none. What comes back is only what does not agree.
  *
  * @phpstan-import-type Wrong from BooksAgainstList
@@ -27,6 +27,12 @@ final class SumLists
     public const string OWED_BACK = '2210-refunds-owed';
 
     public const string PARTNERS = '2300-partner-payable';
+
+    public const string STEPS = '5100-perk-discount-expense';
+
+    public const string COUPONS = '5105-coupon-promo-expense';
+
+    public const string TOKENS = '5130-token-reward-expense';
 
     private const int WAITS_TOO_LONG_HOURS = 1;
 
@@ -79,6 +85,35 @@ final class SumLists
                 AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.id))
             + (SELECT coalesce(sum(w.amount_taka), 0) FROM wallet_payouts w WHERE w.status IN ('approved','initiated'))
             SQL);
+    }
+
+    /** @return list<Wrong> what steps and shop tiers gave, without what came back */
+    public function steps(): array
+    {
+        return $this->given(self::STEPS, 'perk_discount_taka + loyalty_discount_taka', 'tier_taka');
+    }
+
+    /** @return list<Wrong> */
+    public function coupons(): array
+    {
+        return $this->given(self::COUPONS, 'coupon_discount_taka', 'coupon_taka');
+    }
+
+    /** @return list<Wrong> the taka that tokens have paid */
+    public function tokens(): array
+    {
+        return $this->given(self::TOKENS, 'token_discount_taka', 'token_taka');
+    }
+
+    /**
+     * @param  literal-string  $given  of `checkouts`
+     * @param  literal-string  $back  of `perk_returns`, which the module of the perks writes
+     * @return list<Wrong>
+     */
+    private function given(string $code, string $given, string $back): array
+    {
+        return $this->books->shared($code, "(SELECT coalesce(sum({$given}), 0) FROM checkouts WHERE status IN ('paid','free','partially_refunded','refunded'))
+            - (SELECT coalesce(sum({$back}), 0) FROM perk_returns)");
     }
 
     /** @return array<string, int> payment id => taka: unused money without a refund row for too long */

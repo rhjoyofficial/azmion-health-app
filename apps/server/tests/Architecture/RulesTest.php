@@ -180,9 +180,11 @@ foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models') ?: [] as $modelsDir) 
 
 // spec/02 M14 data direction (FR-BNC-03, plan-WP-05 decision 28): perks read only what they are given; the Perks
 // module never reaches into a patient's account, bookings, calls, prescriptions or vault. Proven by a planted violation.
+// SectionPart is the paper form of the export of one's own data; it holds nothing of an account (WP-14a).
 arch('the Perks module never uses the Accounts, Booking, Calls, Prescriptions or Vault modules')
     ->expect('App\\Modules\\Perks')
-    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault']);
+    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault'])
+    ->ignoring('App\\Modules\\Accounts\\Support\\Sections\\SectionPart');
 
 test('only Core\Crypto and Core\Audit compute HMACs (blind indexes and audit hashes have their own keys)', function (): void {
     $files = SourceScan::appFiles(skipDirs: ['Core/Crypto', 'Core/Audit']);

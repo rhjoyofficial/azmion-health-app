@@ -158,6 +158,10 @@ const SPEC_COLUMN_DEPARTURES = [
     'settlement_imports' => ['column_map' => 'WP-13 43', 'file_sha256' => 'WP-13 43', 'net_paisa' => 'WP-13 43', 'journal_entry_id' => 'WP-13 43'],
     'settlement_rows' => ['kind' => 'WP-13 43', 'amount_paisa' => 'WP-13 43', 'fee_paisa' => 'WP-13 43', 'refund_id' => 'WP-13 43', 'wallet_payout_id' => 'WP-13 43', 'repeat_no' => 'WP-13 43'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
+    // plan-WP-14: the shop tier of a basket, how a use ended, and who switched a coupon on, and when (014000, 014010).
+    'checkouts' => ['perk_tier_id' => 'WP-14 1'],
+    'coupon_redemptions' => ['reversed_as' => 'WP-14 5'],
+    'coupons' => ['switched_on_by' => 'WP-14 8', 'switched_on_at' => 'WP-14 8'],
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,
     // 7, 9); to_enc is a number that is no login, while the row is open; whom a planned reminder is about.
