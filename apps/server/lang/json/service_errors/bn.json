@@ -6,6 +6,7 @@
     "service_errors.price_changed": "দাম বদলেছে। এখন {total_taka} টাকা। দেখে আবার অর্ডার করুন।",
     "service_errors.window_gone": "এই সময়টি আর নেই। অন্য একটি সময় বেছে নিন।",
     "service_errors.too_late_to_cancel": "পার্টনার কাজ শুরু করেছেন, তাই এখানে বাতিল করা যাবে না। আমাদের লিখুন বা ফোন করুন।",
+    "service_errors.own_order": "এই অর্ডার আপনার বা আপনার পরিবারের। এটি একজন সহকর্মীকে করতে হবে।",
     "service_errors.over": "এই অর্ডার শেষ হয়ে গেছে।",
     "service_errors.changed_meanwhile": "এর মধ্যে অর্ডারটি বদলেছে। এখন কী অবস্থা দেখে নিন।",
     "service_errors.price_first": "আগে দাম জানান।",

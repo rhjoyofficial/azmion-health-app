@@ -53,6 +53,11 @@ final class LabReportRight implements PartnerOrderRight
 
     public function toWithdraw(User $user, string $orderId, CarbonImmutable $keptAt): ?bool
     {
+        if (OfficeOfOrders::holds($user)) {
+            // The office knows every order that was sent, and is never too late.
+            return $this->heldByOffice($user, $orderId) ? true : null;
+        }
+
         return $this->held($user, $orderId) === null ? null : $this->withdrawUntil($keptAt)->greaterThan($this->clock->now());
     }
 
@@ -108,6 +113,14 @@ final class LabReportRight implements PartnerOrderRight
         $this->signedIn->assert($user->id);
 
         return $this->own($user, $orderId);
+    }
+
+    private function heldByOffice(User $user, string $orderId): bool
+    {
+        $order = $this->moves->hold($orderId);
+        $this->signedIn->assert($user->id);
+
+        return $order?->sent_at !== null;
     }
 
     private function own(User $user, string $orderId): ?ServiceOrder

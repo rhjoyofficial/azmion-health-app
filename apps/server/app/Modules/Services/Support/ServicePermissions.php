@@ -12,4 +12,7 @@ final class ServicePermissions
     public const string PARTNER_ORDERS = 'services.partner_orders.manage';
 
     public const string PARTNERS = 'services.partners.manage';
+
+    /** All orders for the office; finance holds it too and sees only the money (OfficeOrderPages). */
+    public const string TRACK = 'services.orders.track';
 }

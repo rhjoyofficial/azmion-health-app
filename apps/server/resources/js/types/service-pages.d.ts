@@ -336,6 +336,124 @@ export type OfficePartnerPage = {
     listUrl: string;
 };
 
+/** One order as the office lists it: no name. */
+export type OfficeOrderFacts = {
+    id: string;
+    number: string;
+    /** Null: this reader sees the money of the order and nothing else. */
+    kind: OrderKind | null;
+    partner: string;
+    status: OrderStatus;
+    isPaid: boolean;
+    /** The partner has let it wait for too long. */
+    isLate: boolean;
+    /** Then the order ends by itself; null: nobody waits for an answer. */
+    answerBy: string | null;
+    orderedAt: string;
+    /** Null: the partner has not named the price yet. */
+    totalTaka: number | null;
+    moneyBack: 'on_its_way' | 'sent' | null;
+};
+
+export type OfficeOrderRow = {
+    id: string;
+    number: string;
+    kind: OrderKind | null;
+    partner: string;
+    status: OrderStatus;
+    isPaid: boolean;
+    isLate: boolean;
+    answerBy: string | null;
+    orderedAt: string;
+    totalTaka: number | null;
+    moneyBack: 'on_its_way' | 'sent' | null;
+    url: string;
+};
+
+/** AD-49, the list. */
+export type OfficeOrdersPage = {
+    orders: MoreList<OfficeOrderRow>;
+    /** How many wait too long for their partner. */
+    late: number;
+    /** False: this reader sees the money and not what was ordered. */
+    seesOrders: boolean;
+    owedUrl: string;
+};
+
+export type StopReason =
+    | 'patient_asked'
+    | 'partner_failed'
+    | 'sample_spoiled'
+    | 'other';
+
+export type OfficeReport = {
+    keptAt: string;
+    pages: number;
+    withdrawnAt: string | null;
+    withdrawUrl: string | null;
+};
+
+/** What was ordered and how it went. */
+export type OfficeOrderDetails = {
+    visitFrom: string | null;
+    visitTo: string | null;
+    lines: { name: string; quantity: number }[];
+    history: OrderEvent[];
+    reports: OfficeReport[];
+    withdrawReasons: WithdrawReason[];
+    /** A POST that answers with an OrderPhone and is written down. */
+    phoneUrl: string;
+};
+
+/** Whom to call about an order. */
+export type OrderPhone = { name: string | null; number: string | null };
+
+export type OfficeOrderMoney = {
+    totalTaka: number;
+    partnerTaka: number;
+    ourTaka: number;
+    /** What went back out of the partner's part. */
+    partnerBackTaka: number;
+    /** The part of the price that goes back, in hundredths of a percent; null: the order has not ended early. */
+    backBp: number | null;
+};
+
+/** AD-49, one order. */
+export type OfficeOrderPage = {
+    order: OfficeOrderFacts;
+    partner: { name: string; phone: string | null; url: string | null };
+    /** Null: nobody has paid. */
+    money: OfficeOrderMoney | null;
+    /** Null: this reader sees the money only. */
+    details: OfficeOrderDetails | null;
+    /** Null: it is over, or it is an order of the reader's own side. */
+    stop: {
+        url: string;
+        reasons: { reason: StopReason; givesBack: boolean }[];
+    } | null;
+    listUrl: string;
+};
+
+export type OwedRow = {
+    id: string;
+    name: string;
+    kind: PartnerKind;
+    status: PartnerStatus;
+    /** For orders that are done. */
+    readyTaka: number;
+    /** For orders that are still open. */
+    waitingTaka: number;
+    url: string | null;
+};
+
+/** What we owe the partners; nothing is paid out here. */
+export type OfficeOwedPage = {
+    partners: MoreList<OwedRow>;
+    readyTaka: number;
+    waitingTaka: number;
+    listUrl: string;
+};
+
 export type ServicePageComponents = {
     'patient/services/start': ServicesStartPage;
     'patient/services/lab': LabOrderPage;
@@ -346,4 +464,7 @@ export type ServicePageComponents = {
     'admin/partner/report': PartnerReportPage;
     'admin/partners/index': OfficePartnersPage;
     'admin/partners/show': OfficePartnerPage;
+    'admin/service-orders/index': OfficeOrdersPage;
+    'admin/service-orders/show': OfficeOrderPage;
+    'admin/service-orders/owed': OfficeOwedPage;
 };

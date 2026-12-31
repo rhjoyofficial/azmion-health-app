@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Services\Http\Controllers\Admin\OfficeOrderController;
 use App\Modules\Services\Http\Controllers\Admin\PartnerController;
 use App\Modules\Services\Http\Controllers\Admin\PartnerOrderController;
 use App\Modules\Services\Support\ServicePermissions;
@@ -33,5 +34,18 @@ Route::prefix('admin/partners')->middleware(['auth', 'device-session', 'surface:
             Route::post('{partner}/logins', [PartnerController::class, 'addLogin'])->defaults('surface', 'admin')->name('logins.store');
             Route::post('{partner}/logins/{login}/remove', [PartnerController::class, 'removeLogin'])->defaults('surface', 'admin')->name('logins.remove');
             Route::post('{partner}/share', [PartnerController::class, 'share'])->defaults('surface', 'admin')->name('share');
+        });
+    });
+
+// WP-22b, all orders for the office (AD-49). Finance may look at the money; whatever touches an order or a patient needs the partners' right too.
+Route::prefix('admin/service-orders')->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'auth-page', 'can:'.ServicePermissions::TRACK, 'throttle:api'])
+    ->name('admin.service-orders.')->whereUuid(['order', 'item'])->group(function (): void {
+        Route::get('/', [OfficeOrderController::class, 'index'])->name('index');
+        Route::get('owed', [OfficeOrderController::class, 'owed'])->name('owed');
+        Route::get('{order}', [OfficeOrderController::class, 'show'])->name('show');
+        Route::middleware('can:'.ServicePermissions::PARTNERS)->group(function (): void {
+            Route::post('{order}/phone', [OfficeOrderController::class, 'phone'])->name('phone');
+            Route::post('{order}/stop', [OfficeOrderController::class, 'stop'])->middleware('step_up')->defaults('surface', 'admin')->name('stop');
+            Route::post('{order}/report/{item}/withdraw', [OfficeOrderController::class, 'withdraw'])->middleware('step_up')->defaults('surface', 'admin')->name('report.withdraw');
         });
     });

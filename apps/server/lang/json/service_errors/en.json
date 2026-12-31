@@ -6,6 +6,7 @@
     "service_errors.price_changed": "The price has changed. It is {total_taka} taka now. Look at it and order again.",
     "service_errors.window_gone": "This time is not free any more. Please choose another one.",
     "service_errors.too_late_to_cancel": "The partner has already begun, so you cannot cancel here. Write to us or call us.",
+    "service_errors.own_order": "This order is yours or of your family. A colleague has to do this.",
     "service_errors.over": "This order is already over.",
     "service_errors.changed_meanwhile": "This order has changed meanwhile. Look at how it stands now.",
     "service_errors.price_first": "Name the price first.",
