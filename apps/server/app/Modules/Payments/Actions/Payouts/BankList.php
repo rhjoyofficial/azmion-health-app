@@ -87,7 +87,7 @@ final readonly class BankList
             $sheet = SheetWriter::open("{$folder}/list", $format, $folder);
             $sheet->row(array_map(static fn (string $head): string => Words::get("money_office.bank_list.{$head}"), self::HEADS));
             array_map($sheet->row(...), $rows);
-            $sheet->row([Words::get('money_office.bank_list.sum'), null, null, null, null, null, array_sum(array_column($rows, 6)), null]);
+            $sheet->row([Words::get('money_office.bank_list.sum'), null, null, null, null, null, (int) array_sum(array_column($rows, 6)), null]);
             $sheet->close();
 
             return File::get("{$folder}/list");
