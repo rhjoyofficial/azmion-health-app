@@ -9,6 +9,9 @@ final class WorkPermissions
 {
     public const string NOTES = 'doctor_portal.notes.write';
 
+    /** Only with a seat on a running shift, for a patient of that shift (OpenEmergencyAccess). */
+    public const string EMERGENCY_OPEN = 'foundation.emergency_access.open';
+
     public const string TEMPLATES = 'doctor_portal.templates.manage_own';
 
     public const string HISTORY = 'doctor_portal.patient_history.read';

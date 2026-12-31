@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Models\User;
+use App\Modules\Booking\Enums\QueueStatus;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Enums\ShiftKind;
@@ -57,6 +59,15 @@ final class DutyPost
     public static function entry(string $entryId): QueueEntry
     {
         return (Str::isUuid($entryId) ? QueueEntry::query()->find($entryId) : null) ?? throw new NotFoundHttpException;
+    }
+
+    /** Who stands in this place of the line, when it is not over and is one of this shift. Whoever still waits belongs to every shift that runs. */
+    public static function personInLine(string $entryId, string $shiftId): ?string
+    {
+        $entry = QueueEntry::query()->whereKey($entryId)->whereIn('status', [QueueStatus::Waiting->value, QueueStatus::Offered->value, QueueStatus::Assigned->value])
+            ->where(static fn ($of) => $of->whereNull('duty_shift_id')->orWhere('duty_shift_id', $shiftId))->first(['booking_id']);
+
+        return $entry === null ? null : Booking::query()->findOrFail($entry->booking_id, ['id', 'person_id'])->person_id;
     }
 
     /**

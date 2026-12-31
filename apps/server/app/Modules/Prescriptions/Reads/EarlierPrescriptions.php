@@ -68,12 +68,13 @@ final readonly class EarlierPrescriptions
     /**
      * One of them as it was signed, with its line in the access log.
      *
+     * @param  string|null  $emergencyAccessId  the emergency that opens it; null: a consult
      * @return array<string, mixed>
      */
-    public function open(User $doctor, string $personId, string $prescriptionId): array
+    public function open(User $doctor, string $personId, string $prescriptionId, ?string $emergencyAccessId = null): array
     {
         $one = $this->visible($doctor, $personId)->with('currentVersion')->whereKey($prescriptionId)->first() ?? throw new NotFoundHttpException;
-        $this->access->log($personId, $one, AccessBasis::Consult);
+        $this->access->log($personId, $one, $emergencyAccessId === null ? AccessBasis::Consult : AccessBasis::Emergency, $emergencyAccessId);
 
         return ['number' => $one->number, 'words' => WordsJson::of($this->words->readPatient((string) $one->currentVersion?->patient_words_enc))];
     }
