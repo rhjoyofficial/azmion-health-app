@@ -75,6 +75,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/doctors/show',
         'admin/history',
         'admin/home',
+        'admin/incidents/new',
         'admin/legal-holds',
         'admin/message-log/index',
         'admin/message-texts/index',
