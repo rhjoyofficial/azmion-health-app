@@ -33,7 +33,7 @@ final class CorrectionController
         $page = ListQuery::from($request)->defaultSort('due_at')->cursor(DataRightsRequest::query()
             ->where('type', 'correction')->where('assigned_to', $doctor->id)->where('status', 'in_progress'));
         $people = array_values(array_unique(array_map(static fn (DataRightsRequest $row): string => $row->person_id, $page->data)));
-        $names = Person::query()->whereKey($people)->whereNull('erased_at')->pluck('display_name', 'id');
+        $names = Person::query()->whereKey($people)->pluck('display_name', 'id');
         $papers = SignedPapers::byDoctor($doctor->id, $people);
         $off = array_fill_keys(array_keys(SwitchedOff::requestsOf($people)), true);
         foreach ($page->data as $row) {

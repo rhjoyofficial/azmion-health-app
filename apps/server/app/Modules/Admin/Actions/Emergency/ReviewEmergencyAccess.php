@@ -52,8 +52,8 @@ final class ReviewEmergencyAccess
                 $case->expiresAt->greaterThan($this->clock->now()) => throw new ReviewRefused('emergency_still_open', 409),
                 default => null,
             };
-            $incident = $outcome !== EmergencyOutcome::NeedsFollowup || $severity === null ? null
-                : $this->report->onPerson($reviewer, IncidentKind::EmergencyAccess, $severity, $note, $case->personId);
+            $incident = $outcome === EmergencyOutcome::NeedsFollowup
+                ? $this->report->onPerson($reviewer, IncidentKind::EmergencyAccess, $severity, $note, $case->personId) : null;
             $this->reviews->write($reviewer, $case->id, $outcome, $note === '' ? null : $note, $incident?->number);
         }, 3);
     }

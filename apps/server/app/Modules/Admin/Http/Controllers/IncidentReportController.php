@@ -21,12 +21,12 @@ final class IncidentReportController
 {
     public function console(Request $request, ReportIncident $report): Response
     {
-        return self::form($request, $report, 'console');
+        return self::form($request, $report, 'console/incidents/new');
     }
 
     public function admin(Request $request, ReportIncident $report): Response
     {
-        return self::form($request, $report, 'admin');
+        return self::form($request, $report, 'admin/incidents/new');
     }
 
     public function store(Request $request, ReportIncident $report): RedirectResponse
@@ -43,18 +43,18 @@ final class IncidentReportController
         return new RedirectResponse(PublicUrl::to($request->is('admin/*') ? '/admin/incidents/new' : '/console/incidents/new'), 303);
     }
 
-    private static function form(Request $request, ReportIncident $report, string $surface): Response
+    private static function form(Request $request, ReportIncident $report, string $page): Response
     {
         $asked = $request->validate(['consult' => ['bail', 'nullable', 'string', 'max:64']]);
 
-        return Inertia::render("{$surface}/incidents/new", [
+        return Inertia::render($page, [
             // 404 for a consult that is not theirs to name.
             'consultId' => isset($asked['consult']) ? $report->consult(self::actor($request), $asked['consult'])->id : null,
             'kinds' => array_column(IncidentKind::cases(), 'value'),
             'severities' => array_column(IncidentSeverity::cases(), 'value'),
             'wordsMin' => ReportIncident::WORDS_MIN,
             'wordsMax' => ReportIncident::WORDS_MAX,
-            'saveUrl' => PublicUrl::to("/{$surface}/incidents"),
+            'saveUrl' => PublicUrl::to('/'.dirname($page)),
         ]);
     }
 

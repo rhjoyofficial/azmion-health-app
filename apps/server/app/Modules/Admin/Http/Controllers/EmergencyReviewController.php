@@ -35,7 +35,7 @@ final class EmergencyReviewController
         $seen = $reviews->seen($page->data);
         $lateBefore = $reviews->lateBefore();
         $doctors = DB::table('doctors')->whereIn('user_id', array_map(static fn (EmergencyCase $one): string => $one->userId, $page->data))->pluck('full_name', 'user_id');
-        $patients = DB::table('persons')->whereIn('id', array_map(static fn (EmergencyCase $one): string => $one->personId, $shown))->whereNull('erased_at')->pluck('display_name', 'id');
+        $patients = DB::table('persons')->whereIn('id', array_map(static fn (EmergencyCase $one): string => $one->personId, $shown))->pluck('display_name', 'id');
 
         return Inertia::render('admin/emergency-access', [
             'accesses' => $page->through(static fn (EmergencyCase $one): array => [

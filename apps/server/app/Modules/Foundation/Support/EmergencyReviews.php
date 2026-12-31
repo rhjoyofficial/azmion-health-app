@@ -80,7 +80,9 @@ final readonly class EmergencyReviews
                 'prescriptions', 'prescription_versions' => 'prescriptions',
                 default => 'papers',
             };
-            $seen[(string) $row->emergency_access_id][$what] += (int) $row->times;
+            $one = $seen[(string) $row->emergency_access_id] ?? ['record' => 0, 'prescriptions' => 0, 'papers' => 0];
+            $one[$what] += (int) $row->times;
+            $seen[(string) $row->emergency_access_id] = $one;
         }
 
         return $seen;

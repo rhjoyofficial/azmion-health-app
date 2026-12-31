@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Policies\BookingPolicy;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -63,7 +64,7 @@ final class ReadFormWithReason
     /**
      * The recording behind a link that handle() gave: the right is asked again, and every play is written down.
      *
-     * @return array{StoredFile, callable(): bool}
+     * @return array{StoredFile, Closure(): bool}
      */
     public function recording(User $by, string $fileId, bool $isLead): array
     {
