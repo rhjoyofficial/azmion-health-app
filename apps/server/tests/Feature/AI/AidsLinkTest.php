@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
 use App\Models\User;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Support\Models\Complaint;
@@ -84,13 +85,14 @@ it('leads from a quality review to what the AI wrote, for its reviewer', functio
 });
 
 it('shows no link on a complaint of somebody else, one that opens no talk, one that is answered, or one without a consult', function (string $why): void {
-    $case = ($this->filed)(match ($why) {
+    // A new case is always an open one.
+    $case = ($this->filed)($why === 'answered' ? [] : match ($why) {
         'another handler' => ['assigned_to' => AccessFixtures::staff(['ML'])->id],
         'nobody yet' => ['assigned_to' => null],
         'about money' => ['category' => 'payment'],
-        'answered' => ['status' => 'resolved', 'resolution_enc' => 'We have spoken with everybody.', 'resolved_at' => $this->clock->now()],
         'no consult' => ['consult_id' => null],
     });
+    $why !== 'answered' || $case->update(['status' => 'resolved', 'resolution_enc' => 'We have spoken with everybody.', 'resolved_at' => $this->clock->now()]);
 
     expect(aidslink20_complaint($this->lead, $case))->toBeNull();
 })->with(['another handler', 'nobody yet', 'about money', 'answered', 'no consult']);
@@ -107,6 +109,8 @@ it('shows no link on a review that is done, and none once the reader has come to
     $review = ($this->given)();
     expect(aidslink20_review($this->lead, $review))->not->toBeNull();
     $doctor = User::query()->findOrFail($this->doctor->user_id);
+    // The same human with another login: what counts is the number of the phone.
+    $doctor->forceFill(['phone_enc' => '+8801712000998', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000998')])->save();
     $this->lead->forceFill(['phone_enc' => $doctor->phone_enc, 'phone_hash' => $doctor->phone_hash])->save();
     expect(aidslink20_review($this->lead, $review))->toBeNull();
 
