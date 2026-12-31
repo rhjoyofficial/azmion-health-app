@@ -22,7 +22,9 @@ final readonly class EraseLoginAgain
     {
         return DB::transaction(function () use ($userId, $run): bool {
             $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
-            if ((bool) DB::scalar('SELECT '.$this->held->sql('line.person', 'line.login').' FROM (SELECT NULL::uuid AS person, ?::uuid AS login) line', [$userId])) {
+            // As with an application (Doctors\Support\ErasureHold): the patient account with the same number may be the same human.
+            if ((bool) DB::scalar('SELECT EXISTS (SELECT 1 FROM users mine JOIN users same ON same.id = mine.id OR same.phone_hash = mine.phone_hash
+                CROSS JOIN (SELECT NULL::uuid AS person) nobody WHERE mine.id = ? AND '.$this->held->sql('nobody.person', 'same.id').')', [$userId])) {
                 return false;
             }
             $this->login->handle($user, $run);
