@@ -29,6 +29,11 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - `Support/Drafts`: the only class that writes drafts and deletes their words. Call it with the consult held (`Calls/Actions/HoldConsultById`).
 - `Actions/StopForPerson` and `Actions/StopForConsult`: the person said no, or the consent was taken back in the call; everything that nobody has taken yet goes at once, the text of the call too.
 - `Actions/Transcript/HearPiece` and `Work/TrackWork` (WP-20b): each sealed piece of sound is written down once. The sound comes through `Calls/Support/OpenPiece` alone; a refusal there ends the task (`Contracts/SoundShut`). `Support/TalkText` is the only class that writes and deletes the text.
+- `Work/ConsultDraftWork` with `Support/HeardMedicines`, `Support/SaidWords` and `Support/Forbidden` (WP-20b): the three drafts after a call. THE RULE OF PROOF: what the AI says it heard counts only when it stands in a cited line of this consult. "Said by the doctor" needs the name of the medicine in a line of the doctor's own track; a dose, a number of days or a date that stands in no cited line is not filled in; a medicine in a sentence that forbids or stops it is no line of a prescription (`not_to_take`). The speaker comes from the track, never from the model.
+- `Actions/Drafts/*` and `Actions/Transcript/ShowTalk` (WP-20b): the proposals beside the note and the prescription, and the text of the call. Taking a line writes only the decision here; the words go through the doctor's own save.
+- `Actions/Changes/*` (WP-20b): once a consult is closed, what the doctor made of the drafts is counted. Words sealed, numbers for the medical lead.
+- `Actions/ShowAidsForOffice` (WP-20b): the medical lead reads the drafts of one consult with a written reason. It is a POST, because a reason may name an illness and an address is written down in many places.
+- `Jobs/EndOldAiWordsJob` (WP-20b): the end of the words after `retention.transcripts.years`, and of old tasks.
 - Lock order: consult, job, draft, items, usage.
 - Tests: `tests/Support/AiServiceFake` is the service as its contract describes it. `AiServiceContainerTest` runs against the real container and says "not proven here" without it.
 
@@ -38,5 +43,5 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - No FK by design: `ai_jobs.subject_id`, `ai_draft_diffs.final_id` (polymorphic; the Action checks them).
 
 - The FKs into this module from other modules are in migration 001900: `ai_chat_messages (doctor_chat_id, session_id)`, `consult_notes (ai_draft_id, consult_id)` (over `ai_drafts_id_consult_unique`), `prescription_versions.ai_draft_id` and `voice_notes.summary_draft_id`.
-- Retention: a session with messages cannot be deleted (append-only children), and jobs named by drafts, prompts or messages cannot be deleted. The retention jobs need their own path.
+- Retention: a session with messages cannot be deleted (append-only children), and jobs named by drafts, prompts or messages cannot be deleted. `EndOldAiWordsJob` leaves those jobs; the drafts stay as empty rows.
 - Nothing from a draft reaches the patient before a doctor signs (FR-AID-04). This is an access rule for WP-20.
