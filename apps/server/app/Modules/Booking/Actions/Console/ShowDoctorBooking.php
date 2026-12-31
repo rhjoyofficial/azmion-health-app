@@ -65,6 +65,7 @@ final class ShowDoctorBooking
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
             'callUrl' => $this->call->forDoctor($booking->id),
+            'recordingUrl' => $this->call->recordingForDoctor($doctor, $booking->id),
             'note' => $this->review->forDoctor($doctor, $booking->id),
         ];
     }

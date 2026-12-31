@@ -79,7 +79,7 @@ function shlDetails(array $change = []): array
 /** @return list<string> the languages of the texts the sign-up rows of the newest account name */
 function shlSignUpLocales(): array
 {
-    return ConsentFixtures::rows((string) DB::table('persons')->orderByDesc('created_at')->value('id'))->pluck('locale')->all();
+    return ConsentFixtures::rows((string) DB::table('persons')->orderByDesc('created_at')->orderByDesc('id')->value('id'))->pluck('locale')->all();
 }
 
 /** One of the eight doors that take a consent on a shown text. @param array<string, mixed> $change a null takes the field out */
@@ -213,7 +213,7 @@ it('keeps the language of the tick page to the details page, through a language 
     $this->post('/app/sign-up/details', shlDetails(['language' => $then]))->assertRedirect('/app');
 
     expect(shlSignUpLocales())->toBe([$shown, $shown])
-        ->and(DB::table('users')->where('account_kind', 'patient')->orderByDesc('created_at')->value('locale'))->toBe($then);
+        ->and(DB::table('users')->where('account_kind', 'patient')->orderByDesc('created_at')->orderByDesc('id')->value('locale'))->toBe($then);
 })->with(['read in English, account in Bangla' => ['en', 'bn'], 'read in Bangla, account in English' => ['bn', 'en']]);
 
 it('takes no language with the details of the web sign-up, and goes back to the ticks when none was kept', function (): void {

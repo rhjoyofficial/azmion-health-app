@@ -43,6 +43,7 @@ use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Directory\VideoDoctors;
 use App\Core\Documents\GotenbergPdfMaker;
 use App\Core\Documents\PdfMaker;
+use App\Core\Files\BucketDisks;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
@@ -90,6 +91,7 @@ use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\RecordingFloorBelowVideoFloor;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\RxCheckAddress;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
@@ -167,6 +169,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->tag([
             ReplayBelowRecordingRetention::class,      // 1
             VideoRetentionWithinRecordings::class,     // 2
+            RecordingFloorBelowVideoFloor::class,      // plan-WP-16 decision 25
             ConsultWindowCoversFollowUp::class,        // 3
             QueueWaitAllowsThreeOffers::class,         // 4
             UploadTargetBelowOriginal::class,          // 5
@@ -269,6 +272,9 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // A bucket without a store must not show up with the first file of a patient (plan-WP-16 decision 27).
+        BucketDisks::assertComplete();
+
         // The words of the notices are kept while a job runs, also when it breaks: JobAttempted comes in every case.
         Event::listen(JobProcessing::class, fn () => $this->app->make(NoticeWords::class)->jobBegins());
         Event::listen(JobAttempted::class, fn () => $this->app->make(NoticeWords::class)->jobEnds());

@@ -12,6 +12,7 @@ use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Accounts\Support\HiddenItemLists;
 use App\Modules\Accounts\Support\HiddenItemType;
+use App\Modules\Vault\Contracts\PartnerOrderRight;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ItemPages;
@@ -31,6 +32,7 @@ final class ShowVaultItem
         private readonly FileStore $files,
         private readonly HiddenItemLists $hidden,
         private readonly Container $container,
+        private readonly PartnerOrderRight $orders,
     ) {}
 
     /** The paper, or 404 when this reader may not see it. */
@@ -47,7 +49,12 @@ final class ShowVaultItem
     {
         $this->access->authorizeItem($viewer, $item, VaultRight::Original);
 
-        return new OwnSideOfPaper($this->nameOf($item->uploaded_by), $this->original($item, $fileRoute), $this->duplicate($viewer, $item), $this->hiddenFromEveryone($item));
+        // A report comes from the lab, whoever of its people sent it.
+        $from = $item->source === 'partner_lab' && $item->service_order_id !== null
+            ? $this->orders->partnerNames([$item->service_order_id])[$item->service_order_id] ?? null
+            : $this->nameOf($item->uploaded_by);
+
+        return new OwnSideOfPaper($from, $this->original($item, $fileRoute), $this->duplicate($viewer, $item), $this->hiddenFromEveryone($item));
     }
 
     /** From the resolvers themselves: AccountDisplayName would fall back to a masked phone number. */

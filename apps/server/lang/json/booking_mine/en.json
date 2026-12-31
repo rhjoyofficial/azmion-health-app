@@ -23,6 +23,7 @@
     "booking_mine.show.number": "Booking number",
     "booking_mine.show.book_again": "Book again",
     "booking_mine.show.call": "Go to the call",
+    "booking_mine.show.recording": "Recording of the call",
     "booking_mine.by.booked.viewer": "You booked it.",
     "booking_mine.by.booked.name": "{name} booked it.",
     "booking_mine.by.booked.patient": "The patient booked it.",

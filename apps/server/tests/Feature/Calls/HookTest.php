@@ -49,6 +49,14 @@ it('starts one look at the room it names, with who left and when', function (): 
     expect(Queue::pushed(LookAtRoomJob::class)->all())->toEqual([new LookAtRoomJob($this->room, $place, $left * 1000), new LookAtRoomJob($this->room)]);
 });
 
+// plan-WP-16 decision 21: a notice about a recording names its room elsewhere.
+it('looks as well when the recorder has begun or ended', function (string $event, int $looks): void {
+    Queue::fake();
+    call16_ring_bell(['event' => $event, 'egressInfo' => ['egressId' => 'EG_1', 'roomName' => $this->room], 'createdAt' => '1798126820'])->assertOk();
+
+    expect(Queue::pushed(LookAtRoomJob::class)->all())->toEqual($looks === 0 ? [] : [new LookAtRoomJob($this->room)]);
+})->with(['begun' => ['egress_started', 1], 'changed' => ['egress_updated', 1], 'ended' => ['egress_ended', 1], 'something else' => ['ingress_started', 0]]);
+
 it('refuses a wrong signature, a changed body and the token of a patient', function (): void {
     Queue::fake();
     $notice = ['event' => 'participant_left', 'room' => ['name' => $this->room]];

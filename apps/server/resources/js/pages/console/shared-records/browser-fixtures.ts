@@ -61,6 +61,7 @@ export const people: SharedRecordsIndexPageProps = {
         true,
     ),
     mayRead: true,
+    withdrawn: [],
 };
 
 export const person: SharedPersonPageProps = {

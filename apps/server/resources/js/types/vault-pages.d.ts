@@ -157,6 +157,33 @@ export type VaultIndexOwnSide = {
     shareLine: VaultShareLine | null;
     /** Why: opens "My shares", from the line and from the page. Who: own side. Basis: D41, D4. */
     sharesUrl: string;
+    /**
+     * Why: a report that a lab took back after a doctor had read it does not vanish without a word; no picture of it is left. Empty
+     * when there is none. Who: own side. Basis: plan-WP-22 D17.
+     */
+    withdrawn: WithdrawnPaper[];
+};
+
+/** A report that a lab took back. */
+export type WithdrawnPaper = {
+    /** Why: which paper it was. Who: own side, the doctor who read it. Basis: plan-WP-22 D17. */
+    title: string;
+    /** Why: who sent it; null = the partner has no name any more. Who: own side, the doctor who read it. Basis: plan-WP-22 D17. */
+    lab: string | null;
+    /** Why: since when it does not count. Who: own side, the doctor who read it. Basis: plan-WP-22 D17. */
+    withdrawnAt: string;
+};
+
+/** The same for the doctor, who has to know whose paper it was. */
+export type WithdrawnFromDoctor = {
+    /** Why: which paper it was. Who: the doctor who read it. Basis: plan-WP-22 D17. */
+    title: string;
+    /** Why: who sent it; empty = the partner has no name any more. Who: the doctor who read it. Basis: plan-WP-22 D17. */
+    lab: string;
+    /** Why: since when it does not count. Who: the doctor who read it. Basis: plan-WP-22 D17. */
+    withdrawnAt: string;
+    /** Why: whose treatment to look at again. Who: the doctor who read it. Basis: plan-WP-22 D17. */
+    person: string;
 };
 
 /** GET /app/people/{person}/vault. */
@@ -574,6 +601,8 @@ export type SharedRecordsIndexPageProps = {
     people: VaultList<SharedPersonRow>;
     /** Why: false = this doctor is not approved now (suspended): `people` is empty, and the page says that instead of "nobody shares". It says nothing about whether anybody shares. Sent with every partial reload. Who: the doctor. Basis: D42. */
     mayRead: boolean;
+    /** Why: papers this doctor has read and that a lab took back in the last 30 days: a decision may rest on them. Who: the doctor. Basis: plan-WP-22 D17. */
+    withdrawn: WithdrawnFromDoctor[];
 };
 
 /** One shared paper. */
@@ -680,6 +709,8 @@ export type ValueRow = {
     observedAt: string;
     /** Why: "copied from a report" or "measured at home". Who: readers. Basis: D26, D29. */
     source: ValueOrigin;
+    /** Why: the mark "the report for this value was withdrawn"; the value stays until its person checks it. Who: readers. Basis: plan-WP-22 D17. */
+    isReportWithdrawn: boolean;
     /** Why: opens this kind through time; null on that page itself. Who: readers. Basis: route GET .../vault/values/{type}. */
     historyUrl: string | null;
     /** Why: opens the report it stands in; null without one the reader may open. Who: readers. Basis: D20, D29. */
@@ -872,6 +903,8 @@ export type DutyAlertValue = {
     observedAt: string;
     /** Why: copied from a report, or measured at home. There is no link to the report. Who: the doctor on duty. Basis: D32. */
     isFromReport: boolean;
+    /** Why: the mark "the report for this value was withdrawn". Who: the doctor on duty. Basis: plan-WP-22 D17. */
+    isReportWithdrawn: boolean;
 };
 
 /** Who took the alert first. */

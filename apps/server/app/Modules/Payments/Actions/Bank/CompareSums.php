@@ -16,7 +16,7 @@ use LogicException;
 use Throwable;
 
 /**
- * Holds our own sums against each other (plan-WP-13 decision 42): every balance against its lines, eight accounts against the lists that
+ * Holds our own sums against each other (plan-WP-13 decision 42): every balance against its lines, nine accounts against the lists that
  * explain them, unused money that waits, papers whose lines do not add up. It reads and lists; it books nothing.
  *
  * An account has one row, whichever check found it wrong, and it goes off the list only when every check has run and found it right.
@@ -51,7 +51,7 @@ final class CompareSums
             }
         });
         foreach ([SumLists::DUES => $this->lists->dues(...), SumLists::WALLET_HELD => $this->lists->walletHeld(...), SumLists::SHARES => $this->lists->shares(...),
-            SumLists::IN_PAYOUT => $this->lists->inPayout(...), SumLists::OWED_BACK => $this->lists->owedBack(...),
+            SumLists::IN_PAYOUT => $this->lists->inPayout(...), SumLists::OWED_BACK => $this->lists->owedBack(...), SumLists::PARTNERS => $this->lists->partners(...),
             SumLists::STEPS => $this->lists->steps(...), SumLists::COUPONS => $this->lists->coupons(...), SumLists::TOKENS => $this->lists->tokens(...)] as $code => $list) {
             $isWhole = $this->check(function () use ($code, $list, &$wrong): void {
                 foreach ($list() as $one) {
@@ -97,6 +97,7 @@ final class CompareSums
         return $this->accounts->forOwner($code, match ($code) {
             SumLists::DUES, SumLists::WALLET_HELD => 'user',
             SumLists::SHARES, SumLists::IN_PAYOUT => 'doctor',
+            SumLists::PARTNERS => 'partner',
             default => throw new LogicException("{$code} has no owners"),
         }, $ownerId);
     }

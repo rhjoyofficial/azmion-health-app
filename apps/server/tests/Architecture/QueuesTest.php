@@ -259,3 +259,17 @@ test('the payment company has workers of its own: four on the website, one on a 
         expect([$reader->queue, $reader->connection, $reader->maxProcesses, $reader->timeout])->toBe(['payments', 'redis', $workers, 60], $environment);
     }
 });
+
+// plan-WP-16 decision 27: a piece of a call lies in clear until it is sealed, so it never waits behind a film.
+test('recordings have workers of their own, on a connection that waits longer than a job of 600 seconds', function (): void {
+    foreach (queuesSupervisors() as $environment => $supervisors) {
+        $readers = array_values(array_filter($supervisors, fn (SupervisorOptions $options): bool => in_array('recordings', explode(',', $options->queue), true)));
+
+        expect($readers)->toHaveCount(1, $environment);
+        expect($readers[0]->queue)->toBe('recordings', $environment)
+            ->and($readers[0]->connection)->toBe('redis-recordings', $environment)
+            ->and($readers[0]->maxProcesses)->toBeGreaterThanOrEqual(2, $environment)
+            ->and($readers[0]->timeout)->toBe(600, $environment)
+            ->and(config('queue.connections.redis-recordings.retry_after'))->toBe(660);
+    }
+});

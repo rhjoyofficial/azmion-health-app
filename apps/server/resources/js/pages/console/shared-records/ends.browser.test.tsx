@@ -338,6 +338,7 @@ describe('a share that ends while a page is open', () => {
                       props: {
                           people: listOf(people.people.data.slice(1)),
                           mayRead: true,
+                          withdrawn: [],
                       },
                   }
                 : undefined;
@@ -360,7 +361,11 @@ describe('a share that ends while a page is open', () => {
                 ? {
                       status: 200,
                       component: 'console/shared-records/index',
-                      props: { people: listOf([]), mayRead: false },
+                      props: {
+                          people: listOf([]),
+                          mayRead: false,
+                          withdrawn: [],
+                      },
                   }
                 : undefined;
         await openAt('console/shared-records/index', shared, people);

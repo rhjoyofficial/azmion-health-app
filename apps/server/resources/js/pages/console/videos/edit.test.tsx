@@ -78,6 +78,8 @@ const none: MyVideoActions = {
     anotherFilm: null,
     cover: null,
     captions: null,
+    filmCover: null,
+    removeCaptions: null,
     website: `${base}/public-allowed`,
     takeBack: null,
     withdraw: null,

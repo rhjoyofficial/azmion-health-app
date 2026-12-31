@@ -25,6 +25,7 @@ export default function ConsoleBooking({
     patientCanWrite,
     listUrl,
     callUrl,
+    recordingUrl,
     note,
 }: ConsoleBookingPage) {
     const { t } = useI18n();
@@ -68,6 +69,17 @@ export default function ConsoleBooking({
                     {callUrl === null ? null : (
                         <Button asChild className="self-start">
                             <a href={callUrl}>{t('booking_office.own.call')}</a>
+                        </Button>
+                    )}
+                    {recordingUrl === null ? null : (
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className="self-start"
+                        >
+                            <a href={recordingUrl}>
+                                {t('booking_office.own.recording')}
+                            </a>
                         </Button>
                     )}
                 </AdminCard>

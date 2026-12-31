@@ -124,7 +124,9 @@ final class NoticeRules
             // No doctor has answered a dangerous value (plan-WP-18 decision 36): at any hour, nobody can switch it off, and our people call when it is not opened.
             'vault.critical_alert.escalated' => new NoticeRule(null, Pot::Critical, Circle::Critical, mustArrive: true),
             // In the app alone: the list of a doctor on duty refreshes by itself, and to the patient a doctor has spoken.
-            'vault.critical_alert.raised', 'vault.critical_alert.doctor_acted' => null,
+            'vault.critical_alert.raised', 'vault.critical_alert.doctor_acted',
+            // plan-WP-22: a report was taken back; the line about it stays in the record until they come.
+            'vault.report_withdrawn', 'vault.report_withdrawn.doctor' => null,
             // In the app alone, as the answer to a report: a chat is never for an emergency.
             'chat.answered' => null,
             default => null,

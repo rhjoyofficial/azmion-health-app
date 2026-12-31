@@ -29,6 +29,7 @@
     "console_videos.taken_off.me": "You took it off on {date}",
     "console_videos.taken_off.staff": "Our staff took it off on {date}",
     "console_videos.taken_off.system": "It was taken off on {date}",
+    "console_videos.office_said": "Our team looked at the video on {date} and decided that it cannot stay",
     "console_videos.person_shown": "A person is shown who may not be shown",
     "console_videos.hidden": "Patients do not see it at the moment, because you cannot be booked now. It comes back by itself when you can.",
     "console_videos.website": "Public website",

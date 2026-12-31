@@ -107,7 +107,7 @@ it('rings one round in ten minutes for the whole house, and what comes between i
     expect($rounds())->toBe(1);
     wp15bMinutes(1);
     expect($rounds())->toBe(2)
-        ->and(decrypt((string) DB::table('message_logs')->where('template_key', 'staff.danger_words')->orderByDesc('created_at')->value('body_enc'), false))->toContain('6');
+        ->and(decrypt((string) DB::table('message_logs')->where('template_key', 'staff.danger_words')->orderByDesc('created_at')->orderByDesc('id')->value('body_enc'), false))->toContain('6');
 });
 
 it('rings once more after a quarter of an hour, then it is a task for the morning, and a late one is told to the admins', function (): void {

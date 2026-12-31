@@ -26,6 +26,11 @@ final class Purposes
         throw new InvalidArgumentException("nothing is sold under the purpose {$type}");
     }
 
+    public static function isOrder(Checkout $basket): bool
+    {
+        return $basket->purpose_type === 'service_order';
+    }
+
     /** The booking that a basket has to do with; null: none. */
     public function bookingOf(Checkout $basket): ?string
     {
@@ -39,6 +44,7 @@ final class Purposes
     {
         return match (true) {
             $basket->purpose_type === 'booking' => PayAddress::pay($basket->person_id, $basket->purpose_id),
+            self::isOrder($basket) => PayAddress::order($basket->person_id, $basket->purpose_id),
             PatientDue::query()->whereKey($basket->purpose_id)->exists() => PayAddress::due($basket->purpose_id),
             default => null,
         };

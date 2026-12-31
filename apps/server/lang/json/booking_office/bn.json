@@ -125,6 +125,7 @@
     "booking_office.own.one": "একজন রোগী",
     "booking_office.own.back": "দিনের তালিকায় ফিরুন",
     "booking_office.own.call": "কলে যান",
+    "booking_office.own.recording": "কলের রেকর্ড",
     "booking_office.own.from_to": "{from} থেকে {to}",
     "booking_office.own.age": "{years} বছর",
     "booking_office.own.age_baby": "এক বছরের কম",

@@ -32,6 +32,7 @@ final class RecordingTrackFactory extends Factory
             ])->id,
             'call_session_id' => fn (array $attributes) => CallParticipant::query()->whereKey($attributes['call_participant_id'])->value('call_session_id'),
             'kind' => 'audio',
+            'piece_no' => 1,
             'egress_id' => 'EG_'.Str::uuid7(),
             'status' => 'active',
         ];

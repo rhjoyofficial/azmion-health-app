@@ -21,6 +21,7 @@ import {
     ClipboardList,
     ClipboardX,
     FileText,
+    FlaskConical,
     FolderHeart,
     House,
     MessageCircle,
@@ -29,6 +30,7 @@ import {
     Pill,
     ShieldCheck,
     Sparkles,
+    Star,
     Stethoscope,
     TimerReset,
     UserRound,
@@ -424,6 +426,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/app/bookings',
         },
+        // WP-22: tests ordered at a partner, of the person who is picked.
+        {
+            key: 'orders',
+            labelKey: 'nav.patient.orders',
+            icon: FlaskConical,
+            href: '/app/orders',
+            permission: 'services.orders.place',
+        },
         // WP-13: what this login paid; it stands alone and names no person.
         {
             key: 'payments',
@@ -455,6 +465,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Sparkles,
             href: '/app/helper',
             permission: 'ai.helper.use',
+        },
+        // WP-23b: the health videos, for the login itself.
+        {
+            key: 'videos',
+            labelKey: 'nav.patient.videos',
+            icon: Clapperboard,
+            href: '/app/videos',
+            permission: 'education.videos.watch',
         },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
@@ -568,6 +586,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/console/schedule',
             permission: 'doctors.schedule.edit_own',
+        },
+        // WP-16b: what was said about the own calls, without a name.
+        {
+            key: 'quality',
+            labelKey: 'nav.console.quality',
+            icon: Star,
+            href: '/console/quality',
+            permission: 'calls.recordings.watch',
         },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
         // WP-18b: the doctors on duty; the number of the waiting ones stands beside it.
@@ -707,6 +733,7 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'orders'
         | 'chats'
         | 'templates'
         | 'performance'
@@ -718,6 +745,7 @@ export function AuthWorkArea({
         | 'duty'
         | 'application'
         | 'schedule'
+        | 'quality'
         | 'prescriptions'
         | 'helper'
         | 'reports'

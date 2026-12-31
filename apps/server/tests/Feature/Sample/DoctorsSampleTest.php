@@ -130,7 +130,7 @@ it('puts a price of one doctor and a counter-offer that waits for the doctor in 
     $doctor = Doctor::query()->findOrFail($own->doctor_id);
     expect(Journey::publicFees($doctor)[$own->mode])->toBe((int) $own->fee_taka);
 
-    $thread = DB::table('doctor_fee_offers')->orderBy('created_at')->get();
+    $thread = DB::table('doctor_fee_offers')->orderBy('created_at')->orderBy('id')->get();
     expect($thread->map(fn (object $offer): array => [$offer->made_by_side, $offer->status])->all())->toBe([['doctor', 'countered'], ['admin', 'open']])
         ->and($thread->pluck('thread_id')->unique()->all())->toBe([$thread[0]->id])
         ->and($thread->pluck('doctor_id')->unique()->all())->toHaveCount(1);

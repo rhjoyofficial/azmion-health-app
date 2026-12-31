@@ -34,6 +34,11 @@ final class Postings
 
     public const string OUR_CHARGE = '4100-platform-fee-revenue';
 
+    /** What we owe a partner for paid orders, until it is paid out. */
+    public const string PARTNER = '2300-partner-payable';
+
+    private const string COMMISSION = '4140-service-commission';
+
     private const string BANK = '1000-bank';
 
     private const string DUES = '1200-patient-dues-receivable';
@@ -93,6 +98,25 @@ final class Postings
 
         return $share->taka === 0 ? $paid
             : $this->move(EntryKind::FeeSplit, 'checkout', $checkoutId, [self::OUR_REVENUE, null], [self::DOCTOR_WAITING, $share->doctorId], $share->taka);
+    }
+
+    /** An order at a partner is paid (plan-WP-22 decision 19): the partner's part and ours, in one entry. */
+    public function sale(string $checkoutId, int $priceTaka, Purse $purse, string $partnerId, int $partnerTaka): string
+    {
+        return $this->post(EntryKind::ServiceOrder, 'checkout', $checkoutId, $this->fromPurse($purse, $priceTaka),
+            [[self::PARTNER, $partnerId, $partnerTaka], [self::COMMISSION, null, $priceTaka - $partnerTaka]]);
+    }
+
+    /**
+     * An order at a partner has ended and money goes back (plan-WP-22 decision 23), from both in the shares it came in.
+     *
+     * @param  int  $ofPartnerTaka  the partner's part of what goes back
+     * @param  int  $fromPartnerTaka  what of that part still lies with us; the rest is goodwill
+     */
+    public function saleBack(string $orderId, string $partnerId, int $ofPartnerTaka, int $fromPartnerTaka, MoneyBack $back): string
+    {
+        return $this->post(EntryKind::Refund, 'service_order', $orderId, [[self::PARTNER, $partnerId, $fromPartnerTaka],
+            [self::COMMISSION, null, $back->total() - $ofPartnerTaka], [self::GOODWILL, null, $ofPartnerTaka - $fromPartnerTaka]], $this->goingBack($back));
     }
 
     /** P5: the bank has money of a patient and it buys nothing. We owe it back. */

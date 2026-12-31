@@ -82,7 +82,7 @@ it('invites a number, and the one who has it comes in with the code and the term
     $consent = DB::table('consent_records')->where('person_id', $this->unclePerson->id)->where('context', 'call_invite')->sole();
     expect([$row->invited_user_id, $row->terms_version])->toBe([$this->uncle->id, 1])->and($row->accepted_at)->not->toBeNull()
         ->and([$consent->action, $consent->method, $consent->consult_id])->toBe(['given', 'in_app_tick', null])
-        ->and(DB::table('audit_logs')->whereIn('action', ['call.invited', 'call.invite_accepted'])->orderBy('occurred_at')->pluck('action')->all())->toBe(['call.invited', 'call.invite_accepted']);
+        ->and(DB::table('audit_logs')->whereIn('action', ['call.invited', 'call.invite_accepted'])->orderBy('occurred_at')->orderBy('id')->pluck('action')->all())->toBe(['call.invited', 'call.invite_accepted']);
     invite16_as($this->uncle);
     $this->getJson("/app/calls/{$this->scene->consultId}/call/state")->assertOk();
     $this->postJson("/app/calls/{$this->scene->consultId}/call/token")->assertOk();

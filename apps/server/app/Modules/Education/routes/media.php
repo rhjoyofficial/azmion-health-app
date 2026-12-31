@@ -15,6 +15,12 @@ Route::get('media/videos/{file}', [PublicVideoFileController::class, 'play'])
     ->middleware([SiteRobotsHeader::class, SignedPlayAddress::class, 'throttle:site_video'])
     ->name('public.video.play');
 
+// The subtitles are a part of the film and counted with its pieces.
+Route::get('media/video-captions/{video}', [PublicVideoFileController::class, 'captions'])
+    ->whereUuid('video')
+    ->middleware([SiteRobotsHeader::class, 'throttle:site_video'])
+    ->name('public.video.captions');
+
 Route::get('media/video-covers/{video}/{width}', [PublicVideoFileController::class, 'cover'])
     ->whereUuid('video')
     ->where('width', '[0-9]{2,4}')

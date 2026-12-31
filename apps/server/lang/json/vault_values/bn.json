@@ -8,6 +8,7 @@
     "vault_values.form.too_many": "একবারে সর্বোচ্চ {max}টি সংখ্যা সেভ করা যায়।",
     "vault_values.view.dangerous": "বিপজ্জনক মান",
     "vault_values.view.outside": "সীমার বাইরে",
+    "vault_values.view.report_withdrawn": "এই মানের রিপোর্টটি ফেরত নেওয়া হয়েছে",
     "vault_values.view.range": "রিপোর্টে লেখা স্বাভাবিক সীমা: {low} থেকে {high}",
     "vault_values.view.range_from": "রিপোর্টে লেখা স্বাভাবিক সীমা: {low} বা তার বেশি",
     "vault_values.view.range_to": "রিপোর্টে লেখা স্বাভাবিক সীমা: সর্বোচ্চ {high}",

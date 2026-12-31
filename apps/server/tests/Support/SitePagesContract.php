@@ -28,7 +28,7 @@ final class SitePagesContract
 
     private const array DAYS = ['publishedOn', 'availableFrom', 'first', 'last'];
 
-    private const array MOMENTS = ['nextFreeAt', 'expiresAt'];
+    private const array MOMENTS = ['nextFreeAt'];
 
     private static ?PagesContract $reader = null;
 

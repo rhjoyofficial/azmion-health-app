@@ -112,6 +112,17 @@ it('leads the two through a call: a place, start, together, end', function (): v
     expect(CallPagesContract::mismatches('CallDoctorAnswer', $done))->toBe([])->and([$done['isInTime'], $done['state']['isOver'], $done['state']['doctor']['outcome']])->toBe([true, true, 'enough']);
 });
 
+it('says on both pages whether the call is recorded, and on none how to go on without it', function (): void {
+    $this->scene->talking(5);
+    ($this->asPatient)();
+    $side = ($this->write)('GET', "{$this->side}/state")->assertOk()->json();
+    ($this->asDoctor)();
+    $doctor = ($this->write)('GET', "{$this->room}/state")->assertOk()->json();
+    expect(CallPagesContract::mismatches('CallState', $side))->toBe([])->and(CallPagesContract::mismatches('CallState', $doctor))->toBe([])
+        ->and([$side['recording'], $side['consentTalk'], $side['doctor']])->toBe(['practice', null, null])
+        ->and([$doctor['recording'], $doctor['doctor']['mayBeginWithout'], $doctor['doctor']['byVoice']])->toBe(['practice', false, false]);
+});
+
 it('ticks the points of the checklist, and only those of the list', function (): void {
     ($this->asDoctor)();
     ($this->write)('PUT', "{$this->room}/checklist", ['key' => 'said_name_degree', 'state' => 'done'])->assertOk()->assertJsonPath('state.doctor.checklist.0.state', 'done');

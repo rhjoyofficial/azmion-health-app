@@ -37,7 +37,7 @@ export function StartButton({
     ) {
         return null;
     }
-    const isBlocked = mine.consentDue || mine.passOffered;
+    const isBlocked = (mine.consentDue && !mine.byVoice) || mine.passOffered;
 
     return (
         <div className="flex min-w-0 flex-col gap-2">
@@ -50,6 +50,10 @@ export function StartButton({
                             : 'call.doctor.consent_due',
                     )}
                 />
+            ) : mine.byVoice ? (
+                <p className="text-body text-text-secondary">
+                    {t('call.doctor.by_voice')}
+                </p>
             ) : null}
             <Button
                 icon={Play}

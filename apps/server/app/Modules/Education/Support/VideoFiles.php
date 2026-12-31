@@ -20,19 +20,20 @@ final class VideoFiles
     private const int A_JOB = 50;
 
     /**
-     * Everything that belongs to the film the video has now: the original, both versions, the subtitles, the cover and its copies.
+     * Everything that belongs to the film the video has now: the original, both versions, the subtitles, the cover
+     * and the picture out of the film, each with its copies.
      * Read it BEFORE the rows are emptied ("another film", the deletion of a video that was never sent).
      *
      * @return list<string>
      */
     public function ofFilm(HealthVideo $video): array
     {
-        return array_values(array_filter([
+        return array_values(array_unique(array_filter([
             $video->source_file_id,
             $video->caption_file_id,
             ...HealthVideoRendition::query()->where('video_id', $video->id)->whereNotNull('file_id')->pluck('file_id')->all(),
-            ...($video->cover_file_id === null ? [] : StoreVideoCover::fileIds($video->cover_file_id)),
-        ]));
+            ...array_merge(...array_map(StoreVideoCover::fileIds(...), array_values(array_filter([$video->cover_file_id, $video->film_cover_file_id])))),
+        ])));
     }
 
     /**

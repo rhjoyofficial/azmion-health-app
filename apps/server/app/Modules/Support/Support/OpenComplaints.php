@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Support;
 
+use App\Modules\Calls\Contracts\ComplaintBasis;
 use App\Modules\Support\Actions\Complaints\ListComplaints;
 use App\Modules\Support\Models\Complaint;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What an open complaint about a visit holds back (plan-WP-15 decision 28). The share of the doctor is asked by Payments
- * (SharesHeldByComplaints). TO CONNECT: the recording, by WP-16 (RecordingBasis), which binds its own contract to the question here.
+ * (SharesHeldByComplaints), the recording by Admin through the contract of Calls (plan-WP-16 decisions 29 and 33).
  */
-final class OpenComplaints
+final class OpenComplaints implements ComplaintBasis
 {
     /** Never for a question about money or about the app. */
     private const array NEEDS_RECORDING = ['doctor_conduct', 'prescription', 'privacy', 'no_show', 'other'];
@@ -25,12 +26,15 @@ final class OpenComplaints
             ->join('doctors as d', 'd.id', '=', 'b.doctor_id')->whereColumn('d.user_id', 'complaints.raised_by')->where('b.id', $bookingId))->exists();
     }
 
-    /** The case with which this login may hear the recording: the one they handle. Null: none. */
-    public function recordingBasis(string $userId, string $consultId): ?string
+    /**
+     * The case with which this login may hear the recording: one that they handle and are no party to. With $caseId that case and no
+     * other, without it the oldest. Null: none. Whoever opens the recording writes the answer into the log.
+     */
+    public function recordingBasis(string $userId, string $consultId, ?string $caseId = null): ?string
     {
-        $case = self::aboutRecording($consultId)->where('assigned_to', $userId)->whereIn('status', ListComplaints::IN_WORK)->first();
-
-        return $case === null || ComplaintParties::isPartyId($case, $userId) ? null : $case->id;
+        return self::aboutRecording($consultId)->where('assigned_to', $userId)->whereIn('status', ListComplaints::IN_WORK)
+            ->when($caseId !== null, fn (Builder $one) => $one->whereKey($caseId))
+            ->whereRaw('NOT complaint_party(complaints, ?::uuid)', [$userId])->orderBy('id')->first()?->id;
     }
 
     /** Until it is closed the recording is not deleted. */

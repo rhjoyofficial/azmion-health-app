@@ -85,6 +85,9 @@ export default function ShowVideo(page: LibraryVideoPageProps) {
                         <VideoFilesCard
                             coverUrl={actions.cover}
                             captionsUrl={actions.captions}
+                            filmCoverUrl={actions.filmCover}
+                            removeCaptionsUrl={actions.removeCaptions}
+                            isPublic={page.isPublic}
                             version={version}
                             hasCaptions={
                                 preview === null
@@ -329,8 +332,57 @@ function Standing({ page }: { page: LibraryVideoPageProps }) {
                     <Why reason={takenOff.reason} isHidden={hidesReasons} />
                 </Alert>
             )}
+            <WebsiteSwitch page={page} />
             <Deeds page={page} />
         </VideoCard>
+    );
+}
+
+/** The public website. What is missing is said before the press; the server asks again. */
+function WebsiteSwitch({ page }: { page: LibraryVideoPageProps }) {
+    const { t } = useI18n();
+    const { send, busy, errors } = useVideoSend();
+    const { actions, isPublic, websiteLacks } = page;
+
+    if (actions.website === null) {
+        return null;
+    }
+
+    return (
+        <div className="flex flex-col items-start gap-2">
+            <OtherErrors errors={errors} fields={[]} />
+            {isPublic
+                ? null
+                : websiteLacks.map((what) => (
+                      <p key={what} className="text-body text-text-secondary">
+                          {t(`admin_videos.website_lacks.${what}`)}
+                      </p>
+                  ))}
+            {!isPublic && websiteLacks.length > 0 ? null : (
+                <Button
+                    variant="secondary"
+                    loading={busy !== null}
+                    onClick={() =>
+                        send({
+                            method: 'put',
+                            url: actions.website!,
+                            data: { is_public: !isPublic },
+                            said: t(
+                                isPublic
+                                    ? 'admin_videos.website_off_done'
+                                    : 'admin_videos.website_on_done',
+                            ),
+                        })
+                    }
+                >
+                    {t(
+                        isPublic
+                            ? 'admin_videos.website_off'
+                            : 'admin_videos.website_on',
+                    )}
+                </Button>
+            )}
+        </div>
     );
 }
 
