@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Core\Audit\AuditLogger;
+use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\PermissionSet;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
@@ -211,6 +214,74 @@ it('shows nobody a row about their own record or that of their family, also not 
     AuditLogFixtures::samePhone($this->admin, $holder);
     expect(array_values(array_filter(AuditLogFixtures::actions(), fn (string $one): bool => ! str_starts_with($one, 'audit_log.'))))->toBe(['other.booking'])
         ->and(AuditLogFixtures::actions(['kind' => 'consults', 'id' => $consult->id]))->toBe([]);
+});
+
+it('leaves out a patient who shares with the doctor the reader also is', function (): void {
+    $login = AccessFixtures::staff(['DOC'], kind: 'doctor');
+    $doctor = Doctor::factory()->create(['user_id' => $login->id]);
+    AuditLogFixtures::row('consult.closed', 'consults', $this->consult->id, ['by' => $this->office->id]);
+    expect(AuditLogFixtures::actions(['actor' => $this->office->id]))->toBe(['consult.closed']);
+
+    AccessGrant::factory()->create(['person_id' => $this->person->id, 'source' => 'doctor_share', 'grantee_type' => 'doctor', 'grantee_id' => $doctor->id,
+        'scope' => 'consults', 'valid_from' => CarbonImmutable::now()->subHour(), 'granted_by' => $this->patient->id]);
+    AuditLogFixtures::samePhone($this->admin, $login);
+    expect(AuditLogFixtures::actions(['actor' => $this->office->id]))->toBe([]);
+});
+
+it('shows the filter of a search and that it had a reason, never the reason', function (): void {
+    $lead = AccessFixtures::staff(['ML']);
+    OfficeFixtures::signIn($lead);
+    AuditLogFixtures::ask(['reason' => 'Rahima Begum has complained about her fever', 'kind' => 'consults', 'id' => $this->consult->id])->assertSessionHasNoErrors();
+    OfficeFixtures::signIn($this->admin);
+    $page = AuditLogFixtures::search(['actor' => $lead->id]);
+    $row = $page['rows']['data'][0];
+
+    expect($row['action'])->toBe('audit_log.searched')->and($row['reason'])->toBeNull()->and($row['hasReason'])->toBeTrue()
+        ->and(array_column($row['changes'], 'after', 'field'))->toMatchArray(['subject_type' => 'consults', 'subject_id' => $this->consult->id])
+        ->and((string) json_encode($page))->not->toContain('Rahima')->not->toContain('fever');
+});
+
+it('shows a reason only where it is about a thing of the office', function (string $action, string $type, bool $isShown): void {
+    $id = match ($type) {
+        'users' => $this->office->id, default => (string) Str::uuid7()
+    };
+    AuditLogFixtures::row($action, $type, $id, ['by' => $this->office->id, 'reason' => 'Because of the fever of Rahima']);
+    $row = AuditLogFixtures::search(['action' => $action])['rows']['data'][0];
+
+    expect($row['reason'])->toBe($isShown ? 'Because of the fever of Rahima' : null)->and($row['hasReason'])->toBe($action !== 'ai.aids_read');
+})->with([
+    ['setting.changed', 'settings', true],
+    ['role.permissions_changed', 'roles', true],
+    ['staff.roles_changed', 'users', true],
+    // Written when a login is locked, a doctor is hidden, a payout is stopped: often because of what a patient has said.
+    ['account.locked', 'users', false],
+    ['account.unlocked', 'users', false],
+    ['partner_login.closed', 'users', false],
+    ['doctor.status_changed', 'doctors', false],
+    ['payout_hold.opened', 'payout_holds', false],
+    ['video.unpublished', 'health_videos', false],
+    ['partner.changed', 'partners', false],
+    // A look at a patient: not even that there was a reason.
+    ['ai.aids_read', 'users', false],
+]);
+
+it('leaves out what somebody has looked up about the side of the reader', function (): void {
+    [$holder, $own, , $child] = RightsFixtures::family();
+    $consult = Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create(['person_id' => $child->id, 'status' => 'completed'])->id]);
+    $other = AccessFixtures::staff(['ADM'], 'Omar Other');
+    OfficeFixtures::signIn($other);
+    foreach ([['kind' => 'consults', 'id' => $consult->id], ['kind' => 'bookings', 'id' => $own->id], ['actor' => $holder->id], ['kind' => 'consults', 'id' => $this->consult->id]] as $asked) {
+        AuditLogFixtures::ask($asked)->assertSessionHasNoErrors();
+    }
+    AuditLogFixtures::row('ai.aids_read', 'users', $other->id, ['by' => $other->id, 'after' => ['about' => ['consult_id' => $consult->id]]]);
+    AuditLogFixtures::row('setting.changed', 'settings', (string) Str::uuid7(), ['by' => $other->id, 'after' => []]);
+    OfficeFixtures::signIn($this->admin);
+    expect(AuditLogFixtures::actions(['actor' => $other->id]))->toHaveCount(6);
+
+    AuditLogFixtures::samePhone($this->admin, $holder);
+    $rows = AuditLogFixtures::search(['actor' => $other->id])['rows']['data'];
+    expect(array_count_values(array_column($rows, 'action')))->toEqual(['setting.changed' => 1, 'audit_log.searched' => 1])
+        ->and((string) json_encode($rows))->toContain($this->consult->id)->not->toContain($consult->id);
 });
 
 it('keeps a search for its reader alone, and not for long', function (): void {
