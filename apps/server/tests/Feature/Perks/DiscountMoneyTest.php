@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Modules\Payments\Actions\Approvals\DecideApproval;
 use App\Modules\Payments\Actions\Checkout\StopPayment;
 use App\Modules\Payments\Actions\Earnings\LeftShare;
 use App\Modules\Payments\Actions\Refunds\RefundByHand;
+use App\Modules\Payments\Actions\Refunds\RetryRefund;
 use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
+use App\Modules\Payments\Actions\Refunds\TellPanel;
 use App\Modules\Payments\Gateway\PracticeButton;
+use App\Modules\Payments\Gateway\PracticeRefund;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\Payment;
@@ -22,6 +26,7 @@ use Tests\Support\OfficeFixtures;
 use Tests\Support\PassStandIn;
 use Tests\Support\PayFixtures as Pay;
 use Tests\Support\PerkFixtures as Perks;
+use Tests\Support\RefundFixtures as Back;
 
 uses(RefreshDatabase::class);
 
@@ -139,6 +144,54 @@ describe('money goes back', function (): void {
         $next = Pay::booked($this->user, $this->person->id, BookingFixtures::slot($this->doctor, '2027-01-18 09:00'));
         expect(Perks::quote($this->user->id, $this->person->id, $this->doctor, code: 'WELCOME50')->couponTaka)->toBe(50)->and($next->fee_taka)->toBe(500);
     });
+
+    it('gives the code and the tokens back once, whatever becomes of the money at the bank', function (string $end, array $balances, array $states): void {
+        Pay::set('refunds.retry_count', 1);
+        Pay::set('refunds.on_its_way_days', 1);
+        [$ann, $ben] = [OfficeFixtures::office(['FIN'], 'Ann Finance'), OfficeFixtures::office(['FIN'], 'Ben Finance')];
+        $panel = function (Refund $refund) use ($ann, $ben): void {
+            app()->forgetScopedInstances();
+            app(DecideApproval::class)->handle($ben, app(TellPanel::class)->ask($ann, $refund->id, false, 'Not in the panel today.')->id, true);
+        };
+        $days = function (int $hours): void {
+            $this->clock->advance("{$hours} hours");
+            Back::due();
+        };
+        ($this->pay)();
+        ($this->back)(10000);
+        // The bank is silent about the first try, and two people read "not arrived".
+        Back::play(PracticeRefund::NoAnswer);
+        $days(1);
+        $days(30);
+        $panel(Refund::query()->sole());
+        $parked = Refund::query()->where('status', 'approved')->sole();
+        $retry = app(RetryRefund::class);
+
+        if ($end === 'it arrived late') {
+            Back::play(PracticeRefund::Refunded);
+            expect(Pay::problem(fn () => $retry->again($ann, $parked->id))->problem)->toBe('bank_says_arrived');
+        } elseif ($end === 'let go by hand') {
+            expect(Pay::problem(fn () => $retry->again($ann, $parked->id))->problem)->toBe('bank_gives_no_answer');
+            $days(24);
+            $panel($parked);
+            $retry->again($ann, $parked->id);
+            // The bank holds the money for the first number, so it refuses the second one; then it pays the first.
+            $last = Refund::query()->where('status', 'approved')->sole();
+            Back::play(PracticeRefund::Refunded);
+            expect($last->id)->not->toBe($parked->id)->and(Pay::problem(fn () => $retry->again($ann, $last->id))->problem)->toBe('bank_says_arrived');
+        } else {
+            Back::play(PracticeRefund::Cancelled);
+            $retry->intoWallet($ann, $parked->id, 'The patient said yes on the phone.');
+        }
+
+        expect(Pay::balances())->toBe($balances)->and(array_column(Pay::refunds(), 1))->toBe($states)
+            ->and(Perks::returned())->toBe([['rule', 50, 50, 20]])->and(Perks::uses())->toBe(['returned' => 1])->and(Perks::tokenBook())->toBe(['T1000' => 62400, 'T2000' => 60000, 'T3000' => 2400])
+            ->and(TokenLot::query()->where('source', 'refund_reissue')->sole()->amount)->toBe(2400);
+    })->with([
+        ['it arrived late', [1000 => 30, 2200 => 30], ['failed', 'succeeded']],
+        ['let go by hand', [1000 => 30, 2200 => 30], ['failed', 'failed', 'succeeded']],
+        ['into the wallet', [1000 => 30, 1100 => 350, 2200 => 380], ['failed', 'rejected', 'succeeded']],
+    ]);
 
     it('by hand: the same part of each, and the last taka takes all that is left', function (): void {
         ($this->pay)();
