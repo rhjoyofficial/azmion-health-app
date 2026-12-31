@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\AI\Jobs;
 
+use App\Core\People\Contracts\HeldPeople;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Support\Helper\Talks;
 use App\Modules\AI\Support\Helper\TalkTasks;
 use App\Modules\DoctorPortal\Support\HelperChats;
+use App\Modules\Support\Support\OpenComplaints;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +24,8 @@ use Throwable;
 
 /**
  * Every night: talks with the helper that went quiet are closed, and those whose time is over go (plan-WP-21 decision 24). A talk with a
- * danger sign stays longer; one of a person under a legal hold or with an open complaint stays until that has ended. What was sent to a
+ * danger sign stays longer; one stays while the person it is about, or whoever wrote it, is
+ * under a legal hold or has an open complaint. What was sent to a
  * doctor was copied and stays. The database lets a line go only through the door that names this one talk.
  */
 final class EndOldTalksJob implements ShouldQueue
@@ -37,9 +39,6 @@ final class EndOldTalksJob implements ShouldQueue
 
     private const string RULE_DANGER = 'retention.ai_chat_danger.years';
 
-    /** Complaints that are being worked on (ListComplaints::IN_WORK of the Support module). */
-    private const array IN_WORK = ['open', 'acknowledged', 'investigating', 'escalated'];
-
     public int $closed = 0;
 
     public int $gone = 0;
@@ -49,7 +48,7 @@ final class EndOldTalksJob implements ShouldQueue
         $this->onQueue(QueueName::Maintenance);
     }
 
-    public function handle(SettingsService $settings, Talks $talks, TalkTasks $tasks, HelperChats $chats, Clock $clock): void
+    public function handle(SettingsService $settings, Talks $talks, TalkTasks $tasks, HelperChats $chats, HeldPeople $held, Clock $clock): void
     {
         $now = CarbonImmutable::instance($clock->now());
         $quiet = $now->subHours($settings->int('ai.helper.quiet_hours'));
@@ -68,12 +67,18 @@ final class EndOldTalksJob implements ShouldQueue
         $ends = ['normal' => $now->subDays($days), Talks::DANGER => $now->subYears($years)];
         $isOver = fn (AiChatSession $talk): bool => $talk->closed_at !== null && $talk->last_message_at->lessThan($ends[$talk->highest_triage] ?? $ends['normal']);
         $runId = strtolower((string) Str::uuid7($now));
-        $this->gone = $this->each($this->due($ends), function (string $id) use ($talks, $chats, $isOver, $ends, $runId, $now, $days, $years): bool {
-            $personId = AiChatSession::query()->whereKey($id)->value('person_id');
-            // The meeting point with a legal hold: both write or lock this row.
-            DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+        $this->gone = $this->each($this->due($ends, $held), function (string $id) use ($talks, $chats, $held, $isOver, $ends, $runId, $now, $days, $years): bool {
+            $found = AiChatSession::query()->whereKey($id)->first(['person_id', 'user_id']);
+            if ($found === null) {
+                return false;
+            }
+            // The meeting point with a legal hold on the person or on the writer (PlaceLegalHold changes the same row), always in the order of the ids.
+            foreach (DB::table('persons')->where('id', $found->person_id)->orWhere('user_id', $found->user_id)->orderBy('id')->pluck('id')->all() as $personId) {
+                DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+            }
+            // The meeting point with a complaint: whoever files one changes the talk (021010).
             $talk = $talks->hold($id);
-            if (! $isOver($talk) || $this->due($ends)->whereKey($id)->doesntExist()) {
+            if (! $isOver($talk) || $this->due($ends, $held)->whereKey($id)->doesntExist()) {
                 return false;
             }
             DB::statement("SELECT set_config('dorodi.ai_chat_retention', ?, true)", [$id]);
@@ -82,7 +87,7 @@ final class EndOldTalksJob implements ShouldQueue
             $talk->delete();
             $isDanger = $talk->highest_triage === Talks::DANGER;
             DB::table('deletion_logs')->insert([
-                'data_type' => 'ai_chat_sessions', 'record_id' => $id, 'person_id' => $personId, 'method' => 'deleted', 'trigger' => 'retention',
+                'data_type' => 'ai_chat_sessions', 'record_id' => $id, 'person_id' => $talk->person_id, 'method' => 'deleted', 'trigger' => 'retention',
                 'rule_key' => $isDanger ? self::RULE_DANGER : self::RULE, 'rule_value' => (string) ($isDanger ? $years : $days), 'files_deleted' => 0, 'job_run_id' => $runId,
                 'deleted_at' => $now->format('Y-m-d H:i:s.uP'),
             ]);
@@ -97,15 +102,15 @@ final class EndOldTalksJob implements ShouldQueue
      * @param  array{normal: CarbonImmutable, danger: CarbonImmutable}  $ends
      * @return Builder<AiChatSession>
      */
-    private function due(array $ends): Builder
+    private function due(array $ends, HeldPeople $held): Builder
     {
         return AiChatSession::query()->whereNotNull('closed_at')
             ->where(static fn (Builder $either) => $either
                 ->where(static fn (Builder $one) => $one->where('highest_triage', '<>', Talks::DANGER)->where('last_message_at', '<', $ends['normal']))
                 ->orWhere(static fn (Builder $one) => $one->where('highest_triage', Talks::DANGER)->where('last_message_at', '<', $ends[Talks::DANGER])))
             ->where(static fn (Builder $free) => $free->whereNull('legal_hold_until')->orWhereRaw('legal_hold_until < now()'))
-            ->whereRaw('NOT '.LegalHolds::sql('ai_chat_sessions.person_id'))
-            ->whereNotExists(static fn ($open) => $open->selectRaw('1')->from('complaints')->whereColumn('complaints.person_id', 'ai_chat_sessions.person_id')->whereIn('complaints.status', self::IN_WORK));
+            ->whereRaw('NOT '.$held->sql('ai_chat_sessions.person_id', 'ai_chat_sessions.user_id'))
+            ->whereRaw('NOT '.OpenComplaints::sql('ai_chat_sessions.person_id', 'ai_chat_sessions.user_id'));
     }
 
     /**

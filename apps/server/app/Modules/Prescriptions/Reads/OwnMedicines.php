@@ -6,9 +6,9 @@ namespace App\Modules\Prescriptions\Reads;
 
 use App\Core\Audit\AccessLogger;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonReads;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
@@ -30,7 +30,7 @@ final readonly class OwnMedicines
     /** The newest ones. A technical end. */
     private const int PAPERS = 50;
 
-    public function __construct(private PatientPapers $papers, private AccessLogger $log) {}
+    public function __construct(private PatientPapers $papers, private PersonReads $reads, private AccessLogger $log) {}
 
     /**
      * What counts now: signed, not replaced, not cancelled.
@@ -42,7 +42,7 @@ final readonly class OwnMedicines
         $basis = $this->basis($reader, $personId);
         $found = $basis === null ? [] : $this->now($reader, $personId);
         if ($basis !== null && $found !== []) {
-            $this->logRead($basis, $personId, Person::query()->findOrFail($personId));
+            $this->reads->wasRead($personId, $basis);
         }
 
         return $found;
@@ -80,7 +80,7 @@ final readonly class OwnMedicines
             ->whereIn('version_id', PrescriptionVersion::query()->whereNotNull('signed_at')->whereIn('prescription_id', $this->papers->of($reader, $personId)->select('prescriptions.id'))->select('id'))
             ->pluck('name_snapshot', 'id')->all();
         if ($names !== []) {
-            $this->logRead($basis, $personId, Person::query()->findOrFail($personId));
+            $this->reads->wasRead($personId, $basis);
         }
 
         return $names;

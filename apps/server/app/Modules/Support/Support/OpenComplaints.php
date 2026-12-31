@@ -39,6 +39,20 @@ final class OpenComplaints
         return self::aboutRecording($consultId)->where('status', '<>', 'closed')->exists();
     }
 
+    /**
+     * An SQL condition over one row of another table: a complaint that we work on names the person it is about, or was written by this login
+     * (EndOldTalksJob). Never NULL.
+     *
+     * @param  literal-string  $person  the column with the person id and its table, written in the code, never input
+     * @param  literal-string  $login  the column with the user id and its table
+     * @return literal-string
+     */
+    public static function sql(string $person, string $login): string
+    {
+        return "EXISTS (SELECT 1 FROM complaints case_open WHERE (case_open.person_id = {$person} OR case_open.raised_by = {$login})"
+            ." AND case_open.status IN ('".implode("', '", ListComplaints::IN_WORK)."'))";
+    }
+
     /** @return Builder<Complaint> */
     private static function ofBooking(string $bookingId): Builder
     {
