@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Jobs;
 
 use App\Core\Auth\Contracts\AccountDisplayName;
+use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\MessageAbout;
@@ -44,6 +45,7 @@ use Illuminate\Support\Str;
  * | phone_change_new           | the signed-in account is active (the number is the new one) | phone_change_new    |
  * | phone_move_new             | always, for any number (plan-WP-08 decision 37)            | phone_move_new       |
  * | assist_session             | always; the real code only to an active patient account, any other number gets a stand-in row (plan-WP-24 decision 20) | assist_session |
+ * | sign_up of a health worker | always; the real code to an active patient account and to a number that may register, any other number gets a stand-in row (plan-WP-24 decision 27) | sign_up |
  * | doctor_sign_up             | no account of the surface's kinds, in any status, holds the number (plan-WP-11 decision 5) | doctor_sign_up |
  *
  * The row names the surface's audience (departure B-A2): VerifyCode passes it only on a surface of that audience.
@@ -89,6 +91,18 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         'bn' => '{brand}: {name} আপনাকে সাহায্য করতে চান। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
     ];
 
+    /** plan-WP-24 decision 27: the code is also the yes to the texts on the screen of the worker, so it says what it is for. */
+    private const array REGISTER_TEXT = [
+        'en' => '{name} of {brand} wants to register you. Read the terms, then tell code {code} only to {name} next to you, not by phone. {m} minutes.',
+        'bn' => '{brand}: {name} আপনাকে নিবন্ধন করতে চান। আগে শর্ত পড়ুন। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
+    ];
+
+    /** The number has an account: the person beside the worker joins the family of its holder. */
+    private const array FAMILY_TEXT = [
+        'en' => '{name} of {brand} wants to add a person to your family. Read the terms, then tell code {code} only to {name} next to you, not by phone. {m} minutes.',
+        'bn' => '{brand}: {name} আপনার পরিবারে একজনকে যোগ করতে চান। আগে শর্ত পড়ুন। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
+    ];
+
     public function __construct(
         public readonly string $phone,
         public readonly CodePurpose $purpose,
@@ -120,7 +134,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
 
         $minutes = $settings->int('otp.valid_minutes');
         $code = $hasher->generate();
-        $text = $this->text($code, $minutes);
+        $text = $this->text($phoneHash, $code, $minutes);
         $pot = $this->pot($stored, $phoneHash);
         $template = 'otp.'.$stored->value;
         // A second try was let through, and paid, by the first one.
@@ -147,7 +161,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     /** Only the message log shows which pot it was; whoever asked is told nothing. */
     private function pot(CodePurpose $stored, string $phoneHash): Pot
     {
-        return $stored->pot($this->surface, $stored->isForSomebodyElse()
+        return $stored->pot($this->surface, ($stored->isForSomebodyElse() || $this->askedBy() !== null)
             && $this->isOfActivePatient($phoneHash));
     }
 
@@ -265,6 +279,10 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             // plan-WP-24 decision 20: a health worker asks on the surface of our people for the number of a patient beside them. Whether
             // an account holds it and in what state, the next step does not tell.
             CodePurpose::AssistSession => [CodePurpose::AssistSession, null, ! $this->isOfActivePatient($phoneHash)],
+            // plan-WP-24 decision 27: the health worker registers somebody. Which of the two happens, and that neither can, only the holder of
+            // the phone learns. A sign-up on one's own phone is asked for as a sign-in.
+            CodePurpose::SignUp => $this->askedBy() === null ? [null, null, false]
+                : [CodePurpose::SignUp, null, ! $this->isOfActivePatient($phoneHash) && ! Container::getInstance()->make(SignInGates::class)->mayRegister($phoneHash)],
             default => [null, null, false],
         };
     }
@@ -286,11 +304,16 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         return $user instanceof User && $user->status === 'active' ? $user : null;
     }
 
-    private function text(string $code, int $minutes): string
+    private function text(string $phoneHash, string $code, int $minutes): string
     {
         $brand = BrandTheme::for(Request::create('/'))->name($this->locale);
-        $asker = $this->purpose === CodePurpose::AssistSession ? User::query()->find($this->askedBy()) : null;
-        $texts = $asker === null ? self::TEXT : self::ASSIST_TEXT;
+        $asker = in_array($this->purpose, [CodePurpose::AssistSession, CodePurpose::SignUp], true) ? User::query()->find($this->askedBy()) : null;
+        $texts = match (true) {
+            $asker === null => self::TEXT,
+            $this->purpose === CodePurpose::AssistSession => self::ASSIST_TEXT,
+            $this->isOfActivePatient($phoneHash) => self::FAMILY_TEXT,
+            default => self::REGISTER_TEXT,
+        };
 
         return strtr($texts[$this->locale] ?? $texts['bn'], [
             '{brand}' => $brand, '{code}' => $code, '{m}' => (string) $minutes,

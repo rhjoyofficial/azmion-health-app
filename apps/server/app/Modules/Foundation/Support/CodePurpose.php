@@ -74,8 +74,8 @@ enum CodePurpose: string
     }
 
     /**
-     * What a code of this (stored) purpose is paid from (plan-WP-15 decision 6). The three that a server sends for somebody else
-     * depend on the number: does an active patient login hold it?
+     * What a code of this (stored) purpose is paid from (plan-WP-15 decision 6). The three that a server sends for somebody else,
+     * and the sign-up that a health worker began, depend on the number: does an active patient login hold it?
      */
     public function pot(Surface $surface, bool $isOfPatientLogin): Pot
     {
@@ -83,8 +83,8 @@ enum CodePurpose: string
             self::StaffSignIn, self::AlarmPhone => Pot::CodeStaff,
             self::NewDevice, self::PhoneChangeOld, self::PhoneChangeNew => $surface->isPatientSide() ? Pot::CodeKnown : Pot::CodeStaff,
             self::SignIn, self::PinReset => Pot::CodeKnown,
-            self::SignUp, self::DoctorSignUp, self::PhoneMoveNew => Pot::CodeNew,
-            self::CaregiverInvite, self::ConsentProof, self::AssistSession => $isOfPatientLogin ? Pot::CodeKnown : Pot::CodeNew,
+            self::DoctorSignUp, self::PhoneMoveNew => Pot::CodeNew,
+            self::SignUp, self::CaregiverInvite, self::ConsentProof, self::AssistSession => $isOfPatientLogin ? Pot::CodeKnown : Pot::CodeNew,
         };
     }
 

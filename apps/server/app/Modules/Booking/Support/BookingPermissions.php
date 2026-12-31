@@ -46,5 +46,7 @@ final class BookingPermissions
     /** A health worker beside a patient (WP-24c): the look-up, the code and the sessions. */
     public const string HELP_LOOK_UP = 'accounts.assist.lookup_phone';
 
+    public const string HELP_REGISTER = 'accounts.assist.register_patient';
+
     public const string NO_SHOW_OVERRIDE = 'booking.no_shows.override';
 }

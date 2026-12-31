@@ -1,52 +1,30 @@
 // AD-64 the health worker beside a patient (plan-WP-24 decisions 20 to 22). One number, "found" or "not found", the code that
 // the patient reads out, for whom it is, and the sessions that are open. The page never shows the number again, and "not
-// found" has one sentence whatever the reason. A phone in the hand is the usual screen.
+// found" has one sentence whatever the reason. A phone in the hand is the usual screen. Who has no account yet is registered here
+// (decision 27, parts.tsx).
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
-import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
-import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
-import { OtpInput } from '@/kit/forms/otp-input';
+import { OtherErrors } from '@/kit/forms/other-errors';
 import { PhoneInput } from '@/kit/forms/phone-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { HelpPageProps } from '@/types/assist-pages';
-
-const CODE_LENGTH = 6;
-const wrap = 'h-auto max-w-full self-start py-2 whitespace-normal';
-
-/** One write at a time, and its errors. */
-function useSending(run: RunAction) {
-    const [busy, setBusy] = useState<string | null>(null);
-    const [errors, setErrors] = useState<Record<string, string>>({});
-
-    const send = (
-        url: string,
-        data: Record<string, string> = {},
-        key: string = url,
-    ) => {
-        if (busy !== null) {
-            return;
-        }
-
-        setBusy(key);
-        setErrors({});
-        run(
-            { method: 'post', url, data },
-            {
-                onError: (failed) => setErrors(errorWords(failed)),
-                onFinish: () => setBusy(null),
-            },
-        );
-    };
-
-    return { busy, errors, setErrors, send };
-}
-
-type Sending = ReturnType<typeof useSending>;
+import {
+    Agree,
+    CODE_LENGTH,
+    CodeField,
+    EndedSessions,
+    JoinFamily,
+    PersonForm,
+    fieldsShown,
+    useSending,
+    wrap,
+} from './parts';
+import type { Sending } from './parts';
 
 function LookUp({ url, sending }: { url: string; sending: Sending }) {
     const { t } = useI18n();
@@ -130,22 +108,7 @@ function Code({
             <p role="status" className="text-body text-text-primary">
                 {t('assist.code_sent', { m: minutes })}
             </p>
-            <FormField
-                label={t('assist.code')}
-                hint={t('assist.code_hint')}
-                error={errors.code}
-                required
-            >
-                {(control) => (
-                    <OtpInput
-                        {...control}
-                        length={CODE_LENGTH}
-                        autoComplete="off"
-                        value={code}
-                        onChange={setCode}
-                    />
-                )}
-            </FormField>
+            <CodeField code={code} onChange={setCode} error={errors.code} />
             <div className="flex flex-wrap gap-3">
                 <Button type="submit" loading={busy === url}>
                     {t('assist.check_code')}
@@ -167,6 +130,10 @@ export default function HelpAPatient({
     lookup,
     people,
     sessions,
+    ended,
+    form,
+    register,
+    family,
     codeMinutes,
     actions,
 }: HelpPageProps) {
@@ -175,6 +142,8 @@ export default function HelpAPatient({
     const { run, dialog } = useAdminRun();
     const sending = useSending(run);
     const { busy, errors, send } = sending;
+    const [typing, setTyping] = useState(false);
+    const typesIn = typing && form !== null;
 
     return (
         <AdminPage
@@ -184,9 +153,22 @@ export default function HelpAPatient({
             dialog={dialog}
             className="max-w-3xl"
         >
-            <OtherErrors errors={errors} fields={['phone', 'code']} />
-            <AdminCard title={t(`assist.step.${step}`)}>
-                {step === 'look' ? (
+            <OtherErrors errors={errors} fields={fieldsShown(step, typesIn)} />
+            <AdminCard
+                title={
+                    typesIn ? t('assist.register') : t(`assist.step.${step}`)
+                }
+            >
+                {typesIn ? (
+                    <PersonForm
+                        form={form}
+                        person={register?.person ?? null}
+                        url={actions.register}
+                        sending={sending}
+                        onSent={() => setTyping(false)}
+                    />
+                ) : null}
+                {step === 'look' && !typesIn ? (
                     <>
                         {lookup !== null && !lookup.match ? (
                             <Alert
@@ -197,10 +179,18 @@ export default function HelpAPatient({
                                 {t('assist.not_found_text')}
                             </Alert>
                         ) : null}
+                        {form === null ? null : (
+                            <Button
+                                className={wrap}
+                                onClick={() => setTyping(true)}
+                            >
+                                {t('assist.register')}
+                            </Button>
+                        )}
                         <LookUp url={actions.lookUp} sending={sending} />
                     </>
                 ) : null}
-                {step === 'found' ? (
+                {step === 'found' && !typesIn ? (
                     <>
                         <p
                             role="status"
@@ -220,6 +210,15 @@ export default function HelpAPatient({
                         >
                             {t('assist.send_code')}
                         </Button>
+                        {form === null ? null : (
+                            <Button
+                                variant="secondary"
+                                className={wrap}
+                                onClick={() => setTyping(true)}
+                            >
+                                {t('assist.register_other')}
+                            </Button>
+                        )}
                     </>
                 ) : null}
                 {step === 'code' ? (
@@ -227,6 +226,23 @@ export default function HelpAPatient({
                         url={actions.checkCode}
                         resendUrl={actions.sendCode}
                         minutes={codeMinutes}
+                        sending={sending}
+                    />
+                ) : null}
+                {step === 'agree' && !typesIn && register !== null ? (
+                    <Agree
+                        register={register}
+                        minutes={codeMinutes}
+                        url={actions.agree}
+                        resendUrl={actions.sendRegisterCode}
+                        sending={sending}
+                        onChangePerson={() => setTyping(true)}
+                    />
+                ) : null}
+                {step === 'family' && family !== null ? (
+                    <JoinFamily
+                        family={family}
+                        url={actions.family}
                         sending={sending}
                     />
                 ) : null}
@@ -242,7 +258,7 @@ export default function HelpAPatient({
                                         send(
                                             actions.pick,
                                             { person: one.id },
-                                            one.id,
+                                            { key: one.id },
                                         )
                                     }
                                 >
@@ -254,12 +270,18 @@ export default function HelpAPatient({
                         ))}
                     </ul>
                 ) : null}
-                {step === 'look' ? null : (
+                {step === 'look' && !typesIn ? null : (
                     <Button
                         variant="ghost"
                         className={wrap}
                         loading={busy === actions.startOver}
-                        onClick={() => send(actions.startOver)}
+                        onClick={() =>
+                            send(
+                                actions.startOver,
+                                {},
+                                { onSuccess: () => setTyping(false) },
+                            )
+                        }
                     >
                         {t('assist.start_over')}
                     </Button>
@@ -302,6 +324,7 @@ export default function HelpAPatient({
                     </ul>
                 )}
             </AdminCard>
+            <EndedSessions ended={ended} />
         </AdminPage>
     );
 }

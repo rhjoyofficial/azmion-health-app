@@ -16,26 +16,26 @@ use App\Modules\Foundation\Support\CodePurpose;
 
 /**
  * The code by which a patient lets a health worker help (plan-WP-24 decision 22). It goes to the number that was looked up, its text says who
- * asks, and it opens only for the worker who asked. A number whose account was locked meanwhile gets none, and nothing here says so.
+ * asks, and it opens only for the worker who asked. The one with the purpose `sign_up` registers somebody (decision 27). A number whose account was locked meanwhile gets none, and nothing here says so.
  */
 final readonly class AskAssistCode
 {
     public function __construct(private RequestCode $codes, private VerifyCode $check) {}
 
     /** @throws CodeProblem */
-    public function send(User $worker, string $phone, string $locale): void
+    public function send(User $worker, string $phone, string $locale, CodePurpose $purpose = CodePurpose::AssistSession): void
     {
-        $this->codes->handle($phone, CodePurpose::AssistSession->value, Surface::Admin, $locale, serverPurpose: CodePurpose::AssistSession, askedBy: $worker);
+        $this->codes->handle($phone, $purpose->value, Surface::Admin, $locale, serverPurpose: $purpose, askedBy: $worker);
     }
 
     /** @throws CodeProblem too many tries for this number; a wrong code is an answer of the check */
-    public function verify(User $worker, string $phone, string $code): CodeCheck
+    public function verify(User $worker, string $phone, string $code, CodePurpose $purpose = CodePurpose::AssistSession): CodeCheck
     {
         $wait = RateLimits::hitPhone('otp_verify', 'per_phone', BlindIndex::of(BlindIndex::PHONE, $phone));
         if ($wait !== null) {
             throw CodeProblem::tooManyAttempts($wait);
         }
 
-        return $this->check->handle($phone, CodePurpose::AssistSession->value, Surface::Admin, $code, CodePurpose::AssistSession, askedBy: $worker);
+        return $this->check->handle($phone, $purpose->value, Surface::Admin, $code, $purpose, askedBy: $worker);
     }
 }

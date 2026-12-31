@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Writes the sign-up and re-consent ticks (FR-ACC-06, 08, plan-WP-07 decisions 33, 36): one append-only
- * `consent_records` row per sign-up document, `given` or `withdrawn`, method `in_app_tick`, pinned to the exact
+ * `consent_records` row per sign-up document, `given` or `withdrawn`, pinned to the exact
  * document the page showed (key, version and language: the version the browser sends must be the current one, and the
  * language is the one it showed, so a person never agrees to a text they did not see). The required tick refused = 422 `consent_required`. Clears `users.consent_check_due`.
  * Every row goes through the one writer, `Consent\RecordConsent` (plan-WP-08 decision 23).
@@ -39,13 +39,14 @@ final class RecordConsentTicks
      * @param  array<string, mixed>  $versions  document key => the version the page showed
      * @param  string  $shownLocale  the language of the texts the page showed
      * @param  'signup'|'reconsent'  $context
+     * @param  string|null  $codeId  the code that the person read out to a health worker (plan-WP-24 decision 27); null: they ticked on a page of their own
      * @return list<ConsentRecord> the rows written
      *
      * @throws AuthProblem consent_required
      */
-    public function handle(User $user, string $personId, array $ticks, array $versions, string $shownLocale, string $context, ?string $deviceSessionId): array
+    public function handle(User $user, string $personId, array $ticks, array $versions, string $shownLocale, string $context, ?string $deviceSessionId, ?string $codeId = null): array
     {
-        return DB::transaction(function () use ($user, $personId, $ticks, $versions, $shownLocale, $context, $deviceSessionId): array {
+        return DB::transaction(function () use ($user, $personId, $ticks, $versions, $shownLocale, $context, $deviceSessionId, $codeId): array {
             // The person row first, as WithdrawConsent does: a withdrawal at the same moment is before or after this answer,
             // never in between, so the consent, the flag and the deletion request always agree. Then the texts: a version
             // published at the same moment is before this answer (refused below) or after it (its job sets the flag again).
@@ -58,7 +59,7 @@ final class RecordConsentTicks
             $takesBack = ($ticks['signup_required'] ?? false) === true && $current->has('signup_required')
                 && $this->status->stateOf($personId, 'signup_required') === 'withdrawn';
             $written = $this->listening->during($personId, fn (): array => array_values($current->map(fn (ConsentDocument $doc, string $key): ConsentRecord => $this->record
-                ->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user, deviceSessionId: $deviceSessionId))->all()));
+                ->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', $codeId === null ? 'in_app_tick' : 'patient_otp', $context, $user, proofRef: $codeId, deviceSessionId: $deviceSessionId))->all()));
             if ($takesBack) {
                 $this->deletions->cancel($user, $personId);
             }

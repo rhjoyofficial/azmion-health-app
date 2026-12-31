@@ -46,16 +46,17 @@ final readonly class OpenAssistSession
 
     /**
      * @param  string  $codeId  the code that VerifyCode has used up for this worker
+     * @param  bool  $isRegistered  the person was registered with this code a moment ago (decision 27)
      *
      * @throws BookingProblem `look_up_first`: the code is not theirs, was used, or is too old
      * @throws NotFoundHttpException the person is nobody whom this code speaks for
      */
-    public function handle(User $worker, string $codeId, string $personId): AssistSession
+    public function handle(User $worker, string $codeId, string $personId, bool $isRegistered = false): AssistSession
     {
-        return DB::transaction(function () use ($worker, $codeId, $personId): AssistSession {
+        return DB::transaction(function () use ($worker, $codeId, $personId, $isRegistered): AssistSession {
             $person = $this->lock->person($personId);
             $now = $this->clock->now();
-            $code = $this->codes->handle($codeId, CodePurpose::AssistSession, $worker);
+            $code = $this->codes->handle($codeId, $isRegistered ? CodePurpose::SignUp : CodePurpose::AssistSession, $worker);
             if ($code === null) {
                 throw new BookingProblem('look_up_first');
             }
@@ -70,10 +71,11 @@ final readonly class OpenAssistSession
 
             $this->context->setActorRole('HW')->setActingForPersonId($person->id);
             $this->end->older($person->id);
+            $openedBy = $isRegistered ? 'registered_here' : 'lookup_code';
             $session = AssistSession::query()->create([
                 'health_worker_user_id' => $worker->id,
                 'person_id' => $person->id,
-                'opened_by' => 'lookup_code',
+                'opened_by' => $openedBy,
                 'phone_hash' => $code->phoneHash,
                 'code_id' => $code->id,
                 'code_verified_at' => $code->provedAt,
@@ -81,7 +83,7 @@ final readonly class OpenAssistSession
                 'expires_at' => $now->addHours($this->settings->int('hw.assist_session_hours')),
                 'created_at' => $now,
             ]);
-            $this->audit->audit('assist.opened', $session, [], ['opened_by' => 'lookup_code', 'expires_at' => $session->expires_at->toIso8601ZuluString()]);
+            $this->audit->audit('assist.opened', $session, [], ['opened_by' => $openedBy, 'expires_at' => $session->expires_at->toIso8601ZuluString()]);
             $this->access->log($person->id, $session, AccessBasis::ActingFor);
             $this->notices->started($session, $worker, $code->phoneHash);
 

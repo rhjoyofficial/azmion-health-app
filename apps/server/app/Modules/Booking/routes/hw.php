@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Booking\Http\Controllers\Admin\HelpController;
+use App\Modules\Booking\Http\Controllers\Admin\RegisterController;
 use App\Modules\Booking\Support\BookingPermissions;
 use Illuminate\Support\Facades\Route;
 
@@ -16,5 +17,12 @@ Route::prefix('hw')->middleware(['auth', 'device-session', 'surface:admin', 'idl
         Route::post('sessions', [HelpController::class, 'sendCode'])->middleware('throttle:otp_send')->defaults('surface', 'admin')->name('sessions.code');
         Route::post('sessions/verify', [HelpController::class, 'checkCode'])->middleware('throttle:otp_verify')->defaults('surface', 'admin')->name('sessions.verify');
         Route::post('sessions/person', [HelpController::class, 'pick'])->middleware('throttle:booking_write')->defaults('surface', 'admin')->name('sessions.person');
+        // Decision 27: the patient beside them has no account yet, or belongs to the family of whoever holds the number.
+        Route::prefix('patients')->middleware('can:'.BookingPermissions::HELP_REGISTER)->name('patients.')->group(function (): void {
+            Route::post('/', [RegisterController::class, 'store'])->middleware('throttle:otp_send')->defaults('surface', 'admin')->name('store');
+            Route::post('code', [RegisterController::class, 'sendCode'])->middleware('throttle:otp_send')->defaults('surface', 'admin')->name('code');
+            Route::post('verify', [RegisterController::class, 'verify'])->middleware('throttle:otp_verify')->defaults('surface', 'admin')->name('verify');
+            Route::post('family', [RegisterController::class, 'family'])->middleware('throttle:booking_write')->defaults('surface', 'admin')->name('family');
+        });
         Route::post('sessions/{session}/end', [HelpController::class, 'end'])->middleware('throttle:api')->defaults('surface', 'admin')->name('sessions.end');
     });
