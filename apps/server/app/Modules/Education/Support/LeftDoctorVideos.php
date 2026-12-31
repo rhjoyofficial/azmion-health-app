@@ -36,7 +36,7 @@ final class LeftDoctorVideos
             $video->update([
                 'status' => 'unpublished', 'is_public' => false, 'unpublished_at' => $this->clock->now(), 'unpublished_by' => SystemActor::ID,
                 // Read later on pages of both languages.
-                'unpublish_reason' => __('videos_common.doctor_left', [], 'bn').' '.__('videos_common.doctor_left', [], 'en'),
+                'unpublish_reason' => __('videos_common.doctor_left', locale: 'bn').' '.__('videos_common.doctor_left', locale: 'en'),
             ]);
             $this->audit->audit('video.taken_off_left', $video, ['status' => 'published'], ['status' => 'unpublished']);
         }, 2);
