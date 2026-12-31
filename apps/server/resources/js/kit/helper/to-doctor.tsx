@@ -109,6 +109,7 @@ export function ToDoctor({
                 <Checkbox
                     key={line.id}
                     label={line.text}
+                    className="wrap-anywhere"
                     checked={!left.includes(line.id)}
                     disabled={isBusy}
                     onCheckedChange={(isTicked) =>
