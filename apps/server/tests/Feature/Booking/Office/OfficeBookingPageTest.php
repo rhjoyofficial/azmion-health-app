@@ -32,7 +32,7 @@ beforeEach(function (): void {
     $this->doctor = CalendarFixtures::doctor();
     $this->staff = OfficeFixtures::office();
     OfficeFixtures::signIn($this->staff);
-    $this->booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-17 09:00');
+    $this->booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-17 09:00', $this->clock);
     MyBookingFixtures::basket($this->booking);
     $this->url = "/admin/bookings/{$this->booking->id}";
     $this->show = fn (): array => OfficeFixtures::props($this->url);
