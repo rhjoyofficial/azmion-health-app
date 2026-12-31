@@ -31,8 +31,12 @@ beforeEach(function (): void {
         $scene->look();
         $scene->clock->advance('1 second');
         $scene->start();
+        // The second look of one second is left out.
+        $scene->clock->advance('1 second');
         app()->forgetScopedInstances();
         app(AgreeByVoice::class)->handle($scene->doctorLogin, $scene->consultId);
+        // Both voices have to run into a file before a yes can be confirmed.
+        $scene->run(30);
     });
 });
 
