@@ -101,8 +101,8 @@ def lines_of(*texts: str) -> list[dict[str, object]]:
 
 
 TOPICS = [
-    {"code": "fever", "title": "Fever", "phrases": ["fever", "জ্বর"]},
-    {"code": "skin", "title": "Skin trouble", "phrases": ["itching"]},
+    {"code": "fever", "title": "Fever", "phrases": ["fever", "জ্বর"], "text": "Drink water."},
+    {"code": "skin", "title": "Skin trouble", "phrases": ["itching"], "text": ""},
 ]
 
 
@@ -134,8 +134,7 @@ def test_it_only_names_a_topic_of_the_list_and_says_nothing_itself() -> None:
 
 
 def test_it_says_a_text_it_was_given_in_easy_words_when_it_is_asked_to() -> None:
-    topics = [{**TOPICS[0], "text": "Drink water."}, TOPICS[1]]
-    wish = {"person": PERSON, "topics": topics, "specialities": []}
+    wish = {"person": PERSON, "topics": TOPICS, "specialities": []}
     with service(practice.adapter()) as caller:
         for text, said in (
             ("Fever in easy words, please", "In short: Drink water."),
