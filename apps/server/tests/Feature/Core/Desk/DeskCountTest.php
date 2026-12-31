@@ -7,6 +7,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\AccessFixtures;
 
 /*
  * One line of the work desk (plan-WP-24 decision 5): how many wait, since when the oldest, how many are late. One question, and never a
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
+    AccessFixtures::boot();
     DB::statement('CREATE TEMP TABLE desk_things (id int, asked_at timestamptz, due_at timestamptz) ON COMMIT DROP');
 });
 

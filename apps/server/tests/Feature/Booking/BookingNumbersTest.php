@@ -57,7 +57,7 @@ it('counts what was cancelled on the day of the cancelling, and says by whom', f
     wp24a_booking('2027-01-20T05:00:00Z', [...$at, ...$why('instant_queue_timeout')]);
     wp24a_booking('2027-01-15T05:00:00Z', ['status' => 'cancelled', 'cancelled_at' => '2027-01-14T17:00:00Z', 'cancelled_by' => $office->id]);
     $byDoctor = wp24a_booking('2027-01-20T05:00:00Z', []);
-    $byDoctor->newQuery()->whereKey($byDoctor->id)->toBase()->update([...$at, 'pay_by' => null, 'cancelled_by' => $byDoctor->doctor?->user_id]);
+    $byDoctor->newQuery()->whereKey($byDoctor->id)->toBase()->update([...$at, 'pay_by' => null, 'cancelled_by' => DB::table('doctors')->where('id', $byDoctor->doctor_id)->value('user_id')]);
 
     expect(wp24a_booked('bookings_cancelled', Span::day('2027-01-15'), Part::By))->toBe([['doctor', 3], ['office', 1], ['patient', 2], ['system', 1]]);
 });

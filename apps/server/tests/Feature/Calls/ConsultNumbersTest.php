@@ -30,7 +30,7 @@ function wp24a_consult(string $endedAt, array $booking = [], int $waitS = 60, in
     $booked = Booking::factory()->create(['slot_id' => $slot->id, 'status' => 'completed', ...array_diff_key($booking, ['doctor_id' => 1])]);
 
     return Consult::factory()->closed()->create(['booking_id' => $booked->id, 'mode' => $booked->mode, 'started_at' => $started, 'ended_at' => $ended,
-        ...($status === 'closed' ? ['closed_at' => $ended->addMinute(), 'close_kind' => $closeKind, ...($closeKind === 'unable_to_complete' ? ['service_outcome' => 'not_enough'] : [])]
+        ...($status === 'closed' ? ['closed_at' => $ended->addMinute(), 'close_kind' => $closeKind, ...($closeKind === 'unable_to_complete' ? ['service_outcome' => 'not_enough', 'service_outcome_note' => 'The line broke down'] : [])]
             : ['status' => $status, 'closed_at' => null, 'close_kind' => null, 'close_reason_enc' => null, 'closed_by' => null])]);
 }
 

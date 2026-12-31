@@ -29,6 +29,7 @@ use App\Modules\Support\Models\SupportThread;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
+use Tests\Support\PayFixtures;
 use Tests\Support\SupportFixtures;
 
 /*
@@ -39,6 +40,7 @@ use Tests\Support\SupportFixtures;
 beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     AccessFixtures::boot();
+    PayFixtures::books();
     Cache::flush();
 });
 
@@ -68,7 +70,7 @@ function wp24a_kinds(): array
         'recording_requests' => [['ML', 'ADM'], '/admin/recording-requests?filter[status]=requested', fn () => RecordingRequest::factory()->create()],
         'quality_reviews' => [['ML'], '/admin/quality-reviews?filter[status]=assigned', fn (User $staff) => QualityReview::factory()->create(['reviewer_id' => $staff->id])],
         'orders_late' => [['OPS', 'ADM'], '/admin/service-orders?filter[state]=late', fn () => ServiceOrder::factory()->medicine()->create(['status' => 'requested', 'sent_at' => '2027-01-10T05:00:00Z'])],
-        'orders_to_call' => [['OPS', 'ADM'], '/admin/service-orders?filter[state]=call', fn () => ServiceOrder::factory()->create(['call_due_at' => '2027-01-15T05:00:00Z'])],
+        'orders_to_call' => [['OPS', 'ADM'], '/admin/service-orders?filter[state]=call', fn () => ServiceOrder::factory()->medicine()->create(['call_due_at' => '2027-01-15T05:00:00Z'])],
         'held_payments' => [['FIN', 'ADM'], '/admin/money/payments?filter[status]=on_hold', fn () => Payment::factory()->create(['status' => 'on_hold', 'hold_reason' => 'amount', 'confirmed_paisa' => 100])],
         'second_person' => [['FIN', 'ADM'], '/admin/money', fn () => MoneyApproval::factory()->create()],
         'withdrawals' => [['FIN'], '/admin/money/withdrawals', fn () => WithdrawalRequest::factory()->create()],

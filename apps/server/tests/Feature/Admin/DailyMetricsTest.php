@@ -6,7 +6,6 @@ use App\Core\Reports\Number;
 use App\Core\Reports\Slice;
 use App\Core\Reports\Span;
 use App\Core\Reports\Unit;
-use App\Core\Time\TestClock;
 use App\Modules\Admin\Jobs\DailyMetricsJob;
 use App\Modules\Admin\Metrics\DailyMetrics;
 use App\Modules\Booking\Models\NoShowRecord;
@@ -17,12 +16,12 @@ use Tests\Support\SupportFixtures;
 
 /* Every night the numbers of the last three days anew (plan-WP-24 decision 4). The numbers of the videos stand in the same table and are not ours. */
 
-beforeEach(fn () => TestClock::install('2027-01-15 19:30:00'));
+beforeEach(fn () => AccessFixtures::boot('2027-01-15 19:30:00'));
 
 /** @return array<string, int> */
 function wp24a_day(string $day): array
 {
-    return DB::table('daily_metrics')->where('day', $day)->orderBy('metric')->pluck('value', 'metric')->map(intval(...))->all();
+    return DB::table('daily_metrics')->where('day', $day)->orderBy('metric')->pluck('value', 'metric')->map(static fn (mixed $value): int => (int) $value)->all();
 }
 
 it('writes every kept number of the last three days that are over, also a 0, so a day that was not counted can be told', function (): void {
