@@ -287,6 +287,9 @@ Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
 // Decision 23: old words of calls and drafts, and old tasks.
 Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 
+// What is past its days or years, rule by rule (plan-WP-25 decision 7). Beside the other lines of its minute, because it may take long.
+Schedule::command('retention:run')->dailyAt('02:00')->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();
+
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 

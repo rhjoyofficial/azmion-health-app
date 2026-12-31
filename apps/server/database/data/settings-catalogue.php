@@ -3297,4 +3297,37 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days a patient has to answer and book a referral of a doctor before it ends.',
     ],
+    // plan-WP-25 decision 9: the brake of the nightly deletion, and how long the service checks stay.
+    [
+        'key' => 'retention.brake_rows', 'spec_row' => null, 'type' => 'int',
+        'default' => 5000,
+        'min' => 1, 'max' => 1000000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The nightly deletion stops and takes nothing when one rule wants more rows than this; an admin looks first.',
+    ],
+    [
+        'key' => 'retention.brake_percent', 'spec_row' => null, 'type' => 'int',
+        'default' => 2,
+        'min' => 1, 'max' => 100, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'The nightly deletion stops and takes nothing when one rule wants more than this part of its table (percent).',
+    ],
+    [
+        'key' => 'retention.brake_least_rows', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 0, 'max' => 1000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'So few rows never stop the nightly deletion, however small the table is.',
+    ],
+    [
+        'key' => 'retention.service_checks.days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 7, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days the minute checks of our services are kept.',
+    ],
 ];

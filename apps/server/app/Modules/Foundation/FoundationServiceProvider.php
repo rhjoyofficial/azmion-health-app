@@ -9,6 +9,7 @@ use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
@@ -25,6 +26,10 @@ use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Retention\OldBackupRuns;
+use App\Modules\Foundation\Retention\OldDevices;
+use App\Modules\Foundation\Retention\OldFraudSignals;
+use App\Modules\Foundation\Retention\OldServiceChecks;
 use App\Modules\Foundation\Support\AccessToken;
 use App\Modules\Foundation\Support\AdminPrompts;
 use App\Modules\Foundation\Support\IdleLimits;
@@ -78,6 +83,8 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->singleton(StaffDisplayNames::class);
         $this->app->singleton(PartnerDisplayNames::class);
         $this->app->tag([StaffDisplayNames::class, PartnerDisplayNames::class], DisplayNamesForKind::TAG);
+        // plan-WP-25 decision 7: what goes after its days or years.
+        $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class], RetentionRule::TAG);
     }
 
     public function boot(): void
