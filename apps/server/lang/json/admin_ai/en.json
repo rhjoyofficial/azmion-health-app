@@ -36,6 +36,7 @@
     "admin_ai.usage.cost": "Cost",
     "admin_ai.usage.total": "Together",
     "admin_ai.capability.doctor.brief": "Brief for the doctor",
+    "admin_ai.capability.doctor.drafts": "Drafts after a call",
     "admin_ai.capability.doctor.voice_note_summary": "Lines about a recording",
     "admin_ai.capability.evaluation": "Tests",
     "admin_ai.capability.other": "Other",

@@ -7,7 +7,7 @@ import type { WorkFavourite, WorkTakenTemplate } from '@/types/work-pages';
 
 /** The ends of one draft at the server (DraftInput). */
 const MOST_LINES = 30;
-const MOST_TESTS = 20;
+export const MOST_TESTS = 20;
 
 const joined = (words: string, more: string | null) =>
     more === null || words.includes(more.trim())

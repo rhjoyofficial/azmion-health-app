@@ -25,6 +25,9 @@ final class SaveDraftRequest extends FormRequest
             'adviceEn' => ['nullable', 'string', 'max:2000'],
             'followUpAfterDays' => ['nullable', 'integer', 'between:1,365'],
 
+            // The draft of the AI that lines were taken from; without the key the old one stays.
+            'aiDraftId' => ['sometimes', 'nullable', 'uuid'],
+
             'facts' => ['present', 'array'],
             'facts.allergies.answer' => ['nullable', Rule::in(SafetyFacts::ALLERGY_ANSWERS)],
             'facts.allergies.said' => ['nullable', 'array', 'max:20'],

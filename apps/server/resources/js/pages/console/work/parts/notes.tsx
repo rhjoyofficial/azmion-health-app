@@ -14,8 +14,10 @@ import type {
     WorkNoteVersion,
     WorkNoteWords,
 } from '@/types/work-pages';
+import { NoteProposals } from './ai-part';
 import { NoteShelf } from './shelf';
 import type { ShelfUrls } from './shelf';
+import type { AiHook } from './use-ai';
 import { NOTE_FIELDS, isSameNote, useNotes, wordsOf } from './use-notes';
 import type { NotesHook } from './use-notes';
 
@@ -25,10 +27,12 @@ export function NotesPart({
     notes,
     urls,
     reasonMinChars,
+    ai,
     onSaver,
     onChanged,
 }: {
     notes: WorkNotes;
+    ai: AiHook;
     urls: { notes: string; correct: string } & ShelfUrls;
     reasonMinChars: number;
     /** Gives the page the way to save now: before the consult is closed. */
@@ -49,6 +53,7 @@ export function NotesPart({
                 <Writing
                     notes={notes}
                     urls={urls}
+                    ai={ai}
                     onSaver={onSaver}
                     onHolds={setHoldsWords}
                 />
@@ -68,10 +73,12 @@ export function NotesPart({
 function Writing({
     notes,
     urls,
+    ai,
     onSaver,
     onHolds,
 }: {
     notes: WorkNotes;
+    ai: AiHook;
     urls: { notes: string } & ShelfUrls;
     onSaver: (save: () => Promise<boolean>) => void;
     onHolds: (holds: boolean) => void;
@@ -85,6 +92,7 @@ function Writing({
 
     return (
         <>
+            <NoteProposals hook={ai} input={input} onChange={change} />
             <NoteShelf input={input} onChange={change} urls={urls} />
             <SaveLine hook={hook} />
             <Fields

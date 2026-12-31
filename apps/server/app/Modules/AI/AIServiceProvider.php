@@ -60,6 +60,7 @@ final class AIServiceProvider extends ServiceProvider
         Event::listen(ConsentTakenBack::class, [FollowTheCall::class, 'takenBack']);
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/admin.php');
+            Route::middleware('web')->group(__DIR__.'/routes/console-ai.php');
         }
     }
 }

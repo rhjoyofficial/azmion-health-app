@@ -17,7 +17,12 @@ import type {
     AiUsageRow,
 } from '@/types/ai-pages';
 
-const KNOWN = ['doctor.brief', 'doctor.voice_note_summary', 'evaluation'];
+const KNOWN = [
+    'doctor.brief',
+    'doctor.drafts',
+    'doctor.voice_note_summary',
+    'evaluation',
+];
 
 const nameOf = (t: Translate, capability: string) =>
     t(

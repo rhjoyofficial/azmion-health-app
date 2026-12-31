@@ -7,6 +7,9 @@ namespace App\Modules\AI\Support;
 /** How far the hearing of a call is (TalkProgress). */
 final readonly class TalkNow
 {
+    /** Everything that can be heard is heard. */
+    public const string HEARD = 'heard';
+
     /**
      * @param  'not_recorded'|'running'|'hearing'|'heard'  $state
      * @param  int  $missingMs  how much of the talk nobody could hear; only when it is heard

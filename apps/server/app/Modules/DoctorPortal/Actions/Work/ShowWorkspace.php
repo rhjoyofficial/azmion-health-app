@@ -70,6 +70,8 @@ final readonly class ShowWorkspace
                 'back' => "/console/bookings/{$consult->bookingId}",
                 'templates' => '/console/templates',
                 'favourites' => '/console/favourites',
+                // What the AI proposes is asked for apart: the page is whole without it.
+                'ai' => $opens && $doctor->can(WorkPermissions::AI) ? "{$at}/work/ai" : null,
             ],
         ];
     }

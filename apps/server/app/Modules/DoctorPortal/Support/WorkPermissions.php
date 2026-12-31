@@ -17,6 +17,9 @@ final class WorkPermissions
 
     public const string PERFORMANCE = 'doctor_portal.performance.read';
 
+    /** M12: the proposals of the AI beside the consult. */
+    public const string AI = 'ai.consult_aids.read';
+
     public const string CHAT_CLAIM = 'doctor_portal.chat_cases.claim';
 
     public const string CHAT_ANSWER = 'doctor_portal.chats.answer';

@@ -36,6 +36,7 @@
     "admin_ai.usage.cost": "খরচ",
     "admin_ai.usage.total": "মোট",
     "admin_ai.capability.doctor.brief": "ডাক্তারের জন্য সংক্ষেপ",
+    "admin_ai.capability.doctor.drafts": "কলের পরের খসড়া",
     "admin_ai.capability.doctor.voice_note_summary": "রেকর্ডিংয়ের কথা কয়েক লাইনে",
     "admin_ai.capability.evaluation": "পরীক্ষা",
     "admin_ai.capability.other": "অন্যান্য",

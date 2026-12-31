@@ -137,6 +137,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_common',
         // The lines of the menu, as on every page of the console.
         'admin_nav',
+        // What the AI proposes after the call (WP-20).
+        'ai',
         'auth',
         // Signing asks for the PIN again.
         'auth_errors',

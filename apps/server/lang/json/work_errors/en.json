@@ -1,6 +1,10 @@
 {
     "work_errors.closed": "This consult is closed. To change the notes, write a correction.",
     "work_errors.draft_unknown": "This draft does not belong to this consult.",
+    "work_errors.draft_too_early": "The AI has not heard the whole call yet. Please wait a little.",
+    "work_errors.draft_running": "The AI is writing this already.",
+    "work_errors.draft_enough": "The AI has written this as often as it may for one consult.",
+    "work_errors.draft_not_now": "The AI cannot write now. Please write it yourself.",
     "work_errors.not_closed": "This consult is still open. Just write in the notes.",
     "work_errors.closed_for_doctor": "Our office closed this consult, so its notes stay as they are. Please call us.",
     "work_errors.nothing_written": "Write something first.",
