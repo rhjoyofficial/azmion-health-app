@@ -38,6 +38,8 @@ const WP14A_MIGRATIONS = [
     '2026_12_30_014005_create_perk_returns',
     '2026_12_30_014010_two_people_for_coupons_and_steps',
     '2026_12_30_014015_create_perk_credits',
+    '2026_12_31_014020_let_consults_and_invites_earn',
+    '2026_12_31_014025_let_sample_tokens_go',
 ];
 
 /** 22a stands on top: it adds its own words to the same two lists, so it goes first and comes back last, and 22b stands on 22a. */

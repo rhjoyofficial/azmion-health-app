@@ -56,6 +56,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',
     // perks_refuse_delete_but_sample: codes used, discounts given back and waiting consults of a sample LOGIN (Wp14SchemaTest).
     'database/migrations/2026_12_30_014000_put_discounts_aside.php',
+    // perks_refuse_delete_but_sample_login and the token book: tokens, steps and invites of a sample LOGIN (Wp14bSchemaTest, MoneySampleTest).
+    'database/migrations/2026_12_31_014025_let_sample_tokens_go.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */

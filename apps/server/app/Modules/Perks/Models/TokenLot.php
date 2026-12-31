@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $amount
  * @property string|null $earn_rule_id
  * @property string $earned_entry_id
+ * @property CarbonImmutable $created_at
  * @property CarbonImmutable $expires_at
  * @property int $remaining
  * @property string|null $shop_order_ref

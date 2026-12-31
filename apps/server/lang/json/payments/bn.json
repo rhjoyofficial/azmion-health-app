@@ -238,6 +238,9 @@
     "payments.pay.code.on_nothing": "কোড {code} এখানে কিছু কমায় না: অন্য ছাড়েই পুরোটা মিটে গেছে।",
     "payments.pay.code.off": "কোড সরিয়ে দিন",
     "payments.pay.code.first": "আপনার কোড এখন হিসাবে ধরা হয়েছে। টাকার পরিমাণ দেখে আবার চাপুন।",
+    "payments.pay.tokens_free": "এখন আপনি {tokens} টোকেন ব্যবহার করতে পারেন।",
+    "payments.pay.tokens_until": "এগুলোর মেয়াদ {day} পর্যন্ত।",
+    "payments.pay.tokens_part_until": "এর মধ্যে {tokens} টোকেনের মেয়াদ {day} পর্যন্ত।",
     "payments.pay.tokens": "আমার টোকেন ব্যবহার করুন",
     "payments.pay.tokens_worth": "আপনার টোকেন দিয়ে এর {taka} পর্যন্ত দেওয়া যায়।",
     "payments.pay.price_lost": "নতুন পরিমাণ আসেনি। আবার চেষ্টা করুন।"

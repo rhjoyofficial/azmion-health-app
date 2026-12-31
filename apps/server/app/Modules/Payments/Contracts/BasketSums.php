@@ -28,6 +28,12 @@ final readonly class BasketSums
             $row->token_discount_taka, $row->tokens_spent, (int) $row->tokens_per_taka_snapshot);
     }
 
+    /** Has this login ever begun to pay for something? */
+    public static function hasAny(string $payerId): bool
+    {
+        return Checkout::query()->where('payer_user_id', $payerId)->exists();
+    }
+
     /**
      * @param  list<string>  $basketIds
      * @return list<string> who pays with tokens in one of these baskets

@@ -9,8 +9,8 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
-import { PlayRefused, VideoPlayer } from '@/kit/media';
-import type { VideoQuality } from '@/kit/media';
+import { PlayRefused, VideoPlayer } from '@/kit/media/video-player';
+import type { VideoQuality } from '@/kit/media/video-player';
 import { VideoPublisher } from '@/site/video-card';
 import { VideoMore } from '@/site/video-more';
 import type {

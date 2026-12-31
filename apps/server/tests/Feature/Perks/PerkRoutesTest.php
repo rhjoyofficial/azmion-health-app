@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\Middleware\Idempotency;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 /*
- * The routes of the office of the perks as data (plan-WP-14, "Routes"): who looks, who changes, and the proof before each change. A route that
+ * The routes of the perks as data (plan-WP-14, "Routes"): who looks, who changes, and the proof before each change. A route that
  * is not listed fails here first.
  */
 
@@ -17,6 +19,11 @@ const PERK14_ADDRESSES = [
     'steps' => ['/{kind}', '/{kind}/{step}/names', '/{kind}/{step}/off', '/{kind}/{step}/on', '/{kind}/{step}/terms'],
 ];
 
+/** The own login in the app (WP-14b); `true` = a write with its own key against sending twice. */
+const PERK14_APP = ['me/invite-code' => false, 'me/loyalty' => false, 'me/perks' => false, 'me/reward-tokens/ledger' => false, 'invites/redeem' => true];
+
+const PERK14_APP_KEYS = ['api', 'auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current', 'auth-page', 'can:perks.rewards.use', 'throttle:api'];
+
 it('has exactly these routes, each with its keys and its limiter in this order', function (): void {
     $wanted = [];
     foreach (PERK14_ADDRESSES as $page => $writes) {
@@ -24,6 +31,9 @@ it('has exactly these routes, each with its keys and its limiter in this order',
         foreach ($writes as $write) {
             $wanted["POST admin/perks/{$page}{$write}"] = [...PERK14_LOOK, 'can:settings.edit', 'step_up', 'throttle:api'];
         }
+    }
+    foreach (PERK14_APP as $path => $isWrite) {
+        $wanted[($isWrite ? 'POST' : 'GET')." api/v1/{$path}"] = $isWrite ? [...PERK14_APP_KEYS, Idempotency::class] : PERK14_APP_KEYS;
     }
     ksort($wanted);
     $found = [];
@@ -36,6 +46,6 @@ it('has exactly these routes, each with its keys and its limiter in this order',
 
     expect(array_map(static fn (RoutingRoute $route): array => $route->gatherMiddleware(), $found))->toBe($wanted);
     foreach ($found as $address => $route) {
-        expect($route->getName())->toStartWith('admin.perks.', $address);
+        expect($route->getName())->toStartWith(str_contains($address, ' api/') ? 'api.' : 'admin.perks.', $address);
     }
 });

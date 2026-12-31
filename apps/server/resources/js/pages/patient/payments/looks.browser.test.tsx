@@ -62,6 +62,8 @@ const cases: [string, ReactElement][] = [
                 usesTokens: true,
                 mostTokenTaka: 100,
                 mostTokens: 12000,
+                freeTokens: 13300,
+                firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
             }}
         />,
     ],
@@ -79,6 +81,8 @@ const cases: [string, ReactElement][] = [
                 usesTokens: false,
                 mostTokenTaka: 100,
                 mostTokens: 12000,
+                freeTokens: 13300,
+                firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
             }}
         />,
     ],
