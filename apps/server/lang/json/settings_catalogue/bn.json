@@ -41,6 +41,7 @@
     "settings_catalogue.group.api": "এপিআই",
     "settings_catalogue.group.app": "অ্যাপ",
     "settings_catalogue.group.fraud": "জালিয়াতি",
+    "settings_catalogue.group.backup": "ব্যাকআপ",
     "settings_catalogue.group.doctors": "ডাক্তার",
     "settings_catalogue.group.doctor_emergency": "ডাক্তার আসতে না পারলে",
     "settings_catalogue.group.shifts": "শিফট",
@@ -868,5 +869,11 @@
     "settings_catalogue.retention.brake_least_rows.label": "মোছার ব্রেক: সবসময় অনুমোদিত",
     "settings_catalogue.retention.brake_least_rows.description": "তালিকা যত ছোটই হোক, এত কম তথ্যে রাতের মোছা কখনও থামে না।",
     "settings_catalogue.retention.service_checks.days.label": "সেবা পরীক্ষা রাখার সময়",
-    "settings_catalogue.retention.service_checks.days.description": "আমাদের সেবার প্রতি মিনিটের পরীক্ষা কত দিন রাখা হয়।"
+    "settings_catalogue.retention.service_checks.days.description": "আমাদের সেবার প্রতি মিনিটের পরীক্ষা কত দিন রাখা হয়।",
+    "settings_catalogue.retention.backups.days.label": "ব্যাকআপ রাখার সময়",
+    "settings_catalogue.retention.backups.days.description": "ডেটাবেসের কপি ও মোছা ফাইলের কপি কত দিন রাখা হয়। আমরা কাউকে ৩৫ দিনের বেশি বলি না।",
+    "settings_catalogue.backup.full_weekday.label": "সম্পূর্ণ কপির বার",
+    "settings_catalogue.backup.full_weekday.description": "অন্য রাতে শুধু যা বদলেছে তা কপি হয় (ISO: ১ = সোমবার, ৭ = রবিবার)।",
+    "settings_catalogue.backup.drill_weekday.label": "ব্যাকআপ ফিরিয়ে দেখার বার",
+    "settings_catalogue.backup.drill_weekday.description": "এই দিনে একটি কপি ফিরিয়ে দেখা হয় পড়া যায় কি না (ISO: ১ = সোমবার, ৭ = রবিবার)।"
 }

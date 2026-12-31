@@ -41,6 +41,7 @@
     "settings_catalogue.group.api": "API",
     "settings_catalogue.group.app": "Apps",
     "settings_catalogue.group.fraud": "Fraud",
+    "settings_catalogue.group.backup": "Backups",
     "settings_catalogue.group.doctors": "Doctors",
     "settings_catalogue.group.doctor_emergency": "A doctor who cannot come",
     "settings_catalogue.group.shifts": "Shifts",
@@ -868,5 +869,11 @@
     "settings_catalogue.retention.brake_least_rows.label": "Deletion brake: always allowed",
     "settings_catalogue.retention.brake_least_rows.description": "So few rows never stop the nightly deletion, however small the table is.",
     "settings_catalogue.retention.service_checks.days.label": "Service check retention",
-    "settings_catalogue.retention.service_checks.days.description": "Days the minute checks of our services are kept."
+    "settings_catalogue.retention.service_checks.days.description": "Days the minute checks of our services are kept.",
+    "settings_catalogue.retention.backups.days.label": "Backup retention",
+    "settings_catalogue.retention.backups.days.description": "Days a copy of the database and of a deleted file is kept. We promise nobody more than 35.",
+    "settings_catalogue.backup.full_weekday.label": "Weekday of the full copy",
+    "settings_catalogue.backup.full_weekday.description": "The other nights copy what changed (ISO: 1 = Monday, 7 = Sunday).",
+    "settings_catalogue.backup.drill_weekday.label": "Weekday of the restore test",
+    "settings_catalogue.backup.drill_weekday.description": "On this day a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday)."
 }

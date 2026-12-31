@@ -3363,4 +3363,28 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days the minute checks of our services are kept.',
     ],
+    [
+        'key' => 'retention.backups.days', 'spec_row' => null, 'type' => 'int',
+        'default' => 35,
+        'min' => 14, 'max' => 35, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days a copy of the database and of a deleted file is kept. We promise nobody more than 35.',
+    ],
+    [
+        'key' => 'backup.full_weekday', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 1, 'max' => 7, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Weekday of the full copy; the other nights copy what changed (ISO: 1 = Monday, 7 = Sunday).',
+    ],
+    [
+        'key' => 'backup.drill_weekday', 'spec_row' => null, 'type' => 'int',
+        'default' => 2,
+        'min' => 1, 'max' => 7, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Weekday on which a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday).',
+    ],
 ];
