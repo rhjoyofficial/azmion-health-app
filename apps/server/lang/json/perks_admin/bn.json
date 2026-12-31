@@ -178,7 +178,7 @@
     "perks_admin.wrong.price_range": "সর্বোচ্চ টাকা সর্বনিম্ন টাকার চেয়ে কম হতে পারে না।",
     "perks_admin.wrong.priority": "১ থেকে ১,০০০ এর মধ্যে একটি পূর্ণ সংখ্যা লিখুন।",
     "perks_admin.wrong.first_day": "আজ বা পরের কোনো দিন বেছে নিন।",
-    "perks_admin.asked.rule": "{name}: {gives}, ক্রম {priority}",
+    "perks_admin.asked.rule": "{name}: {gives}। {whom}। ক্রম {priority}",
     "perks_admin.toast.rule_made": "নিয়মটি সেভ হয়েছে। এটি এখনও বন্ধ।",
     "perks_admin.toast.rule_off": "নিয়মটি বন্ধ হয়েছে।",
     "perks_admin.tokens.title": "টোকেন ও আমন্ত্রণ",

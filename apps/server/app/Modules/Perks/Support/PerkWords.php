@@ -27,6 +27,25 @@ final class PerkWords
             : Words::get('perks_admin.gives.fixed', ['tokens' => $rule->fixed_tokens]);
     }
 
+    /** Which consults a rule is for, everything that narrows it: "Audio, Dr Rima Sultana, 600 taka or more". */
+    public static function whom(TokenEarnRule $rule, ?string $doctor, ?string $speciality): string
+    {
+        [$min, $max] = [$rule->min_amount_taka, $rule->max_amount_taka];
+        $parts = array_filter([
+            $rule->booking_kind === null ? null : Words::get("perks_admin.booking_kind.{$rule->booking_kind}"),
+            $rule->mode === null ? null : Words::get("perks_admin.mode.{$rule->mode}"),
+            $speciality,
+            $rule->doctor_id === null ? null : $doctor ?? Words::get('perks_admin.rules.gone'),
+            match (true) {
+                $max !== null => Words::get('perks_admin.rules.price_between', ['from' => self::discount(null, $min ?? 0), 'to' => self::discount(null, $max)]),
+                $min !== null => Words::get('perks_admin.rules.from_price', ['from' => self::discount(null, $min)]),
+                default => null,
+            },
+        ]);
+
+        return $parts === [] ? Words::get('perks_admin.rules.for_all') : implode(', ', $parts);
+    }
+
     /** 350 => "3.5" */
     private static function percent(int $bp): string
     {

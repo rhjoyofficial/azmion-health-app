@@ -178,7 +178,7 @@
     "perks_admin.wrong.price_range": "The highest price must not be below the lowest.",
     "perks_admin.wrong.priority": "Write a whole number from 1 to 1,000.",
     "perks_admin.wrong.first_day": "Choose today or a later day.",
-    "perks_admin.asked.rule": "{name}: {gives}, order {priority}",
+    "perks_admin.asked.rule": "{name}: {gives}. {whom}. Order {priority}",
     "perks_admin.toast.rule_made": "The rule is saved. It is still off.",
     "perks_admin.toast.rule_off": "The rule is off.",
     "perks_admin.tokens.title": "Tokens and invites",

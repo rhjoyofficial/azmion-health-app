@@ -69,7 +69,7 @@ final readonly class ListEarnRules
                 'tokensPerTaka' => $rule->tokens_per_taka, 'fixedTokens' => $rule->fixed_tokens, 'exampleTaka' => $example, 'exampleTokens' => $this->rules->tokens($rule, $example),
                 'bookingKind' => $rule->booking_kind, 'mode' => $rule->mode, 'minTaka' => $rule->min_amount_taka, 'maxTaka' => $rule->max_amount_taka,
                 // An erased doctor has no name any more; the rule still says that it is for one doctor.
-                'isForDoctor' => $rule->doctor_id !== null, 'doctor' => $doctors[$rule->doctor_id]['name'] ?? null, 'speciality' => $specialities[$rule->speciality_id] ?? null,
+                'isForDoctor' => $rule->doctor_id !== null, 'doctor' => $doctors[(string) $rule->doctor_id]['name'] ?? null, 'speciality' => $specialities[(string) $rule->speciality_id] ?? null,
                 'priority' => $rule->priority, 'from' => DhakaTime::date($rule->valid_from), 'until' => $rule->valid_to === null ? null : DhakaTime::date($rule->valid_to->subMicrosecond()),
                 'onUrl' => $url(! $rule->is_active && ! $isOver && ! $isWaiting, 'on'), 'offUrl' => $url($rule->is_active, 'off')];
         })->all());
