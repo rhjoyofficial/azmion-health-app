@@ -289,10 +289,13 @@ it('lists the newest first, also of one second, without a word and a patient', f
 
 it('shows a reporter their own reports with their own words, and nothing of the inquiry', function (): void {
     $office = AccessFixtures::staff(['OPS']);
-    $mine = IncidentFixtures::acted($this->lead, ['reported_by' => $office->id, 'description_enc' => STEPS24_WORDS]);
+    $mine = IncidentFixtures::acted($this->lead, ['severity' => 'low', 'reported_by' => $office->id, 'description_enc' => STEPS24_WORDS]);
     ($this->reported)();
+    // What the inquiry found later, that it was worse, is not theirs to read either.
+    steps24_do($this->lead, $mine, 'raise', ['severity' => 'severe', 'note' => 'The patient came to a hospital.'])->assertSessionHasNoErrors();
+    steps24_do($this->lead, $mine, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertSessionHasNoErrors();
     $reports = SupportFixtures::page($office, '/admin/incidents/new')['reports'];
 
-    expect($reports)->toHaveCount(1)->and($reports[0])->toMatchArray(['number' => $mine->number, 'words' => STEPS24_WORDS])
+    expect($reports)->toHaveCount(1)->and($reports[0])->toMatchArray(['number' => $mine->number, 'words' => STEPS24_WORDS, 'severity' => 'low'])
         ->and(json_encode($reports))->not->toContain('Lina Lead')->not->toContain(IncidentFixtures::CAUSE)->not->toContain('action_taken');
 });
