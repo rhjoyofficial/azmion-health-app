@@ -60,6 +60,8 @@ describe('rule data list page', () => {
         ['critical_values', 'Critical lab values'],
         ['helplines', 'Helplines'],
         ['hospitals', 'Hospitals'],
+        ['helper_topics', 'Topics of the AI helper'],
+        ['medicine_explanations', 'Medicine explanations'],
     ] as const)('%s has its own title', (kind: RuleSetKindProp, title) => {
         renderKit(<RuleDataIndex {...indexProps({ kind })} />);
 

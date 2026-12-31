@@ -67,7 +67,7 @@ it('removes a doctor override, so the doctor gets the parent value again', funct
 it('clears a bp and a money_taka override, which the WP-02 money check refused', function (): void {
     $speciality = SettingScope::speciality($this->target['speciality']);
     $this->settings->set('payments.platform_fee_bp', 2500, $speciality, 'Higher fee for this speciality');
-    $this->settings->set('doctor_chat.fee_taka', 300, $speciality, 'Dearer chat here');
+    $this->settings->set('doctor_chat.fee_taka', 0, $speciality, 'Free chat here');
     $this->clock->advance('1 second');
 
     $this->settings->clear('payments.platform_fee_bp', $speciality, 'Back to the global fee');

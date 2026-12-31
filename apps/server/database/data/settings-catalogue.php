@@ -1587,6 +1587,48 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds the AI may take for an answer: write is for text, hear is for sound.',
     ],
+    // plan-WP-21: the helper of the patients.
+    [
+        'key' => 'ai.helper.answer_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 20,
+        'min' => 5, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Seconds the AI may take for one step of an answer to a patient. After that the page says that a doctor should look at it.',
+    ],
+    [
+        'key' => 'ai.helper.quiet_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours without a line after which a talk with the patient helper is closed.',
+    ],
+    [
+        'key' => 'ai.helper.sends_per_day', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 1, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How many talks with the helper one login may send to a doctor in a day. A talk with a danger sign is not counted.',
+    ],
+    // plan-WP-21 decision 16: until when an answer of a doctor is due, for the order of the inbox. No patient is promised a time.
+    [
+        'key' => 'doctor_chat.answer_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours until a chat in the inbox of the doctors counts as late.',
+    ],
+    [
+        'key' => 'doctor_chat.danger_answer_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 60, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes until a chat with a danger sign counts as late.',
+    ],
     [
         'key' => 'ai.missing_piece_minutes', 'spec_row' => null, 'type' => 'int',
         'default' => 15,

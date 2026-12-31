@@ -79,7 +79,7 @@ final class AskAi
             'status' => $no->status ?? 'queued', 'error' => $no?->code, 'finished_at' => $no === null ? null : $now, 'created_at' => $now, 'updated_at' => $now,
         ];
 
-        return DB::transaction(function () use ($values, $no): ?AiJob {
+        return DB::transaction(function () use ($values, $no, $kind): ?AiJob {
             $id = (string) Str::uuid7();
             // Two that ask at once: the index ai_jobs_one_open_unique lets one of them in.
             $isNew = AiJob::query()->toBase()->insertOrIgnore(['id' => $id, ...$values]) === 1;
@@ -88,7 +88,7 @@ final class AskAi
             if ($isNew) {
                 $job->wasRecentlyCreated = true;
                 if ($no === null) {
-                    RunAiJob::dispatch($id)->afterCommit();
+                    RunAiJob::dispatch($id, $kind->isTalk())->afterCommit();
                 }
             }
 

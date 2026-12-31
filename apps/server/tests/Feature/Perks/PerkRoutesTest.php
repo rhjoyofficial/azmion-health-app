@@ -16,7 +16,9 @@ const PERK14_LOOK = ['web', 'auth', 'device-session', 'surface:admin', 'idle', '
 
 const PERK14_ADDRESSES = [
     'coupons' => ['', '/{coupon}/end', '/{coupon}/off', '/{coupon}/on', '/{coupon}/uses'],
+    'earn-rules' => ['', '/{rule}/off', '/{rule}/on'],
     'steps' => ['/{kind}', '/{kind}/{step}/names', '/{kind}/{step}/off', '/{kind}/{step}/on', '/{kind}/{step}/terms'],
+    'tokens' => [],
 ];
 
 /** The own login in the app (WP-14b); `true` = a write with its own key against sending twice. */

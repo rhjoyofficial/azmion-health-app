@@ -107,7 +107,8 @@ final class CatalogueSample extends SamplePart
         }
 
         $this->ensure($tally, 'token_earn_rules', ['name' => self::EARN_RULE], [
-            'transaction_type' => 'consult', 'tokens_per_taka' => 1, 'priority' => 10, 'valid_from' => $now, 'is_active' => true,
+            // Off: only two people switch a rule on. Without one a consult earns by the setting, which gives the same.
+            'transaction_type' => 'consult', 'tokens_per_taka' => 1, 'priority' => 10, 'valid_from' => $now, 'is_active' => false,
             'created_by' => SystemActor::ID,
         ]);
 

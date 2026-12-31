@@ -330,6 +330,20 @@ return [
             'nice' => 0,
         ],
 
+        // A patient waits at the helper (plan-WP-21): the same way of working, with workers of its own.
+        'supervisor-ai-chat' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::AiChat->value],
+            'balance' => false,
+            'maxProcesses' => max(1, (int) env('AI_CHAT_WORKERS', 2)),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
         // The video call (plan-WP-16): looks at rooms, rings, and ends that nobody decided. One look asks the call server once.
         'supervisor-calls' => [
             'connection' => 'redis',

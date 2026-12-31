@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
 use App\Modules\Calls\Support\NoticedRecordings;
+use App\Modules\DoctorPortal\Support\OwnSideChats;
 use App\Modules\Prescriptions\Support\NoticedConsults;
 use App\Modules\Prescriptions\Support\NoticedPrescriptions;
 use App\Modules\Prescriptions\Support\NoticedReports;
@@ -60,6 +61,7 @@ final class ReadableNotices
         private readonly NoticedRecordings $recordings,
         private readonly NoticedPrescriptions $prescriptions,
         private readonly NoticedReports $reports,
+        private readonly OwnSideChats $chats,
         private readonly NoticedOrders $orders,
     ) {}
 
@@ -92,6 +94,7 @@ final class ReadableNotices
         $written = $this->consults->of($reader, self::consults($notices));
         $papers = $this->prescriptions->of($reader, self::idsOf($notices, 'prescription'));
         $reports = $this->reports->of($reader, self::idsOf($notices, 'report'));
+        $chats = $this->chats->readable($reader, self::idsOf($notices, 'doctor_chat', 'chat'));
         $orders = [
             OrderNotices::ORDER => $this->orders->ofSide($reader, self::idsOf($notices, OrderNotices::ORDER, 'order')),
             OrderNotices::PARTNER_ORDER => $this->orders->ofPartner($reader, self::idsOf($notices, OrderNotices::PARTNER_ORDER, 'order')),
@@ -111,6 +114,7 @@ final class ReadableNotices
                 'prescription' => in_array($notice->data['id'] ?? null, match ($notice->data['type'] ?? null) {
                     'report' => $reports, 'consult_prescription' => $written, default => $papers,
                 }, true) ? true : null,
+                'chat' => in_array($notice->data['id'] ?? null, $chats, true) ? true : null,
                 'recording' => in_array($notice->data['id'] ?? null, $recorded, true) ? true : null,
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])

@@ -1,5 +1,7 @@
 // One complaint for whoever of ours may read it (AD-19, plan-WP-15 decisions 27 to 30): the case, its history, and the steps that this
 // reader may take. What a step costs (the person reads it, the case leaves this reader) stands before the button.
+import { Link } from '@inertiajs/react';
+import { Button } from '@/kit/actions/button';
 import { useState } from 'react';
 import { ActButton, WholeNumber } from '@/kit/support/office-parts';
 import { Alert } from '@/kit/feedback/alert';
@@ -92,6 +94,17 @@ export function DeskComplaint({
                             caseId={complaint.id}
                             recording={page.recording}
                         />
+                    )}
+                    {page.aidsUrl === null ? null : (
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className="self-start"
+                        >
+                            <Link href={page.aidsUrl}>
+                                {t('complaints_desk.aids')}
+                            </Link>
+                        </Button>
                     )}
                     {complaint.isMine ? (
                         <WriteInCase page={page} />

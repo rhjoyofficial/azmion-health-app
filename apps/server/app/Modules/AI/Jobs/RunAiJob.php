@@ -31,9 +31,13 @@ final class RunAiJob implements ShouldQueue
     /** After it broke by itself. */
     public int $backoff = 5;
 
-    public function __construct(public readonly string $aiJobId)
+    public function __construct(public readonly string $aiJobId, bool $isTalk = false)
     {
-        $this->onQueue(QueueName::Ai->value);
+        if ($isTalk) {
+            $this->onQueue(QueueName::AiChat->value);
+        } else {
+            $this->onQueue(QueueName::Ai->value);
+        }
     }
 
     public function handle(RunTask $run): void

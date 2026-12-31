@@ -17,6 +17,9 @@ interface PerkTerms
     /** `money_approvals.kind`: a step goes on, or gives more. */
     public const string STEP = 'step_terms';
 
+    /** `money_approvals.kind`: a rule for earning tokens goes on. */
+    public const string RULE = 'earn_rule';
+
     /**
      * The second person answers; yes and the change are one transaction.
      *

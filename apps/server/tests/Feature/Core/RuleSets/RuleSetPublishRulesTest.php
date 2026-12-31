@@ -119,7 +119,8 @@ it('starts a draft as a copy of the active version, with every entry and the ver
         RuleSetKind::Helplines => [[], ['name_en' => 'Health helpline', 'number' => '16263', 'sort' => 2]],
         RuleSetKind::Hospitals => [[], ['name_en' => 'Second Health Complex', 'sort' => 2]],
         RuleSetKind::DangerSigns => [[], ['sort' => 2]],
-        RuleSetKind::MedicineRules => [[], []],
+        RuleSetKind::HelperTopics => [[], ['sort' => 2]],
+        RuleSetKind::MedicineRules, RuleSetKind::MedicineExplanations => [[], []],
     };
     $active = RuleSet::query()->findOrFail(RuleSetFixtures::activeSet($kind, $two));
     $table = RuleSetFixtures::entryTable($kind);

@@ -674,5 +674,6 @@
     "money_office.asks.coupon": "Switch on a discount code, at most",
     "money_office.asks.step": "Switch on or raise a discount step",
     "money_office.signal.look": "Look closer",
-    "money_office.signal.line": "In {days} days our discounts paid most of {consults} of {all} consults: {taka}, by {payers} different payers."
+    "money_office.signal.line": "In {days} days our discounts paid most of {consults} of {all} consults: {taka}, by {payers} different payers.",
+    "money_office.asks.earn_rule": "Switch on a rule for earning tokens"
 }

@@ -48,6 +48,8 @@
     "admin_nav.medicine_rules": "Medicine rules",
     "admin_nav.danger_signs": "Danger signs",
     "admin_nav.critical_values": "Critical values",
+    "admin_nav.helper_topics": "Topics of the AI helper",
+    "admin_nav.medicine_explanations": "Medicine explanations",
     "admin_nav.helplines": "Helplines",
     "admin_nav.hospitals": "Hospitals",
     "admin_nav.settings_all": "All settings",

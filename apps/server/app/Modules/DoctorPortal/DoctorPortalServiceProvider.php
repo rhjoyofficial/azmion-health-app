@@ -9,9 +9,12 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Modules\DoctorPortal\Actions\Day\ReadMyDay;
 use App\Modules\DoctorPortal\Actions\Notes\SignNotes;
 use App\Modules\DoctorPortal\DataRights\ChatSection;
+use App\Modules\DoctorPortal\Events\DoctorChatAnswered;
+use App\Modules\DoctorPortal\Support\ChatNotices;
 use App\Modules\Prescriptions\Contracts\LockNotes;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -20,7 +23,7 @@ use Illuminate\Support\ServiceProvider;
 final class DoctorPortalServiceProvider extends ServiceProvider
 {
     /** Files of routes/. */
-    private const array ROUTES = ['console-work.php'];
+    private const array ROUTES = ['console-work.php', 'app-chats.php'];
 
     public function register(): void
     {
@@ -34,6 +37,7 @@ final class DoctorPortalServiceProvider extends ServiceProvider
     {
         // A technical limit per account, no business value: the page saves two seconds after the last key.
         RateLimiter::for('work_write', static fn (Request $request): Limit => Limit::perMinute(120)->by('work_write:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        Event::listen(DoctorChatAnswered::class, ChatNotices::class);
         if ($this->app->routesAreCached()) {
             return;
         }

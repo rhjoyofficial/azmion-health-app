@@ -204,8 +204,8 @@ return [
         'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
         // With them go the lines of `transcript_segments`, the text of the calls, which hang on the consult.
         'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'ai.drafts', 'erase' => 'anonymise:content_enc', 'owner_wp' => 'WP-20', 'implemented' => true],
-        'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
-        'ai_chat_sessions.user_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
+        'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => true],
+        'ai_chat_sessions.user_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => true],
         'service_orders.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => true],
         'service_orders.address_enc' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'anonymise:address_enc', 'owner_wp' => 'WP-22', 'implemented' => true],
         'service_orders.visitor_name_enc' => ['subject' => 'person', 'export' => 'none: the name of a helper of the partner, not of the patient', 'erase' => 'anonymise:visitor_name_enc', 'owner_wp' => 'WP-22', 'implemented' => true],
