@@ -309,6 +309,9 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 - **I7** Only the person who has it writes the finding. From a colleague only the medical lead or an admin takes it; a supervisor sees the name.
 - **I8** The recording opens for the one who has it, no longer for each medical lead and admin while it is open.
 - **I9** Free words have no rows of their own in the personal data map, as with the complaints: they stay with their row, and `ErasureTest` names each of them.
+- **I10** How bad it was may turn out worse, never less bad (main's word, 1 Jan): a patient can die days later, and nobody would be told. Whoever has it or a lead says so with 20 letters or more. The line keeps the word before, the alarm rings the first time only, a closed one is opened again first, and of a patient whose data is deleted nothing is raised. The reporter goes on reading the word they gave.
+- **I11** The medical lead comes from an open quality review to the form of that booking, with a reason, as WP-19 decision 20 asks. Not from an incident.
+- **I12** What is asked of the doctor of the consult has no page: whoever looks into it asks them in person (main's word, 1 Jan).
 
 ## Gate
 

@@ -1,6 +1,6 @@
 # Verify: WP-24b, the incidents
 
-- Reads `plan-WP-24.md`, decisions 15 to 17, migration 024015 and AD-29, with "Departures while building (24b, incidents)", I1 to I9.
+- Reads `plan-WP-24.md`, decisions 15 to 17, migration 024015 and AD-29, with "Departures while building (24b, incidents)", I1 to I12.
 - Everything ran on made-up data. **No real incident was written, no real SMS was sent, and nothing is live.**
 
 ## Open before real use
@@ -8,8 +8,7 @@
 | What | Why it is open | Who closes it |
 |---|---|---|
 | The deletion after `retention.incidents.years` | The door is there and tested (`IncidentRetentionDoor`), the nightly job that calls it comes with 25b | 25b |
-| The medical lead's way to the form of a booking | No page of theirs names a booking, except the incident and the quality review, and an incident must be no door. The right and the address are there since 19c | a decision |
-| What the doctor of the consult is asked | The plan lets them "read what is asked of them" but has no route for a question. Today they see nothing of an incident that somebody else reported | a decision |
+| What the doctor of the consult is asked | There is no page for it: whoever looks into it asks the doctor in person. The doctor sees nothing of an incident that somebody else reported | decided for now |
 | The new Bangla | Not read by a native reader | a person |
 | The pages against the running server | They were tested as pages, also in Chromium at 360 px, not walked with a real login | a walk |
 
@@ -27,6 +26,8 @@
 | The words are sealed and stand in no audit line, no notice, no list | `IncidentStepsTest`, `IncidentAlarmTest` |
 | A complaint makes one incident, and a second try keeps the number; both are written or none; the words of the complaint stay where they are | `IncidentOfComplaintTest`, `ComplaintStepsTest` |
 | A severe one is told at once to the admins and the medical lead, in the app and by SMS, without what happened, not to whom it is about; it stands on the desk until somebody has it | `IncidentAlarmTest`, `DeskTest` |
+| It may turn out worse, never less bad, with a line that says from what, to what and why; told at once the first time it is that bad, once for a double press; list and desk go by the new value; refused when it is closed, of another shift, or of a patient whose data is deleted | `Wp24IncidentSchemaTest`, `IncidentStepsTest`, `IncidentAlarmTest` |
+| The medical lead comes from an open quality review to the form of that booking, not when it is done or they stand beside the patient; the form asks for its reason and writes down the reading as before | `RecordingPagesTest`, `BoardTest`, `recording-office.test.tsx` |
 | A deletion keeps an incident with its words for its years and says so; the login behind it is empty; the door ends one after its years, and never one that is held | `IncidentsDataTest`, `ErasureTest` |
 | Going back is refused while an incident belongs to a complaint, and names it | `Wp24IncidentSchemaTest` |
 | A doctor hears in the app of a request for a correction, once, without a name | `CorrectionByDoctorTest` |
