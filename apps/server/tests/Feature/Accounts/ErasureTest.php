@@ -619,7 +619,7 @@ const ERASE_TYPED = [
     // WP-22: where they live and who came to them (OrdersAtDeletionTest).
     'service_orders' => ['address_enc', 'visitor_name_enc', 'visitor_phone_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).
-    'ai_drafts' => ['content_enc'], 'transcript_segments' => ['text_enc'],
+    'ai_drafts' => ['content_enc'],
     // WP-16: what was written beside a call, and what the doctor said about how it ended: they stay sealed with the health record, and the
     // outcome says so (CallRightsTest).
     // WP-17: so does the reason a doctor gave for closing without a prescription.

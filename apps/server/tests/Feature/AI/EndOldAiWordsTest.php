@@ -95,7 +95,7 @@ it('ends a part in each run, and the next part in a job of its own', function ()
     app()->call([$job, 'handle']);
 
     expect(array_map(static fn (AiDraft $draft): bool => $draft->refresh()->content_enc === null, [$first, $second]))->toBe([true, false]);
-    Queue::assertPushed(EndOldAiWordsJob::class, static fn (EndOldAiWordsJob $next): bool => $next->after === $first->consult_id);
+    Queue::assertPushed(EndOldAiWordsJob::class, static fn (EndOldAiWordsJob $next): bool => $next->afterConsultId === $first->consult_id);
     app()->call([new EndOldAiWordsJob($first->consult_id), 'handle']);
     expect($second->refresh()->content_enc)->toBeNull();
     Queue::assertPushedTimes(EndOldAiWordsJob::class, 1);
