@@ -9,11 +9,13 @@ use App\Core\Files\ObjectPath;
 use App\Core\Time\Clock;
 use App\Modules\AI\Models\TranscriptSegment;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Events\RecordingFinished;
 use App\Modules\Calls\Events\RecordingPieceSealed;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingTrack;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** The recording of a call as WP-16b leaves it, for the tests of WP-20b: sealed pieces, and the word that one is there. All words are made up. */
@@ -21,6 +23,9 @@ final class TalkFixtures
 {
     /** What a patient says in the call. No log, error, address or call that is not signed may ever repeat it. */
     public const string SAID = 'It hurts under the ribs since the wedding';
+
+    /** What the AI makes of it. */
+    public const string NOTE = 'Pain under the ribs since a wedding';
 
     private const int PIECE_MS = 300_000;
 
@@ -74,6 +79,58 @@ final class TalkFixtures
     {
         app()->forgetScopedInstances();
         RecordingPieceSealed::dispatch($this->consultId, $this->recording->id, $piece->id, $piece->call_participant_id, $piece->kind, $piece->piece_no, (int) $piece->offset_ms, (int) $piece->duration_ms);
+    }
+
+    /** The call is over, and every piece of its recording has found its end. The guards of the consult want a whole call: they look away here. */
+    public function over(int $gapMs = 0, string $status = 'ready'): void
+    {
+        $now = app(Clock::class)->now();
+        $this->past(['status' => 'ended', 'started_at' => $now, 'ended_at' => $now, 'video_seconds' => 600]);
+        DB::statement('SET LOCAL session_replication_role = replica');
+        DB::table('bookings')->where('id', DB::table('consults')->where('id', $this->consultId)->value('booking_id'))->update(['status' => 'completed']);
+        DB::statement('SET LOCAL session_replication_role = origin');
+        $this->recording->forceFill(['status' => $status, 'ended_at' => $now, 'gap_ms' => $gapMs])->save();
+        app()->forgetScopedInstances();
+        RecordingFinished::dispatch($this->consultId, $this->recording->id, $status);
+    }
+
+    /** Its doctor has closed it. */
+    public function closed(): void
+    {
+        $now = app(Clock::class)->now();
+        $doctor = DB::table('consults as c')->join('doctors as d', 'd.id', '=', 'c.doctor_id')->where('c.id', $this->consultId)->value('d.user_id');
+        $this->past(['status' => 'closed', 'close_kind' => 'signed', 'closed_by' => $doctor, 'closed_at' => $now, 'checklist_done_at' => $now]);
+    }
+
+    /** @param  array<string, mixed>  $values */
+    private function past(array $values): void
+    {
+        $person = DB::table('consults')->where('id', $this->consultId)->value('person_id');
+        DB::statement('SET LOCAL session_replication_role = replica');
+        DB::table('consults')->where('id', $this->consultId)->update([...$values, 'consent_record_id' => DB::table('consent_records')->where('person_id', $person)->value('id')]);
+        DB::statement('SET LOCAL session_replication_role = origin');
+        app()->forgetScopedInstances();
+    }
+
+    /** @return array<string, mixed> a line of a draft as the service writes it; $lines are the numbers of the lines of the talk */
+    public static function proposal(string $section, string $text, array $lines, ?array $medicine = null, int $sure = 9000): array
+    {
+        return ['section' => $section, 'text' => $text, 'medicine' => $medicine, 'source_lines' => $lines, 'confidence_bp' => $sure];
+    }
+
+    /** @return array<string, mixed> a medicine as it was heard; what was not said is null */
+    public static function medicine(string $name, ?string $strength = null, ?string $dose = null, ?string $times = null, ?int $days = null): array
+    {
+        return ['heard_name' => $name, 'strength' => $strength, 'dose' => $dose, 'times' => $times, 'days' => $days];
+    }
+
+    /** What the service writes after a call: one line of each kind, all from the first line of the talk. */
+    public static function writes(AiServiceFake $ai): void
+    {
+        $ai->results['transcribe_track'] = ['segments' => [self::heard(self::SAID)]];
+        $ai->results['soap_draft'] = ['items' => [self::proposal('subjective', self::NOTE, [1])], 'not_heard' => ['allergies', 'pregnancy']];
+        $ai->results['rx_draft'] = ['items' => [self::proposal('test', 'Ultrasound of the abdomen', [1])], 'not_heard' => []];
+        $ai->results['care_plan_draft'] = ['items' => [self::proposal('advice', 'Drink enough water', [1])], 'not_heard' => ['follow_up']];
     }
 
     /** @return array<string, mixed> a line as the service hears it; the times count from the beginning of the piece */

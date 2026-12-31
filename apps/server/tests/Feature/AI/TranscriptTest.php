@@ -206,9 +206,7 @@ it('lets no company outside listen', function (): void {
 
 it('does not listen to a consult that is closed', function (): void {
     $piece = $this->talk->sealed('patient');
-    DB::statement('SET LOCAL session_replication_role = replica');
-    DB::table('consults')->where('id', $this->talk->consultId)->update(['status' => 'closed']);
-    DB::statement('SET LOCAL session_replication_role = origin');
+    $this->talk->closed();
     $this->talk->tell($piece);
 
     expect(talkTasks())->toBe([])->and($this->ai->calls)->toBe([]);

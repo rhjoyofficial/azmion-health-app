@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\AI\Actions\Drafts\StartDrafts;
 use App\Modules\AI\Actions\RunTask;
 use App\Modules\AI\Actions\StopForConsult;
 use App\Modules\AI\Actions\Transcript\HearPiece;
@@ -68,4 +69,22 @@ it('the consent is taken back while a piece is stored: they wait, and take the w
     expect($answer)->toBe(['waited' => true, 'value' => 'back', 'error' => null])
         ->and($this->pair->on(fn (): int => TranscriptSegment::query()->where('consult_id', $this->talk->consultId)->count()))->toBe(0)
         ->and($this->pair->on(fn (): string => AiJob::query()->findOrFail($this->jobs[1])->status))->toBe('switched_off');
+})->with(RacePair::LEVELS);
+
+it('R5: the last two pieces are stored and both look whether all are heard: the drafts are asked for once', function (string $level): void {
+    foreach ([1, 2] as $no) {
+        $this->pair->on(($this->step)($no));
+    }
+    $this->pair->committed(fn () => $this->talk->over());
+    $start = function (): string {
+        app()->forgetScopedInstances();
+        app(StartDrafts::class)->handle($this->talk->consultId);
+
+        return 'looked';
+    };
+    $answer = $this->pair->raceThenAgain($level, $start, $start);
+
+    expect($answer)->toBe(['waited' => true, 'value' => 'looked', 'error' => null])
+        ->and($this->pair->on(fn (): array => AiJob::query()->where('consult_id', $this->talk->consultId)->where('kind', '<>', 'transcribe_track')->orderBy('kind')->pluck('kind')->all()))
+        ->toBe(['care_plan_draft', 'rx_draft', 'soap_draft']);
 })->with(RacePair::LEVELS);
