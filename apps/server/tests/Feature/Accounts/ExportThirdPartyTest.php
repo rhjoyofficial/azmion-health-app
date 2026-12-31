@@ -52,8 +52,8 @@ it('keeps the words of one manager, and the answer to them, out of the export an
     [, $job] = RightsFixtures::export($second, $child);
     $zip = RightsFixtures::zip((string) $job->file_id);
 
-    expect(implode("\n", $zip))->not->toContain('4711')
-        ->and(implode("\n", $zip))->not->toContain('4712')
+    expect(implode("\n", $zip))->not->toContain('Words of the asker')
+        ->and(implode("\n", $zip))->not->toContain('Answer to the asker')
         ->and($zip['summary.html'])->toContain('a correction · done · 2027-01-15');
 });
 
@@ -64,7 +64,7 @@ it('keeps them out of the export the asking manager takes too: the file is about
     [, $job] = RightsFixtures::export($first, $child);
     $zip = RightsFixtures::zip((string) $job->file_id);
 
-    expect(implode("\n", $zip))->not->toContain('4711')->and(implode("\n", $zip))->not->toContain('4712');
+    expect(implode("\n", $zip))->not->toContain('Words of the asker')->and(implode("\n", $zip))->not->toContain('Answer to the asker');
 });
 
 it('keeps an adult\'s own words and the answer in their own export, and not what operations opened about them', function (): void {
@@ -78,7 +78,7 @@ it('keeps an adult\'s own words and the answer in their own export, and not what
 
     expect($page)->toContain('Words of the asker 4711')
         ->and($page)->toContain('Answer to the asker 4712')
-        ->and($page)->not->toContain('4713');
+        ->and($page)->not->toContain('Written by somebody else');
 });
 
 it('shows the answer on My data and in the app to the one who asked, and only the status to another manager', function (): void {

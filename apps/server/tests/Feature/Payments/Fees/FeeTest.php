@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\TestClock;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
@@ -41,6 +42,15 @@ beforeEach(function (): void {
     $this->admin = AccessFixtures::actor(['ADM']);
     $this->speciality = Speciality::factory()->create();
 });
+
+/** The database lets a future price go only while its day lies ahead of the real clock, so whoever withdraws one lives on the real day. @return string a day ahead, in Dhaka */
+function feec_really_ahead(TestClock $clock, User $admin): string
+{
+    $clock->set(CarbonImmutable::createFromTimestampUTC(time()));
+    AccessFixtures::signIn($admin);
+
+    return $clock->now()->setTimezone('Asia/Dhaka')->addDays(10)->format('Y-m-d');
+}
 
 /** @param array<string, mixed> $with */
 function feec_set(User $actor, string $specialityId, int $taka, array $with = []): FeeSchedule
@@ -136,8 +146,9 @@ describe('the state table', function (): void {
     });
 
     it('withdraw before its day: the row is gone and the price before it is open again', function (): void {
+        $day = feec_really_ahead($this->clock, $this->admin);
         FeeFixtures::price($this->speciality->id, 500);
-        $future = feec_set($this->admin, $this->speciality->id, 700, ['startsOn' => FEEC_DAY]);
+        $future = feec_set($this->admin, $this->speciality->id, 700, ['startsOn' => $day]);
         app(WithdrawFutureFee::class)->handle($this->admin, $future->id, 'Typed wrong');
         $audit = feec_audit('fee_schedule.future_withdrawn');
 
@@ -145,17 +156,18 @@ describe('the state table', function (): void {
             ->and($audit['row']->subject_id)->toBe($future->id)
             ->and($audit['row']->reason)->toBe('Typed wrong')
             ->and($audit['before']['fee_taka'])->toBe(700)
-            ->and($audit['before']['valid_from'])->toStartWith('2027-01-31');
+            ->and($audit['before']['valid_from'])->toStartWith(CarbonImmutable::parse($day)->subDay()->format('Y-m-d'));
     });
 
     it('withdraw a doctor\'s first own price before its day: the speciality price goes on', function (): void {
         $doctor = FeeFixtures::doctor(speciality: $this->speciality);
+        $day = feec_really_ahead($this->clock, $this->admin);
         FeeFixtures::price($this->speciality->id, 500);
-        $future = feec_set($this->admin, $this->speciality->id, 700, ['doctorId' => $doctor->id, 'startsOn' => FEEC_DAY]);
+        $future = feec_set($this->admin, $this->speciality->id, 700, ['doctorId' => $doctor->id, 'startsOn' => $day]);
         app(WithdrawFutureFee::class)->handle($this->admin, $future->id, 'Typed wrong');
 
         expect(FeeFixtures::chain($this->speciality->id, $doctor->id))->toBe([])
-            ->and(feec_quote($doctor->id, $this->speciality->id, '2027-03-01 00:00:00'))->toBe(500);
+            ->and(feec_quote($doctor->id, $this->speciality->id, "{$day} 00:00:00"))->toBe(500);
     });
 
     it('withdraw at or after its day is refused: the price is in force', function (string $now): void {
