@@ -273,7 +273,7 @@ function Films({
                                 : 'min-w-0'
                         }
                     >
-                        <div className="relative overflow-hidden rounded-lg bg-black">
+                        <div className="relative overflow-hidden rounded-lg bg-surface-inverse-deep">
                             {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a call between two people has no written words beside it */}
                             <video
                                 ref={(element) => {
@@ -292,7 +292,7 @@ function Films({
                             {viewer === null ? null : (
                                 <span
                                     aria-hidden="true"
-                                    className="pointer-events-none absolute inset-0 flex items-center justify-center text-center text-body text-white/50"
+                                    className="pointer-events-none absolute inset-0 flex items-center justify-center text-center text-body text-text-on-inverse-muted opacity-60"
                                 >
                                     {viewer}
                                 </span>

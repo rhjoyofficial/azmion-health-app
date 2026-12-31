@@ -27,7 +27,7 @@
 | Taken back: the recording ends and is shut for everybody | `SpokenConsentTest`, `OpenPieceTest` |
 | Who may watch, for how long, with which reason, with the PIN again; no way to a whole file; every viewing has its line first | `WatchTest`, `RecordingPagesTest` |
 | A complaint opens the recording to the one who handles it and to nobody else, from its page and with a reason; the supervisor and operations hear the sound only | `RecordingComplaintTest`, `complaints.test.tsx` |
-| The end of the time: picture first, sound later; a hold, an open complaint, request or review keeps it; the race of the end against a hold and a complaint (C8) | `DeleteOldRecordingsTest`, `Wp16bDeleteRaceTest` |
+| The end of the time: picture first, sound later; a hold, an open complaint, request or review keeps it; the race of the end against a hold, a complaint, an incident, a request and a review (C8) | `DeleteOldRecordingsTest`, `Wp16bDeleteRaceTest` |
 | A request after the time: three different people, nobody of the own side, the words gone with the person | `RecordingRequestTest` |
 | Quality: the sample, never an own consult, passed on after days; the doctor sees points without a name | `QualityReviewTest` |
 | Sound only for one speciality or kind of call (CR-10) | `RecordingRuleTest` |
@@ -36,7 +36,7 @@
 
 ## Where the code differs from the plan
 
-- C8 with a complaint is proven at READ COMMITTED, the level our database works at. At REPEATABLE READ the deletion counts as the first of the two: a complaint only names the person and does not change the row. The legal hold wins at both levels.
+- C8: a trigger of the database (`recording_needed` on complaints, incidents, requests and reviews) changes the row of the recording that the deletion locks. So the two wait for each other at both isolation levels, whatever code writes the case.
 - `RecordingPieceSealed` may come twice for one piece: a larger file has taken the place of the first. WP-20b takes the last.
 - A picture the browser sent as VP8 is made anew in a box of 960 by the joiner, so a small one is enlarged; H.264 is copied as it was sent.
 

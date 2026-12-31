@@ -414,7 +414,7 @@ LiveKit and Egress are **never** called inside a transaction: write what we want
 | C5 | "Confirmed" against the clock of 120 seconds | one end; never a consent row on a cancelled consult |
 | C6 | no-show job against the gate | `in_call`, or a no-show; never both |
 | C7 | two jobs seal the same track, also the one after `BringBackupInJob` and one on another machine | one file |
-| C8 | delete at the end of the time against a request or a legal hold | the hold wins, or the file was gone before the hold |
+| C8 | delete at the end of the time against a legal hold, a complaint, an incident, a request, a quality review | whoever needs it wins, or the file was gone before. A trigger on those four tables changes the row of the recording, the one the deletion locks |
 | C9 | the clock of the open question against the doctor's "yes, enough", and against both coming back | one answer |
 | C10 | the same person on two devices at once | one place |
 | C11 | a call-back whose clock runs out against its gate opening | `in_progress`, or ended; never both |

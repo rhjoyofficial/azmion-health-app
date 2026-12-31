@@ -206,12 +206,47 @@ return new class extends Migration
                 RETURN NEW;
             END;
             $$;
+
+            -- Race C8: whoever begins to need a recording (a complaint, an incident, a request, a review) changes its row, the one the
+            -- deletion locks. So one of the two waits for the other at every isolation level, whatever code writes the case. The names
+            -- begin small, so they fire after the foreign keys have locked the person and the consult: the order of the deletion.
+            CREATE FUNCTION recordings_needed_by_case() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                it jsonb := to_jsonb(NEW);
+            BEGIN
+                IF it->>'recording_id' IS NOT NULL THEN
+                    UPDATE recordings SET updated_at = updated_at WHERE id = (it->>'recording_id')::uuid AND deleted_at IS NULL;
+                END IF;
+                IF it->>'consult_id' IS NOT NULL THEN
+                    UPDATE recordings SET updated_at = updated_at WHERE consult_id = (it->>'consult_id')::uuid AND deleted_at IS NULL;
+                ELSIF it->>'booking_id' IS NOT NULL THEN
+                    UPDATE recordings SET updated_at = updated_at
+                        WHERE consult_id IN (SELECT id FROM consults WHERE booking_id = (it->>'booking_id')::uuid) AND deleted_at IS NULL;
+                END IF;
+                RETURN NULL;
+            END;
+            $$;
+            CREATE TRIGGER recording_needed AFTER INSERT OR UPDATE OF status, category, consult_id, booking_id ON complaints
+                FOR EACH ROW EXECUTE FUNCTION recordings_needed_by_case();
+            CREATE TRIGGER recording_needed AFTER INSERT OR UPDATE OF status, consult_id ON incidents
+                FOR EACH ROW EXECUTE FUNCTION recordings_needed_by_case();
+            CREATE TRIGGER recording_needed AFTER INSERT OR UPDATE OF status ON recording_requests
+                FOR EACH ROW EXECUTE FUNCTION recordings_needed_by_case();
+            CREATE TRIGGER recording_needed AFTER INSERT OR UPDATE OF status ON quality_reviews
+                FOR EACH ROW EXECUTE FUNCTION recordings_needed_by_case();
             SQL);
     }
 
     public function down(): void
     {
         DB::unprepared(<<<'SQL'
+            DROP TRIGGER recording_needed ON quality_reviews;
+            DROP TRIGGER recording_needed ON recording_requests;
+            DROP TRIGGER recording_needed ON incidents;
+            DROP TRIGGER recording_needed ON complaints;
+            DROP FUNCTION recordings_needed_by_case();
+
             CREATE OR REPLACE FUNCTION call_sessions_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
