@@ -137,6 +137,40 @@ describe('back to the card', function (): void {
         'it does not answer' => [PracticeRefund::NoAnswer, 'bank_gives_no_answer', [['initiated', 500, true]], [1100 => 500, 2210 => 500], 'pending'],
     ]);
 
+    it('comes back into the wallet only through two people when the bank gives no answer: never by a job, by one person or by the owner', function (): void {
+        Back::play(PracticeRefund::NoAnswer, $this->payment);
+        [$row] = ($this->ask)(500);
+        $isOut = function () use ($row): void {
+            Pay::commitChecks();
+            expect($row->refresh()->status)->toBe('initiated')->and(Pay::balances())->toBe([1100 => 500, 2210 => 500])->and(app(WalletBalance::class)->free($this->user->id))->toBe(0);
+        };
+        foreach (range(1, 40) as $ignored) {
+            $this->clock->advance('25 hours');
+            Back::due();
+        }
+        $isOut();
+
+        // The owner can neither stop it nor ask for the money another way.
+        expect(Pay::problem(fn () => app(StopWalletPayout::class)->handle($this->user, $row->id))->problem)->toBe('nothing_waits')
+            ->and(Pay::problem(fn () => ($this->ask)(500, withAccount: true))->problem)->toBe('payout_runs');
+        // One person of finance: neither with the word about the panel, nor with a second press, nor through the door of the payouts to an account.
+        $asked = app(TellPayoutPanel::class)->ask($this->ann, $row->id, false, 'It does not stand in the panel.');
+        $isOut();
+        expect(Pay::problem(fn () => app(DecideApproval::class)->handle($this->ann, $asked->id, true))->problem)->toBe('second_person_same');
+        foreach (['failed', 'returned'] as $what) {
+            expect(Pay::problem(fn () => app(DecideWalletPayout::class)->ask($this->ann, $row->id, $what, 'It does not stand in the panel.'))->problem)->toBe('nothing_waits');
+        }
+        $isOut();
+        // Nor by time while the question waits, nor by a no of the second person.
+        $this->clock->advance('25 hours');
+        Back::due();
+        app(DecideApproval::class)->handle($this->bob, $asked->id, false);
+        $isOut();
+
+        app(DecideApproval::class)->handle($this->bob, app(TellPayoutPanel::class)->ask($this->ann, $row->id, false, 'It does not stand in the panel.')->id, true);
+        expect($row->refresh()->status)->toBe('failed')->and(Pay::balances())->toBe([1100 => 500, 2200 => 500])->and(Back::taken($this->payment))->toBe(1);
+    });
+
     it('is a difference for finance when it arrives after two people said that it did not, and nothing is booked by itself', function (): void {
         Back::play(PracticeRefund::NoAnswer, $this->payment);
         [$row] = ($this->ask)(500);

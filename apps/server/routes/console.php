@@ -56,6 +56,7 @@ use App\Modules\Payments\Jobs\ReleaseEarningsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
+use App\Modules\Payments\Jobs\TellLateHeldMoneyJob;
 use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Support\NightRuns;
 use App\Modules\Prescriptions\Jobs\ChaseUnsignedJob;
@@ -164,6 +165,8 @@ Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping
 // Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
 Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
+// Decision 15: held money of another sum has no such clock, so finance is told again.
+Schedule::job(new TellLateHeldMoneyJob)->hourlyAt(50)->withoutOverlapping();
 // Decision 12: the bank is asked about every payment that has no answer yet, by the plan of the setting.
 Schedule::job(new AskOpenPaymentsJob)->everyMinute()->withoutOverlapping();
 // Decision 42: every night our payments are held against what the bank says.

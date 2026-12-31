@@ -20,15 +20,32 @@ use Illuminate\Database\Eloquent\Builder;
  * - a next try of ours: it follows a failed one and carries the day it leaves (`next_check_at`);
  * - parked: it follows a failed one and carries no day. Our tries are over, so a person sends it, or puts it into the wallet.
  *
+ * A next try and a parked one can be held up: the bank does not say no about an earlier number (AskBeforeItLeaves). `checks` counts how often
+ * that was so. After `payments.held_hours` two people may look into the panel and let it go.
+ *
  * One that is sent (`initiated`) carries the moment of the next question to the bank.
  */
 final readonly class RefundQueue
 {
+    /** In `rule_snapshot`: our numbers that a held up refund waits for. */
+    public const string WAITS_FOR = 'waits_for';
+
     public function __construct(private SettingsService $settings, private Clock $clock) {}
 
     public static function isParked(Refund $refund): bool
     {
         return $refund->status === RefundStatus::Approved->value && $refund->retry_of_id !== null && $refund->next_check_at === null;
+    }
+
+    public static function isHeldUp(Refund $refund): bool
+    {
+        return $refund->status === RefundStatus::Approved->value && $refund->retry_of_id !== null && $refund->checks > 0;
+    }
+
+    /** Held up, and the last try came to nothing long enough ago that people may look into the panel. */
+    public function mayBeLetGo(Refund $refund): bool
+    {
+        return self::isHeldUp($refund) && $refund->created_at->addHours($this->settings->int('payments.held_hours'))->lessThanOrEqualTo($this->clock->now());
     }
 
     /** When it leaves by itself. Null: it never does, or it has left. */
@@ -67,14 +84,15 @@ final readonly class RefundQueue
     }
 
     /**
-     * Refunds that a person of finance has to look at: parked, or on their way and nobody knows how they end.
+     * Refunds that a person of finance has to look at: parked, held up, or on their way and nobody knows how they end.
      *
      * @return Builder<Refund>
      */
     public function stuck(): Builder
     {
         return Refund::query()->where(static fn (Builder $query) => $query
-            ->where(static fn (Builder $parked) => $parked->where('status', RefundStatus::Approved->value)->whereNotNull('retry_of_id')->whereNull('next_check_at'))
+            ->where(static fn (Builder $parked) => $parked->where('status', RefundStatus::Approved->value)->whereNotNull('retry_of_id')
+                ->where(static fn (Builder $why) => $why->whereNull('next_check_at')->orWhere('checks', '>', 0)))
             ->orWhere(static fn (Builder $open) => $open->where('status', RefundStatus::Initiated->value)
                 ->whereIn('id', MoneyDifference::query()->select('refund_id')->where('status', 'open')->where('kind', DifferenceKind::RefundUnknown->value))));
     }
