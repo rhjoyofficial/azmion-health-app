@@ -31,6 +31,31 @@ final class AnswerForm
         return $rows;
     }
 
+    /**
+     * An answer of several parts: exactly these.
+     *
+     * @param  array<string, mixed>  $result
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     *
+     * @throws UnreadableAnswer
+     */
+    public static function parts(array $result, array $names): array
+    {
+        return count($result) === count($names) && array_diff($names, array_keys($result)) === [] ? $result : throw new UnreadableAnswer('parts');
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return list<int>
+     */
+    public static function numbers(array $row, string $name): array
+    {
+        $numbers = $row[$name];
+
+        return is_array($numbers) && array_is_list($numbers) && array_filter($numbers, is_int(...)) === $numbers ? $numbers : throw new UnreadableAnswer($name);
+    }
+
     /** @param  array<string, mixed>  $row */
     public static function text(array $row, string $name, int $longest): string
     {

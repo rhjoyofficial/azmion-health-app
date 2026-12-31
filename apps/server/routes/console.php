@@ -20,6 +20,7 @@ use App\Modules\Admin\Jobs\DrawSampleJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
+use App\Modules\AI\Jobs\DueDraftsJob;
 use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
 use App\Modules\Booking\Jobs\PassOfferLapseJob;
@@ -252,6 +253,8 @@ Schedule::job(new CountReviewsJob)->monthlyOn(1, '00:25')->timezone('Asia/Dhaka'
 Schedule::job(new AiWatchman)->everyMinute()->withoutOverlapping();
 // Decision 11: the brief for the doctor, some time before the consult.
 Schedule::job(new DueBriefsJob)->everyMinute()->withoutOverlapping();
+// Decision 15: the drafts after a call that nobody has begun.
+Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

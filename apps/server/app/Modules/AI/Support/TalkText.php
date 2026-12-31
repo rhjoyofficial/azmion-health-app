@@ -24,6 +24,9 @@ final class TalkText
 
     private const int AT_ONCE = 200;
 
+    /** The service takes no more; a talk of an hour has some hundred. */
+    private const int MOST_LINES = 3000;
+
     public function __construct(private readonly PieceFacts $pieces, private readonly ConsultFacts $consults) {}
 
     /**
@@ -59,6 +62,23 @@ final class TalkText
             TranscriptSegment::query()->where('recording_track_id', $after['id'])->where('origin', self::AFTER_CALL)
                 ->whereRaw('start_ms + end_ms < ?', [2 * ($piece['offsetMs'] + $piece['durationMs'])])->delete();
         }
+    }
+
+    public function isThere(string $consultId): bool
+    {
+        return TranscriptSegment::query()->where('consult_id', $consultId)->where('origin', self::AFTER_CALL)->exists();
+    }
+
+    /**
+     * The talk in its order, numbered from 1. The same lines get the same numbers, so what comes back with a number finds its line.
+     *
+     * @return list<array{n: int, id: string, speaker: string, text: string}>
+     */
+    public function lines(string $consultId): array
+    {
+        return array_values(TranscriptSegment::query()->where('consult_id', $consultId)->where('origin', self::AFTER_CALL)
+            ->orderBy('start_ms')->orderBy('call_participant_id')->orderBy('seq')->limit(self::MOST_LINES)->get(['id', 'speaker_side', 'text_enc'])->values()
+            ->map(static fn (TranscriptSegment $line, int $place): array => ['n' => $place + 1, 'id' => $line->id, 'speaker' => $line->speaker_side, 'text' => $line->text_enc])->all());
     }
 
     public function forget(string $consultId): void

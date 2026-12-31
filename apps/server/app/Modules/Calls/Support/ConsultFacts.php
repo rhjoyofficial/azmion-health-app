@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
  */
 final class ConsultFacts
 {
+    /** Nothing more is written about these. */
+    public const array OVER = ['closed', 'cancelled'];
+
     /** @return ConsultFact|null */
     public function of(string $bookingId): ?array
     {
@@ -43,7 +46,7 @@ final class ConsultFacts
      */
     public function openOf(string $personId): array
     {
-        return array_values(Consult::query()->where('person_id', $personId)->whereNotIn('status', ['closed', 'cancelled'])->pluck('id')->all());
+        return array_values(Consult::query()->where('person_id', $personId)->whereNotIn('status', self::OVER)->pluck('id')->all());
     }
 
     /** What the consult says itself, and nobody took the consent back in its call. The person's own answer of today is asked beside it (AiListeningStatus). */

@@ -24,7 +24,7 @@ final class PieceFacts
     {
         $piece = RecordingTrack::query()->whereKey($pieceId)->where('kind', 'audio')->where('status', PieceStatus::Complete->value)->first();
         $consultId = $piece === null ? null : Recording::query()->whereKey($piece->recording_id)->where('status', '<>', 'deleted')->value('consult_id');
-        $file = $consultId === null ? null : StoredFile::query()->whereKey($piece?->file_id)->whereNull('deleted_at')->first();
+        $file = $consultId === null ? null : StoredFile::query()->whereKey($piece->file_id)->whereNull('deleted_at')->first();
         if ($piece === null || $file === null || ! is_string($consultId)) {
             return null;
         }

@@ -40,17 +40,27 @@ final class CaseReader
     public function read(PrescriptionVersion $version, Prescription $prescription, ConsultState $consult, string $ruleSetId): CheckedCase
     {
         $version->load(['items' => fn (Relation $items) => $items->orderBy('sort'), 'items.ingredients', 'items.medicine', 'tests']);
+
+        return $this->ofLines(array_values($version->items->map(self::line(...))->all()), $consult, SafetyFacts::fromJson($version->safety_facts_enc), $ruleSetId, $prescription->id, $version->follow_up_after_days);
+    }
+
+    /**
+     * Lines that stand in no draft yet can be looked at too (CheckHeard).
+     *
+     * @param  list<CheckedLine>  $lines
+     * @param  string|null  $prescriptionId  the prescription of this consult, which is not compared with itself
+     */
+    public function ofLines(array $lines, ConsultState $consult, SafetyFacts $facts, string $ruleSetId, ?string $prescriptionId, ?int $visitAfterDays = null): CheckedCase
+    {
         $today = DhakaTime::date($this->clock->now());
-        $facts = SafetyFacts::fromJson($version->safety_facts_enc);
-        $person = Patient::get($prescription->person_id);
-        $lines = $version->items->map(self::line(...))->values()->all();
+        $person = Patient::get($consult->personId);
         $contents = [];
         foreach ($lines as $line) {
             foreach ($line->contents as $content) {
                 $contents[$content->id] = $content->name;
             }
         }
-        $doctor = (string) DoctorRows::loginOf($prescription->doctor_id);
+        $doctor = (string) DoctorRows::loginOf((string) $consult->doctorId);
         $ask = [];
         foreach ($this->settings->json('rx.ask_above_units') as $unit => $most) {
             if (is_int($most)) {
@@ -59,7 +69,7 @@ final class CaseReader
         }
 
         return new CheckedCase(
-            lines: array_values($lines),
+            lines: $lines,
             mode: $consult->mode,
             label: $consult->label,
             videoSeconds: $this->calls->videoSeconds($consult->id),
@@ -70,11 +80,11 @@ final class CaseReader
             rules: $this->rules($ruleSetId, array_values($contents), array_values(array_filter(array_column($lines, 'medicineId')))),
             pairs: $this->pairs(array_values($contents)),
             allergies: $this->allergiesOf($person->id, $facts),
-            running: $this->running->visibleTo($doctor, $person->id, $prescription->id, $today),
-            priorDays: $this->running->priorDays($doctor, $person->id, $prescription->id, array_map(strval(...), array_keys($contents))),
+            running: $this->running->visibleTo($doctor, $person->id, $prescriptionId, $today),
+            priorDays: $this->running->priorDays($doctor, $person->id, $prescriptionId, array_map(strval(...), array_keys($contents))),
             askAbove: $ask,
             isPractice: $this->settings->bool('system.sample_mode'),
-            visitAfterDays: $version->follow_up_after_days,
+            visitAfterDays: $visitAfterDays,
         );
     }
 

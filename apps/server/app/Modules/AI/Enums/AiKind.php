@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AI\Enums;
 
-/** What the AI can be asked for today, as `ai_jobs.kind`. The kinds of the drafts after the call come with WP-20b. */
+/** What the AI can be asked for today, as `ai_jobs.kind`. */
 enum AiKind: string
 {
     case VoiceNoteSummary = 'voice_note_summary';
@@ -13,8 +13,21 @@ enum AiKind: string
     /** What one person said in one piece of the recording of a call. */
     case Track = 'transcribe_track';
 
+    /** After the call: the four parts of the note, the medicines and tests, the advice. */
+    case NoteDraft = 'soap_draft';
+
+    case RxDraft = 'rx_draft';
+
+    case AdviceDraft = 'care_plan_draft';
+
     /** A fixed sentence of the office: is the AI there? The only kind a company outside may ever get (ai_jobs_guard). */
     case Evaluation = 'evaluation';
+
+    /** @return list<self> what is written after a call, each in a task of its own */
+    public static function drafts(): array
+    {
+        return [self::NoteDraft, self::RxDraft, self::AdviceDraft];
+    }
 
     /** Which of its vendors a kind needs: the setting `ai.adapter.<this>` names him. */
     public function adapter(): string

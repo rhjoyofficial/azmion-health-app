@@ -10,6 +10,7 @@ use App\Modules\AI\Contracts\AiWork;
 use App\Modules\AI\Contracts\SoundShut;
 use App\Modules\AI\Contracts\UnreadableAnswer;
 use App\Modules\AI\Enums\AiKind;
+use App\Modules\AI\Jobs\WriteDraftsJob;
 use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Support\AnswerForm;
 use App\Modules\AI\Support\Ending;
@@ -30,6 +31,8 @@ final class TrackWork implements AiWork
 {
     /** The text is only there for the drafts, so it hangs on their switch. */
     public const string SWITCH = 'doctor.drafts';
+
+    public const string SUBJECT = 'recording_track';
 
     private const int MOST_LINES = 2000;
 
@@ -55,7 +58,7 @@ final class TrackWork implements AiWork
 
     public function subjectType(): string
     {
-        return 'recording_track';
+        return self::SUBJECT;
     }
 
     public function promptVersion(): string
@@ -68,7 +71,7 @@ final class TrackWork implements AiWork
     {
         $piece = $this->pieces->sound($subjectId);
         $consult = $piece === null ? null : $this->consults->byId($piece['consultId']);
-        if ($consult === null || $consult['bookingId'] === null || in_array($consult['status'], ['closed', 'cancelled'], true)) {
+        if ($consult === null || $consult['bookingId'] === null || in_array($consult['status'], ConsultFacts::OVER, true)) {
             return null;
         }
 
@@ -98,6 +101,8 @@ final class TrackWork implements AiWork
             $lines[] = $line['endMs'] >= $line['startMs'] ? $line : throw new UnreadableAnswer('end_ms');
         }
         $this->text->replace($piece, $lines);
+        // It may have been the last one.
+        WriteDraftsJob::dispatch($piece['consultId'])->afterCommit();
     }
 
     /** @throws SoundShut */

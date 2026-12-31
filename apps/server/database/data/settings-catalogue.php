@@ -1587,6 +1587,22 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds the AI may take for an answer: write is for text, hear is for sound.',
     ],
+    [
+        'key' => 'ai.missing_piece_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 15,
+        'min' => 5, 'max' => 120, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes after a call the AI waits for a missing piece of the recording before it writes the drafts without it.',
+    ],
+    [
+        'key' => 'ai.max_new_drafts', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 0, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How often the AI may write the drafts of one consult anew.',
+    ],
     // 2.13 Prescriptions and documents
     [
         'key' => 'rx.paper_size', 'spec_row' => 'rx.paper_size', 'type' => 'enum',
