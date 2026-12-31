@@ -21,7 +21,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * question: the person and the family managers see everything (markedIds() names what is hidden from somebody), anybody
  * else misses what is hidden from everyone or from them.
  *
- * A hidden consult hides its prescriptions and their papers in the records too, in every one of these answers (PaperOfPrescription).
+ * A hidden consult hides its prescriptions and their papers in the records too, and every other paper that was sent in the call, in every one of
+ * these answers (PaperOfPrescription).
  *
  * It fails closed: an unknown item type or table, a person who is not there (erased, removed) or a viewer PersonAccess
  * knows no basis for gets nothing. It takes items away and never gives access: which scope the viewer needs is asked
