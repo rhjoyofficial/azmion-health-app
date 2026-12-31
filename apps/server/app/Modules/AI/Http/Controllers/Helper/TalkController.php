@@ -7,15 +7,11 @@ namespace App\Modules\AI\Http\Controllers\Helper;
 use App\Models\User;
 use App\Modules\AI\Actions\Helper\EndTalk;
 use App\Modules\AI\Actions\Helper\OpenTalk;
-use App\Modules\AI\Actions\Helper\Pressed;
-use App\Modules\AI\Actions\Helper\SendHelperMessage;
 use App\Modules\AI\Actions\Helper\SendTalkToDoctor;
-use App\Modules\AI\Actions\Helper\SentLine;
 use App\Modules\AI\Actions\Helper\ShowTalk;
+use App\Modules\AI\Http\Support\HelperInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Throwable;
 
 /** The talk of a patient with the helper (HelperTalk and HelperSent in helper-pages.d.ts). Always JSON, never kept by a browser. */
 // ShowTalk comes with each request and not with the controller: a controller can outlive a request, and the rights it has read with it.
@@ -38,22 +34,14 @@ final class TalkController
         return new JsonResponse($show->handle(self::user($request), $talk, $request->filled('before') ? strtolower($request->string('before')->toString()) : null), 200, self::NOT_KEPT);
     }
 
-    /** Nothing here has a rule: a rule would say no before the words of a danger are read (SendHelperMessage). */
-    public function send(Request $request, string $talk, SendHelperMessage $send, ShowTalk $show): JsonResponse
+    public function send(Request $request, string $talk, HelperInput $input): JsonResponse
     {
-        $user = self::user($request);
-        [$key, $text, $topic, $medicine] = array_map(static fn (mixed $value): ?string => is_string($value) && $value !== '' ? $value : null, [$request->input('clientKey'), $request->input('text'), $request->input('topic'), $request->input('medicine')]);
-        $sent = $send->handle($user, $talk, Str::isUuid($key) ? strtolower($key) : (string) Str::uuid7(), $text ?? '',
-            $topic === null && $medicine === null ? null : new Pressed($topic, $medicine));
-
-        return new JsonResponse(['talk' => self::after($show, $user, $sent), 'isDanger' => $sent->isDanger, 'isKept' => $sent->isKept], 201, self::NOT_KEPT);
+        return new JsonResponse($input->send(self::user($request), $talk, $request->input('clientKey'), $request->input('text'), $request->input('topic'), $request->input('medicine')), 201, self::NOT_KEPT);
     }
 
     public function toDoctor(Request $request, string $talk, SendTalkToDoctor $send): JsonResponse
     {
-        /** @var array{lines: list<string>} $given */
-        $given = $request->validate(['lines' => ['present', 'list', 'max:200'], 'lines.*' => ['bail', 'required', 'string', 'uuid', 'distinct']]);
-        $chatId = $send->handle(self::user($request), $talk, array_map(strtolower(...), $given['lines']));
+        $chatId = $send->handle(self::user($request), $talk, HelperInput::lines($request));
 
         return new JsonResponse(['id' => $chatId, 'url' => "/app/doctor-chats/{$chatId}"], 201, self::NOT_KEPT);
     }
@@ -64,21 +52,6 @@ final class TalkController
         $end->handle(self::user($request), $talk, $request->boolean('isNotMeant'));
 
         return new JsonResponse(null, 204, self::NOT_KEPT);
-    }
-
-    /** @return array<string, mixed>|null null: the warning goes out although the talk cannot be read; the page has 999 of its own */
-    private static function after(ShowTalk $show, User $user, SentLine $sent): ?array
-    {
-        try {
-            return $show->handle($user, $sent->talkId);
-        } catch (Throwable $failure) {
-            if ($sent->isKept) {
-                throw $failure;
-            }
-            report($failure);
-
-            return null;
-        }
     }
 
     private static function user(Request $request): User

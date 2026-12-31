@@ -55,6 +55,7 @@ final class AIServiceProvider extends ServiceProvider
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/admin.php');
             Route::middleware('web')->group(__DIR__.'/routes/helper.php');
+            Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         }
     }
 }
