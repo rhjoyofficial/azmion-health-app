@@ -128,6 +128,7 @@ export const steps: Record<string, HelpPageProps> = {
                 id: 's1',
                 name: 'Karim Uddin',
                 endsAt: '2027-01-15T12:00:00Z',
+                url: '/hw/sessions/s1',
                 endUrl: '/hw/sessions/s1/end',
             },
         ],

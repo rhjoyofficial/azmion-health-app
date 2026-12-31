@@ -73,6 +73,7 @@ const MENU_OF: Partial<Record<WordSurface, string>> = {
     console_call: 'console',
     console_work: 'console',
     admin: 'admin',
+    admin_help: 'admin',
 };
 
 const parse = (file: string, text: string) =>
@@ -232,6 +233,8 @@ describe('the area of a page', () => {
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
         ['admin/auth/enrol', 'admin'],
+        ['admin/hw/index', 'admin_help'],
+        ['admin/hw/call', 'admin_help'],
         // The error page of every area has two word files, and the smallest list holds both.
         ['error', 'site'],
         ['dev/ui-kit', 'all'],
