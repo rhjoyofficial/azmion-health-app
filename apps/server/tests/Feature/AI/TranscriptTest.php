@@ -176,16 +176,16 @@ it('opens no sound without the yes of everybody', function (string $who, string 
     expect(talkTasks())->toBe([['switched_off', $code]])->and($this->ai->calls)->toBe([])->and($this->talk->recording->refresh()->transcript_opened_at)->toBeNull();
 })->with([['the office', 'switch_off'], ['the patient', 'person_said_no'], ['the consult', 'person_said_no'], ['the doctor', 'doctor_has_not_agreed']]);
 
-it('ends clean when the way to the sound is shut', function (array $recording, array $end): void {
+it('ends clean when the way to the sound is shut', function (array $recording, array $ends): void {
     $piece = $this->talk->sealed('patient');
     $this->talk->recording->forceFill($recording)->save();
     $this->talk->tell($piece);
 
-    expect(talkTasks())->toBe([$end])->and($this->ai->sounds)->toBe([])->and($this->ai->tasks)->toBe([])->and($this->talk->lines())->toBe([])
+    expect(talkTasks())->toBe($ends)->and($this->ai->sounds)->toBe([])->and($this->ai->tasks)->toBe([])->and($this->talk->lines())->toBe([])
         ->and(DB::table('failed_jobs')->count())->toBe(0);
 })->with([
-    'only the consent by voice was kept' => [['mode' => 'audio_only', 'keep_from_ms' => 0], ['switched_off', 'person_said_no']],
-    'deleted' => [['status' => 'deleted', 'deleted_at' => '2027-01-15 06:00:00'], ['failed', 'subject_gone']],
+    'only the consent by voice was kept' => [['mode' => 'audio_only', 'keep_from_ms' => 0], [['switched_off', 'person_said_no']]],
+    'deleted' => [['status' => 'deleted', 'deleted_at' => '2027-01-15 06:00:00'], []],
 ]);
 
 it('sends no sound that is larger than the service takes', function (): void {
@@ -200,7 +200,7 @@ it('lets no company outside listen', function (): void {
     AiServiceFake::setting('ai.adapter.stt_batch', 'test_vendor');
     $this->talk->piece('patient');
 
-    expect(talkTasks())->toBe([['unavailable', 'outside_not_allowed']])->and($this->ai->calls)->toBe([])
+    expect(talkTasks())->toBe([])->and($this->ai->calls)->toBe([])
         ->and($this->talk->recording->refresh()->transcript_opened_at)->toBeNull();
 });
 

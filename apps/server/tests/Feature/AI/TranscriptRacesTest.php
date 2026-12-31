@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Time\TestClock;
 use App\Modules\AI\Actions\Drafts\StartDrafts;
 use App\Modules\AI\Actions\RunTask;
 use App\Modules\AI\Actions\StopForConsult;
@@ -15,7 +16,6 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\RacePair;
 use Tests\Support\RosterFixtures;
 use Tests\Support\TalkFixtures;
-use Tests\Support\TestClock;
 use Tests\Support\VisitAiFixtures;
 
 /* Two at the same moment, on two connections (plan-WP-20, "Races"). Everybody who writes or deletes the text of a call holds the consult first. */

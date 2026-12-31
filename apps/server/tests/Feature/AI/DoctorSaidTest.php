@@ -37,12 +37,12 @@ beforeEach(function (): void {
 
 afterEach(fn () => ApplyFixtures::forgetObjects());
 
-/** Line 1 is the doctor's, line 2 the patient's; the draft has one line. @param list<int> $cited */
-function said20(string $doctor, string $patient, string $kind, string $section, string $text, array $cited, ?array $medicine = null): AiDraftItem
+/** Line 1 is the doctor's, line 2 the patient's; the draft has one line. $written: the section the AI gives it. @param list<int> $cited */
+function said20(string $doctor, string $patient, string $kind, string $section, string $text, array $cited, ?array $medicine = null, ?string $written = null): AiDraftItem
 {
     test()->ai->results['transcribe_track'] = fn (array $task): array => ['segments' => [$task['inputs']['speaker'] === 'doctor'
         ? TalkFixtures::heard($doctor) : TalkFixtures::heard($patient, 9000)]];
-    test()->ai->results[$kind] = ['items' => [TalkFixtures::proposal($section, $text, $cited, $medicine)], 'not_heard' => []];
+    test()->ai->results[$kind] = ['items' => [TalkFixtures::proposal($written ?? $section, $text, $cited, $medicine)], 'not_heard' => []];
     test()->talk->piece('doctor');
     test()->talk->piece('patient');
     test()->talk->over();
@@ -172,4 +172,51 @@ it('knows who spoke from the track of the recording, whatever the answer or the 
 
     expect(TranscriptSegment::query()->pluck('speaker_side')->all())->toBe(['patient'])
         ->and(AiJob::query()->where('kind', 'transcribe_track')->orderByDesc('id')->firstOrFail()->error)->toBe('bad_answer');
+});
+
+/* "Do not take it" has the name in it too. */
+
+it('never proposes a medicine the doctor may have forbidden, and shows the sentence with the warning', function (string $doctor): void {
+    $item = said20($doctor, 'All right', 'rx_draft', 'not_to_take', 'Sample Parax 500 mg', [1], TalkFixtures::medicine('Sample Parax', '500 mg'), 'rx_item');
+
+    expect($item->text_enc)->toBe('Sample Parax')->and($item->flags)->toBe(['warning'])->and($item->structured_enc)->not->toHaveKey('medicine')
+        ->and(TranscriptSegment::query()->whereKey($item->source_segment_ids)->sole()->text_enc)->toBe($doctor)
+        ->and(AiDraftItem::query()->where('section', 'rx_item')->count())->toBe(0);
+})->with([
+    'English' => ['Do not take Sample Parax 500 mg any more'],
+    'English, short' => ["Don't take Sample Parax 500 mg"],
+    'English, stop' => ['Please stop Sample Parax 500 mg today'],
+    'English, afterwards' => ['You have Sample Parax 500 mg at home. Do not take it'],
+    'English, before' => ['Do not use this one. Sample Parax 500 mg'],
+    'Bangla' => ['Sample Parax ৫০০ আর খাবেন না'],
+    'Bangla, one word' => ['Sample Parax ৫০০ খাবেননা'],
+    'Bangla, stop' => ['Sample Parax ৫০০ বন্ধ করে দিন'],
+    'Bangla, no need' => ['Sample Parax ৫০০ এখন লাগবে না'],
+    'Bangla, the name in Bangla letters' => ['স্যাম্পল প্যারাক্স আর খাবেন না'],
+    'Banglish' => ['Sample Parax 500 ar khaben na'],
+    'Banglish, one word' => ['Sample Parax 500 khabenna'],
+    'Banglish, stop' => ['Sample Parax 500 bondho kore din'],
+    'Banglish, leave out' => ['Sample Parax 500 ta bad din'],
+]);
+
+it('finds the "no" also where the AI does not cite it', function (string $first, string $second): void {
+    $this->ai->results['transcribe_track'] = ['segments' => [TalkFixtures::heard($first, 1000, 3000), TalkFixtures::heard($second, 4000, 6000)]];
+    $this->ai->results['rx_draft'] = ['items' => [TalkFixtures::proposal('rx_item', 'x', [1], TalkFixtures::medicine('Sample Parax'))], 'not_heard' => []];
+    $this->talk->piece('doctor');
+    $this->talk->over();
+    $item = AiDraftItem::query()->whereHas('draft', fn ($draft) => $draft->where('kind', 'prescription'))->sole();
+
+    expect($item->section)->toBe('not_to_take')->and(TranscriptSegment::query()->whereKey($item->source_segment_ids)->pluck('text_enc')->all())->toContain($second);
+})->with([
+    ['You take Sample Parax now', 'eta ar khaben na'], ['You take Sample Parax now', 'এটা বন্ধ করে দিন'], ['Take Sample Parax', 'No wait, not Sample Parax'],
+]);
+
+it('takes a harmless "no" for no order', function (string $doctor): void {
+    expect(said20_medicine($doctor, 'I do not take Sample Parax now', [1, 2], TalkFixtures::medicine('Sample Parax'))->structured_enc['medicine']['by_doctor'])->toBeTrue();
+})->with(["Don't worry, take Sample Parax", 'চিন্তা করবেন না, Sample Parax খাবেন', 'Chinta korben na, Sample Parax khaben', 'No fever today. Take Sample Parax', 'Sample Parax নয় দিন খাবেন']);
+
+it('leaves out what the patient says another doctor stopped', function (): void {
+    $item = said20('Tell me', 'They told me to stop Sample Parax', 'rx_draft', 'not_to_take', 'x', [2], TalkFixtures::medicine('Sample Parax'), 'rx_item');
+
+    expect($item->flags)->toBe(['warning']);
 });
