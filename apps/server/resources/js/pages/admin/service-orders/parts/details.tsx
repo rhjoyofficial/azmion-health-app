@@ -29,10 +29,6 @@ const ABOUT_PARTNER = [
     'partner_silent',
     'partner_reminded',
 ];
-const eventWord = (note: string) =>
-    ABOUT_PARTNER.includes(note)
-        ? `office_orders.event.${note}`
-        : `partner_desk.event.${note}`;
 
 export function Details({
     details,
@@ -107,7 +103,13 @@ export function Details({
                                         ? t(
                                               `office_orders.status.${event.status}`,
                                           )
-                                        : t(eventWord(event.note))
+                                        : ABOUT_PARTNER.includes(event.note)
+                                          ? t(
+                                                `office_orders.event.${event.note}`,
+                                            )
+                                          : t(
+                                                `partner_desk.event.${event.note}`,
+                                            )
                                 }
                                 meta={format.dateTime(event.at)}
                             />
