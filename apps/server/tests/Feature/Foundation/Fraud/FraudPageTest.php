@@ -96,7 +96,7 @@ it('shows who is on the device, family by family, without a number, and writes t
         ->and($page['decideUrl'])->toBe(W25D_PAGE."/{$line->id}/decide")->and($page['decision'])->toBeNull();
     $text = (string) json_encode($page);
     foreach ([$rahima, $karim, $stranger] as $user) {
-        expect($text)->not->toContain(substr($user->phone, -7))->not->toContain($user->id);
+        expect($text)->not->toContain(substr((string) $user->phone_enc, -7))->not->toContain($user->id);
     }
     $looks = AccessFixtures::audits('fraud_signal.opened');
     expect($looks)->toHaveCount(1)->and($looks[0]->actor_user_id)->toBe($this->ann->id)->and($looks[0]->subject_id)->toBe($line->id);
@@ -104,7 +104,7 @@ it('shows who is on the device, family by family, without a number, and writes t
 
 it('says of a flood of codes that somebody asked, and names no login, also when the number has one', function (): void {
     [$user] = PeopleFixtures::patient('Rahima Begum');
-    $line = FraudSignal::factory()->create(['signal' => 'otp_flood', 'subject_type' => 'number', 'subject_id' => FraudSubject::id(BlindIndex::of(BlindIndex::PHONE, $user->phone)), 'details' => ['of' => 'number'], 'amount' => 21]);
+    $line = FraudSignal::factory()->create(['signal' => 'otp_flood', 'subject_type' => 'number', 'subject_id' => FraudSubject::id(BlindIndex::of(BlindIndex::PHONE, (string) $user->phone_enc)), 'details' => ['of' => 'number'], 'amount' => 21]);
     $page = w25d_show($line);
 
     expect($page['people'])->toBe([])->and($page['line']['kind'])->toBe('number')->and((string) json_encode($page))->not->toContain('Rahima');

@@ -9,7 +9,9 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Actions\RaiseFraudSignal;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\Fraud\CodeFlood;
+use App\Modules\Foundation\Fraud\FraudRule;
 use App\Modules\Foundation\Fraud\FraudSubject;
+use App\Modules\Foundation\Fraud\ManyAccountsOnOneDevice;
 use App\Modules\Foundation\Jobs\FraudScanJob;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\Models\FraudSignal;
@@ -45,7 +47,9 @@ function w25d_people(int $count, string $mark = W25D_PHONE, string $kind = 'pati
     for ($i = 0; $i < $count; $i++) {
         $user = User::factory()->create(['account_kind' => $kind]);
         w25d_on($user, $mark);
-        $people[] = Person::factory()->create(['user_id' => $user->id]);
+        if ($kind === 'patient') {
+            $people[] = Person::factory()->create(['user_id' => $user->id]);
+        }
     }
 
     return $people;
@@ -127,7 +131,7 @@ it('leaves out the devices of staff, of partners and of health workers, who sign
 
 it('counts no login that is closed, and no device without a mark', function (): void {
     foreach (w25d_people(9) as $number => $person) {
-        $number > 0 || DB::table('users')->where('id', $person->user_id)->update(['status' => 'closed']);
+        $number > 0 || DB::table('users')->where('id', $person->user_id)->update(['status' => 'closed', 'closed_at' => '2027-01-14 06:00+00']);
     }
     DeviceSession::factory()->count(12)->create();
     w25d_scan();
@@ -146,9 +150,9 @@ it('locks nobody and changes no login', function (): void {
 it('sees the same coupon or an invite used again on one device, family or not, and not after the window', function (): void {
     $people = w25d_people(3);
     w25d_family($people);
-    $coupon = Coupon::factory()->create();
+    $coupon = Coupon::factory()->create(['valid_from' => '2026-09-01 06:00+00', 'valid_to' => '2027-06-01 06:00+00']);
     $use = function (int $who, string $at) use ($people, $coupon): void {
-        $one = CouponRedemption::factory()->create(['coupon_id' => $coupon->id]);
+        $one = CouponRedemption::factory()->create(['coupon_id' => $coupon->id, 'redeemed_at' => '2026-12-31 06:00+00']);
         DB::statement('ALTER TABLE coupon_redemptions DISABLE TRIGGER USER');
         DB::table('coupon_redemptions')->where('id', $one->id)->update(['user_id' => $people[$who]->user_id, 'redeemed_at' => $at]);
         DB::statement('ALTER TABLE coupon_redemptions ENABLE TRIGGER USER');
@@ -179,11 +183,19 @@ it('sees friends who took an invite on one phone, but not on the phone of a heal
 
 it('lets the other rules run when one breaks, and says that it broke', function (): void {
     Exceptions::fake();
-    w25d_people(9);
-    DB::statement('ALTER TABLE invite_redemptions RENAME TO invite_redemptions_gone');
+    foreach (w25d_people(9) as $person) {
+        InviteRedemption::factory()->create(['invitee_user_id' => $person->user_id, 'device_fingerprint_hash' => hash('sha256', W25D_PHONE, true), 'created_at' => '2027-01-10 06:00+00']);
+    }
+    app()->bind(ManyAccountsOnOneDevice::class, static fn (): FraudRule => new class implements FraudRule
+    {
+        public function look(): void
+        {
+            throw new RuntimeException('this rule is broken');
+        }
+    });
     w25d_scan();
 
-    expect(w25d_lines())->toHaveCount(1);
+    expect(array_column(w25d_lines(), 'signal'))->toBe(['coupon_abuse']);
     Exceptions::assertReportedCount(1);
 });
 
