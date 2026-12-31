@@ -3443,7 +3443,8 @@ paths:
                 required: true
                 content:
                     application/json:
-                        schema: { $ref: '#/components/schemas/HelperLineToSend' }
+                        schema:
+                            { $ref: '#/components/schemas/HelperLineToSend' }
             responses:
                 '201':
                     description: 'The line stands in the conversation.'
@@ -3483,7 +3484,8 @@ paths:
                 required: true
                 content:
                     application/json:
-                        schema: { $ref: '#/components/schemas/HelperLinesToDoctor' }
+                        schema:
+                            { $ref: '#/components/schemas/HelperLinesToDoctor' }
             responses:
                 '201':
                     description: 'The case.'
