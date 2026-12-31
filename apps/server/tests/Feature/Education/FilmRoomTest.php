@@ -22,6 +22,8 @@ beforeEach(function (): void {
     VideoFixtures::boot();
     $this->room = app(FilmRoom::class);
     $this->doctor = VideoFixtures::doctor();
+    // Films stop before the recordings of calls do (RecordingFloorBelowVideoFloor), so the floor of the recordings goes down first.
+    SignUpFixtures::setting('recordings.min_free_gb', 5);
     SignUpFixtures::setting('videos.min_free_gb', 10);
 });
 

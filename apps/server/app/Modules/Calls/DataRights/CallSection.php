@@ -46,6 +46,8 @@ final class CallSection implements PersonDataSection
 
     private const string RECORDING = 'evidence of the consult, retention.recordings.years, plan-WP-16 decision 29';
 
+    private const string WATCHED = 'who opened a recording and why, the reasons staff typed stay as typed, retention.recordings.years, plan-WP-16 decision 29';
+
     public function __construct(private readonly CallCopy $copy, private readonly ForgetWishes $wishes) {}
 
     public function key(): string
@@ -75,6 +77,10 @@ final class CallSection implements PersonDataSection
 
         $remarks = ErasureLog::anonymise($ctx, 'quality_reviews', "UPDATE quality_reviews SET comments_enc = NULL WHERE {$own} AND comments_enc IS NOT NULL RETURNING id", [$personId]);
 
+        // What this login opened, and who else opened a recording of this person.
+        $opened = DB::table('recording_access_logs')->where('user_id', $ctx->userId)
+            ->orWhereIn('recording_id', self::ofConsults('recordings', $personId)->select('id'))->count();
+
         $report = new ErasureReport;
         $this->wishes->ofErasure($personId, $ctx, $report);
 
@@ -85,7 +91,7 @@ final class CallSection implements PersonDataSection
             ->kept('call_messages', self::ofConsults('call_messages', $personId)->count(), self::RECORD)
             ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD)
             ->kept('recordings', self::ofConsults('recordings', $personId)->whereNull('deleted_at')->count(), self::RECORDING)
-            ->kept('recording_access_logs', DB::table('recording_access_logs')->where('user_id', $ctx->userId)->count(), self::RECORDING)
+            ->kept('recording_access_logs', $opened, self::WATCHED)
             ->kept('recording_requests', DB::table('recording_requests')->whereIn('recording_id', self::ofConsults('recordings', $personId)->select('id'))->count(), self::RECORDING)
             ->anonymised('quality_reviews', $remarks, ['comments_enc'])
             ->kept('quality_reviews', self::ofConsults('quality_reviews', $personId)->count(), self::RECORD);
