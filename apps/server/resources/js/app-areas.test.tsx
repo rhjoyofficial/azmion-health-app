@@ -51,6 +51,7 @@ function serve(path: string) {
             ],
             activeRole: 'ADM',
             actions: { setActiveRole: '/admin/active-role' },
+            lateEmergencies: null,
             ...(path === '/bn/faq' ? siteContentProps('bn').faq : {}),
         },
     };
