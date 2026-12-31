@@ -111,6 +111,7 @@
     "reports.files.days_value": "{from} to {to}",
     "reports.files.format": "Form",
     "reports.files.state": "State",
+    "reports.files.file": "File",
     "reports.files.ordered_at": "Ordered",
     "reports.files.open": "Open the file",
     "reports.files.open_label": "Open {report}, {days}",

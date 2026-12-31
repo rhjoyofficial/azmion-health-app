@@ -111,6 +111,7 @@
     "reports.files.days_value": "{from} থেকে {to}",
     "reports.files.format": "ধরন",
     "reports.files.state": "অবস্থা",
+    "reports.files.file": "ফাইল",
     "reports.files.ordered_at": "চাওয়া হয়েছে",
     "reports.files.open": "ফাইল খুলুন",
     "reports.files.open_label": "{report} খুলুন, {days}",

@@ -100,7 +100,7 @@ export default function ReportFiles({ files }: ReportFilesPage) {
         },
         {
             key: 'file',
-            header: '',
+            header: t('reports.files.file'),
             priority: 6,
             cell: (row) =>
                 row.url === null ? null : (
