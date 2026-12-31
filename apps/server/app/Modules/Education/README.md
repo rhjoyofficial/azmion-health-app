@@ -75,3 +75,7 @@ A film with the mark "a person is shown" is closed: nobody publishes it again, u
 - The renditions guard locks the video row for each rendition write: two transcode jobs finishing at once for one video wait for each other (at REPEATABLE READ one gets a serialization error and must retry).
 - `play_count` is a cache; daily totals go to `daily_metrics` (WP-23b). Write `play_count`, `public_allowed` and `is_public` with the query builder and leave `updated_at` alone: they are not part of the version a page sends back.
 - Sample topics are keyed `sample_...` (no is_sample column, plan-WP-05 decision 27).
+
+## What goes after its time (plan-WP-25)
+
+`Retention\OldVideoViews` takes the views of a video after `retention.video_events.days` and drops the empty months. They lead to nobody, so the run says how many went and `deletion_logs` gets no line for each.

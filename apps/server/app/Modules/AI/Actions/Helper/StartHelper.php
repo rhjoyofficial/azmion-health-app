@@ -11,12 +11,13 @@ use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Models\HelperTopic;
 use App\Modules\AI\Support\Helper\DangerInTalk;
 use App\Modules\AI\Support\Helper\PublishedTopics;
+use App\Modules\AI\Support\Helper\ReportValues;
 use App\Modules\AI\Support\Helper\Talks;
 
 /** What stands on the page of the helper before anything is written (plan-WP-21, PA-75). Reading it begins no talk. */
 final readonly class StartHelper
 {
-    public function __construct(private Talks $talks, private DangerInTalk $danger, private PublishedTopics $topics, private ShowMedicines $medicines, private ShowTalk $show,
+    public function __construct(private Talks $talks, private DangerInTalk $danger, private PublishedTopics $topics, private ShowMedicines $medicines, private ReportValues $values, private ShowTalk $show,
         private SettingsService $settings, private Clock $clock) {}
 
     /** @return array<string, mixed> */
@@ -33,6 +34,7 @@ final readonly class StartHelper
             'topics' => $this->settings->bool('helper.general_info')
                 ? array_values($this->topics->all()->map(static fn (HelperTopic $one): array => ['code' => $one->code, 'titleBn' => $one->title_bn, 'titleEn' => $one->title_en])->all()) : [],
             'medicines' => $this->medicines->handle($user, strtolower($personId)),
+            'values' => $this->values->all($user, strtolower($personId)),
             'longest' => SendHelperMessage::LONGEST,
             'talk' => $talkId === null ? null : $this->show->handle($user, (string) $talkId),
         ];

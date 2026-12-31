@@ -57,7 +57,8 @@ it('queues the same encrypted job for a known and an unknown old number, without
     $payload = serialize($job);
     expect($job)->toBeInstanceOf(ShouldBeEncrypted::class)
         ->and($payload)->not->toContain('Zebunnesa')
-        ->and($payload)->not->toContain('1931')
+        // The ids and the numbers are random and may hold these digits themselves; every other part of the job is looked through.
+        ->and(serialize(array_diff_key((array) $job, array_flip(['evidenceId', 'userId', 'oldPhone', 'newPhone']))))->not->toContain('1931')
         ->and($job->nameMatched)->toBeFalse()
         ->and($job->birthDateMatched)->toBeFalse();
 })->with(['a known old number' => [true], 'an unknown old number' => [false]]);

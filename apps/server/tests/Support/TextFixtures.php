@@ -102,6 +102,12 @@ final class TextFixtures
         return $own;
     }
 
+    /** Without the ids and the marks of our own key: by chance they hold any three or four digits a test looks for. */
+    public static function withoutIds(string $text): string
+    {
+        return (string) preg_replace('/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|hmac-sha256:[0-9a-f]{64}/', '', $text);
+    }
+
     /** What an audit line says, without its hash (bytes). */
     public static function line(object $line): string
     {

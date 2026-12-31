@@ -20,6 +20,15 @@ const answered = doctorAnswer({
     ],
 });
 
+const unpaid = doctorAnswer({
+    state: 'unpaid',
+    fee: {
+        taka: 200,
+        payBy: '2027-01-15T06:15:00Z',
+        payUrl: '/app/people/p1/doctor-chats/c1/pay',
+    },
+});
+
 beforeEach(() =>
     setPageProps({ auth: { user: null } }, '/app/doctor-chats/c1'),
 );
@@ -30,6 +39,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         it.each([
             ['waiting', doctorAnswer()],
             ['answered', answered],
+            ['unpaid', unpaid],
         ])('has no axe violation, %s', async (_state, page) => {
             applyTheme(look.theme);
             const { container } = renderKit(<DoctorAnswer {...page} />, look);
@@ -42,6 +52,11 @@ it.each([
     ['waiting', doctorAnswer(), 'A doctor on duty will answer here'],
     ['late', doctorAnswer({ state: 'late' }), 'There is no answer yet'],
     ['closed', doctorAnswer({ state: 'closed' }), 'This question is closed'],
+    [
+        'not paid in time',
+        doctorAnswer({ state: 'unpaid_ended' }),
+        'This was not sent, because it was not paid in time',
+    ],
 ])('says where it stands: %s', (_state, page, words) => {
     renderKit(<DoctorAnswer {...page} />);
 
@@ -61,4 +76,16 @@ it('shows the answer with the name and the number of the doctor', () => {
     expect(
         screen.getByText('Drink water, and come if it stays.'),
     ).toBeInTheDocument();
+});
+
+it('leads to the payment while a fee is open, and does not say that a doctor will answer', () => {
+    renderKit(<DoctorAnswer {...unpaid} />);
+
+    expect(screen.getByRole('link', { name: /Pay .*200/ })).toHaveAttribute(
+        'href',
+        '/app/people/p1/doctor-chats/c1/pay',
+    );
+    expect(
+        screen.queryByText('A doctor on duty will answer here'),
+    ).not.toBeInTheDocument();
 });

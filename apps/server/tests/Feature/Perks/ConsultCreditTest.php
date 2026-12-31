@@ -91,7 +91,11 @@ describe('the database', function (): void {
         ($this->end)();
         expect(fn () => DB::transaction(fn () => $try(DB::table('perk_credits'))))->toThrow(QueryException::class, $why);
     })->with([
-        'before its day' => [fn ($rows) => $rows->update(['state' => 'counted', 'base_taka' => 500, 'tokens' => 500, 'counted_at' => now()]), 'do not count'],
+        'before its day' => [function ($rows): void {
+            // The database asks the real clock, so the day must lie ahead of the real day, whenever this runs.
+            $rows->update(['ready_at' => DB::raw("greatest(ready_at, now() + interval '1 day')")]);
+            $rows->update(['state' => 'counted', 'base_taka' => 500, 'tokens' => 500, 'counted_at' => now()]);
+        }, 'do not count'],
         'sooner' => [fn ($rows) => $rows->update(['ready_at' => '2026-01-01 00:00:00+00']), 'never sooner'],
         'gone' => [fn ($rows) => $rows->delete(), 'never removed'],
     ]);

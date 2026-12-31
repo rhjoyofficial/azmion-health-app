@@ -22,7 +22,8 @@ final class NotScheduled
 
     public static function problem(SettingDefinition $definition, CarbonImmutable $effectiveFrom, CarbonImmutable $now): ?string
     {
-        $onlyNow = in_array($definition->step_up_class, self::CLASSES, true) || in_array($definition->key, SettingsService::SECOND_PERSON_KEYS, true);
+        $onlyNow = in_array($definition->step_up_class, self::CLASSES, true) || in_array($definition->key, SettingsService::SECOND_PERSON_KEYS, true)
+            || str_starts_with($definition->key, KeepsLess::TIMES);
         if (! $onlyNow || ! $effectiveFrom->greaterThan($now)) {
             return null;
         }

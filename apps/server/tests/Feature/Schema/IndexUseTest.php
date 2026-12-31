@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Calls\Models\RecordingAccessLog;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
@@ -32,6 +33,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     if ($index === 'payments_timeout_index') {
         // Since plan-WP-13 a second index has the same condition (one open attempt per basket). With rows the right one is cheaper.
         Payment::factory()->count(40)->create();
+    }
+    if (is_string($index) && str_starts_with($index, 'recording_access_logs_')) {
+        // Since plan-WP-25 a second index is sorted by the time alone (the end of the years). With rows, all of them ended, the right one is cheaper.
+        RecordingAccessLog::factory()->count(40)->create(['started_at' => '2026-12-01 10:00+00', 'ended_at' => '2026-12-01 10:05+00']);
     }
     if ($index === 'service_orders_person_index') {
         // Since plan-WP-22 a second index is sorted by the time alone. With rows the one of the person is cheaper.

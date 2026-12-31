@@ -113,7 +113,9 @@ export default function MyPayment(props: MyPaymentPage) {
                                 {t(
                                     props.isOrder
                                         ? 'payments.open_order'
-                                        : 'payments.open_booking',
+                                        : props.isChat
+                                          ? 'payments.open_chat'
+                                          : 'payments.open_booking',
                                 )}
                             </Link>
                         </Button>

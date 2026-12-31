@@ -37,5 +37,6 @@
     "papers.with_order": "{what}, অর্ডার {number}",
     "papers.purpose.service_order": "দরদী সেবা",
     "papers.line.partner_service": "দরদী সেবা",
-    "papers.line.discount": "ছাড়"
+    "papers.line.discount": "ছাড়",
+    "papers.purpose.doctor_chat": "লিখিত স্বাস্থ্য পরামর্শ"
 }

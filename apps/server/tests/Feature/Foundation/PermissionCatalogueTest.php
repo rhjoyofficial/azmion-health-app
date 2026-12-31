@@ -170,6 +170,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'payments.payout_items.agree_not_paid',
             // plan-WP-19 decisions 9 and 10: the notes of an own consult, own templates and favourites.
             'doctor_portal.notes.write', 'doctor_portal.templates.manage_own',
+            // plan-WP-25, departure of 31 Dec: to look at the deletions is not the right to let a stopped one go on.
+            'foundation.retention.release',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
@@ -185,6 +187,13 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('settings.edit_clinical'))->toBe(['ML', 'ADM'])
             ->and($holders('settings.edit_medical_lead'))->toBe(['ML'])
             ->and($holders('settings.edit_content'))->toBe(['CE', 'ADM']);
+    });
+
+    it('lets only an admin release a deletion the brake stopped (plan-WP-25, departure of 31 Dec)', function (): void {
+        $row = array_column(permsMatrix(), null, 'key')['foundation.retention.release'];
+
+        expect(array_keys(array_filter(permsLetters($row), fn (string $l): bool => $l[0] !== 'N' && $l !== '-')))->toBe(['ADM'])
+            ->and($row['touches_health_data'])->toBeFalse();
     });
 
     it('lets an admin publish a text and never a content editor, and opens the message log to operations and admins (plan-WP-15)', function (): void {

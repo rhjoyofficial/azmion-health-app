@@ -200,6 +200,8 @@ def _draft(task: Task, inputs: DraftInputs) -> dict[str, object]:
 # A few words, so that every way of the page can be tried. This sorts nobody in earnest.
 BEYOND = ("my child", "my baby", "pregnan", " days", " weeks", "since ", "দিন ধরে", "আমার বাচ্চা", "গর্ভ", "din dhore")
 DANGER = "practice danger"
+EASY = "easy words"
+WRONG = "practice wrong words"
 
 
 def _level(inputs: TriageInputs) -> str:
@@ -212,9 +214,18 @@ def _level(inputs: TriageInputs) -> str:
 def _topic(inputs: TopicInputs) -> dict[str, object]:
     """The first topic one of whose phrases stands in the question, and the kind of doctor that is named in it."""
     text = inputs.lines[-1].text.lower()
-    topic = next((one.code for one in inputs.topics if any(phrase.lower() in text for phrase in one.phrases)), None)
+    topic = next((one for one in inputs.topics if any(phrase.lower() in text for phrase in one.phrases)), None)
     doctor = next((one.code for one in inputs.specialities if one.name.lower() in text), None)
-    return {"topic": topic, "speciality": doctor}
+    return {"topic": topic.code if topic else None, "speciality": doctor, "text": _reworded(topic.text, text) if topic else None}
+
+
+def _reworded(approved: str, asked: str) -> str | None:
+    """Only when it is asked to, so that both ways can be tried: words that pass the check of the caller, and words that must not."""
+    if not approved:
+        return None
+    if WRONG in asked:
+        return f"Take two tablets. {approved}"
+    return f"In short: {approved}" if EASY in asked else None
 
 
 def adapter() -> Adapter:

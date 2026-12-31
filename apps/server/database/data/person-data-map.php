@@ -94,9 +94,9 @@ return [
         // Free text about a doctor (word of the lead, 23 Dec 2026). The request itself stays for the history of the shift.
         'duty_shift_swap_requests.note' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'anonymise:note', 'owner_wp' => 'WP-11', 'implemented' => true],
         'duty_shift_swap_requests.decided_reason' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'anonymise:decided_reason', 'owner_wp' => 'WP-11', 'implemented' => true],
-        'staff_profiles.user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
-        'staff_approvals.target_user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
-        'staff_approvals.new_phone_enc' => ['subject' => 'user', 'export' => 'none: an approval record of operations', 'erase' => 'anonymise:new_phone_enc', 'owner_wp' => 'WP-25', 'implemented' => false],
+        'staff_profiles.user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => true],
+        'staff_approvals.target_user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => true],
+        'staff_approvals.new_phone_enc' => ['subject' => 'user', 'export' => 'none: an approval record of operations', 'erase' => 'anonymise:new_phone_enc', 'owner_wp' => 'WP-25', 'implemented' => true],
         'partner_users.user_id' => ['subject' => 'user', 'export' => 'partners.users', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-22', 'implemented' => true],
 
         // Later modules: the strategy proposed now, flipped by the owner work package.
@@ -171,8 +171,8 @@ return [
         'support_tasks.person_id' => ['subject' => 'person', 'export' => 'none: an operations task about the person', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         'support_tasks.user_id' => ['subject' => 'person', 'export' => 'none: an operations task about the person', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => true],
         // The phones of our own people that are woken at night. A row goes when no value of the setting names it (Settings\AlarmPhoneNumbers).
-        'alarm_phones.phone_hash' => ['subject' => 'user', 'export' => 'none: an admin put it on the list of the alarm, the row says of nobody whose it is', 'erase' => 'keep_tombstoned: an admin takes the phone off the list of the alarm, and then the row goes', 'owner_wp' => 'WP-25', 'implemented' => false],
-        'alarm_phones.phone_enc' => ['subject' => 'user', 'export' => 'none: an admin put it on the list of the alarm, the row says of nobody whose it is', 'erase' => 'keep_tombstoned: an admin takes the phone off the list of the alarm, and then the row goes', 'owner_wp' => 'WP-25', 'implemented' => false],
+        'alarm_phones.phone_hash' => ['subject' => 'user', 'export' => 'none: an admin put it on the list of the alarm, the row says of nobody whose it is', 'erase' => 'keep_tombstoned: an admin takes the phone off the list of the alarm, and then the row goes', 'owner_wp' => 'WP-25', 'implemented' => true],
+        'alarm_phones.phone_enc' => ['subject' => 'user', 'export' => 'none: an admin put it on the list of the alarm, the row says of nobody whose it is', 'erase' => 'keep_tombstoned: an admin takes the phone off the list of the alarm, and then the row goes', 'owner_wp' => 'WP-25', 'implemented' => true],
         // Whoever wrote to the contact page typed any name and number: nobody has proved that a row is of this person.
         'contact_messages.name_enc' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
         'contact_messages.phone_enc' => ['subject' => 'person', 'export' => 'none: typed by hand on a public page, so nobody proved who wrote it', 'erase' => 'keep_until_retention:retention.contact_messages.days', 'owner_wp' => 'WP-15', 'implemented' => true],
@@ -263,7 +263,7 @@ return [
         'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by',
         'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',
         'recording_requests.approved_by', 'recording_requests.delivered_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
-        'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
+        'retention_runs.released_by', 'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
         'rule_sets.reviewed_by', 'schedule_exceptions.created_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
         'setting_changes.changed_by', 'settings.updated_by', 'settlement_imports.imported_by',
         'settlement_rows.resolved_by', 'staff_approvals.decided_by', 'staff_approvals.requested_by',

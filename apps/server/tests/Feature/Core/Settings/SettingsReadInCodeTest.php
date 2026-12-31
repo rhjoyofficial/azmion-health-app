@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\Retention\RetentionRules;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 
 /*
@@ -88,7 +89,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
 // plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
-const SETTINGS_NOT_READ_YET_MAX = 101;
+// plan-WP-25: the rules of the nightly deletion name five of these: five less.
+const SETTINGS_NOT_READ_YET_MAX = 95;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -100,7 +102,6 @@ const SETTINGS_NOT_READ_YET = [
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
-    'doctor_chat.fee_taka',
     'fraud.max_accounts_per_device',
     'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
@@ -115,15 +116,15 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.webhooks',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years',
-    'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
+    'retention.audit_logs.years',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
-    'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
+    'retention.deletion_logs.years',
     'retention.doctors.years_after_leave', 'retention.finance.years',
-    'retention.fraud_signals.years',
+
     'retention.incidents.years',
     'retention.operations.years', 'retention.quality.years',
     'retention.reviews.years', 'retention.stats.years',
-    'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
+    'retention.support.years', 'retention.transcripts.years',
     'support.first_reply_hours',
 
     'vault.ocr',
@@ -189,6 +190,10 @@ function settingsReadInApp(): array
         foreach (settingsReadScan((string) file_get_contents($file->getPathname())) as $key) {
             $reads[$key][] = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen(app_path()) + 1));
         }
+    }
+    // The nightly deletion reads the setting that each of its rules names (RetentionNight, plan-WP-25).
+    foreach (app(RetentionRules::class)->all() as $rule) {
+        $reads[$rule->setting()][] = str_replace(DIRECTORY_SEPARATOR, '/', substr((string) (new ReflectionClass($rule))->getFileName(), strlen(app_path()) + 1));
     }
     ksort($reads);
 

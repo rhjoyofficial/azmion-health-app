@@ -36,7 +36,7 @@ final class TalkController
 
     public function send(Request $request, string $talk, HelperInput $input): JsonResponse
     {
-        return new JsonResponse($input->send(self::user($request), $talk, $request->input('clientKey'), $request->input('text'), $request->input('topic'), $request->input('medicine')), 201, self::NOT_KEPT);
+        return new JsonResponse($input->send(self::user($request), $talk, $request->input('clientKey'), $request->input('text'), $request->input('topic'), $request->input('medicine'), $request->input('value')), 201, self::NOT_KEPT);
     }
 
     public function toDoctor(Request $request, string $talk, SendTalkToDoctor $send): JsonResponse

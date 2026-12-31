@@ -14,6 +14,10 @@ use Tests\Architecture\Support\SourceScan;
 const DOCTOR_DOORS = [
     // Erasing an application (group 3b).
     'dorodi.doctor_erase' => ['app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php'],
+    // Messages of a call, views of a recording and views of a video after their years, by the nightly deletion (plan-WP-25).
+    'dorodi.call_messages_retention' => ['app/Modules/Calls/Retention/OldCallMessages.php'],
+    'dorodi.recording_log_retention' => ['app/Modules/Calls/Retention/OldRecordingViews.php'],
+    'dorodi.video_events_retention' => ['app/Modules/Education/Retention/OldVideoViews.php'],
     // The working data of a doctor who left (group 3b).
     'dorodi.doctor_left' => ['app/Modules/Doctors/Support/LeftDoctorData.php'],
     // The deletion of a person: the words of a doctor's emergency are emptied (plan-WP-19).
@@ -51,6 +55,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_29_019010_booking_moves_by_the_doctor.php',
     // call_messages_guard: a line beside the consult of a sample PERSON goes with sample:reset only (plan-WP-16, CallMessageSampleDoorTest).
     'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
+    // The same guard again with the same door for sample people, and a second one for the end of the years (plan-WP-25, RetentionRulesTest).
+    'database/migrations/2026_12_31_025000_create_retention_runs.php',
     // service_orders_delete_guard, service_order_events_guard, service_order_items_frozen: an order of a sample PERSON at a partner goes with
     // sample:reset only (plan-WP-22, ServiceSampleTest).
     'database/migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',

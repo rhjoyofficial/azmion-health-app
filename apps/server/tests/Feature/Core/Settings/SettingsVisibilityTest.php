@@ -33,8 +33,8 @@ const VISIBILITY_ML_KEYS = [
     'doctor.brief', 'doctor.live_transcript', 'doctor.drafts', 'doctor.voice_note_summary', 'rx.amend_reason_min_chars',
     'quality.sample_bp', 'retention.health_records.years_after_last_activity', 'retention.ai_chat_danger.years',
     'videos.doctor_needs_approval', 'videos.disclaimer_text', 'site.health_note_text', 'rx.signing_enabled',
-    // settings.edit_medical_lead (13; plan-WP-17 decision 41 adds four)
-    'helper.report_reader', 'helper.medicine_explainer', 'helper.triage', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds',
+    // settings.edit_medical_lead (14; plan-WP-17 decision 41 adds four, plan-WP-21 point 19 helper.rewording)
+    'helper.report_reader', 'helper.rewording', 'helper.medicine_explainer', 'helper.triage', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds',
     'ai.confidence_bands', 'ai.helper.rule_text', 'rx.list_a_min_video_seconds', 'quality.review_criteria',
     'rx.weight_below_age', 'rx.pregnancy_from_age', 'rx.pregnancy_to_age', 'rx.ask_above_units',
 ];
@@ -126,8 +126,8 @@ function visibilityExpected(string $login, string $key): array
 it('holds the hand-written lists to the counts of decision 7 and to the catalogue file', function (): void {
     $catalogue = array_column(require database_path('data/settings-catalogue.php'), 'key');
 
-    expect(VISIBILITY_ML_KEYS)->toHaveCount(40)
-        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(40)
+    expect(VISIBILITY_ML_KEYS)->toHaveCount(41)
+        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(41)
         ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(72)
         ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(72)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
@@ -175,7 +175,7 @@ it('answers every definition for every sample login exactly as the hand-written 
     $all = SettingDefinition::query()->count();
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 40, 'edit' => 40, 'history' => 38, 'listed' => 40],
+        'ML' => ['value' => 41, 'edit' => 41, 'history' => 39, 'listed' => 41],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
         'FIN' => ['value' => 72, 'edit' => 0, 'history' => 0, 'listed' => 72],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],

@@ -39,29 +39,16 @@ export type AuditEntry = {
 
 const NO_FILTERS = { filters: [], sorts: [] } as const;
 
-export function AuditTrail({
-    prop,
-    data,
-    title,
-    actionLabel,
+/** What changed in one entry: the value before and after, or only that it changed. */
+export function AuditChanges({
+    changes,
     fieldLabel,
-    className,
 }: {
-    /** The Inertia prop holding the trail; only it is reloaded. */
-    prop: string;
-    /** The reader's envelope; undefined while loading, null when it could not be loaded. */
-    data: Paginated<AuditEntry> | undefined | null;
-    title?: string;
-    /** Words for an action code ("booking.cancelled" -> "Booking cancelled"); the code otherwise. */
-    actionLabel?: (action: string) => string;
+    changes: AuditChange[];
     /** Words for a field name; the name otherwise. */
     fieldLabel?: (field: string) => string;
-    className?: string;
 }) {
     const { t, digits, grouping } = useI18n();
-    const list = useCursorList(prop, data ?? undefined, NO_FILTERS);
-    const heading = title ?? t('data.audit.title');
-    const headingId = useId();
 
     const valueText = (value: unknown): string => {
         if (value === null || value === undefined || value === '') {
@@ -81,13 +68,64 @@ export function AuditTrail({
     };
 
     // An audit row may hold a value that stayed as it was; the list says what changed.
-    const rows = list.rows.map((entry) => ({
-        ...entry,
-        changes: entry.changes.filter(
-            ({ kind, before, after }) =>
-                kind === 'hidden' || valueText(before) !== valueText(after),
-        ),
-    }));
+    const shown = changes.filter(
+        ({ kind, before, after }) =>
+            kind === 'hidden' || valueText(before) !== valueText(after),
+    );
+
+    if (shown.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="text-body">
+            <p className="text-caption text-text-secondary">
+                {t('data.audit.changed_fields')}
+            </p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                {shown.map((change) => (
+                    <div key={change.field} className="contents">
+                        <dt className="text-text-secondary">
+                            {fieldLabel?.(change.field) ?? change.field}
+                        </dt>
+                        <dd className="text-text-primary">
+                            {change.kind === 'hidden'
+                                ? t('data.audit.changed')
+                                : t('data.audit.from_to', {
+                                      before: valueText(change.before),
+                                      after: valueText(change.after),
+                                  })}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
+    );
+}
+
+export function AuditTrail({
+    prop,
+    data,
+    title,
+    actionLabel,
+    fieldLabel,
+    className,
+}: {
+    /** The Inertia prop holding the trail; only it is reloaded. */
+    prop: string;
+    /** The reader's envelope; undefined while loading, null when it could not be loaded. */
+    data: Paginated<AuditEntry> | undefined | null;
+    title?: string;
+    /** Words for an action code ("booking.cancelled" -> "Booking cancelled"); the code otherwise. */
+    actionLabel?: (action: string) => string;
+    /** Words for a field name; the name otherwise. */
+    fieldLabel?: (field: string) => string;
+    className?: string;
+}) {
+    const { t } = useI18n();
+    const list = useCursorList(prop, data ?? undefined, NO_FILTERS);
+    const heading = title ?? t('data.audit.title');
+    const headingId = useId();
 
     let body;
 
@@ -114,7 +152,7 @@ export function AuditTrail({
         body = (
             <>
                 <ol aria-label={heading} className="flex flex-col">
-                    {rows.map((entry, index) => (
+                    {list.rows.map((entry, index) => (
                         <li
                             key={entry.id}
                             data-action={entry.action}
@@ -132,7 +170,7 @@ export function AuditTrail({
                                             : 'bg-border-strong',
                                     )}
                                 />
-                                {index === rows.length - 1 ? null : (
+                                {index === list.rows.length - 1 ? null : (
                                     <span className="absolute top-5 bottom-0 w-px bg-border-default" />
                                 )}
                             </span>
@@ -174,45 +212,10 @@ export function AuditTrail({
                                         </span>
                                     ) : null}
                                 </p>
-                                {entry.changes.length > 0 ? (
-                                    <div className="text-body">
-                                        <p className="text-caption text-text-secondary">
-                                            {t('data.audit.changed_fields')}
-                                        </p>
-                                        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                                            {entry.changes.map((change) => (
-                                                <div
-                                                    key={change.field}
-                                                    className="contents"
-                                                >
-                                                    <dt className="text-text-secondary">
-                                                        {fieldLabel?.(
-                                                            change.field,
-                                                        ) ?? change.field}
-                                                    </dt>
-                                                    <dd className="text-text-primary">
-                                                        {change.kind ===
-                                                        'hidden'
-                                                            ? t(
-                                                                  'data.audit.changed',
-                                                              )
-                                                            : t(
-                                                                  'data.audit.from_to',
-                                                                  {
-                                                                      before: valueText(
-                                                                          change.before,
-                                                                      ),
-                                                                      after: valueText(
-                                                                          change.after,
-                                                                      ),
-                                                                  },
-                                                              )}
-                                                    </dd>
-                                                </div>
-                                            ))}
-                                        </dl>
-                                    </div>
-                                ) : null}
+                                <AuditChanges
+                                    changes={entry.changes}
+                                    fieldLabel={fieldLabel}
+                                />
                                 {entry.reason ? (
                                     <p className="text-body text-text-primary">
                                         <span className="text-text-secondary">

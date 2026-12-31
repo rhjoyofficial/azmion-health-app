@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Education;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Doctors\Events\DoctorStatusChanged;
 use App\Modules\Education\Listeners\TakeOffVideosOfLeftDoctor;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Policies\HealthVideoPolicy;
+use App\Modules\Education\Retention\OldVideoViews;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
 use App\Modules\Education\Support\VideoDataSection;
@@ -31,6 +33,7 @@ final class EducationServiceProvider extends ServiceProvider
         $this->app->tag([LowDataBelowStandard::class, VersionsFitTheFolder::class], SettingsService::CROSS_CHECKS);
         $this->app->tag([VideosThatWait::class], WaitingWork::TAG);
         $this->app->tag([VideoDataSection::class], PersonDataRegistry::USER_SECTIONS);
+        $this->app->tag([OldVideoViews::class], RetentionRule::TAG);
     }
 
     public function boot(): void

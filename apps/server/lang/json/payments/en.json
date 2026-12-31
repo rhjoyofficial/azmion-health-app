@@ -243,5 +243,9 @@
     "payments.pay.tokens_part_until": "{tokens} of them are good until {day}.",
     "payments.pay.tokens": "Use my tokens",
     "payments.pay.tokens_worth": "Up to {taka} of this can be paid with your tokens.",
-    "payments.pay.price_lost": "The new amount did not come. Please try again."
+    "payments.pay.price_lost": "The new amount did not come. Please try again.",
+    "payments.pay.to_chat": "Back to your question",
+    "payments.pay.over_chat_body": "Open your question and look at it again.",
+    "payments.open_chat": "Open your question",
+    "payments.wait.paid_chat_body": "Your question is with the doctors on duty."
 }
