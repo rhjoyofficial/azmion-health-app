@@ -66,10 +66,10 @@ beforeEach(() => {
     setAdminPage('/hw', { permissions: ['accounts.assist.lookup_phone'] });
 });
 
-describe.each(LOOKS.map((wanted) => [lookName(wanted), wanted] as const))('the page of a health worker, %s', (_name, wanted) => {
-    it.each(Object.keys(steps))(
-        '%s has no axe violation',
-        async (step) => {
+describe.each(LOOKS.map((wanted) => [lookName(wanted), wanted] as const))(
+    'the page of a health worker, %s',
+    (_name, wanted) => {
+        it.each(Object.keys(steps))('%s has no axe violation', async (step) => {
             applyTheme(wanted.theme);
             const { container } = renderKit(
                 <HelpAPatient {...steps[step]!} />,
@@ -79,9 +79,9 @@ describe.each(LOOKS.map((wanted) => [lookName(wanted), wanted] as const))('the p
             );
 
             await expectNoAxeViolations(container);
-        },
-    );
-});
+        });
+    },
+);
 
 it('sends the whole number in the body, and nothing when it is no number', async () => {
     renderKit(<HelpAPatient {...look} />);
