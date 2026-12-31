@@ -168,7 +168,7 @@ it('refuses the lead a consult of their own side, before anything is read, and w
     $this->postJson("/admin/consults/{$consult->id}/ai", ['reason' => 'I would like to know what they said'])->assertForbidden()->assertJsonPath('code', 'own_consult');
     $refused = DB::table('audit_logs')->where('action', 'ai.aids_read_refused')->sole();
 
-    expect($refused->reason)->toBeNull()->and(json_encode($refused, JSON_THROW_ON_ERROR))->toContain($consult->id)->not->toContain('what they said')
+    expect($refused->reason)->toBeNull()->and(collect((array) $refused)->except('row_hash')->toJson())->toContain($consult->id)->not->toContain('what they said')
         ->and(DB::table('audit_logs')->where('action', 'ai.aids_read')->count())->toBe(0)
         ->and(DB::table('access_logs')->where('subject_id', $consult->id)->count())->toBe(0);
 })->with(['doctor', 'patient', 'family manager', 'caregiver']);
