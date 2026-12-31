@@ -22,6 +22,7 @@ const AREAS = [
     'patient_call',
     'patient_now',
     'patient_review',
+    'patient_helper',
     'console',
     'console_call',
     'console_work',
@@ -61,6 +62,7 @@ const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient_call: 'patient_web',
     patient_now: 'patient_web',
     patient_review: 'patient_web',
+    patient_helper: 'patient_web',
     console: 'console',
     console_call: 'console',
     console_work: 'console',
@@ -213,6 +215,8 @@ describe('the area of a page', () => {
         ['patient/instant/start', 'patient_now'],
         ['patient/instant/wait', 'patient_now'],
         ['patient/reviews/one', 'patient_review'],
+        ['patient/helper/index', 'patient_helper'],
+        ['patient/doctor-chats/show', 'patient_helper'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
@@ -295,6 +299,7 @@ describe('what the reading rests on', () => {
                 'patient_call',
                 'patient_now',
                 'patient_review',
+                'patient_helper',
                 'console',
                 'console_call',
                 'admin',
@@ -579,6 +584,7 @@ describe('words that stay with the staff', () => {
         'patient_call',
         'patient_now',
         'patient_review',
+        'patient_helper',
     ] as const)('%s: no word of the staff', (area) => {
         expect(
             loadedBy(area).filter((name) =>

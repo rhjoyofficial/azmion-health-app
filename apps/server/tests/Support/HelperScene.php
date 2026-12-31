@@ -93,6 +93,15 @@ final class HelperScene
         return $this->talkId = (string) $this->call('POST', 'talks', ['person' => $personId ?? $this->person->id], $as)->assertCreated()->json('id');
     }
 
+    /** The page, as somebody. */
+    public function page(?User $as = null, ?string $address = null): TestResponse
+    {
+        app()->forgetScopedInstances();
+        OfficeFixtures::signIn($as ?? $this->user, Surface::PatientWeb);
+
+        return test()->withoutVite()->flushHeaders()->get($address ?? "/app/helper?person={$this->person->id}");
+    }
+
     /** One line into the talk of now, opened when there is none. */
     public function say(string $text, ?string $key = null): TestResponse
     {
