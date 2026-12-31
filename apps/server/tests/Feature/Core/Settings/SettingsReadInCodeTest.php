@@ -86,28 +86,28 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-// plan-WP-22: two rate limits, read at run time by name; counted from the list.
+// plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
-// plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 105 to 103.
-const SETTINGS_NOT_READ_YET_MAX = 103;
+// plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
+const SETTINGS_NOT_READ_YET_MAX = 99;
 
 const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
-    'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
+    'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
     'fraud.max_accounts_per_device',
-    'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
+    'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
     'payouts.run_weekday', 'payouts.schedule',
-    'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
+    'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',

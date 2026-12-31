@@ -14,6 +14,7 @@ use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\PurposeAnswer;
 use App\Modules\Payments\Contracts\PurposeFacts;
 use App\Modules\Payments\Contracts\SaleFacts;
+use App\Modules\Prescriptions\Support\PharmacyPapers;
 use App\Modules\Services\Models\Partner;
 use App\Modules\Services\Models\ServiceOrder;
 use LogicException;
@@ -34,6 +35,8 @@ final class OrderPurpose implements CheckoutPurpose
         private readonly PersonGuard $guard,
         private readonly StillSignedIn $signedIn,
         private readonly SettingsService $settings,
+        private readonly OrderNotices $notices,
+        private readonly PharmacyPapers $papers,
         private readonly Clock $clock,
     ) {}
 
@@ -80,7 +83,7 @@ final class OrderPurpose implements CheckoutPurpose
     public function facts(string $purposeId): PurposeFacts
     {
         $order = ServiceOrder::query()->findOrFail($purposeId);
-        $isWanted = self::isOpen($order) && $order->pay_by !== null && $order->pay_by->greaterThan($this->clock->now());
+        $isWanted = $this->isOpen($order) && $order->pay_by !== null && $order->pay_by->greaterThan($this->clock->now());
 
         return PurposeFacts::ofSale($order->person_id, $isWanted, $order->pay_by, $order->total_taka, $this->sale($order));
     }
@@ -92,23 +95,27 @@ final class OrderPurpose implements CheckoutPurpose
         if ($order->checkout_id !== null) {
             return PurposeAnswer::Already;
         }
-        if (! self::isOpen($order)) {
+        if (! $this->isOpen($order)) {
             return PurposeAnswer::TooLate;
         }
         $sale = $this->sale($order);
         $bought = ['checkout_id' => $checkoutId, 'commission_bp' => $sale->commissionBp, 'partner_share_taka' => $sale->partnerTaka($order->total_taka)];
         if ($order->kind === OrderAccess::MEDICINE) {
-            $this->moves->change($order, 'paid', [...$bought, 'status' => 'accepted'], by: $payer?->id);
+            $this->moves->change($order, 'paid', [...$bought, 'status' => 'accepted'], 'paid', $payer?->id);
+            $this->notices->partner($order, OrderNotices::PAID);
         } else {
             $this->moves->change($order, 'paid', [...$bought, 'sent_at' => $this->clock->now()], 'sent', $payer?->id);
+            $this->notices->partner($order, OrderNotices::CAME_IN);
         }
 
         return PurposeAnswer::Given;
     }
 
-    private static function isOpen(ServiceOrder $order): bool
+    /** Medicines are only bought on a prescription that still counts (decision 5). */
+    private function isOpen(ServiceOrder $order): bool
     {
-        return $order->status === 'requested' && $order->checkout_id === null && $order->priced_at !== null;
+        return $order->status === 'requested' && $order->checkout_id === null && $order->priced_at !== null
+            && ($order->prescription_version_id === null || $this->papers->isValid($order->prescription_version_id));
     }
 
     /** Fixed with the payment; before that what was agreed with this partner, else what holds for all. */

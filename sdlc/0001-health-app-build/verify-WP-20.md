@@ -48,6 +48,17 @@ Branch `wp/20b-listen`, 31 Dec 2026, with `wp/join-11` merged. Practice answers 
 - The rules about the words of the doctor were tried on made up sentences in Bangla, Banglish and English. Ways to say "do not take it" that are not on the list are not caught; the doctor reads every line before taking it.
 - A medicine written in Bangla letters does not match its brand in Latin letters: it is shown as not on our list.
 - A patient who is heard in the microphone of the doctor counts as the doctor.
-- Whether the page says enough when a complaint or a review opens it: the pages of 15 and 16 have no link to it yet.
+- Whether the page says enough when a complaint or a review leads to it: the links are there since 20c, but no medical lead has tried it.
 - The page in a real browser was looked at in pictures and by axe, not walked by a person against the running server.
 - `NotificationTablesTest` depended on the calendar. It is repaired in the base (`wp/14b-rewards` 11f26ee14), which is merged here; no large trial ran again after that merge, only five small files differ.
+
+## WP-20c: the links, and a late piece
+
+| What | Seen red | Green |
+|---|---|---|
+| The page of a complaint and of a quality review leads to what the AI wrote, with its case, only for a reader who may open it; the link is walked to its end. No link: another handler or nobody, a case about money, answered, or without a consult; an admin; a review that is done; the own side; consent taken back in the call | `AidsLinkTest` on fb55613f3 | 11 of 11 on a885741c6 |
+| `DueDraftsJob` finds a piece that came after the three drafts, also when the word about it was lost, and one that was heard while the word to write was lost; it makes no job when nothing is new; nothing is written after the consult is closed or after a no | `DraftTest` on fb55613f3, 2 tests | with the file on a885741c6 |
+| Trial on d03b53f5e (run 52941513637): AI, Support, Admin, Calls, Core, Ui, Architecture; 139 page test files | | 4,071 passed, 6 failed: `FailedWritesTest` had no value for the new address, repaired in join-12, green on a885741c6; pages green |
+| The four yardsticks in the trial workflow | run 52942501754, with a wrong line in the copy of the contract | run 52942688990, with Pint, Larastan, lint and types on a3d54b2bf |
+
+Not proven of 20c: no large trial and no Larastan ran after join-12 was merged; the two links were not looked at in a browser. A late piece in which nothing was said, or one that comes after the doctor began with the drafts, does not start new drafts, but it is looked at again every minute until the consult is closed or a day is over.

@@ -72,6 +72,8 @@ final class RacePair
         }
         // The grants have no id of their own, and with the foreign keys asleep nothing takes them along.
         $pdo->prepare('DELETE FROM role_permissions WHERE role_id >= ?::uuid OR permission_id >= ?::uuid')->execute([$this->marker, $this->marker]);
+        // They have no id either, and nothing else is committed there: a key left behind is counted by a test of the notices.
+        $pdo->exec('DELETE FROM notice_keys');
         if ($this->seeded) {
             $pdo->exec('DELETE FROM setting_definitions');
         }

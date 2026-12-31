@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Ids\SystemActor;
 use App\Core\RuleSets\RuleSetKind;
+use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -22,13 +23,15 @@ use Illuminate\Support\Str;
  */
 final class RuleSetFixtures
 {
-    /** The entry table of each kind (spec/02; the tables belong to Prescriptions, Support and Vault). */
+    /** The entry table of each kind (spec/02; the tables belong to Prescriptions, Support, Vault and AI). */
     public const array ENTRY_TABLES = [
         'medicine_rules' => 'medicine_rules',
         'danger_signs' => 'danger_signs',
         'critical_values' => 'critical_value_rules',
         'helplines' => 'helplines',
         'hospitals' => 'hospitals',
+        'helper_topics' => 'helper_topics',
+        'medicine_explanations' => 'medicine_explanations',
     ];
 
     public static function entryTable(RuleSetKind $kind): string
@@ -146,6 +149,14 @@ final class RuleSetFixtures
                 'upazila_id' => self::upazila(), 'name_en' => 'Sample Upazila Health Complex',
                 'name_bn' => 'নমুনা উপজেলা স্বাস্থ্য কমপ্লেক্স', 'kind' => 'upazila_health_complex',
                 'has_emergency' => true, 'sort' => 1,
+            ],
+            RuleSetKind::HelperTopics => [
+                'code' => 'fixture_'.$tag, 'title_bn' => 'নমুনা: জ্বর', 'title_en' => 'Sample: fever', 'body_bn' => 'নমুনা লেখা।', 'body_en' => 'Sample text.',
+                'phrases_bn' => '{"জ্বর"}', 'phrases_en' => '{"fever"}', 'source' => 'Test', 'sort' => 1,
+            ],
+            RuleSetKind::MedicineExplanations => [
+                'ingredient_id' => IngredientFactory::new()->create()->id, 'used_for_bn' => 'নমুনা: কিসের ওষুধ।', 'used_for_en' => 'Sample: what it is for.',
+                'cautions_bn' => 'নমুনা: সতর্কতা।', 'cautions_en' => 'Sample: be careful.', 'source' => 'Test',
             ],
         };
     }

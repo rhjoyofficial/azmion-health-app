@@ -297,7 +297,9 @@ export type RuleSetKindProp =
     | 'danger_signs'
     | 'critical_values'
     | 'helplines'
-    | 'hospitals';
+    | 'hospitals'
+    | 'helper_topics'
+    | 'medicine_explanations';
 
 export type RuleSetStatusProp = 'draft' | 'in_review' | 'active' | 'retired';
 

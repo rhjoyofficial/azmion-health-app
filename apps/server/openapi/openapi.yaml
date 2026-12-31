@@ -3772,6 +3772,221 @@ paths:
                 '404': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '410': { $ref: '#/components/responses/Problem' }
+    /helper:
+        get:
+            operationId: getHelper
+            summary: 'What stands on the page of the helper before anything is written.'
+            description: 'Reading it begins no conversation. talk: the one that is open, else null.'
+            tags: [Helper]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: person_id,
+                      in: query,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The rule, the topics, the own medicines.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HelperStart',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /helper/conversations:
+        post:
+            operationId: openHelperTalk
+            summary: 'Begin a conversation about one person, or go on with the open one.'
+            description: 'Only whoever writes it can read it.'
+            tags: [Helper]
+            security:
+                - bearer: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/HelperAbout' }
+            responses:
+                '201':
+                    description: 'The conversation.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HelperTalk',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /helper/conversations/{talk}:
+        get:
+            operationId: getHelperTalk
+            summary: 'One own conversation.'
+            description: 'before: the id of the oldest line shown, for the lines before it.'
+            tags: [Helper]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: talk,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - {
+                      name: before,
+                      in: query,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: 'The conversation.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HelperTalk',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /helper/conversations/{talk}/messages:
+        post:
+            operationId: writeToHelper
+            summary: 'Write a line, or press a topic or a medicine.'
+            description: 'is_danger: show 999 at once. talk is null when the warning could not be stored. A conversation that has ended goes on in the next one. Problems: helper_empty, helper_too_long, helper_topic_gone (422), helper_wait (429), helper_closed (503).'
+            tags: [Helper]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: talk,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            { $ref: '#/components/schemas/HelperLineToSend' }
+            responses:
+                '201':
+                    description: 'The line stands in the conversation.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HelperSent',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /helper/conversations/{talk}/send-to-doctor:
+        post:
+            operationId: sendHelperTalkToDoctor
+            summary: 'Send own lines to a doctor on duty.'
+            description: 'Sent twice it stays one case. Problems: helper_no_lines (422), helper_nobody_on_duty, helper_talk_over (409), helper_sent_enough (429), helper_send_off (403).'
+            tags: [Helper]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: talk,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            { $ref: '#/components/schemas/HelperLinesToDoctor' }
+            responses:
+                '201':
+                    description: 'The case.'
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/HelperCase',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /helper/conversations/{talk}/end:
+        post:
+            operationId: endHelperTalk
+            summary: 'End the conversation.'
+            description: 'is_not_meant: the danger words were not meant.'
+            tags: [Helper]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: talk,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema: { $ref: '#/components/schemas/HelperEnd' }
+            responses:
+                '204': { description: 'It has ended.' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /support/threads:
         get:
             operationId: getMySupport
@@ -8994,6 +9209,176 @@ components:
             required: [is_danger]
             properties:
                 is_danger: { type: boolean }
+        HelperAbout:
+            type: object
+            additionalProperties: false
+            required: [person_id]
+            properties:
+                person_id: { type: string, format: uuid }
+        HelperLineToSend:
+            type: object
+            description: 'One of text, topic, medicine. client_key: one press; sent again it is the same line.'
+            properties:
+                client_key: { type: string, format: uuid }
+                text: { type: [string, 'null'] }
+                topic: { type: [string, 'null'] }
+                medicine: { type: [string, 'null'] }
+        HelperLinesToDoctor:
+            type: object
+            additionalProperties: false
+            required: [lines]
+            properties:
+                lines:
+                    type: array
+                    maxItems: 200
+                    items: { type: string, format: uuid }
+        HelperEnd:
+            type: object
+            properties:
+                is_not_meant: { type: boolean }
+        HelperCase:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+                id: { type: string, format: uuid }
+        HelperStart:
+            type: object
+            additionalProperties: false
+            required: [is_open, rule, topics, medicines, longest, talk]
+            properties:
+                is_open: { type: boolean }
+                rule:
+                    type: object
+                    additionalProperties: false
+                    required: [bn, en]
+                    properties:
+                        bn: { type: string }
+                        en: { type: string }
+                topics:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [code, title_bn, title_en]
+                        properties:
+                            code: { type: string }
+                            title_bn: { type: string }
+                            title_en: { type: string }
+                medicines:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, name]
+                        properties:
+                            id: { type: string, format: uuid }
+                            name: { type: string }
+                longest: { type: integer }
+                talk:
+                    oneOf:
+                        - { type: 'null' }
+                        - { $ref: '#/components/schemas/HelperTalk' }
+        HelperSent:
+            type: object
+            additionalProperties: false
+            required: [talk, is_danger, is_kept]
+            properties:
+                talk:
+                    oneOf:
+                        - { type: 'null' }
+                        - { $ref: '#/components/schemas/HelperTalk' }
+                is_danger: { type: boolean }
+                is_kept: { type: boolean }
+        HelperTalk:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    person_id,
+                    level,
+                    is_open,
+                    is_waiting,
+                    lines,
+                    has_more,
+                    doctor,
+                    help,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                person_id: { type: string, format: uuid }
+                level: { type: string, enum: [normal, beyond_normal, danger] }
+                is_open: { type: boolean }
+                is_waiting: { type: boolean }
+                lines:
+                    type: array
+                    items: { $ref: '#/components/schemas/HelperLine' }
+                has_more: { type: boolean }
+                doctor:
+                    type: object
+                    additionalProperties: false
+                    required: [can_send, is_on_duty, chat_id]
+                    properties:
+                        can_send: { type: boolean }
+                        is_on_duty: { type: boolean }
+                        chat_id: { type: [string, 'null'], format: uuid }
+                help:
+                    oneOf:
+                        - { type: 'null' }
+                        - { $ref: '#/components/schemas/EmergencyHelp' }
+        HelperLine:
+            type: object
+            description: 'Everything that is not is_me is said by a program and no doctor: show that beside it.'
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    is_me,
+                    kind,
+                    text,
+                    refused_for,
+                    topic,
+                    content,
+                    doctor_kind,
+                    sent_at,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                is_me: { type: boolean }
+                kind:
+                    type: string
+                    enum:
+                        [
+                            question,
+                            topic,
+                            doctor_kind,
+                            medicine,
+                            which_medicine,
+                            sent,
+                            beyond_normal,
+                            danger,
+                            refused,
+                        ]
+                text: { type: string }
+                refused_for: { type: [string, 'null'] }
+                topic:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [title_bn, title_en]
+                    properties:
+                        title_bn: { type: string }
+                        title_en: { type: string }
+                content: { type: [string, 'null'] }
+                doctor_kind:
+                    type: [object, 'null']
+                    additionalProperties: false
+                    required: [slug, name_bn, name_en]
+                    properties:
+                        slug: { type: string }
+                        name_bn: { type: string }
+                        name_en: { type: string }
+                sent_at: { type: string, format: date-time }
         OwnSupport:
             type: object
             additionalProperties: false
@@ -9253,6 +9638,7 @@ components:
                     visit_from,
                     visit_to,
                     pay_by,
+                    answer_by,
                     money_back,
                 ]
             properties:
@@ -9289,6 +9675,12 @@ components:
                         format: date-time,
                         description: 'Null: nothing is to be paid now.',
                     }
+                answer_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Until when the partner answers; then the order ends by itself. Null: nobody waits for its answer.',
+                    }
                 money_back:
                     { type: [string, 'null'], enum: [on_its_way, sent, null] }
         LabOrderWhole:
@@ -9307,6 +9699,7 @@ components:
                     visit_from,
                     visit_to,
                     pay_by,
+                    answer_by,
                     money_back,
                     lines,
                     history,
@@ -9347,6 +9740,12 @@ components:
                         type: [string, 'null'],
                         format: date-time,
                         description: 'Null: nothing is to be paid now.',
+                    }
+                answer_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Until when the partner answers; then the order ends by itself. Null: nobody waits for its answer.',
                     }
                 money_back:
                     { type: [string, 'null'], enum: [on_its_way, sent, null] }

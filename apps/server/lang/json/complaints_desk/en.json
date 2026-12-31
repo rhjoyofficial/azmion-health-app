@@ -126,6 +126,7 @@
     "complaints_desk.recording.reason": "Why do you need it for this case?",
     "complaints_desk.recording.short": "Write at least {min} characters.",
     "complaints_desk.recording.go": "Go to the recording",
+    "complaints_desk.aids": "What the AI wrote about this consult",
     "complaints_desk.toast.taken": "You have taken it.",
     "complaints_desk.toast.seen": "It is noted that you have seen it.",
     "complaints_desk.toast.noted": "The note was saved.",

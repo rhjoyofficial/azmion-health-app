@@ -219,6 +219,23 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                     </Section>
                 )}
 
+                {props.pharmacyUrl === null ? null : (
+                    <Section title={t('rx_my.pharmacy.title')}>
+                        <p className="text-body text-text-primary">
+                            {t('rx_my.pharmacy.hint')}
+                        </p>
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
+                            <Link href={props.pharmacyUrl}>
+                                {t('rx_my.pharmacy.title')}
+                            </Link>
+                        </Button>
+                    </Section>
+                )}
+
                 <Section title={t('rx_my.file.title')}>
                     {props.pdf.url === null ? null : (
                         <>

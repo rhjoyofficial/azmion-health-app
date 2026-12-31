@@ -117,6 +117,8 @@ export type QualityReviewPage = {
         save: string | null;
         open: string | null;
         close: string | null;
+        /** WP-20: what the AI wrote about the consult. Null: this reader may not open it with this review. */
+        aids: string | null;
         list: string;
     };
 };

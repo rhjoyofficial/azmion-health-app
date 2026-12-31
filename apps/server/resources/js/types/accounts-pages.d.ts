@@ -223,7 +223,9 @@ export type AccountConsentText = {
         | 'signup_optional'
         | 'family_membership'
         | 'caregiver_link'
-        | 'dependant_permission';
+        | 'dependant_permission'
+        /** For one order at a pharmacy (WP-22b). */
+        | 'pharmacy_send';
     version: number;
     /** The language of this text (as ConsentDocument). */
     locale: 'bn' | 'en';

@@ -146,6 +146,12 @@ function Conversation({ chat }: { chat: WorkChat }) {
                     </p>
                 )}
             </header>
+            {chat.helperLevel === null ? null : (
+                <Alert
+                    tone={chat.helperLevel === 'danger' ? 'danger' : 'info'}
+                    title={t(`work_chats.helper.${chat.helperLevel}`)}
+                />
+            )}
             {patient.allergies.length === 0 ? null : (
                 <Alert tone="danger" title={t('work_chats.allergies')}>
                     {patient.allergies.join(', ')}

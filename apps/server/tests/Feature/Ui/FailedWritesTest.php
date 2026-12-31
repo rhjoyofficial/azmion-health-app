@@ -45,7 +45,7 @@ function fwRoutes(): array
 function fwValue(AppRoute $route, string $parameter): string
 {
     $pattern = $route->wheres[$parameter] ?? '[^/]+';
-    foreach (['0198c0de-0000-7000-8000-000000000001', 'group.setting', 'some_word', '1', 'loyalty'] as $value) {
+    foreach (['0198c0de-0000-7000-8000-000000000001', 'group.setting', 'some_word', '1', 'loyalty', 'soap'] as $value) {
         if (preg_match('#^(?:'.$pattern.')$#', $value) === 1) {
             return $value;
         }

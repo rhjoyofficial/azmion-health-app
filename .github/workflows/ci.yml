@@ -217,15 +217,15 @@ jobs:
       - name: JS browser tests (Vite+, Chromium)
         run: pnpm test:browser --shard=${{ matrix.shard }}/2
 
-  # The PHP tests, split over four machines by test class (Pest --shard); every test runs in exactly one of them.
+  # The PHP tests, split over six machines by test class (Pest --shard); every test runs in exactly one of them.
   php:
-    name: php ${{ matrix.shard }}/4
+    name: php ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: apps/server
@@ -243,4 +243,4 @@ jobs:
       - *database_log
       - *garage
       - name: PHP tests (Pest, parallel, PostgreSQL)
-        run: php artisan test --parallel --shard=${{ matrix.shard }}/4
+        run: php artisan test --parallel --shard=${{ matrix.shard }}/6

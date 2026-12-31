@@ -33,6 +33,8 @@ const ADMIN_NAV_LEAVES = [
     'partner-orders' => ['operations > partner-orders', '/admin/partner/orders', ['services.partner_orders.manage']],
     // WP-22: the partners themselves (AD-47).
     'partners' => ['operations > partners', '/admin/partners', ['services.partners.manage']],
+    // WP-22b: all orders at the partners (AD-49).
+    'service-orders' => ['operations > service-orders', '/admin/service-orders', ['services.orders.track']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
     // WP-16: the calls of a day, and what waits for the office.
@@ -73,6 +75,9 @@ const ADMIN_NAV_LEAVES = [
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
     'danger-signs' => ['clinical > danger-signs', '/admin/rule-data/danger-signs', ['admin.clinical_rules.read']],
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
+    // WP-21: the approved texts of the patient helper.
+    'helper-topics' => ['clinical > helper-topics', '/admin/rule-data/helper-topics', ['admin.clinical_rules.read']],
+    'medicine-explanations' => ['clinical > medicine-explanations', '/admin/rule-data/medicine-explanations', ['admin.clinical_rules.read']],
     // WP-13: money, for finance.
     'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
     // WP-13a: the receipts, invoices and credit notes.

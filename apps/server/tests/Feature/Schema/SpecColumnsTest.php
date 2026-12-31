@@ -69,8 +69,11 @@ const SPEC_COLUMN_DEPARTURES = [
         'step' => 'WP-22 2', 'commission_bp' => 'WP-22 20', 'partner_share_taka' => 'WP-22 19', 'partner_back_taka' => 'WP-22 21', 'refund_bp' => 'WP-22 23',
         'refund_reason' => 'WP-22 23', 'refund_decided_at' => 'WP-22 23', 'refund_settled_at' => 'WP-22 23', 'visitor_name_enc' => 'WP-22 2',
         'visitor_phone_enc' => 'WP-22 2', 'contact_hidden_at' => 'WP-22 12',
+        // Migration 022010: a parcel our office has to phone about.
+        'call_due_at' => 'WP-22 6',
     ],
-    'service_order_items' => ['prescription_item_id' => 'WP-22 4'],
+    // Migration 022010: what a pharmacy has, and how many pieces.
+    'service_order_items' => ['prescription_item_id' => 'WP-22 4', 'is_available' => 'WP-22 4', 'pieces' => 'WP-22 3'],
     'service_order_events' => ['step' => 'WP-22 2'],
     'partners' => ['commission_bp' => 'WP-22 20'],
     // plan-WP-18, 18b: what the danger check answered and which alert a value joined; who took an alert first, who answered, whom it reached.
@@ -310,8 +313,8 @@ function liveColumns(string $table): array
     return $columns;
 }
 
-it('reads the spec file: 162 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05, 1 of WP-20)', function (): void {
-    expect(count(specTables()))->toBe(162);
+it('reads the spec file: 164 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05, 1 of WP-20, 2 of WP-21)', function (): void {
+    expect(count(specTables()))->toBe(164);
 });
 
 it('has every spec table and column with the spec type and NULL rule', function (): void {

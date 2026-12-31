@@ -135,6 +135,15 @@ describe('who acted, once, and between which times (019005)', function (): void 
 
     it('finds who is free at exactly this time, and how often a doctor acted, by an index', function (): void {
         IndexPlan::clean('slots');
+        // On an empty table every partial index costs the same to the last cent, and PostgreSQL took slots_prune_index now and then.
+        // With rows of the speciality that is asked for only the right index is cheap; IndexPlan counts them anew.
+        $speciality = Speciality::factory()->create()->id;
+        DB::statement(
+            "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
+             SELECT ?, ?, t, t + interval '15 minutes', ARRAY['video'], 'open'
+             FROM (SELECT '2027-01-01 00:00+00'::timestamptz + make_interval(hours => g) AS t FROM generate_series(1, 3000) g) hours",
+            [Doctor::factory()->create()->id, $speciality],
+        );
         $id = (string) Str::uuid7();
         // Rows of one speciality at many times: on an empty table the index of the speciality alone costs the same, and either was taken.
         $speciality = Speciality::factory()->create()->id;

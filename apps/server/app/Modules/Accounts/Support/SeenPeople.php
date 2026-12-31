@@ -39,7 +39,7 @@ final class SeenPeople
     }
 
     /**
-     * PrivacyFilter::hiddenIds() for many people at once: the items of this type that were hidden from the viewer. The person and a
+     * PrivacyFilter::hiddenIds() for many people at once, by the rules of this type alone (a prescription is hidden with its consult too: ask PrivacyFilter). The person and a
      * manager of the family see everything. The caller has asked before whether the viewer may see anything of them.
      *
      * @param  list<string>  $personIds

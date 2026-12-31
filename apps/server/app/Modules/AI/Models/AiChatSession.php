@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $person_id
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable $last_message_at
- * @property string $highest_triage
+ * @property 'normal'|'beyond_normal'|'danger' $highest_triage
  * @property CarbonImmutable|null $closed_at
  * @property CarbonImmutable|null $legal_hold_until
  * @property CarbonImmutable $created_at

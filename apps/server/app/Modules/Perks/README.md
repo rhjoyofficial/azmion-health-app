@@ -49,4 +49,5 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-14.md`. Payments decides wh
 - `Actions/RecountLoyalty`: the step of the last `loyalty.window_days`; every night for all who have a row.
 - `Actions/RedeemInvite`, `Actions/PayInvites`: an invite is taken before the first basket and paid in the first days of a month, so that no reward tells the day of a consult. `asked_month` lets each friend be asked once a month. The sign-up reaches it through the Core contract `InviteDoor`.
 - `Payments/Contracts/KeptMoney`: how much of a basket is still here.
+- `Actions/SaveEarnRule`, `Actions/ListEarnRules`: rules for earning in the office. On needs a second person, off does not, the terms never change (014030). `Actions/ShowPerkNumbers`: tokens and invites in sums, never a name.
 - Answers for the app: `routes/api.php`. The addresses are in `openapi/openapi.yaml`.

@@ -32,6 +32,7 @@ use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\PerksSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\ServiceSample;
 use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
@@ -66,12 +67,13 @@ const SAMPLE_DATA_TABLES = [
     'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers', 'coupons', 'money_approvals',
     'customer_types', 'packages', 'plans', 'corporate_accounts', 'health_video_topics', 'app_versions',
     'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
-    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helper_topics', 'medicine_explanations', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
     'health_videos', 'health_video_renditions',
     'bookings', 'booking_status_history', 'booking_moves', 'consults', 'intake_forms', 'danger_sign_checks', 'schedule_exceptions', 'slots',
     'checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings',
+    'service_orders', 'service_order_items', 'service_order_events',
     'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
@@ -96,19 +98,19 @@ const SAMPLE_DATA_MENUS = [
     'HW' => ['home', 'security'],
     'PU' => ['home', 'partner-orders', 'security'],
     'OPS' => [
-        'home', 'partners', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
-    'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'FIN' => ['home', 'service-orders', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
-        'critical-values', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
+        'critical-values', 'helper-topics', 'medicine-explanations', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
-        'home', 'partners', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
+        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
@@ -346,7 +348,7 @@ describe('sample:seed', function (): void {
 
         // One active sample version per rule kind, authored and published by the sample ADM in sample mode (RT-14).
         $sets = DB::table('rule_sets')->where('status', 'active')->get();
-        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helplines', 'hospitals', 'medicine_rules'])
+        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helper_topics', 'helplines', 'hospitals', 'medicine_explanations', 'medicine_rules'])
             ->and($sets->every(fn (object $s): bool => $s->sample_mode && $s->created_by === sampleDataUserOf('ADM')->id && $s->published_by === sampleDataUserOf('ADM')->id))->toBeTrue()
             ->and(DB::table('medicine_rules')->distinct()->pluck('list_tag')->sort()->values()->all())->toBe(['A', 'B1', 'B2', 'O', 'blocked'])
             ->and(DB::table('helplines')->where('number', '999')->where('scope', 'national')->exists())->toBeTrue()
@@ -444,13 +446,14 @@ describe('sample:reset', function (): void {
             // Every other consent is append-only evidence: kept, and so are the profiles it names.
             ->and(DB::table('consent_records')->count())->toBe($consents)
             ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
-            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
+            // With the topics and the medicine texts of the helper (plan-WP-21).
+            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(7)
             ->and($pinned)->toHaveCount(1)
             ->and(DB::table('medicines')->pluck('id')->all())->toBe($pinned)
             ->and(DB::table('medicine_import_batches')->count())->toBe(1);
 
         // Every other table is back to its reference count.
-        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helper_topics', 'medicine_explanations', 'helplines', 'hospitals',
             'critical_value_rules', 'medicines', 'medicine_import_batches',
             // The books are never emptied: an account of a sample patient or doctor stays, and stands at 0 (MoneySampleTest).
             'ledger_accounts'];
@@ -558,7 +561,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -574,8 +577,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the fifteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class];
+    it('registers every part in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

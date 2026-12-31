@@ -369,6 +369,8 @@ export type WorkChatsPage = { inbox: WorkInbox; reasonMinChars: number };
 
 export type WorkChat = WorkChatTimes & {
     status: 'assigned' | 'answered';
+    /** Sent from the helper of the patients: how urgent it was. Null: from somewhere else. */
+    helperLevel: 'normal' | 'beyond_normal' | 'danger' | null;
     patient: {
         name: string;
         age: number | null;

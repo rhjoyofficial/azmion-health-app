@@ -13,6 +13,7 @@ use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\DutyPost;
 use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\DoctorPortal\Models\DoctorChatMessage;
+use App\Modules\DoctorPortal\Support\HelperChats;
 use App\Modules\DoctorPortal\Support\InboxChats;
 use App\Modules\DoctorPortal\Support\WorkPermissions;
 use App\Modules\Doctors\Support\ApprovedDoctor;
@@ -69,12 +70,14 @@ final readonly class ReadInbox
             throw new NotFoundHttpException;
         }
         $this->access->log($chat->person_id, $chat, AccessBasis::Consult);
+        $lines = $chat->messages()->orderBy('sent_at')->orderBy('id')->get();
 
         return [
             ...self::times($chat),
             'status' => $chat->status,
             'patient' => ['name' => $profile['name'], 'age' => $profile['age'], 'sex' => $profile['sex'], 'allergies' => array_column($profile['allergies'], 'words')],
-            'lines' => array_values($chat->messages()->orderBy('sent_at')->orderBy('id')->get()->map(static fn (DoctorChatMessage $one): array => [
+            'helperLevel' => $lines->map(HelperChats::levelOf(...))->first(static fn (?string $level): bool => $level !== null),
+            'lines' => array_values($lines->filter(static fn (DoctorChatMessage $one): bool => HelperChats::levelOf($one) === null)->map(static fn (DoctorChatMessage $one): array => [
                 'id' => $one->id, 'side' => $one->sender_side, 'text' => $one->body_enc, 'hasFile' => $one->file_id !== null,
                 'doctor' => $one->doctor_name_snapshot === null ? null : "{$one->doctor_name_snapshot}, BMDC {$one->bmdc_snapshot}", 'at' => $one->sent_at->toIso8601ZuluString(),
             ])->all()),

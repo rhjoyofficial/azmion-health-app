@@ -116,6 +116,10 @@ const CATALOGUE_DEPARTURES = [
     'services.commission_bp' => 'plan-WP-22 decision 19: our share of an order at a partner, class money',
     'services.enabled_kinds' => 'plan-WP-22, settings: what can be ordered now',
     'services.pay_minutes_lab' => 'plan-WP-22, settings: how long an order at a lab waits for its payment',
+    'services.pay_minutes_medicine' => 'plan-WP-22, settings: how long the price of a pharmacy waits for its payment',
+    'services.medicine_orders_open_max' => 'plan-WP-22, settings: how many medicine orders one person may have open',
+    'services.answer_hours' => 'plan-WP-22 decision 14: when a partner that has not answered is reminded',
+    'services.answer_max_hours' => 'plan-WP-22 decision 14: when an order without an answer ends',
     'services.lab_reports_open' => 'plan-WP-22 decision 18: whether labs may add reports, off until dangerous values are heard',
     'services.report_undo_hours' => 'plan-WP-22 decision 17: how long a lab may take its report back',
     'services.report_late_days' => 'plan-WP-22 decision 15: how long after the end a report may still come',
@@ -172,6 +176,11 @@ const CATALOGUE_DEPARTURES = [
     'ai.missing_piece_minutes' => 'plan-WP-20 decision 15: how long the drafts wait for a piece of the recording that does not come',
     'ai.max_new_drafts' => 'plan-WP-20 decision 20: how often the drafts of one consult are written anew',
     'ai.answer_seconds' => 'plan-WP-20 decision 3: how long a task for the AI may take, by what it does',
+    'ai.helper.answer_seconds' => 'plan-WP-21 decision 5: how long a question of a patient waits for the AI',
+    'ai.helper.quiet_hours' => 'plan-WP-21 decision 24: when a talk with the helper closes by itself',
+    'ai.helper.sends_per_day' => 'plan-WP-21, routes: talks sent to a doctor, the danger ones apart',
+    'doctor_chat.answer_hours' => 'plan-WP-19 decision 24 and plan-WP-21 decision 16: when a chat turns red, a promise to nobody',
+    'doctor_chat.danger_answer_minutes' => 'plan-WP-21 decision 16: the same for a chat with a danger sign',
     'noshow.doctor_busy_extra_minutes' => 'plan-WP-16 decision 11: how long a doctor may still be in the call before, class money',
     'calls.enabled' => 'plan-WP-16 decisions 8 and 42: the door of the video call',
     'calls.enough_minutes' => 'plan-WP-16 decisions 17 and 42: when a call without an answer counts as held, class money',
@@ -436,6 +445,8 @@ const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'doctors.approval_checklist' => 'what an admin checks before approving a doctor; it gives no role a power over another person\'s record',
     'doctors.credential_warn_days' => 'credential warning window',
     'quality.sample_bp' => 'share of consults sampled for quality review, not money',
+    'services.answer_max_hours' => 'how long an order waits for its partner; what goes back is everything, by the rule of the plan',
+    'services.pay_minutes_medicine' => 'how long the price of a pharmacy waits while the patient pays; an unpaid order ends, no money moves',
     'services.pay_minutes_lab' => 'how long an order at a lab waits while the patient pays; an unpaid order ends, no money moves',
     'booking.hold_minutes' => 'how long a slot waits while the patient pays; an unpaid hold is released, no money moves',
     'booking.max_reschedules' => 'how often a booking may move; a move keeps the fee, and cancelling is booking.reschedule_min_hours and refunds.*',
@@ -559,7 +570,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 392 definitions with unique keys and every field', function (): void {
+it('holds 401 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -578,8 +589,8 @@ it('holds 392 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(392)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(392)
+    expect($rows)->toHaveCount(401)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(401)
         ->and($problems)->toBe([]);
 });
 
@@ -726,7 +737,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(392)
+        ->and(count(catalogueRows()))->toBe(401)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -747,14 +758,15 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // All joined, counted from the file.
         // plan-WP-15 15b: eight more of class none (support, complaints, contact page, alarm phones).
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
-        // plan-WP-22: eleven, two of class money, nine of class none.
+        // plan-WP-22: thirteen, two of class money, eleven of class none; with 22b two hours for the answer of a partner.
         // plan-WP-20a: three, all of class none.
         // plan-WP-16b, decisions 25, 31, 36 and 42: eight, all of class none.
         // WP-12c: referral.valid_days, class none; plan-WP-15c: two of the reviews, class none.
         // 18b, plan-WP-18 decision 48: eight, vault.values_open of class role, the others none.
         // plan-WP-14: five, four of class money and one of class none.
+        // plan-WP-21: five of the helper, all of class none.
         // plan-WP-19 decision 22: the limiter of the emergency access, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 269, 'role' => 45, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 278, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -936,7 +948,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 392 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 401 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -985,7 +997,7 @@ it('seeds exactly the 392 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(392)
+    expect($stored)->toHaveCount(401)
         ->and($problems)->toBe([]);
 });
 
@@ -1074,7 +1086,9 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 43: DoctorSignalNumbers joins (Core provider, plan-WP-14).
     // 44: RecordingFloorBelowVideoFloor joins (Core provider, plan-WP-16 decision 25).
     // 46: VisitWindows and ReportsWaitForAlarms join (ServicesServiceProvider, plan-WP-22).
-    expect($checks)->toBe(46)
+    // 47: DoctorChatIsFree joins (Core provider, plan-WP-21).
+    // 48: AnswerHoursInOrder joins (ServicesServiceProvider, 22b).
+    expect($checks)->toBe(48)
         ->and($problems)->toBe([]);
 });
 

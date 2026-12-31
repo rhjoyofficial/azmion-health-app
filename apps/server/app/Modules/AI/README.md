@@ -35,6 +35,8 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - `Actions/ShowAidsForOffice` (WP-20b): the medical lead reads the drafts of one consult with a written reason. It is a POST, because a reason may name an illness and an address is written down in many places.
 - `Jobs/EndOldAiWordsJob` (WP-20b): the end of the words after `retention.transcripts.years`, and of old tasks.
 - Lock order: consult, job, draft, items, usage.
+- The helper (WP-21a): `Actions/Helper/SendHelperMessage` reads the words of a danger before everything else, before any limit and without any AI; `Http/Support/HelperInput` has no rule for that reason. `StartHelper` is the page before a line, `ShowTalk` the talk, `SendTalkToDoctor` copies own lines into a case of WP-19. The website and `/api/v1/helper` use the same Actions.
+- **No line of a talk keeps words out of the health record.** Such words are stale the moment a right ends. A line stores neutral words and what it points at (`ai_chat_messages.prescription_item_id`); the name and the text are read at each reading through the door of the module that owns them, with the right of that moment (`Support/Helper/MedicineLines`, `Prescriptions/Reads/OwnMedicines`). That door writes the access log itself. The worker reads no prescription: which medicine a question names is found when it is sent.
 - Tests: `tests/Support/AiServiceFake` is the service as its contract describes it. `AiServiceContainerTest` runs against the real container and says "not proven here" without it.
 
 ## For later work packages
@@ -43,5 +45,6 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - No FK by design: `ai_jobs.subject_id`, `ai_draft_diffs.final_id` (polymorphic; the Action checks them).
 
 - The FKs into this module from other modules are in migration 001900: `ai_chat_messages (doctor_chat_id, session_id)`, `consult_notes (ai_draft_id, consult_id)` (over `ai_drafts_id_consult_unique`), `prescription_versions.ai_draft_id` and `voice_notes.summary_draft_id`.
-- Retention: a session with messages cannot be deleted (append-only children), and jobs named by drafts, prompts or messages cannot be deleted. `EndOldAiWordsJob` leaves those jobs; the drafts stay as empty rows.
+- Retention of the talks: `Jobs/EndOldTalksJob` every night, the only place that opens the door `dorodi.ai_chat_retention`. Whoever begins to need an old talk (a legal hold, a complaint) has to change a row that the night locks: the person, or the talk itself (migration 021010). A new reason to keep one belongs into `due()` AND needs such a meeting point with a race test (`EndOldTalksRacesTest`). Jobs named by drafts, prompts or messages cannot be deleted.
+- Retention of the tasks: jobs named by drafts, prompts or messages cannot be deleted. `EndOldAiWordsJob` leaves those jobs; the drafts stay as empty rows.
 - Nothing from a draft reaches the patient before a doctor signs (FR-AID-04). This is an access rule for WP-20.

@@ -1,6 +1,6 @@
 // One quality review (plan-WP-16 decision 38): the recording, with the name of the viewer across the picture, and the questions beside
 // it. Saved once; the doctor then sees the points and the remark, not who gave them.
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { RecordedCall } from '@/kit/call/two-films';
@@ -102,6 +102,13 @@ export default function QualityReview(page: QualityReviewPage) {
                     body={body}
                     viewer={`${props.auth?.user?.name ?? ''} ${format.dateTime(openedAt)}`}
                 />
+            )}
+            {page.urls.aids === null ? null : (
+                <Button asChild variant="secondary" className="self-start">
+                    <Link href={page.urls.aids}>
+                        {t('recording_office.reviews.aids')}
+                    </Link>
+                </Button>
             )}
             {page.points === null ? null : (
                 <p className="text-body-strong text-text-primary">
