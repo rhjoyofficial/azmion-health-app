@@ -12,7 +12,10 @@
 | tree of `ea5e979fc` with the last `JoinFilmTest` | the real film joiner, on the PC | 14 walls, 3 film tests passed | `W16B-joiner5` |
 | `6edf503b0` | calls, quality, requests, architecture, pages, checks | 589 passed, 7 skipped | `try-w16b-green8` |
 | `565d62bd3` | the wide list with the larger file, C8, the complaint button | 16 red, 2579 passed; repaired in `ed08b4b38` | `try-w16b-green11` |
-| `ed08b4b38` | the wide list again | **no result yet** | `try-w16b-green12` (pages and checks), `try-w16b-green13` (PHP) |
+| `ed08b4b38` | the wide list again | PHP: 10 red, 8 skipped, 3884 passed; pages: 1 red, 7233 passed; Larastan clean. Repaired since | `try-w16b-green13` (PHP), `try-w16b-green12` (pages and checks) |
+| `5b986708d` (thrown away: the new tests with the old film maker and without the trigger) | red first | 22 red: 18 of C8 and 2 of the dropped copy for the right reason, 2 of C5 by a fault of the test | `try-w16b-red14` |
+| `e41aeb4ec` (with main `fd6680e19`) | the wide list, all pages, checks | PHP: 3 red, 8 skipped, 4132 passed; pages: 7493 passed; Larastan, lint and format clean. The 3 were faults of tests (C5 twice, a number that was counted wrong) | `try-w16b-green15` |
+| `8d64c1ea4` | the three files with the repaired tests, checks | 32 passed, Larastan, lint and format clean | `try-w16b-green17` |
 
 ### The parts, with their tests
 
