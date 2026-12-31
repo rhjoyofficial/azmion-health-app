@@ -2,16 +2,22 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\Retention\Models\RetentionRun;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\DataRights\Retention\RetentionRules;
 use App\Core\DataRights\Retention\RetentionTerm;
 use App\Core\Time\TestClock;
+use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Actions\ReleaseRetentionRun;
+use App\Modules\Foundation\Jobs\RunReleasedRetentionJob;
 use App\Modules\Foundation\Models\FraudSignal;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\RacePair;
 
@@ -71,3 +77,32 @@ it('runs one rule once when two nights begin together', function (): void {
     expect($answer)->toBe(['waited' => true, 'value' => 0, 'error' => null])
         ->and($this->pair->on(fn (): int => RetentionRun::query()->where('rule', W25_SIGNALS)->count()))->toBe(1);
 });
+
+it('lets a stopped run go on once when two admins release it together: the other is told, and one job starts', function (string $level): void {
+    Queue::fake();
+    app()->instance(StepUpGate::class, new class implements StepUpGate
+    {
+        public function isFresh(): bool
+        {
+            return true;
+        }
+    });
+    app()->instance(PermissionLookup::class, new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return [ReleaseRetentionRun::KEY];
+        }
+    });
+    [$ann, $ben, $run] = $this->pair->committed(fn (): array => [User::factory()->create(), User::factory()->create(), RetentionRun::query()->create([
+        'rule' => W25_SIGNALS, 'setting' => 'retention.fraud_signals.years', 'rule_value' => '2', 'status' => 'stopped', 'reason' => 'brake_percent',
+        'due' => 1, 'held' => 0, 'total' => 1, 'started_at' => '2027-01-15 05:00+00', 'seen_at' => '2027-01-15 05:00+00', 'finished_at' => '2027-01-15 05:00+00',
+    ])]);
+    $release = fn (User $admin): string => app(ReleaseRetentionRun::class)->handle($admin, $run->id, 'Looked at the list')->id;
+
+    $answer = $this->pair->raceThenAgain($level, fn (): string => $release($ann), fn (): string => $release($ben));
+
+    expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => 'run_not_stopped'])
+        ->and($this->pair->on(fn (): array => [RetentionRun::query()->findOrFail($run->id)->released_by, DB::table('audit_logs')->where('action', 'retention_run.released')->where('subject_id', $run->id)->count()]))->toBe([$ann->id, 1]);
+    Queue::assertPushed(RunReleasedRetentionJob::class, 1);
+})->with(RacePair::LEVELS);
