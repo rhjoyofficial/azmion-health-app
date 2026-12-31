@@ -113,7 +113,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
     'rate_limits.webhooks',
-    'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
+    'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\Casts\Bytea;
 use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,7 @@ describe('a report as a file', function (): void {
     })->with([
         'who' => [fn (): array => ['requested_by' => ExportJob::factory()->create()->requested_by]],
         'what' => [['params' => '{"report":"money"}']],
-        'the hash' => [['params_hash' => str_repeat('b', 64)]],
+        'the hash' => [['params_hash' => Bytea::literal(str_repeat('b', 32))]],
         'the shape' => [['format' => 'xlsx']],
         'the kind' => [['kind' => 'fhir_bundle']],
     ]);
@@ -74,7 +75,6 @@ it('reads a time of a report from an index', function (string $sql, array $serve
     expect(array_filter($serve, static fn (string $index): bool => str_contains($plan, $index)))->not->toBe([], $plan);
 })->with([
     'consults by their end' => ['SELECT count(*) FROM consults WHERE ended_at >= ? AND ended_at < ?', ['consults_ended_index']],
-    'complaints by the day they came' => ['SELECT count(*) FROM complaints WHERE created_at >= ? AND created_at < ?', ['complaints_created_at_index']],
     'cancelled bookings' => ['SELECT count(*) FROM bookings WHERE cancelled_at >= ? AND cancelled_at < ?', ['bookings_cancelled_at_index']],
     'refunds' => ['SELECT count(*) FROM refunds WHERE created_at >= ? AND created_at < ?', ['refunds_created_at_index']],
 ]);

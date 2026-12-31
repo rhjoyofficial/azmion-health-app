@@ -47,11 +47,14 @@ function wp24a_books(): TestClock
     F::seedChart();
     $owed = [F::account('2200-patient-wallet', 'patient'), F::account('2220-patient-wallet-held', 'patient'), F::account('2210-refunds-owed'),
         F::account('2100-doctor-payable-pending', 'doctorA'), F::account('2110-doctor-payable-available', 'doctorA'), F::account('2120-doctor-payable-in-payout', 'doctorA'),
-        F::account('2300-partner-payable', 'partner')];
+        F::account('2300-partner-payable', 'partner'), F::account('4110-consult-revenue'), F::account('4140-service-commission')];
+    // What we bear, so that a part of it can also go back.
+    $borne = [F::account('5150-goodwill')];
     app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), [
         JournalLine::debit(F::account('1000-bank'), count($owed) * 10_000), ...array_map(static fn (string $id): JournalLine => JournalLine::credit($id, 10_000), $owed)]);
     app(LedgerPoster::class)->post(Book::MoneyBdt, EntryKind::GatewaySettlement, 'opening', (string) Str::uuid7(), [
-        JournalLine::debit(F::account('1200-patient-dues-receivable', 'patient'), 10_000), JournalLine::credit(F::account('1000-bank'), 10_000)]);
+        JournalLine::debit(F::account('1200-patient-dues-receivable', 'patient'), 10_000), ...array_map(static fn (string $id): JournalLine => JournalLine::debit($id, 10_000), $borne),
+        JournalLine::credit(F::account('1000-bank'), 10_000 + count($borne) * 10_000)]);
     $clock->set('2027-01-15 06:00:00');
 
     return $clock;
@@ -168,9 +171,10 @@ it('counts money on the day it moved, by the clock of Dhaka: a refund of tomorro
 it('knows the field of a consult, also of its refund and its new doctor, and says when money has none', function (): void {
     $this->clock = Pay::boot();
     [$user, $person] = BookingFixtures::signedUp();
-    $booking = Pay::booked($user, $person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-17 09:00'));
+    $doctor = CalendarFixtures::doctor();
+    $booking = Pay::booked($user, $person->id, BookingFixtures::slot($doctor, '2027-01-17 09:00'));
     Pay::paid($user, $booking->id);
-    $other = Pay::booked($user, $person->id, BookingFixtures::slot(CalendarFixtures::doctor(), '2027-01-18 09:00'));
+    $other = Pay::booked($user, $person->id, BookingFixtures::slot($doctor, '2027-01-18 09:00'));
     Pay::paid($user, $other->id);
     Pay::pass($booking->refresh(), 800);
     $this->clock->set('2027-01-17 17:00:00');
