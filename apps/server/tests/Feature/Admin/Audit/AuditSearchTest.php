@@ -50,7 +50,7 @@ it('opens for nobody but an admin and a medical lead', function (string $role, b
     $may ? $page->assertOk() : $page->assertForbidden();
     $may ? $search->assertRedirect() : $search->assertForbidden();
     expect(audit24_logged())->toHaveCount($may ? 1 : 0);
-})->with([['ADM', true], ['ML', true], ['OPS', false], ['FIN', false], ['APR', false], ['ED', false]]);
+})->with([['ADM', true], ['ML', true], ['OPS', false], ['FIN', false], ['APR', false], ['CE', false]]);
 
 it('shows nothing before somebody searches, and writes nothing down for that', function (): void {
     AuditLogFixtures::row('setting.changed', 'settings', (string) Str::uuid7());

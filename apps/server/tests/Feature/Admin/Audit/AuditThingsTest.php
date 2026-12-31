@@ -9,6 +9,8 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\Recording;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\BookingFixtures;
+use Tests\Support\FlowsFixtures;
 use Tests\Support\RightsFixtures;
 
 /* Which things of the audit log are open: only those that no patient stands behind, asked from the tables themselves (plan-WP-24 decision 18). */
@@ -60,6 +62,8 @@ it('has a word for each kind in both languages', function (string $locale): void
 })->with(['bn', 'en']);
 
 it('finds what belongs to people through the foreign keys, and nothing of others', function (): void {
+    FlowsFixtures::boot();
+    BookingFixtures::shop();
     [$holder, $own, , $child] = RightsFixtures::family();
     $booking = Booking::factory()->create(['person_id' => $child->id, 'status' => 'completed']);
     $consult = Consult::factory()->closed()->create(['booking_id' => $booking->id]);
