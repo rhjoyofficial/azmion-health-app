@@ -54,6 +54,7 @@
     "staff_home.desk.held_payments": "আটকে রাখা পেমেন্ট",
     "staff_home.desk.second_person": "দ্বিতীয় জনের অপেক্ষায়",
     "staff_home.desk.withdrawals": "ডাক্তারদের টাকা তোলার আবেদন",
+    "staff_home.desk.batch_due": "ডাক্তারদের টাকা পাঠানোর তালিকা বানাতে হবে",
     "staff_home.desk.payout_batches": "ডাক্তারদের পেমেন্টের তালিকা",
     "staff_home.desk.differences": "ব্যাংকের সাথে অমিল",
     "staff_home.desk.wallet_payouts": "ওয়ালেট থেকে টাকা পাঠানো",

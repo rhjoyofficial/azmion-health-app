@@ -54,6 +54,7 @@
     "staff_home.desk.held_payments": "Payments on hold",
     "staff_home.desk.second_person": "Waiting for a second person",
     "staff_home.desk.withdrawals": "Withdrawals of doctors",
+    "staff_home.desk.batch_due": "A payout batch is due",
     "staff_home.desk.payout_batches": "Payout batches",
     "staff_home.desk.differences": "Differences with the bank",
     "staff_home.desk.wallet_payouts": "Payouts from wallets",

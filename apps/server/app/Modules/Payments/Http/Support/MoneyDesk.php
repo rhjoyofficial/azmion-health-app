@@ -15,13 +15,14 @@ use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
 use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyRights;
+use App\Modules\Payments\Support\PayoutPlan;
 use App\Modules\Payments\Support\RefundQueue;
 use Illuminate\Support\Facades\DB;
 
 /** The money that stands still until somebody of finance does something: the same questions as on the first page of money. */
 final readonly class MoneyDesk implements DeskWork
 {
-    public function __construct(private DeskCount $count, private RefundQueue $refunds, private WaitingRows $waiting) {}
+    public function __construct(private DeskCount $count, private RefundQueue $refunds, private WaitingRows $waiting, private PayoutPlan $plan) {}
 
     public function linesFor(User $staff): array
     {
@@ -36,6 +37,8 @@ final readonly class MoneyDesk implements DeskWork
             ...($refunds && $staff->can('payments.ledger.read') ? ['second_person' => fn (): ?DeskLine => $this->count->since($this->waiting->moments($staff), 'asked_at', MoneyAddress::HOME)] : []),
             ...($staff->can('payments.withdrawals.decide')
                 ? ['withdrawals' => fn (): ?DeskLine => $this->count->since(WithdrawalRequest::query()->where('status', 'requested'), 'created_at', MoneyAddress::WITHDRAWALS)] : []),
+            ...($staff->can(PayoutPlan::RIGHT) && $staff->can('payments.withdrawals.decide')
+                ? ['batch_due' => fn (): ?DeskLine => $this->count->due($this->plan->waiting(), 'due_at', MoneyAddress::WITHDRAWALS)] : []),
             ...($runs === [] ? [] : ['payout_batches' => fn (): ?DeskLine => $this->count->since(PayoutRun::query()->whereIn('status', $runs), 'created_at', MoneyAddress::BATCHES)]),
             // A refund that stands still is counted with the refunds.
             ...($staff->can('payments.reconciliation.run') ? ['differences' => fn (): ?DeskLine => $this->count->since(
