@@ -85,6 +85,8 @@ final class PaymentPages
                 'usesTokens' => $discount->tokenTaka > 0,
                 'mostTokenTaka' => $discount->mostTokenTaka,
                 'mostTokens' => $discount->mostTokenTaka * $discount->tokensPerTaka,
+                'freeTokens' => $discount->freeTokens,
+                'firstEnd' => $discount->firstEnd === null ? null : ['at' => $discount->firstEnd->toIso8601ZuluString(), 'tokens' => $discount->firstEndTokens],
             ],
         ];
     }

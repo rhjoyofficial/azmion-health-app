@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Http\Controllers\Api;
 
 use App\Core\Http\ListQuery;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
@@ -60,6 +61,8 @@ final class PaymentsController
             'coupon_taka' => $offer->discount->couponTaka,
             'uses_tokens' => $offer->discount->tokenTaka > 0,
             'most_token_taka' => $offer->discount->mostTokenTaka,
+            'free_tokens' => $offer->discount->freeTokens,
+            'first_end' => $offer->discount->firstEnd === null ? null : ['last_day' => DhakaTime::date($offer->discount->firstEnd), 'tokens' => $offer->discount->firstEndTokens],
             'is_paid_by_another' => $offer->isPaidByAnother,
             'running' => $offer->running,
             // Named only to somebody who may see that payment.
