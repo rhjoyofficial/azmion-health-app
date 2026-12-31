@@ -30,7 +30,7 @@
     "helper_page.send.nobody": "No doctor is on duty at the moment, so nothing can be sent.",
     "helper_page.send.open": "Send this to a doctor on duty",
     "helper_page.send.title": "What goes to the doctor",
-    "helper_page.send.hint": "Only your own lines go. Take the tick away from what the doctor should not read. It is free.",
+    "helper_page.send.hint": "Only your own lines go. Take the tick away from what the doctor should not read.",
     "helper_page.send.danger": "The doctor also sees that the helper found a danger sign.",
     "helper_page.send.go": "Send to the doctor",
     "helper_page.send.stop": "Do not send",
@@ -47,5 +47,14 @@
     "helper_page.answer.file": "A file was sent with this line.",
     "helper_page.answer.newest": "Back to the newest lines",
     "helper_page.answer.book": "Book a visit",
-    "helper_page.answer.back": "Back to the helper"
+    "helper_page.answer.back": "Back to the helper",
+    "helper_page.send.free": "It is free.",
+    "helper_page.send.fee": "It costs {taka}. A doctor sees it once you have paid.",
+    "helper_page.answer.unpaid": "This is not with a doctor yet: {taka} is open",
+    "helper_page.answer.unpaid_text": "A doctor sees it once you have paid. If it gets worse, do not wait: call 999.",
+    "helper_page.answer.pay_by": "You can pay until",
+    "helper_page.answer.pay": "Pay {taka}",
+    "helper_page.answer.unpaid_ended": "This was not sent, because it was not paid in time",
+    "helper_page.answer.unpaid_ended_text": "You can send it again from the helper. Money that came later goes back to you.",
+    "helper_page.paid": "Paid. Your question is with the doctors on duty."
 }

@@ -1613,6 +1613,121 @@ paths:
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
                 '503': { $ref: '#/components/responses/Problem' }
+    /doctor-chats/{chat}/checkout:
+        get:
+            operationId: quoteDoctorChatPayment
+            summary: 'What it costs now to send a talk to a doctor on duty, with and without the wallet.'
+            description: 'Only for a case that waits for its money (RT-47). Asked anew at every look; nothing is held by it. Send the sum of the chosen way back as total. running says that a payment is under way: this = of this talk and this login, due = another one that holds an open amount of before; its ids are null when this login may not see it. is_paid_by_another = somebody of the family is paying right now (send instead: true to pay in their place). is_open is false while paying is paused. Problem: nothing_to_pay (409). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/DoctorChatId' }
+            responses:
+                '200':
+                    description: The sums of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PaymentOffer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: payDoctorChat
+            summary: 'Pay the fee of a talk for a doctor on duty: open the page of the bank.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: it is paid and with the doctors. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/DoctorChatId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [use_wallet, total]
+                            properties:
+                                use_wallet: { type: boolean }
+                                total:
+                                    {
+                                        type: integer,
+                                        minimum: 0,
+                                        maximum: 10000000,
+                                    }
+                                instead: { type: boolean }
+                                coupon:
+                                    { type: [string, 'null'], maxLength: 64 }
+                                use_tokens: { type: boolean }
+            responses:
+                '201':
+                    description: The payment has started, or nothing was left to pay.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required:
+                                                [
+                                                    checkout_id,
+                                                    payment_id,
+                                                    is_paid,
+                                                    address,
+                                                ],
+                                            properties:
+                                                {
+                                                    checkout_id:
+                                                        {
+                                                            type: string,
+                                                            format: uuid,
+                                                        },
+                                                    payment_id:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                            format: uuid,
+                                                        },
+                                                    is_paid: { type: boolean },
+                                                    address:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                        },
+                                                },
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
     /payments/{payment}:
         get:
             operationId: showPaymentState
@@ -7051,6 +7166,13 @@ components:
             schema:
                 type: string
                 format: uuid
+        DoctorChatId:
+            name: chat
+            in: path
+            required: true
+            schema:
+                type: string
+                format: uuid
         ServiceOrderId:
             name: order
             in: path
@@ -9317,10 +9439,11 @@ components:
                 doctor:
                     type: object
                     additionalProperties: false
-                    required: [can_send, is_on_duty, chat_id]
+                    required: [can_send, is_on_duty, fee_taka, chat_id]
                     properties:
                         can_send: { type: boolean }
                         is_on_duty: { type: boolean }
+                        fee_taka: { type: integer, minimum: 0 }
                         chat_id: { type: [string, 'null'], format: uuid }
                 help:
                     oneOf:

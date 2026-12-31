@@ -30,7 +30,7 @@
     "helper_page.send.nobody": "এখন কোনো ডাক্তার দায়িত্বে নেই, তাই কিছু পাঠানো যাচ্ছে না।",
     "helper_page.send.open": "দায়িত্বরত ডাক্তারকে এটি পাঠান",
     "helper_page.send.title": "ডাক্তারের কাছে যা যাবে",
-    "helper_page.send.hint": "শুধু আপনার নিজের লেখা যাবে। ডাক্তার যা পড়বেন না, সেটির টিক তুলে দিন। এটি বিনামূল্যে।",
+    "helper_page.send.hint": "শুধু আপনার নিজের লেখা যাবে। ডাক্তার যা পড়বেন না, সেটির টিক তুলে দিন।",
     "helper_page.send.danger": "সহায়ক যে বিপদের লক্ষণ পেয়েছে, ডাক্তার সেটিও দেখবেন।",
     "helper_page.send.go": "ডাক্তারকে পাঠান",
     "helper_page.send.stop": "পাঠাবেন না",
@@ -47,5 +47,14 @@
     "helper_page.answer.file": "এই লেখার সঙ্গে একটি ফাইল পাঠানো হয়েছে।",
     "helper_page.answer.newest": "সবচেয়ে নতুন লেখায় ফিরে যান",
     "helper_page.answer.book": "ভিজিট বুক করুন",
-    "helper_page.answer.back": "সহায়কে ফিরে যান"
+    "helper_page.answer.back": "সহায়কে ফিরে যান",
+    "helper_page.send.free": "এটি বিনামূল্যে।",
+    "helper_page.send.fee": "এর জন্য {taka} লাগবে। টাকা দেওয়ার পর ডাক্তার এটি দেখবেন।",
+    "helper_page.answer.unpaid": "এটি এখনও ডাক্তারের কাছে যায়নি: {taka} দেওয়া বাকি",
+    "helper_page.answer.unpaid_text": "টাকা দেওয়ার পর ডাক্তার এটি দেখবেন। অবস্থা খারাপ হলে অপেক্ষা করবেন না: 999 নম্বরে কল করুন।",
+    "helper_page.answer.pay_by": "টাকা দেওয়া যাবে",
+    "helper_page.answer.pay": "{taka} দিন",
+    "helper_page.answer.unpaid_ended": "সময়মতো টাকা দেওয়া হয়নি, তাই এটি পাঠানো হয়নি",
+    "helper_page.answer.unpaid_ended_text": "সহায়ক থেকে আবার পাঠাতে পারবেন। দেরিতে আসা টাকা আপনার কাছে ফেরত যাবে।",
+    "helper_page.paid": "টাকা দেওয়া হয়েছে। আপনার প্রশ্ন দায়িত্বরত ডাক্তারদের কাছে গেছে।"
 }

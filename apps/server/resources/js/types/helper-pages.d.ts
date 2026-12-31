@@ -62,8 +62,14 @@ export type HelperTalk = {
     lines: HelperLine[];
     /** Why: there are older ones. */
     hasMore: boolean;
-    /** Why: the button "send to a doctor on duty". `chatId`: the newest case of this talk, to open it. */
-    doctor: { canSend: boolean; isOnDuty: boolean; chatId: string | null };
+    /** Why: the button "send to a doctor on duty". `chatId`: the newest case of this talk, to open it; none that nobody paid. */
+    doctor: {
+        canSend: boolean;
+        isOnDuty: boolean;
+        /** Why: said before it is sent. 0: free, as a danger always is. */
+        feeTaka: number;
+        chatId: string | null;
+    };
     /** Why: 999, helplines, hospitals. Only at the level `danger`. */
     help: HelpNow | null;
 };
@@ -83,7 +89,15 @@ export type DoctorAnswer = {
     /** Why: names the case in the address of older lines. */
     id: string;
     /** Why: `late` says "not answered yet, you can book". No time is promised before. */
-    state: 'waiting' | 'late' | 'answered' | 'closed';
+    state:
+        | 'unpaid'
+        | 'unpaid_ended'
+        | 'waiting'
+        | 'late'
+        | 'answered'
+        | 'closed';
+    /** Why: no doctor sees it before it is paid. Null: nothing is open. */
+    fee: { taka: number; payBy: string | null; payUrl: string } | null;
     /** Why: at most 50, the oldest first. */
     lines: {
         id: string;

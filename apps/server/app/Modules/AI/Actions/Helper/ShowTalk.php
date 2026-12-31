@@ -48,12 +48,13 @@ final readonly class ShowTalk
         ];
     }
 
-    /** @return array{canSend: bool, isOnDuty: bool, chatId: string|null} */
+    /** @return array{canSend: bool, isOnDuty: bool, feeTaka: int, chatId: string|null} */
     private function doctor(AiChatSession $talk): array
     {
         $canSend = $talk->closed_at === null && $this->send->isOn();
 
-        return ['canSend' => $canSend, 'isOnDuty' => $canSend && $this->send->isSomebodyThere(), 'chatId' => $this->chats->newest($talk->id)];
+        return ['canSend' => $canSend, 'isOnDuty' => $canSend && $this->send->isSomebodyThere(), 'feeTaka' => $this->send->feeTaka($talk),
+            'chatId' => $this->chats->newest($talk->id, $talk->highest_triage === Talks::DANGER)];
     }
 
     /**
