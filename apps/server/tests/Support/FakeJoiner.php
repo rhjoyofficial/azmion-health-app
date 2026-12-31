@@ -22,6 +22,9 @@ final class FakeJoiner
     /** What happens elsewhere while the film is made, once. */
     public ?\Closure $meanwhile = null;
 
+    /** Its container does not run: it never says "nothing to do" again by itself. */
+    public bool $isAway = false;
+
     private function __construct(public readonly string $folder) {}
 
     public static function bind(): self
@@ -59,8 +62,12 @@ final class FakeJoiner
     private function work(): void
     {
         if (! is_file("{$this->folder}/in/go")) {
+            // Like the real one (join.py): it says so only at its next look, half a second after the last film was taken away.
+            $this->isAway || $this->lives();
+
             return;
         }
+        File::delete("{$this->folder}/signs/idle");
         $order = json_decode((string) file_get_contents("{$this->folder}/in/order"), true, flags: JSON_THROW_ON_ERROR);
         $this->orders[] = $order;
         [$meanwhile, $this->meanwhile] = [$this->meanwhile, null];

@@ -65,7 +65,6 @@ function watch16_url(CallScene $scene, bool $isDoctor = false): string
 function watch16_compose(): void
 {
     for ($i = 0; $i < 10 && RecordingReplay::query()->whereIn('status', ['queued', 'composing'])->exists(); $i++) {
-        test()->joiner->lives();
         app()->call([new ComposeReplayJob(RecordingReplay::query()->whereIn('status', ['queued', 'composing'])->value('id')), 'handle']);
     }
 }
@@ -169,6 +168,20 @@ it('ends a viewing after five minutes of silence, and a copy after its time', fu
     expect(RecordingReplay::query()->sole()->status)->toBe('expired')
         ->and(StoredFile::query()->where('bucket', 'replay-cache')->whereNull('deleted_at')->count())->toBe(0)
         ->and(StoredFile::query()->where('bucket', 'recordings')->whereNull('deleted_at')->count())->toBeGreaterThan(0);
+});
+
+it('goes on with the second film when the joiner was away after the first', function (): void {
+    $scene = watch16_over();
+    $joiner = test()->joiner;
+    $joiner->meanwhile = fn () => $joiner->isAway = true;
+    watch16_as($scene->patient);
+    $this->postJson(watch16_url($scene))->assertOk()->assertJson(['copy' => 'making']);
+    expect(RecordingReplay::query()->sole()->only(['status', 'tries']))->toBe(['status' => 'queued', 'tries' => 0])->and(RecordingReplayFile::query()->count())->toBe(1);
+
+    $joiner->isAway = false;
+    $scene->clock->advance('61 seconds');
+    dispatch_sync(new ClearReplaysJob);
+    expect(RecordingReplay::query()->sole()->only(['status', 'tries']))->toBe(['status' => 'ready', 'tries' => 0])->and(RecordingReplayFile::query()->count())->toBe(2);
 });
 
 it('tries a film twice, says that it failed, and lets the next person ask again', function (): void {
