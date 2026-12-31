@@ -46,7 +46,7 @@ Tests against a real call server: group `livekit` (`tests/Feature/Calls/RemovedT
 
 - The end of a consult belongs to WP-17: `Actions/WriteConsultEnd` is called by `ConsultClosing` of the Prescriptions module and by nobody else, inside a transaction that holds booking and consult. `Support/ConsultStates` gives a consult as plain values to a module that may not use these models; it asks nobody's right.
 - `call_drops.refund_id` and `support_task_id` get their FKs in migration 001100 (lead).
-- WP-24: the health worker's way into a call goes through `Support/MayEnter`.
+- WP-24: a health worker comes into the call of a consult that was booked with help, while their session with the patient is open (`Support/MayEnter`, role `health_worker`, `routes/hw-call.php`). They count as the side of the patient, who sits beside them. No chat, no papers, no guests, no bell; and never as the doctor of the consult under another login.
 
 ## What goes after its time (plan-WP-25)
 
