@@ -19,6 +19,9 @@ import type {
     PartnerOrderPage,
     WithdrawReason,
 } from '@/types/service-pages';
+import { Medicine } from './parts/medicine';
+import type { OfferedLine } from './parts/medicine';
+import { orderWord } from './parts/words';
 
 export default function PartnerOrder(props: PartnerOrderPage) {
     const { t } = useI18n();
@@ -35,7 +38,10 @@ export default function PartnerOrder(props: PartnerOrderPage) {
     const [name, setName] = useState(props.visitor?.name ?? '');
     const [phone, setPhone] = useState(props.visitor?.phone ?? '');
 
-    const send = (url: string | null, data: Record<string, string> = {}) => {
+    const send = (
+        url: string | null,
+        data: Record<string, string | OfferedLine[]> = {},
+    ) => {
         if (url === null || busy) {
             return;
         }
@@ -74,23 +80,34 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                             order.status === 'requested' ? 'warning' : 'neutral'
                         }
                     >
-                        {t(`partner_desk.status.${order.status}`)}
+                        {t(`partner_desk.${orderWord(order)}`)}
                     </Badge>
                 </div>
+                {order.answerBy === null ? null : (
+                    <p className="text-body text-text-primary">
+                        {t('partner_desk.answer_by', {
+                            time: format.dateTime(order.answerBy),
+                        })}
+                    </p>
+                )}
                 <dl className="grid gap-3 sm:grid-cols-2">
-                    <Fact label={t('partner_desk.patient')}>
-                        {patient.name ?? t('partner_desk.unknown')}
-                    </Fact>
-                    <Fact label={t('partner_desk.age')}>
-                        {patient.age === null
-                            ? t('partner_desk.unknown')
-                            : format.number(patient.age)}
-                    </Fact>
-                    <Fact label={t('partner_desk.sex')}>
-                        {patient.sex === null
-                            ? t('partner_desk.unknown')
-                            : t(`partner_desk.sex.${patient.sex}`)}
-                    </Fact>
+                    {patient === null ? null : (
+                        <>
+                            <Fact label={t('partner_desk.patient')}>
+                                {patient.name ?? t('partner_desk.unknown')}
+                            </Fact>
+                            <Fact label={t('partner_desk.age')}>
+                                {patient.age === null
+                                    ? t('partner_desk.unknown')
+                                    : format.number(patient.age)}
+                            </Fact>
+                            <Fact label={t('partner_desk.sex')}>
+                                {patient.sex === null
+                                    ? t('partner_desk.unknown')
+                                    : t(`partner_desk.sex.${patient.sex}`)}
+                            </Fact>
+                        </>
+                    )}
                     {order.visitFrom === null ? null : (
                         <Fact label={t('partner_desk.visit')}>
                             {format.dateTime(order.visitFrom)}
@@ -103,7 +120,7 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                             ) : (
                                 <a
                                     href={`tel:${contact.phone}`}
-                                    className="underline"
+                                    className="inline-flex min-h-touch items-center underline"
                                 >
                                     {contact.phone}
                                 </a>
@@ -126,17 +143,35 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                 </dl>
                 {contact === null ? (
                     <p className="text-body text-text-secondary">
-                        {t('partner_desk.contact_gone')}
+                        {t(
+                            patient === null
+                                ? 'partner_desk.medicine_gone'
+                                : 'partner_desk.contact_gone',
+                        )}
                     </p>
                 ) : null}
             </AdminCard>
-            <AdminCard title={t('partner_desk.lines')}>
-                <ul className="flex flex-col gap-2 text-body text-text-primary">
-                    {props.lines.map((line, index) => (
-                        <li key={index}>{line.name}</li>
-                    ))}
-                </ul>
-            </AdminCard>
+            {props.lines.length === 0 ? null : (
+                <AdminCard title={t('partner_desk.lines')}>
+                    <ul className="flex flex-col gap-2 text-body text-text-primary">
+                        {props.lines.map((line, index) => (
+                            <li key={index}>{line.name}</li>
+                        ))}
+                    </ul>
+                </AdminCard>
+            )}
+            {props.medicine === null ? null : (
+                <Medicine
+                    medicine={props.medicine}
+                    errors={errors}
+                    busy={busy}
+                    onOffer={
+                        actions.offer === null || !props.medicine.isValid
+                            ? null
+                            : (lines) => send(actions.offer, { lines })
+                    }
+                />
+            )}
             {actions.accept === null && actions.decline === null ? null : (
                 <div className="flex flex-wrap gap-3 max-sm:flex-col">
                     {actions.accept === null ? null : (
@@ -280,6 +315,24 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                     )}
                 </AdminCard>
             )}
+            {actions.packed === null ? null : (
+                <Button
+                    className="self-start max-sm:self-stretch"
+                    loading={busy}
+                    onClick={() => send(actions.packed)}
+                >
+                    {t('partner_desk.packed')}
+                </Button>
+            )}
+            {actions.onTheWay === null ? null : (
+                <Button
+                    className="self-start max-sm:self-stretch"
+                    loading={busy}
+                    onClick={() => send(actions.onTheWay)}
+                >
+                    {t('partner_desk.on_the_way')}
+                </Button>
+            )}
             {actions.complete === null ? null : (
                 <Button
                     className="self-start max-sm:self-stretch"
@@ -301,7 +354,9 @@ export default function PartnerOrder(props: PartnerOrderPage) {
                             last={index === props.history.length - 1}
                             title={
                                 event.note === null
-                                    ? t(`partner_desk.status.${event.status}`)
+                                    ? t(
+                                          `partner_desk.${orderWord({ ...event, kind: order.kind })}`,
+                                      )
                                     : t(`partner_desk.event.${event.note}`)
                             }
                             meta={format.dateTime(event.at)}

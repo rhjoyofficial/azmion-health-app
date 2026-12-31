@@ -334,7 +334,7 @@ components:
               medicine:
                 nullable: true
                 allOf: [ { $ref: '#/components/schemas/Medicine' } ]
-              source_lines: { type: array, maxItems: 40, items: { type: integer, minimum: 1 } }
+              source_lines: { type: array, maxItems: 6, items: { type: integer, minimum: 1 } }
               confidence_bp: { $ref: '#/components/schemas/Sure' }
         not_heard:
           type: array

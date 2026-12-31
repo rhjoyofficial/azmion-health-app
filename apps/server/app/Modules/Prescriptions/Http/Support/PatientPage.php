@@ -111,6 +111,9 @@ final readonly class PatientPage
             ], $shown->versions),
             'officePhone' => $this->settings->string('brand.support_phone'),
             'reportUrl' => $this->reportUrl($shown, $viewer),
+            // Sending medicines to a pharmacy (plan-WP-22 decision 5), with the yes of the own side.
+            'pharmacyUrl' => $shown->isNewest() && $version->status === 'signed' && $shown->words->lines !== [] && PatientPapers::isOwnSide($basis)
+                && in_array('medicine', $this->settings->list('services.enabled_kinds'), true) ? self::url($id, '/pharmacy') : null,
             // The next visit is with the doctor who wrote this (decision 38).
             'bookUrl' => $shown->words->followUpOn !== null && $version->status === 'signed' && PatientPapers::isOwnSide($basis)
                 ? self::bookUrl($personId, $shown->prescription->doctor_id) : null,

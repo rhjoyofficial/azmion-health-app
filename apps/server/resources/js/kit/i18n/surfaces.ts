@@ -278,6 +278,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'money_office',
         'nav',
         'notices',
+        'office_orders',
         'papers',
         // WP-16b.
         'recording',

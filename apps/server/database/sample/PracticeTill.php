@@ -14,6 +14,8 @@ use App\Modules\Payments\Gateway\PracticeButton;
 use App\Modules\Payments\Gateway\PracticeGateway;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Services\Models\ServiceOrder;
+use App\Modules\Services\Support\OrderPurpose;
 use RuntimeException;
 
 /**
@@ -41,7 +43,19 @@ final class PracticeTill
     {
         $version = $this->texts->text('bn')->version ?? throw new RuntimeException('The sample payments need the consent text: db:seed must run first.');
         $this->consent->handle($payer, $booking->person_id, $booking->id, $version, 'bn');
-        $started = $this->start->handle($payer, 'booking', $booking->id, useWallet: false, shownTaka: $booking->fee_taka);
+
+        return $this->atTheBank($payer, 'booking', $booking->id, $booking->fee_taka, $button);
+    }
+
+    /** An order at a partner whose price is fixed (plan-WP-22). */
+    public function payOrder(User $payer, ServiceOrder $order): Payment
+    {
+        return $this->atTheBank($payer, OrderPurpose::TYPE, $order->id, $order->total_taka, PracticeButton::Paid);
+    }
+
+    private function atTheBank(User $payer, string $purpose, string $id, int $taka, PracticeButton $button): Payment
+    {
+        $started = $this->start->handle($payer, $purpose, $id, useWallet: false, shownTaka: $taka);
         $payment = Payment::query()->findOrFail($started->paymentId);
         $this->bank->press($payment->tran_id, $button);
         $this->settle->handle($payment->id, $this->bank->ask($payment->tran_id));

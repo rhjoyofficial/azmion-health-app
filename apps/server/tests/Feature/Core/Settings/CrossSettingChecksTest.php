@@ -48,6 +48,7 @@ use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
 use App\Modules\Prescriptions\Enums\DoseUnit;
 use App\Modules\Prescriptions\Settings\RxNumbers;
+use App\Modules\Services\Settings\AnswerHoursInOrder;
 use App\Modules\Services\Settings\ReportsWaitForAlarms;
 use App\Modules\Services\Settings\VisitWindows;
 use App\Modules\Vault\Settings\FoldWithinAcknowledge;
@@ -128,7 +129,7 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         // PrescriptionsServiceProvider (plan-WP-17 decision 41).
         RxNumbers::class,
         // ServicesServiceProvider (plan-WP-22): the parts of the day of a visit, and reports only when an alarm is heard.
-        VisitWindows::class, ReportsWaitForAlarms::class,
+        VisitWindows::class, ReportsWaitForAlarms::class, AnswerHoursInOrder::class,
         // VaultServiceProvider (plan-WP-18 decisions 28 and 48).
         ShareCustomMaxCoversPresets::class, UploadTargetReadable::class, FoldWithinAcknowledge::class, ValuesOpenNeedsSms::class,
         // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
@@ -557,6 +558,13 @@ it('holds a new length against a height that is only planned', function (): void
     crossCheckSave('videos.max_minutes', 20);
 });
 
+it('reminds a partner before its order ends (plan-WP-22 decision 14)', function (): void {
+    crossCheckRefused('services.answer_hours', 24, 'must be below services.answer_max_hours');
+    crossCheckRefused('services.answer_max_hours', 4, 'must be below services.answer_max_hours');
+    crossCheckSave('services.answer_max_hours', 48);
+    crossCheckSave('services.answer_hours', 24);
+});
+
 describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
     it('says yes or no for each notice, and takes only names it knows', function (): void {
         $default = app(SettingsService::class)->fresh(SmsByNotice::KEY);
@@ -564,6 +572,7 @@ describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
         expect($default)->toEqual([
             'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false, 'complaint_answer' => true,
             'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
+            'order_ended' => true, 'partner_waiting' => true, 'order_priced' => true,
         ]);
         crossCheckSave(SmsByNotice::KEY, ['payment' => true] + $default);
         // A name that is missing counts as its default, so a later package can add one.

@@ -57,6 +57,9 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
     // The same guard again with the same door for sample people, and a second one for the end of the years (plan-WP-25, RetentionRulesTest).
     'database/migrations/2026_12_31_025000_create_retention_runs.php',
+    // service_orders_delete_guard, service_order_events_guard, service_order_items_frozen: an order of a sample PERSON at a partner goes with
+    // sample:reset only (plan-WP-22, ServiceSampleTest).
+    'database/migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',
     // perks_refuse_delete_but_sample: codes used, discounts given back and waiting consults of a sample LOGIN (Wp14SchemaTest).
     'database/migrations/2026_12_30_014000_put_discounts_aside.php',
     // perks_refuse_delete_but_sample_login and the token book: tokens, steps and invites of a sample LOGIN (Wp14bSchemaTest, MoneySampleTest).

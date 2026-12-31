@@ -17,7 +17,10 @@ final class EndOrder
 {
     private const int ALL_BP = 10000;
 
-    public function __construct(private readonly OrderMoves $moves, private readonly Clock $clock) {}
+    /** The patient's side did this itself, or let it run out: no notice tells them. */
+    private const array OWN_DOING = ['cancelled_by_patient', 'not_paid'];
+
+    public function __construct(private readonly OrderMoves $moves, private readonly OrderNotices $notices, private readonly Clock $clock) {}
 
     /**
      * @param  ServiceOrder  $order  as OrderMoves::hold() gave it
@@ -31,6 +34,13 @@ final class EndOrder
         // With the end the phone and the address go from the page of the partner.
         $hidden = $order->sent_at === null ? [] : ['contact_hidden_at' => $this->clock->now()];
         $this->moves->change($order, $status, ['status' => $status, ...$owed, ...$hidden], $note, $by);
+        if (! in_array($note, self::OWN_DOING, true)) {
+            $this->notices->patient($order, OrderNotices::ENDED);
+        }
+        // Whoever said no knows it.
+        if ($order->sent_at !== null && $reason !== 'partner_declined') {
+            $this->notices->partner($order, OrderNotices::STOPPED);
+        }
         $id = $order->id;
         DB::afterCommit(static fn () => OrderEnded::dispatch($id));
     }
