@@ -67,7 +67,8 @@ final class JoinRoom
         return false;
     }
 
-    private function isIdle(): bool
+    /** Asked once and at once: for the health page, which may not wait. */
+    public function isIdle(): bool
     {
         $sign = $this->path('signs/idle');
         clearstatcache(true, $sign);
