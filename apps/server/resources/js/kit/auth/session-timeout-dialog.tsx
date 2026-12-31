@@ -28,6 +28,7 @@ import {
     MessagesSquare,
     Pill,
     ShieldCheck,
+    Sparkles,
     Stethoscope,
     TimerReset,
     UserRound,
@@ -447,6 +448,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/app/prescriptions',
             permission: 'prescriptions.prescriptions.read',
         },
+        // WP-21: the helper, about the person who is picked.
+        {
+            key: 'helper',
+            labelKey: 'nav.patient.helper',
+            icon: Sparkles,
+            href: '/app/helper',
+            permission: 'ai.helper.use',
+        },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
             key: 'account',
@@ -710,6 +719,7 @@ export function AuthWorkArea({
         | 'application'
         | 'schedule'
         | 'prescriptions'
+        | 'helper'
         | 'reports'
         | 'critical-alerts'
         | 'shared-records'

@@ -109,3 +109,26 @@ export type DoctorAnswerPage = {
     bookUrl: string;
     helperUrl: string;
 };
+
+/** component `patient/helper/index` */
+export type HelperPage = {
+    /** Why: the bar "acting for". Null: the own talk. */
+    barName: string | null;
+    /** Why: whom it is about stands in every heading. */
+    person: { id: string; name: string };
+    /** Why: false: no list of danger words is published, so nobody could be warned. */
+    isOpen: boolean;
+    /** Why: what the helper is and what it is not, written by our medical lead. */
+    rule: { bn: string; en: string };
+    /** Why: the buttons of the approved texts. */
+    topics: { code: string; titleBn: string; titleEn: string }[];
+    /** Why: the buttons "what is it for". */
+    medicines: { id: string; name: string }[];
+    /** Why: how long one line may be. */
+    longest: number;
+    /** Why: the talk that is open. */
+    talk: HelperTalk | null;
+    talksUrl: string;
+    emergencyUrl: string;
+    doctorsUrl: string;
+};
