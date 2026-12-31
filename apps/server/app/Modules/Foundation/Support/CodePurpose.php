@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Support;
 
 use App\Core\Notify\Pot;
 use App\Modules\Foundation\SignIn\Surface;
+use LogicException;
 
 /**
  * Why a phone code is sent (RT-50, the `otp_codes.purpose` values). Seven purposes may be asked for on a request;
@@ -91,6 +92,27 @@ enum CodePurpose: string
     public function isForSomebodyElse(): bool
     {
         return in_array($this, [self::CaregiverInvite, self::ConsentProof, self::AssistSession], true);
+    }
+
+    /**
+     * Does a code of this purpose belong to the login that asked for it (plan-WP-24 decision 20)? True: always; false: never; null: when a
+     * health worker began the sign-up of somebody beside them. The table holds the same rule (otp_codes_asked_by_check).
+     */
+    public function namesAsker(): ?bool
+    {
+        return match ($this) {
+            self::AssistSession, self::ConsentProof => true,
+            self::SignUp => null,
+            default => false,
+        };
+    }
+
+    /** @throws LogicException when the code that is asked for would belong to nobody, or to somebody it must not name */
+    public function assertAsker(?string $askedByUserId): void
+    {
+        if ($this->namesAsker() !== null && $this->namesAsker() !== ($askedByUserId !== null)) {
+            throw new LogicException("a code {$this->value} ".($askedByUserId === null ? 'belongs to the login that asks' : 'names nobody who asked'));
+        }
     }
 
     /** @return list<string> */

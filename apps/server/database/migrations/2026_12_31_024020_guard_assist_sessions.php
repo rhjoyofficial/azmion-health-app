@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
  * A session of a health worker (plan-WP-24, part 24c): one code opens one session, one patient has one open session whoever helps, whose it
  * is and how long it lasts never changes, and an end is an end. Nothing has written this table before, so `phone_hash` may be NOT NULL at once.
  *
+ * The code belongs to the worker who asked for it (`otp_codes.asked_by_user_id`): it opens no session of anybody else.
+ *
  * The code is cleared away a day after its end (PruneAuthRecords), so the link to it empties itself and the session stays.
  */
 return new class extends Migration
@@ -16,6 +18,12 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
+            ALTER TABLE otp_codes
+                ADD COLUMN asked_by_user_id uuid NULL,
+                ADD CONSTRAINT otp_codes_asked_by_user_id_foreign FOREIGN KEY (asked_by_user_id) REFERENCES users (id) ON DELETE RESTRICT,
+                ADD CONSTRAINT otp_codes_asked_by_check CHECK (
+                    purpose = 'sign_up' OR (purpose IN ('assist_session','consent_proof')) = (asked_by_user_id IS NOT NULL));
+
             ALTER TABLE assist_sessions
                 ADD COLUMN phone_hash bytea NOT NULL,
                 ADD COLUMN code_id uuid NULL,
@@ -49,6 +57,7 @@ return new class extends Migration
                     END IF;
                     IF (NEW.opened_by = 'lookup_code' OR NEW.code_id IS NOT NULL) AND NOT EXISTS (
                         SELECT 1 FROM otp_codes c WHERE c.id = NEW.code_id AND c.phone_hash = NEW.phone_hash AND c.consumed_at IS NOT NULL
+                          AND c.asked_by_user_id = NEW.health_worker_user_id
                           AND (c.purpose = 'assist_session' OR (NEW.opened_by = 'registered_here' AND c.purpose = 'sign_up'))) THEN
                         RAISE EXCEPTION 'assist session %: the code that opens it is not the one of this number', NEW.id USING ERRCODE = 'restrict_violation';
                     END IF;
@@ -99,6 +108,10 @@ return new class extends Migration
                 DROP COLUMN closed_by,
                 DROP COLUMN code_id,
                 DROP COLUMN phone_hash;
+            ALTER TABLE otp_codes
+                DROP CONSTRAINT otp_codes_asked_by_check,
+                DROP CONSTRAINT otp_codes_asked_by_user_id_foreign,
+                DROP COLUMN asked_by_user_id;
             SQL);
     }
 };

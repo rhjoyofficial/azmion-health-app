@@ -259,7 +259,7 @@ return [
         'medicine_interactions.end_confirmed_by', 'medicine_interactions.ended_by', 'medicine_interactions.entered_by',
         'money_approvals.decided_by', 'money_approvals.requested_by', 'money_differences.solved_by', 'no_show_records.overridden_by',
         'notification_templates.edited_by', 'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_items.marked_by', 'payout_runs.approved_by',
-        'payout_runs.created_by', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
+        'payout_runs.created_by', 'otp_codes.asked_by_user_id', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by',
         'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',

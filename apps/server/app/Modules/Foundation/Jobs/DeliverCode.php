@@ -41,6 +41,7 @@ use Illuminate\Support\Str;
  * | phone_change_old           | the signed-in active account holds this number             | phone_change_old     |
  * | phone_change_new           | the signed-in account is active (the number is the new one) | phone_change_new    |
  * | phone_move_new             | always, for any number (plan-WP-08 decision 37)            | phone_move_new       |
+ * | assist_session             | always; the real code only to an active patient account, any other number gets a stand-in row (plan-WP-24 decision 20) | assist_session |
  * | doctor_sign_up             | no account of the surface's kinds, in any status, holds the number (plan-WP-11 decision 5) | doctor_sign_up |
  *
  * The row names the surface's audience (departure B-A2): VerifyCode passes it only on a surface of that audience.
@@ -86,6 +87,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         // Null in a job that the version before WP-15 queued.
         public readonly ?string $key = null,
         public readonly ?bool $isKnownDevice = null,
+        // The health worker who asks for somebody beside them (plan-WP-24 decision 20). Unset in a job that an older version queued.
+        public readonly ?string $askedByUserId = null,
     ) {
         $this->onQueue(QueueName::Critical);
     }
@@ -134,7 +137,17 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     private function pot(CodePurpose $stored, string $phoneHash): Pot
     {
         return $stored->pot($this->surface, $stored->isForSomebodyElse()
-            && User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->where('status', 'active')->exists());
+            && $this->isOfActivePatient($phoneHash));
+    }
+
+    private function isOfActivePatient(string $phoneHash): bool
+    {
+        return User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->where('status', 'active')->exists();
+    }
+
+    private function askedBy(): ?string
+    {
+        return $this->askedByUserId ?? null;
     }
 
     /** Unset, not null, in a job that the version before WP-15 queued. */
@@ -162,7 +175,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     {
         $now = $clock->now();
         $kept = OtpCode::query()->where('phone_hash', Bytea::literal($phoneHash))->where('audience', $this->surface->audience())
-            ->whereIn('purpose', $this->purpose->storedValues())->whereNull('consumed_at')->where('expires_at', '>', $now->format('Y-m-d H:i:s.uP'))
+            ->whereIn('purpose', $this->purpose->storedValues())->where('asked_by_user_id', $this->askedBy())->whereNull('consumed_at')->where('expires_at', '>', $now->format('Y-m-d H:i:s.uP'))
             ->where('created_at', '>=', $now->subMinutes(self::LIVES * $minutes - $minutes)->format('Y-m-d H:i:s.uP'))
             ->toBase()->update(['attempts' => 0, 'expires_at' => $now->addMinutes($minutes)->format('Y-m-d H:i:s.uP'), 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
         if ($kept === 0) {
@@ -200,6 +213,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
                 'purpose' => $stored->value,
                 'audience' => $this->surface->audience(),
                 'code_hash' => $hasher->hash($id, $code),
+                'asked_by_user_id' => $this->askedBy(),
                 'attempts' => 0,
                 'expires_at' => $now->addMinutes($minutes),
                 'created_at' => $now,
@@ -237,6 +251,9 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             CodePurpose::DoctorSignUp => [$accounts->isEmpty() ? CodePurpose::DoctorSignUp : null, null, false],
             // plan-WP-15 decision 34: a phone of our people, asked for by an admin with a fresh second step; it needs no account.
             CodePurpose::AlarmPhone => [CodePurpose::AlarmPhone, null, false],
+            // plan-WP-24 decision 20: a health worker asks on the surface of our people for the number of a patient beside them. Whether
+            // an account holds it and in what state, the next step does not tell.
+            CodePurpose::AssistSession => [CodePurpose::AssistSession, null, ! $this->isOfActivePatient($phoneHash)],
             default => [null, null, false],
         };
     }

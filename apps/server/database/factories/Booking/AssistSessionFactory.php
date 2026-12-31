@@ -31,6 +31,7 @@ final class AssistSessionFactory extends Factory
             'phone_hash' => random_bytes(32),
             'code_id' => fn (array $attributes): string => OtpCode::factory()->create([
                 'purpose' => 'assist_session', 'audience' => 'staff', 'phone_hash' => $attributes['phone_hash'], 'consumed_at' => CarbonImmutable::now(),
+                'asked_by_user_id' => $attributes['health_worker_user_id'],
             ])->id,
             'code_verified_at' => CarbonImmutable::now(),
             'booking_id' => null,
