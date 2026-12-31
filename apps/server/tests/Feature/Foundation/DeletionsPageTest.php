@@ -6,14 +6,18 @@ use App\Core\DataRights\Retention\Models\RetentionRun;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Actions\ReleaseRetentionRun;
 use App\Modules\Foundation\Jobs\RunReleasedRetentionJob;
 use App\Modules\Foundation\Models\DeletionLog;
 use App\Modules\Foundation\Models\FraudSignal;
 use App\Modules\Foundation\Support\AuthProblem;
+use App\Modules\Foundation\Support\PermissionSet;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
+use Tests\Support\AdminGrants;
 use Tests\Support\MessageFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
@@ -113,6 +117,24 @@ it('lets a stopped run go on: exactly what it had counted, never what is under a
 
     w25e_release($run)->assertSessionHasErrors('form');
     expect(AccessFixtures::audits('retention_run.released'))->toHaveCount(1);
+});
+
+it('lets somebody who may only look see the page without the button, and never release: 403, no job, nothing deleted', function (): void {
+    Bus::fake([RunReleasedRetentionJob::class]);
+    $run = w25e_stopped();
+    $reader = AccessFixtures::actor(['OPS']);
+    AdminGrants::unguarded(fn () => DB::statement("INSERT INTO role_permissions (role_id, permission_id)
+        SELECT r.id, p.id FROM roles r, permissions p WHERE r.code = 'OPS' AND p.key = 'foundation.backups.read_status'"));
+    app(PermissionSet::class)->flush();
+    RightsFixtures::panel($reader, stepUp: true);
+
+    expect($reader->can('foundation.backups.read_status'))->toBeTrue()->and($reader->can('foundation.retention.release'))->toBeFalse()
+        ->and(w25e_rule()['last'])->toMatchArray(['id' => $run->id, 'status' => 'stopped', 'releaseUrl' => null]);
+    $this->postJson(W25_PAGE."/runs/{$run->id}/release", ['reason' => W25_WHY])->assertForbidden();
+    // The door inside asks again, whoever calls it.
+    expect(fn () => app(ReleaseRetentionRun::class)->handle($reader, $run->id, W25_WHY))->toThrow(AuthorizationException::class)
+        ->and($run->refresh()->released_at)->toBeNull()->and(FraudSignal::query()->count())->toBe(11);
+    Bus::assertNotDispatched(RunReleasedRetentionJob::class);
 });
 
 it('deletes nothing when the time was changed after the count', function (): void {
