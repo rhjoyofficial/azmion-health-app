@@ -29,7 +29,7 @@ it('shows the patient nothing of what the AI heard or wrote', function (): void 
     $talk = TalkFixtures::on($booking);
     $talk->piece('patient');
     $talk->over();
-    OfficeFixtures::signIn($user, Surface::Patient);
+    OfficeFixtures::signIn($user, Surface::PatientWeb);
     $this->withoutVite();
     $opened = 0;
     foreach (['/app', '/app/bookings', "/app/bookings/{$booking->id}", "/app/consults/{$talk->consultId}/recording", "/app/people/{$person->id}/recordings",
