@@ -83,7 +83,9 @@ sh "$here/restore.sh" $T-data >/dev/null 2>&1; expect 'a restore never goes over
 
 # The loss: two people are erased after the copy, and then the database is gone with its last minutes. The second one has an order that runs in the
 # copy and ended before the erasure, so nobody can erase them again at once (README, "Coming back", step 7).
-person=$(q "SELECT p.id FROM persons p JOIN users u ON u.id = p.user_id WHERE u.account_kind = 'patient' AND p.erased_at IS NULL AND u.phone_hash IS NOT NULL AND NOT EXISTS (SELECT 1 FROM service_orders o WHERE o.person_id = p.id AND o.status NOT IN ('completed','cancelled','rejected')) ORDER BY p.id LIMIT 1")
+# The first one is somebody of whom the app itself says that nothing is open: no order, no booking, no money.
+person=$(app tinker --execute "foreach (App\\Modules\\Accounts\\Models\\Person::query()->whereNull('erased_at')->whereIn('user_id', App\\Models\\User::query()->where('account_kind', 'patient')->select('id'))->orderBy('id')->get() as \$one) { if (app(App\\Modules\\Accounts\\Support\\DeletionChecks::class)->openThingsOf(\$one) === []) { print('nothing-open='.\$one->id.PHP_EOL); break; } }" | sed -n 's/.*nothing-open=\([0-9a-f-]*\).*/\1/p' | head -1)
+[ -n "$person" ] || no 'somebody with nothing open'
 waits=$(q "SELECT o.person_id FROM service_orders o JOIN persons p ON p.id = o.person_id WHERE o.status IN ('requested','accepted','scheduled','in_progress') AND p.erased_at IS NULL AND p.user_id IS NOT NULL AND p.id <> '$person' ORDER BY o.id LIMIT 1")
 [ -n "$waits" ] || no 'somebody with an order that runs'
 line_was=$(q 'SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8)')
@@ -105,7 +107,7 @@ case $(app restore:door 2>&1) in *'came back from a copy'*) ok 'the app shuts it
 app restore:replay --stopped-at="$stopped" | tail -20
 expect 'the person is gone again' "$(q "SELECT erased_at IS NOT NULL FROM persons WHERE id = '$person'")" t
 echo "replay  $(last restore_replay)"
-expect 'who has an order that runs is named, and nobody else is left standing' "$(q "SELECT (proof->'failed')::text || jsonb_array_length(proof->'waiting') || (proof->'waiting'->>0 LIKE 'persons $waits: live_order%') FROM backup_runs WHERE kind = 'restore_replay' ORDER BY started_at DESC LIMIT 1")" '[]1true'
+expect 'who has an order that runs is named, and nobody else is left standing' "$(q "SELECT (proof->'failed')::text || jsonb_array_length(proof->'waiting') || (proof->'waiting'->>0 LIKE 'persons $waits: %live_order%') FROM backup_runs WHERE kind = 'restore_replay' ORDER BY started_at DESC LIMIT 1")" '[]1true'
 app tinker --execute "App\\Modules\\Foundation\\Support\\SecurityNotices::activeAdmins()[0]->forceFill(['email' => 'try@example.test'])->save();" | tail -3
 app restore:replay --stopped-at="$stopped" --by=try@example.test --reason='Their order still runs' | tail -4
 expect 'an admin opens, and that person is switched off' "$(q "SELECT r.status || ' ' || u.status FROM persons p JOIN users u ON u.id = p.user_id JOIN data_rights_requests r ON r.person_id = p.id AND r.type = 'deletion' AND r.closed_at IS NULL WHERE p.id = '$waits'") $(last restore_replay)" 'switched_off closed ok'
