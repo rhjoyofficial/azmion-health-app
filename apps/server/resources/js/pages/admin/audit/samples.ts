@@ -8,6 +8,7 @@ export const auditRow = (change: Partial<AuditRow> = {}): AuditRow => ({
     actor: { kind: 'user', id: 'u-1', label: 'Nadia Office', role: 'OPS' },
     thing: { kind: 'settings', id: '0194b3a0-0000-7000-8000-0000000000b1' },
     reason: 'The new price list',
+    hasReason: true,
     changes: [
         { field: 'status', kind: 'clear', before: 'old', after: 'new' },
         { field: 'phone', kind: 'hidden', before: null, after: null },
@@ -21,6 +22,7 @@ const patientRow = auditRow({
     actor: { kind: 'patient', id: null, label: null, role: null },
     thing: { kind: 'bookings', id: '0194b3a0-0000-7000-8000-0000000000b2' },
     reason: null,
+    hasReason: false,
     changes: [],
 });
 
@@ -30,6 +32,7 @@ const personRow = auditRow({
     actor: { kind: 'system', id: null, label: null, role: null },
     thing: { kind: 'persons', id: null },
     reason: null,
+    hasReason: false,
     changes: [],
 });
 

@@ -9,7 +9,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import AuditLog from './index';
 import RecordingViews from './recordings';
-import { auditPage, viewsPage } from './samples';
+import { auditPage, auditRow, viewsPage } from './samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
@@ -105,6 +105,14 @@ it('shows a thing of a patient by its kind and id, and a person by the kind alon
     expect(
         within(person!).queryByRole('button', { name: /this thing/ }),
     ).toBeNull();
+});
+
+it('says that a reason was written when its words stay out', () => {
+    const page = auditPage();
+    page.rows!.data = [auditRow({ reason: null, hasReason: true })];
+    renderKit(<AuditLog {...page} />);
+
+    expect(screen.getByText(/It was written, but/)).toBeVisible();
 });
 
 it('takes who, the action and the thing of a row into the form', async () => {

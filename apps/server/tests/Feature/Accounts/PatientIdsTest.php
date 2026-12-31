@@ -29,7 +29,7 @@ beforeEach(function (): void {
 function patientIds_grant(Person $person, string $source, string $type, string $to, array $row = []): void
 {
     AccessGrant::factory()->create(['person_id' => $person->id, 'source' => $source, 'grantee_type' => $type, 'grantee_id' => $to, 'scope' => 'consults',
-        'valid_from' => CarbonImmutable::now()->subHour(), 'granted_by' => test()->holder->id, ...$row]);
+        'valid_from' => CarbonImmutable::now()->subHour(), 'valid_until' => CarbonImmutable::now()->addDays(7), 'granted_by' => test()->holder->id, ...$row]);
 }
 
 /** A doctor whose login is another one than the reader's, or the very same. */
@@ -66,20 +66,20 @@ it('finds each kind of side that somebody can stand on', function (Closure $side
         return [$adult, test()->own];
     }, true],
     'a patient who shares with them as their doctor' => [function (): array {
-        $login = AccessFixtures::staff(['DOC'], kind: 'doctor');
+        $login = AccessFixtures::staff(['DOC'], null, 'doctor');
         patientIds_grant(test()->own, 'doctor_share', 'doctor', patientIds_doctor($login));
 
         return [$login, test()->own];
     }, true],
     'such a patient, from their login of the office' => [function (): array {
-        $login = AccessFixtures::staff(['DOC'], kind: 'doctor');
+        $login = AccessFixtures::staff(['DOC'], null, 'doctor');
         patientIds_grant(test()->own, 'doctor_share', 'doctor', patientIds_doctor($login));
         AuditLogFixtures::samePhone(test()->reader, $login);
 
         return [test()->reader, test()->own];
     }, true],
     'a share that was taken back' => [function (): array {
-        $login = AccessFixtures::staff(['DOC'], kind: 'doctor');
+        $login = AccessFixtures::staff(['DOC'], null, 'doctor');
         patientIds_grant(test()->own, 'doctor_share', 'doctor', patientIds_doctor($login), ['revoked_at' => CarbonImmutable::now()->subMinute()]);
 
         return [$login, test()->own];

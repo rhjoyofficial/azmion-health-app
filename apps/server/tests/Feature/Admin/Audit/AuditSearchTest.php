@@ -217,13 +217,13 @@ it('shows nobody a row about their own record or that of their family, also not 
 });
 
 it('leaves out a patient who shares with the doctor the reader also is', function (): void {
-    $login = AccessFixtures::staff(['DOC'], kind: 'doctor');
+    $login = AccessFixtures::staff(['DOC'], null, 'doctor');
     $doctor = Doctor::factory()->create(['user_id' => $login->id]);
     AuditLogFixtures::row('consult.closed', 'consults', $this->consult->id, ['by' => $this->office->id]);
     expect(AuditLogFixtures::actions(['actor' => $this->office->id]))->toBe(['consult.closed']);
 
     AccessGrant::factory()->create(['person_id' => $this->person->id, 'source' => 'doctor_share', 'grantee_type' => 'doctor', 'grantee_id' => $doctor->id,
-        'scope' => 'consults', 'valid_from' => CarbonImmutable::now()->subHour(), 'granted_by' => $this->patient->id]);
+        'scope' => 'consults', 'valid_from' => CarbonImmutable::now()->subHour(), 'valid_until' => CarbonImmutable::now()->addDays(7), 'granted_by' => $this->patient->id]);
     AuditLogFixtures::samePhone($this->admin, $login);
     expect(AuditLogFixtures::actions(['actor' => $this->office->id]))->toBe([]);
 });
