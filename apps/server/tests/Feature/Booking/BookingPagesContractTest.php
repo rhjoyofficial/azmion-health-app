@@ -71,6 +71,8 @@ const WP12A_FIELDS = [
         'label' => 'BookingLabel',
         'status' => 'BookingStatus',
         'feeTaka' => 'number',
+        // Only on a booking that a health worker made with the patient (plan-WP-24 decision 24).
+        'helpedBy?' => 'string',
     ],
     'RefundLine' => ['state' => 'RefundState', 'taka' => 'number | null', 'walletTaka' => 'number', 'nettedTaka' => 'number', 'reason' => 'RefundReason | null', 'decidedAt' => 'string'],
     'CancelRules' => ['fullRefundHours' => 'number', 'lateRefundBp' => 'number', 'lastHours' => 'number', 'maxMoves' => 'number'],
@@ -296,6 +298,7 @@ const WP12A_FIELDS = [
         'callUrl' => 'string | null',
         'recordingUrl' => 'string | null',
         'note' => '{ isSent: boolean; url: string } | null',
+        'helpedBy?' => 'string',
     ],
     'DoctorOnList' => [
         'name' => 'string | null',
