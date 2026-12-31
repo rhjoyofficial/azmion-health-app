@@ -10,6 +10,7 @@ use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Payments\Actions\Checkout\QuoteCheckout;
 use App\Modules\Payments\Http\Requests\PriceRequest;
 use App\Modules\Payments\Http\Support\PaymentPages;
+use App\Modules\Payments\Support\PayAddress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
