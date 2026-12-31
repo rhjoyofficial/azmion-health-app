@@ -102,8 +102,9 @@ it('is partitioned monthly with no default partition, and a new month gets the i
 });
 
 it('is in the scheduled partition run', function (): void {
-    // 2031, like PartitionsTest: a race test may have left the months of 2027 behind for good.
-    TestClock::install('2031-01-15 06:00:00');
+    // Far past the months that the migration made: those move with the real calendar.
+    TestClock::install('2031-05-20 10:00:00');
+
     expect(config('core.partitions.tables'))->toHaveKey('notifications', 'created_at')
-        ->and(app(Partitions::class)->ensureAll(3))->toContain('notifications_2031_04');
+        ->and(app(Partitions::class)->ensureAll(3))->toContain('notifications_2031_08');
 });
