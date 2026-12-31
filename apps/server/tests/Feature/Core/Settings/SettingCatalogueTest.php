@@ -536,7 +536,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 375 definitions with unique keys and every field', function (): void {
+it('holds 377 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -555,8 +555,8 @@ it('holds 375 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(375)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(375)
+    expect($rows)->toHaveCount(377)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(377)
         ->and($problems)->toBe([]);
 });
 
@@ -703,7 +703,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(375)
+        ->and(count(catalogueRows()))->toBe(377)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -911,7 +911,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 375 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 377 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -960,7 +960,7 @@ it('seeds exactly the 375 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(375)
+    expect($stored)->toHaveCount(377)
         ->and($problems)->toBe([]);
 });
 
