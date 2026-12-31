@@ -43,5 +43,6 @@
 - The file of a report could not be opened at all: a wrong class name. The tests of the file found it.
 - The pages of the reports did not say that they belong to the admin panel, so their words came in Bangla to a reader of English.
 - The desk line of the payout day broke its own query and said "cannot be read now".
+- An admin saw the desk line of the wallet payouts and got "not allowed" on its page. The line now asks for the right of the page.
 - The column with the file had no head for a screen reader.
 

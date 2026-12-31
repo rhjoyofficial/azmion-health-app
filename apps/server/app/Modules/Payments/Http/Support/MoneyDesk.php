@@ -43,7 +43,7 @@ final readonly class MoneyDesk implements DeskWork
             // A refund that stands still is counted with the refunds.
             ...($staff->can('payments.reconciliation.run') ? ['differences' => fn (): ?DeskLine => $this->count->since(
                 MoneyDifference::query()->where('status', 'open')->where('kind', '<>', DifferenceKind::RefundUnknown->value), 'found_at', MoneyAddress::DIFFERENCES)] : []),
-            ...($refunds ? ['wallet_payouts' => function (): ?DeskLine {
+            ...($staff->can('payments.balances.adjust') ? ['wallet_payouts' => function (): ?DeskLine {
                 [$toAccounts, $unclear] = ListWalletPayouts::waiting();
 
                 return $this->count->since(DB::query()->fromSub($toAccounts->toBase()->select('created_at')->unionAll($unclear->toBase()->select('created_at')), 'payouts'), 'created_at', MoneyAddress::PAYOUTS);
