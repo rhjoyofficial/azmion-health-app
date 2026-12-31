@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Console;
 
 use App\Models\User;
 use App\Modules\Foundation\Backups\BackupRefused;
+use App\Modules\Foundation\Backups\OutsideLogAway;
 use App\Modules\Foundation\Backups\OutsideLogBroken;
 use App\Modules\Foundation\Backups\Replay;
 use App\Modules\Foundation\Support\SecurityNotices;
@@ -46,7 +47,7 @@ final class RestoreReplay extends Command
         }
         try {
             $result = $replay->run($stoppedAt, $confirmed);
-        } catch (OutsideLogBroken|BackupRefused $no) {
+        } catch (OutsideLogBroken|OutsideLogAway|BackupRefused $no) {
             $this->components->error($no->getMessage());
             $this->line('The app stays shut.');
 

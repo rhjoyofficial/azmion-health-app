@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 /*
  * Backups and what was deleted since (plan-WP-25, "Database first", decisions 1 to 6, 13 and 14).
  *
- * - deletion_shipments: one row for each file of the deletion log that lies outside the database, an hour each, chained by hash.
+ * - deletion_shipments: one row for each file of the deletion log that lies outside the database, an hour each, chained by hash, and the line of
+ *   the running log (pg_walfile_name, the first 8 letters) it was written on.
  * - deletion_logs.shipped_at goes: the table refuses every UPDATE, so nothing could ever fill it.
  * - service_checks: the four parts of a backup are watched like a service.
  * - backup_runs: the kinds of a store with a running log, one run of a kind at a time, and what a restore proved.
@@ -25,6 +26,8 @@ return new class extends Migration
                 rows integer NOT NULL,
                 sha256 text NOT NULL,
                 previous_sha256 text NULL,
+                -- A database that comes back from a copy goes on with a new line of its running log.
+                timeline text NOT NULL DEFAULT left(pg_walfile_name(pg_current_wal_lsn()), 8),
                 sent_at timestamptz(6) NOT NULL DEFAULT now(),
                 created_at timestamptz(6) NOT NULL DEFAULT now(),
                 CONSTRAINT deletion_shipments_number_unique UNIQUE (number),

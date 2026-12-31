@@ -7,35 +7,40 @@ namespace App\Modules\Foundation\Backups;
 use App\Core\Audit\AuditLogger;
 use App\Core\Database\Casts\PgArray;
 use App\Core\DataRights\ErasesAgain;
+use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\DataRights\Retention\RetentionPlan;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Foundation\Models\BackupRun;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
  * After a restore: what was deleted since the copy is deleted again, and everybody is signed out (plan-WP-25 decisions 14 and 15). Says what is
  * still there, and whether the app may open. It can be run again until it may.
  *
- * What a job only emptied (a number, a word) is emptied again by the same job, because it goes by time; that is not compared line by line.
+ * Three kinds of lines. "tombstoned": the module that buries such a record does it again, by the rules it names; a record that moved, or a rule nobody
+ * knows, is left for a person to do by hand. "deleted": the jobs go by time and take the same rows again. "anonymised": done again with the
+ * record they belong to or by the same jobs; what has no new line in the log afterwards is counted as not done.
  */
 final readonly class Replay
 {
-    /** The setting whose job erases people. */
+    /** The setting whose job erases people: it would text them once more. */
     private const string PEOPLE = 'retention.accounts.years_after_close';
 
     public function __construct(
         private RestoreDoor $door,
         private OutsideLog $outside,
         private BackupBook $book,
-        private ErasesAgain $erasure,
+        private EraseLoginAgain $logins,
         private FileStore $files,
         private RetentionPlan $plan,
         private RetentionNight $night,
@@ -51,67 +56,185 @@ final readonly class Replay
      * @param  array{by: User, reason: string}|null  $confirmed  an admin who opens although not everything is known or gone
      *
      * @throws OutsideLogBroken nothing was done
+     * @throws OutsideLogAway nothing was done
      * @throws BackupRefused another replay is going on
      */
     public function run(CarbonImmutable $stoppedAt, ?array $confirmed): ReplayResult
     {
         $lost = $this->door->lost();
-        $knownUntil = $this->knownUntil();
+        $highest = $this->door->highestOfAWhole();
+        // Only what lies outside is a witness for the last minutes. The audit trail in here is none: we write in it too.
+        $knownUntil = $this->outside->knowsUntil() ?? CarbonImmutable::createFromTimestamp(0);
         $run = $this->book->begin(BackupBook::REPLAY, 'database');
+        $first = $this->firstOfThisRestore($run, $stoppedAt);
 
-        $people = $this->people($lost);
+        $buried = $this->buried($lost);
         $this->files($lost);
-        $failed = $this->jobs();
+        $broken = $this->jobs();
         $this->signEverybodyOut();
 
-        $result = new ReplayResult(count($lost), $people['again'], $people['held'], $people['failed'], $this->stillThere($lost), $failed,
-            $knownUntil->lessThan($stoppedAt) ? $knownUntil : null, $stoppedAt);
+        $emptied = $this->notEmptiedAgain($lost, (string) ($first->row_counts['began'] ?? ''));
+        $result = new ReplayResult(
+            lost: count($lost), erased: $buried['erased'], held: $buried['held'], byHand: $buried['by_hand'], failed: $this->stillStanding($lost, $buried['kept']),
+            left: $this->stillThere($lost), emptied: array_map(count(...), $emptied), broken: $broken,
+            copyUntil: $first->data_until, unknownFrom: $knownUntil->lessThan($stoppedAt) ? $knownUntil : null, stoppedAt: $stoppedAt,
+        );
         $opens = $result->isClean() || ($confirmed !== null && $result->mayBeConfirmed());
-        DB::transaction(function () use ($run, $lost, $result, $opens, $confirmed): void {
+        // What still stands here gets no line that says it is gone: other clean-ups ask the log.
+        $done = array_filter($lost, static fn (array $line): bool => ! isset($buried['kept'][(string) $line['run']]) && ! in_array($line['record'], $emptied[(string) $line['type']] ?? [], true));
+        DB::transaction(function () use ($run, $done, $highest, $result, $opens, $confirmed): void {
             if ($opens) {
-                $this->writeBack($lost);
+                $this->writeBack(array_values($done));
             }
-            $this->book->replayIsDone($run->id, $result->toArray() + ['confirmed_by' => $result->isClean() ? null : $confirmed['by']->id ?? null], $opens);
+            $this->book->replayIsDone($run->id, $result->toArray() + ['timeline' => RestoreDoor::timeline(), 'outside' => $highest, 'confirmed_by' => $result->isClean() ? null : $confirmed['by']->id ?? null], $opens);
             $this->audit->audit('restore.replayed', $run, after: ['opens' => $opens], reason: $result->isClean() ? null : $confirmed['reason'] ?? null);
         });
 
         return $result->thatOpens($opens);
     }
 
-    /** Until when no deletion can be missing: what is in this database, or outside, whichever knows more. */
-    private function knownUntil(): CarbonImmutable
+    /**
+     * The first replay of this restore keeps what was true before anything of ours wrote: how far the copy reaches (the last line of the audit trail
+     * from the time the system still ran), and from when a new line in the deletion log is one of ours. The later ones read it there.
+     */
+    private function firstOfThisRestore(BackupRun $run, CarbonImmutable $stoppedAt): BackupRun
     {
-        $here = DB::scalar('SELECT max(occurred_at) FROM audit_logs');
-        $here = is_string($here) ? CarbonImmutable::parse($here) : CarbonImmutable::createFromTimestamp(0);
+        $opened = BackupRun::query()->where('kind', BackupBook::REPLAY)->where('status', 'ok')->orderByDesc('started_at')->orderByDesc('id')->first();
+        $first = BackupRun::query()->where('kind', BackupBook::REPLAY)->when($opened !== null, fn ($query) => $query->where('started_at', '>=', $opened?->started_at)->where('id', '>', $opened?->id))
+            ->whereNotNull('row_counts')->orderBy('started_at')->orderBy('id')->first();
+        if ($first !== null) {
+            return $first;
+        }
+        $run->forceFill([
+            'data_until' => DB::scalar('SELECT max(occurred_at) FROM audit_logs WHERE occurred_at <= ?', [$stoppedAt->format('Y-m-d H:i:s.uP')]),
+            'row_counts' => ['began' => (string) DB::scalar('SELECT now()')],
+        ])->save();
 
-        return $here->max($this->outside->knowsUntil() ?? $here);
+        return $run;
     }
 
     /**
+     * The login comes last: the action of a person or an application empties it too.
+     *
      * @param  list<array<string, mixed>>  $lost
-     * @return array{again: int, held: list<string>, failed: list<string>}
+     * @return array{erased: int, held: list<string>, by_hand: list<string>, kept: array<string, true>} kept: the runs whose record stays, with all their lines
      */
-    private function people(array $lost): array
+    private function buried(array $lost): array
     {
-        $done = ['again' => 0, 'held' => [], 'failed' => []];
-        foreach ($lost as $line) {
-            if ($line['type'] !== 'persons' || $line['method'] !== 'tombstoned') {
+        $again = [];
+        foreach ($this->app->tagged(ErasesAgain::TAG) as $one) {
+            /** @var ErasesAgain $one */
+            $again[$one->type()] = $one;
+        }
+        $rules = array_map(static fn (ErasesAgain $one): array => $one->rules(), $again);
+        $rules[EraseLoginAgain::TYPE] = array_merge(...array_values($rules));
+        $lines = self::tombstoned($lost);
+        usort($lines, static fn (array $a, array $b): int => ($a['type'] === EraseLoginAgain::TYPE) <=> ($b['type'] === EraseLoginAgain::TYPE));
+
+        $done = ['erased' => 0, 'held' => [], 'by_hand' => [], 'kept' => []];
+        $broken = [];
+        foreach ($lines as $line) {
+            [$type, $id, $run, $rule] = [(string) $line['type'], (string) $line['record'], (string) $line['run'], (string) $line['rule']];
+            // Made and erased after the copy, or done by an earlier line: there is nothing to do. A login goes with its person: also when that one stays.
+            if (! isset($rules[$type]) || ! $this->stands($type, $id) || isset($done['kept'][$run]) || isset($broken[$run])) {
                 continue;
             }
-            $id = (string) $line['record'];
-            // Made and erased after the copy: there is nobody to erase.
-            if (DB::table('persons')->where('id', $id)->whereNull('erased_at')->doesntExist()) {
+            if (! in_array($rule, $rules[$type], true)) {
+                $done['by_hand'][] = "{$type} {$id}: {$rule}";
+                $done['kept'][$run] = true;
+
                 continue;
             }
             try {
-                $this->erasure->eraseAgain($id) ? $done['again']++ : $done['held'][] = $id;
-            } catch (Throwable $broken) {
-                report($broken);
-                $done['failed'][] = $id;
+                $with = new ErasureRun((string) $line['trigger'], $rule, (string) $line['value'], (string) Str::uuid7());
+                if ($type === EraseLoginAgain::TYPE ? $this->logins->eraseAgain($id, $with) : $again[$type]->eraseAgain($id, $with)) {
+                    $done['erased']++;
+                } else {
+                    $done['held'][] = "{$type} {$id}";
+                    $done['kept'][$run] = true;
+                }
+            } catch (Throwable $stopped) {
+                report($stopped);
+                $broken[$run] = true;
             }
         }
 
         return $done;
+    }
+
+    /**
+     * Every record that was buried is looked at, whoever should have done it again.
+     *
+     * @param  list<array<string, mixed>>  $lost
+     * @param  array<string, true>  $kept
+     * @return list<string>
+     */
+    private function stillStanding(array $lost, array $kept): array
+    {
+        $standing = [];
+        foreach (self::tombstoned($lost) as $line) {
+            if (! isset($kept[(string) $line['run']]) && $this->stands((string) $line['type'], (string) $line['record'])) {
+                $standing[] = "{$line['type']} {$line['record']}";
+            }
+        }
+
+        return array_values(array_unique($standing));
+    }
+
+    private function stands(string $table, string $id): bool
+    {
+        $columns = DB::table('information_schema.columns')->where('table_schema', 'public')->where('table_name', $table)->whereIn('column_name', ['id', 'erased_at'])->pluck('column_name')->all();
+
+        return in_array('id', $columns, true) && DB::table($table)->where('id', $id)->when(in_array('erased_at', $columns, true), fn ($query) => $query->whereNull('erased_at'))->exists();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lost
+     * @return list<array<string, mixed>>
+     */
+    private static function tombstoned(array $lost): array
+    {
+        return array_values(array_filter($lost, static fn (array $line): bool => $line['method'] === 'tombstoned'));
+    }
+
+    /**
+     * The words that were taken out after the copy, stand here again, and have no new line that says they went once more.
+     *
+     * @param  list<array<string, mixed>>  $lost
+     * @return array<string, list<string>> table => ids
+     */
+    private function notEmptiedAgain(array $lost, string $since): array
+    {
+        $ids = [];
+        foreach ($lost as $line) {
+            if ($line['method'] === 'anonymised') {
+                $ids[(string) $line['type']][(string) $line['record']] = true;
+            }
+        }
+        $withId = $this->tablesWithId(array_keys($ids));
+        $left = [];
+        foreach ($ids as $table => $records) {
+            $some = PgArray::literal(array_keys($records));
+            $again = DB::table('deletion_logs')->where('data_type', $table)->where('method', 'anonymised')->where('created_at', '>=', $since)->whereRaw('record_id = ANY (?::uuid[])', [$some])->pluck('record_id')->all();
+            // A table without an id of its own cannot be asked: what has no new line counts as not done.
+            $here = in_array($table, $withId, true) ? DB::table($table)->whereRaw('id = ANY (?::uuid[])', [$some])->pluck('id')->all() : array_keys($records);
+            $rest = array_values(array_diff(array_map(strval(...), $here), array_map(strval(...), $again)));
+            if ($rest !== []) {
+                $left[$table] = $rest;
+            }
+        }
+
+        return $left;
+    }
+
+    /**
+     * @param  list<string>  $tables
+     * @return list<string>
+     */
+    private function tablesWithId(array $tables): array
+    {
+        return array_map(strval(...), array_column(DB::select("SELECT c.table_name AS name FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.column_name = 'id' AND c.data_type = 'uuid' AND c.table_name = ANY (?::text[])",
+            [PgArray::literal($tables)]), 'name'));
     }
 
     /** @param  list<array<string, mixed>>  $lost */
@@ -163,10 +286,8 @@ final readonly class Replay
                 $ids[(string) $line['type']][] = (string) $line['record'];
             }
         }
-        $tables = array_column(DB::select("SELECT c.table_name AS name FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.column_name = 'id' AND c.data_type = 'uuid' AND c.table_name = ANY (?::text[])",
-            [PgArray::literal(array_keys($ids))]), 'name');
         $left = [];
-        foreach ($tables as $table) {
+        foreach ($this->tablesWithId(array_keys($ids)) as $table) {
             $rows = DB::table($table)->whereRaw('id = ANY (?::uuid[])', [PgArray::literal($ids[$table])])
                 ->when($table === 'files', fn ($query) => $query->whereNull('deleted_at'))->count();
             if ($rows > 0) {

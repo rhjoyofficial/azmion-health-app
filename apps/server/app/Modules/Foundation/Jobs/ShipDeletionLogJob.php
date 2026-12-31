@@ -30,7 +30,8 @@ final class ShipDeletionLogJob implements ShouldQueue
 
     public function handle(OutsideLog $outside, RestoreDoor $door): void
     {
-        if ($door->isShut()) {
+        // Also stops when a file is missing, or when the folder is empty although we wrote there: nothing is begun anew on a disk that is not in its place.
+        if ($door->cameBack()) {
             throw new OutsideLogBroken('this database came back from a copy: restore:replay comes first');
         }
         DB::transaction(function () use ($outside): void {

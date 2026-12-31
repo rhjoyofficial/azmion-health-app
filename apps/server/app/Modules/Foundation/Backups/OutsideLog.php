@@ -9,6 +9,7 @@ use Generator;
 use Illuminate\Contracts\Filesystem\Factory as Disks;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use JsonException;
+use Throwable;
 
 /**
  * The deletion log as it lies outside the database (plan-WP-25 decision 13): one file an hour, numbered, never written over. The first line
@@ -42,7 +43,9 @@ final readonly class OutsideLog
             throw OutsideLogBroken::because($number, 'there is a file with this number already');
         }
         $text = $body.self::json(['sha256' => $hash]);
-        if ($this->disk()->put($path, $text) !== true || $this->disk()->get($path) !== $text) {
+        // Under another name first: the door reads every minute and must not find half a file.
+        $half = "half/deletions-{$number}";
+        if ($this->disk()->put($half, $text) !== true || $this->disk()->move($half, $path) !== true || $this->disk()->get($path) !== $text) {
             throw OutsideLogBroken::because($number, 'the disk did not take the file');
         }
 
@@ -88,10 +91,19 @@ final readonly class OutsideLog
         }
     }
 
-    /** @return array{number: int, until: CarbonImmutable, previous: string|null, sha256: string, lines: list<array<string, mixed>>} */
+    /**
+     * @return array{number: int, until: CarbonImmutable, previous: string|null, sha256: string, lines: list<array<string, mixed>>}
+     *
+     * @throws OutsideLogBroken it is not as it was written
+     * @throws OutsideLogAway
+     */
     public function read(int $number): array
     {
-        $text = (string) $this->disk()->get(self::path($number));
+        try {
+            $text = $this->disk()->get(self::path($number)) ?? throw new OutsideLogAway;
+        } catch (Throwable) {
+            throw new OutsideLogAway;
+        }
         $parts = explode("\n", $text);
         $last = $parts[count($parts) - 2] ?? '';
         $body = substr($text, 0, -strlen($last) - 1);
@@ -115,11 +127,20 @@ final readonly class OutsideLog
         return ['number' => $number, 'until' => CarbonImmutable::parse($head['until']), 'previous' => $head['previous'], 'sha256' => $foot['sha256'], 'lines' => $lines];
     }
 
-    /** @return list<int> */
-    private function numbers(): array
+    /**
+     * @return list<int> every file that is there, by its number
+     *
+     * @throws OutsideLogAway
+     */
+    public function numbers(): array
     {
         $numbers = [];
-        foreach ($this->disk()->files(self::FOLDER) as $path) {
+        try {
+            $paths = $this->disk()->files(self::FOLDER);
+        } catch (Throwable) {
+            throw new OutsideLogAway;
+        }
+        foreach ($paths as $path) {
             if (preg_match('/\A(\d{10})\.jsonl\z/', basename($path), $found) === 1) {
                 $numbers[] = (int) $found[1];
             }

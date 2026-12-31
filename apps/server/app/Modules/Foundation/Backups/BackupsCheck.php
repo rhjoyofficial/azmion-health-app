@@ -35,7 +35,7 @@ final readonly class BackupsCheck implements HealthCheck
 
     private const int DRILL_HOURS = 8 * 24;
 
-    public function __construct(private Clock $clock) {}
+    public function __construct(private Clock $clock, private RestoreDoor $door) {}
 
     public function name(): string
     {
@@ -89,10 +89,15 @@ final readonly class BackupsCheck implements HealthCheck
     {
         $until = DB::table('deletion_shipments')->max('until');
 
-        return match (true) {
-            ! is_string($until) => 'the list of deletions was never sent out',
-            CarbonImmutable::parse($until)->lessThan($this->clock->now()->subHours(self::HOURLY_HOURS)) => 'the list of deletions is too old',
-            default => null,
+        if (! is_string($until)) {
+            return 'the list of deletions was never sent out';
+        }
+
+        return match ($this->door->look()) {
+            DoorState::Away => 'the list of deletions cannot be reached',
+            DoorState::Broken => 'the list of deletions is not whole',
+            DoorState::CameBack => 'the database came back from a copy',
+            DoorState::Open => CarbonImmutable::parse($until)->lessThan($this->clock->now()->subHours(self::HOURLY_HOURS)) ? 'the list of deletions is too old' : null,
         };
     }
 }

@@ -4,9 +4,21 @@ declare(strict_types=1);
 
 namespace App\Core\DataRights;
 
-/** Erases a person a second time, because the database came back from a copy in which they still stand (plan-WP-25 decision 14). */
+/**
+ * Buries a record a second time, because the database came back from a copy in which it still stands (plan-WP-25 decision 14). The module that
+ * writes `tombstoned` lines for a table answers for it, under TAG; a test looks for every such line in the code, so none is forgotten. The login
+ * is not here: it is Foundation's own.
+ */
 interface ErasesAgain
 {
+    public const string TAG = 'data-rights.erases-again';
+
+    /** The table, as `deletion_logs.data_type` names it. */
+    public function type(): string;
+
+    /** @return list<string> the rules by which such a record is erased. A line with any other is no erasure: somebody has to look at it. */
+    public function rules(): array;
+
     /** @return bool false: a legal hold stands in the way, nothing was erased */
-    public function eraseAgain(string $personId): bool;
+    public function eraseAgain(string $recordId, ErasureRun $run): bool;
 }

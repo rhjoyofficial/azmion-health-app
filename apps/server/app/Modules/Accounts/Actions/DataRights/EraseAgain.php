@@ -18,7 +18,6 @@ use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\Foundation\Actions\TombstoneLogin;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
 
 /**
  * The erasure of somebody who was erased already, after the database came back from a copy (plan-WP-25 decision 14). Everything was asked and
@@ -38,9 +37,21 @@ final class EraseAgain implements ErasesAgain
         private readonly Clock $clock,
     ) {}
 
-    public function eraseAgain(string $personId): bool
+    public function type(): string
     {
-        return $this->locks->transaction(function () use ($personId): bool {
+        return 'persons';
+    }
+
+    /** Not MergedProfile::RULE: that profile moved into another one, and in the copy it still has the login of somebody who lives. */
+    public function rules(): array
+    {
+        return [ErasureLog::RULE];
+    }
+
+    public function eraseAgain(string $recordId, ErasureRun $run): bool
+    {
+        return $this->locks->transaction(function () use ($recordId, $run): bool {
+            $personId = $recordId;
             $request = $this->request($personId);
             $this->locks->take($request->id);
             $request->refresh();
@@ -53,10 +64,10 @@ final class EraseAgain implements ErasesAgain
             }
 
             $user = $person->user_id === null ? null : User::query()->findOrFail($person->user_id);
-            $run = new ErasureRun(ErasureLog::TRIGGER, ErasureLog::RULE, $request->id, (string) Str::uuid7(), $user === null ? null : $person->id);
-            $this->record->erase($request, $person, new ErasureContext($run, $person->id, $user?->id));
+            $ours = new ErasureRun($run->trigger, $run->ruleKey, $request->id, $run->jobRunId, $user === null ? null : $person->id);
+            $this->record->erase($request, $person, new ErasureContext($ours, $person->id, $user?->id));
             if ($user !== null) {
-                $this->login->handle($user, $run);
+                $this->login->handle($user, $ours);
             }
             $now = $this->clock->now();
             $request->forceFill(['status' => $this->wentTheWholeWay($request, $now) ? 'done' : 'cancelled', 'closed_at' => $now])->save();

@@ -90,7 +90,7 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->bind(SwitchedOffPeople::class, SwitchedOff::class);
         $this->app->bind(HeldPeople::class, LegallyHeld::class);
         // plan-WP-25 decision 14: after a restore the erased people are erased again.
-        $this->app->bind(ErasesAgain::class, EraseAgain::class);
+        $this->app->tag([EraseAgain::class], ErasesAgain::TAG);
         // plan-WP-15 decision 9: who stands on a person's side is asked again when a message leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->circle(Circle::Side, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Bookings));

@@ -6,12 +6,14 @@ namespace App\Modules\Doctors;
 
 use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SurfaceLanding;
+use App\Core\DataRights\ErasesAgain;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Directory\DoctorIdentityCheck;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Directory\VideoDoctors;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\SettingsService;
+use App\Modules\Doctors\Actions\Review\EraseApplicationAgain;
 use App\Modules\Doctors\Console\SlotsRebuildCommand;
 use App\Modules\Doctors\Contracts\BookableCheck;
 use App\Modules\Doctors\Models\Doctor;
@@ -79,6 +81,7 @@ final class DoctorsServiceProvider extends ServiceProvider
         $this->app->tag([DoctorDisplayName::class], DisplayNamesForKind::TAG);
         $this->app->tag([ApplicantLanding::class], SurfaceLanding::TAG);
         $this->app->tag([DoctorDataSection::class], PersonDataRegistry::USER_SECTIONS);
+        $this->app->tag([EraseApplicationAgain::class], ErasesAgain::TAG);
     }
 
     public function boot(): void
