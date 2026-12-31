@@ -28,6 +28,10 @@ return new class extends Migration
         $this->allow(self::SOURCES, self::REASONS);
     }
 
+    /**
+     * @param  literal-string  $sources
+     * @param  literal-string  $reasons
+     */
     private function allow(string $sources, string $reasons): void
     {
         DB::unprepared(<<<SQL
