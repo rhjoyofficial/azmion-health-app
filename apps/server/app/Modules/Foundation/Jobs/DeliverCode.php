@@ -106,7 +106,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     /** plan-WP-24 decision 25: reading this code out is the yes to the consult. */
     private const array CONSENT_TEXT = [
         'en' => '{name} of {brand} asks for your yes to the consult. Hear the text first, then tell code {code} only to {name} next to you, not by phone. {m} minutes.',
-        'bn' => '{brand}: ডাক্তারের পরামর্শে আপনার সম্মতি চান {name}। আগে লেখাটি শুনুন। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
+        'bn' => '{brand}: ডাক্তারের পরামর্শে আপনার সম্মতি চান {name}। আগে লেখাটি শুনুন। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট।',
     ];
 
     public function __construct(
