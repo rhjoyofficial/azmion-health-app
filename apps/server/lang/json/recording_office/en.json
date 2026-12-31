@@ -83,5 +83,7 @@
     "recording_office.error.own_request": "This is a call of your own side. A colleague must answer.",
     "recording_office.error.own_review": "This is a call of your own side. Another medical lead judges it.",
     "recording_office.error.second_person": "You agreed to this request. Somebody else must open the recording.",
-    "recording_office.error.already_decided": "This request has been answered. Open the page again."
+    "recording_office.error.already_decided": "This request has been answered. Open the page again.",
+    "recording_office.error.incident_words": "Write what happened, 20 to 2,000 characters.",
+    "recording_office.error.incident_erased": "The data of this patient is deleted. Nothing more can be written about them."
 }
