@@ -49,10 +49,10 @@ beforeEach(function (): void {
     MessageFixtures::setting('rate_limits.otp_number_day', ['per_phone' => [100, 1440]]);
 });
 
-function codesAsk(string $phone, string $purpose = 'sign_in', Surface $surface = Surface::PatientWeb, ?User $user = null, ?CodePurpose $server = null, ?DeviceInfo $device = null): ?string
+function codesAsk(string $phone, string $purpose = 'sign_in', Surface $surface = Surface::PatientWeb, ?User $user = null, ?CodePurpose $server = null, ?DeviceInfo $device = null, ?User $by = null): ?string
 {
     try {
-        app(RequestCode::class)->handle($phone, $purpose, $surface, 'en', $user, $server, $device);
+        app(RequestCode::class)->handle($phone, $purpose, $surface, 'en', $user, $server, $device, askedBy: $by);
     } catch (CodeProblem $problem) {
         return $problem->problemCode;
     }
@@ -142,12 +142,13 @@ it('pays a code that a server sends for somebody else by what stands behind the 
 })->with([CodePurpose::CaregiverInvite, CodePurpose::ConsentProof, CodePurpose::AssistSession])
     ->with(['open' => ['active', Pot::CodeKnown], 'switched off' => ['closed', Pot::CodeNew]]);
 
-it('makes no code yet for the three that WP-12 and WP-18 will send, and says nothing about it', function (CodePurpose $purpose): void {
+it('makes no code yet for the two that nothing sends, and says nothing about it', function (CodePurpose $purpose): void {
     User::factory()->withPhone('+8801811000001')->create();
+    $by = $purpose->namesAsker() === true ? User::factory()->kind('staff')->create() : null;
 
-    expect(codesAsk('+8801811000001', server: $purpose))->toBe(codesAsk(CODES_NEW, server: $purpose))
+    expect(codesAsk('+8801811000001', server: $purpose, by: $by))->toBe(codesAsk(CODES_NEW, server: $purpose, by: $by))
         ->and(codesRows('+8801811000001'))->toBe([])->and(codesRows(CODES_NEW))->toBe([]);
-})->with([CodePurpose::CaregiverInvite, CodePurpose::ConsentProof, CodePurpose::AssistSession]);
+})->with([CodePurpose::CaregiverInvite, CodePurpose::ConsentProof]);
 
 it('stands before every ordinary message, in the queue of what is urgent', function (): void {
     expect(codesJob(CODES_NEW)->queue)->toBe(QueueName::Critical->value);

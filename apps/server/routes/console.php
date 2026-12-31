@@ -26,6 +26,7 @@ use App\Modules\AI\Jobs\DueBriefsJob;
 use App\Modules\AI\Jobs\DueDraftsJob;
 use App\Modules\AI\Jobs\EndOldAiWordsJob;
 use App\Modules\AI\Jobs\EndOldTalksJob;
+use App\Modules\Booking\Jobs\EndOldAssistSessionsJob;
 use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
 use App\Modules\Booking\Jobs\PassOfferLapseJob;
@@ -197,6 +198,8 @@ Schedule::job(new PassOfferLapseJob)->everyMinute()->withoutOverlapping();
 Schedule::job(new NoShowCheckJob)->everyMinute()->withoutOverlapping();
 // Decision 43: a referral nobody answered or booked in its days.
 Schedule::job(new ExpireReferralsJob)->hourlyAt(35)->withoutOverlapping();
+// plan-WP-24 decision 22: the sessions of health workers whose hour has come.
+Schedule::job(new EndOldAssistSessionsJob)->everyFiveMinutes()->withoutOverlapping(10);
 // Decision 48: the forms and recordings of people whose years of the health record are over.
 Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dhaka')->withoutOverlapping();
 

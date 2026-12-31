@@ -39,6 +39,8 @@ final class NoticeAddresses
         ],
         // Watching it, or asking for it when its days are over.
         'recording' => ['app' => '/app/people/{person}/consults/{id}/recording'],
+        // plan-WP-24: who helps the patient now, and the end of it.
+        'assist_session' => ['app' => '/app/people/{person}/assist/{id}'],
         // The code of the SMS is typed there; the page asks whose invitation it is.
         'call_invite' => ['app' => '/app/calls/code'],
         // The line of "a doctor now": to the supervisor of the shift and to the office. {id} is the shift, or the booking of one patient.

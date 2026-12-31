@@ -91,7 +91,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
 // plan-WP-25: the rules of the nightly deletion name five of these: five less.
 // plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
-const SETTINGS_NOT_READ_YET_MAX = 89;
+const SETTINGS_NOT_READ_YET_MAX = 88;
 
 const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
@@ -102,7 +102,7 @@ const SETTINGS_NOT_READ_YET = [
     'consult.types', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'helper.medicine_explainer',
-    'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
+    'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage',
     'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',

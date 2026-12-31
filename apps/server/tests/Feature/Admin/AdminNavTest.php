@@ -37,6 +37,8 @@ const ADMIN_NAV_LEAVES = [
     'service-orders' => ['operations > service-orders', '/admin/service-orders', ['services.orders.track']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
+    // WP-24c: a health worker beside a patient (AD-64).
+    'help-patients' => ['operations > help-patients', '/hw', ['accounts.assist.lookup_phone']],
     // WP-16: the calls of a day, and what waits for the office.
     'consults' => ['operations > consults', '/admin/consults', ['calls.quality.read']],
     'consults-waiting' => ['operations > consults-waiting', '/admin/consults/waiting', ['booking.no_shows.override']],
@@ -259,7 +261,7 @@ it('is a page with a route and keys, or a group with children: never both, never
             expect(array_key_exists('href', $node))->toBeFalse("{$where}: a group opens and folds, it is not a page")
                 ->and(array_key_exists('permissions', $node))->toBeFalse("{$where}: a group shows when one of its items shows");
         } else {
-            expect($node['href'] ?? '')->toMatch('#\A/admin(/[a-z0-9-]+)*\z#', "{$where}: an item opens an admin page")
+            expect($node['href'] ?? '')->toMatch('#\A/(admin(/[a-z0-9-]+)*|hw)\z#', "{$where}: an item opens an admin page")
                 ->and($node['permissions'] ?? [])->not->toBe([], "{$where}: an item with no permission key would show to everyone");
         }
     }

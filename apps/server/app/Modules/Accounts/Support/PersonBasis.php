@@ -14,4 +14,7 @@ enum PersonBasis: string
     case FamilyManager = 'family_manager';
     case Caregiver = 'caregiver';
     case Shared = 'shared';
+
+    /** A health worker with an open session (plan-WP-24 decision 23). Never the patient's side: only PersonGuard::authorizeHelper() gives it out. */
+    case Assisted = 'assisted';
 }

@@ -34,7 +34,7 @@ final class LostStep
 
         return match (true) {
             $request->is('console', 'console/*') => '/console/sign-in',
-            $request->is('admin', 'admin/*') => '/admin/sign-in',
+            $request->is('admin', 'admin/*', 'hw', 'hw/*') => '/admin/sign-in',
             default => '/app/sign-in',
         };
     }

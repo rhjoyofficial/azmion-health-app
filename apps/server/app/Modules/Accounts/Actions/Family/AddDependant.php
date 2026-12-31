@@ -50,9 +50,10 @@ final class AddDependant
      * @param  array<array-key, mixed>  $ticks
      * @param  array<array-key, mixed>  $versions
      * @param  string|null  $shownLocale  the language of the texts the form showed; null: the one of the request
+     * @param  string|null  $codeId  the code that the actor read out to a health worker, the proof of what they said (plan-WP-24 decision 27)
      * @return array{person: Person, groupId: string}
      */
-    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared, ?string $shownLocale = null): array
+    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared, ?string $shownLocale = null, ?string $codeId = null): array
     {
         $birth = CarbonImmutable::parse((string) $fields['birth_date'], 'UTC');
         $this->birthDate->assertPossible($birth);
@@ -64,7 +65,7 @@ final class AddDependant
         // One id for every attempt: a request acts for one person only, so a retry must not make another one (review L2).
         $personId = (string) Str::uuid7();
 
-        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale): array {
+        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration, $shownLocale, $codeId): array {
             $texts = $this->consent->held($shownLocale, ...ConsentStatus::SIGN_UP_KEYS, ...($needsDeclaration ? [self::DECLARATION] : []));
             $documents = $texts->except(self::DECLARATION);
             $this->consent->assertTicked($documents, $ticks, $versions);
@@ -94,11 +95,12 @@ final class AddDependant
             $this->access->authorize($actor, $person->id, Scope::Manage);
             $this->audit->audit('person.created', $person, after: ['own_profile' => false]);
             $this->audit->audit('family_member.added', $member, after: ['member_role' => 'dependant', 'relationship' => $relationship->value]);
+            $method = $codeId === null ? 'in_app_tick' : 'patient_otp';
             foreach ($documents as $key => $doc) {
-                $this->record->handle($person->id, $doc, ($ticks[$key] ?? null) === true ? 'given' : 'withdrawn', 'in_app_tick', 'dependant', $actor);
+                $this->record->handle($person->id, $doc, ($ticks[$key] ?? null) === true ? 'given' : 'withdrawn', $method, 'dependant', $actor, proofRef: $codeId);
             }
             if ($declaration !== null) {
-                $this->record->handle($person->id, $declaration, 'given', 'in_app_tick', 'dependant', $actor);
+                $this->record->handle($person->id, $declaration, 'given', $method, 'dependant', $actor, proofRef: $codeId);
             }
             $this->families->syncRoles($groupId);
 

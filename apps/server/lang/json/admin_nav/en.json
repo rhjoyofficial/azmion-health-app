@@ -82,5 +82,6 @@
     "admin_nav.fraud": "Signs of misuse",
     "admin_nav.audit_log": "Audit log",
     "admin_nav.recording_views": "Looks at recordings",
+    "admin_nav.help_patients": "Help a patient",
     "admin_nav.incident": "Something went wrong"
 }
