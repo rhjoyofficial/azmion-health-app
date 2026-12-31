@@ -25,8 +25,9 @@ use Throwable;
  * changed of them with them, and the tasks after `retention.ai_jobs.days` that nothing points at. The rows of the drafts stay empty: notes
  * and prescriptions name them. A legal hold and an open case about the consult keep everything.
  *
- * Each consult goes in a small transaction of its own, asked again under the row of its person, which a new hold takes too. A run that
- * stops in the middle is finished by the next one.
+ * Each consult goes in a small transaction of its own, asked again under the row of its person, which a new hold takes too. One run
+ * takes one part and sends the next part as a job of its own: the queue gives a job that runs longer to a second worker. A run that
+ * stops in the middle is finished by the next night.
  */
 final class EndOldAiWordsJob implements ShouldQueue
 {
@@ -34,11 +35,15 @@ final class EndOldAiWordsJob implements ShouldQueue
 
     private const string RULE = 'retention.transcripts.years';
 
-    private const int CONSULTS = 200;
+    /** Of old tasks in one night: this many times AT_ONCE; what is left goes the next night. */
+    private const int PARTS_OF_TASKS = 10;
 
     private const int AT_ONCE = 5_000;
 
-    public int $timeout = 900;
+    public int $timeout = 80;
+
+    /** How many consults one run takes. */
+    public int $consults = 200;
 
     /** What the last handle() of this object did. */
     public int $lines = 0;
@@ -47,7 +52,8 @@ final class EndOldAiWordsJob implements ShouldQueue
 
     public int $tasks = 0;
 
-    public function __construct()
+    /** @param  string|null  $after  the last consult of the part before; null: the first part of this night */
+    public function __construct(public readonly ?string $after = null)
     {
         $this->onQueue(QueueName::Maintenance->value);
     }
@@ -58,34 +64,34 @@ final class EndOldAiWordsJob implements ShouldQueue
         $years = $settings->int(self::RULE);
         $before = $now->subYears($years);
         $runId = strtolower((string) Str::uuid7($now));
-        $last = null;
-        do {
-            $due = $this->due($before, $last);
-            foreach ($due as $consultId => $personId) {
-                $last = $consultId;
-                try {
-                    DB::transaction(function () use ($consultId, $personId, $before, $holds, $cases, $drafts, $years, $runId, $now): void {
-                        $this->end($consultId, $personId, $before, $holds, $cases, $drafts, ['rule_value' => (string) $years, 'job_run_id' => $runId, 'deleted_at' => $now->format('Y-m-d H:i:s.uP')]);
-                    }, 2);
-                } catch (Throwable $failed) {
-                    // One that cannot be ended today does not hold up the others.
-                    report($failed);
-                }
+        $due = $this->due($before);
+        foreach ($due as $consultId => $personId) {
+            try {
+                DB::transaction(function () use ($consultId, $personId, $before, $holds, $cases, $drafts, $years, $runId, $now): void {
+                    $this->end($consultId, $personId, $before, $holds, $cases, $drafts, ['rule_value' => (string) $years, 'job_run_id' => $runId, 'deleted_at' => $now->format('Y-m-d H:i:s.uP')]);
+                }, 2);
+            } catch (Throwable $failed) {
+                // One that cannot be ended today does not hold up the others.
+                report($failed);
             }
-        } while (count($due) === self::CONSULTS);
-        $this->endTasks($now->subDays($settings->int('retention.ai_jobs.days')));
+        }
+        if (count($due) === $this->consults) {
+            self::dispatch((string) array_key_last($due));
+        } else {
+            $this->endTasks($now->subDays($settings->int('retention.ai_jobs.days')));
+        }
 
         Log::info('old words of the ai ended', ['run' => $runId, 'lines' => $this->lines, 'drafts' => $this->drafts, 'tasks' => $this->tasks]);
     }
 
     /** @return array<string, string> consult id => person id */
-    private function due(CarbonImmutable $before, ?string $last): array
+    private function due(CarbonImmutable $before): array
     {
         $words = DB::table('ai_drafts')->select('consult_id')->whereNotNull('content_enc')->where('created_at', '<', $before)
             ->union(DB::table('transcript_segments')->select('consult_id')->where('created_at', '<', $before));
 
         return DB::table('consults as c')->joinSub($words, 'w', 'w.consult_id', '=', 'c.id')->whereRaw('NOT '.LegalHolds::sql('c.person_id'))
-            ->when($last !== null, fn ($query) => $query->where('c.id', '>', $last))->orderBy('c.id')->limit(self::CONSULTS)->pluck('c.person_id', 'c.id')->all();
+            ->when($this->after !== null, fn ($query) => $query->where('c.id', '>', $this->after))->orderBy('c.id')->limit($this->consults)->pluck('c.person_id', 'c.id')->all();
     }
 
     /** @param  array<string, string>  $log */
@@ -116,6 +122,7 @@ final class EndOldAiWordsJob implements ShouldQueue
     /** Tasks hold no words. A draft names the task that wrote it, so those stay as long as the draft. */
     private function endTasks(CarbonImmutable $before): void
     {
+        $part = 0;
         do {
             $some = DB::table('ai_jobs')->whereIn('id', DB::table('ai_jobs as j')->select('j.id')->where('j.created_at', '<', $before)->whereNotIn('j.status', ['queued', 'running'])
                 ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('ai_drafts')->whereColumn('ai_drafts.ai_job_id', 'j.id'))
@@ -123,6 +130,6 @@ final class EndOldAiWordsJob implements ShouldQueue
                 ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('ai_chat_messages')->whereColumn('ai_chat_messages.ai_job_id', 'j.id'))
                 ->limit(self::AT_ONCE))->delete();
             $this->tasks += $some;
-        } while ($some === self::AT_ONCE);
+        } while ($some === self::AT_ONCE && ++$part < self::PARTS_OF_TASKS);
     }
 }
