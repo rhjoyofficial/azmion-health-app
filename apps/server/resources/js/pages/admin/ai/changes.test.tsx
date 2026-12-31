@@ -20,7 +20,11 @@ vi.mock('@/kit/admin/request-json', async (original) => ({
 
 const say = (key: string) => w('en', key);
 const consult = (
-    <AiOfConsult openUrl="/admin/consults/c1/ai" reasonMinChars={10} />
+    <AiOfConsult
+        openUrl="/admin/consults/c1/ai"
+        reasonMinChars={10}
+        case={{ kind: 'complaint', id: 'k1' }}
+    />
 );
 
 beforeEach(() => {
@@ -73,7 +77,14 @@ it('asks for a reason first, then shows and lets nothing be taken', async () => 
     await userEvent.click(open);
     expect(requestJson).toHaveBeenCalledExactlyOnceWith(
         '/admin/consults/c1/ai',
-        { method: 'POST', body: { reason: 'Too short no more' } },
+        {
+            method: 'POST',
+            body: {
+                reason: 'Too short no more',
+                case: 'complaint',
+                case_id: 'k1',
+            },
+        },
     );
     expect(await screen.findByText('Rest')).toBeVisible();
     for (const button of screen.getAllByRole('button', {
@@ -89,13 +100,19 @@ it('asks for a reason first, then shows and lets nothing be taken', async () => 
     }
 });
 
-it('says how to get what was said, when nobody has approved it', async () => {
+it('says how to get what was said, when no case was named', async () => {
     requestJson.mockResolvedValue({
         ok: true,
         status: 200,
         data: { ai: { ...workAi, mayDecide: false }, talk: null },
     });
-    renderKit(consult);
+    renderKit(
+        <AiOfConsult
+            openUrl="/admin/consults/c1/ai"
+            reasonMinChars={10}
+            case={null}
+        />,
+    );
     await userEvent.type(screen.getByRole('textbox'), 'A long enough reason');
     await userEvent.click(
         screen.getByRole('button', { name: say('admin_ai.consult.open') }),
