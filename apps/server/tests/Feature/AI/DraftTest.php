@@ -234,7 +234,7 @@ it('guesses no medicine that is not exactly on the list', function (string $hear
     $item = draft20_heard(TalkFixtures::medicine($heard));
 
     expect($item->flags)->toBe(['not_in_list'])->and($item->structured_enc['medicine'])->toMatchArray(['heard_name' => $heard, 'medicine_id' => null, 'name' => null]);
-})->with(['Sample Para', 'Sample Paraxx', 'Sample Gone', '%', 'Sample_Parax']);
+})->with(['Sample Para', 'Sample Paraxx', 'Sample Gone', 'Sample%', 'Sample_Parax']);
 
 it('takes the strength that was said, and leaves the choice open when none was', function (?string $strength, ?string $chosen, array $flags): void {
     $ids = [];
