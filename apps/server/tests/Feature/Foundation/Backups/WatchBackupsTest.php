@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Core\Notify\Models\Notification;
 use App\Modules\Foundation\Backups\BackupsCheck;
+use App\Modules\Foundation\Backups\OutsideLog;
 use App\Modules\Foundation\Jobs\WatchBackupsJob;
 use App\Modules\Foundation\Models\BackupRun;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\AccessFixtures;
 use Tests\Support\MessageFixtures;
 
@@ -17,6 +19,8 @@ use Tests\Support\MessageFixtures;
 beforeEach(function (): void {
     AccessFixtures::boot();
     $this->clock = MessageFixtures::boot('2027-01-15 06:00:00');
+    config(['core.backup.outside_disk' => 'outside']);
+    Storage::fake('outside');
     $this->admin = AccessFixtures::staff(['ADM']);
     $this->finance = AccessFixtures::staff(['FIN']);
 });
@@ -27,8 +31,11 @@ function w25w_well(object $test): void
     foreach (['db_full', 'files_copy', 'restore_drill'] as $kind) {
         BackupRun::factory()->create(['kind' => $kind, 'status' => 'ok', 'started_at' => $test->clock->now(), 'finished_at' => $test->clock->now()]);
     }
-    $number = 1 + (int) DB::table('deletion_shipments')->max('number');
-    DB::table('deletion_shipments')->insert(['number' => $number, 'until' => $test->clock->now(), 'rows' => 0, 'sha256' => str_repeat('a', 64), 'previous_sha256' => $number === 1 ? null : str_repeat('a', 64)]);
+    $last = DB::table('deletion_shipments')->orderByDesc('number')->first();
+    $number = $last === null ? 1 : $last->number + 1;
+    $hash = app(OutsideLog::class)->write($number, $test->clock->now(), $last?->sha256, []);
+    DB::table('deletion_shipments')->insert(['number' => $number, 'until' => $test->clock->now(), 'rows' => 0, 'sha256' => $hash, 'previous_sha256' => $last?->sha256,
+        'timeline' => DB::scalar('SELECT left(pg_walfile_name(pg_current_wal_lsn()), 8)')]);
 }
 
 /** @return array<string, string> */

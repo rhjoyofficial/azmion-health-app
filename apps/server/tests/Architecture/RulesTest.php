@@ -522,6 +522,7 @@ const ARCH_ERASED_FILTERS = [
     'app/Core/Notify/LateRows.php' => 'the rows that still name an erased person: it looks for erased people on purpose, and shows nobody',
     'app/Modules/Support/Support/LoginNames.php' => 'doctors.erased_at, the name of a doctor for our people; the name of a person is empty once they are erased',
     'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
+    'app/Modules/Foundation/Backups/Replay.php' => 'who was erased and stands here again after a restore: it looks at the record itself, and shows ids only',
     'app/Modules/Vault/Support/DutyRoster.php' => 'doctors.erased_at, the doctors on duty now: no person is read',
 ];
 

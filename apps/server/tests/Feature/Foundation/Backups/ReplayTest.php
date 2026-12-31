@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Core\Audit\AuditLogger;
 use App\Core\Database\Partitions;
+use App\Core\DataRights\ErasesAgain;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\Notify\Models\MessageLog;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use App\Modules\Accounts\Support\Moves\MergedProfile;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Backups\OutsideLog;
 use App\Modules\Foundation\Backups\RestoreDoor;
 use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
@@ -21,6 +26,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplicationErasureFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
 
@@ -39,10 +45,10 @@ beforeEach(function (): void {
 });
 
 /** @return array<string, mixed> a line as the lost database wrote it */
-function w25p_line(string $type, string $id, string $method = 'deleted', ?string $person = null): array
+function w25p_line(string $type, string $id, string $method = 'deleted', ?string $person = null, ?string $rule = null, ?string $run = null): array
 {
     return ['id' => (string) Str::uuid7(), 'type' => $type, 'record' => $id, 'person' => $person, 'method' => $method, 'trigger' => $method === 'tombstoned' ? 'data_rights' : 'retention',
-        'rule' => 'retention.x', 'value' => '1', 'files' => 0, 'run' => (string) Str::uuid7(), 'at' => '2027-01-15T05:00:00.000000Z'];
+        'rule' => $rule ?? ($method === 'tombstoned' ? ErasureLog::RULE : 'retention.x'), 'value' => '1', 'files' => 0, 'run' => $run ?? (string) Str::uuid7(), 'at' => '2027-01-15T05:00:00.000000Z'];
 }
 
 /** @param  list<array<string, mixed>>  $lines */
@@ -63,6 +69,20 @@ function w25p_replay(array $with = []): int
     test()->said = new BufferedOutput;
 
     return Artisan::call('restore:replay', ['--stopped-at' => '2027-01-15T12:30+06:00', ...$with], test()->said);
+}
+
+/** @return array<string, mixed> what the last replay wrote in the book */
+function w25p_proof(): array
+{
+    return BackupRun::query()->where('kind', 'restore_replay')->orderByDesc('id')->firstOrFail()->proof ?? [];
+}
+
+/** @return array<string, string> an admin who takes the rest on themselves */
+function w25p_admin(): array
+{
+    AccessFixtures::staff(['ADM'])->forceFill(['email' => 'admin@example.test'])->save();
+
+    return ['--by' => 'admin@example.test', '--reason' => 'I looked at each of them'];
 }
 
 function w25p_said(): string
@@ -185,4 +205,119 @@ it('shuts for one deletion that is unknown here, and sends nothing out before th
 
     expect(Artisan::call('restore:door'))->toBe(1)->and(w25p_isOpen())->toBeFalse()
         ->and(fn () => app()->call([new ShipDeletionLogJob, 'handle']))->toThrow(RuntimeException::class, 'restore:replay');
+});
+
+it('stays shut the second time too: what the first replay wrote is no sign of the lost system', function (): void {
+    w25p_outside([], '2027-01-15 06:10:00+00');
+    // The running system wrote this last, and it is in the copy.
+    $this->clock->set('2027-01-15 06:20:00');
+    app(AuditLogger::class)->audit('setting.changed', User::factory()->create());
+
+    $this->clock->set('2027-01-15 08:00:00');
+    expect(w25p_replay())->toBe(1);
+    $first = w25p_proof();
+    $this->clock->set('2027-01-15 09:00:00');
+    expect(w25p_replay())->toBe(1)->and(w25p_isOpen())->toBeFalse()
+        // Also with a time that is later than all of ours.
+        ->and(w25p_replay(['--stopped-at' => '2027-01-15T14:45+06:00']))->toBe(1)->and(w25p_isOpen())->toBeFalse()
+        ->and($first['copy_until'])->toBe('2027-01-15T06:20:00Z')->and(w25p_proof()['copy_until'])->toBe($first['copy_until'])
+        ->and(w25p_replay(w25p_admin()))->toBe(0);
+});
+
+it('stays shut when a job wrote into the audit trail before the first replay', function (): void {
+    w25p_outside([], '2027-01-15 06:10:00+00');
+    $this->clock->set('2027-01-15 07:59:00');
+    app(AuditLogger::class)->audit('setting.changed', User::factory()->create());
+
+    expect(w25p_replay())->toBe(1)->and(w25p_proof()['unknown_from'])->toBe('2027-01-15T06:10:00Z')->and(w25p_isOpen())->toBeFalse();
+});
+
+it('never erases a profile that only moved, nor one by a rule it does not know: these are done by hand', function (string $rule): void {
+    $user = User::factory()->withPhone()->create();
+    $person = Person::factory()->create(['user_id' => $user->id]);
+    w25p_outside([w25p_line('persons', $person->id, 'tombstoned', $person->id, $rule)]);
+
+    expect(w25p_replay())->toBe(1)->and(w25p_proof())->toMatchArray(['erased' => 0, 'failed' => [], 'by_hand' => ["persons {$person->id}: {$rule}"]])
+        ->and($person->refresh()->erased_at)->toBeNull()->and($user->refresh()->status)->toBe('active')->and(w25p_isOpen())->toBeFalse()
+        ->and(w25p_replay(w25p_admin()))->toBe(0)->and($person->refresh()->erased_at)->toBeNull()->and($user->refresh()->phone_hash)->not->toBeNull();
+})->with([MergedProfile::RULE, 'some.rule_of_tomorrow']);
+
+it('erases again an application of a doctor, and its login', function (): void {
+    ['doctor' => $doctor] = ApplicationErasureFixtures::everywhere();
+    $run = (string) Str::uuid7();
+    w25p_outside([w25p_line('doctors', $doctor->id, 'tombstoned', rule: 'doctors.application.withdrawn', run: $run), w25p_line('users', $doctor->user_id, 'tombstoned', rule: 'doctors.application.withdrawn', run: $run)]);
+
+    expect(w25p_replay())->toBe(0, w25p_said())->and(w25p_proof()['erased'])->toBe(1)->and(ApplicationErasureFixtures::isErased($doctor))->toBeTrue()
+        ->and(User::query()->findOrFail($doctor->user_id)->status)->toBe('erased')->and(w25p_isOpen())->toBeTrue();
+});
+
+it('empties a login again whose application came after the copy', function (): void {
+    $user = User::factory()->withPhone()->create();
+    w25p_outside([w25p_line('doctors', (string) Str::uuid7(), 'tombstoned', rule: 'doctors.application.withdrawn'), w25p_line('users', $user->id, 'tombstoned', rule: 'doctors.application.withdrawn')]);
+
+    expect(w25p_replay())->toBe(0, w25p_said())->and($user->refresh()->status)->toBe('erased')->and($user->phone_hash)->toBeNull();
+});
+
+it('leaves an application under a legal hold, with its login, for an admin to decide', function (): void {
+    ['doctor' => $doctor] = ApplicationErasureFixtures::everywhere();
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($doctor->user);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->value('id'), 'consult_id' => null, 'released_at' => null]);
+    $run = (string) Str::uuid7();
+    w25p_outside([w25p_line('doctors', $doctor->id, 'tombstoned', rule: 'doctors.application.withdrawn', run: $run), w25p_line('users', $doctor->user_id, 'tombstoned', rule: 'doctors.application.withdrawn', run: $run)]);
+
+    expect(w25p_replay())->toBe(1)->and(w25p_proof())->toMatchArray(['held' => ["doctors {$doctor->id}"], 'failed' => []])
+        ->and(ApplicationErasureFixtures::isErased($doctor))->toBeFalse()->and(User::query()->findOrFail($doctor->user_id)->status)->not->toBe('erased')
+        ->and(w25p_replay(w25p_admin()))->toBe(0);
+});
+
+it('lets nobody wave through somebody who was erased and still stands here', function (): void {
+    // In the copy this one is a doctor who works: nothing of ours erases that.
+    $doctor = Doctor::factory()->create(['status' => 'approved']);
+    w25p_outside([w25p_line('doctors', $doctor->id, 'tombstoned', rule: 'doctors.application.withdrawn')]);
+
+    expect(w25p_replay(w25p_admin()))->toBe(1)->and(w25p_proof()['failed'])->toBe(["doctors {$doctor->id}"])->and(w25p_isOpen())->toBeFalse();
+});
+
+it('knows every kind of record that the code buries, so none is forgotten', function (): void {
+    $root = dirname(__DIR__, 4).'/app/';
+    $tables = DB::table('information_schema.tables')->where('table_schema', 'public')->pluck('table_name')->all();
+    $kinds = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
+        $path = str_replace('\\', '/', (string) $file);
+        if (! str_ends_with($path, '.php') || str_contains($path, 'Foundation/Backups/')) {
+            continue;
+        }
+        foreach (file($path) as $at => $line) {
+            if (! str_contains($line, "'tombstoned'") || preg_match('#^\s*(\*|//|/\*)#', $line) === 1) {
+                continue;
+            }
+            preg_match_all("/'([a-z_]+)'/", $line, $words);
+            $named = array_values(array_intersect($words[1], $tables));
+            expect($named)->toHaveCount(1, "{$path}:{$at} buries a record, and no table stands on that line");
+            $kinds[] = $named[0];
+        }
+    }
+    sort($kinds);
+    $known = ['users', ...array_map(static fn (ErasesAgain $again): string => $again->type(), iterator_to_array(app()->tagged(ErasesAgain::TAG), false))];
+    sort($known);
+
+    expect(array_values(array_unique($kinds)))->toBe($known)->toBe(['doctors', 'persons', 'users']);
+});
+
+it('names what was emptied and came back, and leaves it out of the log until somebody does it', function (): void {
+    $doctor = Doctor::factory()->create(['status' => 'approved', 'contact_phone' => '+8801700000123']);
+    $line = w25p_line('doctors', $doctor->id, 'anonymised', rule: 'doctors.doctor.left');
+    w25p_outside([$line, w25p_line('doctors', (string) Str::uuid7(), 'anonymised', rule: 'doctors.doctor.left')]);
+
+    expect(w25p_replay())->toBe(1)->and(w25p_proof()['emptied'])->toBe(['doctors' => 1])->and(w25p_isOpen())->toBeFalse()
+        ->and(w25p_replay(w25p_admin()))->toBe(0)
+        // LeftDoctorData asks the log whether this doctor is done: a line for what still stands here would keep it for ever.
+        ->and(DeletionLog::query()->whereKey($line['id'])->exists())->toBeFalse();
+});
+
+it('finds done what a job of the night emptied again', function (): void {
+    $doctor = Doctor::factory()->create(['status' => 'left', 'contact_phone' => '+8801700000123', 'bio_en' => 'I treat children.']);
+    w25p_outside([w25p_line('doctors', $doctor->id, 'anonymised', rule: 'doctors.doctor.left')]);
+
+    expect(w25p_replay())->toBe(0, w25p_said())->and($doctor->refresh()->contact_phone)->toBeNull();
 });
