@@ -50,8 +50,26 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'WP-16: open questions whose clock has run out' => [
         'SELECT consult_id FROM call_sessions WHERE decide_until <= now() AND decided_at IS NULL ORDER BY decide_until LIMIT 200', [], 'call_sessions_decide_index',
     ],
+    'WP-16: recordings that are not settled yet' => [
+        "SELECT consult_id FROM recordings WHERE status IN ('recording','processing') AND created_at < now() ORDER BY created_at LIMIT 200", [], 'recordings_unsettled_index',
+    ],
+    'WP-16: pieces whose clear file may still lie somewhere' => [
+        'SELECT id FROM recording_tracks WHERE clear_deleted_at IS NULL AND created_at < now() ORDER BY created_at LIMIT 200', [], 'recording_tracks_unclean_index',
+    ],
+    'WP-16: pictures whose time is over' => [
+        'SELECT id FROM recordings WHERE deleted_at IS NULL AND video_retention_until <= now() ORDER BY video_retention_until LIMIT 100', [], 'recordings_video_retention_index',
+    ],
+    'WP-16: copies whose time is over' => [
+        "SELECT id FROM recording_replays WHERE status <> 'expired' AND expires_at <= now() ORDER BY expires_at LIMIT 100", [], 'recording_replays_expiry_index',
+    ],
+    'WP-16: viewings that nobody ended' => [
+        'SELECT id FROM recording_access_logs WHERE ended_at IS NULL AND started_at <= now() ORDER BY started_at LIMIT 200', [], 'recording_access_logs_open_index',
+    ],
+    'WP-16: the consults of one day, for the sample' => [
+        "SELECT id, doctor_id FROM consults WHERE ended_at >= now() - interval '1 day' AND ended_at < now()", [], 'consults_ended_index',
+    ],
     'WP-16: consults that wait for the office, the oldest first' => [
-        'SELECT id FROM consults WHERE ended_at IS NOT NULL AND service_outcome IS NULL ORDER BY ended_at LIMIT 51', [], 'consults_no_outcome_index',
+        'SELECT id FROM consults WHERE ended_at IS NOT NULL AND service_outcome IS NULL ORDER BY ended_at LIMIT 51', [], ['consults_no_outcome_index', 'consults_ended_index'],
     ],
     'WP-16: a hole in our look inside a judged time' => [
         'SELECT 1 FROM call_look_gaps WHERE call_session_id = ? AND started_at < now()', [INDEX_USE_ID], 'call_look_gaps_session_started_index',

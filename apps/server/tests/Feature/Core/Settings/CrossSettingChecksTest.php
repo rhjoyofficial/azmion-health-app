@@ -21,6 +21,7 @@ use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\RecordingFloorBelowVideoFloor;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\RxCheckAddress;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
@@ -97,7 +98,9 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
     $registered = array_map(fn (object $check): string => $check::class, iterator_to_array(app()->tagged(SettingsService::CROSS_CHECKS)));
 
     expect($registered)->toBe([
-        ReplayBelowRecordingRetention::class, VideoRetentionWithinRecordings::class, ConsultWindowCoversFollowUp::class,
+        ReplayBelowRecordingRetention::class, VideoRetentionWithinRecordings::class,
+        // plan-WP-16 decision 25: recordings stop later than films.
+        RecordingFloorBelowVideoFloor::class, ConsultWindowCoversFollowUp::class,
         QueueWaitAllowsThreeOffers::class, UploadTargetBelowOriginal::class, MobileIdleWithinMaxDays::class,
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,

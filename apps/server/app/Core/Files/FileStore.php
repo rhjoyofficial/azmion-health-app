@@ -17,7 +17,6 @@ use Illuminate\Contracts\Encryption\StringEncrypter;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Filesystem\AwsS3V3Adapter;
-use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as PlainResponse;
 use Illuminate\Http\UploadedFile;
@@ -73,14 +72,11 @@ final class FileStore
         'audio/mp4' => 'm4a',
     ];
 
-    /** @var array<string, Filesystem> bucket => its disk; "public " before it: the disk with the limits of public reads */
-    private array $disks = [];
-
     public function __construct(
         private readonly Clock $clock,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
-        private readonly FilesystemManager $storage,
+        private readonly BucketDisks $disks,
         private readonly StringEncrypter $encrypter,
         private readonly UrlGenerator $url,
     ) {}
@@ -832,23 +828,7 @@ final class FileStore
     /** @param  bool  $public  with the limits of core.files.public_read and no silent second try */
     private function disk(Bucket $bucket, bool $public = false): Filesystem
     {
-        $name = ($public ? 'public ' : '').$bucket->value;
-        if (! isset($this->disks[$name])) {
-            $base = config('filesystems.disks.'.config('core.files.disk'));
-            if (! is_array($base)) {
-                throw new LogicException('core.files.disk does not name a configured disk');
-            }
-            // The S3 client waits for ever and tries three times more unless it is told otherwise.
-            $limits = $public ? ['retries' => 0, 'http' => [
-                'connect_timeout' => config()->integer('core.files.public_read.connect_seconds'),
-                'timeout' => config()->integer('core.files.public_read.total_seconds'),
-            ]] : [];
-            $this->disks[$name] = $this->storage->build(
-                ['bucket' => $bucket->s3Name(), 'throw' => true, 'report' => false] + $limits + $base,
-            );
-        }
-
-        return $this->disks[$name];
+        return $this->disks->of($bucket->value, $public);
     }
 
     /** @return resource */

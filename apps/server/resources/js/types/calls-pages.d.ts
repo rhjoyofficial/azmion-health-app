@@ -159,6 +159,12 @@ export type CallUrls = {
     enough: string | null;
     /** POST to CallDoctorAnswer: a new room. 409 consent_withdrawn, hold_over. Who: doctor. Basis: D17. */
     callAgain: string | null;
+    /** POST `{step: 'agreed' | 'confirmed' | 'refused'}` to CallDoctorAnswer; the header `Idempotency-Key`. 409 no_consent_talk, consent_no_giver, consent_not_heard. Who: doctor. Basis: D24. */
+    spokenConsent: string | null;
+    /** POST to CallDoctorAnswer: begin although nothing is recorded. 409 recorder_not_ready. Who: doctor. Basis: D26. */
+    withoutRecording: string | null;
+    /** POST to CallDoctorAnswer: the consent is taken back, the call ends. 409 not_started. Who: whoever stands for the patient, and the doctor who heard it. Basis: D24. */
+    takeConsentBack: string | null;
     /** The page where the doctor writes the prescription or closes without one. Who: doctor. Basis: plan-WP-17. */
     prescription: string | null;
     /** Where the page leads back to. Who: all. Basis: routes. */
@@ -199,8 +205,28 @@ export type CallState = {
     ring: CallBell | null;
     /** Why: "the connection broke, we hold your time until". Who: all. Basis: D17. */
     held: CallHeld | null;
+    /** Why: "this call is recorded", or why not; the word is `call.recording.<value>`; null: nothing to say. Who: all. Basis: D26. */
+    recording: CallRecording | null;
+    /** Why: the talk in which the patient says yes by voice; null: there is none. Who: all. Basis: D24. */
+    consentTalk: CallConsentTalk | null;
     /** Why: the bar of the doctor. Who: doctor; else null. Basis: D17, D18. */
     doctor: CallForDoctor | null;
+};
+
+/** What the server's own rows say about the recording. */
+export type CallRecording =
+    | 'practice'
+    | 'off'
+    | 'waits'
+    | 'runs'
+    | 'again'
+    | 'without';
+
+export type CallConsentTalk = {
+    /** Why: `talk`: nothing is recorded; `recorded`: say it once more. Who: all. Basis: D24. */
+    step: 'talk' | 'recorded';
+    /** Why: the clock; at its end it is a no. Who: all. Basis: D24. */
+    until: string | null;
 };
 
 export type CallRoom = {
@@ -257,6 +283,10 @@ export type CallForDoctor = {
     passOffered: boolean;
     /** Why: no start without the consent. Who: doctor. Basis: D7. */
     consentDue: boolean;
+    /** Why: "Start" leads to the talk in which the patient says yes. Who: doctor. Basis: D24. */
+    byVoice: boolean;
+    /** Why: the button "begin without a recording". Who: doctor. Basis: D26. */
+    mayBeginWithout: boolean;
     /** Why: "End" now would ask "was it enough?". Who: doctor. Basis: D17. */
     endAsks: boolean;
     /** Why: `open`: the question stands; `late`: the time is over, the office decides, a word is still taken. Who: doctor. Basis: D17. */

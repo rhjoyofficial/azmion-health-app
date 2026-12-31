@@ -36,11 +36,17 @@ final class CallSection implements PersonDataSection
         'call_quality_stats' => 'the numbers of the line, a minute each',
         'call_look_gaps' => 'when nobody could see who was there',
         'consult_checklist_items' => 'which points the doctor ticked',
+        'recordings' => 'the recording of the consult: named in the copy, kept for its own years (DeleteOldRecordingsJob)',
+        'recording_tracks' => 'the sealed pieces of the recording, which go with it',
+        'recording_replays' => 'copies for watching, a day old at most',
+        'recording_replay_files' => 'the films of such a copy',
     ];
 
     private const string RECORD = 'part of the health record, retention.health_records.years_after_last_activity, plan-WP-12 decision 48';
 
-    public function __construct(private readonly CallCopy $copy) {}
+    private const string RECORDING = 'evidence of the consult, retention.recordings.years, plan-WP-16 decision 29';
+
+    public function __construct(private readonly CallCopy $copy, private readonly ForgetWishes $wishes) {}
 
     public function key(): string
     {
@@ -49,7 +55,7 @@ final class CallSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['consults', 'call_invites', 'call_messages', 'call_participants'];
+        return ['consults', 'call_invites', 'call_messages', 'call_participants', 'recording_access_logs', 'recording_requests', 'quality_reviews'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -67,12 +73,22 @@ final class CallSection implements PersonDataSection
         $numbers = ErasureLog::anonymise($ctx, 'call_invites', "UPDATE call_invites SET phone_hash = NULL, phone_last3 = NULL
             WHERE phone_hash IS NOT NULL AND invited_user_id IS NOT NULL AND ({$own} OR {$toThem} OR invited_user_id = ?) RETURNING id", [$personId, $ctx->userId, $ctx->userId]);
 
-        return (new ErasureReport)
+        $remarks = ErasureLog::anonymise($ctx, 'quality_reviews', "UPDATE quality_reviews SET comments_enc = NULL WHERE {$own} AND comments_enc IS NOT NULL RETURNING id", [$personId]);
+
+        $report = new ErasureReport;
+        $this->wishes->ofErasure($personId, $ctx, $report);
+
+        return $report
             ->deleted('call_invites', $gone)
             ->anonymised('call_invites', $numbers, ['phone_hash', 'phone_last3'])
             ->kept('consults', DB::table('consults')->where('person_id', $personId)->count(), self::RECORD)
             ->kept('call_messages', self::ofConsults('call_messages', $personId)->count(), self::RECORD)
-            ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD);
+            ->kept('call_participants', DB::table('call_participants')->whereIn('call_session_id', self::ofConsults('call_sessions', $personId)->select('id'))->count(), self::RECORD)
+            ->kept('recordings', self::ofConsults('recordings', $personId)->whereNull('deleted_at')->count(), self::RECORDING)
+            ->kept('recording_access_logs', DB::table('recording_access_logs')->where('user_id', $ctx->userId)->count(), self::RECORDING)
+            ->kept('recording_requests', DB::table('recording_requests')->whereIn('recording_id', self::ofConsults('recordings', $personId)->select('id'))->count(), self::RECORDING)
+            ->anonymised('quality_reviews', $remarks, ['comments_enc'])
+            ->kept('quality_reviews', self::ofConsults('quality_reviews', $personId)->count(), self::RECORD);
     }
 
     private static function ofConsults(string $table, string $personId): Builder

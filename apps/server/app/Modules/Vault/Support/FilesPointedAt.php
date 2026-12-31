@@ -32,6 +32,7 @@ final class FilesPointedAt
         'medicine_import_batches' => ['file_id'],
         'phone_change_evidence' => ['file_id'],
         'prescription_versions' => ['pdf_file_id'],
+        'recording_replay_files' => ['file_id'],
         'recording_tracks' => ['file_id'],
         'settlement_imports' => ['file_id'],
         'support_messages' => ['file_id'],

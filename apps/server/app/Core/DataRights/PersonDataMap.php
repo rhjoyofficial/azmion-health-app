@@ -37,6 +37,10 @@ final class PersonDataMap
         'settlement_rows.resolution_note' => ['checkouts.payer_user_id', 'wallet_payouts.user_id'],
         'booking_interventions.reason' => ['bookings.person_id'],
         'no_show_records.override_reason' => ['bookings.person_id'],
+        // About the patient of the consult; and the words of a request are of whoever wrote them.
+        'recording_requests.reason_enc' => ['consults.person_id', 'users.phone_hash'],
+        'recording_requests.decision_reason' => ['consults.person_id'],
+        'quality_reviews.comments_enc' => ['consults.person_id'],
     ];
 
     /**

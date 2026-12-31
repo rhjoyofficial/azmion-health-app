@@ -41,6 +41,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $doctor_statement
  * @property string|null $doctor_statement_note
  * @property CarbonImmutable|null $doctor_statement_at
+ * @property CarbonImmutable|null $recorder_asked_at since when we want a recording
+ * @property CarbonImmutable|null $recorder_waived_at the doctor begins without one
+ * @property CarbonImmutable|null $consent_until the clock of a consent by voice
+ * @property CarbonImmutable|null $consent_agreed_at
+ * @property CarbonImmutable|null $consent_confirmed_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -69,6 +74,11 @@ final class CallSession extends Model
             'decided_at' => 'immutable_datetime',
             'decided_by_system' => 'boolean',
             'doctor_statement_at' => 'immutable_datetime',
+            'recorder_asked_at' => 'immutable_datetime',
+            'recorder_waived_at' => 'immutable_datetime',
+            'consent_until' => 'immutable_datetime',
+            'consent_agreed_at' => 'immutable_datetime',
+            'consent_confirmed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

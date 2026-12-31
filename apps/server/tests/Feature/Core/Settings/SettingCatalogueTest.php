@@ -174,6 +174,14 @@ const CATALOGUE_DEPARTURES = [
     'calls.video_kbps' => 'plan-WP-16 decision 42: what a camera sends at most',
     'calls.reconnect_seconds' => 'plan-WP-16 decision 42: how long a lost connection may take',
     'calls.max_minutes' => 'plan-WP-16 decision 42: the longest call',
+    'recordings.copy_hours' => 'plan-WP-16 decisions 31 and 42: how long a copy for watching is kept after it was last played',
+    'recordings.request_days' => 'plan-WP-16 decisions 36 and 42: how long a recording can be watched after a request',
+    'calls.consent_talk_minutes' => 'plan-WP-16 decisions 24 and 42: how long the talk about a consent by voice may take',
+    'calls.spoken_consent_seconds' => 'plan-WP-16 decisions 24 and 42: how long the doctor has to ask once more on the recording',
+    'recordings.piece_minutes' => 'plan-WP-16 decisions 23 and 42: how long one piece of a recording is',
+    'recordings.track_wait_seconds' => 'plan-WP-16 decisions 8 and 42: how long the gate waits for a voice to run into a file',
+    'recordings.min_free_gb' => 'plan-WP-16 decisions 25 and 42: what recordings leave free for prescriptions',
+    'recordings.wait_seconds' => 'plan-WP-16 decisions 26 and 42: when the doctor may begin without a recording',
     'coupons.enabled' => 'plan-WP-14 decision 1: the switch of discount codes, class money',
     'tokens.max_earn_bp' => 'plan-WP-14: the most that tokens of one purchase may give back, class money',
     'tokens.returned_min_days' => 'plan-WP-14 decision 4: how long tokens that came back stay good at least, class money',
@@ -227,6 +235,8 @@ const CATALOGUE_RANGE_CHANGES = [
 
 /** Defaults that differ from spec/08 on purpose (plan-WP-05 decision 17, R5, R6). */
 const CATALOGUE_DEFAULT_CHANGES = [
+    // plan-WP-16 question 1 (26 Dec): the picture of a call one year, its sound five.
+    'retention.recordings_video.years' => 1,
     'brand.name_bn' => 'দরদী',     // CR-16 (13 Dec) sets the Bangla name; spec/08 still says empty
     'brand.logo_file' => null,       // null = the bundled mark in public/brand (R6)
     // plan-WP-07 O2: 60 code sends per IP per hour (mobile carrier NAT); spec/08's example says 10.
@@ -524,7 +534,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 367 definitions with unique keys and every field', function (): void {
+it('holds 375 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -543,8 +553,8 @@ it('holds 367 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(367)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(367)
+    expect($rows)->toHaveCount(375)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(375)
         ->and($problems)->toBe([]);
 });
 
@@ -691,7 +701,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(367)
+        ->and(count(catalogueRows()))->toBe(375)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -713,10 +723,11 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-15 15b: eight more of class none (support, complaints, contact page, alarm phones).
         // plan-WP-17 decision 41: thirteen, two of class role, eleven of class none.
         // plan-WP-20a: three, all of class none.
+        // plan-WP-16b, decisions 25, 31, 36 and 42: eight, all of class none.
         // WP-12c: referral.valid_days, class none; plan-WP-15c: two of the reviews, class none.
         // 18b, plan-WP-18 decision 48: eight, vault.values_open of class role, the others none.
         // plan-WP-14: five, four of class money and one of class none.
-        ->toBe(['brand' => 5, 'money' => 67, 'none' => 249, 'role' => 45, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 67, 'none' => 257, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -898,7 +909,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 367 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 375 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -947,7 +958,7 @@ it('seeds exactly the 367 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(367)
+    expect($stored)->toHaveCount(375)
         ->and($problems)->toBe([]);
 });
 
@@ -1034,7 +1045,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 40: VendorModeIsTheCeiling joins (AIServiceProvider, plan-WP-20 "Settings").
     // 42: FoldWithinAcknowledge and ValuesOpenNeedsSms join (VaultServiceProvider, 18b of plan-WP-18 decision 48).
     // 43: DoctorSignalNumbers joins (Core provider, plan-WP-14).
-    expect($checks)->toBe(43)
+    // 44: RecordingFloorBelowVideoFloor joins (Core provider, plan-WP-16 decision 25).
+    expect($checks)->toBe(44)
         ->and($problems)->toBe([]);
 });
 

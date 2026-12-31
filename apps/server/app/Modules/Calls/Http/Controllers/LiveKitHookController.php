@@ -18,7 +18,8 @@ final class LiveKitHookController
     private const array LEFT = ['participant_left', 'participant_connection_aborted'];
 
     /** Notices that can change what a look sees. The others are only answered. */
-    private const array WORTH_A_LOOK = ['participant_joined', ...self::LEFT, 'track_published', 'track_unpublished', 'room_finished'];
+    private const array WORTH_A_LOOK = ['participant_joined', ...self::LEFT, 'track_published', 'track_unpublished', 'room_finished',
+        'egress_started', 'egress_updated', 'egress_ended'];
 
     public function store(Request $request, HookSignature $signature): Response
     {
@@ -27,7 +28,8 @@ final class LiveKitHookController
             return new Response('', 401);
         }
         $notice = json_decode($body, true);
-        $room = is_array($notice) ? ($notice['room']['name'] ?? null) : null;
+        // A notice about a recording names its room in the job.
+        $room = is_array($notice) ? ($notice['room']['name'] ?? $notice['egressInfo']['roomName'] ?? null) : null;
         if (is_string($room) && preg_match('/^c-[0-9a-f-]{36}-[0-9a-f]{16}$/', $room) === 1 && in_array($notice['event'] ?? null, self::WORTH_A_LOOK, true)) {
             LookAtRoomJob::dispatch($room, ...$this->whoLeft($notice));
         }

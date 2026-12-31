@@ -17,11 +17,15 @@ use App\Modules\Calls\Models\CallMessage;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Calls\Models\Recording;
 use App\Modules\Doctors\Support\BookedWith;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * The consults of one person in the copy of their data (plan-WP-16): each one that began, who was in the call, and what was written beside
@@ -55,6 +59,9 @@ final class CallCopy
         $places = CallParticipant::query()->whereIn('call_session_id', array_keys($sessions))->whereNotNull('joined_at')->whereNotNull('user_id')
             ->orderBy('joined_at')->orderBy('id')->get()->groupBy(static fn (CallParticipant $one): string => $sessions[$one->call_session_id]);
         $messages = CallMessage::query()->whereIn('consult_id', $ids)->orderBy('sent_at')->orderBy('id')->get()->groupBy('consult_id');
+        $recordings = Recording::query()->whereIn('consult_id', $ids)->get()->keyBy('consult_id');
+        $login = DB::table('persons')->where('id', $personId)->value('user_id');
+        $asked = $this->wishes()->whereIn('recording_id', $recordings->pluck('id'))->get()->groupBy('recording_id');
         $heads = $this->heads->ofMany(array_values($consults->pluck('booking_id')->filter()->all()));
         $who = $this->who($personId, [...$places->flatten(1)->pluck('user_id')->all(), ...$messages->flatten(1)->pluck('sender_user_id')->all()]);
 
@@ -63,6 +70,15 @@ final class CallCopy
             $part->resource($this->encounter($consult, $head['doctorName'] ?? null));
             $part->line('call', $head['number'] ?? null, self::time($consult->started_at), self::time($consult->ended_at), $head['doctorName'] ?? null, SectionPart::word("call_status.{$consult->status}"));
             $part->line('call_end', $this->outcome($consult), $this->closed($consult));
+            $recording = $recordings->get($consult->id);
+            if ($recording !== null) {
+                $part->line('call_recording', ...self::recorded($recording));
+                foreach ($asked->get($recording->id) ?? [] as $one) {
+                    // The words are of the one who wrote them: of somebody else only that they asked.
+                    $isOwn = is_string($login) && $one->requested_by === $login;
+                    $part->line('call_recording_asked', self::askedAt($one), $isOwn ? self::words($one) : SectionPart::word('call_recording.by_side'));
+                }
+            }
             foreach (($places->get($consult->id) ?? new Collection)->unique('user_id') as $place) {
                 $part->line('call_person', $who[$place->user_id], SectionPart::word("call_role.{$place->role}"));
             }
@@ -88,6 +104,12 @@ final class CallCopy
             ->orderByDesc('created_at')->orderByDesc('id')->get();
         foreach ($asked as $one) {
             $part->line('call_invited', self::time($one->created_at), SectionPart::word('invite.'.$this->ended($one)));
+        }
+        // Asked for a recording of somebody they look after: their own words, and nothing of whose consult it was.
+        $wishes = $this->wishes()->where('requested_by', $login)
+            ->whereNotIn('recording_id', DB::table('recordings')->select('recordings.id')->join('consults', 'consults.id', '=', 'recordings.consult_id')->where('consults.person_id', $personId))->get();
+        foreach ($wishes as $one) {
+            $part->line('call_recording_asked', self::askedAt($one), SectionPart::word('call_recording.of_other'), self::words($one));
         }
         $moments = CallParticipant::query()->where('role', CallRole::Invitee->value)->whereNotNull('joined_at')
             ->where('user_id', $login)
@@ -132,6 +154,37 @@ final class CallCopy
         }
 
         return $who;
+    }
+
+    /** The table belongs to the Admin module: read as rows. */
+    private function wishes(): QueryBuilder
+    {
+        return DB::table('recording_requests')->orderBy('created_at')->orderBy('id')->select(['recording_id', 'requested_by', 'reason_enc', 'created_at']);
+    }
+
+    private static function askedAt(stdClass $request): ?string
+    {
+        return self::time(CarbonImmutable::parse((string) $request->created_at));
+    }
+
+    /** Null when a deletion has taken the words (CallSection). */
+    private static function words(stdClass $request): ?string
+    {
+        return is_string($request->reason_enc) ? Crypt::decryptString($request->reason_enc) : null;
+    }
+
+    /** @return list<array{word: string}|string|null> what there is, and until when we keep it; the film itself is never in the copy (decision 36) */
+    private static function recorded(Recording $recording): array
+    {
+        $word = match (true) {
+            $recording->deleted_at !== null => 'deleted',
+            in_array($recording->status, ['ready', 'partial'], true) => $recording->mode,
+            in_array($recording->status, ['not_recorded', 'failed'], true) => 'none',
+            default => 'in_work',
+        };
+
+        return in_array($word, ['audio_video', 'audio_only'], true)
+            ? [SectionPart::word("call_recording.{$word}"), SectionPart::word('call_recording.until'), DhakaTime::toDhaka($recording->retention_until)->format('Y-m-d')] : [SectionPart::word("call_recording.{$word}")];
     }
 
     /** @return array{word: string}|null */

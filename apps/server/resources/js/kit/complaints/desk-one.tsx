@@ -11,6 +11,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
 import type { ComplaintLine, ComplaintPage } from '@/types/complaint-pages';
 import { AddVisit, ChangeCase } from './desk-change';
+import { CaseRecording } from './desk-recording';
 import { DeskState } from './desk-state';
 import { Questions, WriteInCase } from './desk-write';
 import { Fact } from './parts';
@@ -86,6 +87,12 @@ export function DeskComplaint({
                             ))}
                         </ol>
                     </AdminCard>
+                    {page.recording === null ? null : (
+                        <CaseRecording
+                            caseId={complaint.id}
+                            recording={page.recording}
+                        />
+                    )}
                     {complaint.isMine ? (
                         <WriteInCase page={page} />
                     ) : isInWork ? (

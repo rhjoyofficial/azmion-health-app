@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Actions\Booking\ConfirmBooking;
 use App\Modules\Booking\Actions\Booking\GiveBookingConsent;
@@ -24,6 +25,7 @@ use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Support\SlotDesk;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -160,11 +162,17 @@ final class CallScene
         Queue::fake();
 
         return $pair->committed(static function () use ($clock, $child): self {
+            // Who may do what: a race sees only what was committed, and leans on no other test for it.
+            (new PermissionCatalogueSeeder)->run();
             BookingFixtures::shop();
             MessageFixtures::setting('calls.enabled', true);
             [$patient, $person] = BookingFixtures::patient();
 
-            return self::consult($clock, FakeCallServer::bind(), $patient, $child ? BookingFixtures::child($person) : $person, true);
+            $for = $child ? BookingFixtures::child($person) : $person;
+            // The key of whoever acts for a child.
+            app(SyncPatientSideRoles::class)->handle($patient);
+
+            return self::consult($clock, FakeCallServer::bind(), $patient, $for, true);
         });
     }
 

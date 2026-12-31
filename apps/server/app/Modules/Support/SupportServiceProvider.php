@@ -15,6 +15,7 @@ use App\Core\Notify\FollowUps;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
 use App\Modules\Booking\Contracts\ReviewDoor;
+use App\Modules\Calls\Contracts\ComplaintBasis;
 use App\Modules\Foundation\Events\AccountFrozenByOwner;
 use App\Modules\Payments\Contracts\EarningHolds;
 use App\Modules\Support\DataRights\OpenComplaintWarning;
@@ -29,6 +30,7 @@ use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
 use App\Modules\Support\Support\DangerWords;
+use App\Modules\Support\Support\OpenComplaints;
 use App\Modules\Support\Support\SharesHeldByComplaints;
 use App\Modules\Support\Support\WayToReview;
 use Illuminate\Contracts\Foundation\Application;
@@ -76,6 +78,8 @@ final class SupportServiceProvider extends ServiceProvider
         $this->app->singleton(DangerWords::class);
         // Decision 28 (plan-WP-13 decision 37): an open complaint holds the share of the doctor.
         $this->app->bind(EarningHolds::class, SharesHeldByComplaints::class);
+        // plan-WP-16 decisions 29 and 33: it keeps the recording, and whoever handles it may hear it.
+        $this->app->bind(ComplaintBasis::class, OpenComplaints::class);
         // Decisions 35 and 37: the page of a booking leads to them.
         $this->app->bind(ReviewDoor::class, WayToReview::class);
         // Decision 43.

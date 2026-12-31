@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect } from 'react';
 import { CallChat } from './chat';
 import { Checklist } from './checklist';
 import { secondsBetween, useServerNow } from './clock';
+import { ConsentTalk, TakeConsentBack } from './consent-talk';
 import { DeviceCheck } from './devices';
 import {
     CallAgainButton,
@@ -18,6 +19,7 @@ import { useCallNews } from './news';
 import { CallPapers } from './papers';
 import { PeopleStrip } from './people-strip';
 import { ProblemLine } from './problem';
+import { RecordingLine } from './recording-line';
 import { useCallRoom } from './room';
 import { Stage } from './stage';
 import { DateText } from '@/kit/display/text';
@@ -98,7 +100,11 @@ export function DoctorCallPart({
                             title={t('call.doctor.adult_missing')}
                         />
                     ) : null}
-                    {state.waitsFor === null || isPaused ? null : (
+                    <RecordingLine page={page} view={view} room={room} />
+                    <ConsentTalk page={page} view={view} room={room} />
+                    {state.waitsFor === null ||
+                    state.consentTalk !== null ||
+                    isPaused ? null : (
                         <p
                             role="status"
                             className="text-body-strong text-text-primary"
@@ -181,6 +187,11 @@ export function DoctorCallPart({
                                         body: { key, state: to },
                                     })
                                 }
+                            />
+                            <TakeConsentBack
+                                page={page}
+                                view={view}
+                                room={room}
                             />
                         </div>
                     </div>

@@ -27,7 +27,7 @@ final class RecordingRequestFactory extends Factory
             'recording_id' => Recording::factory(),
             'requested_by' => User::factory(),
             'requester_kind' => 'patient',
-            'reason' => 'I want to listen to the doctor advice again',
+            'reason_enc' => 'I want to listen to the doctor advice again',
             'status' => 'requested',
         ];
     }
@@ -47,6 +47,7 @@ final class RecordingRequestFactory extends Factory
             'status' => 'delivered',
             'delivery_method' => 'stream_link',
             'delivered_at' => CarbonImmutable::now(),
+            'delivered_by' => User::factory()->kind('staff'),
         ]);
     }
 

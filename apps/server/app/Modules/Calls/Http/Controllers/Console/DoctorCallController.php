@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Http\Controllers\Console;
 
+use App\Modules\Calls\Actions\Consent\AgreeByVoice;
+use App\Modules\Calls\Actions\Consent\ConfirmSpokenConsent;
 use App\Modules\Calls\Actions\Room\AnswerEnough;
+use App\Modules\Calls\Actions\Room\BeginWithoutRecording;
 use App\Modules\Calls\Actions\Room\CallAgain;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Actions\Room\RingAgain;
@@ -28,6 +31,29 @@ final class DoctorCallController
     {
         $call = CallRequest::of($request);
         $start->handle($call->user, $call->consult->id);
+
+        return $this->now($call);
+    }
+
+    /** The recorder does not work, and the doctor begins all the same (Question 2). */
+    public function withoutRecording(Request $request, BeginWithoutRecording $begin): JsonResponse
+    {
+        $call = CallRequest::of($request);
+        $begin->handle($call->user, $call->consult->id);
+
+        return $this->now($call);
+    }
+
+    /** The three steps of a consent by voice (decision 24); a no ends the call, and everything goes back. */
+    public function spokenConsent(Request $request, AgreeByVoice $agree, ConfirmSpokenConsent $confirm, EndCall $end): JsonResponse
+    {
+        $call = CallRequest::of($request);
+        $request->validate(['step' => ['bail', 'required', 'string', Rule::in(['agreed', 'confirmed', 'refused'])]]);
+        match ($request->string('step')->toString()) {
+            'agreed' => $agree->handle($call->user, $call->consult->id),
+            'confirmed' => $confirm->handle($call->user, $call->consult->id),
+            default => $end->refusedByVoice($call->consult->id, $call->user),
+        };
 
         return $this->now($call);
     }

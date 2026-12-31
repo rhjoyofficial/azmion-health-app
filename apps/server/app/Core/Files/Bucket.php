@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
-use LogicException;
-
 /**
  * Our storage buckets (spec/02 files.bucket, spec/01 section 9.1). The S3 bucket behind each name comes from
  * config core.files.buckets, so a move to another host or a Bangladesh server is configuration only (FR-FND-10).
@@ -47,10 +45,6 @@ enum Bucket: string
 
     public function s3Name(): string
     {
-        $name = config("core.files.buckets.{$this->value}");
-
-        return is_string($name) && $name !== ''
-            ? $name
-            : throw new LogicException("core.files.buckets.{$this->value} is not configured");
+        return BucketDisks::name($this->value);
     }
 }

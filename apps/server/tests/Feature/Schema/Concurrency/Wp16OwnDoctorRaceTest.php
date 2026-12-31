@@ -14,6 +14,7 @@ use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Calls\Actions\Room\AskToken;
 use App\Modules\Calls\Actions\Room\OpenGate;
 use App\Modules\Calls\Actions\Room\StartCall;
+use App\Modules\Calls\Enums\GateReason;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Support\CallProblem;
@@ -129,7 +130,7 @@ it('the care is accepted in the second in which the gate opens: whoever comes fi
     $gate = function () use ($scene): bool {
         app()->forgetScopedInstances();
 
-        return app(OpenGate::class)->handle($scene->consultId);
+        return app(OpenGate::class)->handle($scene->consultId, GateReason::Practice);
     };
     $answer = $this->pair->raceThenAgain($level, $careFirst ? $care : $gate, $careFirst ? $gate : $care);
 

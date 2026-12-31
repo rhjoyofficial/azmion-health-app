@@ -11,6 +11,7 @@ use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\StorageCheck;
 use App\Modules\Booking\Support\QueueRunnerCheck;
 use App\Modules\Calls\Support\CallsCheck;
+use App\Modules\Calls\Support\RecordingsCheck;
 use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
 use App\Modules\Payments\Support\NightCheck;
@@ -40,6 +41,7 @@ return [
         LateComplaintsCheck::class,
         AiServiceCheck::class,
         CallsCheck::class,
+        RecordingsCheck::class,
         QueueRunnerCheck::class,
     ],
 

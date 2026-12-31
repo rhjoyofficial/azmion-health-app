@@ -185,7 +185,11 @@ return [
         'call_invites.phone_last3' => ['subject' => 'person', 'export' => 'none: the number of somebody else who was invited', 'erase' => 'anonymise:phone_last3', 'owner_wp' => 'WP-16', 'implemented' => true],
         'call_messages.sender_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
         'call_participants.user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => true],
-        'recording_access_logs.user_id' => ['subject' => 'person', 'export' => 'none: who watched a recording, operations evidence', 'erase' => 'keep_until_retention:retention.recordings.years', 'owner_wp' => 'WP-16', 'implemented' => false],
+        // Free words in which a name may stand. The bare rows stay with the recording and go with it.
+        'recording_requests.reason_enc' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'anonymise:reason_enc', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'recording_requests.decision_reason' => ['subject' => 'person', 'export' => 'none: words of the office for the office; no page of the patient shows them', 'erase' => 'anonymise:decision_reason', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'quality_reviews.comments_enc' => ['subject' => 'person', 'export' => 'none: words of a medical lead about the work of the doctor; no page of the patient shows them', 'erase' => 'anonymise:comments_enc', 'owner_wp' => 'WP-16', 'implemented' => true],
+        'recording_access_logs.user_id' => ['subject' => 'person', 'export' => 'none: who watched a recording, operations evidence', 'erase' => 'keep_until_retention:retention.recordings.years', 'owner_wp' => 'WP-16', 'implemented' => true],
         'prescriptions.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-17', 'implemented' => true],
         'medication_reminders.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'delete', 'owner_wp' => 'WP-17', 'implemented' => true],
         'vault_items.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
@@ -210,6 +214,8 @@ return [
         'health_video_events.user_id' => ['subject' => 'user', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
         'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
         'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
+        // For WP-24, which builds the writer: description_enc, root_cause_enc, actions_enc and incident_events.note_enc are free words too and need rows here;
+        // an incident may name only the consult (person_id empty), and incident_events is append-only, so its words need a way out.
         'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => false],
         // Handled although the page is WP-25's: an erasure keeps it, and foundation.security says so in the outcome (review W8F2, H1).
         'fraud_signals.subject_id' => ['subject' => 'person', 'export' => 'none: fraud review evidence', 'erase' => 'keep_until_retention:retention.fraud_signals.years', 'owner_wp' => 'WP-25', 'implemented' => true],
@@ -247,7 +253,7 @@ return [
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by',
         'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',
-        'recording_requests.approved_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
+        'recording_requests.approved_by', 'recording_requests.delivered_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
         'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
         'rule_sets.reviewed_by', 'schedule_exceptions.created_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
         'setting_changes.changed_by', 'settings.updated_by', 'settlement_imports.imported_by',
@@ -266,6 +272,7 @@ return [
         'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked', 'message_logs.to_enc',
         'duty_shift_swap_requests.note', 'duty_shift_swap_requests.decided_reason', 'bookings.cancel_reason', 'no_show_records.override_reason',
         'refund_requests.reason', 'refund_requests.answer', 'booking_interventions.reason',
+        'recording_requests.reason_enc', 'recording_requests.decision_reason', 'quality_reviews.comments_enc',
         'alarm_phones.phone_hash', 'alarm_phones.phone_enc',
         'payments.hold_note', 'refunds.rule_snapshot', 'patient_dues.waive_reason', 'money_approvals.reason', 'money_differences.note', 'settlement_rows.resolution_note',
         'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',

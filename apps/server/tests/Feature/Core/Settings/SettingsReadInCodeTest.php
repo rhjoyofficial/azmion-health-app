@@ -86,7 +86,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 117;
+const SETTINGS_NOT_READ_YET_MAX = 112;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -107,12 +107,11 @@ const SETTINGS_NOT_READ_YET = [
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
     'payouts.run_weekday', 'payouts.schedule',
-    'quality.review_criteria', 'quality.sample_bp',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
-    'rate_limits.webhooks', 'recordings.patient_replay_days',
+    'rate_limits.webhooks',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
@@ -121,8 +120,8 @@ const SETTINGS_NOT_READ_YET = [
     'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years',
     'retention.incidents.years',
-    'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
-    'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
+    'retention.operations.years', 'retention.perks.years', 'retention.quality.years',
+    'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days',
