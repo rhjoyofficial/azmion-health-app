@@ -8,7 +8,7 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
-import { RuleLine } from './rule-line';
+import { RuleLine } from './parts/rule-line';
 import type { DeletionRow, DeletionRule, DeletionsPage } from './types';
 
 export default function Deletions({
