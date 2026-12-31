@@ -47,3 +47,23 @@
 - An admin saw the desk line of the wallet payouts and got "not allowed" on its page. The line now asks for the right of the page.
 - The column with the file had no head for a screen reader.
 
+- The work part of the first page and the list for the bank were built as if they were pages of their own.
+
+## The runs on GitHub
+
+Main `16dc32022` is merged in. Runs 1 to 6 are on `1a2fd4e7f` and together hold every folder of the PHP tests. Run 7 is on `33703907b`: after `1a2fd4e7f` came two tests and the page list of the admin area, nothing else.
+
+| Run | What | Green | Red | Skipped |
+|---|---|---|---|---|
+| 53009713027 | Unit, Architecture, Accounts, Foundation; types, Pint, Larastan, lint | 6307 | 0 | 3 |
+| 53009712897 | Core, Calls, Admin, `SampleDataTest` | 2788 | 0 | 7 |
+| 53011067127 | Support, Booking, Ui, Web, `ExampleTest`, `RouteCoverageTest` | 3794 | 0 | 1 |
+| 53012660511 | Schema, Payments | 7728 | 0 | 12 |
+| 53015802786 | AI, Dev, DoctorPortal, Doctors, Education, Health, Notify | 3979 | 2, repaired | 48 |
+| 53015802962 | Perks, Prescriptions, Services, Vault, Sample; all JS (7776 green, 1 red, repaired) | 2344 | 1, open | 4 |
+| 53019748622 | The repairs, Admin, Architecture, the routes, `PayInvitesTest`; all JS (7777 green); types, Pint, Larastan, lint | 988 | 1, the same | 0 |
+
+- **Open, not of this part:** `PayInvitesTest`, "it waits for the month to end". Red at 00:21 and at 00:47 of 1 January, Dhaka time. This branch does not touch `PayInvites`. As the code reads, the first six hours of a month count there as the month before, and the database refuses it; no test has proven that cause yet. Told to main.
+- No skip was added here. The skipped ones need the PDF, AI, film or call service, are load runs started by hand, or wait for a part that is not built.
+- The four yardsticks match: columns, settings, permissions, contract of the AI service.
+- The whole round of `ci.yml` did not run on this branch.
