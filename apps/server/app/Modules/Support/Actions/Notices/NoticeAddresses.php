@@ -29,6 +29,8 @@ final class NoticeAddresses
         // The patient's page; for the doctor the one paper that doctor signed; for the medical lead the page that asks for a reason first.
         'prescription' => ['app' => '/app/prescriptions/{id}', 'console' => '/console/prescriptions/{id}', 'admin' => '/admin/prescriptions/{id}'],
         'report' => ['app' => '/app/reports/{id}', 'console' => '/console/reports/{id}'],
+        // plan-WP-21: what a doctor on duty answered.
+        'doctor_chat' => ['app' => '/app/doctor-chats/{id}'],
         // plan-WP-16: a call, for whoever may enter it, and the consult that waits for the office.
         'consult' => [
             'app' => '/app/people/{person}/consults/{id}/call',

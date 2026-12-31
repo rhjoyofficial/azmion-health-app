@@ -17,12 +17,14 @@ const BROADCAST_EVENTS = [
     // plan-WP-16: in a call, "ask again": a state, a bell, a word. No name, no text.
     'app/Modules/Calls/Events/ConsultMoved.php', 'app/Modules/Calls/Events/ConsultRing.php', 'app/Modules/Calls/Events/ConsultRingDeclined.php',
     'app/Modules/Calls/Events/ConsultMessageCreated.php', 'app/Modules/Calls/Events/ConsultFileShared.php',
+    // plan-WP-21: in a talk with the helper, "ask again". Nothing else.
+    'app/Modules/AI/Events/HelperTalkMoved.php',
     // plan-WP-12b: the line of "a doctor now": something moved, an offer came or went.
     'app/Modules/Booking/Events/QueueMoved.php', 'app/Modules/Booking/Events/OfferChanged.php',
 ];
 
 it('registers the channel of the notice centre, the two of "a doctor now", the one of a call and no other', function (): void {
-    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}', 'bookings.{id}', 'doctors.{id}']);
+    expect(Broadcast::driver()->getChannels()->keys()->all())->toBe(['users.{id}', 'consults.{consult}', 'ai-chat-sessions.{talk}', 'bookings.{id}', 'doctors.{id}']);
 });
 
 it('has one route for the live line, and none that names a login to the live server (user-auth)', function (): void {
@@ -61,6 +63,8 @@ const BROADCAST_LISTENERS = [
     'js/kit/queue/live.tsx' => ['useEcho(`bookings.${bookingId}`, \'.queue.moved\'', 'useEcho(`doctors.${doctorId}`, \'.offer.changed\''],
     // WP-16a: the page of a call on the channel the server names to those who may enter (plan-WP-16, step 1); three kinds of news, no content.
     'js/kit/call/live.tsx' => ['useEcho(channel, EVENTS.state, ', 'useEcho(channel, EVENTS.messages, ', 'useEcho(channel, EVENTS.papers, '],
+    // WP-21a: a talk with the helper on its own channel, which the server opens to whoever may read the talk; it says only "ask again".
+    'js/kit/helper/live.tsx' => ['useEcho(`ai-chat-sessions.${talkId}`, MOVED, '],
 ];
 
 it('only the files of this list listen, each on its own line, and nothing else names a channel in resources/js', function (): void {

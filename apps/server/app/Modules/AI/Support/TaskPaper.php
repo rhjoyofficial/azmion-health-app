@@ -40,9 +40,9 @@ final readonly class TaskPaper
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $inputs);
     }
 
-    /** `ai.answer_seconds`: how long this kind may take from its first sending to its answer. */
+    /** How long this kind may take from its first sending to its answer: `ai.answer_seconds`, and less where a patient waits. */
     public static function limit(SettingsService $settings, AiWork $work): int
     {
-        return (int) $settings->json('ai.answer_seconds')[$work->kind()->pace()];
+        return $work->kind()->isTalk() ? $settings->int('ai.helper.answer_seconds') : (int) $settings->json('ai.answer_seconds')[$work->kind()->pace()];
     }
 }

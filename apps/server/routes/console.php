@@ -22,6 +22,7 @@ use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
 use App\Modules\AI\Jobs\DueDraftsJob;
 use App\Modules\AI\Jobs\EndOldAiWordsJob;
+use App\Modules\AI\Jobs\EndOldTalksJob;
 use App\Modules\Booking\Jobs\ExpireReferralsJob;
 use App\Modules\Booking\Jobs\NoShowCheckJob;
 use App\Modules\Booking\Jobs\PassOfferLapseJob;
@@ -230,6 +231,8 @@ Schedule::job(new RingJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
 // Numbers of invited guests, some days after the consult was closed (plan-WP-16, beside the call 18).
 Schedule::job(new ForgetInvitedNumbersJob)->dailyAt('03:55')->timezone('Asia/Dhaka')->withoutOverlapping(120);
+// Talks with the helper: quiet ones are closed, old ones go (plan-WP-21 decision 24).
+Schedule::job(new EndOldTalksJob)->dailyAt('04:05')->timezone('Asia/Dhaka')->withoutOverlapping(120);
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
 

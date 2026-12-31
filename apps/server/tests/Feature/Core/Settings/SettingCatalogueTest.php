@@ -176,6 +176,11 @@ const CATALOGUE_DEPARTURES = [
     'ai.missing_piece_minutes' => 'plan-WP-20 decision 15: how long the drafts wait for a piece of the recording that does not come',
     'ai.max_new_drafts' => 'plan-WP-20 decision 20: how often the drafts of one consult are written anew',
     'ai.answer_seconds' => 'plan-WP-20 decision 3: how long a task for the AI may take, by what it does',
+    'ai.helper.answer_seconds' => 'plan-WP-21 decision 5: how long a question of a patient waits for the AI',
+    'ai.helper.quiet_hours' => 'plan-WP-21 decision 24: when a talk with the helper closes by itself',
+    'ai.helper.sends_per_day' => 'plan-WP-21, routes: talks sent to a doctor, the danger ones apart',
+    'doctor_chat.answer_hours' => 'plan-WP-19 decision 24 and plan-WP-21 decision 16: when a chat turns red, a promise to nobody',
+    'doctor_chat.danger_answer_minutes' => 'plan-WP-21 decision 16: the same for a chat with a danger sign',
     'noshow.doctor_busy_extra_minutes' => 'plan-WP-16 decision 11: how long a doctor may still be in the call before, class money',
     'calls.enabled' => 'plan-WP-16 decisions 8 and 42: the door of the video call',
     'calls.enough_minutes' => 'plan-WP-16 decisions 17 and 42: when a call without an answer counts as held, class money',
@@ -561,7 +566,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 395 definitions with unique keys and every field', function (): void {
+it('holds 400 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -580,8 +585,8 @@ it('holds 395 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(395)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(395)
+    expect($rows)->toHaveCount(400)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(400)
         ->and($problems)->toBe([]);
 });
 
@@ -728,7 +733,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(395)
+        ->and(count(catalogueRows()))->toBe(400)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -755,7 +760,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // WP-12c: referral.valid_days, class none; plan-WP-15c: two of the reviews, class none.
         // 18b, plan-WP-18 decision 48: eight, vault.values_open of class role, the others none.
         // plan-WP-14: five, four of class money and one of class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 272, 'role' => 45, 'spec' => 1]);
+        // plan-WP-21: five of the helper, all of class none.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 277, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -937,7 +943,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 395 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 400 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -986,7 +992,7 @@ it('seeds exactly the 395 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(395)
+    expect($stored)->toHaveCount(400)
         ->and($problems)->toBe([]);
 });
 
@@ -1075,8 +1081,9 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 43: DoctorSignalNumbers joins (Core provider, plan-WP-14).
     // 44: RecordingFloorBelowVideoFloor joins (Core provider, plan-WP-16 decision 25).
     // 46: VisitWindows and ReportsWaitForAlarms join (ServicesServiceProvider, plan-WP-22).
-    // 47: AnswerHoursInOrder joins (ServicesServiceProvider, 22b).
-    expect($checks)->toBe(47)
+    // 47: DoctorChatIsFree joins (Core provider, plan-WP-21).
+    // 48: AnswerHoursInOrder joins (ServicesServiceProvider, 22b).
+    expect($checks)->toBe(48)
         ->and($problems)->toBe([]);
 });
 

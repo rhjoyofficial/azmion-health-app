@@ -197,6 +197,8 @@ final class NotificationTemplateSeeder extends Seeder
         // To the patient's side: no doctor has answered.
         'vault.critical_alert.escalated' => ['এখনই এই বার্তাটি খুলুন', 'কোনো ডাক্তার এখনো উত্তর দেননি। এই বার্তাটি এখনই খুলুন। খারাপ লাগলে ৯৯৯ নম্বরে কল করুন অথবা এখনই হাসপাতালে যান।', 'Open this message now', 'No doctor has answered yet. Open this message now. If you feel unwell, call 999 or go to a hospital now.'],
         'vault.critical_alert.doctor_acted' => ['একজন ডাক্তার আপনার বার্তা দেখেছেন', 'আপনি যা লিখেছিলেন, একজন ডাক্তার তা দেখেছেন। বিস্তারিত জানতে খুলুন।', 'A doctor has looked at it', 'A doctor has looked at what you entered. Open it to read more.'],
+        // plan-WP-21 decision 16: no word of the question or of the answer.
+        'chat.answered' => ['একজন ডাক্তার উত্তর দিয়েছেন', 'আপনি হেল্পার থেকে যা পাঠিয়েছিলেন, একজন ডাক্তার তার উত্তর দিয়েছেন। খুলে দেখুন।', 'A doctor has answered you', 'A doctor has answered what you sent from the helper. Open it to read.'],
     ];
 
     /**
