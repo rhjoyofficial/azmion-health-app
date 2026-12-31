@@ -20,6 +20,7 @@ use App\Modules\Perks\Actions\RedeemInvite;
 use App\Modules\Perks\Actions\SaveCoupon;
 use App\Modules\Perks\Models\Coupon;
 use App\Modules\Perks\Models\InviteRedemption;
+use App\Modules\Perks\Models\LoyaltyStatus;
 use App\Modules\Perks\Models\PerkCredit;
 use App\Modules\Perks\Models\TokenLot;
 use App\Modules\Perks\Support\InviteCodes;
@@ -253,6 +254,9 @@ describe('earning', function (): void {
 
         [$held, $left] = $this->pair->on(fn (): array => [(int) DB::table('token_holds')->whereNull('closed_at')->sum('tokens'), $lot->refresh()->remaining]);
         expect($answer['waited'])->toBeTrue()->and([$held, $left])->toBe($endFirst ? [0, 0] : [6000, 6000]);
+        if (! $endFirst) {
+            expect($answer)->toBe(['waited' => true, 'value' => 0, 'error' => null]);
+        }
     })->with(RacePair::LEVELS)->with(['the end first' => true, 'the payment first' => false]);
 
     it('R7: two workers count one basket: one lot', function (string $level): void {
@@ -263,6 +267,8 @@ describe('earning', function (): void {
 
     it('R18: two consults of one person count in the same moment: the step knows both', function (string $level): void {
         [$one, $two] = ($this->credits)(500, 400);
+        // The row of the step stands already: a new one would make the second wait by itself.
+        $this->pair->committed(fn () => LoyaltyStatus::factory()->create(['user_id' => $this->user->id, 'tier_id' => null, 'computed_at' => now()->subDay()]));
         $answer = $this->pair->raceThenAgain($level, ($this->count)($one), ($this->count)($two));
         expect($answer)->toBe(['waited' => true, 'value' => $this->user->id, 'error' => null])
             ->and($this->pair->on(fn (): array => [(int) DB::table('loyalty_status')->value('spend_taka_window'), (int) DB::table('loyalty_status')->value('paid_consults_window')]))->toBe([900, 2]);
