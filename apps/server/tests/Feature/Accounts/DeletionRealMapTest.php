@@ -106,7 +106,7 @@ it('refuses for a live file although a copy was taken and deleted too', function
 it('goes the whole way on the real map: copy taken, limit passed once, erased, and the outcome names the signal it kept', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     realMapPrunedExport($user, $person);
-    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries']);
+    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries'], 4);
     expect(realMapAccept($person, $user))->toBeNull();
 
     $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));

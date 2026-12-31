@@ -2948,6 +2948,14 @@
     "fraud_signals": {
         "append_only": false,
         "columns": {
+            "amount": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "decided_note": {
+                "nullable": true,
+                "type": "text"
+            },
             "details": {
                 "nullable": false,
                 "type": "jsonb"
@@ -2955,6 +2963,14 @@
             "device_fingerprint_hash": {
                 "nullable": true,
                 "type": "bytea"
+            },
+            "last_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "quiet_until": {
+                "nullable": true,
+                "type": "timestamptz"
             },
             "reviewed_at": {
                 "nullable": true,
@@ -2983,6 +2999,10 @@
             "subject_type": {
                 "nullable": false,
                 "type": "text"
+            },
+            "times": {
+                "nullable": false,
+                "type": "int4"
             }
         },
         "has_id": true

@@ -210,8 +210,31 @@ describe('ops tables', function (): void {
         'fraud score' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
             'score' => 101, 'details' => '{}', 'status' => 'open'], 'fraud_signals_score_check'],
         'fraud status' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
-            'score' => 10, 'details' => '{}', 'status' => 'closed'], 'fraud_signals_status_check'],
+            'score' => 10, 'details' => '{}', 'status' => 'closed', 'reviewed_at' => now(), 'decided_note' => 'I looked at it', 'quiet_until' => now()], 'fraud_signals_status_check'],
+        'fraud, decided without a word' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
+            'score' => 10, 'details' => '{}', 'status' => 'confirmed', 'reviewed_at' => now(), 'quiet_until' => now()], 'fraud_signals_decided_check'],
+        'fraud, a note of two letters' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
+            'score' => 10, 'details' => '{}', 'status' => 'dismissed', 'reviewed_at' => now(), 'decided_note' => 'ok', 'quiet_until' => now()], 'fraud_signals_note_check'],
+        'fraud, nothing counted' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
+            'score' => 10, 'details' => '{}', 'status' => 'open', 'amount' => 0], 'fraud_signals_amount_check'],
     ]);
+
+    it('has one open line of misuse for a subject, and puts the many old ones together (WP-25d)', function (): void {
+        $step = require database_path('migrations/2026_12_31_025030_one_open_line_of_misuse.php');
+        $step->down();
+        $line = fn (string $status, string $at): string => DB::selectOne("INSERT INTO fraud_signals (signal, subject_type, subject_id, score, details, status, created_at, updated_at) VALUES ('other','users',?,10,'{}',?,?,?) RETURNING id",
+            [SystemActor::ID, $status, $at, $at])->id;
+        $line('open', '2026-12-01 06:00+00');
+        $line('open', '2026-12-02 06:00+00');
+        $newest = $line('open', '2026-12-03 06:00+00');
+        $done = $line('confirmed', '2026-11-01 06:00+00');
+        $step->up();
+
+        $rows = DB::table('fraud_signals')->orderBy('created_at')->get()->keyBy('id');
+        expect($rows)->toHaveCount(2)->and($rows[$newest]->times)->toBe(3)->and($rows[$newest]->quiet_until)->toBeNull()
+            ->and($rows[$done]->times)->toBe(1)->and($rows[$done]->decided_note)->not->toBeNull()->and($rows[$done]->reviewed_at)->not->toBeNull();
+        schemaRefuses(fn () => $line('open', '2026-12-04 06:00+00'), 'fraud_signals_one_open_unique');
+    });
 });
 
 it('lets one copy of a kind run at a time', function (): void {
