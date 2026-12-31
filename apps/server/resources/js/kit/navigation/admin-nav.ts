@@ -423,6 +423,19 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.reports',
         icon: ChartColumn,
         children: [
+            // WP-24: the reports (AD-53, AD-55), and each of them as a file.
+            {
+                key: 'reports-run',
+                labelKey: 'admin_nav.reports_run',
+                href: '/admin/reports',
+                permissions: ['admin.reports.run'],
+            },
+            {
+                key: 'report-files',
+                labelKey: 'admin_nav.report_files',
+                href: '/admin/exports',
+                permissions: ['admin.reports.export'],
+            },
             // WP-08: the consent log (AD-57).
             {
                 key: 'consent-log',

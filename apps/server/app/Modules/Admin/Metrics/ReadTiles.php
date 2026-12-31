@@ -6,6 +6,8 @@ namespace App\Modules\Admin\Metrics;
 
 use App\Core\Desk\CarefulRead;
 use App\Core\Reports\Numbers;
+use App\Core\Reports\Part;
+use App\Core\Reports\Slice;
 use App\Core\Reports\SmallCells;
 use App\Core\Reports\Span;
 use App\Core\Reports\Unit;
@@ -13,6 +15,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Admin\Reports\Question;
 use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Contracts\Cache\Repository;
 
@@ -46,6 +49,15 @@ final readonly class ReadTiles
     ];
 
     private const array MONEY = [['FIN', 'ADM'], [], ['APR']];
+
+    /** Tile => the report with the same number. Not the complaints: that report leaves out what the own list leaves out. */
+    private const array REPORTS = [
+        'consults_done' => 'consults', self::WAIT => 'consults', 'no_shows' => 'consults', 'bookings_cancelled' => 'consults',
+        'money_paid' => 'money', 'money_back' => 'money', 'money_doctors' => 'money', 'money_partners' => 'money', 'money_ours' => 'money',
+    ];
+
+    /** What the sums of a month are divided by in their report. */
+    private const array GROUPS = ['consults_done' => Part::Field, 'complaints_came' => Part::Topic];
 
     public function __construct(
         private PermissionSet $permissions,
@@ -87,6 +99,7 @@ final readonly class ReadTiles
         foreach ($tiles as $key => $isWhole) {
             $rows[] = $this->tile($key, $now, $before, $isWhole, match (true) {
                 $key === 'bookings_coming' && $staff->can('booking.bookings.read_office') => "/admin/bookings?filter[day]={$today}&filter[status]=confirmed",
+                $isWhole && isset(self::REPORTS[$key]) && $staff->can(Question::RIGHT) => '/admin/reports/'.self::REPORTS[$key]."?from={$today}&to={$today}",
                 default => null,
             });
         }
@@ -105,10 +118,26 @@ final readonly class ReadTiles
         }
         $first = DhakaTime::toDhaka($this->clock->now())->startOfMonth();
         $month = static fn (int $back): Span => Span::days(DhakaTime::date($first->subMonths($back)), DhakaTime::date($first->subMonths($back - 1)->subDay()));
-        [$last, $before] = [$this->values($tiles, $month(1)), $this->values($tiles, $month(2))];
+        [$last, $before] = [$this->asReported($this->values($tiles, $month(1)), $month(1)), $this->asReported($this->values($tiles, $month(2)), $month(2))];
 
         return ['span' => 'month', 'month' => substr($month(1)->from, 0, 7),
             'tiles' => array_map(fn (string $key): array => $this->tile($key, $last, array_filter($before, is_int(...)), false, null), $tiles)];
+    }
+
+    /**
+     * A count whose report hides its sum counts as one here, so that it is hidden with everything that belongs to it.
+     *
+     * @param  array<string, int|null>  $values
+     * @return array<string, int|null>
+     */
+    private function asReported(array $values, Span $month): array
+    {
+        foreach (array_intersect_key(self::GROUPS, array_filter($values)) as $key => $part) {
+            $counts = array_map(static fn (Slice $one): int => $one->value, $this->numbers->get($key)->of($month, [$part]));
+            $values[$key] = SmallCells::in($counts, $this->settings->int('reports.min_cell_size'))->total ? 1 : $values[$key];
+        }
+
+        return $values;
     }
 
     /**

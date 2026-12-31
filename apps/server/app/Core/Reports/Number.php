@@ -17,7 +17,7 @@ interface Number
 
     public function unit(): Unit;
 
-    /** False: it speaks only of now (what is still to come), so the night writes nothing of it down. */
+    /** False: the night writes nothing of it down, because it speaks only of now (what is still to come) or only a report asks for it. */
     public function isKept(): bool;
 
     /**

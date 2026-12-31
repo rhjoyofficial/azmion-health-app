@@ -23,7 +23,7 @@ interface Report
     /** Null: this report is not for them. Asked for the page, for the order of a file, when it is made and when it is taken. */
     public function sight(User $user): ?Sight;
 
-    /** @return list<Part> what it can be narrowed to, beside the days */
+    /** @return array<string, array<string, string>> what it can be narrowed to beside the days: Part value => (which one => its word) */
     public function narrows(Sight $sight): array;
 
     /** @return list<Column> */

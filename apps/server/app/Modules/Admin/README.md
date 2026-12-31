@@ -9,6 +9,13 @@ Areas, CMS entries and versions, incidents with their events, quality reviews, r
 - A recording request is approved, delivered or closed only with its approver (`approved_by` RESTRICT); a replay belongs to the request's recording (composite FK; an expired replay clears only the replay link).
 - `incident_events` is append-only; `daily_metrics` is keyed by its natural key, has no model and its `value` is signed (a metric, not money).
 
+## First page and reports (WP-24a)
+
+- `Metrics/ReadStaffHome`: the tiles and the work desk of whoever signs in. `DailyMetricsJob` (01:30 Dhaka) counts the last three days into `daily_metrics`; `POST /admin/metrics` counts one day again.
+- `Reports/Question` is the one door: which report, which days, which choice, and whether they see rows or sums. `ReadReport` gives the page, `ReportFile` writes the file. Both read at one moment, and nothing else waits for them.
+- A file: `OrderReport` > `MakeReportFileJob` (queue `report-files`) > `ReportFileController`. The right is asked when it is ordered, made and taken. `EndReportFilesJob` takes it away after `retention.exports.days`.
+- A new report: write a `Report` in the module that owns the rows, tag it, and add its words to `lang/json/reports`. Its sums must come from somewhere else than its rows, or the look at the end says nothing.
+
 ## For later work packages
 
 - `daily_metrics` is written by a job with a plain upsert (no model, decision 16).

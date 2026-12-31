@@ -28,6 +28,12 @@ final readonly class Span
         return new self($from, $to);
     }
 
+    /** @param  string  $month  YYYY-MM */
+    public static function month(string $month): self
+    {
+        return self::days("{$month}-01", DhakaTime::date(DhakaTime::toDhaka(DhakaTime::dayStart("{$month}-01"))->endOfMonth()));
+    }
+
     public function begins(): CarbonImmutable
     {
         return DhakaTime::dayStart($this->from);

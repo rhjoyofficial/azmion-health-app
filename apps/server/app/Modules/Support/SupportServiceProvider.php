@@ -14,6 +14,7 @@ use App\Core\Notify\Contracts\ReminderRound;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
 use App\Core\Reports\Number;
+use App\Core\Reports\Report;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingChanged;
 use App\Modules\Booking\Contracts\ReviewDoor;
@@ -28,7 +29,9 @@ use App\Modules\Support\Messages\CallAboutBooking;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Support\Messages\ThreadStillSays;
 use App\Modules\Support\Numbers\ComplaintsCame;
+use App\Modules\Support\Numbers\Stars;
 use App\Modules\Support\Reminders\BookingReminders;
+use App\Modules\Support\Reports\ComplaintsReport;
 use App\Modules\Support\RuleData\DangerSignEntries;
 use App\Modules\Support\RuleData\HelplineEntries;
 use App\Modules\Support\RuleData\HospitalEntries;
@@ -69,6 +72,11 @@ final class SupportServiceProvider extends ServiceProvider
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag(SupportDesk::class, DeskWork::TAG);
         $this->app->tag(ComplaintsCame::class, Number::TAG);
+        foreach (array_keys(Stars::KINDS) as $kind) {
+            $this->app->bind("support.number.{$kind}", static fn (): Stars => new Stars($kind));
+            $this->app->tag("support.number.{$kind}", Number::TAG);
+        }
+        $this->app->tag(ComplaintsReport::class, Report::TAG);
 
         foreach (self::HANDLERS as $handler) {
             $this->app->singleton($handler);

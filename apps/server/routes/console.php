@@ -18,6 +18,7 @@ use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Actions\Recordings\RecordingRequests;
 use App\Modules\Admin\Jobs\DailyMetricsJob;
 use App\Modules\Admin\Jobs\DrawSampleJob;
+use App\Modules\Admin\Jobs\EndReportFilesJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
@@ -307,3 +308,5 @@ Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->with
 
 // The numbers of the first page of the admin panel (plan-WP-24 decision 4): the last three days anew.
 Schedule::job(new DailyMetricsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping(15);
+// The files of reports whose days are over.
+Schedule::job(new EndReportFilesJob)->hourlyAt(40)->withoutOverlapping(15);

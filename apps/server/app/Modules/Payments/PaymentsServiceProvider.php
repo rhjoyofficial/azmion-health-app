@@ -9,6 +9,7 @@ use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Reports\Number;
+use App\Core\Reports\Report;
 use App\Core\Settings\Contracts\SecondPerson;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Booking\Contracts\HeldMoney;
@@ -51,6 +52,10 @@ use App\Modules\Payments\Listeners\WatchRepeatedRefunds;
 use App\Modules\Payments\Models\DoctorFeeOffer;
 use App\Modules\Payments\Numbers\MoneyNumber;
 use App\Modules\Payments\Policies\DoctorFeeOfferPolicy;
+use App\Modules\Payments\Reports\DoctorsReport;
+use App\Modules\Payments\Reports\MoneyReport;
+use App\Modules\Payments\Reports\PayoutsReport;
+use App\Modules\Payments\Reports\RefundsReport;
 use App\Modules\Payments\Support\AskForPayerDoor;
 use App\Modules\Payments\Support\BasketStillSays;
 use App\Modules\Payments\Support\BookingMoneyBack;
@@ -97,6 +102,11 @@ final class PaymentsServiceProvider extends ServiceProvider
             $this->app->bind("payments.number.{$kind}", static fn (Application $app): MoneyNumber => new MoneyNumber($app->make(MoneyFigures::class), $kind));
             $this->app->tag("payments.number.{$kind}", Number::TAG);
         }
+
+        foreach (['payments.report.doctors' => true, 'payments.report.doctors_work' => false] as $name => $withMoney) {
+            $this->app->bind($name, static fn (Application $app): DoctorsReport => $app->make(DoctorsReport::class, ['withMoney' => $withMoney]));
+        }
+        $this->app->tag([MoneyReport::class, RefundsReport::class, PayoutsReport::class, 'payments.report.doctors', 'payments.report.doctors_work'], Report::TAG);
 
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);

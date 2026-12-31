@@ -12,4 +12,20 @@ enum Sight: string
 
     /** Sums of whole months, without the small ones. */
     case Sums = 'sums';
+
+    /**
+     * Whoever works with the rows sees them, also when another role of theirs sees sums only.
+     *
+     * @param  list<string>  $roles  of the person
+     * @param  list<string>  $rows
+     * @param  list<string>  $sums
+     */
+    public static function of(array $roles, array $rows, array $sums): ?self
+    {
+        return match (true) {
+            array_intersect($rows, $roles) !== [] => self::Rows,
+            array_intersect($sums, $roles) !== [] => self::Sums,
+            default => null,
+        };
+    }
 }

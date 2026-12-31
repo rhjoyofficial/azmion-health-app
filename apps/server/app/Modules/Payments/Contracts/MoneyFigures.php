@@ -73,6 +73,9 @@ final readonly class MoneyFigures
         END
         SQL;
 
+    /** Why it went back. An entry names no refund when nothing had to be sent, for example when only a due was closed or given up. */
+    private const string REASON = 'SELECT r.reason_code FROM refunds r WHERE r.debt_entry_id = s.id ORDER BY r.id LIMIT 1';
+
     public function __construct(private MovesInTime $moves, private BookBalances $balances) {}
 
     public function of(Span $span): MoneySums
@@ -100,6 +103,18 @@ final readonly class MoneyFigures
         }
 
         return array_values(array_map(static fn (array $moves): array => ['day' => (string) $moves[0]['day'], 'field' => $moves[0]['label'], 'sums' => self::sums($moves)], $rows));
+    }
+
+    /** @return list<array{day: string, reason: string|null, backTaka: int}> what went back to patients, by day and reason; null: no refund stands behind it */
+    public function backByReason(Span $span): array
+    {
+        $rows = [];
+        foreach ($this->read($span, byDay: true, label: self::REASON) as $move) {
+            $rows["{$move['day']} {$move['label']}"][] = $move;
+        }
+        $rows = array_map(static fn (array $moves): array => ['day' => (string) $moves[0]['day'], 'reason' => $moves[0]['label'], 'backTaka' => self::sums($moves)->backTaka], $rows);
+
+        return array_values(array_filter($rows, static fn (array $row): bool => $row['backTaka'] !== 0));
     }
 
     /** @return array<string, array{partTaka: int, paidOutTaka: int}> doctor id => their part, and what the bank paid them in this time */

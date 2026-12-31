@@ -10,4 +10,8 @@ enum Unit: string
     case Count = 'count';
     case Taka = 'taka';
     case Seconds = 'seconds';
+
+    /** Only for a column of a report: a day as YYYY-MM-DD, a month as YYYY-MM. */
+    case Day = 'day';
+    case Month = 'month';
 }
