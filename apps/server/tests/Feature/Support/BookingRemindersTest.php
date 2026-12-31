@@ -387,5 +387,5 @@ it('is one of the rounds of the clock, which runs every minute and keeps going w
     expect(ReminderFixtures::told($this->user))->toBe([ReminderFixtures::HOUR]);
     // The list speaks UTC: 21:20 is twenty past three in Dhaka.
     Artisan::call('schedule:list');
-    expect(Artisan::output())->toMatch('/\* +\* +\* \* \* +php artisan reminders:run/')->toMatch('/20 +21 +\* \* \* +php artisan messages:end-old/');
+    expect(Artisan::output())->toMatch('/\* +\* +\* +\* +\* +php artisan reminders:run/')->toMatch('/20 +21 +\* +\* +\* +php artisan messages:end-old/');
 });
