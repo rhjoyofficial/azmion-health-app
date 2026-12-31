@@ -31,7 +31,14 @@ export const incidentList = (): IncidentsPage => ({
     newUrl: '/admin/incidents/new',
 });
 
-const NONE = { take: null, note: null, action: null, close: null, again: null };
+const NONE = {
+    take: null,
+    note: null,
+    action: null,
+    close: null,
+    again: null,
+    raise: null,
+};
 
 export const incidentOne = (
     values: Partial<Omit<IncidentPage, 'urls'>> = {},
@@ -63,8 +70,10 @@ export const incidentOne = (
             by: 'Dr. Farhana Haque',
             at: '2027-01-15T05:00:00Z',
             note: null,
+            worse: null,
         },
     ],
+    worse: [],
     recording: null,
     aidsUrl: null,
     version: 'W/"v1"',

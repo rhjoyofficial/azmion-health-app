@@ -136,6 +136,29 @@ it('lets only the one who has it write the finding, and says who has it', functi
     steps24_do($this->admin, $incident, 'action', ['cause' => 'Why', 'actions' => 'What'])->assertSessionHasNoErrors();
 });
 
+it('lets whoever has it or a lead say that it turned out worse, never less bad', function (): void {
+    $why = 'SECRETWORD: the patient died on Thursday.';
+    $incident = ($this->reported)(['severity' => 'moderate']);
+    expect(steps24_one($this->lead, $incident))->toMatchArray(['worse' => ['severe', 'death']]);
+    steps24_do($this->lead, $incident, 'raise', ['severity' => 'severe', 'note' => $why])->assertSessionHasNoErrors();
+    steps24_do($this->admin, $incident, 'raise', ['severity' => 'low', 'note' => $why])->assertSessionHasErrors('form');
+    steps24_do($this->admin, $incident, 'raise', ['severity' => 'severe', 'note' => $why])->assertSessionHasErrors('form');
+    steps24_do($this->admin, $incident, 'raise', ['severity' => 'bad', 'note' => $why])->assertSessionHasErrors('severity');
+    steps24_do($this->admin, $incident, 'raise', ['severity' => 'death', 'note' => 'They died.'])->assertSessionHasErrors('note');
+    $page = steps24_one($this->admin, $incident);
+    $audits = AccessFixtures::audits('incident.severity_raised');
+
+    expect($page)->toMatchArray(['severity' => 'severe', 'state' => 'reported', 'investigator' => null, 'worse' => ['death']])->and($page['events'])->toHaveCount(2)
+        ->and($page['events'][1])->toMatchArray(['from' => 'reported', 'to' => 'reported', 'by' => 'Lina Lead', 'note' => $why, 'worse' => ['from' => 'moderate', 'to' => 'severe']])
+        ->and($page['events'][0]['worse'])->toBeNull()
+        ->and(array_column($audits, 'subject_id'))->toBe([$incident->id])->and(print_r($audits, true))->toContain('moderate')->not->toContain('SECRETWORD')
+        ->and(print_r(DB::table('incident_events')->get()->all(), true))->not->toContain('SECRETWORD');
+
+    $closed = IncidentFixtures::closed($this->lead, ['severity' => 'low']);
+    steps24_do($this->lead, $closed, 'raise', ['severity' => 'death', 'note' => $why])->assertSessionHasErrors('form');
+    expect(steps24_one($this->lead, $closed)['urls']['raise'])->toBeNull();
+});
+
 it('gives it to the first of two, and the second sees the name', function (): void {
     $incident = ($this->reported)();
     $shown = steps24_one($this->admin, $incident)['version'];
@@ -149,7 +172,7 @@ it('shows a supervisor the incidents of their own shift alone, and lets them do 
     $sup = FlowsFixtures::login(['DOC', 'SUP']);
     $shift = CalendarFixtures::shift([$this->doctor], '2027-01-14 10:00', '2027-01-14 14:00');
     DB::table('doctors')->where('id', DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('role', 'supervisor')->value('doctor_id'))->update(['user_id' => $sup->id]);
-    $own = IncidentFixtures::reported(['consult_id' => ($this->consult)(['duty_shift_id' => $shift])->id]);
+    $own = IncidentFixtures::reported(['severity' => 'low', 'consult_id' => ($this->consult)(['duty_shift_id' => $shift])->id]);
     $other = IncidentFixtures::reported(['consult_id' => ($this->consult)(['duty_shift_id' => DutyShift::factory()->create()->id])->id]);
     $none = ($this->reported)();
 
@@ -158,7 +181,10 @@ it('shows a supervisor the incidents of their own shift alone, and lets them do 
         SupportFixtures::get($sup, steps24_url($sup, $hidden))->assertNotFound();
         steps24_do($sup, $hidden, 'take')->assertNotFound();
     }
+    expect(steps24_one($sup, $own)['urls']['raise'])->toBeNull();
+    steps24_do($sup, $own, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertSessionHasErrors('form');
     steps24_do($sup, $own, 'take')->assertSessionHasNoErrors();
+    steps24_do($sup, $own, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertSessionHasNoErrors();
     steps24_do($sup, $own, 'action', ['cause' => 'Why', 'actions' => 'What'])->assertSessionHasNoErrors();
     expect(steps24_one($sup, $own)['urls'])->toMatchArray(['close' => null, 'again' => null]);
     steps24_do($sup, $own, 'close')->assertForbidden();

@@ -23,8 +23,16 @@ const all = incidentOne(
         actions: 'Each paper has a tray of its own now.',
         aidsUrl: '/admin/consults/c1/ai',
         isSelfClosed: true,
+        worse: ['severe', 'death'],
     },
-    { take: '/a', note: '/a', action: '/a', close: '/a', again: '/a' },
+    {
+        take: '/a',
+        note: '/a',
+        action: '/a',
+        close: '/a',
+        again: '/a',
+        raise: '/a',
+    },
 );
 const pages: Record<string, { url: string; node: ReactElement }> = {
     list: {

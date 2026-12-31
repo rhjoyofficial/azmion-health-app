@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\ETag;
 use App\Core\Notify\Models\Notification;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Admin\Actions\Incidents\MoveIncident;
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Support\IncidentKind;
@@ -55,6 +57,25 @@ it('tells nobody of a lesser one, unless the setting says so', function (): void
     expect(($this->told)())->toBe([]);
     app(SettingsService::class)->asSystem()->set('incidents.tell_at_once', ['moderate', 'severe', 'death'], SettingScope::global(), 'we want to know');
     ($this->report)('moderate');
+    expect(($this->told)())->toHaveCount(2);
+});
+
+it('tells them when it turns out that bad later, and only the first time', function (): void {
+    $raise = function (Incident $incident, string $to): void {
+        app()->forgetScopedInstances();
+        SupportFixtures::in($this->lead);
+        app(MoveIncident::class)->raise($this->lead, $incident->id, ETag::of('incidents', $incident->id), IncidentSeverity::from($to), 'The patient died on Thursday.');
+        ComplaintFixtures::settle();
+    };
+    $incident = ($this->report)('low');
+    $raise($incident, 'moderate');
+    expect(($this->told)())->toBe([]);
+    $raise($incident, 'severe');
+    expect(($this->told)())->toEqualCanonicalizing([$this->lead->id, $this->admin->id])->and(($this->texts)())->toHaveCount(2)
+        ->and(implode(' ', ($this->texts)()))->not->toContain('died');
+    // Whoever joined since is not told of the second time either.
+    AccessFixtures::staff(['ADM'], 'Nila New');
+    $raise($incident, 'death');
     expect(($this->told)())->toHaveCount(2);
 });
 

@@ -78,6 +78,7 @@ describe('one incident', () => {
             'action_save',
             'close',
             'again',
+            'raise',
         ]) {
             expect(button(step)).toBeNull();
         }
@@ -115,6 +116,65 @@ describe('one incident', () => {
         ]);
     });
 
+    it('is said to be worse with a choice and a reason, and the first word stays readable', async () => {
+        renderKit(
+            <AdminOne
+                {...incidentOne(
+                    {
+                        severity: 'moderate',
+                        worse: ['severe', 'death'],
+                        events: [
+                            {
+                                id: 'e-1',
+                                from: 'reported',
+                                to: 'reported',
+                                by: 'Lina Lead',
+                                at: '2027-01-15T06:00:00Z',
+                                note: 'It was more than it seemed.',
+                                worse: { from: 'low', to: 'moderate' },
+                            },
+                        ],
+                    },
+                    { raise: '/a/raise' },
+                )}
+            />,
+        );
+        expect(
+            screen.getByText(
+                word('worse_from_to', {
+                    from: w('en', 'incident.severity.low'),
+                    to: w('en', 'incident.severity.moderate'),
+                }),
+            ),
+        ).toBeVisible();
+        const save = () =>
+            userEvent.click(
+                screen.getByRole('button', { name: word('raise') }),
+            );
+        await userEvent.type(
+            screen.getByRole('textbox', {
+                name: new RegExp(word('raise_why').replace('?', ''), 'u'),
+            }),
+            'The patient died on Thursday.',
+        );
+        await save();
+        expect(post).not.toHaveBeenCalled();
+        await userEvent.click(
+            screen.getByRole('radio', {
+                name: w('en', 'incident.severity.death'),
+            }),
+        );
+        await save();
+        expect(sent()).toEqual([
+            '/a/raise',
+            {
+                version: 'W/"v1"',
+                note: 'The patient died on Thursday.',
+                severity: 'death',
+            },
+        ]);
+    });
+
     it('names each step of the history, and shows no link to a record', () => {
         const step = (
             id: string,
@@ -128,6 +188,7 @@ describe('one incident', () => {
             by: 'Lina Lead',
             at: '2027-01-15T06:00:00Z',
             note,
+            worse: null,
         });
         const { container } = renderKit(
             <AdminOne

@@ -83,7 +83,7 @@ const SPEC_COLUMN_DEPARTURES = [
     'emergency_accesses' => ['review_note_enc' => 'WP-19 23'],
     // plan-WP-24, migration 024015: whose shift, which complaint and which emergency access it came from; the order of the lines.
     'incidents' => ['duty_shift_id' => 'WP-24 16', 'complaint_id' => 'WP-24 15', 'emergency_access_id' => 'WP-24 15'],
-    'incident_events' => ['seq' => 'WP-24 16'],
+    'incident_events' => ['seq' => 'WP-24 16', 'from_severity' => 'WP-24 16', 'to_severity' => 'WP-24 16'],
     'critical_alerts' => [
         'acknowledged_by' => 'WP-18 33', 'outcome_at' => 'WP-18 34', 'outcome_by' => 'WP-18 34', 'earlier_outcomes_enc' => 'WP-18 34',
         'patient_sms_at' => 'WP-18 36', 'nobody_told_at' => 'WP-18 35',

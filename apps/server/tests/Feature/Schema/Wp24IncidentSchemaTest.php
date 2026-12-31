@@ -108,10 +108,54 @@ it('never changes what was reported', function (string $column, Closure $value):
     'no complaint' => ['complaint_id', fn () => null],
     'emergency access' => ['emergency_access_id', fn () => EmergencyAccess::factory()->create()->id],
     'words' => ['description_enc', fn () => 'others'],
-    'how bad' => ['severity', fn () => 'death'],
     'kind' => ['category', fn () => 'other'],
     'time' => ['created_at', fn () => '2020-01-01'],
 ]);
+
+/** One raise: the row and its line, as the program writes them. */
+function inc24Raise(Incident $incident, string $from, string $to, ?string $note = 'sealed'): void
+{
+    DB::table('incidents')->where('id', $incident->id)->update(['severity' => $to]);
+    IncidentEvent::factory()->create(['incident_id' => $incident->id, 'from_status' => $incident->status, 'to_status' => $incident->status, 'note_enc' => $note, 'from_severity' => $from, 'to_severity' => $to]);
+    inc24Commit();
+}
+
+it('may turn out worse, never less bad, one line for each time', function (): void {
+    $order = ['near_miss', 'low', 'moderate', 'severe', 'death'];
+    foreach ($order as $i => $from) {
+        foreach ($order as $j => $to) {
+            $incident = inc24At($i % 2 === 0 ? 'investigating' : 'reported', ['severity' => $from]);
+            match (true) {
+                $j > $i => schemaAccepts(fn () => inc24Raise($incident, $from, $to)),
+                $j < $i => schemaRefuses(fn () => inc24Raise($incident, $from, $to), 'may only turn out worse'),
+                default => null,
+            };
+        }
+    }
+});
+
+it('turns out worse only with its own line, which says from where, to what and why', function (): void {
+    $incident = inc24At('investigating', ['severity' => 'moderate']);
+    schemaRefuses(function () use ($incident): void {
+        DB::table('incidents')->where('id', $incident->id)->update(['severity' => 'death']);
+        inc24Commit();
+    }, 'changed without its line');
+    schemaRefuses(fn () => inc24Raise($incident, 'low', 'death'), 'changed without its line');
+    schemaRefuses(fn () => inc24Raise($incident, 'moderate', 'death', null), 'incident_events_severity_check');
+    // A line that claims what did not happen.
+    schemaRefuses(function () use ($incident): void {
+        IncidentEvent::factory()->create(['incident_id' => $incident->id, 'from_status' => 'investigating', 'to_status' => 'investigating', 'note_enc' => 'sealed', 'from_severity' => 'moderate', 'to_severity' => 'severe']);
+        inc24Commit();
+    }, 'how bad it was is not what the last line says');
+    schemaAccepts(fn () => inc24Raise($incident, 'moderate', 'severe'));
+    // The line of the last time does not carry the next one.
+    schemaRefuses(function () use ($incident): void {
+        DB::table('incidents')->where('id', $incident->id)->update(['severity' => 'death']);
+        inc24Commit();
+    }, 'changed without its line');
+    $closed = inc24At('closed', ['severity' => 'low']);
+    schemaRefuses(fn () => inc24Raise($closed, 'low', 'death'), 'is closed');
+});
 
 it('takes patient and shift from the consult, and no other patient', function (): void {
     [$consult] = inc24Consult(['duty_shift_id' => DutyShift::factory()->create()->id]);

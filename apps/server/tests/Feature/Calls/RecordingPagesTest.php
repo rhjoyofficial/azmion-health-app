@@ -225,6 +225,25 @@ it('asks for the PIN again before a decision and before a delivery', function (s
     $this->postJson("/admin/recording-requests/{$request->id}/{$what}", ['yes' => true, 'reason' => 'Own consult, no reason against it'])->assertForbidden()->assertJsonPath('code', 'step_up_required');
 })->with(['decide', 'deliver']);
 
+it('leads from an open review to the form of that booking, for whoever may read it', function (): void {
+    CallScene::world();
+    $lead = AccessFixtures::staff(['ML']);
+    $review = QualityReview::factory()->create(['reviewer_id' => $lead->id]);
+    $booking = DB::table('consults')->where('id', $review->consult_id)->value('booking_id');
+    $form = fn () => recpage16_try($lead, Surface::Admin, 'GET x', "/admin/quality-reviews/{$review->id}")->assertOk()->viewData('page')['props']['form'];
+
+    expect($form())->toBe(['url' => PublicUrl::to("/admin/bookings/{$booking}/form"), 'reasonMin' => 20, 'reasonMax' => 500]);
+    // A review that is done, or of somebody beside the patient, leads nowhere.
+    $person = DB::table('bookings')->where('id', $booking)->value('person_id');
+    $login = DB::table('persons')->where('id', $person)->value('user_id');
+    $own = $lead->phone_hash;
+    DB::table('users')->where('id', $lead->id)->update(['phone_hash' => DB::table('users')->where('id', $login)->value('phone_hash')]);
+    expect($form())->toBeNull();
+    DB::table('users')->where('id', $lead->id)->update(['phone_hash' => $own]);
+    $review->update(['status' => 'done', 'scores' => [], 'total_score' => 0, 'completed_at' => now()]);
+    expect($form())->toBeNull();
+});
+
 it('keeps the review of one medical lead from another', function (): void {
     CallScene::world();
     $review = QualityReview::factory()->create(['reviewer_id' => AccessFixtures::staff(['ML'])->id]);
