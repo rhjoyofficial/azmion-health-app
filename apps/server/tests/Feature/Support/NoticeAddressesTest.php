@@ -72,6 +72,8 @@ it('leads to a page that exists, on the website of the reader', function (string
     // plan-WP-19 decision 23.
     ['admin', 'emergency_access', '/admin/emergency-access'],
     ['console', 'emergency_access', null],
+    ['app', 'record_access', '/app/account/access-log?filter[person]='.NOTICE_PERSON],
+    ['admin', 'record_access', null],
     // No page for it on this website, or the offer is gone.
     ['app', 'phone_move', null],
     ['admin', 'doctor_fee_offer', null],

@@ -15,6 +15,7 @@ final class RecordingPagesContract
         'console/quality' => 'OwnQualityPage',
         'admin/recording-rules' => 'RecordingRulesPage',
         'admin/recording-requests' => 'RecordingRequestsPage',
+        'admin/emergency-access' => 'EmergencyReviewsPage',
         'admin/quality-reviews/index' => 'QualityReviewsPage',
         'admin/quality-reviews/show' => 'QualityReviewPage',
     ];

@@ -88,11 +88,10 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
 // plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
-const SETTINGS_NOT_READ_YET_MAX = 105;
+// plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 105 to 103.
+const SETTINGS_NOT_READ_YET_MAX = 103;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.emergency_notify_patient',
-    'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
     'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',

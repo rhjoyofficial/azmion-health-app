@@ -92,6 +92,7 @@ export const workPage: WorkPage = {
         referral: null,
         urls: {
             history: '/console/consults/c1/history',
+            emergency: null,
             notes: '/console/consults/c1/notes',
             correct: '/console/consults/c1/notes/correct',
             back: '/console/bookings/b1',

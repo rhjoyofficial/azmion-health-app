@@ -190,6 +190,7 @@ export const waitingAlert: DutyAlertPageProps = {
     outcomeUrl: null,
     numberUrl: null,
     callUrl: null,
+    emergencyUrl: null,
     backUrl: desk,
 };
 
