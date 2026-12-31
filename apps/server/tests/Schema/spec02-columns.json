@@ -4074,6 +4074,10 @@
                 "nullable": true,
                 "type": "uuid"
             },
+            "asks_for": {
+                "nullable": true,
+                "type": "text"
+            },
             "attempts": {
                 "nullable": false,
                 "type": "int2"
