@@ -87,14 +87,14 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
 // plan-WP-21: the helper reads its two switches and its limit; what the way to a doctor needs joins: the same number.
-const SETTINGS_NOT_READ_YET_MAX = 119;
+const SETTINGS_NOT_READ_YET_MAX = 118;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
-    'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
+    'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds',
     'consult.types', 'doctor.brief',

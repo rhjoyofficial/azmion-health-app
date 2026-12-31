@@ -163,7 +163,7 @@ it('deletes nothing when an account is deleted, of the person or of the writer: 
 it('has one door through which a talk goes, and one that asks for it', function (): void {
     $names = [];
     foreach (File::allFiles(app_path()) as $file) {
-        if (str_contains($file->getContents(), 'dorodi.ai_chat_retention') || preg_match('~(AiChatSession|AiChatMessage)::[^;]*->(delete|forceDelete)\(~', $file->getContents()) === 1) {
+        if ($file->getExtension() === 'php' && (str_contains($file->getContents(), 'dorodi.ai_chat_retention') || preg_match('~(AiChatSession|AiChatMessage)::[^;]*->(delete|forceDelete)\(~', $file->getContents()) === 1)) {
             $names[] = $file->getFilename();
         }
     }
