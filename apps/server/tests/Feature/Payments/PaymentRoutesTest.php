@@ -131,6 +131,16 @@ const PAY_APP_ROUTES = [
 ];
 
 /** The doctor and the own money (WP-13c). */
+/** Beside a patient, inside an open session (WP-24). */
+const PAY_HELP = [...PAY_ADMIN, 'can:accounts.assist.lookup_phone', 'can:payments.checkout.pay'];
+const PAY_HELP_ROUTES = [
+    'POST hw/sessions/{session}/bookings/{booking}/pay' => ['throttle:booking_write'],
+    'GET hw/sessions/{session}/payments/{payment}/wait' => ['throttle:api'],
+    'GET hw/sessions/{session}/payments/{payment}/state' => ['throttle:api'],
+    'GET hw/practice-bank/{payment}' => ['throttle:api'],
+    'POST hw/practice-bank/{payment}' => ['throttle:api'],
+];
+
 const PAY_CONSOLE_ROUTES = [
     'GET console/earnings' => ['can:payments.withdrawals.request', 'throttle:api'],
     'POST console/earnings/withdrawals' => ['can:payments.withdrawals.request', 'step_up', 'throttle:api'],
@@ -161,7 +171,10 @@ function pay13_wanted(): array
     $with = static fn (array $before, array $routes): array => array_map(static fn (array $own): array => [...$before, ...$own], $routes);
     $approvals['POST admin/money/approvals/{approval}/account'] = ['can:doctors.bank_details.read', 'can_any:payments.withdrawals.decide,payments.payout_holds.lift', 'step_up', 'throttle:patient_lookup'];
     $all = [...$with(PAY_PATIENT, PAY_PATIENT_ROUTES), ...$with(PAY_ADMIN, [...PAY_ADMIN_ROUTES, ...$approvals]), ...$with(PAY_APP, PAY_APP_ROUTES),
-        ...$with(PAY_CONSOLE, PAY_CONSOLE_ROUTES), ...$with(PAY_DOCTOR_APP, PAY_DOCTOR_APP_ROUTES), ...PAY_BANK_ROUTES];
+        ...$with(PAY_CONSOLE, PAY_CONSOLE_ROUTES), ...$with(PAY_DOCTOR_APP, PAY_DOCTOR_APP_ROUTES), ...PAY_BANK_ROUTES,
+        ...$with(PAY_HELP, PAY_HELP_ROUTES),
+        // Back from the bank, for the patient or the health worker: it only sends on.
+        'GET payments/{payment}/back' => ['web', 'auth', 'device-session', 'auth-page', 'can:payments.checkout.pay', 'throttle:api']];
     ksort($all);
 
     return $all;
@@ -192,6 +205,7 @@ it('has the address of the practice bank only on a computer of ours', function (
     $found = pay13_routes();
 
     expect(array_key_exists('GET practice-bank/{payment}', $found))->toBe($isThere)->and(array_key_exists('POST practice-bank/{payment}', $found))->toBe($isThere)
+        ->and(array_key_exists('GET hw/practice-bank/{payment}', $found))->toBe($isThere)->and(array_key_exists('POST hw/practice-bank/{payment}', $found))->toBe($isThere)
         ->and($found)->toHaveKey('GET app/payments');
 })->with([['testing', true], ['local', true], ['staging', false], ['production', false]]);
 
