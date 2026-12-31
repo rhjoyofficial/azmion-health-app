@@ -618,6 +618,8 @@ const ERASE_TYPED = [
     'files' => ['original_name_enc'],
     // WP-19: why a doctor opened the record in an emergency and what the office said of it stay with the access log, for its years (EmergencyReviewTest).
     'emergency_accesses' => ['reason', 'review_note_enc'],
+    // WP-24: what was reported, found and done stays with the incident for its years (IncidentsDataTest).
+    'incidents' => ['actions_enc', 'description_enc', 'root_cause_enc'], 'incident_events' => ['note_enc'],
     // WP-22: where they live and who came to them (OrdersAtDeletionTest).
     'service_orders' => ['address_enc', 'visitor_name_enc', 'visitor_phone_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).

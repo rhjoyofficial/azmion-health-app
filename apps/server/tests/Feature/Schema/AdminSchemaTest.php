@@ -311,6 +311,8 @@ describe('incident_events', function (): void {
 
         schemaRefuses(fn () => DB::table('incident_events')->where('id', $event->id)->update(['to_status' => 'closed']), 'append-only table incident_events');
         schemaRefuses(fn () => DB::table('incident_events')->where('id', $event->id)->delete(), 'append-only table incident_events');
+        // The check at the commit waits for this event otherwise, and PostgreSQL refuses before our rule does.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         schemaRefuses(fn () => DB::statement('TRUNCATE incident_events'), 'append-only table incident_events');
     });
 
