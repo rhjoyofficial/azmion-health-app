@@ -23,7 +23,7 @@
 | The narrower rule wins, then the setting; never more than `tokens.max_earn_bp` | `CountPerksTest` |
 | Tokens end after their last day, except what is put aside for a payment | `CountPerksTest`, `Wp14PerksRaceTest` (R3, R11) |
 | **The book of the tokens stays right when a row of `perk_credits` is deleted after five years** (condition of the lead): the tokens are spent and end as all others, nobody earns twice, the invite stays paid | `CountPerksTest`, `PayInvitesTest` |
-| The step follows the consults of the last `loyalty.window_days`, and goes at night when they are too old | `CountPerksTest` |
+| The step follows the consults of the last `loyalty.window_days`, and goes at night when they are too old | `CountPerksTest`, `Wp14PerksRaceTest` (R18) |
 | The inviter is paid on the first days of a month, for a friend whose consult was final before it and whose money is still here | `PayInvitesTest`, `Wp14bSchemaTest`, `Wp14PerksRaceTest` (R17) |
 | At most so many invites for one inviter, one for a phone, never two people for each other, never the own code | `PayInvitesTest`, `Wp14bSchemaTest`, `Wp14PerksRaceTest` (R8, R10, R12) |
 | The inviter sees one line for a month: no day, no name, no number of friends in it | `PayInvitesTest` |
@@ -39,3 +39,34 @@ The new tests ran on the code of before (b28b29891): all 37 red, because the cla
 
 ## Runs
 
+| Commit | Where | What | Result |
+|---|---|---|---|
+| c9b748b89 | GitHub, run 52894874181 (`w14b1`) | Perks, Payments, Accounts, Core, Sample, Foundation, Architecture, schema and races | 7869 passed, 19 failed, 15 skipped; page tests, lint and types green, static check with 2 errors |
+| 18dd35307 | GitHub, run 52904028737 (`w14b2a`) | Perks, Payments, Sample, the four schema files, `Wp14PerksRaceTest`; page tests of paying and signing in; style, static check, lint, types | 2414 passed, 12 skipped; 304 page tests passed; all checks clean |
+| 18dd35307 | GitHub, run 52904038244 (`w14b2b`) | Core, Accounts (with `ErasureTest`), Foundation, Architecture, `RouteCoverageTest` | 5477 passed, 3 skipped |
+| 1a06cc083 (two races sharper, nothing else) | this PC (`earn2`) | the races of earning | 22 passed |
+
+Not run for this package: the browser tests of the sign-up (`auth.browser.test.tsx`) and the test files of the other modules. The whole round on GitHub does both.
+
+## What the first trial found
+
+- The new races stood in January 2027, while the database asks its own clock: 15 of the 19 red ones. Once they ran at the real time they found two mistakes of ours:
+  - the second of two workers that count one consult got an error of the database, and now finds nothing to do;
+  - the second of two people who take the code of each other got an error of the server, and now gets the normal answer for a wrong code.
+- A reset of the sample data would have failed for every sample person with tokens: the book is checked at the COMMIT, when the door for samples is shut again. It is now checked while the door is open.
+- `014025` made its function without OR REPLACE, so a second `migrate:fresh` on one database stopped.
+
+## Each lock taken out once
+
+| Lock out | Race | What happened |
+|---|---|---|
+| the basket, in the counting | R14 | red |
+| the basket, the booking and the waiting row, in the counting | R7 | red: refused by the guard of the database |
+| the row of the step | R18 | red: 400 taka and one consult instead of 900 and two |
+| the rows of one phone | R10 | red: refused by the guard |
+| the basket, in the paying of invites | R14 and R17 | red |
+| the token lot, at its end | R3 | red: refused by the guard |
+| the normal answer for two who invite each other | R12 | red |
+| the row of the invite code | R8 | **still green**: the baskets of the same friends keep two workers apart already. It stays as a second line and for the order of the locks |
+
+In each case one of the two isolation levels turned red.
