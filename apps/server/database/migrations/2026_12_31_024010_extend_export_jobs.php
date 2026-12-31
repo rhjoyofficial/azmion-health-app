@@ -24,9 +24,9 @@ return new class extends Migration
                 ADD COLUMN format text NULL,
                 ADD COLUMN as_of timestamptz(6) NULL,
                 ADD COLUMN failed_reason text NULL,
-                ADD COLUMN params_hash text NULL,
+                ADD COLUMN params_hash bytea NULL,
                 ADD CONSTRAINT export_jobs_format_check CHECK (format IN ('csv','xlsx')),
-                ADD CONSTRAINT export_jobs_params_hash_check CHECK (params_hash ~ '^[0-9a-f]{64}$'),
+                ADD CONSTRAINT export_jobs_params_hash_check CHECK (octet_length(params_hash) = 32),
                 ADD CONSTRAINT export_jobs_failed_reason_check CHECK (failed_reason IS NULL OR (status = 'failed' AND failed_reason ~ '^[a-z][a-z_]{0,40}$')),
                 ADD CONSTRAINT export_jobs_report_check CHECK (kind <> 'admin_report' OR (person_id IS NULL AND format IS NOT NULL AND params_hash IS NOT NULL));
 

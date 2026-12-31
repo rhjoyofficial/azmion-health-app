@@ -7,13 +7,13 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * Q: what came in one time, for the numbers of a day and the reports (plan-WP-24 "Real queries"). Consults by their end have their index
- * since 2026_12_30 (consults_ended_index). A table with rows gets its index beside the work that goes on: CONCURRENTLY, which PostgreSQL
+ * since 2026_12_30 (consults_ended_index). Complaints get none: they are few, and beside the lists of one person or one doctor, which are read newest first, the
+ * planner would take it for those. A table with rows gets its index beside the work that goes on: CONCURRENTLY, which PostgreSQL
  * refuses inside a transaction. An index that such a build left half made is taken away first, so the migration can simply run again.
  */
 return new class extends Migration
 {
     private const array INDEXES = [
-        'complaints_created_at_index' => ['complaints', '(created_at)'],
         'bookings_cancelled_at_index' => ['bookings', '(cancelled_at) WHERE cancelled_at IS NOT NULL'],
         'refunds_created_at_index' => ['refunds', '(created_at)'],
     ];

@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Models\ExportJob;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * Default: a patient asks for a copy of their own data.
@@ -35,7 +34,7 @@ final class ExportJobFactory extends Factory
     public function report(): static
     {
         return $this->state(fn (): array => ['kind' => 'admin_report', 'person_id' => null, 'format' => 'csv',
-            'params' => ['report' => 'consults'], 'params_hash' => hash('sha256', (string) Str::uuid7())]);
+            'params' => ['report' => 'consults'], 'params_hash' => random_bytes(32)]);
     }
 
     /** plan-WP-08 decision 34: a finished export, downloaded $times times. */

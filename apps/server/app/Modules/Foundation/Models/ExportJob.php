@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Models;
 
 use App\Core\Database\ModuleRecord;
+use App\Core\Database\Casts\Bytea;
 use App\Models\User;
 use Database\Factories\Foundation\ExportJobFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -35,6 +36,7 @@ final class ExportJob extends Model
             'row_count' => 'integer',
             'fhir_validation' => 'array',
             'as_of' => 'immutable_datetime',
+            'params_hash' => Bytea::class,
             'expires_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
