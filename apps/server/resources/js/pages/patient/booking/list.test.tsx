@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import BookingList from './list';
@@ -65,6 +66,7 @@ it('sends nobody to pay again while money for it is looked at', () => {
                     {
                         ...second!,
                         own: {
+                            ...second!.own!,
                             payBy: null,
                             checkedUntil: '2027-01-16T06:00:00Z',
                         },
@@ -101,6 +103,37 @@ it('opens the other tab by its address', async () => {
         { tab: 'past' },
     ]);
 });
+
+it.each(['bn', 'en'] as const)(
+    'says that a call after an alert did not take place, not that it was cancelled, in %s',
+    (locale) => {
+        const row = list.bookings.data[0]!;
+        renderKit(
+            <BookingList
+                {...list}
+                tab="past"
+                bookings={{
+                    ...list.bookings,
+                    data: [
+                        {
+                            ...row,
+                            booking: { ...row.booking, status: 'cancelled' },
+                            own: { ...row.own!, alertCallNotHeld: true },
+                        },
+                    ],
+                }}
+            />,
+            { locale },
+        );
+
+        expect(
+            screen.getByText(w(locale, 'booking_mine.alert_call.state')),
+        ).toBeVisible();
+        expect(
+            screen.queryByText(w(locale, 'booking.status.cancelled')),
+        ).toBeNull();
+    },
+);
 
 it('offers no booking to somebody who only reads', () => {
     renderKit(<BookingList {...nothing} bookUrl={null} />);

@@ -8,7 +8,14 @@ import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import { cancelled, doctorOut, own, shared, show } from './mine-fixtures';
+import {
+    alertCall,
+    cancelled,
+    doctorOut,
+    own,
+    shared,
+    show,
+} from './mine-fixtures';
 import BookingShow from './show';
 
 // oxlint-disable-next-line typescript/unbound-method
@@ -45,6 +52,7 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
     it.each([
         ['one that is to come', show],
         ['a cancelled one', cancelled],
+        ['a call after an alert that was not held', alertCall],
         ['one whose doctor cannot come', doctorOut],
         ['one that was only shared', shared],
     ])('has no axe violation: %s', async (_name, props) => {
@@ -54,6 +62,45 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
         await expectNoAxeViolations(container);
     });
 });
+
+it.each(['bn', 'en'] as const)(
+    'says of a call after an alert that was not held that the doctor tried, and what to do now, in %s',
+    (locale) => {
+        const { container } = renderKit(<BookingShow {...alertCall} />, {
+            locale,
+        });
+        const link = (key: string) =>
+            screen.getByRole('link', { name: w(locale, key) });
+
+        expect(
+            screen.getByText(w(locale, 'booking_mine.alert_call.title')),
+        ).toBeVisible();
+        expect(
+            screen.getByText(w(locale, 'booking_mine.alert_call.body')),
+        ).toBeVisible();
+        expect(link('booking_mine.list.book')).toHaveAttribute(
+            'href',
+            '/app/people/p1/book',
+        );
+        expect(link('booking_find.danger_line.help')).toHaveAttribute(
+            'href',
+            '/app/people/p1/emergency',
+        );
+        expect(link('booking_find.danger_line.call')).toHaveAttribute(
+            'href',
+            'tel:999',
+        );
+        // Nobody cancelled it, and nobody booked it before.
+        expect(container).not.toHaveTextContent(
+            locale === 'bn' ? 'বাতিল' : /cancel/i,
+        );
+        expect(
+            screen.queryByRole('link', {
+                name: w(locale, 'booking_mine.show.book_again'),
+            }),
+        ).toBeNull();
+    },
+);
 
 it('leads to the review of the consult only when the server says so', () => {
     const link = () =>

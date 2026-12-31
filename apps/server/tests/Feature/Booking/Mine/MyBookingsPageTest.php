@@ -85,8 +85,8 @@ describe('the list', function (): void {
             ->and($props['bookUrl'])->toBe("/app/people/{$this->person->id}/book")
             ->and(wp12a_b_numbers($props))->toBe([$sooner->number, $unpaid->number, $later->number])
             ->and($props['bookings']['data'][0]['url'])->toBe("{$this->base}/{$sooner->id}")
-            ->and($props['bookings']['data'][0]['own'])->toBe(['payBy' => null, 'checkedUntil' => null])
-            ->and($props['bookings']['data'][1]['own'])->toBe(['payBy' => $unpaid->pay_by?->toIso8601ZuluString(), 'checkedUntil' => null])
+            ->and($props['bookings']['data'][0]['own'])->toBe(['payBy' => null, 'checkedUntil' => null, 'alertCallNotHeld' => false])
+            ->and($props['bookings']['data'][1]['own'])->toBe(['payBy' => $unpaid->pay_by?->toIso8601ZuluString(), 'checkedUntil' => null, 'alertCallNotHeld' => false])
             ->and($props['bookings']['links']['next'])->toBeNull();
     });
 

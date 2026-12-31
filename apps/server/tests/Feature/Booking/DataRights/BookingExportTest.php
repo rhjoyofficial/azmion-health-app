@@ -233,7 +233,7 @@ it('has a word in both languages for every state, reason and kind it can meet', 
         'booking_label.first', 'booking_label.follow_up', 'booking_label.bmdc_follow_up', 'booking_danger.clear', 'booking_danger.emergency_shown',
         'booking_by.office', 'booking_by.system', 'booking_by.helper', 'booking_by.doctor', 'booking_doctor_out.cancel', 'booking_doctor_out.pass',
         'booking_doctor_out.reschedule', 'booking_pass.pending', 'booking_pass.accepted', 'booking_pass.declined', 'booking_pass.lapsed', 'booking_pass.not_needed',
-        'booking_to', 'booking_seconds', 'booking_recording_on_page',
+        'booking_to', 'booking_seconds', 'booking_recording_on_page', 'booking_status.call_not_held', 'booking_alert_call',
     ];
     $missing = [];
     foreach (['bn', 'en'] as $locale) {

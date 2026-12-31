@@ -35,6 +35,7 @@ export const own: BookingOwnPart = {
     bookedBy: { who: 'viewer', name: null },
     movedBy: null,
     cancelledBy: null,
+    alertCallNotHeld: null,
     checkedUntil: null,
     refund: null,
     move: {
@@ -145,6 +146,23 @@ export const cancelled: BookingShowPage = {
     },
 };
 
+/** A call after a dangerous value that did not take place: nobody cancelled it (plan-WP-24 decision D24). */
+export const alertCall: BookingShowPage = {
+    ...cancelled,
+    booking: { ...consult, status: 'cancelled', endsAt: null, feeTaka: 0 },
+    own: {
+        ...cancelled.own!,
+        bookedBy: { who: 'doctor', name: null },
+        cancelledBy: null,
+        alertCallNotHeld: { emergencyUrl: '/app/people/p1/emergency' },
+        refund: null,
+        intake: null,
+        voice: null,
+        consent: null,
+        bookAgainUrl: '/app/people/p1/book',
+    },
+};
+
 export const list: BookingListViewPage = {
     tab: 'upcoming',
     bookings: {
@@ -153,7 +171,11 @@ export const list: BookingListViewPage = {
                 booking: consult,
                 doctorCannotCome: false,
                 url: '/app/people/p1/bookings/b1',
-                own: { payBy: null, checkedUntil: null },
+                own: {
+                    payBy: null,
+                    checkedUntil: null,
+                    alertCallNotHeld: false,
+                },
             },
             {
                 booking: {
@@ -163,7 +185,11 @@ export const list: BookingListViewPage = {
                 },
                 doctorCannotCome: false,
                 url: '/app/people/p1/bookings/b2',
-                own: { payBy: '2027-01-15T06:10:00Z', checkedUntil: null },
+                own: {
+                    payBy: '2027-01-15T06:10:00Z',
+                    checkedUntil: null,
+                    alertCallNotHeld: false,
+                },
             },
         ],
         meta: { limit: 20, next_cursor: null },
