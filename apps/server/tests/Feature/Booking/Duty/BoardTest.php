@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
 use Tests\Support\DutyFixtures as Duty;
 use Tests\Support\DutyPagesContract;
 use Tests\Support\OfficeFixtures;
@@ -210,6 +211,13 @@ it('is closed to', function (Closure $who, bool $isLead): void {
         ->and(OfficeFixtures::reads())->toBe([])->and(DB::table('audit_logs')->where('action', 'booking.form_read')->count())->toBe(0);
 })->with([
     'a duty doctor of the shift' => [fn (): User => Q::login($this->one), false],
+    'somebody who may supervise and sits on this shift as a duty doctor' => [function (): User {
+        $both = RosterFixtures::doctor(['DUT', 'SUP'], 'Both');
+        CalendarFixtures::seat($this->shift->id, $both->id);
+        expect(($this->board)(Q::login($both)))->toMatchArray(['isSupervisor' => false, 'rows' => [], 'members' => []]);
+
+        return Q::login($both);
+    }, false],
     'a supervisor whose shift is over' => [function (): User {
         $this->clock->set('2027-01-15 11:00:00');
 

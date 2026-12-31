@@ -89,6 +89,12 @@ it('takes only a consult that is the reporter\'s to name', function (string $ans
 
         return [QueueFixtures::login($leader), ($this->consult)(['duty_shift_id' => $this->shift->id])->id];
     }],
+    'of the shift of another day, by the supervisor of today' => ['not found', function (): array {
+        $other = RosterFixtures::live(RosterFixtures::doctor(['SUP'], 'Leader Of Tomorrow'), [RosterFixtures::doctor(['DUT'], 'Tomorrow')], '2027-01-16 11:00', '2027-01-16 17:00');
+        $leader = Doctor::query()->findOrFail(DB::table('duty_shift_members')->where('duty_shift_id', $this->shift->id)->where('role', 'supervisor')->value('doctor_id'));
+
+        return [QueueFixtures::login($leader), ($this->consult)(['duty_shift_id' => $other->id])->id];
+    }],
     'any, by the medical lead' => ['ok', fn (): array => [FactorsFixtures::user(['ML'], kind: 'staff'), ($this->consult)()->id]],
     'any, by an office worker' => ['not found', fn (): array => [FactorsFixtures::user(['OPS'], kind: 'staff'), ($this->consult)()->id]],
     'that is not there' => ['not found', fn (): array => [FactorsFixtures::user(['ML'], kind: 'staff'), (string) Str::uuid7()]],
