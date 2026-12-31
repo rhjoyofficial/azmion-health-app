@@ -39,6 +39,7 @@ Branch `wp/20b-listen`, 31 Dec 2026, with `wp/join-11` merged. Practice answers 
 | Large trial on 37b7a6095: AI, DoctorPortal, Schema, Calls, Admin, Architecture, Core/Settings and the five files of the CI rule | | 7,942 passed, 4 failed; the four are repaired, see the last trial |
 | Page tests (504 files), Larastan, Pint, lint, types on 37b7a6095 | | green |
 | The new pages in a real browser (Chromium), everything open: the proposals in the workspace, on a phone each part, and the two pages of the medical lead; 360 and 1440, bn and en, day and night, text of 130 %, axe with contrast | first look: a heading on the wrong level | 36 of 36 |
+| The admin tests on 3507a1597 (run 52936418340) | | 720 of 720 |
 | Last trial on 00b599614, with `wp/14b-rewards` merged (run 52931378411): AI, DoctorPortal, Schema, Calls, Prescriptions, Core, Accounts, Architecture and the rest of the CI rule; page tests (504 files), Larastan, Pint, lint, types | | 11,529 passed, 1 failed: `NotificationTablesTest`, not of this package, see below; pages and checks green |
 
 ## Not proven of 20b
@@ -49,5 +50,4 @@ Branch `wp/20b-listen`, 31 Dec 2026, with `wp/join-11` merged. Practice answers 
 - A patient who is heard in the microphone of the doctor counts as the doctor.
 - Whether the page says enough when a complaint or a review opens it: the pages of 15 and 16 have no link to it yet.
 - The page in a real browser was looked at in pictures and by axe, not walked by a person against the running server.
-- `NotificationTablesTest` "is in the scheduled partition run" expects that the table for April 2027 is not there yet. It was red with the same line on two branches of WP-21 the same day. Which test makes that table first was not found. From 1 January 2027 the migration itself makes it, so the test is red everywhere until it asks for a later month.
-- The admin tests (`tests/Feature/Admin`) were not run again after the last merge; they were green on 37b7a6095.
+- `NotificationTablesTest` depended on the calendar. It is repaired in the base (`wp/14b-rewards` 11f26ee14), which is merged here; no large trial ran again after that merge, only five small files differ.
