@@ -40,6 +40,9 @@ const WP14A_MIGRATIONS = [
     '2026_12_30_014015_create_perk_credits',
 ];
 
+/** 22a stands on top: it adds its own words to the same two lists, so it goes first and comes back last. */
+const WP14A_ON_TOP = ['2026_12_30_022000_extend_service_orders'];
+
 beforeEach(fn () => $this->seed(SettingDefinitionSeeder::class));
 
 /** $write and then the checks of COMMIT; afterwards they are deferred again. */
@@ -524,7 +527,8 @@ describe('the way back', function (): void {
          WHERE p.pronamespace = current_schema()::regnamespace AND p.prokind = 'f' AND x.objid IS NULL
         SQL))->pluck('v', 'k')->sortKeys()->all();
     $go = function (string $way): void {
-        foreach ($way === 'up' ? WP14A_MIGRATIONS : array_reverse(WP14A_MIGRATIONS) as $name) {
+        $all = [...WP14A_MIGRATIONS, ...WP14A_ON_TOP];
+        foreach ($way === 'up' ? $all : array_reverse($all) as $name) {
             (require database_path("migrations/{$name}.php"))->{$way}();
         }
     };
