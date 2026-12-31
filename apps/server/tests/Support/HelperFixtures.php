@@ -55,6 +55,27 @@ final class HelperFixtures
         return (string) FlowsFixtures::code($phone);
     }
 
+    /** What a health worker types about somebody new, with a line of $change in its place. @param  array<string, mixed>  $change  @return array<string, mixed> */
+    public static function typed(array $change = []): array
+    {
+        return [...['name' => 'Rahima Begum', 'birth_date' => '12/04/1990', 'sex' => 'female', 'upazila_id' => AccountsFlowsFixtures::upazila(), 'preferred_language' => 'bn'], ...$change];
+    }
+
+    /** What the patient ticks on the screen of the worker, and the code they read out. @param  array<string, mixed>  $change  @return array<string, mixed> */
+    public static function agreed(string $code, array $change = []): array
+    {
+        return [...['code' => $code, 'ticks' => ['signup_required' => true, 'signup_optional' => false], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn'], ...$change];
+    }
+
+    /** Looks the number up, types who it is and reads the code as the patient would. @param  array<string, mixed>  $change */
+    public static function registerCode(string $phone, array $change = []): string
+    {
+        self::send('lookup', ['phone' => $phone])->assertStatus(303);
+        self::send('patients', self::typed($change))->assertStatus(303)->assertSessionHasNoErrors()->assertSessionMissing('auth_problem');
+
+        return (string) FlowsFixtures::code($phone);
+    }
+
     /** The answer of a new request. */
     public static function basis(User $worker, Person $person, Scope $scope = Scope::Bookings): ?PersonBasis
     {
