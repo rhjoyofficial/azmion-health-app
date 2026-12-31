@@ -1,0 +1,15 @@
+{
+    "work_emergency.title": "Open a record in an emergency",
+    "work_emergency.for_what": "Only when the patient is in danger now. The record opens for {minutes} minutes, for reading.",
+    "work_emergency.who_is_told": "Every admin and the medical lead are told at once. Somebody else reads your reason afterwards, and the patient sees in the list of who looked that you did.",
+    "work_emergency.reason": "Why do you need the record now?",
+    "work_emergency.reason_hint": "At least {count} letters.",
+    "work_emergency.reason_short": "Please write at least {count} letters.",
+    "work_emergency.open": "Open the record",
+    "work_emergency.record": "Record, opened in an emergency",
+    "work_emergency.closes_in": "This closes by itself, {minutes} minutes are left",
+    "work_emergency.every_look": "Every look is written down.",
+    "work_emergency.over": "The time is over",
+    "work_emergency.over_hint": "The record is closed. To open it again you write a new reason.",
+    "work_emergency.back": "Back to the duty desk"
+}

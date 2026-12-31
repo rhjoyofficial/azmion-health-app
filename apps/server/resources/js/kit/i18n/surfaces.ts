@@ -234,6 +234,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'videos_common',
         'vault_values',
         'work_chats',
+        'work_emergency',
         'work_numbers',
         'work_office',
         'work_shelf',

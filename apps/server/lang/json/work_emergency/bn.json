@@ -1,0 +1,15 @@
+{
+    "work_emergency.title": "জরুরি প্রয়োজনে রেকর্ড খোলা",
+    "work_emergency.for_what": "শুধু রোগী এখন বিপদে থাকলে। রেকর্ডটি {minutes} মিনিটের জন্য খোলে, শুধু পড়ার জন্য।",
+    "work_emergency.who_is_told": "সব অ্যাডমিন ও মেডিকেল লিডকে সঙ্গে সঙ্গে জানানো হয়। পরে অন্য একজন আপনার কারণটি পড়েন, আর রোগী \"কে দেখেছেন\" তালিকায় আপনার নাম দেখেন।",
+    "work_emergency.reason": "রেকর্ডটি এখন কেন দরকার?",
+    "work_emergency.reason_hint": "অন্তত {count} অক্ষর।",
+    "work_emergency.reason_short": "অন্তত {count} অক্ষর লিখুন।",
+    "work_emergency.open": "রেকর্ড খুলুন",
+    "work_emergency.record": "জরুরি প্রয়োজনে খোলা রেকর্ড",
+    "work_emergency.closes_in": "এটি নিজে থেকে বন্ধ হবে, আর {minutes} মিনিট আছে",
+    "work_emergency.every_look": "প্রতিবার দেখা লিখে রাখা হয়।",
+    "work_emergency.over": "সময় শেষ",
+    "work_emergency.over_hint": "রেকর্ডটি বন্ধ হয়েছে। আবার খুলতে নতুন কারণ লিখতে হবে।",
+    "work_emergency.back": "ডিউটি ডেস্কে ফিরুন"
+}

@@ -1,5 +1,7 @@
 // The contract of the doctor's working place (plan-WP-19): what the server gives the workspace of a consult and its parts. HEALTH DATA:
 // nothing of it goes into a title, an address, a log or the memory of the browser.
+import type { AccountStepUp } from './accounts-pages';
+import type { AuthProblem } from './auth-pages';
 import type {
     ConsoleBookingRow,
     IntakeAnswer,
@@ -228,7 +230,8 @@ export type WorkHistory = {
         }[];
         conditions: { words: string; since: string | null; status: string }[];
     };
-    form: {
+    /** Not there in an emergency: the form belongs to the doctor of the booking. */
+    form?: {
         questions: IntakeQuestion[];
         answers: IntakeAnswer[];
         voice: VoiceNote | null;
@@ -413,4 +416,24 @@ export type WorkUnfinishedPage = {
     rows: { doctorName: string | null; endedAt: string; closeUrl: string }[];
     reasonMinChars: number;
     ownStepUp: RxWritingPage['ownStepUp'];
+};
+
+/** component `console/emergency/ask` */
+export type EmergencyAskPage = {
+    place: 'consult' | 'queue_entry' | 'critical_alert' | 'doctor_chat';
+    placeId: string;
+    minutes: number;
+    reasonMin: number;
+    reasonMax: number;
+    openUrl: string;
+    stepUp: AccountStepUp;
+    problem: AuthProblem | null;
+};
+
+/** component `console/emergency/show` */
+export type EmergencyShowPage = {
+    expiresAt: string;
+    /** Counted by the server; the clock of the phone may be wrong. */
+    secondsLeft: number;
+    historyUrl: string;
 };
