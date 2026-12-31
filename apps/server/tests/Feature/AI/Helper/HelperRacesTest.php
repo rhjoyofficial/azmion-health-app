@@ -9,7 +9,10 @@ use App\Modules\AI\Actions\RunTask;
 use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Models\AiJob;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\Support\HelperScene;
 use Tests\Support\RacePair;
@@ -82,3 +85,40 @@ it('puts a line that meets the end of the talk into the next one', function (str
     expect($answer)->toBe(['waited' => true, 'value' => true, 'error' => null])
         ->and($this->pair->on(fn (): array => [AiChatSession::query()->count(), AiChatMessage::query()->where('session_id', $talkId)->count(), AiChatMessage::query()->count()]))->toBe([2, 0, 2]);
 })->with(RacePair::LEVELS);
+
+it('leaves no task behind when the talk ends while a line is written', function (string $level): void {
+    $talkId = $this->pair->committed($this->open);
+    $answer = $this->pair->raceThenAgain($level, fn () => ($this->say)($talkId, HelperScene::ASKED), function () use ($talkId): void {
+        app()->forgetScopedInstances();
+        app(EndTalk::class)->handle($this->scene->user, $talkId);
+    });
+
+    expect([$answer['waited'], $answer['error']])->toBe([true, null])
+        ->and($this->pair->on(fn (): array => [AiChatSession::query()->whereNull('closed_at')->count(), AiJob::query()->whereIn('status', ['queued', 'running'])->count()]))->toBe([0, 0]);
+})->with(RacePair::LEVELS);
+
+it('takes the talk before the task when an answer is stored, as whoever writes a danger does, so that the two never wait for each other', function (): void {
+    $talkId = $this->pair->committed($this->open);
+    $this->pair->committed(fn () => ($this->say)($talkId, HelperScene::ASKED));
+    $taken = $this->pair->on(function (): array {
+        $taken = [];
+        Event::listen(TransactionBeginning::class, function () use (&$taken): void {
+            $taken[] = [];
+        });
+        DB::listen(function (QueryExecuted $query) use (&$taken): void {
+            $what = match (true) {
+                str_starts_with($query->sql, 'update "ai_chat_sessions"') => 'talk',
+                str_contains($query->sql, 'from "ai_jobs"') && str_ends_with($query->sql, 'for update') => 'task',
+                default => null,
+            };
+            if ($what !== null && $taken !== []) {
+                $taken[array_key_last($taken)][] = $what;
+            }
+        });
+        app(RunTask::class)->step(AiJob::query()->sole()->id);
+
+        return array_values(array_filter($taken, static fn (array $one): bool => in_array('talk', $one, true) && in_array('task', $one, true)));
+    });
+
+    expect($taken)->not->toBe([])->and(array_unique(array_column($taken, 0)))->toBe(['talk']);
+});
