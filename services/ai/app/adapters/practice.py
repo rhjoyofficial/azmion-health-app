@@ -22,7 +22,9 @@ from app.contract import (
     Medicine,
     Source,
     Speaker,
+    TopicInputs,
     TrackInputs,
+    TriageInputs,
     Usage,
     VoiceNoteInputs,
 )
@@ -136,6 +138,10 @@ class PracticeWriter:
             return {"lines": [_brief_line(source, place, task.language) for place, source in enumerate(_for_brief(inputs.sources))]}
         if isinstance(inputs, DraftInputs):
             return _draft(task, inputs)
+        if isinstance(inputs, TriageInputs):
+            return {"level": _level(inputs)}
+        if isinstance(inputs, TopicInputs):
+            return _topic(inputs)
         if isinstance(inputs, EvaluationInputs):
             return {"text": f"practice answer: {inputs.sentence}"}
         script = script_for(task.case)
@@ -189,6 +195,26 @@ def _draft(task: Task, inputs: DraftInputs) -> dict[str, object]:
         if item.section in SECTIONS_OF[task.kind]
     ]
     return {"items": items, "not_heard": list(script.not_heard)}
+
+
+# A few words, so that every way of the page can be tried. This sorts nobody in earnest.
+BEYOND = ("my child", "my baby", "pregnan", " days", " weeks", "since ", "দিন ধরে", "আমার বাচ্চা", "গর্ভ", "din dhore")
+DANGER = "practice danger"
+
+
+def _level(inputs: TriageInputs) -> str:
+    text = f" {inputs.lines[-1].text.lower()} "
+    if DANGER in text:
+        return "danger"
+    return "beyond_normal" if any(word in text for word in BEYOND) else "normal"
+
+
+def _topic(inputs: TopicInputs) -> dict[str, object]:
+    """The first topic one of whose phrases stands in the question, and the kind of doctor that is named in it."""
+    text = inputs.lines[-1].text.lower()
+    topic = next((one.code for one in inputs.topics if any(phrase.lower() in text for phrase in one.phrases)), None)
+    doctor = next((one.code for one in inputs.specialities if one.name.lower() in text), None)
+    return {"topic": topic, "speciality": doctor}
 
 
 def adapter() -> Adapter:

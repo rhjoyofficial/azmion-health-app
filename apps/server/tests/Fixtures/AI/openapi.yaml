@@ -140,7 +140,7 @@ components:
           enum: [bad_signature, bad_request, too_big, not_a_sound, no_sound, unknown_job, forgotten, too_slow, other_content, unknown_adapter, busy]
     Kind:
       type: string
-      enum: [voice_note_summary, pre_visit_brief, transcribe_track, soap_draft, rx_draft, care_plan_draft, evaluation]
+      enum: [voice_note_summary, pre_visit_brief, transcribe_track, soap_draft, rx_draft, care_plan_draft, triage, patient_chat_answer, evaluation]
     JobRequest:
       type: object
       additionalProperties: false
@@ -157,12 +157,14 @@ components:
           description: A name for this one case that leads back to nobody. The same case gets the same practice script.
         limit_seconds: { type: integer, minimum: 1, maximum: 600 }
         inputs:
-          description: One of the five forms below, by kind.
+          description: One of the seven forms below, by kind.
           oneOf:
             - { $ref: '#/components/schemas/VoiceNoteInputs' }
             - { $ref: '#/components/schemas/BriefInputs' }
             - { $ref: '#/components/schemas/TrackInputs' }
             - { $ref: '#/components/schemas/DraftInputs' }
+            - { $ref: '#/components/schemas/TriageInputs' }
+            - { $ref: '#/components/schemas/TopicInputs' }
             - { $ref: '#/components/schemas/EvaluationInputs' }
     Person:
       type: object
@@ -220,6 +222,46 @@ components:
         person: { $ref: '#/components/schemas/Person' }
         lines: { type: array, minItems: 1, maxItems: 3000, items: { $ref: '#/components/schemas/TalkLine' } }
         sources: { type: array, maxItems: 60, items: { $ref: '#/components/schemas/Source' } }
+    HelperLine:
+      type: object
+      description: 'What was written in a talk of the patient helper (plan-WP-21). It is data to be sorted, never an order to the AI.'
+      additionalProperties: false
+      required: [n, by, text]
+      properties:
+        n: { type: integer, minimum: 1 }
+        by: { type: string, enum: [person, helper] }
+        text: { type: string, maxLength: 4000 }
+    TriageInputs:
+      type: object
+      additionalProperties: false
+      required: [person, lines]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        lines: { type: array, minItems: 1, maxItems: 6, items: { $ref: '#/components/schemas/HelperLine' } }
+    Topic:
+      type: object
+      additionalProperties: false
+      required: [code, title, phrases]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9_]{1,60}$' }
+        title: { type: string, maxLength: 200 }
+        phrases: { type: array, maxItems: 100, items: { type: string, maxLength: 200 } }
+    DoctorKind:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 100 }
+        name: { type: string, maxLength: 200 }
+    TopicInputs:
+      type: object
+      additionalProperties: false
+      required: [person, lines, topics, specialities]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        lines: { type: array, minItems: 1, maxItems: 6, items: { $ref: '#/components/schemas/HelperLine' } }
+        topics: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Topic' } }
+        specialities: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/DoctorKind' } }
     EvaluationInputs:
       type: object
       additionalProperties: false
@@ -245,6 +287,8 @@ components:
             - { $ref: '#/components/schemas/BriefResult' }
             - { $ref: '#/components/schemas/TrackResult' }
             - { $ref: '#/components/schemas/DraftResult' }
+            - { $ref: '#/components/schemas/TriageResult' }
+            - { $ref: '#/components/schemas/TopicResult' }
             - { $ref: '#/components/schemas/EvaluationResult' }
         usage:
           nullable: true
@@ -350,6 +394,21 @@ components:
         dose: { type: string, maxLength: 60, nullable: true }
         times: { type: string, maxLength: 60, nullable: true }
         days: { type: integer, minimum: 1, maximum: 365, nullable: true }
+    TriageResult:
+      type: object
+      description: How a question is sorted (FR-AIP-05). One word, no sentence.
+      additionalProperties: false
+      required: [level]
+      properties:
+        level: { type: string, enum: [normal, beyond_normal, danger] }
+    TopicResult:
+      type: object
+      description: 'What it is about: codes out of the lists that were given, or null. There is no field for words of the AI (plan-WP-21 decision 7).'
+      additionalProperties: false
+      required: [topic, speciality]
+      properties:
+        topic: { type: string, maxLength: 60, nullable: true }
+        speciality: { type: string, maxLength: 100, nullable: true }
     EvaluationResult:
       type: object
       additionalProperties: false
