@@ -16,8 +16,10 @@ use App\Modules\Perks\Models\TokenLot;
 use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PatientDueFactory;
 use Database\Factories\Perks\TokenLotFactory;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\PerkFixtures as Perks;
 
 /*
  * The token book (plan-WP-05 decision 6 and review item R1, BLOCKER): every lot and every T2000 movement is tied to
@@ -210,9 +212,11 @@ describe('the full flow holds the book (decision 6, rows 13t, 1t, 14t, 6t, 15)',
         // 13t: two service purchases (paid checkouts) and a shop purchase each earn one lot; the older service lot is
         // already past its expiry (a lot past its expiry is never spent, verifier round 1 LOW 3).
         $purchase = tokenBookPaidCheckout($user);
+        Perks::counted($purchase->id, $user, 1400);
         $serviceLot = tokenBookLot($user, TokenLotFactory::earn($user, 1400, EntryKind::TokenEarn, 'checkout', (string) $purchase->id), 1400, [
             'source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $purchase->id]);
         $oldPurchase = tokenBookPaidCheckout($user);
+        Perks::counted($oldPurchase->id, $user, 600);
         $oldLot = tokenBookLot($user, TokenLotFactory::earn($user, 600, EntryKind::TokenEarn, 'checkout', (string) $oldPurchase->id), 600, [
             'source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $oldPurchase->id,
             'expires_at' => CarbonImmutable::now()->subMinute()]);
@@ -234,8 +238,9 @@ describe('the full flow holds the book (decision 6, rows 13t, 1t, 14t, 6t, 15)',
         // 15: an invite reward credits the inviter and the invitee, one lot each, on one entry.
         $code = InviteCode::factory()->create(['user_id' => $user]);
         $invitee = (string) User::factory()->create()->id;
-        $redemption = InviteRedemption::factory()->create(['invite_code_id' => $code->id, 'invitee_user_id' => $invitee,
-            'qualified_at' => CarbonImmutable::now()]);
+        $this->seed(SettingDefinitionSeeder::class);
+        Perks::default('invite.reward_tokens_new_user', 3000);
+        $redemption = Perks::inviteCounts(InviteRedemption::factory()->create(['invite_code_id' => $code->id, 'invitee_user_id' => $invitee]));
         $reward = app(LedgerPoster::class)->post(Book::RewardTokens, EntryKind::InviteReward, 'invite_redemption', (string) $redemption->id, [
             JournalLine::debit(TokenLotFactory::account('T1000-tokens-issued'), 9000),
             JournalLine::credit(TokenLotFactory::account('T2000-user-tokens', $user), 6000),
@@ -363,9 +368,10 @@ describe('R1 part: the entry\'s source is the lot\'s cause', function (): void {
         $serviceLot = fn (Checkout $checkout, string $entrySource): TokenLot => tokenBookLot($user,
             TokenLotFactory::earn($user, 100, EntryKind::TokenEarn, 'checkout', $entrySource), 100,
             ['source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $checkout->id]);
+        Perks::counted($paid->id, $user);
         tokenBookCommitChecks();
 
-        tokenBookRefusesAtCommit(fn () => $serviceLot($open, (string) $open->id), 'tokens are earned on a paid checkout of the payer; checkout');
+        tokenBookRefusesAtCommit(fn () => $serviceLot($open, (string) $open->id), 'has no counted credit of 100 tokens for this user');
         tokenBookRefusesAtCommit(fn () => $serviceLot($paid, (string) Str::uuid7()), 'its entry is not the token_earn entry of checkout');
         schemaRefuses(fn () => tokenBookLot((string) User::factory()->create()->id, TokenLotFactory::earn($user, 100, EntryKind::TokenEarn, 'checkout', (string) $paid->id), 100,
             ['source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $paid->id]), 'token_lots_source_checkout_payer_foreign');
@@ -381,7 +387,9 @@ describe('R1 part: the entry\'s source is the lot\'s cause', function (): void {
     });
 
     it('rewards an invite only from the entry the redemption names, to its inviter or invitee', function (): void {
-        $redemption = InviteRedemption::factory()->create(['qualified_at' => CarbonImmutable::now()]);
+        $this->seed(SettingDefinitionSeeder::class);
+        Perks::default('invite.reward_tokens_new_user', 100);
+        $redemption = Perks::inviteCounts(InviteRedemption::factory()->create());
         $inviter = (string) InviteCode::query()->whereKey($redemption->invite_code_id)->value('user_id');
         $stranger = (string) User::factory()->create()->id;
         $inviteLot = fn (string $user, string $entry): TokenLot => tokenBookLot($user, $entry, 100, ['source' => 'invite', 'shop_order_ref' => null]);
@@ -396,7 +404,9 @@ describe('R1 part: the entry\'s source is the lot\'s cause', function (): void {
     });
 
     it('lets an invite entry credit at most 2 users', function (): void {
-        $redemption = InviteRedemption::factory()->create(['qualified_at' => CarbonImmutable::now()]);
+        $this->seed(SettingDefinitionSeeder::class);
+        Perks::default('invite.reward_tokens_new_user', 100);
+        $redemption = Perks::inviteCounts(InviteRedemption::factory()->create());
         $inviter = (string) InviteCode::query()->whereKey($redemption->invite_code_id)->value('user_id');
         $invitee = (string) $redemption->invitee_user_id;
         $third = (string) User::factory()->create()->id;

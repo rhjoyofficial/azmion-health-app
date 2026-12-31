@@ -79,6 +79,10 @@ describe('RefundTrack', () => {
             'paid_twice',
             'held_refused',
             'basket_changed',
+            'partner_declined',
+            'partner_silent',
+            'order_cancelled',
+            'prescription_stopped',
         ]) {
             const view = show({ reason });
             expect(document.body).toHaveTextContent(word(`reason.${reason}`));

@@ -37,14 +37,17 @@ const WP11W12_STEP_ROUTES = [
     'POST admin/money/batches/{run}/items/{item}/account', 'POST admin/money/bank-files', 'POST admin/money/differences/{difference}/solve',
     'POST admin/money/last-payouts/{doctor}', 'POST admin/money/left-doctors/{doctor}/account', 'POST admin/money/left-shares/{earning}',
     'POST admin/money/approvals/{approval}/account',
+    // The recordings of calls (plan-WP-16 decisions 36 and 37): the rules, and the two people who open an older film for its patient.
+    'POST admin/recording-rules', 'DELETE admin/recording-rules/{rule}',
+    'POST admin/recording-requests/{recordingRequest}/decide', 'POST admin/recording-requests/{recordingRequest}/deliver',
 ];
 
-/** @return array<string, RoutingRoute> "METHOD uri" => the route, those of the Doctors and the Payments module */
+/** @return array<string, RoutingRoute> "METHOD uri" => the route, those of the Doctors and the Payments module and of the office for recordings */
 function wp11w12_routes(): array
 {
     $routes = [];
     foreach (Route::getRoutes()->getRoutes() as $route) {
-        if (preg_match('/^App\\\\Modules\\\\(Doctors|Payments)\\\\/', $route->getActionName()) === 1) {
+        if (preg_match('/^App\\\\Modules\\\\((Doctors|Payments)\\\\|.*\\\\Recording(Rule|Request)Controller@)/', $route->getActionName()) === 1) {
             $method = collect($route->methods())->first(fn (string $method): bool => $method !== 'HEAD');
             $routes["{$method} {$route->uri()}"] = $route;
         }

@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Default: a patient replay copy queued for composing, expiring in seven days.
+ * Default: a copy with picture and sound, waiting to be made, expiring in seven days.
  *
  * @extends Factory<RecordingReplay>
  */
@@ -23,7 +23,7 @@ final class RecordingReplayFactory extends Factory
     {
         return [
             'recording_id' => Recording::factory(),
-            'purpose' => 'patient_replay',
+            'kind' => 'full',
             'status' => 'queued',
             'expires_at' => CarbonImmutable::now()->addDays(7),
         ];

@@ -78,8 +78,10 @@ it('answers 404 or 403 to a content editor for the video of a doctor, on every r
 
 it('answers 404 to the medical lead for an id of nothing on every route', function (): void {
     VideoFixtures::onAdmin('ML');
+    // The website is for the content editor: the route itself says no, the same for every id.
+    $noKey = ['PUT admin/videos/{video}/public'];
     foreach (videoIdorRoutes('admin') as $address) {
-        expect([$address, videoIdorStatus($address, (string) Str::uuid())])->toBe([$address, 404]);
+        expect([$address, videoIdorStatus($address, (string) Str::uuid())])->toBe([$address, in_array($address, $noKey, true) ? 403 : 404]);
     }
 });
 
@@ -108,4 +110,21 @@ it('lets no patient, no guest and nobody of the other surface in', function (): 
         expect(VideoFixtures::send('GET', $address)->getStatusCode())->toBeGreaterThanOrEqual(400);
     }
     expect(HealthVideo::query()->count())->toBe(1);
+});
+
+it('answers 404 to a patient for a video that is not shown and an id of nothing, and to a guest nothing at all', function (): void {
+    $strange = [VideoFixtures::video(VideoFixtures::doctor(), 'in_review')->id, VideoFixtures::company('unpublished')->id, (string) Str::uuid()];
+    $routes = videoIdorRoutes('app');
+    VideoFixtures::onApp();
+
+    expect(count($routes))->toBeGreaterThanOrEqual(5);
+    foreach ($routes as $address) {
+        foreach ($strange as $id) {
+            expect(videoIdorStatus($address, $id))->toBe(404, "{$address} {$id}");
+        }
+    }
+    auth()->logout();
+    foreach ($routes as $address) {
+        expect(videoIdorStatus($address, $strange[1]))->toBe(401, $address);
+    }
 });

@@ -38,6 +38,7 @@ final class SignUpDetailsRequest extends FormRequest
             'language' => ['required', 'string', 'in:bn,en'],
             'pin' => ['required', 'string', 'max:12'],
             'pin_confirmation' => ['required', 'string', 'max:12'],
+            'invite_code' => ['sometimes', 'nullable', 'string', 'max:40'],
             'ticket' => [$api ? 'required' : 'sometimes', 'nullable', 'string', 'max:64'],
             'ticks' => [$api ? 'required' : 'prohibited', 'array:signup_required,signup_optional'],
             'ticks.*' => ['boolean'],
@@ -45,6 +46,11 @@ final class SignUpDetailsRequest extends FormRequest
             'versions.*' => ['integer', 'min:1'],
             ShownLocale::FIELD => $api ? ShownLocale::rules() : ['prohibited'],
         ];
+    }
+
+    public function inviteCode(): ?string
+    {
+        return is_string($this->input('invite_code')) ? $this->input('invite_code') : null;
     }
 
     /** @return array{name: string, birth_date: string, sex: string, upazila_id: string|null, language: string, pin: string, pin_confirmation: string} */

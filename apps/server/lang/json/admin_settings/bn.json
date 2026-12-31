@@ -150,5 +150,6 @@
     "admin_settings.history.action.clear": "আলাদা মান সরানো হয়েছে",
     "admin_settings.history.action.cancel": "নির্ধারিত পরিবর্তন বাতিল",
     "admin_settings.history.cancelled_by": "{who} বাতিল করেছেন, {when}",
-    "admin_settings.use_again": "এই মানটি আবার ব্যবহার করুন"
+    "admin_settings.use_again": "এই মানটি আবার ব্যবহার করুন",
+    "admin_settings.percent_help.services.commission_bp": "পার্টনার ল্যাব বা ফার্মেসির অর্ডারে প্ল্যাটফর্মের অংশ, শতাংশে, পার্টনারের সঙ্গে আলাদা কিছু ঠিক না হলে।"
 }

@@ -1,7 +1,7 @@
 // One measured value as every page shows it (plan-WP-18 decision 29): the number with its unit, the day, the range the report prints,
 // and the marks "dangerous value" and "outside the range" in words and an icon, never colour alone. A dangerous value carries its
 // mark with or without an alert, and the words of the danger check stand beside it.
-import { ArrowUpDown, TriangleAlert } from 'lucide-react';
+import { ArrowUpDown, FileX2, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Badge } from '@/kit/display/badge';
 import { applyDigits } from '@/kit/i18n/format';
@@ -35,7 +35,10 @@ export function ValueView({
     value,
     children,
 }: {
-    value: SharedValueRow & { source?: ValueOrigin };
+    value: SharedValueRow & {
+        source?: ValueOrigin;
+        isReportWithdrawn?: boolean;
+    };
     /** What can be done with it. */
     children?: ReactNode;
 }) {
@@ -64,6 +67,13 @@ export function ValueView({
                             {t('vault_values.view.outside')}
                         </Badge>
                     ) : null}
+                </p>
+            ) : null}
+            {value.isReportWithdrawn ? (
+                <p>
+                    <Badge tone="warning" icon={FileX2}>
+                        {t('vault_values.view.report_withdrawn')}
+                    </Badge>
                 </p>
             ) : null}
             {value.warning === null ? null : (

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Actions\Checkout\StartPayment;
+use App\Modules\Payments\Contracts\ConsultFinal;
 use App\Modules\Payments\Contracts\Discount;
 use App\Modules\Payments\Contracts\DiscountedBasket;
 use App\Modules\Payments\Contracts\Discounts;
@@ -16,8 +19,10 @@ use App\Modules\Payments\Support\StartedPayment;
 use App\Modules\Perks\Models\BionicCustomer;
 use App\Modules\Perks\Models\BionicLink;
 use App\Modules\Perks\Models\Coupon;
+use App\Modules\Perks\Models\InviteRedemption;
 use App\Modules\Perks\Models\LoyaltyStatus;
 use App\Modules\Perks\Models\LoyaltyTier;
+use App\Modules\Perks\Models\PerkCredit;
 use App\Modules\Perks\Models\PerkReturn;
 use App\Modules\Perks\Models\PerkTier;
 use App\Modules\Perks\Models\TokenLot;
@@ -88,6 +93,78 @@ final class PerkFixtures
         PayFixtures::commitChecks();
 
         return $payment;
+    }
+
+    /**
+     * A consult that ended $daysAgo by the clock of the database, paid with money by $payer, and its waiting row. The counting asks both
+     * clocks, so tests with this leave the clock alone.
+     *
+     * @param  array<string, mixed>  $basket  what happened to the basket since, written past the guards
+     */
+    public static function finished(User $payer, int $taka = 500, int $daysAgo = 8, array $basket = [], string $outcome = 'enough'): PerkCredit
+    {
+        $basketId = self::basketOfFinished($payer, $taka, $daysAgo, $outcome);
+        app(ConsultFinal::class)->credit((string) Checkout::query()->findOrFail($basketId)->purpose_id);
+        if ($basket !== []) {
+            self::past('checkouts', $basketId, $basket);
+        }
+
+        return PerkCredit::query()->where('checkout_id', $basketId)->sole();
+    }
+
+    public static function basketOfFinished(User $payer, int $taka = 500, int $daysAgo = 8, string $outcome = 'enough'): string
+    {
+        $consult = Consult::factory()->inProgress()->create();
+        self::past('consults', $consult->id, ['status' => 'ended', 'started_at' => DB::raw("now() - interval '{$daysAgo} days 10 minutes'"),
+            'ended_at' => DB::raw("now() - interval '{$daysAgo} days'"), 'service_outcome' => $outcome]);
+        $personId = (string) DB::table('bookings')->where('id', $consult->booking_id)->value('person_id');
+        $row = Checkout::factory()->paid()->create(['person_id' => $personId, 'payer_user_id' => $payer->id, 'purpose_type' => 'booking', 'purpose_id' => $consult->booking_id,
+            'subtotal_taka' => $taka, 'total_taka' => $taka]);
+        Payment::factory()->paid()->create(['checkout_id' => $row->id, 'amount_taka' => $row->total_taka]);
+
+        return $row->id;
+    }
+
+    /** The counted row of a basket, from the month before: the reason for tokens and invites that the database asks for (014020). */
+    public static function counted(string $basketId, string $userId, int $tokens = 100, int $taka = 500): void
+    {
+        DB::statement('SET LOCAL session_replication_role = replica');
+        DB::insert("INSERT INTO perk_credits (checkout_id, user_id, consult_ended_at, ready_at, state, base_taka, tokens, counted_at)
+            SELECT ?, ?, day, day, 'counted', ?, ?, day FROM (SELECT now() - interval '32 days' AS day)", [$basketId, $userId, $taka, $tokens]);
+        DB::statement('SET LOCAL session_replication_role = DEFAULT');
+    }
+
+    /** The invited friend had a consult that counts: the invite counts too, through the guards. */
+    public static function inviteCounts(InviteRedemption $invite): InviteRedemption
+    {
+        $basket = Checkout::factory()->paid()->create(['payer_user_id' => $invite->invitee_user_id]);
+        Payment::factory()->paid()->create(['checkout_id' => $basket->id, 'amount_taka' => $basket->total_taka]);
+        self::counted($basket->id, $invite->invitee_user_id);
+        $invite->refresh()->update(['qualified_at' => now(), 'qualified_checkout_id' => $basket->id]);
+
+        return $invite->refresh();
+    }
+
+    /** Our application and the database both read the value: for the keys that ask a second person, and only for this test. */
+    public static function default(string $key, int $value): void
+    {
+        DB::table('setting_definitions')->where('key', $key)->update(['default_value' => json_encode($value)]);
+        app(SettingsService::class)->forget([$key]);
+        app()->forgetScopedInstances();
+    }
+
+    /**
+     * Writes past the guards of the database, for days that a test cannot wait for.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function past(string $table, string $id, array $values): void
+    {
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        DB::statement('SET LOCAL session_replication_role = replica');
+        DB::table($table)->where('id', $id)->update($values);
+        DB::statement('SET LOCAL session_replication_role = DEFAULT');
+        DB::statement('SET CONSTRAINTS ALL DEFERRED');
     }
 
     /**

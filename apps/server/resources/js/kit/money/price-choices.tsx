@@ -4,7 +4,7 @@ import { Button } from '@/kit/actions/button';
 import { FormField } from '@/kit/forms/form-field';
 import { Switch } from '@/kit/forms/switch';
 import { TextInput } from '@/kit/forms/text-input';
-import { formatMoney } from '@/kit/i18n/format';
+import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { Price } from './use-price';
 
@@ -20,15 +20,15 @@ export function PriceChoices({
     onType: (typed: string) => void;
     disabled: boolean;
 }) {
-    const { t, digits, grouping } = useI18n();
+    const { t } = useI18n();
+    const { money, number, date } = useFormat();
     const { discount, wish, asking, codeError, lost, ask } = price;
 
     if (discount === null) {
         return null;
     }
 
-    const money = (taka: number) => formatMoney(taka, { digits, grouping });
-    const { code } = discount;
+    const { code, freeTokens, firstEnd } = discount;
 
     return (
         <div className="flex min-w-0 flex-col gap-4 empty:hidden">
@@ -93,6 +93,23 @@ export function PriceChoices({
                         {t('payments.pay.code.use')}
                     </Button>
                 </form>
+            ) : null}
+            {freeTokens > 0 ? (
+                <p className="text-body text-text-secondary">
+                    {t('payments.pay.tokens_free', {
+                        tokens: number(freeTokens),
+                    })}{' '}
+                    {firstEnd === null
+                        ? null
+                        : firstEnd.tokens === freeTokens
+                          ? t('payments.pay.tokens_until', {
+                                day: date(firstEnd.at),
+                            })
+                          : t('payments.pay.tokens_part_until', {
+                                tokens: number(firstEnd.tokens),
+                                day: date(firstEnd.at),
+                            })}
+                </p>
             ) : null}
             {discount.mostTokenTaka > 0 || wish.usesTokens ? (
                 <Switch

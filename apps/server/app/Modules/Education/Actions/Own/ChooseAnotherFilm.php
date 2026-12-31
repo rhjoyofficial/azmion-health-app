@@ -60,7 +60,8 @@ final class ChooseAnotherFilm
             $files = $this->files->ofFilm($video);
             $before = $video->only(['status', 'duration_seconds']);
             $video->update([
-                'status' => 'draft', 'source_file_id' => null, 'duration_seconds' => null, 'cover_file_id' => null, 'caption_file_id' => null,
+                'status' => 'draft', 'source_file_id' => null, 'duration_seconds' => null, 'cover_file_id' => null, 'film_cover_file_id' => null,
+                'caption_file_id' => null,
                 'fail_code' => null, 'source_removed_at' => null, 'reviewed_at' => null, 'reviewed_by' => null, 'review_note' => null,
             ]);
             // The versions are locked until the video has left its state.

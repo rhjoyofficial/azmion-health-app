@@ -9,6 +9,7 @@
     "accounts_errors.consent_draft_open": "This text already has a draft version. Edit or publish that one first.",
     "accounts_errors.consent_purpose_dropped": "A new version keeps every purpose the version before it has. You can add one, not remove one.",
     "accounts_errors.consent_required_for_person": "This person needs to accept the new terms first. Open their consent page.",
+    "accounts_errors.consent_text_missing": "The text of the consent is missing. Tell the office.",
     "accounts_errors.consent_text_changed": "The text has changed. Open the page again, read the new text and tick it.",
     "accounts_errors.list_changed": "This changed in the meantime. The list here is up to date.",
     "accounts_errors.consent_text_frozen": "This version is published or retired, so it can only be read. Make a new draft version to change the words.",

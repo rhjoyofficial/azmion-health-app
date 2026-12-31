@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Actions\Room;
 
 use App\Core\Time\Clock;
+use App\Modules\Calls\Enums\GateReason;
 use App\Modules\Calls\Models\CallLookGap;
 use App\Modules\Calls\Models\CallLookState;
 use App\Modules\Calls\Models\CallSession;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * between them is a hole, whoever stood still, the call server or our own job. A shut door is written down too, from the look that finds
  * it shut to the look that finds it open. Nobody is judged absent inside either of them.
  *
- * A hole also moves the clock of every open question by its length: the doctor could not answer, or not call again, in that time.
+ * A hole also moves the clock of every open question and of every talk about a consent by its length: the doctor could not answer, or not call again, in that time.
  */
 final class KeepTheLook
 {
@@ -63,6 +64,11 @@ final class KeepTheLook
             ->orderBy('id')->lockForUpdate()->get();
         foreach ($open as $session) {
             $session->forceFill(['decide_until' => $session->decide_until?->addSeconds((int) round($from->diffInSeconds($to)))])->save();
+        }
+        $talks = CallSession::query()->where('node', $node)->whereNull('ended_at')->where('gate_reason', GateReason::ConsentTalk->value)->where('consent_until', '>', $from)
+            ->orderBy('id')->lockForUpdate()->get();
+        foreach ($talks as $session) {
+            $session->forceFill(['consent_until' => $session->consent_until?->addSeconds((int) round($from->diffInSeconds($to)))])->save();
         }
     }
 

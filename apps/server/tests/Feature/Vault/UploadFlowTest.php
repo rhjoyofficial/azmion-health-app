@@ -71,7 +71,7 @@ function uflSave(User $user, Person $person, UploadSession|string $upload, array
 /** @return list<array<string, mixed>> the audit rows of an action, their `after` decoded */
 function uflAudits(string $action): array
 {
-    return DB::table('audit_logs')->where('action', $action)->orderBy('occurred_at')->get()
+    return DB::table('audit_logs')->where('action', $action)->orderBy('occurred_at')->orderBy('id')->get()
         ->map(fn (object $row): array => ['subject' => $row->subject_id, 'for' => $row->acting_for_person_id, 'after' => json_decode((string) $row->after, true)])->all();
 }
 

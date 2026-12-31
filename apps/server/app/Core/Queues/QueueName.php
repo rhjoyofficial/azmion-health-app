@@ -37,4 +37,10 @@ enum QueueName: string
 
     /** Everything that asks the call server (plan-WP-16): 15 seconds between two looks, so nothing of another kind may stand before it. */
     case Calls = 'calls';
+
+    /**
+     * Sealing the pieces of recordings and putting copies together (plan-WP-16 decision 27): never behind a film of 15 minutes, because a
+     * piece lies in clear until it is sealed. Through the connection `redis-recordings`.
+     */
+    case Recordings = 'recordings';
 }

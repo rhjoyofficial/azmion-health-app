@@ -10,11 +10,9 @@ use Illuminate\Contracts\Foundation\Application;
 use Throwable;
 
 /**
- * May anybody come into a call at all (plan-WP-16 decision 8 and "Rollback")? The switch `calls.enabled`, and, until WP-16b brings the
- * recorder, two locks: a call without a recording exists on a practice machine only. Asked at the token, "Start", the ring and "call
- * again", or a phone would ring for a call that cannot be. What cannot be read counts as shut.
- *
- * WP-16b takes the two locks away in the pull request that brings the recorder; the switch stays.
+ * May anybody come into a call at all (plan-WP-16 decision 8 and "Rollback")? The switch `calls.enabled`, and on a machine that was set
+ * up without a recorder (`services.livekit.recorder`) two locks more: it must be a practice machine with sample people. Asked at the
+ * token, "Start", the ring and "call again", or a phone would ring for a call that cannot be. What cannot be read counts as shut.
  */
 final class PracticeLock
 {
@@ -25,6 +23,12 @@ final class PracticeLock
     public function isOpen(): bool
     {
         return $this->problem() === null;
+    }
+
+    /** Calls run here and nothing records them. True only behind the two locks. */
+    public function isWithoutRecorder(): bool
+    {
+        return ! config()->boolean('services.livekit.recorder');
     }
 
     /** @throws CallProblem practice_only or call_service_unavailable (503) */
@@ -39,7 +43,7 @@ final class PracticeLock
     private function problem(): ?CallProblem
     {
         try {
-            if (! in_array($this->app->environment(), self::ENVIRONMENTS, true) || ! $this->sample->isOn()) {
+            if ($this->isWithoutRecorder() && (! in_array($this->app->environment(), self::ENVIRONMENTS, true) || ! $this->sample->isOn())) {
                 return new CallProblem('practice_only', 503);
             }
 

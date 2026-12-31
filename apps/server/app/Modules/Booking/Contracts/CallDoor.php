@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Contracts;
 
+use App\Models\User;
+
 /**
  * The way from a booking into its call (plan-WP-16 decision 8). Bound by the Calls module, because only that knows whether anybody
  * may come in; the call page asks every right again. Null: the page shows no way in.
@@ -13,4 +15,9 @@ interface CallDoor
     public function forPatient(string $bookingId, string $personId): ?string;
 
     public function forDoctor(string $bookingId): ?string;
+
+    /** The page of the recording for this login of the patient's side, also when its time is over: there they may ask for it. */
+    public function recordingForPatient(User $viewer, string $bookingId, string $personId): ?string;
+
+    public function recordingForDoctor(User $doctor, string $bookingId): ?string;
 }

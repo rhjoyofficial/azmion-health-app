@@ -12,6 +12,7 @@ export const pages = import.meta.glob<PageModule>([
     '!../pages/**/parts/**',
     '!../pages/**/cards/**',
     '!../pages/**/tabs/**',
+    '!../pages/patient/videos/report-video.tsx',
 ]);
 
 /**

@@ -37,6 +37,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET media/\{file\}/\{width\}$#' => 'a smaller copy of a live CMS original (no session, no cookie; plan-WP-10 decision 32)',
     '#^GET media/videos/\{file\}$#' => 'a piece of a public health video (signed address, no session, no cookie; plan-WP-10 decision 24a)',
+    '#^GET media/video-captions/\{video\}$#' => 'the subtitles of a public health video (no session, no cookie; plan-WP-23b, asked again at every request)',
     '#^GET media/video-covers/\{video\}/\{width\}$#' => 'the cover of a public health video (no session, no cookie; plan-WP-10 decision 24b)',
     // plan-WP-10 route table: the public website, no session, nobody asked who is reading (decision 5).
     '#^GET \{locale\}$#' => 'the website home',

@@ -59,8 +59,20 @@ const SPEC_COLUMN_DEPARTURES = [
     ],
     // plan-WP-18, migration 018000: how many pages were announced (H5), the kept original PDF (CR-30), the moment a deleted
     // upload lost its files (decision 19).
-    'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7'],
-    'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19'],
+    // plan-WP-22, migration 022000: an upload of a lab hangs on its order (15), a report that was withdrawn (17).
+    'upload_sessions' => ['page_count' => 'WP-18 9', 'from_pdf' => 'WP-18 9', 'original_file_id' => 'WP-18 7', 'service_order_id' => 'WP-22 15'],
+    'vault_items' => ['original_file_id' => 'WP-18 7', 'purged_at' => 'WP-18 19', 'withdrawn_at' => 'WP-22 17', 'withdrawn_reason' => 'WP-22 17'],
+    // plan-WP-22, migration 022000: price and border of the partner (2, 3), where and when, the steps, our share (20), what goes back
+    // (21, 23), who comes to the door, and when the partner no longer sees the contact (12).
+    'service_orders' => [
+        'priced_at' => 'WP-22 2', 'sent_at' => 'WP-22 10', 'pay_by' => 'WP-22 2', 'upazila_id' => 'WP-22 2', 'wanted_from' => 'WP-22 2', 'wanted_to' => 'WP-22 2',
+        'step' => 'WP-22 2', 'commission_bp' => 'WP-22 20', 'partner_share_taka' => 'WP-22 19', 'partner_back_taka' => 'WP-22 21', 'refund_bp' => 'WP-22 23',
+        'refund_reason' => 'WP-22 23', 'refund_decided_at' => 'WP-22 23', 'refund_settled_at' => 'WP-22 23', 'visitor_name_enc' => 'WP-22 2',
+        'visitor_phone_enc' => 'WP-22 2', 'contact_hidden_at' => 'WP-22 12',
+    ],
+    'service_order_items' => ['prescription_item_id' => 'WP-22 4'],
+    'service_order_events' => ['step' => 'WP-22 2'],
+    'partners' => ['commission_bp' => 'WP-22 20'],
     // plan-WP-18, 18b: what the danger check answered and which alert a value joined; who took an alert first, who answered, whom it reached.
     'observations' => ['deleted_at' => 'WP-18 26', 'danger_check' => 'WP-18 25', 'folded_into_alert_id' => 'WP-18 28'],
     'critical_alerts' => [
@@ -89,6 +101,7 @@ const SPEC_COLUMN_DEPARTURES = [
         'is_public' => 'CR-19',
         'fail_code' => 'WP-23 7', 'has_speech' => 'WP-23 24', 'caption_file_id' => 'WP-23 24', 'public_allowed' => 'WP-23 24',
         'source_removed_at' => 'WP-23 11', 'files_removed_at' => 'WP-23 26', 'person_shown_at' => 'WP-23 31', 'person_shown_reason' => 'WP-23 31',
+        'film_cover_file_id' => 'WP-23b 023120',
     ],
     // plan-WP-11: the application (decisions 7, 8, 11), the registration's end date and the floor under bookability (17, 23,
     // 24), a profile change that waits (47), the two account-recovery marks (50), the tombstone (58).
@@ -150,6 +163,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'checkouts' => ['perk_tier_id' => 'WP-14 1'],
     'coupon_redemptions' => ['reversed_as' => 'WP-14 5'],
     'coupons' => ['switched_on_by' => 'WP-14 8', 'switched_on_at' => 'WP-14 8'],
+    // plan-WP-14, migration 014020: in which month a friend was asked for, that nobody is paid for them, and the basket that counted.
+    'invite_redemptions' => ['asked_month' => 'WP-14 7', 'passed_over_at' => 'WP-14 7', 'qualified_checkout_id' => 'WP-14 7'],
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,
     // 7, 9); to_enc is a number that is no login, while the row is open; whom a planned reminder is about.
@@ -186,7 +201,20 @@ const SPEC_COLUMN_DEPARTURES = [
         'closed_at' => 'WP-16 18', 'together_seconds' => 'WP-16 17', 'decide_until' => 'WP-16 17', 'decided_at' => 'WP-16 17', 'decision' => 'WP-16 17',
         'decided_by' => 'WP-16 17', 'decided_by_system' => 'WP-16 17', 'doctor_statement' => 'WP-16 17', 'doctor_statement_note' => 'WP-16 17',
         'doctor_statement_at' => 'WP-16 17',
+        // 016010: the wait for the recorder and the clock of a consent by voice.
+        'recorder_asked_at' => 'WP-16 26', 'recorder_waived_at' => 'WP-16 26', 'consent_until' => 'WP-16 24', 'consent_agreed_at' => 'WP-16 24',
+        'consent_confirmed_at' => 'WP-16 24',
     ],
+    // plan-WP-16, migrations 016010 and 016020: a recording in sealed pieces, one copy for everybody who may watch, a review without points.
+    'recordings' => ['gap_ms' => 'WP-16 26', 'keep_from_ms' => 'WP-16 24', 'not_recorded_reason' => 'WP-16 26', 'transcript_opened_at' => 'WP-16 28'],
+    'recording_tracks' => [
+        'piece_no' => 'WP-16 23', 'track_sid' => 'WP-16 22', 'started_at' => 'WP-16 23', 'ended_at' => 'WP-16 23', 'next_piece_at' => 'WP-16 23',
+        'offset_ms' => 'WP-16 23', 'sha256' => 'WP-16 27', 'sealed_at' => 'WP-16 27', 'clear_deleted_at' => 'WP-16 27', 'intake_key' => 'WP-16 27',
+        'failed_reason' => 'WP-16 23', 'refused_files' => 'WP-16 27',
+    ],
+    'recording_replays' => ['kind' => 'WP-16 31', 'tries' => 'WP-16 31', 'ready_at' => 'WP-16 31'],
+    'recording_requests' => ['reason_enc' => 'WP-16 36', 'delivered_by' => 'WP-16 36'],
+    'quality_reviews' => ['criteria' => 'WP-16 38', 'assigned_at' => 'WP-16 38'],
     'call_participants' => [
         'connected' => 'WP-16 9', 'token_at' => 'WP-16 11', 'tried_at' => 'WP-16 11', 'tried_reason' => 'WP-16 11', 'seen_at' => 'WP-16 9',
         'removed_at' => 'WP-16 5', 'removed_reason' => 'WP-16 5', 'video_seconds' => 'WP-16 15', 'device_session_id' => 'WP-16 5',
@@ -220,7 +248,11 @@ const SPEC_COLUMN_DEPARTURES = [
 const SPEC_COLUMN_RENAMES = [
     'prescription_warnings.detail' => 'detail_enc',
     'prescription_warnings.override_reason' => 'override_reason_enc',
+    'recording_requests.reason' => 'reason_enc',
 ];
+
+/** Spec columns that are not built, each with the decision (CR-16-04: who watched and why stands in the access log; no HLS). */
+const SPEC_COLUMNS_NOT_BUILT = ['recording_replays.purpose' => 'CR-16-04', 'recording_replays.hls_prefix' => 'CR-16-04'];
 
 /**
  * Spec columns built with another type or NULL rule, each with the plan decision (plan-WP-04 unless marked).
@@ -233,6 +265,14 @@ const SPEC_COLUMN_CHANGES = [
     'call_invites.invited_user_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-16 6: the number may have no account'],
     // An instant booking has no doctor until one is assigned, and its consult is made with the booking (decision 5).
     'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
+    // A piece is written down before the recorder is asked; a review is handed out before it has points (plan-WP-16 decisions 22 and 38).
+    'recording_tracks.egress_id' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-16 22'],
+    'quality_reviews.scores' => ['type' => 'jsonb', 'nullable' => true, 'why' => 'WP-16 38'],
+    // A deletion takes the words and leaves the row (decision 36).
+    'recording_requests.reason' => ['type' => 'text', 'nullable' => true, 'why' => 'WP-16 36'],
+    // Nobody of the medical leads may judge it: it waits (decision 38).
+    'quality_reviews.reviewer_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-16 38'],
+    'quality_reviews.total_score' => ['type' => 'int2', 'nullable' => true, 'why' => 'WP-16 38'],
     // The row of a health video exists before its film has arrived (plan-WP-23 decision 3).
     'health_videos.source_file_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'WP-23 D3'],
     // Somebody who is locked out, and a doctor, have no person (plan-WP-15 decision 23).
@@ -284,6 +324,9 @@ it('has every spec table and column with the spec type and NULL rule', function 
         }
 
         foreach ($spec['columns'] as $column => $want) {
+            if (isset(SPEC_COLUMNS_NOT_BUILT["{$table}.{$column}"])) {
+                continue;
+            }
             $want = SPEC_COLUMN_CHANGES["{$table}.{$column}"] ?? $want;
             $have = $live[SPEC_COLUMN_RENAMES["{$table}.{$column}"] ?? $column] ?? null;
             if ($have === null) {

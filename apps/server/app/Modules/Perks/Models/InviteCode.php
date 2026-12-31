@@ -17,6 +17,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A login's own invite code (spec/02 invite_codes, FR-BNC-05): one per login, 6 to 16 capital letters and digits; the
  * owner never changes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $user_id
+ * @property string $code
  */
 #[UseFactory(InviteCodeFactory::class)]
 final class InviteCode extends Model

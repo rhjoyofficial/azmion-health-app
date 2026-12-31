@@ -131,7 +131,8 @@ it('refuses the doctor app token on every patient route of the app', function ()
 
     $id = (string) Str::uuid7();
     foreach ($routes as $route) {
-        $url = '/'.preg_replace('/\{[^}]+\}/', $id, $route->uri());
+        // The width of a picture is a number: with an id there the address would be none, and no guard would be asked.
+        $url = '/'.preg_replace(['/\{width\}/', '/\{[^}]+\}/'], ['320', $id], $route->uri());
         $answer = PeopleFixtures::api($route->methods()[0], $url, [], $headers);
         expect($answer->getStatusCode())->toBe(403, $route->methods()[0].' '.$url);
     }

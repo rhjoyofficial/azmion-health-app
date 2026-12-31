@@ -22,6 +22,7 @@ use App\Modules\Calls\Actions\Room\OpenGate;
 use App\Modules\Calls\Actions\Room\StartCall;
 use App\Modules\Calls\Actions\Room\TellTried;
 use App\Modules\Calls\Enums\CallRole;
+use App\Modules\Calls\Enums\GateReason;
 use App\Modules\Calls\Enums\TriedReason;
 use App\Modules\Calls\Models\CallDrop;
 use App\Modules\Calls\Models\CallParticipant;
@@ -196,7 +197,7 @@ it('C6: a booking that is cancelled while the gate opens has no call', function 
     });
     $answer = $this->pair->raceThenAgain($level,
         fn () => app(CancelBooking::class)->handle($scene->bookingId, CancelBy::office($staff, true, null, 'asked by phone', $version)),
-        fn (): bool => app(OpenGate::class)->handle($scene->consultId),
+        fn (): bool => app(OpenGate::class)->handle($scene->consultId, GateReason::Practice),
     );
 
     expect($answer)->toBe(['waited' => true, 'value' => false, 'error' => null])
@@ -213,7 +214,7 @@ it('C6: the gate that opened first keeps the booking', function (string $level):
         return [User::factory()->kind('staff')->create(), MyBookingFixtures::version($scene->bookingId)];
     });
     $answer = $this->pair->raceThenAgain($level,
-        fn (): bool => app(OpenGate::class)->handle($scene->consultId),
+        fn (): bool => app(OpenGate::class)->handle($scene->consultId, GateReason::Practice),
         fn (): string => app(CancelBooking::class)->handle($scene->bookingId, CancelBy::office($staff, true, null, 'asked by phone', $version))->status,
     );
 
@@ -289,7 +290,7 @@ it('C11: a call-back at the moment its clock runs out runs or is over, never bot
         CallSession::query()->whereKey($scene->session()->id)->update(['decide_until' => $scene->clock->now()]);
     });
     $clock = fn () => app(DecideOverdue::class)->handle();
-    $gate = fn (): bool => app(OpenGate::class)->handle($scene->consultId);
+    $gate = fn (): bool => app(OpenGate::class)->handle($scene->consultId, GateReason::Practice);
 
     $answer = $this->pair->raceThenAgain($level, $clockFirst ? $clock : $gate, $clockFirst ? $gate : $clock);
 
@@ -388,7 +389,7 @@ it('C13: the doctor is seen in the second in which the no-show is decided, and o
 
         return RacePair::outcome(function () use ($scene): bool {
             app(StartCall::class)->handle($scene->doctorLogin, $scene->consultId);
-            app(OpenGate::class)->handle($scene->consultId);
+            app(OpenGate::class)->handle($scene->consultId, GateReason::Practice);
 
             return $scene->session()->gate_opened_at !== null;
         });

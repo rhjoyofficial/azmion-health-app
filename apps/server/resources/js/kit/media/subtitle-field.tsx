@@ -7,6 +7,7 @@ import { FormField } from '@/kit/forms/form-field';
 import { OtherErrors } from '@/kit/forms/other-errors';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { Asking } from './video-asking';
 import { VideoCard } from './video-parts';
 import { useVideoSend } from './video-send';
 import { useNow } from './write-line';
@@ -175,9 +176,18 @@ export function SubtitleField({
 export function VideoFilesCard({
     coverUrl,
     captionsUrl,
+    filmCoverUrl,
+    removeCaptionsUrl,
+    isPublic,
     version,
     hasCaptions,
 }: {
+    /** DELETE: back to the picture out of the film. */
+    filmCoverUrl: string | null;
+    /** DELETE: the subtitles go. */
+    removeCaptionsUrl: string | null;
+    /** On the public website now: without subtitles a film with speech leaves it. */
+    isPublic: boolean;
     coverUrl: string | null;
     captionsUrl: string | null;
     version: string;
@@ -194,14 +204,64 @@ export function VideoFilesCard({
         <VideoCard title={t('videos_common.form.files')}>
             <div className="flex flex-col gap-6">
                 {captionsUrl === null ? null : (
-                    <SubtitleField
-                        url={captionsUrl}
-                        version={version}
-                        isThere={hasCaptions}
-                    />
+                    <div className="flex flex-col items-start gap-3">
+                        <SubtitleField
+                            url={captionsUrl}
+                            version={version}
+                            isThere={hasCaptions}
+                        />
+                        {removeCaptionsUrl === null ? null : (
+                            <Asking
+                                button={t(
+                                    'videos_common.form.subtitles_remove',
+                                )}
+                                title={t(
+                                    'videos_common.form.subtitles_remove_title',
+                                )}
+                                description={t(
+                                    isPublic
+                                        ? 'videos_common.form.subtitles_remove_public'
+                                        : 'videos_common.form.subtitles_remove_text',
+                                )}
+                                confirmLabel={t(
+                                    'videos_common.form.subtitles_remove',
+                                )}
+                                write={() => ({
+                                    method: 'delete',
+                                    url: removeCaptionsUrl,
+                                    data: { version },
+                                    said: t(
+                                        'videos_common.form.subtitles_removed',
+                                    ),
+                                })}
+                            />
+                        )}
+                    </div>
                 )}
                 {coverUrl === null ? null : (
-                    <CoverField url={coverUrl} version={version} />
+                    <div className="flex flex-col items-start gap-3">
+                        <CoverField url={coverUrl} version={version} />
+                        {filmCoverUrl === null ? null : (
+                            <Asking
+                                button={t('videos_common.form.cover_back')}
+                                title={t('videos_common.form.cover_back_title')}
+                                description={t(
+                                    'videos_common.form.cover_back_text',
+                                )}
+                                confirmLabel={t(
+                                    'videos_common.form.cover_back',
+                                )}
+                                write={() => ({
+                                    method: 'delete',
+                                    url: filmCoverUrl,
+                                    data: { version },
+                                    said: t(
+                                        'videos_common.form.cover_back_done',
+                                    ),
+                                })}
+                            />
+                        )}
+                    </div>
                 )}
             </div>
         </VideoCard>

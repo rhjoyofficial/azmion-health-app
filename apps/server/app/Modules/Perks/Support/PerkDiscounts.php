@@ -60,11 +60,13 @@ final readonly class PerkDiscounts implements Discounts
         $left -= $couponTaka;
 
         $perTaka = $this->settings->int('tokens.per_taka');
-        $most = min(self::mostIn($left, $this->settings->int('tokens.max_redeem_bp')), intdiv($this->purse->free($basket->payerId, $basket->id), $perTaka));
+        $parts = $this->purse->parts($basket->payerId, $basket->id);
+        $free = array_sum(array_column($parts, 'tokens'));
+        $most = min(self::mostIn($left, $this->settings->int('tokens.max_redeem_bp')), intdiv($free, $perTaka));
         $most = $most === 0 || $this->own->is($basket) ? 0 : $most;
 
         return new Discount($steps->perkTaka, $steps->perkTierId, $steps->loyaltyTaka, $steps->loyaltyTierId, $couponTaka, $coupon?->id, $coupon === null ? null : (string) $coupon->code,
-            max(0, min($most, $wish->tokenTaka)), $perTaka, $most);
+            max(0, min($most, $wish->tokenTaka)), $perTaka, $most, $free, $parts[0]['until'] ?? null, $parts[0]['tokens'] ?? 0);
     }
 
     public function wishOf(string $basketId): DiscountWish

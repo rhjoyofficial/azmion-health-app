@@ -12,6 +12,8 @@ export type WordSurface =
     | 'patient_money'
     | 'patient_call'
     | 'patient_now'
+    | 'patient_videos'
+    | 'patient_orders'
     | 'patient_review'
     | 'console'
     | 'console_call'
@@ -42,6 +44,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'referrals',
+        // WP-16b.
+        'recording',
         // WP-17: the prescriptions of a person.
         'rx_my',
         'rx_report',
@@ -80,6 +84,31 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'queue',
+    ],
+    // The health videos: the player and the cards have the words of the website.
+    patient_videos: [
+        'accounts',
+        'auth',
+        'common',
+        'data',
+        'feedback',
+        'nav',
+        'notices',
+        'site_videos',
+        'videos',
+    ],
+    // Orders at partner labs and pharmacies.
+    patient_orders: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'services',
     ],
     // "How was it?", opened from a notice: few words, and no other page carries them.
     patient_review: [
@@ -187,6 +216,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'questions',
+        // WP-16b.
+        'recording',
         'roster',
         'roster_swaps',
         // WP-17: the prescription of a consult, and one that a supervisor reads for the office.
@@ -219,6 +250,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_settings',
         'admin_staff',
         'admin_videos',
+        'video_reports',
         'auth',
         'auth_errors',
         'booking',
@@ -242,6 +274,11 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'nav',
         'notices',
         'papers',
+        // WP-16b.
+        'recording',
+        'recording_office',
+        'partner_desk',
+        'partners',
         'perks_admin',
         'reviews_desk',
         'roster',
@@ -253,6 +290,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'schedule',
         'site_videos',
         'support_office',
+        // WP-22: a lab adds a report; what is wrong with a file is said as to a patient.
+        'vault_pages',
         'videos_common',
         // The numbers of a doctor (WP-19).
         'work_numbers',
