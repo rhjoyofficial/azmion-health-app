@@ -57,6 +57,8 @@ function dnotTexts(): array
         'accounts.dependant_deletion_last_notice' => ['{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। অ্যাপে দেখুন।', '{{brand}}: After {{date}} the record of a family member you manage is deleted for good. To keep it, sign in and press Keep.'],
         'accounts.removed_deletion_accepted' => ['{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।', '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.'],
         'accounts.removed_deletion_last_notice' => ['{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।', '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.'],
+        'accounts.restored_deletion_accepted' => ['{{brand}}: মোছা তথ্য ফিরে এসেছে, বন্ধ আছে। {{date}}-এর পর মুছবে।', '{{brand}}: Deleted data came back in a repair. It is switched off and is deleted for good after {{date}}. You need not do anything.'],
+        'accounts.restored_deletion_last_notice' => ['{{brand}}: ফিরে আসা মোছা তথ্য {{date}}-এর পর স্থায়ীভাবে মুছবে।', '{{brand}}: The deleted data that came back in a repair is deleted for good after {{date}}. You need not do anything.'],
     ];
 }
 
@@ -141,6 +143,7 @@ it('has no in-app row for the two notices a signed-out person cannot read, and o
         'accounts.deletion_accept_undone', 'accounts.deletion_accept_untexted', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.deletion_stopped',
         'accounts.dependant_deletion_accepted', 'accounts.dependant_deletion_kept', 'accounts.dependant_deletion_last_notice', 'accounts.dependant_deletion_requested',
         'accounts.removed_deletion_accepted', 'accounts.removed_deletion_in_progress', 'accounts.removed_deletion_last_notice', 'accounts.removed_deletion_untold',
+        'accounts.restored_deletion_accepted', 'accounts.restored_deletion_last_notice',
     ]);
 });
 
