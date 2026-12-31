@@ -1288,4 +1288,11 @@ return [
         'scope' => 'R: as the second person only, with a fresh PIN, never the own payout and never what one asked for oneself',
         'reason' => 'plan-WP-13 decision 44: an admin may be the second person of finance, but marks nothing as paid',
     ],
+    [
+        'key' => 'admin.reports.export', 'module' => 'M11', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Take a report away as a file',
+        'letters' => 'N N - N N N N N N S S N S A A*',
+        'scope' => 'as admin.reports.run, which it needs too: the file holds what the page shows this person, never more',
+        'reason' => 'plan-WP-24 decision 11: a file leaves the house, so it can be taken from a role that may still look',
+    ],
 ];

@@ -34,6 +34,7 @@ final class ExportJob extends Model
             'params' => 'array',
             'row_count' => 'integer',
             'fhir_validation' => 'array',
+            'as_of' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

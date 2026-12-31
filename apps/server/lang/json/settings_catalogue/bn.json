@@ -860,5 +860,11 @@
     "settings_catalogue.reviews.min_to_show.label": "রেটিং দেখাতে কতটি রিভিউ লাগে",
     "settings_catalogue.reviews.min_to_show.description": "একজন ডাক্তারের এতটি অনুমোদিত রিভিউ না হলে তাঁর কোনো রেটিং বা রিভিউ দেখানো হয় না।",
     "settings_catalogue.reviews.group_size.label": "একসঙ্গে কতটি রিভিউ গোনা হয়",
-    "settings_catalogue.reviews.group_size.description": "ডাক্তারের রেটিং মাসে একবার বদলায়, আর তখনই বদলায় যখন এতটি রিভিউ যোগ হয়েছে বা বাদ গেছে। এতে কে কত তারা দিয়েছেন তা বোঝা যায় না।"
+    "settings_catalogue.reviews.group_size.description": "ডাক্তারের রেটিং মাসে একবার বদলায়, আর তখনই বদলায় যখন এতটি রিভিউ যোগ হয়েছে বা বাদ গেছে। এতে কে কত তারা দিয়েছেন তা বোঝা যায় না।",
+    "settings_catalogue.reports.max_rows.label": "এক রিপোর্ট ফাইলের সারি",
+    "settings_catalogue.reports.max_rows.description": "একটি রিপোর্ট ফাইলে সর্বোচ্চ কত সারি থাকতে পারে। এর বেশি হলে পাতা কম দিন বেছে নিতে বলে।",
+    "settings_catalogue.reports.max_days.label": "এক রিপোর্টের দিন",
+    "settings_catalogue.reports.max_days.description": "একটি রিপোর্ট সর্বোচ্চ কত দিনের হতে পারে।",
+    "settings_catalogue.desk.late_hours.label": "কাজ দেরি ধরা হবে",
+    "settings_catalogue.desk.late_hours.description": "কাজের তালিকায় যে কাজের নিজের তারিখ নেই, সেটি কত ঘণ্টা পর দেরি হিসেবে ধরা হবে।"
 }

@@ -145,6 +145,7 @@
     "permissions.admin.quality_review.run": "বাছাই করা পরামর্শের মান পর্যালোচনা",
     "permissions.admin.web_pages.edit": "ওয়েবসাইটের পাতা ও ব্লগ সম্পাদনা",
     "permissions.admin.reports.run": "রিপোর্ট ও রপ্তানি চালানো",
+    "permissions.admin.reports.export": "রিপোর্ট ফাইল হিসেবে নামানো",
     "permissions.admin.brand.set": "ব্র্যান্ড ঠিক করা",
     "permissions.admin.incidents.report": "চিকিৎসা ঘটনার রিপোর্ট",
     "permissions.admin.incidents.investigate": "ঘটনার তদন্ত ও বন্ধ করা",

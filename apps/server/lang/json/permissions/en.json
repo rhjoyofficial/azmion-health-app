@@ -145,6 +145,7 @@
     "permissions.admin.quality_review.run": "Run a quality review of sampled consults",
     "permissions.admin.web_pages.edit": "Edit website pages and blog",
     "permissions.admin.reports.run": "Run reports and exports",
+    "permissions.admin.reports.export": "Take a report away as a file",
     "permissions.admin.brand.set": "Set brand (name, Bangla display name, logo, colour tokens; step-up, CR-12)",
     "permissions.admin.incidents.report": "Report a clinical incident",
     "permissions.admin.incidents.investigate": "Investigate and close an incident",
