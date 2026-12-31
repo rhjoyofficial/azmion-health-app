@@ -17,6 +17,7 @@ use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
+use App\Core\Settings\Checks\LooksKeptAsLongAsTheRecord;
 use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
 use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
@@ -109,6 +110,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
 
     expect($registered)->toBe([
         ReplayBelowRecordingRetention::class, VideoRetentionWithinRecordings::class,
+        // plan-WP-25 decision 7: who looked is known as long as the record needs it.
+        LooksKeptAsLongAsTheRecord::class,
         // plan-WP-16 decision 25: recordings stop later than films.
         RecordingFloorBelowVideoFloor::class, ConsultWindowCoversFollowUp::class,
         QueueWaitAllowsThreeOffers::class, UploadTargetBelowOriginal::class, MobileIdleWithinMaxDays::class,
@@ -608,4 +611,11 @@ describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
         crossCheckRefused(SmsAmounts::PER_PERSON, ['normal_day' => 4] + $each, 'normal_day (4) must not be below normal_hour (5)');
         crossCheckRefused(SmsAmounts::PER_PERSON, $each + ['critical_hour' => 1], 'may not have the key critical_hour');
     });
+});
+
+it('keeps who looked into a record at least as long as the record, whichever of the two is changed', function (): void {
+    crossCheckRefused('retention.health_records.years_after_last_activity', 8, 'who looked');
+    crossCheckSave('retention.access_logs.years', 9);
+    crossCheckSave('retention.health_records.years_after_last_activity', 8);
+    crossCheckRefused('retention.access_logs.years', 7, 'who looked');
 });
