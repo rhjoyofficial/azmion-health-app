@@ -44,9 +44,9 @@ describe('the code', function (): void {
     })->with(['English' => ['en', 'next to you'], 'Bangla' => ['bn', 'পাশে']]);
 
     it('is asked for only after a number was found, and never with a number in the form', function (): void {
-        expect(Help::send('sessions')->assertStatus(303)->getSession()->get('problem.code'))->toBe('look_up_first');
+        expect(Help::send('sessions')->assertStatus(303)->getSession()->get('auth_problem.code'))->toBe('look_up_first');
         Help::send('lookup', ['phone' => '+8801911000001']);
-        expect(Help::send('sessions', ['phone' => $this->phone])->assertStatus(303)->getSession()->get('problem.code'))->toBe('look_up_first')
+        expect(Help::send('sessions', ['phone' => $this->phone])->assertStatus(303)->getSession()->get('auth_problem.code'))->toBe('look_up_first')
             ->and(OtpCode::query()->count())->toBe(0);
     });
 
@@ -54,7 +54,7 @@ describe('the code', function (): void {
         Help::send('lookup', ['phone' => $this->phone]);
         User::query()->whereKey($this->user->id)->update(['status' => 'locked']);
 
-        Help::send('sessions')->assertStatus(303)->assertSessionMissing('problem');
+        Help::send('sessions')->assertStatus(303)->assertSessionMissing('auth_problem');
 
         expect(Help::page()['step'])->toBe('code')->and(MessageLog::query()->where('template_key', 'otp.assist_session')->count())->toBe(0);
     });
@@ -62,7 +62,7 @@ describe('the code', function (): void {
     it('is refused when it is wrong, and opens nothing', function (): void {
         $code = Help::code($this->phone);
 
-        expect(Help::send('sessions/verify', ['code' => $code === '111111' ? '222222' : '111111'])->assertStatus(303)->getSession()->get('problem.code'))->toBe('code_invalid')
+        expect(Help::send('sessions/verify', ['code' => $code === '111111' ? '222222' : '111111'])->assertStatus(303)->getSession()->get('auth_problem.code'))->toBe('code_invalid')
             ->and(AssistSession::query()->count())->toBe(0)->and(Help::page()['step'])->toBe('code');
         Help::send('sessions/verify', ['code' => 'abc'])->assertSessionHasErrors('code');
     });
@@ -83,7 +83,7 @@ describe('the code', function (): void {
 describe('the session', function (): void {
     it('opens for the holder of the number, for the hours of the setting', function (): void {
         MessageFixtures::setting('hw.assist_session_hours', 3);
-        Help::send('sessions/verify', ['code' => Help::code($this->phone)])->assertStatus(303)->assertSessionMissing('problem');
+        Help::send('sessions/verify', ['code' => Help::code($this->phone)])->assertStatus(303)->assertSessionMissing('auth_problem');
 
         $session = AssistSession::query()->sole();
         expect([$session->person_id, $session->health_worker_user_id, $session->opened_by, $session->status])->toBe([$this->person->id, $this->worker->id, 'lookup_code', 'open'])
@@ -107,10 +107,10 @@ describe('the session', function (): void {
         expect(AssistSession::query()->count())->toBe(0)->and($page['step'])->toBe('pick')
             ->and(array_column($page['people'], 'name'))->toBe(['Rahima Begum', 'Tuni']);
         Help::send('sessions/person', ['person' => $husband->id])->assertNotFound();
-        Help::send('sessions/person', ['person' => $child->id])->assertStatus(303)->assertSessionMissing('problem');
+        Help::send('sessions/person', ['person' => $child->id])->assertStatus(303)->assertSessionMissing('auth_problem');
         expect(AssistSession::query()->sole()->person_id)->toBe($child->id)->and(Help::basis($this->worker, $this->person))->toBeNull();
         // One code, one session.
-        expect(Help::send('sessions/person', ['person' => $this->person->id])->getSession()->get('problem.code'))->toBe('look_up_first')
+        expect(Help::send('sessions/person', ['person' => $this->person->id])->getSession()->get('auth_problem.code'))->toBe('look_up_first')
             ->and(AssistSession::query()->count())->toBe(1);
     });
 
@@ -121,7 +121,7 @@ describe('the session', function (): void {
         $id = OtpCode::query()->sole()->id;
         $this->clock->advance('16 minutes');
 
-        expect(Help::send('sessions/person', ['person' => $child->id])->getSession()->get('problem.code'))->toBe('look_up_first')
+        expect(Help::send('sessions/person', ['person' => $child->id])->getSession()->get('auth_problem.code'))->toBe('look_up_first')
             ->and(fn () => app(OpenAssistSession::class)->handle($this->worker, $id, $child->id))->toThrow(BookingProblem::class, 'look_up_first')
             ->and(AssistSession::query()->count())->toBe(0);
     });
@@ -177,7 +177,7 @@ describe('the session', function (): void {
 
         $row = DB::table('audit_logs')->where('action', 'assist.opened')->sole();
         expect([$row->actor_user_id, $row->actor_role, $row->acting_for_person_id])->toBe([$this->worker->id, 'HW', $this->person->id])
-            ->and(json_encode($row, JSON_THROW_ON_ERROR))->not->toContain(substr($this->phone, 3))
+            ->and(json_encode(array_filter((array) $row, is_scalar(...)), JSON_THROW_ON_ERROR))->not->toContain(substr($this->phone, 3))
             ->and(AccessLog::query()->where('user_id', $this->worker->id)->where('person_id', $this->person->id)->where('subject_id', AssistSession::query()->sole()->id)->count())->toBe(1);
     });
 });
@@ -193,7 +193,7 @@ describe('the news of it', function (): void {
         $session = AssistSession::query()->sole();
         $notice = Notification::query()->where('template_key', 'assist.started')->sole();
         expect([$notice->user_id, $notice->person_id, $notice->data])->toMatchArray([$this->user->id, $this->person->id, ['type' => 'assist_session', 'id' => $session->id]])
-            ->and($notice->title.' '.$notice->body)->toContain('Rina Helper')
+            ->and($notice->body_enc)->toContain('Rina Helper')
             ->and(MessageLog::query()->where('template_key', 'assist.started')->count())->toBe($isSignedIn ? 0 : 1);
     })->with(['signed in' => true, 'not signed in' => false]);
 

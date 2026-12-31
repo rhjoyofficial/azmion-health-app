@@ -97,7 +97,7 @@ describe('the answer', function (): void {
     });
 
     it('refuses what is not a whole number, with the field', function (string $typed): void {
-        lookUpAsk($this, $typed)->assertStatus(303)->assertSessionHasErrors('phone');
+        lookUpAsk($this, $typed)->assertRedirect()->assertSessionHasErrors('phone');
     })->with(['', '01711', 'Rahima', '%']);
 });
 
@@ -130,7 +130,7 @@ describe('the limits', function (): void {
             lookUpAsk($this, '+88019110001'.str_pad((string) $n, 2, '0', STR_PAD_LEFT))->assertSessionHasNoErrors();
         }
 
-        expect(lookUpAsk($this, $this->phone)->assertStatus(303)->getSession()->get('problem.code'))->toBe('too_many_attempts');
+        lookUpAsk($this, $this->phone)->assertStatus(429)->assertJsonPath('code', 'too_many_attempts');
     });
 
     it('stops everybody at the fourth look-up of one number in a day, whether or not somebody has it', function (string $whose): void {
@@ -141,11 +141,11 @@ describe('the limits', function (): void {
         };
         foreach ([1, 2, 3] as $_) {
             AccessFixtures::signIn(Help::worker(), stepUp: false);
-            lookUpAsk($this, $phone)->assertSessionMissing('problem');
+            lookUpAsk($this, $phone)->assertSessionMissing('auth_problem');
         }
         AccessFixtures::signIn(Help::worker(), stepUp: false);
 
-        expect(lookUpAsk($this, $phone)->assertStatus(303)->getSession()->get('problem.code'))->toBe('too_many_attempts');
+        expect(lookUpAsk($this, $phone)->assertStatus(303)->getSession()->get('auth_problem.code'))->toBe('too_many_attempts');
     })->with(['found', 'nobody', 'locked']);
 });
 
@@ -155,7 +155,7 @@ describe('what is written down', function (): void {
         lookUpAsk($this, LOOK_UP_UNKNOWN);
 
         $rows = DB::table('audit_logs')->where('action', 'assist.looked_up')->where('actor_user_id', $this->worker->id)->get();
-        expect($rows)->toHaveCount(2)->and(json_encode($rows, JSON_THROW_ON_ERROR))->not->toContain(substr($this->phone, 3))->not->toContain(substr(LOOK_UP_UNKNOWN, 3));
+        expect($rows)->toHaveCount(2)->and(json_encode($rows->map(fn (object $row): array => array_filter((array) $row, is_scalar(...))), JSON_THROW_ON_ERROR))->not->toContain(substr($this->phone, 3))->not->toContain(substr(LOOK_UP_UNKNOWN, 3));
     });
 
     it('is a line for the patient who was found, and only for them', function (): void {

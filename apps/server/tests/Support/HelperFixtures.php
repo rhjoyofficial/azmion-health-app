@@ -50,7 +50,7 @@ final class HelperFixtures
     public static function code(string $phone): string
     {
         self::send('lookup', ['phone' => $phone])->assertStatus(303);
-        self::send('sessions')->assertStatus(303)->assertSessionMissing('problem');
+        self::send('sessions')->assertStatus(303)->assertSessionMissing('auth_problem');
 
         return (string) FlowsFixtures::code($phone);
     }

@@ -30,6 +30,7 @@ const PERSON_ACCESS_CALLERS = [
     'Accounts/Http/Controllers/Web/ProfileController.php' => [1, 'the scope never gives it'],
     'Accounts/Http/Resources/PersonResource.php' => [3, 'the scopes (manage, prescriptions, consults) never give it'],
     'Accounts/Support/DataRequests.php' => [6, 'the scopes never give it'],
+    'Accounts/Support/HelpedPeople.php' => [1, 'no: a child counts only when the holder of the number is its family manager'],
     'Accounts/Support/PersonSide.php' => [2, 'no: only own, family manager and caregiver are the side of a patient'],
     'Accounts/Support/PrivacyFilter.php' => [1, 'sees everything but what is hidden, never the hidden itself'],
     'Accounts/Support/SeenPeople.php' => [5, 'hidden items stay hidden; has() says yes, for the name in a notice about somebody they help now'],

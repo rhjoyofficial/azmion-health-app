@@ -21,6 +21,7 @@ use Tests\Support\PeopleFixtures;
  */
 
 beforeEach(function (): void {
+    $this->withoutVite();
     $this->clock = AccessFixtures::boot();
     $this->worker = Help::worker();
     [$this->user, $this->person] = PeopleFixtures::patient('Rahima Begum');
@@ -125,9 +126,8 @@ describe('the hour', function (): void {
     });
 
     it('also ends one whose consult closed while nobody told', function (): void {
-        $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id])->id]);
+        $consult = Consult::factory()->closed()->create(['booking_id' => Booking::factory()->create(['person_id' => $this->person->id])->id]);
         $this->session->update(['consult_id' => $consult->id]);
-        DB::table('consults')->where('id', $consult->id)->update(['closed_at' => CarbonImmutable::now(), 'status' => 'closed', 'close_kind' => 'signed']);
 
         app()->call([new EndOldAssistSessionsJob, 'handle']);
 

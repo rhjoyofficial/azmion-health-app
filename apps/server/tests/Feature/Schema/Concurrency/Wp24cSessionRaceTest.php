@@ -42,6 +42,7 @@ beforeEach(function (): void {
     });
     $this->open = fn ($worker) => function () use ($worker): string {
         app()->forgetScopedInstances();
+        auth()->setUser($worker);
 
         return app(OpenAssistSession::class)->handle($worker, $this->codes[$worker->id], $this->person->id)->id;
     };
