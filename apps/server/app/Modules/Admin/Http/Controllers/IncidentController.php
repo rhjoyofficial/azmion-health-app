@@ -16,6 +16,7 @@ use App\Modules\Admin\Support\IncidentSeverity;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -72,6 +73,15 @@ final class IncidentController
         $move->again($staff, strtolower($incident), ETag::sent($request), self::words($request, 'note')['note']);
 
         return self::back($request, $incident, 'reopened');
+    }
+
+    public function raise(Request $request, string $incident, #[CurrentUser] User $staff, MoveIncident $move): RedirectResponse
+    {
+        $asked = $request->validate(['severity' => ['bail', 'required', 'string', Rule::enum(IncidentSeverity::class)],
+            'note' => ['bail', 'required', 'string', 'min:'.ReportIncident::WORDS_MIN, 'max:'.MoveIncident::WORDS_MAX]]);
+        $move->raise($staff, strtolower($incident), ETag::sent($request), IncidentSeverity::from($asked['severity']), trim($asked['note']));
+
+        return self::back($request, $incident, 'raised');
     }
 
     /** @return array<string, string> */

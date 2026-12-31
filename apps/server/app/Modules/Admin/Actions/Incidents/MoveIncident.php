@@ -11,7 +11,10 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\IncidentEvent;
+use App\Modules\Admin\Support\IncidentAlarm;
 use App\Modules\Admin\Support\IncidentReaders;
+use App\Modules\Admin\Support\IncidentSeverity;
+use App\Modules\Admin\Support\PatientOfConsult;
 use App\Modules\Admin\Support\ReviewRefused;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -26,7 +29,7 @@ final class MoveIncident
 {
     public const int WORDS_MAX = 2000;
 
-    public function __construct(private readonly IncidentReaders $readers, private readonly AuditLogger $audit, private readonly Clock $clock) {}
+    public function __construct(private readonly IncidentReaders $readers, private readonly AuditLogger $audit, private readonly Clock $clock, private readonly IncidentAlarm $alarm) {}
 
     /** Nobody gives it to somebody else: one takes it. From a colleague only the medical lead or an admin does. */
     public function take(User $staff, string $id, ?string $version): void
@@ -74,28 +77,46 @@ final class MoveIncident
             ? ['status' => 'investigating', 'investigator_id' => $staff->id, 'closed_at' => null] : throw new ReviewRefused('incident_state'), isForLeads: true);
     }
 
+    /** It turned out worse than it seemed, never less bad: whoever has it says so, or a lead. The line keeps the word before. */
+    public function raise(User $staff, string $id, ?string $version, IncidentSeverity $to, string $why): void
+    {
+        $this->step($staff, $id, $version, 'incident.severity_raised', $why, fn (Incident $incident): array => match (true) {
+            $incident->status === 'closed', ! in_array($to->value, IncidentSeverity::worseThan($incident->severity), true) => throw new ReviewRefused('incident_state'),
+            $incident->investigator_id !== $staff->id && ! $this->readers->isLead($staff) => throw new ReviewRefused('incident_taken'),
+            default => ['severity' => $to->value],
+        }, isAboutPatient: true);
+    }
+
     /**
      * @param  Closure(Incident): array<string, mixed>  $change  refuses, or says what is written
      *
      * @throws NotFoundHttpException not theirs to read
      * @throws AuthorizationException a step of the medical lead or an admin
      * @throws StaleWrite somebody was faster
-     * @throws ReviewRefused incident_state, incident_taken (409)
+     * @throws ReviewRefused incident_state, incident_taken, incident_erased (409)
      */
-    private function step(User $staff, string $id, ?string $version, string $what, ?string $note, Closure $change, bool $isForLeads = false): void
+    private function step(User $staff, string $id, ?string $version, string $what, ?string $note, Closure $change, bool $isForLeads = false, bool $isAboutPatient = false): void
     {
-        DB::transaction(function () use ($staff, $id, $version, $what, $note, $change, $isForLeads): void {
+        DB::transaction(function () use ($staff, $id, $version, $what, $note, $change, $isForLeads, $isAboutPatient): void {
             $incident = $this->readers->readable($staff)->whereKey($id)->first() ?? throw new NotFoundHttpException;
             if ($isForLeads && ! $this->readers->isLead($staff)) {
                 throw new AuthorizationException;
             }
+            if ($isAboutPatient && $incident->person_id !== null && PatientOfConsult::isPersonErased($incident->person_id)) {
+                throw new ReviewRefused('incident_erased');
+            }
             ETag::check('incidents', $incident->id, $version);
             $incident->refresh();
-            $from = $incident->status;
+            [$from, $was] = [$incident->status, $incident->severity];
             $incident->fill($change($incident))->save();
             ETag::touch('incidents', $incident->id);
-            IncidentEvent::query()->create(['incident_id' => $incident->id, 'from_status' => $from, 'to_status' => $incident->status, 'by_user_id' => $staff->id, 'note_enc' => $note, 'at' => $this->clock->now()]);
-            $this->audit->audit($what, $incident, [], ['number' => $incident->number]);
+            $isWorse = $incident->severity !== $was;
+            IncidentEvent::query()->create(['incident_id' => $incident->id, 'from_status' => $from, 'to_status' => $incident->status, 'by_user_id' => $staff->id, 'note_enc' => $note, 'at' => $this->clock->now(),
+                ...($isWorse ? ['from_severity' => $was, 'to_severity' => $incident->severity] : [])]);
+            $this->audit->audit($what, $incident, $isWorse ? ['severity' => $was] : [], ['number' => $incident->number, ...($isWorse ? ['severity' => $incident->severity] : [])]);
+            if ($isWorse && ! in_array($was, IncidentSeverity::atOnce(), true)) {
+                $this->alarm->tell($incident);
+            }
         }, 3);
     }
 }

@@ -60,7 +60,7 @@ foreach (['admin', 'console'] as $surface) {
         ->whereUuid('incident')->group(function (): void {
             Route::get('/', [IncidentController::class, 'index'])->name('index');
             Route::get('{incident}', [IncidentController::class, 'show'])->name('show');
-            foreach (['take', 'note', 'action', 'close', 'again'] as $step) {
+            foreach (['take', 'note', 'action', 'close', 'again', 'raise'] as $step) {
                 Route::post("{incident}/{$step}", [IncidentController::class, $step])->middleware('throttle:booking_write')->name($step);
             }
         });

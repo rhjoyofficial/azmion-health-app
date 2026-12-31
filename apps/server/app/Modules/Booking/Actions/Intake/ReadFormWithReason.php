@@ -9,6 +9,7 @@ use App\Core\Audit\AccessLogger;
 use App\Core\Audit\AuditContext;
 use App\Core\Audit\AuditLogger;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Http\PublicUrl;
 use App\Models\User;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\VoiceNote;
@@ -78,6 +79,15 @@ final class ReadFormWithReason
 
             return true;
         }];
+    }
+
+    /** @return array{url: string, reasonMin: int, reasonMax: int}|null where a page may lead the medical lead; the door asks everything again */
+    public function doorForLead(User $by, string $bookingId): ?array
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->policy->readFormAsLead($by, $booking)->allowed()
+            ? ['url' => PublicUrl::to("/admin/bookings/{$booking->id}/form"), 'reasonMin' => self::REASON_MIN, 'reasonMax' => self::REASON_MAX] : null;
     }
 
     private function booking(User $by, string $bookingId, bool $isLead): Booking

@@ -9,6 +9,7 @@ import type { DeskFrame } from '@/kit/complaints/parts';
 import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
+import { RadioGroup } from '@/kit/forms/radio-group';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, useAdminRun } from '@/kit/layouts/admin-page';
@@ -21,6 +22,9 @@ type Line = IncidentPage['events'][number];
 function nameOf(line: Line): string {
     if (line.from === null) {
         return 'reported';
+    }
+    if (line.worse !== null) {
+        return 'raised';
     }
     if (line.from === 'closed') {
         return 'again';
@@ -66,7 +70,7 @@ export function DeskIncident({
         );
     };
     const other = Object.entries(errors).find(
-        ([field]) => !['note', 'cause', 'actions'].includes(field),
+        ([field]) => !['note', 'cause', 'actions', 'severity'].includes(field),
     )?.[1];
 
     return (
@@ -209,6 +213,19 @@ export function DeskIncident({
                         isSecond
                     />
                 )}
+                {urls.raise === null ? null : (
+                    <Words
+                        fields={['note']}
+                        labels={[t('incident_desk.raise_why')]}
+                        severities={page.worse}
+                        save={t('incident_desk.raise')}
+                        max={page.wordsMax}
+                        errors={errors}
+                        isBusy={busy === 'raise'}
+                        onSave={(data, done) => go('raise', data, done)}
+                        isSecond
+                    />
+                )}
                 {page.state === 'closed' ? (
                     <p className="text-body text-text-primary">
                         {t('incident_desk.is_closed')}
@@ -238,6 +255,18 @@ export function DeskIncident({
                                 {line.by ?? t('incident_desk.unknown')},{' '}
                                 <DateText value={line.at} mode="datetime" />
                             </span>
+                            {line.worse === null ? null : (
+                                <p className="text-body text-text-primary">
+                                    {t('incident_desk.worse_from_to', {
+                                        from: t(
+                                            `incident.severity.${line.worse.from}`,
+                                        ),
+                                        to: t(
+                                            `incident.severity.${line.worse.to}`,
+                                        ),
+                                    })}
+                                </p>
+                            )}
                             {line.note === null ? null : (
                                 <p className="text-body break-words whitespace-pre-wrap text-text-primary">
                                     {line.note}
@@ -251,10 +280,11 @@ export function DeskIncident({
     );
 }
 
-/** One or two texts with one button. What was typed stays there until it was saved. */
+/** One or two texts with one button, and how bad it is where that is asked. What was typed stays there until it was saved. */
 function Words({
     fields,
     labels,
+    severities = [],
     save,
     max,
     errors,
@@ -264,6 +294,7 @@ function Words({
 }: {
     fields: string[];
     labels: string[];
+    severities?: string[];
     save: string;
     max: number;
     errors: Record<string, string>;
@@ -282,18 +313,38 @@ function Words({
             className="flex min-w-0 flex-col gap-4"
             onSubmit={(event) => {
                 event.preventDefault();
-                const missing = fields.some((field) => wordsOf(field) === '');
+                const asked =
+                    severities.length === 0 ? fields : [...fields, 'severity'];
+                const missing = asked.some((field) => wordsOf(field) === '');
                 setMissing(missing);
                 if (!missing) {
                     onSave(
                         Object.fromEntries(
-                            fields.map((field) => [field, wordsOf(field)]),
+                            asked.map((field) => [field, wordsOf(field)]),
                         ),
                         () => setTyped({}),
                     );
                 }
             }}
         >
+            {severities.length === 0 ? null : (
+                <RadioGroup
+                    label={t('incident_desk.raise_to')}
+                    value={typed.severity ?? null}
+                    error={
+                        isMissing && wordsOf('severity') === ''
+                            ? t('incident.severity_missing')
+                            : errors.severity
+                    }
+                    options={severities.map((value) => ({
+                        value,
+                        label: t(`incident.severity.${value}`),
+                    }))}
+                    onChange={(severity) =>
+                        setTyped((old) => ({ ...old, severity }))
+                    }
+                />
+            )}
             {fields.map((field, index) => (
                 <FormField
                     key={field}

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\IncidentEvent;
 use App\Modules\Admin\Support\IncidentReaders;
+use App\Modules\Admin\Support\IncidentSeverity;
 use App\Modules\AI\Contracts\AidsOfCase;
 use App\Modules\Calls\Contracts\RecordingOfComplaint;
 use App\Modules\Calls\Enums\CaseKind;
@@ -40,6 +41,7 @@ final class ShowIncident
         $visit = DB::table('consults as c')->leftJoin('doctors as d', 'd.id', '=', 'c.doctor_id')->where('c.id', $incident->consult_id)->first(['c.started_at', 'd.full_name']);
         $events = $incident->events()->orderByDesc('seq')->limit(self::LINES)->get()->reverse()->values();
         $names = LoginNames::of([$incident->reported_by, $incident->investigator_id, ...$events->pluck('by_user_id')->all()]);
+        $patient = $incident->person_id === null ? null : DB::table('persons')->where('id', $incident->person_id)->first(['display_name', 'erased_at']);
         $isMine = $incident->investigator_id === $staff->id;
 
         return [
@@ -56,25 +58,27 @@ final class ShowIncident
             'investigator' => $names[$incident->investigator_id] ?? null,
             'isMine' => $isMine,
             'isSelfClosed' => ListIncidents::selfClosed([$incident]) !== [],
-            'patient' => $incident->person_id === null ? null : DB::table('persons')->where('id', $incident->person_id)->value('display_name'),
+            'patient' => $patient?->display_name,
             'doctor' => $visit?->full_name,
             'startedAt' => $visit?->started_at === null ? null : CarbonImmutable::parse($visit->started_at)->toIso8601ZuluString(),
             'complaintNumber' => $incident->complaint_id === null ? null : DB::table('complaints')->where('id', $incident->complaint_id)->value('number'),
             'events' => array_values($events->map(static fn (IncidentEvent $one): array => [
                 'id' => $one->id, 'from' => $one->from_status, 'to' => $one->to_status, 'by' => $names[$one->by_user_id] ?? null, 'at' => $one->at->toIso8601ZuluString(), 'note' => $one->note_enc,
+                'worse' => $one->to_severity === null ? null : ['from' => $one->from_severity, 'to' => $one->to_severity],
             ])->all()),
+            'worse' => IncidentSeverity::worseThan($incident->severity),
             'caseId' => $incident->id,
             'recording' => $this->recordings->doorFor($staff, $incident->id, $incident->consult_id, null, CaseKind::Incident),
             'aidsUrl' => $this->aids->linkFor($staff, CaseKind::Incident, $incident->id, $incident->consult_id),
             'version' => ETag::of('incidents', $incident->id),
             'wordsMax' => MoveIncident::WORDS_MAX,
-            'urls' => $this->urls($staff, $incident, $isMine, "{$base}/{$incident->id}"),
+            'urls' => $this->urls($staff, $incident, $isMine, $patient?->erased_at !== null, "{$base}/{$incident->id}"),
             'listUrl' => $base,
         ];
     }
 
     /** @return array<string, string|null> the steps that are open to this reader now */
-    private function urls(User $staff, Incident $incident, bool $isMine, string $url): array
+    private function urls(User $staff, Incident $incident, bool $isMine, bool $isErased, string $url): array
     {
         $isLead = $this->readers->isLead($staff);
         $may = [
@@ -83,6 +87,7 @@ final class ShowIncident
             'action' => $incident->status === 'investigating' && $isMine,
             'close' => $incident->status === 'action_taken' && $isLead,
             'again' => $incident->status === 'closed' && $isLead,
+            'raise' => $incident->status !== 'closed' && ! $isErased && ($isMine || $isLead) && IncidentSeverity::worseThan($incident->severity) !== [],
         ];
         $urls = [];
         foreach ($may as $step => $isOpen) {

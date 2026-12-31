@@ -113,6 +113,8 @@ export type QualityReviewPage = {
     points: number | null;
     remark: string | null;
     isDone: boolean;
+    /** Null: the review is shut, or this reader stands beside the patient. */
+    form: { url: string; reasonMin: number; reasonMax: number } | null;
     urls: {
         save: string | null;
         open: string | null;
@@ -242,7 +244,11 @@ export type IncidentPage = {
         by: string | null;
         at: string;
         note: string | null;
+        /** It turned out worse in this step. */
+        worse: { from: string; to: string } | null;
     }[];
+    /** What it may still turn out to be. */
+    worse: string[];
     /** Null: this reader does not look into it, or nothing can be heard. */
     recording: {
         open: string;
@@ -261,6 +267,7 @@ export type IncidentPage = {
         action: string | null;
         close: string | null;
         again: string | null;
+        raise: string | null;
     };
     listUrl: string;
 };

@@ -71,6 +71,8 @@
     "recording_office.reviews.none_message": "নতুন কল রাতে আসবে।",
     "recording_office.reviews.reason": "মান দেখার জন্য",
     "recording_office.reviews.aids": "এই পরামর্শ নিয়ে এআই যা লিখেছে",
+    "recording_office.reviews.form": "কলের আগে রোগীর ফর্ম",
+    "recording_office.reviews.form_whose": "এই রোগী",
     "recording_office.reviews.is.yes": "হ্যাঁ",
     "recording_office.reviews.is.partly": "কিছুটা",
     "recording_office.reviews.is.no": "না",

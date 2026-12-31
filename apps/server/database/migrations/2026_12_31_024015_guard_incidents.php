@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 /*
  * Incidents (plan-WP-24 "Database first", 024015; decisions 15 and 16). The number comes from 019040.
  *
- * - What was reported never changes: number, reporter, links, kind, how bad, first words. Patient and shift come from the consult.
+ * - What was reported never changes: number, reporter, links, kind, first words. Patient and shift come from the consult.
+ * - How bad it was may only turn out worse, while it is open, with a line of its own that keeps the word before.
  * - The way: reported, investigating (needs a person), action_taken (with the cause and what was done), closed; back only from closed.
  * - Nobody looks into their own case, incident_party(): not the doctor of the consult nor anybody
  *   who was in the call, not whoever opened the emergency access, not the
@@ -29,7 +30,11 @@ return new class extends Migration
                 ADD COLUMN duty_shift_id uuid NULL CONSTRAINT incidents_duty_shift_id_foreign REFERENCES duty_shifts (id) ON DELETE RESTRICT,
                 ADD COLUMN complaint_id uuid NULL CONSTRAINT incidents_complaint_id_unique UNIQUE CONSTRAINT incidents_complaint_id_foreign REFERENCES complaints (id) ON DELETE SET NULL,
                 ADD COLUMN emergency_access_id uuid NULL CONSTRAINT incidents_emergency_access_id_unique UNIQUE CONSTRAINT incidents_emergency_access_id_foreign REFERENCES emergency_accesses (id) ON DELETE RESTRICT;
-            ALTER TABLE incident_events ADD COLUMN seq bigint GENERATED ALWAYS AS IDENTITY;
+            CREATE OR REPLACE FUNCTION incident_severity_rank(severity text) RETURNS integer
+            LANGUAGE sql IMMUTABLE AS $$ SELECT array_position(ARRAY['near_miss','low','moderate','severe','death'], severity) $$;
+            ALTER TABLE incident_events ADD COLUMN seq bigint GENERATED ALWAYS AS IDENTITY, ADD COLUMN from_severity text NULL, ADD COLUMN to_severity text NULL,
+                ADD CONSTRAINT incident_events_severity_check CHECK ((from_severity IS NULL AND to_severity IS NULL)
+                    OR coalesce(note_enc IS NOT NULL AND incident_severity_rank(to_severity) > incident_severity_rank(from_severity), false));
             UPDATE incidents i SET person_id = c.person_id, duty_shift_id = c.duty_shift_id FROM consults c WHERE c.id = i.consult_id;
 
             ALTER TABLE incidents
@@ -78,13 +83,20 @@ return new class extends Migration
                 -- The link to a complaint goes only with the complaint, at the end of its years.
                 IF NEW.number IS DISTINCT FROM OLD.number OR NEW.reported_by IS DISTINCT FROM OLD.reported_by OR NEW.consult_id IS DISTINCT FROM OLD.consult_id
                    OR NEW.person_id IS DISTINCT FROM OLD.person_id OR NEW.duty_shift_id IS DISTINCT FROM OLD.duty_shift_id
-                   OR NEW.emergency_access_id IS DISTINCT FROM OLD.emergency_access_id OR NEW.severity IS DISTINCT FROM OLD.severity
+                   OR NEW.emergency_access_id IS DISTINCT FROM OLD.emergency_access_id
                    OR NEW.category IS DISTINCT FROM OLD.category OR NEW.description_enc IS DISTINCT FROM OLD.description_enc
                    OR NEW.created_at IS DISTINCT FROM OLD.created_at
                    OR (NEW.complaint_id IS DISTINCT FROM OLD.complaint_id AND (NEW.complaint_id IS NOT NULL OR EXISTS (SELECT 1 FROM complaints WHERE id = OLD.complaint_id))) THEN
                     RAISE EXCEPTION 'incident %: what was reported never changes', OLD.number USING ERRCODE = 'restrict_violation';
                 END IF;
 
+                IF NEW.severity IS DISTINCT FROM OLD.severity THEN
+                    IF OLD.status = 'closed' THEN
+                        RAISE EXCEPTION 'incident % is closed: it is opened again before it turns out worse', OLD.number USING ERRCODE = 'check_violation';
+                    ELSIF incident_severity_rank(NEW.severity) <= incident_severity_rank(OLD.severity) THEN
+                        RAISE EXCEPTION 'incident %: it may only turn out worse, not go from % to %', OLD.number, OLD.severity, NEW.severity USING ERRCODE = 'check_violation';
+                    END IF;
+                END IF;
                 IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
                     (OLD.status = 'reported' AND NEW.status = 'investigating')
                     OR (OLD.status = 'investigating' AND NEW.status = 'action_taken')
@@ -133,10 +145,10 @@ return new class extends Migration
             -- transaction; whoever takes it writes that line themselves.
             CREATE OR REPLACE FUNCTION incidents_trace_check() RETURNS trigger
             LANGUAGE plpgsql AS $$
-            DECLARE case_id uuid; no text; now_status text; last_status text;
+            DECLARE case_id uuid; no text; now_status text; last_status text; now_severity text; last_severity text;
             BEGIN
                 case_id := CASE WHEN TG_TABLE_NAME = 'incidents' THEN NEW.id ELSE (to_jsonb(NEW) ->> 'incident_id')::uuid END;
-                SELECT status, number INTO now_status, no FROM incidents WHERE id = case_id;
+                SELECT status, number, severity INTO now_status, no, now_severity FROM incidents WHERE id = case_id;
                 IF NOT FOUND THEN
                     RETURN NULL;
                 END IF;
@@ -152,6 +164,14 @@ return new class extends Migration
                            AND (NEW.investigator_id IS NOT DISTINCT FROM OLD.investigator_id OR e.by_user_id = NEW.investigator_id)) THEN
                         RAISE EXCEPTION 'incident %: changed without its line', no USING ERRCODE = 'check_violation';
                     END IF;
+                    IF NEW.severity IS DISTINCT FROM OLD.severity AND NOT EXISTS (SELECT 1 FROM incident_events e WHERE e.incident_id = case_id
+                       AND e.created_at = transaction_timestamp() AND e.from_severity = OLD.severity AND e.to_severity = NEW.severity) THEN
+                        RAISE EXCEPTION 'incident %: changed without its line', no USING ERRCODE = 'check_violation';
+                    END IF;
+                END IF;
+                SELECT to_severity INTO last_severity FROM incident_events WHERE incident_id = case_id AND to_severity IS NOT NULL ORDER BY seq DESC LIMIT 1;
+                IF last_severity <> now_severity THEN
+                    RAISE EXCEPTION 'incident %: how bad it was is not what the last line says (%)', no, last_severity USING ERRCODE = 'check_violation';
                 END IF;
                 RETURN NULL;
             END;
@@ -215,6 +235,7 @@ return new class extends Migration
     public function down(): void
     {
         $this->stopWhen("SELECT string_agg(number, ', ') FROM incidents WHERE complaint_id IS NOT NULL", 'an incident belongs to a complaint, and going back would forget which');
+        $this->stopWhen("SELECT string_agg(DISTINCT i.number, ', ') FROM incidents i JOIN incident_events e ON e.incident_id = i.id WHERE e.to_severity IS NOT NULL", 'an incident turned out worse, and going back would forget how bad it seemed');
 
         RowVersion::unguard('incidents');
         DB::unprepared(<<<'SQL'
@@ -238,7 +259,8 @@ return new class extends Migration
             DROP INDEX incidents_created_index;
             ALTER TABLE incidents DROP CONSTRAINT incidents_finding_check, DROP CONSTRAINT incidents_open_check,
                 DROP COLUMN duty_shift_id, DROP COLUMN complaint_id, DROP COLUMN emergency_access_id;
-            ALTER TABLE incident_events DROP COLUMN seq;
+            ALTER TABLE incident_events DROP COLUMN seq, DROP COLUMN from_severity, DROP COLUMN to_severity;
+            DROP FUNCTION incident_severity_rank(text);
             SQL);
     }
 
