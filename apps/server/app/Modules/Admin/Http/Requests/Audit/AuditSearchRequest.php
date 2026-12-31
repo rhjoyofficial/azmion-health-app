@@ -10,8 +10,8 @@ use App\Models\User;
 use App\Modules\Admin\Support\Audit\AuditReaders;
 use App\Modules\Admin\Support\Audit\AuditSearches;
 use App\Modules\Admin\Support\Audit\AuditThings;
-use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -40,8 +40,10 @@ final class AuditSearchRequest extends FormRequest
             'from' => ['bail', 'required', 'date_format:Y-m-d'],
             'to' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:from', function (string $attribute, mixed $value, Closure $fail): void {
                 $from = $this->input('from');
-                if (is_string($from) && is_string($value) && strtotime($from) !== false
-                    && CarbonImmutable::parse($from)->addDays(self::MOST_DAYS)->lessThanOrEqualTo(CarbonImmutable::parse($value))) {
+                // A first day that is none has an error of its own.
+                $first = is_string($from) ? DateTimeImmutable::createFromFormat('!Y-m-d', $from) : false;
+                $last = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $value);
+                if ($first !== false && $last !== false && (int) $first->diff($last)->days >= self::MOST_DAYS) {
                     $fail(Words::get('admin_audit.too_long', ['days' => (string) self::MOST_DAYS]));
                 }
             }],

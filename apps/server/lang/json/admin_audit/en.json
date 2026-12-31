@@ -49,7 +49,6 @@
     "admin_audit.kind.other": "Another thing",
     "admin_audit.kind.persons": "A person",
     "admin_audit.kind.users": "Login",
-    "admin_audit.kind.access_grants": "Permission to see",
     "admin_audit.kind.account_invitations": "Invitation to an account",
     "admin_audit.kind.ai_chat_sessions": "Chat with the AI",
     "admin_audit.kind.ai_drafts": "AI draft",

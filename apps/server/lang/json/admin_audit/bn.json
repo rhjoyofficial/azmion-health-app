@@ -49,7 +49,6 @@
     "admin_audit.kind.other": "অন্য কিছু",
     "admin_audit.kind.persons": "একজন মানুষ",
     "admin_audit.kind.users": "লগইন",
-    "admin_audit.kind.access_grants": "দেখার অনুমতি",
     "admin_audit.kind.account_invitations": "অ্যাকাউন্টের আমন্ত্রণ",
     "admin_audit.kind.ai_chat_sessions": "এআই-এর সঙ্গে কথা",
     "admin_audit.kind.ai_drafts": "এআই খসড়া",

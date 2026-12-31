@@ -21,15 +21,15 @@ return new class extends Migration
             CREATE INDEX audit_logs_time_index ON audit_logs (occurred_at DESC, id DESC);
             -- Q: the newest rows of one action.
             CREATE INDEX audit_logs_action_index ON audit_logs (action, occurred_at DESC, id DESC);
-            -- Q: who looked at recordings in a month.
-            CREATE INDEX recording_access_logs_started_at_index ON recording_access_logs (started_at);
+            -- Q: who of the office looked at recordings in a month. Patients and doctors, who watch far more, are not in it.
+            CREATE INDEX recording_access_logs_office_index ON recording_access_logs (started_at) WHERE purpose NOT IN ('patient_replay', 'consult_doctor');
             SQL);
     }
 
     public function down(): void
     {
         DB::unprepared(<<<'SQL'
-            DROP INDEX recording_access_logs_started_at_index;
+            DROP INDEX recording_access_logs_office_index;
             DROP INDEX audit_logs_action_index;
             DROP INDEX audit_logs_time_index;
             SQL);

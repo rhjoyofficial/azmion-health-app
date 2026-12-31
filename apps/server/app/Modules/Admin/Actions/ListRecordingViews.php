@@ -28,7 +28,8 @@ final class ListRecordingViews
 
     private const string PAGE = '/admin/recording-views';
 
-    private const array NOT_THE_OFFICE = ['patient_replay', 'consult_doctor'];
+    /** Written as in the index `recording_access_logs_office_index`, which holds these looks alone. */
+    private const string BY_THE_OFFICE = "v.purpose NOT IN ('patient_replay', 'consult_doctor')";
 
     public function __construct(private readonly Clock $clock, private readonly PatientIds $patients, private readonly AuditActorLabels $labels) {}
 
@@ -79,7 +80,7 @@ final class ListRecordingViews
 
         return DB::table('recording_access_logs as v')
             ->where('v.started_at', '>=', AuditRowHash::time($from))->where('v.started_at', '<', AuditRowHash::time($from->addMonth()))
-            ->whereNotIn('v.purpose', self::NOT_THE_OFFICE)
+            ->whereRaw(self::BY_THE_OFFICE)
             ->when($own !== [], static fn (Builder $query) => $query->whereNotExists(static fn (Builder $mine) => $mine->selectRaw('1')->from('recordings as r')
                 ->join('consults as c', 'c.id', '=', 'r.consult_id')->whereColumn('r.id', 'v.recording_id')->whereRaw('c.person_id = ANY (?::uuid[])', [PgArray::literal($own)])));
     }

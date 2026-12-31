@@ -48,7 +48,7 @@ final class AuditThings
 
     /** The other things of patients that somebody may look for by an id. */
     private const array CLOSED = [
-        'access_grants', 'account_invitations', 'bookings', 'caregiver_links', 'checkouts', 'complaints', 'contact_messages', 'data_rights_requests',
+        'account_invitations', 'bookings', 'caregiver_links', 'checkouts', 'complaints', 'contact_messages', 'data_rights_requests',
         'device_sessions', 'doctor_earnings', 'family_groups', 'family_members', 'files', 'invoices', 'legal_holds', 'money_approvals', 'money_differences',
         'patient_dues', 'payments', 'phone_change_requests', 'queue_entries', 'refund_requests', 'refunds', 'reviews', 'service_orders', 'support_tasks',
         'support_threads', 'upload_sessions', 'user_roles', 'user_two_factor', 'wallet_adjustments', 'wallet_payouts',
