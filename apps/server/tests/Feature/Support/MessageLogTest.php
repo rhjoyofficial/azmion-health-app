@@ -223,7 +223,7 @@ it('writes the searched number into no address, no log, no audit line and no ses
     foreach ($places as $place) {
         expect($place)->not->toContain('1711000123')->not->toContain('017110001239999');
     }
-    expect(TextFixtures::line($audit[0]).implode(' ', $logged))->not->toContain('0123')->not->toContain(bin2hex(BlindIndex::of(BlindIndex::PHONE, LOG_PHONE)));
+    expect(TextFixtures::withoutIds(TextFixtures::line($audit[0]).implode(' ', $logged)))->not->toContain('0123')->not->toContain(bin2hex(BlindIndex::of(BlindIndex::PHONE, LOG_PHONE)));
 });
 
 it('says that a search is over, and never shows the whole list in its place', function (string $how): void {

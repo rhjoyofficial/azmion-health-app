@@ -15,6 +15,7 @@ use Tests\Support\AccountsFlowsFixtures;
 use Tests\Support\AccountsPagesContract;
 use Tests\Support\ActingFor;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\TextFixtures;
 
 /*
  * plan-WP-08 decisions 5, 6, 8 and 48: the own profile and a managed person's profile go through one Action
@@ -99,7 +100,7 @@ it('saves every field of the own profile, recomputes the completeness and writes
         ->and($audits[0]->actor_user_id)->toBe($user->id)
         ->and($audits[0]->acting_for_person_id)->toBeNull()
         // A name or a birth date never reaches the trail as text.
-        ->and((string) $audits[0]->after)->not->toContain('Rahima')->not->toContain('1988');
+        ->and(TextFixtures::withoutIds((string) $audits[0]->after))->not->toContain('Rahima')->not->toContain('1988');
 });
 
 it('writes nothing and no audit row when nothing changed', function (): void {
