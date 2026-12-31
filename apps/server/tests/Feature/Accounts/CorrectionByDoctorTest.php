@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Support\Actions\Notices\NoticeAddresses;
+use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\AnswerCorrection;
 use App\Modules\Accounts\Models\DataRightsRequest;
@@ -81,6 +83,16 @@ it('goes from operations to the doctor who signed, who reads it with the way to 
         'answerUrl' => url("/console/corrections/{$this->request->id}")])
         ->and(array_column($rows[0]['papers'], 'url'))->toBe(["/console/consults/{$this->consult->id}/work"])
         ->and(DB::table('access_logs')->where('user_id', $this->doctor->id)->where('subject_id', $this->request->id)->count())->toBe(1);
+});
+
+it('tells the doctor in the app, once, without a word of the patient or of what is wrong', function (): void {
+    ($this->give)();
+    ($this->give)();
+    $told = Notification::query()->where('template_key', 'accounts.correction_to_answer')->get();
+
+    expect($told)->toHaveCount(1)->and($told[0]->user_id)->toBe($this->doctor->id)
+        ->and(app(NoticeAddresses::class)->of('console', [$told[0]]))->toBe([$told[0]->id => '/console/corrections'])
+        ->and(DB::table('message_logs')->where('template_key', 'accounts.correction_to_answer')->where('channel', 'sms')->count())->toBe(0);
 });
 
 it('sends the page as its contract says', function (): void {
