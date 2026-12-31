@@ -139,6 +139,16 @@ it('lets somebody who may only look see the page without the button, and never r
     Bus::assertNotDispatched(RunReleasedRetentionJob::class);
 });
 
+it('asks for a fresh second step inside too, not only at the route', function (): void {
+    Bus::fake([RunReleasedRetentionJob::class]);
+    $run = w25e_stopped();
+    RightsFixtures::panel($this->admin);
+
+    expect(AccessFixtures::problem(fn () => app(ReleaseRetentionRun::class)->handle($this->admin, $run->id, W25_WHY)))->toBe('step_up_required')
+        ->and($run->refresh()->released_at)->toBeNull();
+    Bus::assertNotDispatched(RunReleasedRetentionJob::class);
+});
+
 it('deletes nothing when the time was changed after the count', function (): void {
     $run = w25e_stopped();
     MessageFixtures::setting('retention.fraud_signals.years', 3);
