@@ -90,7 +90,7 @@ final class PaperOfPrescription
             ->where('rule.item_type', HiddenItemType::Consult->value)->whereColumn('rule.item_id', 'prescriptions.consult_id');
     }
 
-    /** @param  string  $sentIn  the column of the consult in which a paper was sent; the paper of a prescription may have none */
+    /** @param  literal-string  $sentIn  the column of the consult in which a paper was sent; the paper of a prescription may have none */
     private static function hides(JoinClause $rule, string $sentIn): JoinClause
     {
         return $rule->on(static fn (JoinClause $of) => $of
