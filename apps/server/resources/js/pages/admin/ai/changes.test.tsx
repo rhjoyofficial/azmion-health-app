@@ -88,3 +88,20 @@ it('asks for a reason first, then shows and lets nothing be taken', async () => 
         ).toBeNull();
     }
 });
+
+it('says how to get what was said, when nobody has approved it', async () => {
+    requestJson.mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: { ai: { ...workAi, mayDecide: false }, talk: null },
+    });
+    renderKit(consult);
+    await userEvent.type(screen.getByRole('textbox'), 'A long enough reason');
+    await userEvent.click(
+        screen.getByRole('button', { name: say('admin_ai.consult.open') }),
+    );
+    expect(
+        await screen.findByText(say('admin_ai.consult.talk_shut')),
+    ).toBeVisible();
+    expect(screen.queryByText(say('ai.work.talk.empty'))).toBeNull();
+});
