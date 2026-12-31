@@ -19,7 +19,7 @@ return new class extends Migration
             UPDATE doctor_chats SET pay_by = created_at WHERE fee_taka > 0;
             ALTER TABLE doctor_chats
                 DROP CONSTRAINT doctor_chats_checkout_check,
-                ADD CONSTRAINT doctor_chats_checkout_check CHECK (fee_taka = 0 OR checkout_id IS NOT NULL OR status IN ('awaiting_payment','expired')),
+                ADD CONSTRAINT doctor_chats_checkout_check CHECK (fee_taka <= 0 OR checkout_id IS NOT NULL OR status IN ('awaiting_payment','expired')),
                 ADD CONSTRAINT doctor_chats_pay_by_check CHECK ((fee_taka = 0) = (pay_by IS NULL));
             -- Q: the job that ends the chats nobody paid.
             CREATE INDEX doctor_chats_pay_by_index ON doctor_chats (pay_by) WHERE status = 'awaiting_payment';
