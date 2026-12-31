@@ -111,7 +111,7 @@ it('tells no one whom it is about, and everybody when nobody else is left', func
     $about();
     expect(($this->told)())->toBe([$this->admin->id]);
 
-    $this->admin->forceFill(['status' => 'suspended'])->save();
+    $this->admin->forceFill(['status' => 'locked'])->save();
     app()->forgetScopedInstances();
     $about();
     expect(array_count_values(($this->told)()))->toEqual([$this->admin->id => 1, $this->lead->id => 1]);

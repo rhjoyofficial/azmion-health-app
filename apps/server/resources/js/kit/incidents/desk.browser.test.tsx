@@ -11,7 +11,7 @@ import AdminList from '@/pages/admin/incidents/list';
 import AdminNew from '@/pages/admin/incidents/new';
 import AdminOne from '@/pages/admin/incidents/one';
 import ConsoleOne from '@/pages/console/incidents/one';
-import { incidentList, incidentOne } from './samples';
+import { incidentList, incidentOne } from '@/kit/test/incident-samples';
 
 const props = {
     auth: { user: { id: 'u', name: 'Lina Lead' }, permissions: [] },

@@ -66,6 +66,13 @@ beforeEach(function (): void {
 
         return Consult::factory()->create(['booking_id' => Booking::factory()->instant()->create(['person_id' => $person->id, 'doctor_id' => $this->doctor])->id, 'person_id' => $person->id, 'doctor_id' => $this->doctor, ...$values]);
     };
+    $this->supervisor = function (): array {
+        $sup = FlowsFixtures::login(['DOC', 'SUP']);
+        $shift = CalendarFixtures::shift([$this->doctor], '2027-01-14 10:00', '2027-01-14 14:00');
+        DB::table('doctors')->where('id', DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('role', 'supervisor')->value('doctor_id'))->update(['user_id' => $sup->id]);
+
+        return [$sup, $shift];
+    };
     $this->reported = fn (array $values = []): Incident => IncidentFixtures::reported(['consult_id' => ($this->consult)()->id, 'description_enc' => STEPS24_WORDS, ...$values]);
 });
 
@@ -152,7 +159,9 @@ it('lets whoever has it or a lead say that it turned out worse, never less bad',
     expect($page)->toMatchArray(['severity' => 'severe', 'state' => 'reported', 'investigator' => null, 'worse' => ['death']])->and($page['events'])->toHaveCount(2)
         ->and($page['events'][1])->toMatchArray(['from' => 'reported', 'to' => 'reported', 'by' => 'Lina Lead', 'note' => $why, 'worse' => ['from' => 'moderate', 'to' => 'severe']])
         ->and($page['events'][0]['worse'])->toBeNull()
-        ->and(array_column($audits, 'subject_id'))->toBe([$incident->id])->and(print_r($audits, true))->toContain('moderate')->not->toContain('SECRETWORD')
+        ->and(array_column($audits, 'subject_id'))->toBe([$incident->id])
+        // From what to what stands in the history; the audit line has both hashed, as all that says something about a patient.
+        ->and($audits[0]->before)->toContain('severity')->and($audits[0]->after)->toContain('severity')->and(print_r($audits, true))->not->toContain('SECRETWORD')->not->toContain('moderate')
         ->and(print_r(DB::table('incident_events')->get()->all(), true))->not->toContain('SECRETWORD');
 
     $closed = IncidentFixtures::closed($this->lead, ['severity' => 'low']);
@@ -166,6 +175,20 @@ it('lets whoever has it or a lead say that it turned out worse, never less bad',
     expect($incident->refresh()->severity)->toBe('severe')->and(steps24_one($this->lead, $incident)['urls']['raise'])->toBeNull();
 });
 
+it('lets a supervisor say so of one of their own shift, once they have it', function (): void {
+    [$sup, $shift] = ($this->supervisor)();
+    $death = ['severity' => 'death', 'note' => 'The patient died on Thursday.'];
+    $own = IncidentFixtures::reported(['severity' => 'low', 'consult_id' => ($this->consult)(['duty_shift_id' => $shift])->id]);
+    $other = IncidentFixtures::taken($this->lead, ['severity' => 'low', 'consult_id' => ($this->consult)(['duty_shift_id' => DutyShift::factory()->create()->id])->id]);
+
+    steps24_do($sup, $other, 'raise', $death)->assertNotFound();
+    expect(steps24_one($sup, $own)['urls']['raise'])->toBeNull();
+    steps24_do($sup, $own, 'raise', $death)->assertSessionHasErrors('form');
+    steps24_do($sup, $own, 'take')->assertSessionHasNoErrors();
+    steps24_do($sup, $own, 'raise', $death)->assertSessionHasNoErrors();
+    expect($own->refresh()->severity)->toBe('death')->and($other->refresh()->severity)->toBe('low');
+});
+
 it('gives it to the first of two, and the second sees the name', function (): void {
     $incident = ($this->reported)();
     $shown = steps24_one($this->admin, $incident)['version'];
@@ -176,10 +199,8 @@ it('gives it to the first of two, and the second sees the name', function (): vo
 });
 
 it('shows a supervisor the incidents of their own shift alone, and lets them do all but the end', function (): void {
-    $sup = FlowsFixtures::login(['DOC', 'SUP']);
-    $shift = CalendarFixtures::shift([$this->doctor], '2027-01-14 10:00', '2027-01-14 14:00');
-    DB::table('doctors')->where('id', DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('role', 'supervisor')->value('doctor_id'))->update(['user_id' => $sup->id]);
-    $own = IncidentFixtures::reported(['severity' => 'low', 'consult_id' => ($this->consult)(['duty_shift_id' => $shift])->id]);
+    [$sup, $shift] = ($this->supervisor)();
+    $own = IncidentFixtures::reported(['consult_id' => ($this->consult)(['duty_shift_id' => $shift])->id]);
     $other = IncidentFixtures::reported(['consult_id' => ($this->consult)(['duty_shift_id' => DutyShift::factory()->create()->id])->id]);
     $none = ($this->reported)();
 
@@ -187,12 +208,8 @@ it('shows a supervisor the incidents of their own shift alone, and lets them do 
     foreach ([$other, $none] as $hidden) {
         SupportFixtures::get($sup, steps24_url($sup, $hidden))->assertNotFound();
         steps24_do($sup, $hidden, 'take')->assertNotFound();
-        steps24_do($sup, $hidden, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertNotFound();
     }
-    expect(steps24_one($sup, $own)['urls']['raise'])->toBeNull();
-    steps24_do($sup, $own, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertSessionHasErrors('form');
     steps24_do($sup, $own, 'take')->assertSessionHasNoErrors();
-    steps24_do($sup, $own, 'raise', ['severity' => 'death', 'note' => 'The patient died on Thursday.'])->assertSessionHasNoErrors();
     steps24_do($sup, $own, 'action', ['cause' => 'Why', 'actions' => 'What'])->assertSessionHasNoErrors();
     expect(steps24_one($sup, $own)['urls'])->toMatchArray(['close' => null, 'again' => null]);
     steps24_do($sup, $own, 'close')->assertForbidden();

@@ -11,7 +11,7 @@ import AdminList from '@/pages/admin/incidents/list';
 import AdminOne from '@/pages/admin/incidents/one';
 import ConsoleList from '@/pages/console/incidents/list';
 import ConsoleOne from '@/pages/console/incidents/one';
-import { incidentList, incidentOne } from './samples';
+import { incidentList, incidentOne } from '@/kit/test/incident-samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
