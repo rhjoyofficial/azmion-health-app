@@ -88,7 +88,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
 // plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
-const SETTINGS_NOT_READ_YET_MAX = 113;
+const SETTINGS_NOT_READ_YET_MAX = 105;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -102,10 +102,9 @@ const SETTINGS_NOT_READ_YET = [
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka',
     'fraud.max_accounts_per_device',
-    'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
+    'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
-    'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'low_data.video_off_by_default', 'loyalty.window_days',
+    'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
     'payouts.run_weekday', 'payouts.schedule',
@@ -122,11 +121,11 @@ const SETTINGS_NOT_READ_YET = [
     'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years',
     'retention.incidents.years',
-    'retention.operations.years', 'retention.perks.years', 'retention.quality.years',
+    'retention.operations.years', 'retention.quality.years',
     'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
-    'support.first_reply_hours', 'tokens.default_earn_per_taka',
-    'tokens.expiry_days',
+    'support.first_reply_hours',
+
     'vault.ocr',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
@@ -149,7 +148,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-22: read at run time by name, like the others.
     'rate_limits.service_orders', 'rate_limits.partner_actions',
     // plan-WP-14: earning (14b) reads the first one.
-    'tokens.max_earn_bp', 'rate_limits.coupon_check',
+    'rate_limits.coupon_check',
 ];
 
 /**

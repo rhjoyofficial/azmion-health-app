@@ -6,7 +6,6 @@ namespace App\Modules\Perks\Support;
 
 use App\Core\Http\RateLimits;
 use App\Modules\Payments\Support\PaymentProblem;
-use App\Modules\Perks\Models\Coupon;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -20,11 +19,14 @@ final readonly class CodeTries
     /**
      * Counted before anybody looks, and given back when there is such a code: of many guesses at the same moment all are counted.
      *
-     * @param  Closure(): ?Coupon  $find
+     * @template TCode of object
+     *
+     * @param  Closure(): (TCode|null)  $find
+     * @return TCode|null
      *
      * @throws PaymentProblem too_many_codes (429); without a code everything still works
      */
-    public function look(string $userId, Closure $find): ?Coupon
+    public function look(string $userId, Closure $find): ?object
     {
         $counts = ['per_account' => $userId, 'per_ip' => RateLimits::ip($this->request)];
         foreach ($counts as $part => $of) {
@@ -33,13 +35,13 @@ final readonly class CodeTries
                 throw new PaymentProblem('too_many_codes', 429, 'coupon', ['retry_after_seconds' => $wait, 'minutes' => intdiv($wait + 59, 60)]);
             }
         }
-        $coupon = $find();
-        if ($coupon !== null) {
+        $found = $find();
+        if ($found !== null) {
             foreach ($counts as $part => $of) {
                 RateLimits::giveBack(self::LIMITER, $part, $of);
             }
         }
 
-        return $coupon;
+        return $found;
     }
 }

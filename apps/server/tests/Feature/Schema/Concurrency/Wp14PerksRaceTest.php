@@ -14,9 +14,18 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Support\HandRefund;
+use App\Modules\Perks\Actions\CountPerks;
+use App\Modules\Perks\Actions\PayInvites;
+use App\Modules\Perks\Actions\RedeemInvite;
 use App\Modules\Perks\Actions\SaveCoupon;
 use App\Modules\Perks\Models\Coupon;
+use App\Modules\Perks\Models\InviteRedemption;
+use App\Modules\Perks\Models\LoyaltyStatus;
+use App\Modules\Perks\Models\PerkCredit;
 use App\Modules\Perks\Models\TokenLot;
+use App\Modules\Perks\Support\InviteCodes;
+use App\Modules\Perks\Support\TokenPurse;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\BookingFixtures;
@@ -27,7 +36,7 @@ use Tests\Support\RacePair;
 
 /*
  * The races of discounts (plan-WP-14, R1, R2, R4 to R6, R15, R16): two connections that commit, at READ COMMITTED and at REPEATABLE READ. Whoever
- * wins, a code is used as often as it may be, a token once, and nothing comes back twice. R3 and R7 to R14 need the counting of 14b.
+ * wins, a code is used as often as it may be, a token once, and nothing comes back twice. The races of earning stand below.
  */
 
 beforeEach(function (): void {
@@ -186,3 +195,147 @@ it('R16: the terms change in the moment somebody asks for the code: what is aske
     expect($answer)->toBe(['waited' => true, 'value' => $asksFirst ? null : false, 'error' => $asksFirst ? '23514' : null])
         ->and($this->pair->on(fn (): array => [Coupon::query()->sole()->value_taka, MoneyApproval::query()->sole()->amount_taka]))->toBe($asksFirst ? [50, 2050] : [100, 4100]);
 })->with(RacePair::LEVELS)->with(['the question first' => true, 'the change first' => false]);
+
+/*
+ * The races of earning (WP-14b). The database asks its own clock about months and days here, so these run today and not in January 2027.
+ */
+describe('earning', function (): void {
+    beforeEach(function (): void {
+        // The installed clock stops every now() of PHP, so the real time is asked of PHP itself.
+        $this->clock->set(CarbonImmutable::instance(new DateTimeImmutable));
+        $this->credits = fn (int ...$taka): array => $this->pair->committed(function () use ($taka): array {
+            return array_map(fn (int $one): PerkCredit => Perks::finished($this->user, $one), $taka);
+        });
+        $this->count = static fn (PerkCredit $credit): Closure => static function () use ($credit): ?string {
+            app()->forgetScopedInstances();
+
+            return app(CountPerks::class)->handle($credit->id);
+        };
+        $this->tokens = fn (?string $userId = null): array => $this->pair->on(fn (): array => TokenLot::query()->where('user_id', $userId ?? $this->user->id)->orderBy('id')->get()
+            ->map(static fn (TokenLot $lot): array => [$lot->amount, $lot->remaining, $lot->expired_tokens])->all());
+        /** Friends of these inviters whose consult counted last month, each with this phone. */
+        $this->friends = fn (array $inviters, ?string $phone = null): array => $this->pair->committed(fn (): array => array_map(function (User $inviter) use ($phone): InviteRedemption {
+            $friend = User::factory()->create();
+            $credit = Perks::finished($friend);
+            app()->forgetScopedInstances();
+            app(CountPerks::class)->handle($credit->id);
+            Perks::past('perk_credits', $credit->id, ['counted_at' => CarbonImmutable::now('Asia/Dhaka')->startOfMonth()->subDay()]);
+
+            return InviteRedemption::query()->create(['invite_code_id' => InviteCodes::of($inviter->id)->id, 'invitee_user_id' => $friend->id,
+                'device_fingerprint_hash' => $phone === null ? null : hash('sha256', $phone, true)]);
+        }, $inviters));
+        $this->pay = static fn (string $codeId): Closure => static function () use ($codeId): string {
+            app()->forgetScopedInstances();
+            app(PayInvites::class)->handle($codeId, CarbonImmutable::now('Asia/Dhaka')->startOfMonth());
+
+            return 'asked';
+        };
+        $this->paid = fn (): int => $this->pair->on(fn (): int => InviteRedemption::query()->whereNotNull('qualified_at')->count());
+    });
+
+    it('R3: a lot ends while a payment puts it aside: one of them, never both', function (string $level, bool $endFirst): void {
+        // Three seconds good for the database; the clock of the payment stands still, so it still sees them.
+        $lot = $this->pair->committed(fn (): TokenLot => Perks::tokens($this->user->id, 6000, now()->addSeconds(3)->toIso8601String()));
+        $end = function (): int {
+            app()->forgetScopedInstances();
+            $before = $this->clock->now();
+            $this->clock->set($before->addSeconds(5));
+            try {
+                return DB::transaction(fn (): int => app(TokenPurse::class)->end($this->user->id));
+            } finally {
+                $this->clock->set($before);
+            }
+        };
+        $start = ($this->start)($this->user, $this->booking, 450, null, 50);
+        if ($endFirst) {
+            sleep(4); // The database asks its own clock whether the last day is over, and that one stands still once the race began.
+        }
+        $answer = $endFirst ? $this->pair->raceThenAgain($level, $end, $start) : $this->pair->raceThenAgain($level, $start, $end);
+
+        [$held, $left] = $this->pair->on(fn (): array => [(int) DB::table('token_holds')->whereNull('closed_at')->sum('tokens'), $lot->refresh()->remaining]);
+        expect($answer['waited'])->toBeTrue()->and([$held, $left])->toBe($endFirst ? [0, 0] : [6000, 6000]);
+        if (! $endFirst) {
+            expect($answer)->toBe(['waited' => true, 'value' => 0, 'error' => null]);
+        }
+    })->with(RacePair::LEVELS)->with(['the end first' => true, 'the payment first' => false]);
+
+    it('R7: two workers count one basket: one lot', function (string $level): void {
+        [$credit] = ($this->credits)(500);
+        $answer = $this->pair->raceThenAgain($level, ($this->count)($credit), ($this->count)($credit));
+        expect($answer)->toBe(['waited' => true, 'value' => null, 'error' => null])->and(($this->tokens)())->toBe([[500, 500, null]]);
+    })->with(RacePair::LEVELS);
+
+    it('R18: two consults of one person count in the same moment: the step knows both', function (string $level): void {
+        [$one, $two] = ($this->credits)(500, 400);
+        // The row of the step stands already: a new one would make the second wait by itself.
+        $this->pair->committed(fn () => LoyaltyStatus::factory()->create(['user_id' => $this->user->id, 'tier_id' => null, 'computed_at' => now()->subDay()]));
+        $answer = $this->pair->raceThenAgain($level, ($this->count)($one), ($this->count)($two));
+        expect($answer)->toBe(['waited' => true, 'value' => $this->user->id, 'error' => null])
+            ->and($this->pair->on(fn (): array => [(int) DB::table('loyalty_status')->value('spend_taka_window'), (int) DB::table('loyalty_status')->value('paid_consults_window')]))->toBe([900, 2]);
+    })->with(RacePair::LEVELS);
+
+    it('R8: two friends count at the last reward of the inviter: one is paid', function (string $level): void {
+        $this->pair->committed(fn () => Pay::set('invite.max_rewards', 1));
+        [$one] = ($this->friends)([$this->user, $this->user]);
+        $answer = $this->pair->raceThenAgain($level, ($this->pay)($one->invite_code_id), ($this->pay)($one->invite_code_id));
+        expect($answer)->toBe(['waited' => true, 'value' => 'asked', 'error' => null])->and(($this->paid)())->toBe(1);
+    })->with(RacePair::LEVELS);
+
+    it('R10: one phone and two inviters: one reward', function (string $level): void {
+        [$one, $two] = ($this->friends)([$this->user, $this->pair->committed(fn (): User => User::factory()->create())], 'one phone');
+        $answer = $this->pair->raceThenAgain($level, ($this->pay)($one->invite_code_id), ($this->pay)($two->invite_code_id));
+        expect($answer)->toBe(['waited' => true, 'value' => 'asked', 'error' => null])->and(($this->paid)())->toBe(1);
+    })->with(RacePair::LEVELS);
+
+    it('R11: tokens end while a consult of the same person counts: both are done', function (string $level, bool $endFirst): void {
+        [$credit] = ($this->credits)(500);
+        $this->pair->committed(function (): void {
+            $lot = Perks::tokens($this->user->id, 1000);
+            Pay::commitChecks();
+            Perks::past('token_lots', $lot->id, ['expires_at' => now()->subMinute()]);
+        });
+        $end = fn (): int => DB::transaction(fn (): int => app(TokenPurse::class)->end($this->user->id));
+        $count = ($this->count)($credit);
+        $endFirst ? $this->pair->raceThenAgain($level, $end, $count) : $this->pair->raceThenAgain($level, $count, $end);
+        $tokens = ($this->tokens)();
+        sort($tokens);
+        expect($tokens)->toBe([[500, 500, null], [1000, 0, 1000]]);
+    })->with(RacePair::LEVELS)->with(['the end first' => true, 'the counting first' => false]);
+
+    it('R12: two people take the code of each other: one can', function (string $level): void {
+        [$other, $mine, $theirs] = $this->pair->committed(function (): array {
+            $other = User::factory()->create();
+
+            return [$other, InviteCodes::of($this->user->id)->code, InviteCodes::of($other->id)->code];
+        });
+        $takes = static fn (User $who, string $code): Closure => static function () use ($who, $code): string {
+            app()->forgetScopedInstances();
+            app(RedeemInvite::class)->handle($who, $code, null);
+
+            return 'taken';
+        };
+        $answer = $this->pair->raceThenAgain($level, $takes($this->user, $theirs), $takes($other, $mine));
+        expect($answer['error'])->toBe('invite_wrong')->and($this->pair->on(fn (): int => InviteRedemption::query()->count()))->toBe(1);
+    })->with(RacePair::LEVELS);
+
+    it('R14 and R17: money goes back while the consult counts or the inviter is paid: only for what is still here', function (string $level, bool $isInvite): void {
+        if ($isInvite) {
+            [$invite] = ($this->friends)([$this->user]);
+            $basketId = $this->pair->on(fn (): string => Checkout::query()->where('payer_user_id', $invite->invitee_user_id)->sole()->id);
+            $second = ($this->pay)($invite->invite_code_id);
+        } else {
+            [$credit] = ($this->credits)(500);
+            [$basketId, $second] = [$credit->checkout_id, ($this->count)($credit)];
+        }
+        $all = static function () use ($basketId): string {
+            DB::transaction(static function () use ($basketId): void {
+                Perks::past('checkouts', $basketId, ['status' => 'refunded', 'refunded_taka' => 500]);
+            });
+
+            return 'all back';
+        };
+        $answer = $this->pair->raceThenAgain($level, $all, $second);
+        expect($answer['waited'])->toBeTrue()->and($answer['error'])->toBeNull();
+        $isInvite ? expect(($this->paid)())->toBe(0) : expect($this->pair->on(fn (): string => $credit->refresh()->state))->toBe('dropped')->and(($this->tokens)())->toBe([]);
+    })->with(RacePair::LEVELS)->with(['a consult that counts' => false, 'an inviter who is paid' => true]);
+});

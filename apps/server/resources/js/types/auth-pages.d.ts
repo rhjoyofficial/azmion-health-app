@@ -99,10 +99,12 @@ export type SignUpDetailsPageProps = {
     sexes: ('female' | 'male' | 'other')[];
     languages: ('bn' | 'en')[];
     pinLength: 6;
+    /** `invite.enabled`: ask for the code of whoever invited them. */
+    takesInvites: boolean;
     problem: AuthProblem | null;
     /**
      * POST { name, birth_date (DD/MM/YYYY as typed), sex, district_id, upazila_id, language, pin,
-     * pin_confirmation }.
+     * pin_confirmation, invite_code? }.
      */
     actions: { submit: string; back: string };
 };

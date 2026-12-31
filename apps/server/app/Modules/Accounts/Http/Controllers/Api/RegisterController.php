@@ -21,7 +21,7 @@ final class RegisterController
     {
         $ticket = RateLimits::currentTicket($request) ?? throw CodeProblem::ticketInvalid();
         $result = $register->handle(Surface::PatientApp, $ticket, $request->details(), (array) $request->input('ticks'),
-            (array) $request->input('versions'), (string) $request->input(ShownLocale::FIELD), DeviceInfo::fromRequest($request, Surface::PatientApp));
+            (array) $request->input('versions'), (string) $request->input(ShownLocale::FIELD), DeviceInfo::fromRequest($request, Surface::PatientApp), $request->inviteCode());
 
         return SignInController::answer($result, 201);
     }

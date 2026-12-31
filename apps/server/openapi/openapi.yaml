@@ -1907,6 +1907,161 @@ paths:
                 '403': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /me/perks:
+        get:
+            operationId: showMyTokens
+            summary: 'My reward tokens: how many, what they are worth, and when which part ends.'
+            description: 'parts are the tokens that may be used now by the last day on which they are good (Dhaka), the first to end first. waiting says that a consult will still be counted; tokens come some days after it.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The tokens of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/MyTokens',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/reward-tokens/ledger:
+        get:
+            operationId: listMyTokenMoves
+            summary: 'Where my tokens came from and where they went, the newest first.'
+            description: 'tokens is below zero when they were spent or ended. All invite rewards of one month are one line with month and no day.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/TokenMove',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/loyalty:
+        get:
+            operationId: showMySteps
+            summary: 'The discount steps that count for me now.'
+            description: 'They come off the price by themselves. No progress to a next step is told.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The steps of now, or null.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        { $ref: '#/components/schemas/MySteps' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/invite-code:
+        get:
+            operationId: showMyInviteCode
+            summary: 'My invite code, and what it has brought.'
+            description: 'The code is made at the first asking. The two numbers change once a month; no friend is named. Problem: invites_paused (409).'
+            tags: [Payments]
+            security:
+                - bearer: []
+            responses:
+                '200':
+                    description: The code and the numbers.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/MyInviteCode',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /invites/redeem:
+        post:
+            operationId: redeemInvite
+            summary: 'I was invited: this is the code of whoever invited me.'
+            description: 'Once, and only before the first payment. Problems: invite_wrong (422), invite_taken, invite_late and invites_paused (409), too_many_codes (429, with retry_after_seconds).'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [invite_code]
+                            properties:
+                                invite_code: { type: string, maxLength: 40 }
+            responses:
+                '201':
+                    description: It is taken.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        additionalProperties: false
+                                        required: [taken]
+                                        properties:
+                                            taken:
+                                                { type: boolean, enum: [true] }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/dues:
         get:
             operationId: listMyDues
@@ -2966,6 +3121,12 @@ paths:
                                 language: { type: string, enum: [bn, en] }
                                 pin: { type: string }
                                 pin_confirmation: { type: string }
+                                invite_code:
+                                    {
+                                        type: [string, 'null'],
+                                        maxLength: 40,
+                                        description: 'The code of whoever invited them. An unknown one is passed over and the account is made.',
+                                    }
             responses:
                 '201': { $ref: '#/components/responses/SignInStep' }
                 '409': { $ref: '#/components/responses/Problem' }
@@ -9255,6 +9416,8 @@ components:
                     coupon_taka,
                     uses_tokens,
                     most_token_taka,
+                    free_tokens,
+                    first_end,
                     is_paid_by_another,
                     running,
                     running_checkout_id,
@@ -9303,6 +9466,20 @@ components:
                         minimum: 0,
                         description: 'What the own tokens could pay of this. 0: offer no tokens.',
                     }
+                free_tokens:
+                    {
+                        type: integer,
+                        minimum: 0,
+                        description: 'All own tokens that may be used now.',
+                    }
+                first_end:
+                    type: [object, 'null']
+                    description: 'The tokens that end first. All days: GET /me/perks.'
+                    additionalProperties: false
+                    required: [last_day, tokens]
+                    properties:
+                        last_day: { type: string, format: date }
+                        tokens: { type: integer, minimum: 1 }
                 is_paid_by_another: { type: boolean }
                 running: { type: [string, 'null'], enum: [this, due, null] }
                 running_checkout_id: { type: [string, 'null'], format: uuid }
@@ -9411,6 +9588,76 @@ components:
                     }
                 taka: { type: integer }
                 at: { type: string, format: date-time }
+        MyTokens:
+            type: object
+            additionalProperties: false
+            required: [tokens, worth_taka, tokens_per_taka, parts, waiting]
+            properties:
+                tokens: { type: integer, minimum: 0 }
+                worth_taka: { type: integer, minimum: 0 }
+                tokens_per_taka: { type: integer, minimum: 1 }
+                parts:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [tokens, last_day]
+                        properties:
+                            tokens: { type: integer, minimum: 1 }
+                            last_day: { type: string, format: date }
+                waiting: { type: boolean }
+        TokenMove:
+            type: object
+            additionalProperties: false
+            required: [id, what, tokens, day, month]
+            properties:
+                id: { type: string, format: uuid }
+                what:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                earned,
+                                shop,
+                                invite,
+                                returned,
+                                spent,
+                                ended,
+                                other,
+                            ],
+                    }
+                tokens: { type: integer }
+                day: { type: [string, 'null'], format: date }
+                month:
+                    {
+                        type: [string, 'null'],
+                        description: 'YYYY-MM, only for invites.',
+                    }
+        MySteps:
+            type: object
+            additionalProperties: false
+            required: [loyalty, shop]
+            properties:
+                loyalty: { $ref: '#/components/schemas/MyStep' }
+                shop: { $ref: '#/components/schemas/MyStep' }
+        MyStep:
+            type: [object, 'null']
+            additionalProperties: false
+            required: [name_en, name_bn, percent_bp, most_taka, last_day]
+            properties:
+                name_en: { type: string }
+                name_bn: { type: string }
+                percent_bp: { type: integer, minimum: 0 }
+                most_taka: { type: [integer, 'null'], minimum: 0 }
+                last_day: { type: [string, 'null'], format: date }
+        MyInviteCode:
+            type: object
+            additionalProperties: false
+            required: [code, friends_counted, tokens]
+            properties:
+                code: { type: string }
+                friends_counted: { type: integer, minimum: 0 }
+                tokens: { type: integer, minimum: 0 }
         OpenDue:
             type: object
             additionalProperties: false

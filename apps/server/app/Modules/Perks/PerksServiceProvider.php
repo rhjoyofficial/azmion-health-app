@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Perks;
 
+use App\Core\Auth\Contracts\InviteDoor;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Modules\Payments\Contracts\ConsultFinal;
 use App\Modules\Payments\Contracts\Discounts;
 use App\Modules\Payments\Contracts\PerkTerms;
+use App\Modules\Perks\Actions\RedeemInvite;
 use App\Modules\Perks\DataRights\PerksSection;
 use App\Modules\Perks\Support\AgreedTerms;
 use App\Modules\Perks\Support\ConsultCredits;
@@ -22,6 +24,7 @@ final class PerksServiceProvider extends ServiceProvider
         Discounts::class => PerkDiscounts::class,
         PerkTerms::class => AgreedTerms::class,
         ConsultFinal::class => ConsultCredits::class,
+        InviteDoor::class => RedeemInvite::class,
     ];
 
     public function register(): void
@@ -33,6 +36,7 @@ final class PerksServiceProvider extends ServiceProvider
     {
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/admin.php');
+            Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         }
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
+use App\Core\Auth\Contracts\InviteDoor;
 use App\Core\Http\RateLimits;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\ConsentStatus;
@@ -62,7 +63,7 @@ final class SignUpController
         return redirect('/app/sign-up/details', 303);
     }
 
-    public function showDetails(Request $request, SettingsService $settings): Response|RedirectResponse
+    public function showDetails(Request $request, SettingsService $settings, InviteDoor $invites): Response|RedirectResponse
     {
         if (! $this->inSignUp($request, SignInStep::SignUpDetails)) {
             return $this->inSignUp($request) ? redirect('/app/sign-up/consent', 303) : AuthPages::restart($request, Surface::PatientWeb);
@@ -75,6 +76,7 @@ final class SignUpController
             'sexes' => ['female', 'male', 'other'],
             'languages' => ['bn', 'en'],
             'pinLength' => 6,
+            'takesInvites' => $invites->isOpen(),
             'problem' => AuthPages::problem($request),
             'actions' => ['submit' => '/app/sign-up/details', 'back' => '/app/sign-up/back'],
         ]);
@@ -93,7 +95,7 @@ final class SignUpController
             return $this->back($request);
         }
         $result = $register->handle(Surface::PatientWeb, $ticket, $request->details(), (array) $ticks['ticks'], (array) $ticks['versions'], $shownLocale,
-            DeviceInfo::fromRequest($request, Surface::PatientWeb));
+            DeviceInfo::fromRequest($request, Surface::PatientWeb), $request->inviteCode());
 
         return AuthPages::follow($request, Surface::PatientWeb, $result);
     }

@@ -42,6 +42,8 @@ const none: PriceDiscount = {
     usesTokens: false,
     mostTokenTaka: 100,
     mostTokens: 12000,
+    freeTokens: 13300,
+    firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
 };
 const page: PayPage = { ...payPage, withWallet: null, discount: none };
 
@@ -195,6 +197,36 @@ describe('a code', () => {
 });
 
 describe('tokens', () => {
+    it('say how many there are and when the first of them end', () => {
+        renderKit(<Pay {...page} />);
+        expect(
+            screen.getByText(
+                'You can use 13,300 tokens now. 300 of them are good until 28/02/2027.',
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it('say so also when they are too few to pay with, and one day is enough for all', () => {
+        renderKit(
+            <Pay
+                {...page}
+                discount={{
+                    ...none,
+                    mostTokenTaka: 0,
+                    mostTokens: 0,
+                    freeTokens: 100,
+                    firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 100 },
+                }}
+            />,
+        );
+        expect(
+            screen.getByText(
+                'You can use 100 tokens now. They are good until 28/02/2027.',
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('switch')).toBeNull();
+    });
+
     it('are used when the person switches them on', async () => {
         const user = userEvent.setup();
         server();
