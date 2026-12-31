@@ -563,7 +563,7 @@ describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
         expect($default)->toEqual([
             'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false, 'complaint_answer' => true,
             'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
-            'order_ended' => true, 'partner_waiting' => true,
+            'order_ended' => true, 'partner_waiting' => true, 'order_priced' => true,
         ]);
         crossCheckSave(SmsByNotice::KEY, ['payment' => true] + $default);
         // A name that is missing counts as its default, so a later package can add one.

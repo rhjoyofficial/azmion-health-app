@@ -41,6 +41,7 @@ const order = {
     partner: 'Green Lab',
     status: 'requested',
     isPaid: true,
+    isCallDue: false,
     isLate: true,
     answerBy: '2027-01-16T06:00:00Z',
     orderedAt: '2027-01-15T06:00:00Z',
@@ -50,6 +51,7 @@ const order = {
 const orders: OfficeOrdersPage = {
     orders: list({ ...order, url: AT }),
     late: 1,
+    toCall: 0,
     seesOrders: true,
     owedUrl: '/admin/service-orders/owed',
 };
@@ -89,6 +91,7 @@ const page: OfficeOrderPage = {
         ],
         withdrawReasons: ['wrong_person', 'wrong_file', 'unreadable'],
         phoneUrl: `${AT}/phone`,
+        handledUrl: null,
     },
     stop: {
         url: `${AT}/stop`,
@@ -125,22 +128,26 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe.each(LOOKS)('the pages in %s', (...look) => {
-    it(`have nothing against a screen reader, ${lookName(...look)}`, async () => {
-        const [locale, theme] = look;
-        applyTheme(theme);
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'the pages in %s',
+    (_name, look) => {
+        it('have nothing against a screen reader', async () => {
+            applyTheme(look.theme);
 
-        for (const one of [
-            <ServiceOrders key="list" {...orders} />,
-            <ServiceOrder key="one" {...page} />,
-            <Owed key="owed" {...owed} />,
-        ]) {
-            const { container, unmount } = renderKit(one, { locale });
-            await expectNoAxeViolations(container);
-            unmount();
-        }
-    });
-});
+            for (const one of [
+                <ServiceOrders key="list" {...orders} />,
+                <ServiceOrder key="one" {...page} />,
+                <Owed key="owed" {...owed} />,
+            ]) {
+                const { container, unmount } = renderKit(one, {
+                    locale: look.locale,
+                });
+                await expectNoAxeViolations(container);
+                unmount();
+            }
+        });
+    },
+);
 
 describe('the list', () => {
     it('says how many are late, and leads to them', () => {
@@ -222,6 +229,20 @@ describe('one order', () => {
         expect(
             await screen.findByRole('link', { name: /1711/ }),
         ).toHaveAttribute('href', 'tel:01711000111');
+    });
+
+    it('asks for a call when the prescription changed on the way, and says that it is made', async () => {
+        const user = userEvent.setup();
+        show({
+            order: { ...order, isCallDue: true },
+            details: { ...page.details!, handledUrl: `${AT}/handled` },
+        });
+        expect(screen.getByText(say('call_text'))).toBeVisible();
+        await user.click(
+            screen.getByRole('button', { name: say('call_done') }),
+        );
+
+        expect(post.mock.lastCall?.slice(0, 2)).toEqual([`${AT}/handled`, {}]);
     });
 
     it('is the money and nothing else for finance', () => {

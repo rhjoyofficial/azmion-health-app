@@ -443,6 +443,12 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'partner orders, newest first, for the office' => [
         'SELECT * FROM service_orders ORDER BY created_at DESC, id DESC LIMIT 20', [], 'service_orders_created_index',
     ],
+    'parcels our office has to phone about (plan-WP-22 decision 6)' => [
+        'SELECT count(*) FROM service_orders WHERE call_due_at IS NOT NULL', [], 'service_orders_call_index',
+    ],
+    'orders of one version of a prescription (plan-WP-22 decisions 6 and 7)' => [
+        "SELECT id FROM service_orders WHERE prescription_version_id = ? AND status = 'completed'", [INDEX_USE_ID], 'service_orders_paper_index',
+    ],
     'my orders' => [
         'SELECT * FROM service_orders WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'service_orders_person_index',
     ],

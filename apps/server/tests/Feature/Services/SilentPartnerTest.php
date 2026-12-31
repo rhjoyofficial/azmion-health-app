@@ -140,21 +140,22 @@ it('tells the patient of the yes and of the no, and the partner when the patient
 });
 
 it('sends no SMS that is not true any more, or to a login that was taken off', function (): void {
+    $gone = Svc::partnerLogin($this->lab);
     silent22_at('2027-01-15 10:00:00');
-    $sms = MessageLog::query()->where('template_key', 'order.waiting')->where('channel', 'sms')->sole();
-    expect(app(AskAgain::class)->reasonNotToSend($sms))->toBeNull();
+    $of = fn (User $login): MessageLog => MessageLog::query()->where('template_key', 'order.waiting')->where('channel', 'sms')->where('user_id', $login->id)->sole();
+    $sms = $of($this->desk);
+    expect(app(AskAgain::class)->reasonNotToSend($sms))->toBeNull()->and(app(AskAgain::class)->reasonNotToSend($of($gone)))->toBeNull();
 
-    DB::table('partner_users')->where('user_id', $this->desk->id)->update(['revoked_at' => $this->clock->now()]);
+    DB::table('partner_users')->where('user_id', $gone->id)->update(['revoked_at' => $this->clock->now()]);
     app()->forgetScopedInstances();
-    expect(app(AskAgain::class)->reasonNotToSend($sms))->toBe('not_in_circle');
+    expect(app(AskAgain::class)->reasonNotToSend($of($gone)))->toBe('not_in_circle')->and(app(AskAgain::class)->reasonNotToSend($sms))->toBeNull();
 
-    DB::table('partner_users')->where('user_id', $this->desk->id)->update(['revoked_at' => null]);
-    app()->forgetScopedInstances();
     app(AnswerOrder::class)->accept($this->desk, $this->order->id);
     expect(app(AskAgain::class)->reasonNotToSend($sms))->toBe('not_true_any_more');
 });
 
 it('says on both pages until when the answer comes', function (): void {
+    PeopleFixtures::web($this->user);
     [, $mine] = PeopleFixtures::page("/app/people/{$this->person->id}/orders/{$this->order->id}");
     OfficeFixtures::signIn($this->desk);
     [, $theirs] = PeopleFixtures::page("/admin/partner/orders/{$this->order->id}");
