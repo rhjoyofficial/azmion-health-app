@@ -169,6 +169,23 @@ it('gives one answer for the prescription and for its paper in the records, howe
         ->and(fn () => $filter->hiddenIds(PeopleFixtures::patient('A Stranger')[0], $this->person->id, 'prescription'))->toThrow(NotFoundHttpException::class);
 });
 
+it('goes from the paper in the records on to the prescription, and is the 404 of an unknown paper when the consult is hidden', function (string $kind): void {
+    $reader = ($this->reader)($kind);
+    $paper = ($this->sign)();
+    $item = VaultItem::query()->where('prescription_version_id', $paper->current_version_id)->sole();
+    $open = function (User $who) use ($item): array {
+        PeopleFixtures::web($who);
+        $answer = PeopleFixtures::visit("/app/people/{$this->person->id}/vault/items/{$item->id}");
+
+        return [$answer->status(), $answer->isRedirect() ? parse_url((string) $answer->headers->get('Location'), PHP_URL_PATH) : null];
+    };
+    $goesOn = [302, "/app/prescriptions/{$paper->id}"];
+    expect($open($reader))->toBe($goesOn)->and($open($this->owner))->toBe($goesOn);
+
+    ($this->hide)($paper->consult_id);
+    expect($open($reader))->toBe([404, null])->and($open($this->owner))->toBe($goesOn);
+})->with(['caregiver', 'adult with a share']);
+
 it('asks no query more for a long list of notices', function (): void {
     $caregiver = ($this->reader)('caregiver');
     $papers = [($this->sign)(), ($this->sign)('loratadine')];
