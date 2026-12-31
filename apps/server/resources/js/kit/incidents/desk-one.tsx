@@ -155,7 +155,11 @@ export function DeskIncident({
                 />
             )}
             {page.aidsUrl === null ? null : (
-                <Button asChild variant="secondary" className="self-start">
+                <Button
+                    asChild
+                    variant="secondary"
+                    className="h-auto max-w-full self-start py-2 whitespace-normal"
+                >
                     <Link href={page.aidsUrl}>{t('incident_desk.aids')}</Link>
                 </Button>
             )}

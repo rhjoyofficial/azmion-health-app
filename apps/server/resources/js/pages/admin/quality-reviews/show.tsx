@@ -106,7 +106,11 @@ export default function QualityReview(page: QualityReviewPage) {
                 />
             )}
             {page.urls.aids === null ? null : (
-                <Button asChild variant="secondary" className="self-start">
+                <Button
+                    asChild
+                    variant="secondary"
+                    className="h-auto max-w-full self-start py-2 whitespace-normal"
+                >
                     <Link href={page.urls.aids}>
                         {t('recording_office.reviews.aids')}
                     </Link>
@@ -121,7 +125,7 @@ export default function QualityReview(page: QualityReviewPage) {
             ) : (
                 <Button
                     variant="secondary"
-                    className="self-start"
+                    className="h-auto max-w-full self-start py-2 whitespace-normal"
                     onClick={() => setFormOpen(true)}
                 >
                     {t('recording_office.reviews.form')}
