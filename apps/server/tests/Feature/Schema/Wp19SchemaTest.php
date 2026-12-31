@@ -11,6 +11,7 @@ use App\Modules\Doctors\Models\Speciality;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\Support\IndexPlan;
 
 /*
