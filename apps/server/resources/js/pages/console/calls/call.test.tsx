@@ -157,8 +157,8 @@ describe('after a short call', () => {
 
 describe('beside the call', () => {
     it.each([
-        ['messages', doctorPage.urls.messages],
-        ['papers', doctorPage.urls.papers],
+        ['messages', doctorPage.urls.messages!],
+        ['papers', doctorPage.urls.papers!],
     ])(
         'asks for the %s, and again when the live line says so',
         async (what, url) => {
@@ -177,16 +177,16 @@ describe('beside the call', () => {
         show(asksEnough);
 
         await waitFor(() =>
-            expect(sent(doctorPage.urls.messages)).toHaveLength(1),
+            expect(sent(doctorPage.urls.messages!)).toHaveLength(1),
         );
-        expect(sent(doctorPage.urls.papers)).toHaveLength(1);
+        expect(sent(doctorPage.urls.papers!)).toHaveLength(1);
     });
 });
 
 it('takes everything of the patient off the page when the consult is no longer theirs', async () => {
     show();
     requestJson.mockImplementation(async (url: string) =>
-        url === doctorPage.urls.messages
+        url === doctorPage.urls.messages!
             ? {
                   ok: true,
                   status: 200,
