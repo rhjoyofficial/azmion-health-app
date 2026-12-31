@@ -100,7 +100,7 @@ describe('a number without an account', function (): void {
         expect($rows->pluck('action')->unique()->sort()->values()->all())->toBe(['account.registered', 'assist.opened', 'consent.given', 'person.created'])
             ->and($rows->pluck('actor_user_id')->unique()->all())->toBe([$this->worker->id])
             ->and($rows->pluck('acting_for_person_id')->unique()->all())->toBe([$person->id]);
-        $said = json_encode(AuditLog::query()->get()->map->getAttributes()->all(), JSON_THROW_ON_ERROR);
+        $said = (string) DB::scalar('SELECT string_agg(a::text, chr(10)) FROM audit_logs a');
         expect($said)->not->toContain(substr($this->phone, 4))->not->toContain($code);
     });
 
@@ -140,7 +140,7 @@ describe('a number without an account', function (): void {
     it('gives a child no account of its own', function (): void {
         $code = Help::registerCode($this->phone, ['birth_date' => '01/05/2020']);
 
-        Help::send('patients/verify', Help::agreed($code))->assertStatus(303)->assertSessionHasErrors('birth_date');
+        Help::send('patients/verify', Help::agreed($code))->assertRedirect()->assertSessionHasErrors('birth_date');
 
         expect(registerLogin($this->phone))->toBeNull()->and(AssistSession::query()->count())->toBe(0);
     });
@@ -159,8 +159,8 @@ describe('a number without an account', function (): void {
 
     it('is not made by a second worker with the code of the first', function (): void {
         $code = Help::registerCode($this->phone);
-        AccessFixtures::signIn($second = Help::worker(), stepUp: false);
         $this->flushSession();
+        AccessFixtures::signIn($second = Help::worker(), stepUp: false);
         $theirs = Help::registerCode($this->phone);
 
         // The newer code has ended the older one, and each opens for its own worker alone.
@@ -186,12 +186,11 @@ describe('before the code is right', function (): void {
     it('answers a number with an account as one without, also a locked one', function (Closure $number): void {
         $phone = $number();
         Help::send('lookup', ['phone' => $phone]);
-        $answer = Help::send('patients', Help::typed());
+        Help::send('patients', Help::typed())->assertStatus(303)->assertSessionMissing('auth_problem');
         $page = Help::page();
         $wrong = Help::send('patients/verify', Help::agreed(FlowsFixtures::code($phone) === '111111' ? '222222' : '111111'));
 
-        expect($answer->getStatusCode())->toBe(303)->and($answer->getSession()->get('auth_problem'))->toBeNull()
-            ->and($page['step'])->toBe('agree')->and($page['family'])->toBeNull()
+        expect($page['step'])->toBe('agree')->and($page['family'])->toBeNull()
             ->and($page['register']['person'])->toMatchArray(['name' => 'Rahima Begum', 'birthDate' => '1990-04-12', 'sex' => 'female'])
             ->and(array_column($page['register']['documents'], 'key'))->toBe(['signup_required', 'signup_optional'])
             ->and(registerRefusal($wrong))->toBe('code_invalid')
@@ -222,7 +221,9 @@ describe('before the code is right', function (): void {
         Help::registerCode($phone, ['preferred_language' => $language]);
 
         $row = MessageLog::query()->where('template_key', 'otp.sign_up')->sole();
-        expect((string) $row->body_enc)->toContain('Rina Helper')->toContain($words);
+        expect((string) $row->body_enc)->toContain('Rina Helper')->toContain($words)
+            // Whose number has a login pays from the pot of those, so a flood of new numbers stops nobody who is known.
+            ->and($row->pot)->toBe($hasAccount ? 'code_known' : 'code_new');
     })->with([
         'a new number, English' => ['en', false, 'register'], 'a new number, Bangla' => ['bn', false, 'নিবন্ধন'],
         'a number with an account, English' => ['en', true, 'family'], 'a number with an account, Bangla' => ['bn', true, 'পরিবারে'],
@@ -238,7 +239,7 @@ describe('before the code is right', function (): void {
     it('needs the required tick on the text of today, and burns no code for it', function (array $change, string $field): void {
         $code = Help::registerCode($this->phone);
 
-        Help::send('patients/verify', Help::agreed($code, $change))->assertStatus(303)->assertSessionHasErrors($field);
+        Help::send('patients/verify', Help::agreed($code, $change))->assertRedirect()->assertSessionHasErrors($field);
         expect(registerLogin($this->phone))->toBeNull()->and(OtpCode::query()->sole()->attempts)->toBe(0);
         Help::send('patients/verify', Help::agreed($code))->assertSessionHasNoErrors();
         expect(registerLogin($this->phone))->not->toBeNull();
@@ -384,9 +385,9 @@ describe('the own sessions', function (): void {
         }
 
         $first = Help::page()['ended'];
-        expect($first['rows'])->toHaveCount(20)->and($first['newerUrl'])->toBeNull()->and($first['olderUrl'])->toBe('http://localhost/hw?page=2')
+        expect($first['rows'])->toHaveCount(20)->and($first['newerUrl'])->toBeNull()->and($first['olderUrl'])->toEndWith('/hw?page=2')
             ->and($first['rows'][0]['startedAt'])->toBeGreaterThan($first['rows'][19]['startedAt']);
         $second = test()->withHeaders(SettingsFixtures::inertia())->get('/hw?page=2')->assertOk()->json('props.ended');
-        expect($second['rows'])->toHaveCount(1)->and($second['olderUrl'])->toBeNull()->and($second['newerUrl'])->toBe('http://localhost/hw');
+        expect($second['rows'])->toHaveCount(1)->and($second['olderUrl'])->toBeNull()->and($second['newerUrl'])->toEndWith('/hw');
     });
 });

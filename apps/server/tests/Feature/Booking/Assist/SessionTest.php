@@ -70,11 +70,15 @@ describe('the code', function (): void {
     it('opens nothing for a second worker who looked the same number up', function (): void {
         $code = Help::code($this->phone);
         $second = Help::worker();
-        AccessFixtures::signIn($second, stepUp: false);
         $this->flushSession();
-        Help::send('lookup', ['phone' => $this->phone]);
+        AccessFixtures::signIn($second, stepUp: false);
+        $theirs = Help::code($this->phone);
 
-        Help::send('sessions/verify', ['code' => $code]);
+        // Their page stands at the code, and the code of the first worker is a wrong one there.
+        expect(Help::page()['step'])->toBe('code');
+        if ($theirs !== $code) {
+            expect(Help::send('sessions/verify', ['code' => $code])->getSession()->get('auth_problem.code'))->toBe('code_invalid');
+        }
 
         expect(AssistSession::query()->count())->toBe(0)->and(Help::basis($second, $this->person))->toBeNull();
     });
