@@ -202,7 +202,7 @@ describe('ops tables', function (): void {
     })->with([
         'backup kind' => ['backup_runs', ['kind' => 'tape', 'started_at' => now(), 'status' => 'ok', 'target' => 't'], 'backup_runs_kind_check'],
         'backup status' => ['backup_runs', ['kind' => 'db_dump', 'started_at' => now(), 'status' => 'done', 'target' => 't'], 'backup_runs_status_check'],
-        'service' => ['service_checks', ['service' => 'mysql', 'checked_at' => now(), 'ok' => true], 'service_checks_service_check'],
+        'service' => ['service_checks', ['service' => 'My SQL', 'checked_at' => now(), 'ok' => true], 'service_checks_service_check'],
         'fraud score' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
             'score' => 101, 'details' => '{}', 'status' => 'open'], 'fraud_signals_score_check'],
         'fraud status' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
