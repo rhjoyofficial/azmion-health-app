@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Support;
 
 use App\Core\Audit\AccessBasis;
-use App\Core\Database\Casts\Bytea;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\HiddenItemType;
@@ -23,7 +22,6 @@ use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingAccessLog;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Foundation\Support\PermissionSet;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Who may watch the recording of a consult, and as whom (plan-WP-16 decision 33): the one class that decides. Asked at the page, at the
@@ -123,13 +121,13 @@ final class MayWatch
 
     /**
      * The same rule for the text of the call (plan-WP-20 decision 24), which may be there when the recording is not: an open case of this
-     * consult that this reader works on, and never a consult of their own side. An incident the reader wrote down themselves opens nothing.
+     * consult that this reader works on, and never a consult of their own side.
      */
     public function opensTalk(User $user, string $consultId, CaseKind $case, string $caseId): bool
     {
         $consult = $user->status === 'active' && ! OpenPiece::isShutByPatient($consultId) ? Consult::query()->find($consultId) : null;
 
-        return $consult !== null && $this->roleOn($user, $consult, $case, $caseId) !== null && ! ($case === CaseKind::Incident && self::wroteItDown($user, $caseId));
+        return $consult !== null && $this->roleOn($user, $consult, $case, $caseId) !== null;
     }
 
     /** The same question again for a viewing that has begun. */
@@ -163,13 +161,6 @@ final class MayWatch
         $role = array_find_key(self::STAFF, static fn (array $cases, string $role): bool => in_array($role, $roles, true) && in_array($case, $cases, true));
 
         return $role === null || $this->own->isOwn($user, $consult->id) || ! $this->cases->isOpenFor($user, $consult->id, $case, $caseId) ? null : $role;
-    }
-
-    /** With any login that has the same phone number, as everywhere where nobody may open a door for themselves. */
-    private static function wroteItDown(User $user, string $incidentId): bool
-    {
-        return DB::table('incidents as i')->join('users as by', 'by.id', '=', 'i.reported_by')->where('i.id', $incidentId)
-            ->where(static fn ($same) => $same->where('by.id', $user->id)->when($user->phone_hash !== null, static fn ($or) => $or->orWhere('by.phone_hash', Bytea::literal((string) $user->phone_hash))))->exists();
     }
 
     private static function copyOf(string $role): CopyKind
