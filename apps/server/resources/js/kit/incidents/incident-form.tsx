@@ -7,8 +7,45 @@ import { Alert } from '@/kit/feedback/alert';
 import { FormField } from '@/kit/forms/form-field';
 import { RadioGroup } from '@/kit/forms/radio-group';
 import { Textarea } from '@/kit/forms/textarea';
+import { DateText } from '@/kit/display/text';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { IncidentFormPage } from '@/types/recording-pages';
+
+/** What this login has reported, for a question later on: the number and the own words, nothing of the inquiry. */
+export function OwnReports({ reports }: Pick<IncidentFormPage, 'reports'>) {
+    const { t } = useI18n();
+
+    return reports.length === 0 ? null : (
+        <section aria-labelledby="own-reports" className="flex flex-col gap-4">
+            <h2 id="own-reports" className="text-h2 text-text-primary">
+                {t('incident.own')}
+            </h2>
+            <p className="text-body text-text-secondary">
+                {t('incident.own_hint')}
+            </p>
+            <ul className="flex flex-col gap-4">
+                {reports.map((one) => (
+                    <li
+                        key={one.number}
+                        className="flex flex-col gap-1 rounded-lg border border-border-default bg-surface-card p-4"
+                    >
+                        <span className="text-body-strong text-text-primary">
+                            {one.number}
+                        </span>
+                        <span className="text-small text-text-secondary">
+                            {t(`incident.kind.${one.kind}`)},{' '}
+                            {t(`incident.severity.${one.severity}`)},{' '}
+                            <DateText value={one.createdAt} mode="datetime" />
+                        </span>
+                        <p className="text-body break-words whitespace-pre-wrap text-text-primary">
+                            {one.words}
+                        </p>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
 
 export function IncidentForm({
     consultId,

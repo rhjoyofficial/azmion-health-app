@@ -896,5 +896,7 @@
     "settings_catalogue.reports.max_days.label": "Days in one report",
     "settings_catalogue.reports.max_days.description": "Days that one report may cover.",
     "settings_catalogue.desk.late_hours.label": "Work is late after",
-    "settings_catalogue.desk.late_hours.description": "Hours after which work on the desk is late when it has no date of its own."
+    "settings_catalogue.desk.late_hours.description": "Hours after which work on the desk is late when it has no date of its own.",
+    "settings_catalogue.incidents.tell_at_once.label": "Incidents that are told at once",
+    "settings_catalogue.incidents.tell_at_once.description": "How bad an incident is when the admins and the medical lead are told at once, in the app and by SMS."
 }

@@ -87,6 +87,8 @@
     "recording_office.error.already_decided": "এই অনুরোধে সিদ্ধান্ত হয়ে গেছে। পাতাটি আবার খুলুন।",
     "recording_office.error.incident_words": "কী হয়েছে লিখুন, ২০ থেকে ২,০০০ অক্ষর।",
     "recording_office.error.incident_erased": "এই রোগীর তথ্য মুছে ফেলা হয়েছে। তাঁর সম্পর্কে আর কিছু লেখা যাবে না।",
+    "recording_office.error.incident_state": "এই ধাপ এখন আর মেলে না। ঘটনাটি আবার দেখুন।",
+    "recording_office.error.incident_taken": "এটি অন্য একজন দেখছেন।",
     "recording_office.error.emergency_note": "কারণ লিখুন, ২০ থেকে ২,০০০ অক্ষর।",
     "recording_office.error.emergency_severity": "ঘটনাটি কতটা গুরুতর, বেছে নিন।",
     "recording_office.error.emergency_own": "এটি আপনি নিজে খুলেছিলেন, তাই অন্য কেউ এটি দেখবেন।",

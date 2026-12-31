@@ -8,6 +8,7 @@ use App\Core\Http\PublicUrl;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
+use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Support\IncidentKind;
 use App\Modules\Admin\Support\IncidentSeverity;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,8 @@ use Inertia\Response;
 /** "Something went wrong" (DC-20, plan-WP-19 decision 26): one form on the console and in the admin panel. The answer is the number, and nothing of the incident comes back. */
 final class IncidentReportController
 {
+    private const int OWN = 20;
+
     public function console(Request $request, ReportIncident $report): Response
     {
         return self::form($request, $report, 'console/incidents/new');
@@ -55,6 +58,10 @@ final class IncidentReportController
             'wordsMin' => ReportIncident::WORDS_MIN,
             'wordsMax' => ReportIncident::WORDS_MAX,
             'saveUrl' => PublicUrl::to('/'.dirname($page)),
+            // Whoever wrote one may read their own words again, and nothing of the inquiry (plan-WP-24 decision 15).
+            'reports' => Incident::query()->where('reported_by', self::actor($request)->id)->orderByDesc('created_at')->orderByDesc('id')->limit(self::OWN)->get()->map(static fn (Incident $one): array => [
+                'number' => $one->number, 'kind' => $one->category, 'severity' => $one->severity, 'createdAt' => $one->created_at->toIso8601ZuluString(), 'words' => $one->description_enc,
+            ])->all(),
         ]);
     }
 

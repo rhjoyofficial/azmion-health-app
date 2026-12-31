@@ -59,7 +59,7 @@ return [
         'retention.finance.years' => 'payments, ledger and papers; the accountant is asked first',
         'retention.complaints.years' => 'complaints, through SupportRetentionDoor',
         'retention.support.years' => 'chats and tasks of support, through SupportRetentionDoor',
-        'retention.incidents.years' => 'incidents (WP-24)',
+        'retention.incidents.years' => 'incidents, through IncidentRetentionDoor',
         'retention.reviews.years' => 'reviews, through SupportRetentionDoor',
         'retention.stats.years' => 'the numbers of the day',
         'retention.quality.years' => 'quality reviews',

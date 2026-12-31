@@ -195,6 +195,8 @@ export type ComplaintPage = {
     /** The visit of `?visit=NUMBER`. False: there is none for this person. Null: nobody asked. */
     visitFound: ComplaintVisit | false | null;
     askDays: number;
+    /** What `escalate` takes with its note: { note, kind, severity }. */
+    incident: { kinds: string[]; severities: string[]; wordsMin: number };
     /** WP-16b: the door to the recording of the call, for whoever handles the case. Null: there is none. */
     recording: {
         open: string;

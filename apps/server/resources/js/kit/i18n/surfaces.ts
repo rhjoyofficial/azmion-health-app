@@ -234,6 +234,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         // WP-19: "something went wrong".
         'incident',
+        'incident_desk',
         'nav',
         'notices',
         'questions',
@@ -299,6 +300,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'message_texts',
         'money_office',
         'incident',
+        'incident_desk',
         'nav',
         'notices',
         'office_orders',

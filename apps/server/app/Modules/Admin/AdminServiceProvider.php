@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin;
 
 use App\Core\Areas\AreaTree;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Desk\DeskWork;
 use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\Contracts\ScopeTargets;
@@ -12,13 +13,19 @@ use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\StaffHome;
 use App\Modules\Admin\Console\MakeCmsImageVariants;
+use App\Modules\Admin\DataRights\IncidentsSection;
+use App\Modules\Admin\Listeners\MakeIncidentOfComplaint;
 use App\Modules\Admin\Metrics\ReadStaffHome;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
 use App\Modules\Admin\Support\AdminDesk;
 use App\Modules\Admin\Support\AreaScopeTargets;
 use App\Modules\Admin\Support\CachedAreaTree;
 use App\Modules\Admin\Support\CasesOfRecordings;
+use App\Modules\Admin\Support\ChoicesOfIncidents;
 use App\Modules\Calls\Contracts\RecordingBasis;
+use App\Modules\Support\Contracts\IncidentChoices;
+use App\Modules\Support\Events\ComplaintBecameIncident;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -50,10 +57,15 @@ final class AdminServiceProvider extends ServiceProvider
 
         // plan-WP-16 decision 33: behind which case staff may open a recording.
         $this->app->bind(RecordingBasis::class, CasesOfRecordings::class);
+        $this->app->tag([IncidentsSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->bind(IncidentChoices::class, ChoicesOfIncidents::class);
     }
 
     public function boot(): void
     {
+        // plan-WP-24 decision 15: a complaint that is handed over.
+        Event::listen(ComplaintBecameIncident::class, MakeIncidentOfComplaint::class);
+
         // Group A: who sees and edits which setting (decision 7).
         Gate::policy(SettingDefinition::class, SettingDefinitionPolicy::class);
 

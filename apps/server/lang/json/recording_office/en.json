@@ -87,6 +87,8 @@
     "recording_office.error.already_decided": "This request has been answered. Open the page again.",
     "recording_office.error.incident_words": "Write what happened, 20 to 2,000 characters.",
     "recording_office.error.incident_erased": "The data of this patient is deleted. Nothing more can be written about them.",
+    "recording_office.error.incident_state": "This step does not fit any more. Look at the incident again.",
+    "recording_office.error.incident_taken": "Somebody else looks into this one.",
     "recording_office.error.emergency_note": "Write why, 20 to 2,000 characters.",
     "recording_office.error.emergency_severity": "Choose how bad it was.",
     "recording_office.error.emergency_own": "You opened this one yourself, so somebody else looks at it.",

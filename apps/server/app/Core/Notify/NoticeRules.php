@@ -118,6 +118,8 @@ final class NoticeRules
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,
             // In the app alone: tokens are no news that an SMS is worth, and another hand may hold the phone.
             'perks.tokens_arrived' => null,
+            // A severe incident (plan-WP-24 decision 16): at any hour, and nobody can switch it off.
+            'staff.incident_waits' => new NoticeRule(null, Pot::Urgent),
             // Work for the desk that looks after the AI: in the app alone.
             'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.

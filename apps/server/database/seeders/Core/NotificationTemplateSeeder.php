@@ -518,6 +518,8 @@ final class NotificationTemplateSeeder extends Seeder
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
+        // plan-WP-24 decision 16: to the admins and the medical lead, without a word of what happened.
+        'staff.incident_waits' => ['{{brand}}: একটি ঘটনা অপেক্ষায় আছে। অফিসের পাতা খুলুন।', '{{brand}}: an incident is waiting for you. Please open the office panel.'],
         // plan-WP-22: not what was ordered.
         'order.ended' => ['{{brand}}: আপনার একটি অর্ডার হচ্ছে না। অ্যাপে দেখুন।', '{{brand}}: one of your orders will not take place. Open the app to see why.'],
         'order.priced' => ['{{brand}}: আপনার অর্ডারের দাম জানা গেছে। অ্যাপে দেখুন।', '{{brand}}: there is a price for your order. Open the app to see it.'],
@@ -608,6 +610,8 @@ final class NotificationTemplateSeeder extends Seeder
      */
     public const array EMERGENCY = [
         'staff.emergency_access' => ['জরুরি প্রবেশে একটি রেকর্ড খোলা হয়েছে', 'ডিউটির একজন ডাক্তার এটি খুলেছেন। কারণটি পড়ুন, আর ঠিক ছিল কি না লিখুন।', 'A record was opened in an emergency', 'A doctor on duty opened it. Read the reason and write whether it was right.'],
+        // plan-WP-24 decision 16: that one waits, and nothing of it.
+        'staff.incident_waits' => ['একটি গুরুতর ঘটনা অপেক্ষায় আছে', 'কাউকে এটি দেখতে হবে। ঘটনাটি এখনই খুলুন।', 'A severe incident is waiting', 'Somebody has to look into it. Open it now.'],
         'staff.emergency_access_late' => ['জরুরি প্রবেশ দেখা বাকি আছে', '{{count}}টি জরুরি প্রবেশ সময়মতো দেখা হয়নি। আজই দেখুন।', 'Emergency accesses wait too long', '{{count}} emergency accesses were not looked at in time. Look at them today.'],
         'record.emergency_opened' => ['জরুরি প্রয়োজনে একটি রেকর্ড খোলা হয়েছিল', 'ডিউটির একজন ডাক্তার {{date}} তারিখ {{time}}টায় রেকর্ডটি দেখেছেন। কে কী দেখেছেন, তা "কে দেখেছেন" পাতায় আছে।', 'A record was opened in an emergency', 'A doctor on duty looked at it on {{date}} at {{time}}. The page "who saw my data" says who and what.'],
     ];

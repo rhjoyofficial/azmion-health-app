@@ -29,6 +29,7 @@ import {
     MessageSquareWarning,
     MessagesSquare,
     Pill,
+    ShieldAlert,
     ShieldCheck,
     Sparkles,
     Star,
@@ -695,6 +696,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/shift-complaints',
             permission: 'support.complaints.handle',
         },
+        // WP-24: the incidents of the shifts of a supervisor.
+        {
+            key: 'incidents',
+            labelKey: 'nav.console.incidents',
+            icon: ShieldAlert,
+            href: '/console/incidents',
+            permission: 'admin.incidents.investigate',
+        },
         {
             key: 'security',
             labelKey: 'auth.security.title',
@@ -780,6 +789,7 @@ export function AuthWorkArea({
         | 'questions'
         | 'corrections'
         | 'incident'
+        | 'incidents'
         | 'shift-complaints'
         | 'security';
     /**

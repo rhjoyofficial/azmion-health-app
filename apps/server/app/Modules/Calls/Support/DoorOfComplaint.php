@@ -16,11 +16,11 @@ final class DoorOfComplaint implements RecordingOfComplaint
 {
     public function __construct(private readonly MayWatch $may, private readonly AdminSurfacePrompts $prompts) {}
 
-    public function doorFor(User $staff, string $complaintId, ?string $consultId, ?string $bookingId): ?array
+    public function doorFor(User $staff, string $complaintId, ?string $consultId, ?string $bookingId, CaseKind $kind = CaseKind::Complaint): ?array
     {
         $consultId ??= $bookingId === null ? null : Consult::query()->where('booking_id', $bookingId)->value('id');
         $recording = $consultId === null ? null : Recording::query()->where('consult_id', $consultId)->first();
-        $copy = $recording === null || ! $staff->can(CallPermissions::WATCH) ? null : $this->may->copyForCase($staff, $recording, CaseKind::Complaint, $complaintId);
+        $copy = $recording === null || ! $staff->can(CallPermissions::WATCH) ? null : $this->may->copyForCase($staff, $recording, $kind, $complaintId);
         if ($recording === null || $copy === null) {
             return null;
         }

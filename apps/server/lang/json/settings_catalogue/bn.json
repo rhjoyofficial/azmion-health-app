@@ -896,5 +896,7 @@
     "settings_catalogue.reports.max_days.label": "এক রিপোর্টের দিন",
     "settings_catalogue.reports.max_days.description": "একটি রিপোর্ট সর্বোচ্চ কত দিনের হতে পারে।",
     "settings_catalogue.desk.late_hours.label": "কাজ দেরি ধরা হবে",
-    "settings_catalogue.desk.late_hours.description": "কাজের তালিকায় যে কাজের নিজের তারিখ নেই, সেটি কত ঘণ্টা পর দেরি হিসেবে ধরা হবে।"
+    "settings_catalogue.desk.late_hours.description": "কাজের তালিকায় যে কাজের নিজের তারিখ নেই, সেটি কত ঘণ্টা পর দেরি হিসেবে ধরা হবে।",
+    "settings_catalogue.incidents.tell_at_once.label": "যে ঘটনা সঙ্গে সঙ্গে জানানো হয়",
+    "settings_catalogue.incidents.tell_at_once.description": "কতটা খারাপ হলে অ্যাডমিন ও মেডিকেল লিডকে সঙ্গে সঙ্গে অ্যাপে ও এসএমএসে জানানো হয়।"
 }
