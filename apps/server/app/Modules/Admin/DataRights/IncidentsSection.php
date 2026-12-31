@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The incidents about a patient (plan-WP-24, "Personal data map"). An erasure keeps them with their words for `retention.incidents.years`:
- * what went wrong with somebody's care must stay readable. The person loses their login with the erasure, so nothing leads from here to an
- * account. After the years IncidentRetentionDoor ends them.
+ * what went wrong with somebody's care must stay readable. The erasure empties the person and their login, so nothing leads from here to a
+ * name or a number. After the years IncidentRetentionDoor ends them.
  */
 final class IncidentsSection implements PersonDataSection
 {

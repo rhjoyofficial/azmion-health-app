@@ -224,7 +224,7 @@ return [
         'health_video_events.user_id' => ['subject' => 'user', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
         'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
         'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
-        // What was reported, found and done stays with its row, sealed, for the years: a deletion takes the login from the person, not the
+        // What was reported, found and done stays with its row, sealed, for the years: a deletion empties the person and the login, not the
         // case. The database fills in the patient of the consult; one without a consult and without a patient says of nobody whose it is.
         'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => true],
         'incident_events.incident_id' => ['subject' => 'person', 'export' => 'none: the steps of the inquiry', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => true],
