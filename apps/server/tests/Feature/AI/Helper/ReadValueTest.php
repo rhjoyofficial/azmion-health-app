@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\AI\Models\AiChatMessage;
+use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Reads\OwnReportValues;
@@ -29,8 +30,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $this->scene = HelperScene::signedUp();
-    $this->value = Observation::factory()->create(['person_id' => $this->scene->person->id, 'entered_by' => $this->scene->user->id, 'code' => 'hba1c_own', 'label' => 'HbA1c', 'value_num' => '7.1000',
-        'unit' => '%', 'ref_low' => '4.0000', 'ref_high' => '5.6000', 'source' => 'report', 'observed_at' => CarbonImmutable::parse('2027-01-10 05:00:00')]);
+    $this->value = Observation::factory()->create(['person_id' => $this->scene->person->id, 'entered_by' => $this->scene->user->id, 'source' => 'report', 'observed_at' => CarbonImmutable::parse('2027-01-10 05:00:00')]);
     $this->scene->open();
     AiServiceFake::setting('helper.report_reader', true);
 });
@@ -49,8 +49,8 @@ it('says the number, the range of the report and the day, and that it does not s
     $lines = value21_press($this->scene, $this->value->id);
     $talk = $this->scene->call('GET', "talks/{$this->scene->talkId}")->json();
 
-    expect($lines[0])->toBe(['question', 'HbA1c', null])->and($lines[1][0])->toBe('value')
-        ->and($lines[1][1])->toBe('HbA1c: 7.1 %, taken on 10/01/2027. The report itself prints the range 4 to 5.6. The helper does not say what this means. A doctor can explain it to you.')
+    expect($lines[0])->toBe(['question', 'Potassium', null])->and($lines[1][0])->toBe('value')
+        ->and($lines[1][1])->toBe('Potassium: 4.2 mmol/L, taken on 10/01/2027. The report itself prints the range 3.5 to 5.1. The helper does not say what this means. A doctor can explain it to you.')
         ->and($talk['level'])->toBe('normal')->and(HelperPagesContract::mismatches('HelperTalk', $talk))->toBe([])->and(HelperScene::jobs())->toBe([]);
 });
 
@@ -68,8 +68,8 @@ it('says plainly when the report prints no range, or half of one', function (?st
     expect(value21_press($this->scene, $this->value->id)[1][1])->toContain($words);
 })->with([
     'none' => [null, null, 'The report prints no range.'],
-    'only up to' => [null, '5.6000', 'The report itself prints: up to 5.6.'],
-    'only from' => ['4.0000', null, 'The report itself prints: 4 or more.'],
+    'only up to' => [null, '5.1000', 'The report itself prints: up to 5.1.'],
+    'only from' => ['3.5000', null, 'The report itself prints: 3.5 or more.'],
 ]);
 
 it('reads nothing while the switch is off', function (): void {
@@ -79,11 +79,47 @@ it('reads nothing while the switch is off', function (): void {
         ->and($this->scene->page()->viewData('page')['props']['values'])->toBe([]);
 });
 
-it('leaves a dangerous value to a doctor', function (): void {
-    $this->value->update(['is_critical' => true]);
+/** What the danger check of the vault said, and what the helper then does with the value. */
+const VALUE21_FOR_A_DOCTOR = [
+    'dangerous' => [['is_critical' => true]],
+    'dangerous, long ago' => [['is_critical' => true, 'danger_check' => 'too_old']],
+    'too old, without the mark' => [['danger_check' => 'too_old']],
+    'no doctor was told' => [['is_critical' => true, 'danger_check' => 'not_sent']],
+    'no doctor was told, without the mark' => [['danger_check' => 'not_sent']],
+    'a child: the limits are not theirs' => [['danger_check' => 'age_not_covered']],
+    'words of a laboratory, never checked' => [['value_num' => null, 'value_text' => '4.2 high', 'danger_check' => null, 'source' => 'partner_lab']],
+];
+
+it('leaves a value to a doctor when it is dangerous, or when nobody checked it', function (array $row): void {
+    $this->value->update($row);
     $lines = value21_press($this->scene, $this->value->id);
 
-    expect($lines[1][0])->toBe('beyond_normal')->and($lines[1][1])->not->toContain('7.1');
+    expect(array_slice($lines[1], 0, 2))->toBe(['beyond_normal', __('helper_replies.beyond_normal', [], 'en')]);
+})->with(VALUE21_FOR_A_DOCTOR);
+
+it('stops saying the number of an old line when the answer of the check has changed', function (array $row): void {
+    expect(value21_press($this->scene, $this->value->id)[1][0])->toBe('value');
+    $this->value->update($row);
+
+    expect(array_slice($this->scene->lines()[1], 0, 2))->toBe(['beyond_normal', __('helper_replies.beyond_normal', [], 'en')]);
+})->with(VALUE21_FOR_A_DOCTOR);
+
+it('says beside the number that such a value has no danger limits', function (): void {
+    $this->value->update(['danger_check' => 'no_limits']);
+    $said = value21_press($this->scene, $this->value->id)[1];
+
+    expect($said[0])->toBe('value')->and($said[1])->toContain('Potassium: 4.2 mmol/L')->toContain('We have no danger limits for this kind of value, so it was not checked.');
+});
+
+it('reads nothing to a login without the right to read the vault, also not in an old line', function (): void {
+    expect(value21_press($this->scene, $this->value->id)[1][0])->toBe('value');
+    DB::table('role_permissions')->where('permission_id', DB::table('permissions')->where('key', 'vault.records.read')->value('id'))->delete();
+    app(PermissionSet::class)->flush();
+    app()->forgetScopedInstances();
+
+    expect(array_column($this->scene->lines(), 1))->toBe([VALUE21_NEUTRAL, VALUE21_NEUTRAL])
+        ->and($this->scene->page()->viewData('page')['props']['values'])->toBe([])
+        ->and(value21_press($this->scene, $this->value->id)[3][2])->toBe('not_own_value');
 });
 
 it('gives one and the same sentence to every value that is not one of an own report', function (Closure $which): void {
@@ -101,7 +137,7 @@ it('shows the newest value of each kind as a button, with its day', function ():
     $old->save();
     $page = $this->scene->page()->viewData('page')['props'];
 
-    expect($page['values'])->toBe([['id' => $this->value->id, 'nameBn' => 'HbA1c', 'nameEn' => 'HbA1c', 'at' => '2027-01-10T05:00:00Z']])
+    expect($page['values'])->toBe([['id' => $this->value->id, 'nameBn' => 'পটাশিয়াম', 'nameEn' => 'Potassium', 'at' => '2027-01-10T05:00:00Z']])
         ->and(HelperPagesContract::mismatches('HelperPage', $page))->toBe([]);
 });
 
