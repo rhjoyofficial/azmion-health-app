@@ -664,8 +664,8 @@ it('goes the whole way by itself: notice, seven days, erased', function (): void
  * hourly run ends every one of them after its wait, long before that year; one under a legal hold when the hold is over.
  */
 it('erases every account that is closed, each within its wait, and one under a legal hold when the hold is over', function (): void {
-    // The audit log has months for a while ahead only.
-    app(Partitions::class)->ensure('audit_logs', $this->clock->now(), $this->clock->now()->addMonths(6));
+    // The tables kept by month (audit log, notices) have months for a while ahead only.
+    app(Partitions::class)->ensureAll(6);
     $people = array_map(fn (): array => PeopleFixtures::patient(), range(1, 4));
     foreach ($people as [, $person]) {
         DeletionFixtures::off($person);
