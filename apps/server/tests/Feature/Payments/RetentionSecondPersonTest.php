@@ -111,6 +111,27 @@ it('is refused by the database too, by the open door and by a line written past 
     expect(DB::table('setting_changes')->count())->toBe(2);
 });
 
+it('stands also after older migrations of the second person ran again, and after its own way back and up', function (array $again): void {
+    $shorter = fn () => DB::table('setting_changes')->insert(['key' => W25_KEEP, 'scope_type' => 'global', 'action' => 'set', 'new_value' => '4', 'version' => 99, 'changed_by' => $this->ann->id,
+        'reason' => 'x', 'effective_from' => '2027-01-15 06:00+00', 'changed_at' => '2027-01-15 06:00+00']);
+    $commission = fn () => DB::table('setting_changes')->insert(['key' => 'services.commission_bp', 'scope_type' => 'global', 'action' => 'set', 'new_value' => '1', 'version' => 99,
+        'changed_by' => $this->ann->id, 'reason' => 'x', 'effective_from' => '2027-01-15 06:00+00', 'changed_at' => '2027-01-15 06:00+00']);
+    $migrations = array_map(fn (string $name): object => require database_path("migrations/{$name}.php"), $again);
+    foreach (array_reverse($migrations) as $migration) {
+        $migration->down();
+    }
+    foreach ($migrations as $migration) {
+        $migration->up();
+    }
+
+    schemaRefuses($shorter, 'needs the agreement of a second person');
+    schemaRefuses($commission, 'needs the agreement of a second person');
+})->with([
+    'what 22a wrote' => [['2026_12_30_022000_extend_service_orders']],
+    'what 14a and 22a wrote' => [['2026_12_30_014010_two_people_for_coupons_and_steps', '2026_12_30_022000_extend_service_orders']],
+    'its own' => [['2026_12_31_025005_second_person_for_a_shorter_retention']],
+]);
+
 it('stops the migration with clear words while a change of such a setting is still planned, and deletes nothing', function (): void {
     $migration = require database_path('migrations/2026_12_31_025005_second_person_for_a_shorter_retention.php');
     $migration->down();
