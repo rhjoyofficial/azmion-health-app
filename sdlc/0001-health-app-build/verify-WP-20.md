@@ -38,3 +38,16 @@ Branch `wp/20b-listen`, 31 Dec 2026, with `wp/join-11` merged. Practice answers 
 | The nightly end of old words goes in parts that fit its queue (`QueuesTest`, `EndOldAiWordsTest`) | run 52924793199: 900 seconds on a queue that waits 90 | run 52924884352, but for the name of a field |
 | Large trial on 37b7a6095: AI, DoctorPortal, Schema, Calls, Admin, Architecture, Core/Settings and the five files of the CI rule | | 7,942 passed, 4 failed; the four are repaired, see the last trial |
 | Page tests (504 files), Larastan, Pint, lint, types on 37b7a6095 | | green |
+| The new pages in a real browser (Chromium), everything open: the proposals in the workspace, on a phone each part, and the two pages of the medical lead; 360 and 1440, bn and en, day and night, text of 130 %, axe with contrast | first look: a heading on the wrong level | 36 of 36 |
+| Last trial on 00b599614, with `wp/14b-rewards` merged (run 52931378411): AI, DoctorPortal, Schema, Calls, Prescriptions, Core, Accounts, Architecture and the rest of the CI rule; page tests (504 files), Larastan, Pint, lint, types | | 11,529 passed, 1 failed: `NotificationTablesTest`, not of this package, see below; pages and checks green |
+
+## Not proven of 20b
+
+- A real AI, real sound, a real doctor: none was tried. How well the sentences are heard and how good the drafts are, nobody knows yet; the practice AI answers from prepared scripts.
+- The rules about the words of the doctor were tried on made up sentences in Bangla, Banglish and English. Ways to say "do not take it" that are not on the list are not caught; the doctor reads every line before taking it.
+- A medicine written in Bangla letters does not match its brand in Latin letters: it is shown as not on our list.
+- A patient who is heard in the microphone of the doctor counts as the doctor.
+- Whether the page says enough when a complaint or a review opens it: the pages of 15 and 16 have no link to it yet.
+- The page in a real browser was looked at in pictures and by axe, not walked by a person against the running server.
+- `NotificationTablesTest` "is in the scheduled partition run" expects that the table for April 2027 is not there yet. It was red with the same line on two branches of WP-21 the same day. Which test makes that table first was not found. From 1 January 2027 the migration itself makes it, so the test is red everywhere until it asks for a later month.
+- The admin tests (`tests/Feature/Admin`) were not run again after the last merge; they were green on 37b7a6095.
