@@ -44,6 +44,7 @@ it('counts one person once a day, however often the film is started', function (
 it('begins a new day at midnight in Dhaka', function (): void {
     // 23:59 in Dhaka.
     $this->clock->set('2027-01-15 17:59:00');
+    VideoFixtures::onApp($this->patient);
     ($this->watch)()->assertOk();
     $this->clock->advance('2 minutes');
     VideoFixtures::onApp($this->patient);

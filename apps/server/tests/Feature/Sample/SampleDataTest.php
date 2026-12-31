@@ -99,19 +99,19 @@ const SAMPLE_DATA_MENUS = [
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
     'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
-        'critical-values', 'videos', 'video-reviews', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
+        'critical-values', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
         'home', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
+        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
-    'APR' => ['home', 'money', 'money-papers', 'videos', 'settings-all', 'security'],
+    'APR' => ['home', 'money', 'money-papers', 'videos', 'video-reports', 'settings-all', 'security'],
 ];
 
 beforeEach(function (): void {

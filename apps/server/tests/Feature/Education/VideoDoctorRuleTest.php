@@ -119,7 +119,7 @@ it('reads the doctors of a page in one query, however many there are', function 
     DB::flushQueryLog();
     DB::enableQueryLog();
     $shown = app(ReadVideos::class)->list('bn', null, null, null, 10)['videos'];
-    $asked = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => preg_match('/^select .* from "?doctors"? as/i', ltrim($sql)) === 1);
+    $asked = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => preg_match('/^select (?:(?! from ).)* from "?doctors"? as/i', ltrim($sql)) === 1);
     DB::disableQueryLog();
 
     expect($shown)->toHaveCount(4)->and(count($asked))->toBeLessThanOrEqual(1);

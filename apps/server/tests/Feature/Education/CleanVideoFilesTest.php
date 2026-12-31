@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Files\Models\StoredFile;
+use App\Core\Ids\SystemActor;
 use App\Modules\Doctors\Events\DoctorStatusChanged;
 use App\Modules\Education\Jobs\CleanVideoFilesJob;
 use App\Modules\Education\Listeners\TakeOffVideosOfLeftDoctor;
@@ -107,7 +108,7 @@ it('deletes a report two years after its answer, and never an open one', functio
     expect(HealthVideoReport::query()->pluck('id')->all())->toEqualCanonicalizing($kept);
 });
 
-it('takes the videos of a doctor off who has left, by nobody, and leaves the others', function (): void {
+it('takes the videos of a doctor off who has left, in the name of the system, and leaves the others', function (): void {
     $video = VideoFixtures::approved($this->doctor, isPublic: true);
     $other = VideoFixtures::approved(VideoFixtures::doctor());
     app(TakeOffVideosOfLeftDoctor::class)->handle(new DoctorStatusChanged($this->doctor->id, 'approved', 'suspended'));
@@ -115,7 +116,7 @@ it('takes the videos of a doctor off who has left, by nobody, and leaves the oth
     $this->doctor->forceFill(['status' => 'left', 'is_bookable' => false])->saveQuietly();
     app(TakeOffVideosOfLeftDoctor::class)->handle(new DoctorStatusChanged($this->doctor->id, 'suspended', 'left'));
 
-    expect($video->refresh()->only(['status', 'is_public', 'unpublished_by']))->toBe(['status' => 'unpublished', 'is_public' => false, 'unpublished_by' => null])
+    expect($video->refresh()->only(['status', 'is_public', 'unpublished_by']))->toBe(['status' => 'unpublished', 'is_public' => false, 'unpublished_by' => SystemActor::ID])
         ->and($video->unpublish_reason)->toContain('The doctor has left')
         ->and($other->refresh()->status)->toBe('published')
         ->and(VideoVisits::audits($video->id))->toBe(['video.taken_off_left']);
