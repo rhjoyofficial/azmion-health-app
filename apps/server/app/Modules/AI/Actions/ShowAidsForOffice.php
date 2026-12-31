@@ -47,7 +47,8 @@ final readonly class ShowAidsForOffice
      */
     public function handle(User $lead, string $consultId, string $reason, ?CaseKind $case, string $caseId, ListQuery $list): array
     {
-        $about = ['consult_id' => $consultId, ...($case === null ? [] : ['case' => $case->value, 'case_id' => $caseId])];
+        // Names the audit log keeps readable (AuditFieldClassifier): whoever checks a reader has to see by which case they came.
+        $about = ['consult_id' => $consultId, ...($case === null ? [] : ['case_kind' => $case->value, 'case_id' => $caseId])];
         if ($this->own->isOwn($lead, $consultId)) {
             $this->refuse($lead, 'own_consult', 403, $about);
         }
@@ -57,7 +58,7 @@ final readonly class ShowAidsForOffice
         }
         // Before anything is shown, and also when there is nothing: somebody looked.
         $this->consults->wasRead($consultId, AccessBasis::StaffPermission);
-        $this->audit->audit('ai.aids_read', $lead, after: [...$about, 'with_talk' => $case !== null], reason: $reason);
+        $this->audit->audit('ai.aids_read', $lead, after: [...$about, 'has_talk' => $case !== null], reason: $reason);
         $ai = $this->drafts->of($consult, true);
 
         return $case === null ? ['ai' => self::withoutSentences($ai), 'talk' => null] : ['ai' => $ai, 'talk' => $this->talk->of($consultId, $list)];
@@ -70,7 +71,7 @@ final readonly class ShowAidsForOffice
      */
     private function refuse(User $lead, string $why, int $status, array $about): never
     {
-        $this->audit->audit('ai.aids_read_refused', $lead, after: [...$about, 'why' => $why]);
+        $this->audit->audit('ai.aids_read_refused', $lead, after: [...$about, 'refusal_kind' => $why]);
 
         throw new WorkProblem($why, $status, $why === 'case_unknown' ? 'case_id' : 'form');
     }

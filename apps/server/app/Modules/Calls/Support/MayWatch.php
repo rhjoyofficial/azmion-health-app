@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Calls\Support;
 
 use App\Core\Audit\AccessBasis;
+use App\Core\Database\Casts\Bytea;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\HiddenItemType;
@@ -168,7 +169,7 @@ final class MayWatch
     private static function wroteItDown(User $user, string $incidentId): bool
     {
         return DB::table('incidents as i')->join('users as by', 'by.id', '=', 'i.reported_by')->where('i.id', $incidentId)
-            ->where(static fn ($same) => $same->where('by.id', $user->id)->when($user->phone_hash !== null, static fn ($or) => $or->orWhere('by.phone_hash', $user->phone_hash)))->exists();
+            ->where(static fn ($same) => $same->where('by.id', $user->id)->when($user->phone_hash !== null, static fn ($or) => $or->orWhere('by.phone_hash', Bytea::literal((string) $user->phone_hash))))->exists();
     }
 
     private static function copyOf(string $role): CopyKind
