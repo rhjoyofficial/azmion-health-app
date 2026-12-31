@@ -8,6 +8,8 @@ use App\Core\DataRights\Retention\RetentionTerm;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonAllergy;
+use App\Modules\Admin\Models\Incident;
+use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +67,20 @@ it('leaves the visit and its money, without the words and without a way back to 
         ->and(DB::table('bookings')->where('person_id', $gone['person']->id)->whereNotNull('critical_alert_id')->orWhereNotNull('danger_check_id')->count())->toBe(0)
         ->and($gone['consult']->refresh()->close_reason_enc)->toBe('(erased text)')
         ->and($consult?->doctor_id)->toBe($gone['consult']->doctor_id);
+});
+
+it('ends beside a closed incident and the session of a health worker, which stay for their own years', function (): void {
+    $gone = HealthRecordFixtures::whole();
+    $about = ['person_id' => $gone['person']->id, 'consult_id' => $gone['consult']->id];
+    $incident = Incident::factory()->closed()->create($about);
+    $helped = AssistSession::factory()->registeredHere()->closed()->create([...$about, 'booking_id' => $gone['consult']->booking_id]);
+    HealthRecordFixtures::older('5 years 1 hour');
+    HealthRecordFixtures::pastGuards(fn () => DB::update("UPDATE assist_sessions SET created_at = created_at - interval '6 years', expires_at = expires_at - interval '6 years', closed_at = closed_at - interval '6 years'"));
+
+    expect(w25h_run(HealthRecordFixtures::nights()))->toBe(['status' => 'done', 'due' => 1, 'held' => 0, 'deleted' => 1])
+        ->and(HealthRecordFixtures::left($gone['person']))->toBe([])
+        ->and($incident->refresh()->consult_id)->toBe($gone['consult']->id)
+        ->and($helped->refresh()->consult_id)->toBe($gone['consult']->id);
 });
 
 it('takes nothing one day too early, and nothing the second time', function (): void {
