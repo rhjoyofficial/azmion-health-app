@@ -617,7 +617,7 @@ const ERASE_TYPED = [
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
     // WP-20: what the AI wrote about them (WordsAreErasedTest).
-    'ai_drafts' => ['content_enc'],
+    'ai_drafts' => ['content_enc'], 'transcript_segments' => ['text_enc'],
     // WP-16: what was written beside a call, and what the doctor said about how it ended: they stay sealed with the health record, and the
     // outcome says so (CallRightsTest).
     // WP-17: so does the reason a doctor gave for closing without a prescription.
