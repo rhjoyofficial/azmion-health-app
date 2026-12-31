@@ -298,6 +298,18 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 | D22 | Charts on the first page, an export button on other lists | Not in 24a: the plan names both among the things that may come later. The numbers stand as tiles with the day before beside them |
 | D23 | (nothing) A process that is killed while it writes a table | Main's word, 31 Dec. The CSV for the bank is written in memory alone; an XLSX and the files of the reports need a folder. All of them stand in one, `framework/cache/sheets`, and what is older than an hour goes: every hour, and before each list for the bank |
 
+## Departures while building (24b, incidents)
+
+- **I1** A supervisor works at `/console/incidents`: their login is the one of a doctor, and the admin panel takes staff only. The same pages in the other frame, as the complaints do it.
+- **I2** An own case is not in the list and answers 404, as with the complaints. Nobody learns there that something was reported about them.
+- **I3** Whoever hands a complaint over chooses the kind and how bad it was and writes at least 20 letters. The plan named no value, and a program should not guess how bad something was. The words of the complaint are not copied: not everybody who looks into incidents may read complaints.
+- **I4** The incident of a complaint is written in the transaction of the hand-over, no longer after it: both or none.
+- **I5** `incident_events.seq`: the order of the lines, since two can have one time.
+- **I6** The line of a finding keeps cause and action too, so the first finding is still there when an incident is opened again.
+- **I7** Only the person who has it writes the finding. From a colleague only the medical lead or an admin takes it; a supervisor sees the name.
+- **I8** The recording opens for the one who has it, no longer for each medical lead and admin while it is open.
+- **I9** Free words have no rows of their own in the personal data map, as with the complaints: they stay with their row, and `ErasureTest` names each of them.
+
 ## Gate
 
 - [x] The owner's word: accepted in advance with the defaults, 29 Dec 2026
