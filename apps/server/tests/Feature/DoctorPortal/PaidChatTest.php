@@ -254,6 +254,18 @@ describe('who may pay', function (): void {
             ->and(PaymentPagesContract::mismatches('patient/payments/pay', $props))->toBe([]);
     });
 
+    it('says its price again without writing anything, and only for the person of the address', function (): void {
+        $chat = paid21_send($this->scene);
+        [, $other] = BookingFixtures::signedUp('Nobody', '1991-01-01');
+        app()->forgetScopedInstances();
+        PeopleFixtures::web($this->scene->user);
+        $ask = fn (string $personId) => $this->postJson("/app/people/{$personId}/doctor-chats/{$chat->id}/pay/quote", ['use_tokens' => false]);
+
+        expect($ask($this->scene->person->id)->assertOk()->json('withoutWallet.to_pay_taka'))->toBe(200)->and(Checkout::query()->count())->toBe(0);
+        app()->forgetScopedInstances();
+        $ask($other->id)->assertNotFound();
+    });
+
     it('sends whoever comes back after paying to the case', function (): void {
         $chat = paid21_send($this->scene);
         paid21_pay($this->scene->user, $chat->id);
