@@ -46,5 +46,6 @@
     "auth_errors.server_error": "আমাদের দিকে একটি সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।",
     "auth_errors.use_pin": "আপনার পিন দিন।",
     "auth_errors.cannot_lock_self": "আপনি নিজের অ্যাকাউন্ট লক করতে পারবেন না।",
-    "auth_errors.validation_failed": "কিছু তথ্য ঠিক নেই। দেখে আবার চেষ্টা করুন।"
+    "auth_errors.validation_failed": "কিছু তথ্য ঠিক নেই। দেখে আবার চেষ্টা করুন।",
+    "auth_errors.look_up_first": "আগে রোগীকে খুঁজে নিন।"
 }

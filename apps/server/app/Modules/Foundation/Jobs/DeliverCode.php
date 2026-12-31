@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Jobs;
 
+use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\MessageAbout;
@@ -22,6 +23,7 @@ use App\Modules\Foundation\Models\OtpCode;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodePurpose;
 use App\Modules\Foundation\Support\OtpHasher;
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -73,9 +75,18 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
 
     private const int LIVES = 3;
 
+    /** Letters of a name in a text, so that it stays within three parts. */
+    private const int LONGEST_NAME = 30;
+
     private const array TEXT = [
         'en' => 'Your {brand} code is {code}. It works for {m} minutes. Never share it.',
         'bn' => 'আপনার {brand} কোড {code}। এটি {m} মিনিট কাজ করবে। কাউকে জানাবেন না।',
+    ];
+
+    /** plan-WP-24 decision 22: it says who asks, and that nobody on the telephone may have it. */
+    private const array ASSIST_TEXT = [
+        'en' => '{name} of {brand} wants to help you. Tell your code {code} only to {name} next to you, never by phone. It works for {m} minutes.',
+        'bn' => '{brand}: {name} আপনাকে সাহায্য করতে চান। কোড {code} শুধু পাশে থাকা {name}-কে বলুন, ফোনে কাউকে নয়। {m} মিনিট চলবে।',
     ];
 
     public function __construct(
@@ -278,7 +289,12 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     private function text(string $code, int $minutes): string
     {
         $brand = BrandTheme::for(Request::create('/'))->name($this->locale);
+        $asker = $this->purpose === CodePurpose::AssistSession ? User::query()->find($this->askedBy()) : null;
+        $texts = $asker === null ? self::TEXT : self::ASSIST_TEXT;
 
-        return strtr(self::TEXT[$this->locale] ?? self::TEXT['bn'], ['{brand}' => $brand, '{code}' => $code, '{m}' => (string) $minutes]);
+        return strtr($texts[$this->locale] ?? $texts['bn'], [
+            '{brand}' => $brand, '{code}' => $code, '{m}' => (string) $minutes,
+            '{name}' => $asker === null ? '' : Str::limit(Container::getInstance()->make(AccountDisplayName::class)->for($asker), self::LONGEST_NAME),
+        ]);
     }
 }

@@ -22,10 +22,13 @@ use App\Modules\Booking\Defaults\NoReview;
 use App\Modules\Booking\Defaults\NoVisitBrief;
 use App\Modules\Booking\Defaults\PresenceUnknown;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
+use App\Modules\Booking\Listeners\EndHelpWithConsult;
 use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\AssistNotices;
+use App\Modules\Booking\Support\AssistStillSays;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingEnds;
 use App\Modules\Booking\Support\BookingMoney;
@@ -42,6 +45,7 @@ use App\Modules\Payments\Contracts\ConsultEnds;
 use App\Modules\Payments\Contracts\PassDeals;
 use App\Modules\Payments\Contracts\RefundDoor;
 use App\Modules\Payments\Gateway\GatewayBinding;
+use App\Modules\Prescriptions\Events\ConsultClosed;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
@@ -52,7 +56,7 @@ use Illuminate\Support\ServiceProvider;
 /** The Booking module: its route files (one per group of WP-12), its Policy and the door a later package takes over. */
 final class BookingServiceProvider extends ServiceProvider
 {
-    private const array WEB = ['web-book.php', 'web-bookings.php', 'web-referrals.php', 'web-queue.php', 'console.php', 'console-duty.php', 'admin.php'];
+    private const array WEB = ['web-book.php', 'web-bookings.php', 'web-referrals.php', 'web-queue.php', 'console.php', 'console-duty.php', 'admin.php', 'web-assist.php', 'hw.php'];
 
     private const array API = ['api.php', 'api-referrals.php', 'api-queue.php', 'api-duty.php'];
 
@@ -68,6 +72,8 @@ final class BookingServiceProvider extends ServiceProvider
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->about('booking', fn (): StillTrue => $app->make(BookingStillSays::class));
             $ask->shownTo('booking', fn (): MayStillHear => new BookingStillShown($app->make(BookingAccess::class)));
+            $ask->about(AssistNotices::SESSION, fn (): StillTrue => $app->make(AssistStillSays::class));
+            $ask->shownTo(AssistNotices::SESSION, fn (): MayStillHear => $app->make(AssistStillSays::class));
         });
         // plan-WP-19 decision 17: the passes, for the money. What they cost is asked of Payments (PassMoney).
         $this->app->bind(PassDeals::class, PassDesk::class);
@@ -89,6 +95,7 @@ final class BookingServiceProvider extends ServiceProvider
         Event::listen(RequestHandled::class, HelpWithARefusal::class);
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
         Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
+        Event::listen(ConsultClosed::class, EndHelpWithConsult::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([QueueCloseCommand::class]);

@@ -53,5 +53,6 @@
     "booking_errors.referral_to_self": "You cannot send a patient to yourself. Choose another doctor.",
     "booking_errors.referral_doctor_unknown": "This doctor cannot be booked now. Choose another one.",
     "booking_errors.referral_speciality_unknown": "This speciality is not offered now. Choose another one.",
-    "booking_errors.referral_open_already": "The patient already has an open request of this kind from this consult."
+    "booking_errors.referral_open_already": "The patient already has an open request of this kind from this consult.",
+    "booking_errors.look_up_first": "Look the patient up first."
 }

@@ -451,6 +451,8 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body]
      */
     public const array CALLS = [
+        // plan-WP-24 decision 22: a health worker beside the patient.
+        'assist.started' => ['একজন স্বাস্থ্যকর্মী এখন সাহায্য করছেন', '{{name}} {{time}} পর্যন্ত আপনাদের হয়ে ডাক্তার দেখানোর সময় নিতে ও টাকা দেওয়ার পাতা খুলতে পারবেন। রিপোর্ট বা প্রেসক্রিপশন দেখতে পারবেন না। আপনি না চাইলে এখানে শেষ করুন।', 'A health worker is helping now', 'Until {{time}}, {{name}} can book a consult for you and open the page to pay. They cannot see reports or prescriptions. If you do not want this, end it here.'],
         'call.ringing' => ['আপনার ডাক্তার অপেক্ষা করছেন', 'এখনই ভিডিও কলে আসুন।', 'Your doctor is waiting', 'Join the video call now.'],
         'call.doctor_gone' => ['ডাক্তারের সংযোগ কেটে গেছে', 'আপনার সময় ধরে রাখা আছে {{time}} পর্যন্ত। কলের পাতা খুলে রাখুন।', 'The connection to the doctor broke', 'We hold your time until {{time}}. Keep the page of the call open.'],
         'call.invited' => ['একটি ভিডিও কলে আপনাকে ডাকা হয়েছে', 'এসএমএসে পাওয়া কোডটি {{minutes}} মিনিটের মধ্যে লিখুন।', 'You are invited into a video call', 'Type the code from the SMS within {{minutes}} minutes.'],
@@ -486,6 +488,7 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array NOTICE_SMS = [
+        'assist.started' => ['{{brand}}: স্বাস্থ্যকর্মী আপনাকে সাহায্য করছেন। না চাইলে অ্যাপে থামান।', '{{brand}}: a health worker is helping you now. If you do not want this, open the app and end it.'],
         'call.ringing' => ['{{brand}}: পরামর্শে আপনার জন্য অপেক্ষা চলছে। অ্যাপ খুলে কলে আসুন।', '{{brand}}: your consult is waiting for you. Open the app and join the call.'],
         'call.invited' => ['{{brand}}: ভিডিও কলের কোড {{code}}। {{minutes}} মিনিট চলবে।', '{{brand}}: {{code}} is your code for the video call. Open the app and type it within {{minutes}} minutes.'],
         'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
