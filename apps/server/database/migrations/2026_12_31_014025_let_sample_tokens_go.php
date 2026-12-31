@@ -28,7 +28,7 @@ SQL;
     {
         self::book(self::FIRST_QUESTION, self::DOOR.self::FIRST_QUESTION);
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION perks_refuse_delete_but_sample_login() RETURNS trigger
+            CREATE OR REPLACE FUNCTION perks_refuse_delete_but_sample_login() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF coalesce(current_setting('dorodi.sample_reset', true), '') = 'on'
