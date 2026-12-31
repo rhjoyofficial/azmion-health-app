@@ -19,7 +19,9 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Reader\XLSX\Reader;
@@ -37,11 +39,15 @@ const WP24A_ORDER = ['report' => 'consults', 'from' => '2027-01-19', 'to' => '20
 
 beforeEach(function (): void {
     $this->withoutVite();
+    config(['sheets.folder' => $this->sheets = storage_path('framework/cache/test-sheets-'.bin2hex(random_bytes(6)))]);
     $this->clock = AccessFixtures::boot('2027-01-20 06:00:00');
     $this->ops = AccessFixtures::staff(['OPS']);
 });
 
-afterEach(fn () => RightsFixtures::cleanFiles());
+afterEach(function (): void {
+    RightsFixtures::cleanFiles();
+    File::deleteDirectory($this->sheets);
+});
 
 /** @param  array<string, mixed>  $asked */
 function wp24a_order(User $by, array $asked = [], string $format = 'csv'): TestResponse
@@ -279,6 +285,16 @@ it('says of an order nobody works on that it was stopped, so it can be ordered a
     expect(wp24a_export())->status->toBe('failed')->failed_reason->toBe(ReportRefused::STOPPED);
     wp24a_order($this->ops);
     expect(ReportExport::query()->count())->toBe(2);
+});
+
+it('takes away every hour what a killed worker left of a file, and keeps no part of a file that was made', function (): void {
+    wp24a_order($this->ops, format: 'xlsx');
+    expect(File::directories($this->sheets))->toBe([]);
+
+    $left = "{$this->sheets}/report-".strtolower((string) Str::uuid7($this->clock->now()->subHours(2)));
+    File::ensureDirectoryExists($left);
+    app()->call([new EndReportFilesJob, 'handle']);
+    expect(is_dir($left))->toBeFalse();
 });
 
 it('leaves the copies patients asked for alone', function (): void {

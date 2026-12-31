@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Payments\Actions\Payouts\PayItem;
 use App\Modules\Payments\Models\PayoutRun;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Reader\XLSX\Reader;
@@ -22,6 +25,7 @@ use Tests\Support\RefundFixtures as Back;
 
 beforeEach(function (): void {
     $this->withoutVite();
+    config(['sheets.folder' => $this->sheets = storage_path('framework/cache/test-sheets-'.bin2hex(random_bytes(6)))]);
     Pay::boot();
     Queue::fake();
     [$this->ann, $this->ben, $this->admin] = [OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['FIN'], 'Ben Office'), OfficeFixtures::office(['ADM'], 'Ada Admin')];
@@ -36,6 +40,8 @@ beforeEach(function (): void {
     $this->looks = fn (): array => DB::table('audit_logs')->where('action', 'payout_run.bank_list')->orderBy('id')->pluck('after')
         ->map(static fn (string $after): array => json_decode($after, true))->all();
 });
+
+afterEach(fn () => File::deleteDirectory($this->sheets));
 
 it('gives every line that is still to be paid, and the sum', function (): void {
     $answer = ($this->ask)()->assertOk();
@@ -84,8 +90,22 @@ it('writes down each time with the batch and the number of lines, and leaves the
 
     expect(($this->looks)())->toBe([['kind' => 'csv', 'items_count' => 1], ['kind' => 'xlsx', 'items_count' => 1]])
         ->and(Back::written())->not->toContain(Earn::NUMBER)
-        ->and(glob(storage_path('framework/cache/bank-list-*')))->toBe([]);
+        ->and(File::directories($this->sheets))->toBe([]);
 });
+
+it('writes a CSV in memory, on no disk at all', function (): void {
+    ($this->ask)()->assertOk();
+
+    expect(is_dir($this->sheets))->toBeFalse();
+});
+
+it('takes away what a killed request left, before it gives the next list', function (string $format): void {
+    $left = "{$this->sheets}/bank-list-".strtolower((string) Str::uuid7(app(Clock::class)->now()->subHours(2)));
+    File::ensureDirectoryExists($left);
+    ($this->ask)($format)->assertOk();
+
+    expect(is_dir($left))->toBeFalse();
+})->with(['csv', 'xlsx']);
 
 it('stands only behind an approved batch, and holds nothing that was paid', function (): void {
     $draft = Earn::batch($this->ann, Earn::approved($this->ben, Earn::doctor(3000), 2000));
