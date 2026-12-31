@@ -59,6 +59,15 @@ A film with the mark "a person is shown" is closed: nobody publishes it again, u
 - The id of a video is its public address, so it is random and tells no time: never order videos by id to get the newest.
 - `reviewed_at` is emptied when a video goes on its way again (023000), so on a published doctor's video it always means this very film.
 
+## Watching a video (WP-23b)
+
+- **`Support\ShowableVideo` holds the one rule** for who sees what. `Actions\ReadPublicVideos` (anybody) adds `is_public`; `Actions\Watch\ReadVideos` (a signed-in person, on the website and in the app) adds nothing. Both ask at every page, every press of Play, every piece of a film, every cover and every subtitle file. So a film stops at its next piece when its doctor may not be booked any more.
+- **Addresses:** `/app/videos` (web), `/api/v1/videos` (app, `openapi.yaml`), and their media doors. An address of a film is signed, lives for the length of the film and some minutes, and is asked for at every press.
+- **Views never say who watched.** `Support\ViewCount` keeps one mark a day for a person and a video in the cache, under a keyed code (`Core\Crypto\WatchMac`), and writes a `health_video_events` row with an empty `user_id`. `Jobs\CountViewsJob` writes the days to `daily_metrics` (`video_plays`) and the sum to `play_count`, every night, and may run twice.
+- **Reports:** `Actions\Reports\ReportVideo` (one open report of a person about a video) and `AnswerReports` (one answer for all open reports of a video). When the office agrees, `Support\KnownFilm::remember()` marks the film the reports were about, whatever its doctor did with the video meanwhile, so the same film always waits for a person. The version of the page holds the reports, the state and the film: an old page answers nothing.
+- **The switch for the public website** (`Actions\Staff\SwitchWebsite`) asks for the yes of the doctor and for subtitles when somebody speaks; taking the subtitles away takes the video off the website.
+- **The nights** (`Jobs\CleanVideoFilesJob`, one run a kind): the videos of a doctor who left come off; what was never sent and long not touched goes; the files of what is off go; the original goes `videos.source_keep_days` after the publication; answered reports go after `retention.video_reports.years`. A video with an open report keeps its files.
+
 ## For the feature work packages
 
 - `videos.doctor_needs_approval` decides in the Action whether a doctor's video goes ready > in_review or straight to published. A video that staff took off or sent back last always waits for a person.

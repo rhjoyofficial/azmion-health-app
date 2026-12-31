@@ -282,6 +282,9 @@ function Value({
         t('vault_values.view.measured', {
             date: format.dateTime(value.observedAt),
         }),
+        value.isReportWithdrawn
+            ? t('vault_values.view.report_withdrawn')
+            : null,
         `${t('console_vault.alert.by_hand')}, ${t(
             value.isFromReport
                 ? 'console_vault.alert.from_report'

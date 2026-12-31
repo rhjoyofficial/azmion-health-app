@@ -95,7 +95,7 @@ final class SupportFixtures
 
     public static function chatOf(User $user, string $kind = 'chat'): SupportThread
     {
-        return SupportThread::query()->where('user_id', $user->id)->where('kind', $kind)->orderByDesc('created_at')->firstOrFail();
+        return SupportThread::query()->where('user_id', $user->id)->where('kind', $kind)->orderByDesc('created_at')->orderByDesc('id')->firstOrFail();
     }
 
     /** The danger word that the page of this conversation shows now; it goes back with "I have seen it" and with an answer. */
@@ -120,6 +120,6 @@ final class SupportFixtures
     /** The texts of the alarm in the log, oldest first. @return list<string> */
     public static function rung(): array
     {
-        return array_map(fn (string $sealed): string => (string) decrypt($sealed, false), DB::table('message_logs')->where('template_key', 'staff.danger_words')->orderBy('created_at')->pluck('to_enc')->filter()->all());
+        return array_map(fn (string $sealed): string => (string) decrypt($sealed, false), DB::table('message_logs')->where('template_key', 'staff.danger_words')->orderBy('created_at')->orderBy('id')->pluck('to_enc')->filter()->all());
     }
 }

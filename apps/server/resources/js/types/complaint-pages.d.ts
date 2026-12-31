@@ -195,6 +195,13 @@ export type ComplaintPage = {
     /** The visit of `?visit=NUMBER`. False: there is none for this person. Null: nobody asked. */
     visitFound: ComplaintVisit | false | null;
     askDays: number;
+    /** WP-16b: the door to the recording of the call, for whoever handles the case. Null: there is none. */
+    recording: {
+        open: string;
+        close: string;
+        hasPicture: boolean;
+        stepUp: { url: string; method: 'pin' | 'totp'; minutes: number };
+    } | null;
     /** All by POST but `self`; `note`, `reply`, `ask`, `resolve` and `escalate` with an Idempotency-Key. `number` answers JSON { phone }. */
     urls: {
         self: string;

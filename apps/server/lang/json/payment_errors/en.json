@@ -79,6 +79,7 @@
     "payment_errors.left_account_phone_new": "The office changed the phone number of this doctor a short time ago. The account can be changed when the waiting time is over, so that the doctor can speak up first.",
     "payment_errors.bank_file_lines_all_known": "All lines of this file are in the books already. They came with the file for {from} to {to}. Nothing was taken a second time.",
     "payment_errors.bank_file_lines_known": "Some lines of this file are in the books already, from an earlier file: line {lines}. Nothing of the file was taken. Send it again without these lines, with the sum of the lines that are left.",
+    "payment_errors.partner_share_same": "This is the share that already holds. There is nothing to change.",
     "payment_errors.coupons_paused": "Discount codes are paused at the moment. You can pay without one.",
     "payment_errors.invites_paused": "Invite codes are paused at the moment.",
     "payment_errors.invite_wrong": "This invite code does not work. Look at how it is written.",

@@ -113,6 +113,7 @@ const index: VaultPageComponents['patient/vault/index'] = {
     own: {
         shareLine: { doctorsNow: 2, lastSharedAt: '2026-12-20T04:00:00Z' },
         sharesUrl: `${vault}/shares`,
+        withdrawn: [],
     },
 };
 
@@ -317,6 +318,7 @@ const people: VaultPageComponents['console/shared-records/index'] = {
         },
     ]),
     mayRead: true,
+    withdrawn: [],
 };
 
 const sharedPerson: VaultPageComponents['console/shared-records/person'] = {
@@ -354,7 +356,11 @@ export const vaultPageStates = {
         empty: done({
             ...index,
             items: list(vault, []),
-            own: { shareLine: null, sharesUrl: `${vault}/shares` },
+            own: {
+                shareLine: null,
+                sharesUrl: `${vault}/shares`,
+                withdrawn: [],
+            },
         }),
         loading: loading(index),
         error: failed(index),
@@ -368,6 +374,7 @@ export const vaultPageStates = {
                     lastSharedAt: '2026-12-20T04:00:00Z',
                 },
                 sharesUrl: `${vault}/shares`,
+                withdrawn: [],
             },
         }),
         caregiver: done({ ...readerIndex, addUrl: `${vault}/add` }),
@@ -470,9 +477,13 @@ export const vaultPageStates = {
     },
     'console/shared-records/index': {
         full: done(people),
-        empty: done({ people: list(shared, []), mayRead: true }),
+        empty: done({ people: list(shared, []), mayRead: true, withdrawn: [] }),
         // The doctor is not approved now: nothing says who shares, or whether anybody does.
-        mayNotRead: done({ people: list(shared, []), mayRead: false }),
+        mayNotRead: done({
+            people: list(shared, []),
+            mayRead: false,
+            withdrawn: [],
+        }),
         loading: loading(people),
         error: failed(people),
         noRight: notFound,
@@ -480,6 +491,7 @@ export const vaultPageStates = {
         expired: done({
             people: list(shared, people.people.data.slice(1)),
             mayRead: true,
+            withdrawn: [],
         }),
     },
     'console/shared-records/person': {

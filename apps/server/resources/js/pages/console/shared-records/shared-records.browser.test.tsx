@@ -149,13 +149,19 @@ const states: Shot[] = [
     {
         name: 'list-empty',
         url: shared,
-        render: () => <SharedRecordsIndex people={listOf([])} mayRead />,
+        render: () => (
+            <SharedRecordsIndex withdrawn={[]} people={listOf([])} mayRead />
+        ),
     },
     {
         name: 'list-may-not-read',
         url: shared,
         render: () => (
-            <SharedRecordsIndex people={listOf([])} mayRead={false} />
+            <SharedRecordsIndex
+                withdrawn={[]}
+                people={listOf([])}
+                mayRead={false}
+            />
         ),
     },
     {
@@ -186,6 +192,7 @@ const states: Shot[] = [
             <SharedRecordsIndex
                 people={listOf(people.people.data.slice(1))}
                 mayRead
+                withdrawn={[]}
             />
         ),
         after: async (locale) => {

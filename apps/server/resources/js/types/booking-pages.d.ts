@@ -788,6 +788,8 @@ export type BookingOwnPart = {
     bookAgainUrl: string | null;
     /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A page of its own with its own headers: a plain link. Who: side. Basis: WP-16 D8. */
     callUrl: string | null;
+    /** Why: the page of the recording, also when its time is over, for there they may ask for it; null: there is none. Who: side. Basis: WP-16 29. */
+    recordingUrl: string | null;
     /** Why: "how was it?" while a review can be given, and the review that is there; null otherwise. Who: side, no caregiver. Basis: WP-15 D35. */
     reviewUrl: string | null;
 };
@@ -989,6 +991,8 @@ export type ConsoleBookingPage = {
     listUrl: string;
     /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A plain link, as for the patient. Who: doctor. Basis: WP-16 D8. */
     callUrl: string | null;
+    /** Why: the page of the recording; null: there is none. Who: doctor. Basis: WP-16 29. */
+    recordingUrl: string | null;
     /** Why: the doctor's own words about a consult they gave, once; null before its end and 30 days after it. Who: doctor. Basis: WP-15 D37. */
     note: { isSent: boolean; url: string } | null;
 };

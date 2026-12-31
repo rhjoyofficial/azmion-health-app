@@ -6,6 +6,7 @@ namespace App\Modules\Payments\DataRights;
 
 use App\Core\DataRights\ErasureBlocker;
 use App\Modules\Payments\Contracts\BookingDebts;
+use App\Modules\Payments\Contracts\SaleDebts;
 use App\Modules\Payments\Enums\CheckoutStatus;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Enums\RefundStatus;
@@ -26,7 +27,7 @@ final class MoneyUnderWayBlocker implements ErasureBlocker
 {
     public const string WORD = 'money_under_way';
 
-    public function __construct(private readonly BookingDebts $bookings) {}
+    public function __construct(private readonly BookingDebts $bookings, private readonly SaleDebts $sales) {}
 
     public function blocks(string $personId): ?string
     {
@@ -38,9 +39,17 @@ final class MoneyUnderWayBlocker implements ErasureBlocker
             || Refund::lastTries()->whereIn('checkout_id', $baskets())->where('status', '!=', RefundStatus::Succeeded->value)->exists()
             || DB::table('money_approvals')->whereIn('beneficiary_user_id', $login())->where('status', 'pending')->exists()
             || DB::table('wallet_payouts')->whereIn('user_id', $login())->whereNull('ended_at')->exists()
-            || $this->bookings->isAnyWaiting($this->paidBookings($baskets()));
+            || $this->bookings->isAnyWaiting($this->paidBookings($baskets()))
+            || $this->sales->isAnyWaiting($this->paidOrders($baskets()));
 
         return $isUnderWay ? self::WORD : null;
+    }
+
+    /** @return list<string> the orders at a partner that these baskets paid for */
+    private function paidOrders(Builder $baskets): array
+    {
+        return array_values(DB::table('checkouts')->whereIn('id', $baskets)->where('purpose_type', 'service_order')->whereIn('status', CheckoutStatus::BOUGHT)
+            ->pluck('purpose_id')->map(strval(...))->all());
     }
 
     /** @return list<string> the bookings these baskets paid for, whole or by a due */

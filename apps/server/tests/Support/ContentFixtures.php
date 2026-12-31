@@ -106,7 +106,7 @@ final class ContentFixtures
     /** Removes the object of every `files` row (real Garage S3, test buckets; the ServePublicTest pattern). */
     public static function removeObjects(): void
     {
-        $base = config('filesystems.disks.'.config('core.files.disk'));
+        $base = config('filesystems.disks.'.config('core.files.disks.public-media'));
         foreach (StoredFile::query()->get() as $file) {
             Storage::build(['bucket' => $file->bucket->s3Name(), 'throw' => false] + (is_array($base) ? $base : []))->delete($file->object_key);
         }

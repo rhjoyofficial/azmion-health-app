@@ -235,6 +235,8 @@ function perksRaceSpendSql(array $ids, string $checkout, int $tokens, ?int $abso
 beforeEach(function (): void {
     $this->pdo = perksRacePdo();
     $this->marker = (string) Str::uuid7();
+    // The coupon factory seeds the setting definitions when there are none, and in here that is committed.
+    $this->hadDefinitions = (bool) perksRaceValue($this->pdo, 'SELECT EXISTS (SELECT 1 FROM setting_definitions)');
 });
 
 afterEach(function (): void {
@@ -242,6 +244,10 @@ afterEach(function (): void {
         $this->pdo->rollBack();
     }
     perksRaceCleanupSince($this->pdo, $this->marker);
+    if (! $this->hadDefinitions) {
+        // They have a key and no id, so the cleanup by id does not find them; SharedPropsTest needs the table empty.
+        $this->pdo->exec('DELETE FROM setting_definitions');
+    }
 });
 
 it('spends the tokens of one lot once (relative update): no double spend', function (string $isolation): void {

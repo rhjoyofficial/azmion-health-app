@@ -328,6 +328,22 @@ it('is closed for everything nobody has thought of', function (string $key, arra
     'a word of the account about a booking' => ['accounts.export_ready', ['type' => 'booking']],
 ]);
 
+it('tells of a report that was taken back who answers for the person, and the doctor while they may read records', function (): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['vault_all', 'bookings']);
+    $row = fn (User $to, string $key) => NoticeFixtures::row($to, $key, ['type' => 'withdrawn_report', 'id' => (string) Str::uuid7(), 'person' => $this->person->id]);
+    $row($this->user, 'vault.report_withdrawn');
+    $row($caregiver, 'vault.report_withdrawn');
+    $row($this->doctorLogin, 'vault.report_withdrawn.doctor');
+
+    wp15b_whole($this->user, 'vault.report_withdrawn', "/app/people/{$this->person->id}/vault/values");
+    wp15b_titleOnly($caregiver, 'vault.report_withdrawn');
+    wp15b_whole($this->doctorLogin, 'vault.report_withdrawn.doctor', '/console/shared-records');
+
+    DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
+    app()->forgetScopedInstances();
+    wp15b_titleOnly($this->doctorLogin, 'vault.report_withdrawn.doctor');
+});
+
 it('shows the receiver what names no person', function (): void {
     $staff = AccessFixtures::staff(['OPS']);
     NoticeFixtures::row($this->user, 'security.new_sign_in');

@@ -6,6 +6,7 @@ namespace App\Modules\Vault\Support;
 
 use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\ObservationType;
+use App\Modules\Vault\Models\VaultItem;
 
 /**
  * A measured value as a page or an app shows it: with the name of its kind in both languages, its number without empty zeros, and the
@@ -26,6 +27,8 @@ final readonly class ShownValue
         public ?string $high,
         public bool $isOutsideRange,
         public ?DangerAnswer $answer,
+        /** A lab took the report back that this value was typed from (plan-WP-22 decision 17). The value stays: it is the entry of a person. */
+        public bool $isReportWithdrawn,
     ) {}
 
     /**
@@ -36,6 +39,8 @@ final readonly class ShownValue
     {
         $rows = [...$values];
         $types = ObservationType::query()->whereIn('code', array_values(array_unique(array_column($rows, 'code'))))->get()->keyBy(fn (ObservationType $type): string => "{$type->code} {$type->unit}");
+        $papers = array_values(array_unique(array_filter(array_column($rows, 'vault_item_id'))));
+        $withdrawn = $papers === [] ? [] : VaultItem::query()->whereKey($papers)->whereNotNull('withdrawn_at')->pluck('id')->all();
         $shown = [];
         foreach ($rows as $row) {
             $type = $types->get("{$row->code} {$row->unit}");
@@ -49,6 +54,7 @@ final readonly class ShownValue
                 $row->ref_high === null ? null : ExactNumber::plain($row->ref_high),
                 $row->value_num !== null && ExactNumber::of(ExactNumber::plain($row->value_num))?->isOutside($row->ref_low, $row->ref_high) === true,
                 $row->danger_check === null ? null : DangerAnswer::from($row->danger_check),
+                in_array($row->vault_item_id, $withdrawn, true),
             );
         }
 

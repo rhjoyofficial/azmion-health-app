@@ -136,7 +136,7 @@ final class StartPayment
         $this->discounts->putAside($basket->id, $quote->discount);
 
         return $quote->toPayTaka() === 0
-            ? $this->payWithoutBank($basket, $purpose, $facts, $payer, $dues->fresh())
+            ? $this->payWithoutBank($basket, $purpose, $payer, $dues->fresh())
             : $this->attempt($basket, $gateway, $quote, $dues->fresh());
     }
 
@@ -285,13 +285,14 @@ final class StartPayment
     }
 
     /** @param Collection<string, PatientDue> $dues */
-    private function payWithoutBank(Checkout $basket, CheckoutPurpose $purpose, PurposeFacts $facts, User $payer, Collection $dues): StartedPayment
+    private function payWithoutBank(Checkout $basket, CheckoutPurpose $purpose, User $payer, Collection $dues): StartedPayment
     {
         if ($purpose->confirm($basket->purpose_id, $basket->id, $payer) !== PurposeAnswer::Given) {
             throw new PaymentProblem('nothing_to_pay');
         }
         $purse = new Purse($basket->payer_user_id, 0, $basket->wallet_used_taka, Postings::WALLET, walletIsHeld: false);
-        $this->buy->handle($basket, $facts, $dues, $purse);
+        // Read again, as after the bank: what was fixed with the payment stands on it now.
+        $this->buy->handle($basket, $purpose->facts($basket->purpose_id), $dues, $purse);
         $this->audit->audit('checkout.paid', $basket, after: ['status' => $basket->status, 'wallet_used_taka' => $basket->wallet_used_taka, 'money_paid_taka' => $basket->money_paid_taka]);
 
         return new StartedPayment($basket->id);

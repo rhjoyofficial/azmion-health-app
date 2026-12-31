@@ -23,6 +23,7 @@
     "booking_mine.show.number": "বুকিং নম্বর",
     "booking_mine.show.book_again": "আবার সময় নিন",
     "booking_mine.show.call": "কলে যান",
+    "booking_mine.show.recording": "কলের রেকর্ড",
     "booking_mine.by.booked.viewer": "আপনি বুক করেছেন।",
     "booking_mine.by.booked.name": "{name} বুক করেছেন।",
     "booking_mine.by.booked.patient": "রোগী নিজে বুক করেছেন।",

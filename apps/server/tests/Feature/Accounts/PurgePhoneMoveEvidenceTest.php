@@ -42,7 +42,7 @@ function purgeRun(): void
 /** Is the object of this evidence still in the bucket? */
 function purgeObjectExists(StoredFile $file): bool
 {
-    $base = config('filesystems.disks.'.config('core.files.disk'));
+    $base = config('filesystems.disks.'.config('core.files.disks.vault'));
 
     return Storage::build(['bucket' => Bucket::Vault->s3Name(), 'throw' => false] + (is_array($base) ? $base : []))->exists($file->object_key);
 }

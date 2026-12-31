@@ -8,10 +8,9 @@ use App\Core\Audit\AuditLogger;
 use App\Models\User;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Support\PersonRow;
+use App\Modules\Vault\Support\UploadDoor;
 use App\Modules\Vault\Support\UploadStatus;
-use App\Modules\Vault\Support\VaultAccess;
 use App\Modules\Vault\Support\VaultProblem;
-use App\Modules\Vault\Support\VaultRight;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -23,18 +22,19 @@ final class AbandonUpload
 {
     public function __construct(
         private readonly PersonRow $people,
-        private readonly VaultAccess $access,
+        private readonly UploadDoor $door,
         private readonly LockUpload $uploads,
         private readonly EmptyUpload $empty,
         private readonly AuditLogger $audit,
     ) {}
 
-    public function handle(User $actor, string $personId, string $uploadId): void
+    /** @param string|null $orderId the order of a lab, or null: the side of the person */
+    public function handle(User $actor, string $personId, string $uploadId, ?string $orderId = null): void
     {
-        DB::transaction(function () use ($actor, $personId, $uploadId): void {
+        DB::transaction(function () use ($actor, $personId, $uploadId, $orderId): void {
             $this->people->lock($personId);
-            $this->access->authorize($actor, $personId, VaultRight::Upload);
-            $upload = $this->uploads->handle($actor, $personId, $uploadId);
+            $this->door->authorize($actor, $personId, $orderId);
+            $upload = $this->uploads->handle($actor, $personId, $uploadId, $orderId);
             $status = UploadStatus::from($upload->status);
             if ($status === UploadStatus::Confirmed) {
                 throw new VaultProblem('upload_closed', 409);

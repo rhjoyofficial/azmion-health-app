@@ -30,6 +30,7 @@ final class ObservationResource
             'warning' => self::warning($value),
             'observedAt' => $value->row->observed_at->toIso8601String(),
             'source' => $value->row->source,
+            'isReportWithdrawn' => $value->isReportWithdrawn,
             'historyUrl' => $links['historyUrl'] ?? null,
             'paperUrl' => $links['paperUrl'] ?? null,
             'deleteUrl' => $links['deleteUrl'] ?? null,
@@ -43,7 +44,7 @@ final class ObservationResource
      */
     public static function shared(ShownValue $value): array
     {
-        return array_diff_key(self::row($value), array_flip(['source', 'historyUrl', 'paperUrl', 'deleteUrl']));
+        return array_diff_key(self::row($value), array_flip(['source', 'isReportWithdrawn', 'historyUrl', 'paperUrl', 'deleteUrl']));
     }
 
     /** @return array<string, mixed> */
@@ -65,13 +66,14 @@ final class ObservationResource
             'observed_at' => $value->row->observed_at->toIso8601String(),
             'source' => $value->row->source,
             'vault_item_id' => $value->row->vault_item_id,
+            'is_report_withdrawn' => $value->isReportWithdrawn,
         ];
     }
 
     /**
      * `DutyAlertValue` of the API, for the doctor on duty: without the ids of the value and of the report (plan-WP-18 decision 32).
      *
-     * @return array{name_bn: string, name_en: string, number: string, unit: string|null, ref_low: string|null, ref_high: string|null, observed_at: string, source: string}
+     * @return array{name_bn: string, name_en: string, number: string, unit: string|null, ref_low: string|null, ref_high: string|null, observed_at: string, source: string, is_report_withdrawn: bool}
      */
     public static function duty(ShownValue $value): array
     {
@@ -84,6 +86,7 @@ final class ObservationResource
             'ref_high' => $value->high,
             'observed_at' => $value->row->observed_at->toIso8601String(),
             'source' => $value->row->source,
+            'is_report_withdrawn' => $value->isReportWithdrawn,
         ];
     }
 

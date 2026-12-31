@@ -1321,6 +1321,298 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /lab-orders:
+        get:
+            operationId: listLabOrders
+            summary: 'The orders of a person at labs, the newest first.'
+            description: 'Without a filter those of the own person. A caregiver needs the scope bookings.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: 'filter[person_id]',
+                      in: query,
+                      description: 'Without it the own person.',
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of orders.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        {
+                                            type: array,
+                                            items:
+                                                {
+                                                    $ref: '#/components/schemas/LabOrder',
+                                                },
+                                        }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: placeLabOrder
+            summary: 'Order tests at a lab.'
+            description: 'The price is fixed with the order, and the lab hears of it only when it is paid: go on with /service-orders/{order}/pay before pay_by. Problems (409): kind_closed, consent_due, lab_gone, tests_gone, window_gone, and price_changed with total_taka, the sum of now.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required:
+                                [kind, partner_id, service_ids, total_taka]
+                            properties:
+                                kind:
+                                    type: string
+                                    enum: [lab_home_collection, lab_walk_in]
+                                partner_id: { type: string, format: uuid }
+                                service_ids:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 20
+                                    uniqueItems: true
+                                    items: { type: string, format: uuid }
+                                total_taka:
+                                    type: integer
+                                    minimum: 0
+                                    description: The sum the app showed.
+                                upazila_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: 'With lab_home_collection, like address, day and window.'
+                                address:
+                                    type: [string, 'null']
+                                    minLength: 5
+                                    maxLength: 300
+                                day: { type: [string, 'null'], format: date }
+                                window:
+                                    type: [string, 'null']
+                                    description: 'As the website shows it, such as 08:00-10:00.'
+                                form_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: 'The same one for the same form: a second press finds the order of the first.'
+                                person_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: Without it the own person.
+            responses:
+                '201':
+                    description: The order; it waits for its payment.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/LabOrder',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /lab-orders/{order}:
+        get:
+            operationId: showLabOrder
+            summary: 'One order at a lab with its lines and its history.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+            responses:
+                '200':
+                    description: The order.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/LabOrderWhole',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /orders/lab/{order}/cancel:
+        post:
+            operationId: cancelLabOrder
+            summary: 'Cancel an order at a lab while that costs nothing.'
+            description: 'What was paid goes back the way it came. Later only our office can cancel. Problems (409): too_late_to_cancel, and over when it has ended.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '200':
+                    description: The cancelled order.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/LabOrder',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /service-orders/{order}/pay:
+        get:
+            operationId: quoteOrderPayment
+            summary: 'What an order at a partner costs now, with and without the wallet.'
+            description: 'Asked anew at every look; nothing is held by it. Send the sum of the chosen way back as total. running says that a payment is under way: this = of this order and this login, due = another one that holds an open amount of before; its ids are null when this login may not see it. is_paid_by_another = somebody of the family is paying right now (send instead: true to pay in their place). is_open is false while paying is paused. Problem: nothing_to_pay (409). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+            responses:
+                '200':
+                    description: The sums of now.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/PaymentOffer',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: payServiceOrder
+            summary: 'Pay an order at a partner: open the page of the bank.'
+            description: 'total is the sum the app showed, without the wallet part; another sum of now is price_changed (409) with the new lines in quote. Open address in a browser with a signed-in web session; the way back leads to the website. address is null when nothing was left to pay: the order is paid. Problems: below_minimum (422), no_bank_page (503), and with 409 payments_not_open, nothing_to_pay, being_checked (money for it is being looked at), too_little_time, price_changed, attempt_replaced, due_in_other_payment (an open amount of before is part of a payment that still runs) and being_paid_by_another (send instead: true to pay in the place of somebody of the family). A caregiver needs the scope payments as well.'
+            tags: [Payments]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [use_wallet, total]
+                            properties:
+                                use_wallet: { type: boolean }
+                                total:
+                                    {
+                                        type: integer,
+                                        minimum: 0,
+                                        maximum: 10000000,
+                                    }
+                                instead: { type: boolean }
+            responses:
+                '201':
+                    description: The payment has started, or nothing was left to pay.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            type: object,
+                                            additionalProperties: false,
+                                            required:
+                                                [
+                                                    checkout_id,
+                                                    payment_id,
+                                                    is_paid,
+                                                    address,
+                                                ],
+                                            properties:
+                                                {
+                                                    checkout_id:
+                                                        {
+                                                            type: string,
+                                                            format: uuid,
+                                                        },
+                                                    payment_id:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                            format: uuid,
+                                                        },
+                                                    is_paid: { type: boolean },
+                                                    address:
+                                                        {
+                                                            type:
+                                                                [
+                                                                    string,
+                                                                    'null',
+                                                                ],
+                                                        },
+                                                },
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
     /payments/{payment}:
         get:
             operationId: showPaymentState
@@ -1421,7 +1713,7 @@ paths:
         get:
             operationId: showMyPayment
             summary: 'One payment of mine: its lines, and what comes back.'
-            description: 'booking_id is null when this login may not see the booking any more. A refund that waits for a second person is requested: its sums may still change.'
+            description: 'One of booking_id and order_id (an order at a partner) names what was paid; both are null when this login may not see it any more. A refund that waits for a second person is requested: its sums may still change.'
             tags: [Payments]
             security:
                 - bearer: []
@@ -6198,6 +6490,318 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
+    /videos/topics:
+        get:
+            operationId: listVideoTopics
+            summary: 'The topics that have a health video in this language.'
+            description: '404 when the health videos are switched off.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: language,
+                      in: query,
+                      description: 'That of the person when none is named.',
+                      schema: { type: string, enum: [bn, en] },
+                  }
+            responses:
+                '200':
+                    description: The topics.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/VideoTopic',
+                                            }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos:
+        get:
+            operationId: listVideos
+            summary: 'The health videos of one language, the newest first.'
+            description: 'A filter that is not in this list is refused (422). Follow links.next, or send meta.next_cursor as cursor with the same filters. With low data the pages are shorter and the covers small. 404 when the health videos are switched off.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: language,
+                      in: query,
+                      description: 'That of the person when none is named.',
+                      schema: { type: string, enum: [bn, en] },
+                  }
+                - {
+                      name: topic,
+                      in: query,
+                      description: 'The key of a topic.',
+                      schema: { type: string },
+                  }
+                - {
+                      name: q,
+                      in: query,
+                      description: 'A part of the title.',
+                      schema: { type: string, minLength: 2, maxLength: 60 },
+                  }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of them.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/VideoCard',
+                                            }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}:
+        get:
+            operationId: getVideo
+            summary: 'One health video.'
+            description: '404 for a video that is not shown now: also when its doctor may not be booked any more.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            responses:
+                '200':
+                    description: The video.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        $ref: '#/components/schemas/Video'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}/stream:
+        get:
+            operationId: playVideo
+            summary: 'The addresses of both versions, asked at every press of Play.'
+            description: 'They live for the length of the film and some minutes. Ask them with the same token and with Range; a piece is refused (404) when the video is not shown any more. It counts one view a day, and never who watched.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - {
+                      name: quality,
+                      in: query,
+                      description: 'The version that plays first; without it the one of the low-data setting.',
+                      schema: { type: string, enum: [standard, low_data] },
+                  }
+            responses:
+                '200':
+                    description: The addresses. Never cached.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        $ref: '#/components/schemas/VideoStream'
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}/events:
+        post:
+            operationId: completeVideo
+            summary: 'The film ran to its end.'
+            description: 'Counted once a day; never who watched.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [event]
+                            properties:
+                                event: { type: string, enum: [complete] }
+                                quality:
+                                    { type: string, enum: [standard, low_data] }
+            responses:
+                '204':
+                    description: Counted.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /videos/{id}/reports:
+        post:
+            operationId: reportVideo
+            summary: 'Tell the office that something is wrong with a video.'
+            description: 'One open report of a person about a video: already_reported (409).'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/Id' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required: [reason]
+                            properties:
+                                reason:
+                                    type: string
+                                    enum:
+                                        [
+                                            person_shown,
+                                            unsafe_advice,
+                                            wrong_information,
+                                            advertising,
+                                            copyright,
+                                            offensive,
+                                            not_health,
+                                            other,
+                                        ]
+                                note: { type: [string, 'null'], maxLength: 500 }
+            responses:
+                '204':
+                    description: The office will look at it.
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /media/videos/{file}:
+        get:
+            operationId: getVideoPiece
+            summary: 'A piece of a film, for an address out of playVideo.'
+            description: 'Send Range. 403 when the address was changed or is too old.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: file,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The film.
+                    content:
+                        video/mp4:
+                            schema: { type: string, format: binary }
+                '206':
+                    description: The piece asked for.
+                    content:
+                        video/mp4:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '416': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /media/video-captions/{video}:
+        get:
+            operationId: getVideoCaptions
+            summary: 'The subtitles of a video.'
+            description: 'The address stands in the video.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: video,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200':
+                    description: The subtitles.
+                    content:
+                        text/vtt:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /media/video-covers/{video}/{width}:
+        get:
+            operationId: getVideoCover
+            summary: 'A copy of the cover of a video.'
+            description: 'The address stands in the video.'
+            tags: [Videos]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: video,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+                - {
+                      name: width,
+                      in: path,
+                      required: true,
+                      schema: { type: integer },
+                  }
+            responses:
+                '200':
+                    description: The picture.
+                    content:
+                        image/webp:
+                            schema: { type: string, format: binary }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
 components:
     securitySchemes:
         healthToken:
@@ -6227,6 +6831,13 @@ components:
             schema: { type: string, format: uuid }
         BookingId:
             name: booking
+            in: path
+            required: true
+            schema:
+                type: string
+                format: uuid
+        ServiceOrderId:
+            name: order
             in: path
             required: true
             schema:
@@ -8625,6 +9236,169 @@ components:
                         items: { $ref: '#/components/schemas/PaymentLine' },
                     }
                 to_pay_taka: { type: integer, minimum: 0 }
+        LabOrder:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    number,
+                    kind,
+                    partner,
+                    status,
+                    step,
+                    total_taka,
+                    ordered_at,
+                    visit_from,
+                    visit_to,
+                    pay_by,
+                    money_back,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                kind: { type: string, enum: [lab_home_collection, lab_walk_in] }
+                partner: { type: [string, 'null'] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                accepted,
+                                scheduled,
+                                in_progress,
+                                completed,
+                                cancelled,
+                                rejected,
+                            ],
+                    }
+                step:
+                    {
+                        type: [string, 'null'],
+                        enum: [on_the_way, sample_taken, null],
+                    }
+                total_taka: { type: [integer, 'null'] }
+                ordered_at: { type: string, format: date-time }
+                visit_from: { type: [string, 'null'], format: date-time }
+                visit_to: { type: [string, 'null'], format: date-time }
+                pay_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Null: nothing is to be paid now.',
+                    }
+                money_back:
+                    { type: [string, 'null'], enum: [on_its_way, sent, null] }
+        LabOrderWhole:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    number,
+                    kind,
+                    partner,
+                    status,
+                    step,
+                    total_taka,
+                    ordered_at,
+                    visit_from,
+                    visit_to,
+                    pay_by,
+                    money_back,
+                    lines,
+                    history,
+                    address,
+                    visitor,
+                    checked_until,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                kind: { type: string, enum: [lab_home_collection, lab_walk_in] }
+                partner: { type: [string, 'null'] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                accepted,
+                                scheduled,
+                                in_progress,
+                                completed,
+                                cancelled,
+                                rejected,
+                            ],
+                    }
+                step:
+                    {
+                        type: [string, 'null'],
+                        enum: [on_the_way, sample_taken, null],
+                    }
+                total_taka: { type: [integer, 'null'] }
+                ordered_at: { type: string, format: date-time }
+                visit_from: { type: [string, 'null'], format: date-time }
+                visit_to: { type: [string, 'null'], format: date-time }
+                pay_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Null: nothing is to be paid now.',
+                    }
+                money_back:
+                    { type: [string, 'null'], enum: [on_its_way, sent, null] }
+                lines:
+                    {
+                        type: array,
+                        items:
+                            {
+                                type: object,
+                                additionalProperties: false,
+                                required: [name, quantity, taka],
+                                properties:
+                                    {
+                                        name: { type: string },
+                                        quantity: { type: integer },
+                                        taka: { type: integer },
+                                    },
+                            },
+                    }
+                history:
+                    {
+                        type: array,
+                        items:
+                            {
+                                type: object,
+                                additionalProperties: false,
+                                required: [at, status, step, note],
+                                properties:
+                                    {
+                                        at: { type: string, format: date-time },
+                                        status: { type: string },
+                                        step: { type: [string, 'null'] },
+                                        note:
+                                            {
+                                                type: [string, 'null'],
+                                                description: 'A word, never typed text.',
+                                            },
+                                    },
+                            },
+                    }
+                address: { type: [string, 'null'] }
+                visitor:
+                    {
+                        type: [object, 'null'],
+                        additionalProperties: false,
+                        required: [name, phone],
+                        properties:
+                            {
+                                name: { type: string },
+                                phone: { type: [string, 'null'] },
+                            },
+                    }
+                checked_until: { type: [string, 'null'], format: date-time }
         PaymentOffer:
             type: object
             additionalProperties: false
@@ -9010,6 +9784,7 @@ components:
                     back_taka,
                     at,
                     booking_id,
+                    order_id,
                     lines,
                     refunds,
                     may_ask_refund,
@@ -9042,6 +9817,7 @@ components:
                     }
                 at: { type: string, format: date-time }
                 booking_id: { type: [string, 'null'], format: uuid }
+                order_id: { type: [string, 'null'], format: uuid }
                 lines:
                     {
                         type: array,
@@ -9130,6 +9906,135 @@ components:
                 id: { type: string, format: uuid }
                 status: { type: string, enum: [open, answered] }
                 asked_at: { type: string, format: date-time }
+        VideoTopic:
+            type: object
+            additionalProperties: false
+            required: [key, name]
+            properties:
+                key: { type: string }
+                name: { type: string }
+        VideoCard:
+            type: object
+            additionalProperties: false
+            required:
+                [id, title, seconds, published_on, publisher, topic, cover]
+            properties:
+                id: { type: string, format: uuid }
+                title: { type: string }
+                seconds: { type: integer }
+                published_on: { type: string, format: date }
+                publisher:
+                    type: object
+                    description: The company has no number.
+                    additionalProperties: false
+                    required: [name, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        bmdc_number: { type: [string, 'null'] }
+                topic:
+                    oneOf:
+                        - { $ref: '#/components/schemas/VideoTopic' }
+                        - { type: 'null' }
+                cover:
+                    oneOf:
+                        - type: object
+                          additionalProperties: false
+                          required: [url, copies]
+                          properties:
+                              url: { type: string }
+                              copies:
+                                  type: array
+                                  items:
+                                      type: object
+                                      additionalProperties: false
+                                      required: [url, width]
+                                      properties:
+                                          url: { type: string }
+                                          width: { type: integer }
+                        - { type: 'null' }
+        Video:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    title,
+                    seconds,
+                    published_on,
+                    publisher,
+                    topic,
+                    cover,
+                    language,
+                    description,
+                    health_note,
+                    bytes,
+                    captions_url,
+                    doctor_id,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                title: { type: string }
+                seconds: { type: integer }
+                published_on: { type: string, format: date }
+                publisher:
+                    type: object
+                    description: The company has no number.
+                    additionalProperties: false
+                    required: [name, bmdc_number]
+                    properties:
+                        name: { type: string }
+                        bmdc_number: { type: [string, 'null'] }
+                topic:
+                    oneOf:
+                        - { $ref: '#/components/schemas/VideoTopic' }
+                        - { type: 'null' }
+                cover:
+                    oneOf:
+                        - type: object
+                          additionalProperties: false
+                          required: [url, copies]
+                          properties:
+                              url: { type: string }
+                              copies:
+                                  type: array
+                                  items:
+                                      type: object
+                                      additionalProperties: false
+                                      required: [url, width]
+                                      properties:
+                                          url: { type: string }
+                                          width: { type: integer }
+                        - { type: 'null' }
+                language: { type: string, enum: [bn, en] }
+                description: { type: [string, 'null'] }
+                health_note: { type: string }
+                bytes:
+                    type: object
+                    additionalProperties: false
+                    required: [standard, low_data]
+                    properties:
+                        standard: { type: integer }
+                        low_data: { type: integer }
+                captions_url: { type: [string, 'null'] }
+                doctor_id:
+                    {
+                        type: [string, 'null'],
+                        format: uuid,
+                        description: 'Whom to book; null for a video of the company.',
+                    }
+        VideoStream:
+            type: object
+            additionalProperties: false
+            required: [quality, standard, low_data]
+            properties:
+                quality:
+                    {
+                        type: string,
+                        enum: [standard, low_data],
+                        description: 'The version to begin with.',
+                    }
+                standard: { type: string }
+                low_data: { type: string }
         CursorMeta:
             type: object
             additionalProperties: false
@@ -9457,6 +10362,7 @@ components:
                     observed_at,
                     source,
                     vault_item_id,
+                    is_report_withdrawn,
                 ]
             properties:
                 id:
@@ -9509,6 +10415,9 @@ components:
                     description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
                     format: uuid
+                is_report_withdrawn:
+                    description: 'The lab took back the report this value was copied from. Say it beside the value; the value itself stays. Who: every reader of the values.'
+                    type: boolean
         ObservationSaved:
             description: 'A value that was just saved, with what became of its danger check.'
             type: object
@@ -9530,6 +10439,7 @@ components:
                     observed_at,
                     source,
                     vault_item_id,
+                    is_report_withdrawn,
                     alert,
                 ]
             properties:
@@ -9583,6 +10493,9 @@ components:
                     description: 'The paper it stands in. Who: every reader of the values.'
                     type: [string, 'null']
                     format: uuid
+                is_report_withdrawn:
+                    description: 'The lab took back the report this value was copied from. Say it beside the value; the value itself stays. Who: every reader of the values.'
+                    type: boolean
                 alert:
                     description: 'asked = a doctor on duty was asked; escalated = no doctor is there now: show the emergency block at once. Who: whoever saved it.'
                     type: string
@@ -9841,6 +10754,7 @@ components:
                     ref_high,
                     observed_at,
                     source,
+                    is_report_withdrawn,
                 ]
             properties:
                 name_bn:
@@ -9869,6 +10783,9 @@ components:
                     description: 'Copied from a report, or measured at home. Who: the doctor on duty.'
                     type: string
                     enum: [report, wellness, partner_lab, doctor, ocr]
+                is_report_withdrawn:
+                    description: 'The lab took back the report this value was copied from. Say it beside the value; the value itself stays. Who: the doctor on duty.'
+                    type: boolean
         DutyAlertState:
             description: 'An alert after an outcome.'
             type: object

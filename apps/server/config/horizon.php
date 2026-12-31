@@ -329,6 +329,20 @@ return [
             'timeout' => 30,
             'nice' => 0,
         ],
+
+        // Recordings (plan-WP-16 decision 27). How many workers is a number of each server: one more machine needs only its number.
+        'supervisor-recordings' => [
+            'connection' => 'redis-recordings',
+            'queue' => [QueueName::Recordings->value],
+            'balance' => false,
+            'maxProcesses' => (int) env('RECORDINGS_WORKERS', 2),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 600,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [

@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Support\CallBooking;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
 use App\Modules\Calls\Enums\Decision;
@@ -19,6 +20,7 @@ use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallProblem;
 use App\Modules\Calls\Support\CallStates;
+use App\Modules\Calls\Support\ConsentTalk;
 use App\Modules\Calls\Support\ConsultRows;
 use App\Modules\Calls\Support\FinishConsult;
 use App\Modules\Calls\Support\LiveKit\CallServer;
@@ -29,7 +31,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Ends the open try to call (plan-WP-16 decision 18 and "Every end"). What follows depends on the state of the consult:
  *
- *   waiting       the room closes and nothing else: the no-show rule and the office judge the rest (rows 1 to 4)
+ *   waiting       the room closes and nothing else: the no-show rule and the office judge the rest (rows 1 to 4). While the two talk
+ *                 about the consent, every end is a no: called off, everything back (row 5)
  *   in progress   long enough together: held, paid work (row 7). Else the consult is interrupted and the clock of the one open question
  *                 runs (rows 8, 11, 13)
  *   interrupted   the room closes; the question and its clock stay as they are (row 16)
@@ -45,6 +48,7 @@ final class EndCall
         private readonly MayEnter $mayEnter,
         private readonly ConsultRows $rows,
         private readonly CallStates $states,
+        private readonly CallBooking $bookings,
         private readonly FinishConsult $finish,
         private readonly OpenSession $sessions,
         private readonly CallServer $server,
@@ -57,6 +61,30 @@ final class EndCall
     public function byDoctor(string $consultId, User $doctor): void
     {
         $this->end($consultId, EndReason::Normal, $doctor);
+    }
+
+    /**
+     * "The patient said no" (row 5). Pressed after the consult has begun it ends nothing.
+     *
+     * @throws CallProblem no_consent_talk (409)
+     */
+    public function refusedByVoice(string $consultId, User $doctor): void
+    {
+        $this->end($consultId, EndReason::ConsentRefused, $doctor, null, static function (Consult $consult, ?CallSession $session): void {
+            if ($session === null || ! ConsentTalk::runs($session)) {
+                throw new CallProblem('no_consent_talk');
+            }
+        });
+    }
+
+    /**
+     * The consent is taken back while the call runs (row 13).
+     *
+     * @param  callable(Consult, CallSession|null): void  $write  asks for the right and writes the evidence, under the locks of this end
+     */
+    public function takenBack(string $consultId, callable $write): void
+    {
+        $this->end($consultId, EndReason::ConsentWithdrawn, null, null, $write);
     }
 
     /** $sessionId: only when this one is still the open try. */
@@ -81,20 +109,33 @@ final class EndCall
         return true;
     }
 
-    private function end(string $consultId, EndReason $reason, ?User $doctor, ?string $sessionId = null): void
+    /** @param  (callable(Consult, CallSession|null): void)|null  $first */
+    private function end(string $consultId, EndReason $reason, ?User $doctor, ?string $sessionId = null, ?callable $first = null): void
     {
-        $ended = DB::transaction(function () use ($consultId, $reason, $doctor, $sessionId): ?CallSession {
+        $ended = DB::transaction(function () use ($consultId, $reason, $doctor, $sessionId, $first): ?CallSession {
             $consult = $this->rows->lockWithBooking($consultId);
             if ($doctor !== null) {
                 // On the locked row: the open try may be that of the next doctor.
                 self::assertDoctor($this->mayEnter->assert($doctor, $consult));
             }
             $session = $this->rows->openSession($consultId);
+            if ($first !== null) {
+                $first($consult, $session);
+            }
             if ($session === null || ($sessionId !== null && $session->id !== $sessionId)) {
                 // Nothing runs. "Interrupted" without a room is an open question, and "End" does not answer it.
                 return null;
             }
             $before = ['status' => $consult->status];
+            if ($reason === EndReason::ConsentRefused && ! ConsentTalk::runs($session)) {
+                // Confirmed a moment ago: the clock came too late (race C5).
+                return null;
+            }
+            if (ConsentTalk::runs($session) && $consult->status === ConsultStatus::Waiting->value && $reason !== EndReason::ServiceDown) {
+                $this->refuse($consult, $session, $before);
+
+                return $session;
+            }
             $this->shut($session, $consult->status === ConsultStatus::Waiting->value && $reason === EndReason::Normal ? EndReason::BeforeGate : $reason);
             $this->follow($consult, $session, $reason, $doctor);
             if ($reason === EndReason::ServiceDown) {
@@ -109,6 +150,17 @@ final class EndCall
         if ($ended !== null) {
             $this->close($ended);
         }
+    }
+
+    /** @param  array<string, mixed>  $before */
+    private function refuse(Consult $consult, CallSession $session, array $before): void
+    {
+        $this->shut($session, EndReason::ConsentRefused);
+        // False: the booking has ended meanwhile by a rule of its own, and that end stands.
+        $isOff = $this->bookings->callOff($consult->booking_id, 'consent_refused');
+        $session->forceFill(['decision' => Decision::Cancelled->value, 'decided_at' => $this->clock->now(), 'decided_by_system' => true])->save();
+        $this->audit->audit('call.ended', $session, $before, ['status' => $isOff ? ConsultStatus::Cancelled->value : $consult->status, 'end_reason' => $session->end_reason]);
+        ConsultMoved::after($consult);
     }
 
     private function goOn(Consult $consult, CallSession $session): void

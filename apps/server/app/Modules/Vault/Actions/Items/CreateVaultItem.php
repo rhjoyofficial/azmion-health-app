@@ -10,9 +10,9 @@ use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Vault\Actions\Timeline\WriteTimelineEntry;
 use App\Modules\Vault\Actions\Uploads\LockUpload;
-use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Models\VaultItemPage;
+use App\Modules\Vault\Support\ArrivedPages;
 use App\Modules\Vault\Support\PersonRow;
 use App\Modules\Vault\Support\TimelineRef;
 use App\Modules\Vault\Support\UploadStatus;
@@ -55,7 +55,7 @@ final class CreateVaultItem
             if (! $status->isOpen() || $upload->expires_at->lessThanOrEqualTo($this->clock->now())) {
                 throw new VaultProblem('upload_closed', 409);
             }
-            $files = $this->pagesOf($upload);
+            $files = ArrivedPages::of($upload);
 
             $item = VaultItem::query()->create([
                 'person_id' => $personId, 'kind' => $kind->value, 'title' => $title, 'source' => 'upload', 'status' => 'active',
@@ -68,24 +68,5 @@ final class CreateVaultItem
 
             return $item;
         }, 2);
-    }
-
-    /**
-     * The file of each page, when every announced page has arrived.
-     *
-     * @return array<int, string> page number => file id
-     */
-    private function pagesOf(UploadSession $upload): array
-    {
-        $files = [];
-        foreach ($upload->pages()->get() as $page) {
-            $files[$page->page_no] = $page->file_id;
-        }
-        $missing = array_diff(range(1, $upload->page_count), array_keys($files));
-        if ($missing !== []) {
-            throw new VaultProblem('upload_incomplete', 409, values: ['pages' => implode(', ', $missing)]);
-        }
-
-        return $files;
     }
 }

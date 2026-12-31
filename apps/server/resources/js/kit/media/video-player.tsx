@@ -68,6 +68,7 @@ export function VideoPlayer({
     bytes,
     captions,
     onAsk,
+    onWatched,
     allHref,
     className,
 }: {
@@ -80,7 +81,9 @@ export function VideoPlayer({
     /** The address of a WebVTT file, and the language of its words. */
     captions?: { src: string; language: string };
     /** Asks the server for new addresses; throws PlayRefused. Called at every first press, never at mount. */
-    onAsk: () => Promise<PlayAddresses>;
+    onAsk: (quality: VideoQuality) => Promise<PlayAddresses>;
+    /** The film came to its end; once for each video on the screen. */
+    onWatched?: (quality: VideoQuality) => void;
     /** Where a visitor goes when the video is no longer there. */
     allHref: string;
     className?: string;
@@ -111,6 +114,7 @@ export function VideoPlayer({
     const second = useRef(0);
     /** True from a new address until the element knows the film: until then its own time means nothing. */
     const moving = useRef(false);
+    const watched = useRef(false);
     /** Refusals since the film last ran. */
     const refused = useRef({ expired: 0, busy: 0 });
     /** Counts the tries: an answer to an older one is dropped. */
@@ -158,7 +162,7 @@ export function VideoPlayer({
         if (addresses.current === null) {
             setState({ phase: 'asking' });
             try {
-                const answer = await onAsk();
+                const answer = await onAsk(file.current);
                 if (mine !== turn.current) {
                     return;
                 }
@@ -323,6 +327,11 @@ export function VideoPlayer({
                     onEnded={() => {
                         // Whatever file comes next begins at the start.
                         second.current = 0;
+
+                        if (!watched.current) {
+                            watched.current = true;
+                            onWatched?.(file.current);
+                        }
                     }}
                     onError={() => void findOut()}
                 >

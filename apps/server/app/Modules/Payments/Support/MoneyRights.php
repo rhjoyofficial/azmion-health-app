@@ -30,6 +30,8 @@ final class MoneyRights
         // The account of a doctor who has left was wrong: the same two as for the money that goes to it.
         'left_account' => 'payments.withdrawals.decide',
         'payout_hold_lift' => 'payments.payout_holds.lift',
+        // Our share of the orders of one partner: whoever looks after the partners, and a second one of them.
+        'partner_share' => 'services.partners.manage',
         'setting_value' => 'settings.edit',
         // What we give away (plan-WP-14 decision 9). `perks.settings.manage` alone does not do: finance holds it too, to look (spec/03 M14).
         PerkTerms::COUPON => 'settings.edit',

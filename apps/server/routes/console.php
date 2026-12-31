@@ -15,6 +15,8 @@ use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
+use App\Modules\Admin\Actions\Recordings\RecordingRequests;
+use App\Modules\Admin\Jobs\DrawSampleJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
@@ -25,7 +27,11 @@ use App\Modules\Booking\Jobs\PurgeIntakeAfterYearsJob;
 use App\Modules\Booking\Jobs\ReleaseUnpaidBookingsJob;
 use App\Modules\Booking\Jobs\TellPatientsDoctorIsOutJob;
 use App\Modules\Booking\Jobs\TickInstantQueueJob;
+use App\Modules\Calls\DataRights\ForgetWishes;
+use App\Modules\Calls\Jobs\BringBackupInJob;
+use App\Modules\Calls\Jobs\ClearReplaysJob;
 use App\Modules\Calls\Jobs\DecideOverdueJob;
+use App\Modules\Calls\Jobs\DeleteOldRecordingsJob;
 use App\Modules\Calls\Jobs\ForgetInvitedNumbersJob;
 use App\Modules\Calls\Jobs\LookAtRoomsJob;
 use App\Modules\Calls\Jobs\RingJob;
@@ -38,6 +44,8 @@ use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Doctors\Jobs\WarnCredentialsJob;
+use App\Modules\Education\Jobs\CleanVideoFilesJob;
+use App\Modules\Education\Jobs\CountViewsJob;
 use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
@@ -55,6 +63,7 @@ use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\ReleaseEarningsJob;
 use App\Modules\Payments\Jobs\RenderPaperJob;
 use App\Modules\Payments\Jobs\SettleBookingDebtsJob;
+use App\Modules\Payments\Jobs\SettleSaleDebtsJob;
 use App\Modules\Payments\Jobs\SweepMoneyJob;
 use App\Modules\Payments\Jobs\TellLateHeldMoneyJob;
 use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
@@ -70,6 +79,7 @@ use App\Modules\Prescriptions\Jobs\FillPatientRowsJob;
 use App\Modules\Prescriptions\Jobs\MakePapersJob;
 use App\Modules\Prescriptions\Jobs\PlanMedicineTimesJob;
 use App\Modules\Prescriptions\Jobs\TellVisitDueJob;
+use App\Modules\Services\Jobs\EndUnpaidOrdersJob;
 use App\Modules\Support\Jobs\AlarmClockJob;
 use App\Modules\Support\Jobs\AskForReviewsJob;
 use App\Modules\Support\Jobs\CloseQuietThreadsJob;
@@ -167,6 +177,9 @@ Schedule::job(new PurgeIntakeAfterYearsJob)->dailyAt('04:25')->timezone('Asia/Dh
 // Payments (plan-WP-13 decisions 14 and 21): baskets past their end let go, and what a booking owes back becomes a refund.
 Schedule::job(new SweepMoneyJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new SettleBookingDebtsJob)->everyFiveMinutes()->withoutOverlapping();
+Schedule::job(new SettleSaleDebtsJob)->everyFiveMinutes()->withoutOverlapping();
+// plan-WP-22: orders at partners whose time to pay is over.
+Schedule::job(new EndUnpaidOrdersJob)->everyMinute()->withoutOverlapping();
 // Decisions 15 and 24: refunds that leave or are asked about, and held payments nobody decided about in time.
 Schedule::job(new DueRefundsJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RefuseOldHeldPaymentsJob)->everyFiveMinutes()->withoutOverlapping();
@@ -195,6 +208,16 @@ Schedule::job(new CountLatePapersJob)->dailyAt('08:15')->timezone('Asia/Dhaka')-
 
 // The video call (plan-WP-16): who is in each open room, the ring that goes on, and the ends nobody decided in time.
 Schedule::job(new LookAtRoomsJob)->everyFifteenSeconds()->withoutOverlapping(2);
+// plan-WP-16 decision 27: what lies in clear and what has not found its end.
+Schedule::job(new BringBackupInJob)->everyMinute()->withoutOverlapping(10);
+// Copies for watching that nobody plays any more, and viewings without an end (plan-WP-16 decisions 31 and 35).
+Schedule::job(new ClearReplaysJob)->everyMinute()->withoutOverlapping();
+// Old recordings and pictures go, unless somebody still needs them (plan-WP-16 decision 29); after the nightly backup.
+Schedule::job(new DeleteOldRecordingsJob)->dailyAt('04:10')->timezone('Asia/Dhaka')->withoutOverlapping();
+// One recorded call in so many is given to a medical lead (decision 38); requests whose days are over are closed (decision 36).
+Schedule::job(new DrawSampleJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::call(static fn (): int => app(RecordingRequests::class)->closeOld())->hourly()->name('recording-requests:close')->withoutOverlapping();
+Schedule::call(static fn (): int => app(ForgetWishes::class)->afterHolds())->hourly()->name('recording-requests:after-holds')->withoutOverlapping();
 Schedule::job(new RingJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new DecideOverdueJob)->everyMinute()->withoutOverlapping(5);
 // Numbers of invited guests, some days after the consult was closed (plan-WP-16, beside the call 18).
@@ -220,6 +243,12 @@ Schedule::job(new RemoveShownFilmsJob)->hourlyAt(20)->withoutOverlapping();
 Schedule::job(new StartFilmRunsJob)->everyMinute()->withoutOverlapping();
 // Decisions 2 and 4: uploads whose time is over end, and their pieces go.
 Schedule::job(new EndOldUploadsJob)->hourlyAt(35)->withoutOverlapping();
+// Decision 22: the views of the last days as one number a day.
+// Decisions 25 to 27: what nobody needs any more, one kind after the other.
+foreach (CleanVideoFilesJob::KINDS as $number => $kind) {
+    Schedule::job(new CleanVideoFilesJob($kind))->dailyAt(sprintf('02:%02d', 10 + 5 * $number))->timezone('Asia/Dhaka')->withoutOverlapping();
+}
+Schedule::job(new CountViewsJob)->dailyAt('00:40')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Prescriptions (plan-WP-17 decisions 23, 25 and 26): a doctor who has not signed is reminded; a change nobody signed goes after a day;
 // every night the seals and the cancels are looked at.

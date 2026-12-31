@@ -55,6 +55,7 @@ export type RefundStatus =
 /** The kinds of a price line; the word is `payments.line.<value>`. `wallet` and the discounts are below zero. */
 export type PriceLineKind =
     | 'doctor_service'
+    | 'service_item'
     | 'platform_fee'
     | 'fee_difference'
     | 'perk_discount'
@@ -193,6 +194,8 @@ export type PayPage = {
     bookingUrl: string;
     /** An open amount of before, without a booking: no time is kept for it. */
     isDueAlone: boolean;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
 };
 
 /** Who: payer. It asks `stateUrl` again every few seconds, slower with time. */
@@ -201,6 +204,8 @@ export type WaitPage = {
     stateUrl: string;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
     /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
     /** The payment under "my payments": where the money is. */
@@ -262,6 +267,8 @@ export type MyPaymentPage = {
     isPaperBeingMade: boolean;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;
@@ -385,6 +392,7 @@ export type WaitingAsk =
     | 'wallet_up'
     | 'wallet_down'
     | 'waive'
+    | 'partner_share'
     | 'coupon'
     | 'step'
     | 'setting';
@@ -402,9 +410,9 @@ export type WaitingRow = {
     asks: WaitingAsk;
     /** Null for a setting: no money moves. */
     amountTaka: number | null;
-    /** The setting and its new value, the code or the step and what it gives, in words; null for everything else. */
+    /** The setting and its new value, the code or the step and what it gives, or our new share of a partner, in words; null for everything else. */
     setting: string | null;
-    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. */
+    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. Or the partner whose share changes. */
     whose: string | null;
     /** The account that a doctor who has left is to get, for whoever may answer; null for everybody and everything else. */
     account: OfficePayoutAccount | null;

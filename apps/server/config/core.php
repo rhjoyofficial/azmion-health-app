@@ -88,7 +88,20 @@ return [
 
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
     'files' => [
-        'disk' => 's3',
+        // Which store (config/filesystems.php) each bucket lies in, one line for each. Recordings fill the disk, so they may move to
+        // another store alone (plan-WP-16 decision 27, with the way to move). A bucket without a line stops the start of the app.
+        'disks' => [
+            'vault' => env('FILES_DISK_VAULT', 's3'),
+            'clinical-docs' => env('FILES_DISK_CLINICAL_DOCS', 's3'),
+            'recordings' => env('FILES_DISK_RECORDINGS', 's3'),
+            'replay-cache' => env('FILES_DISK_REPLAY_CACHE', 's3'),
+            'staging' => env('FILES_DISK_STAGING', 's3'),
+            'exports' => env('FILES_DISK_EXPORTS', 's3'),
+            'public-media' => env('FILES_DISK_PUBLIC_MEDIA', 's3'),
+            'backups' => env('FILES_DISK_BACKUPS', 's3'),
+            'health-videos' => env('FILES_DISK_HEALTH_VIDEOS', 's3'),
+            'intake' => env('FILES_DISK_INTAKE', 's3'),
+        ],
         // What anybody may read without signing in (FileStore::play() and servePublic(): at most 1 MB of a video, a picture)
         // waits this long for the storage and is asked for once, so a dead storage cannot hold every worker. Private files
         // have no such limit: a long recording may take its time.
@@ -111,6 +124,8 @@ return [
             'public-media' => env('FILES_BUCKET_PUBLIC_MEDIA', 'dorodi-public-media'),
             'backups' => env('FILES_BUCKET_BACKUPS', 'dorodi-backups'),
             'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'dorodi-health-videos'),
+            // Where the recorder puts its files in clear, with a key that can only write; no row of `files` lies here (Intake).
+            'intake' => env('FILES_BUCKET_INTAKE', 'dorodi-intake'),
         ],
         // Uploads worked on at the same time, all servers together: pictures redrawn (about 36 MiB each) and original PDFs
         // checked (about 19 MiB for a scan of 10 MB, more for a hostile file). Each one holds a PHP worker.
@@ -140,6 +155,11 @@ return [
     // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).
     'films' => [
         'folder' => env('FILM_FOLDER', '/var/films'),
+    ],
+
+    // The same for the film joiner, in memory: the pieces of one recording lie there in clear for seconds (plan-WP-16 decision 32).
+    'recordings' => [
+        'folder' => env('RECORDINGS_FOLDER', '/var/recordings'),
     ],
 
 ];

@@ -206,6 +206,8 @@ export type MyVideoPageProps = {
      * Staff said that a person is shown who may not be shown. `reason` null: read the note of `sentBack` or `takenOff`. Never who
      * said it, and never who complained.
      */
+    /** Why the office judged against the video after its doctor had taken it off alone. */
+    officeSaid: { reason: string; at: IsoTime } | null;
     personShown: { reason: string | null; at: IsoTime } | null;
     submittedAt: IsoTime | null;
     publishedAt: IsoTime | null;
@@ -243,6 +245,10 @@ export type MyVideoActions = {
     cover: string | null;
     /** POST multipart { captions, version }: a WebVTT file up to 512 KB. */
     captions: string | null;
+    /** DELETE { version }: back to the picture out of the film. Null: it is the cover already, or none is known. */
+    filmCover: string | null;
+    /** DELETE { version }: takes the subtitles away; a film in which somebody speaks leaves the public website with them. */
+    removeCaptions: string | null;
     /** PUT { allowed }, answered with 204 and no page. Null: the film is gone, so no website will ever show it. */
     website: string | null;
     /** POST: back from the approval. */

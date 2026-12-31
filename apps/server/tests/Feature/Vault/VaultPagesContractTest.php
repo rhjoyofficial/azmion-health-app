@@ -48,7 +48,10 @@ const VPC_FIELDS = [
     'SignedPage' => ['page' => 'number', 'width' => 'number', 'height' => 'number', 'url' => 'string'],
     'VaultItemRow' => ['kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pageCount' => 'number', 'url' => 'string'],
     'VaultShareLine' => ['doctorsNow' => 'number', 'lastSharedAt' => 'string | null'],
-    'VaultIndexOwnSide' => ['shareLine' => 'VaultShareLine | null', 'sharesUrl' => 'string'],
+    'VaultIndexOwnSide' => ['shareLine' => 'VaultShareLine | null', 'sharesUrl' => 'string', 'withdrawn' => 'WithdrawnPaper[]'],
+    // Reports that a lab took back after a doctor had read them (plan-WP-22 decision 17).
+    'WithdrawnPaper' => ['title' => 'string', 'lab' => 'string | null', 'withdrawnAt' => 'string'],
+    'WithdrawnFromDoctor' => ['title' => 'string', 'lab' => 'string', 'withdrawnAt' => 'string', 'person' => 'string'],
     'VaultIndexPageProps' => [
         'personName' => 'string', 'barName' => 'string | null', 'items' => 'VaultList<VaultItemRow>', 'addUrl' => 'string | null', 'timelineUrl' => 'string',
         'valuesUrl' => 'string', 'alertUrl' => 'string | null', 'familyUrl' => 'string | null', 'own?' => 'VaultIndexOwnSide',
@@ -99,7 +102,7 @@ const VPC_FIELDS = [
         'shareWindow' => 'ShareWindow', 'now' => 'string', 'searchUrl' => 'string', 'shareUrl' => 'string', 'backUrl' => 'string',
     ],
     'SharedPersonRow' => ['name' => 'string', 'itemCount' => 'number', 'endsAt' => 'string', 'url' => 'string'],
-    'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>', 'mayRead' => 'boolean'],
+    'SharedRecordsIndexPageProps' => ['people' => 'VaultList<SharedPersonRow>', 'mayRead' => 'boolean', 'withdrawn' => 'WithdrawnFromDoctor[]'],
     'SharedItemRow' => ['kind' => 'VaultItemKind', 'title' => 'string', 'occurredOn' => 'string', 'pageCount' => 'number', 'url' => 'string'],
     'SharedPersonPageProps' => ['personName' => 'string', 'items' => 'VaultList<SharedItemRow>', 'backUrl' => 'string'],
     'SharedItemPageProps' => [
@@ -107,7 +110,7 @@ const VPC_FIELDS = [
         'linkMinutes' => 'number', 'secondsLeft' => 'number', 'backUrl' => 'string',
     ],
     'ValueRange' => ['low' => 'string | null', 'high' => 'string | null'],
-    'ValueRow' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'isOutsideRange' => 'boolean', 'isDangerous' => 'boolean', 'warning' => 'string | null', 'observedAt' => 'string', 'source' => 'ValueOrigin', 'historyUrl' => 'string | null', 'paperUrl' => 'string | null', 'deleteUrl' => 'string | null'],
+    'ValueRow' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'isOutsideRange' => 'boolean', 'isDangerous' => 'boolean', 'warning' => 'string | null', 'observedAt' => 'string', 'source' => 'ValueOrigin', 'isReportWithdrawn' => 'boolean', 'historyUrl' => 'string | null', 'paperUrl' => 'string | null', 'deleteUrl' => 'string | null'],
     'SharedValueRow' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'isOutsideRange' => 'boolean', 'isDangerous' => 'boolean', 'warning' => 'string | null', 'observedAt' => 'string'],
     'ValueKind' => ['id' => 'string', 'name' => 'string', 'unit' => 'string', 'otherUnit' => 'string | null'],
     'ValuesPaper' => ['id' => 'string', 'title' => 'string', 'occurredOn' => 'string'],
@@ -120,7 +123,7 @@ const VPC_FIELDS = [
     'DutyAlertRow' => ['name' => 'string', 'raisedAt' => 'string', 'state' => 'AlertState', 'secondsLeft' => 'number | null', 'isNobodyTold' => 'boolean', 'url' => 'string'],
     'DutyAlertsPageProps' => ['tab' => "'open' | 'closed'", 'alerts' => 'DutyAlertRow[]', 'nextUrl' => 'string | null', 'isOnDuty' => 'boolean'],
     'DutyAlertPerson' => ['name' => 'string | null', 'age' => 'number | null', 'sex' => 'string | null'],
-    'DutyAlertValue' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'observedAt' => 'string', 'isFromReport' => 'boolean'],
+    'DutyAlertValue' => ['name' => 'string', 'number' => 'string', 'unit' => 'string', 'range' => 'ValueRange | null', 'observedAt' => 'string', 'isFromReport' => 'boolean', 'isReportWithdrawn' => 'boolean'],
     'DutyAlertTaken' => ['at' => 'string', 'by' => 'string | null'],
     'DutyAlertHolder' => ['id' => 'string | null', 'name' => 'string | null', 'isYou' => 'boolean'],
     'DutyAlertOutcome' => ['outcome' => 'AlertOutcomeWord', 'note' => 'string | null', 'at' => 'string', 'by' => 'string | null'],
@@ -164,7 +167,7 @@ const VPC_DOCTOR_SCHEMAS = [
 const VPC_API_VALUE = [
     'id' => 'string uuid', 'type_id' => 'string|null uuid', 'code' => 'string', 'name_bn' => 'string', 'name_en' => 'string', 'number' => 'string', 'unit' => 'string', 'ref_low' => 'string|null',
     'ref_high' => 'string|null', 'is_outside_range' => 'boolean', 'is_dangerous' => 'boolean', 'warning' => 'string|null', 'observed_at' => 'string date-time',
-    'source' => 'string report/wellness/partner_lab/doctor/ocr', 'vault_item_id' => 'string|null uuid',
+    'source' => 'string report/wellness/partner_lab/doctor/ocr', 'vault_item_id' => 'string|null uuid', 'is_report_withdrawn' => 'boolean',
 ];
 
 const VPC_ALERT_STATES = 'waiting/escalated/taken/taken_late/not_reached/closed';
@@ -191,7 +194,7 @@ const VPC_VALUE_SCHEMAS = [
     // No id: the doctor on duty has no way to the value and none to the report.
     'DutyAlertValue' => [
         'name_bn' => 'string', 'name_en' => 'string', 'number' => 'string', 'unit' => 'string', 'ref_low' => 'string|null', 'ref_high' => 'string|null', 'observed_at' => 'string date-time',
-        'source' => 'string report/wellness/partner_lab/doctor/ocr',
+        'source' => 'string report/wellness/partner_lab/doctor/ocr', 'is_report_withdrawn' => 'boolean',
     ],
     'DutyAlertState' => ['id' => 'string uuid', 'state' => 'string '.VPC_ALERT_STATES],
     'DutyAlertPhone' => ['number' => 'string|null', 'whose' => 'string|null', 'is_own' => 'boolean'],
@@ -532,7 +535,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
     $item = vpcItemProps();
     $own = ['own' => vpcItemOwn()];
     $index = vpcIndexProps();
-    $indexOwn = ['own' => ['shareLine' => null, 'sharesUrl' => '/s']];
+    $indexOwn = ['own' => ['shareLine' => null, 'sharesUrl' => '/s', 'withdrawn' => []]];
     $check = VaultPagesContract::mismatchesFor(...);
 
     expect($check('patient/vault/item', $item, false))->toBe([])
@@ -549,7 +552,7 @@ it('gives the group `own` to the own side, and not even its key to another reade
 });
 
 it('has no own side on the console, and no other reader on "My shares" and the share form', function (): void {
-    $people = ['people' => vpcList(), 'mayRead' => true];
+    $people = ['people' => vpcList(), 'mayRead' => true, 'withdrawn' => []];
     $shares = ['personName' => 'Rahima Begum', 'barName' => null, 'live' => [], 'ended' => [], 'shareWindow' => ['presetHours' => [24], 'maxHours' => 720], 'now' => '2027-01-15T06:00:00+00:00', 'newUrl' => '/n', 'backUrl' => '/b'];
 
     expect(VaultPagesContract::mismatchesFor('console/shared-records/index', $people, false))->toBe([])

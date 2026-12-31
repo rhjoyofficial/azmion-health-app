@@ -27,6 +27,7 @@ it('has every notice in Bangla and in English', function (): void {
     expect($locales->keys()->all())->toEqualCanonicalizing([
         'vault.share.received in_app', 'vault.share.started in_app', 'vault.critical_alert.raised in_app', 'vault.critical_alert.escalated in_app',
         'vault.critical_alert.escalated sms', 'vault.critical_alert.doctor_acted in_app',
+        'vault.report_withdrawn in_app', 'vault.report_withdrawn.doctor in_app',
     ])
         ->and($locales->unique()->values()->all())->toBe([['bn', 'en']]);
 });

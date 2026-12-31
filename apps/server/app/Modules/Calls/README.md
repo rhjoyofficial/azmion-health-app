@@ -30,6 +30,16 @@ Consults, call sessions, participants, invites, drops, quality stats, in-call ch
 - **Switches:** `calls.enabled`, and outside `local` and `testing` or without the sample mode nobody gets a token (`Support/PracticeLock`).
 - **To the other modules:** `CallTablePresence` (who was there, for the no-show rule), `DoctorOfConsult` (whose doctor reads a person), `WayToCall` (the address of the call on the page of a booking).
 
+## How a call is recorded (WP-16b)
+
+- **One recorder job for each voice and each picture**, in pieces of `recordings.piece_minutes`; two pieces overlap by 5 seconds. `Actions/Recording/KeepRecording` runs with every look and makes the recorder (`Support/LiveKit/Recorder`) fit the room: whatever went wrong is made good by the next look, 15 seconds later.
+- **The gate waits for the recorder.** `Support/WhyOpen` names the reason it opens. After `recordings.wait_seconds`, or at once when the disk is full, the doctor may begin without a recording (`Actions/Room/BeginWithoutRecording`), and the office is told.
+- **Both pages say what is true** (`Support/RecordingShown`), from our rows alone.
+- **A clear file lives for minutes.** The recorder writes into the bucket `intake` with a key that may only write. `Jobs/SealTrackJob` seals the file into `recordings`, opens it once to check, then deletes the clear one. `Jobs/BringBackupInJob` does the same every minute for whatever came late, and gives up what never came.
+- **For other modules:** `Events/RecordingPieceSealed` for each sealed piece, `Events/RecordingFinished` when the recording is settled (`ready`, `partial` or `failed`).
+- **Health check `recordings`:** no room on the disk, a recorder that does not begin, pieces that do not come.
+- **Queue:** `recordings`, with workers of its own.
+
 Tests against a real call server: group `livekit` (`tests/Feature/Calls/RemovedTest.php`, needs `LIVEKIT_TEST_URL`, `LIVEKIT_TEST_METRICS`, `LIVEKIT_TEST_SECRET`) and two browsers in one call (`scripts/call-journeys.sh`).
 
 ## For later work packages
