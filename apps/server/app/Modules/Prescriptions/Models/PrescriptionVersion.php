@@ -58,6 +58,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $seal_key_id
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $cancelled_by
+ * @property CarbonImmutable|null $emptied_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -104,6 +105,7 @@ final class PrescriptionVersion extends Model implements DeclaresAuditFields
             'record_hash' => Bytea::class,
             'seal' => Bytea::class,
             'cancelled_at' => 'immutable_datetime',
+            'emptied_at' => 'immutable_datetime',
             'version_no' => 'integer',
             'follow_up_after_days' => 'integer',
             'video_seconds_at_sign' => 'integer',

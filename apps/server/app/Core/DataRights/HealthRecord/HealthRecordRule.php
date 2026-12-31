@@ -84,13 +84,13 @@ final readonly class HealthRecordRule implements RetentionRule
 
     private function end(string $personId, RetentionTerm $term, ErasureRun $run): ?HealthRecordEnding
     {
-        DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+        self::lockPerson($personId);
         if ($this->due($term)->where('persons.id', $personId)->whereRaw("NOT {$this->isHeld()}")->doesntExist()) {
             return null;
         }
         $ending = new HealthRecordEnding($personId, $term->now, $run);
         // Rows that name each other in a circle go in one transaction: whether they fit is asked below.
-        DB::statement('SET CONSTRAINTS prescription_items_prior_evidence_vault_item_id_foreign, critical_alerts_followup_booking_id_foreign DEFERRED');
+        DB::statement('SET CONSTRAINTS ALL DEFERRED');
         DB::select('SELECT set_config(?, ?, true)', [self::DOOR, 'on']);
         foreach ($this->inOrder() as $part) {
             $part->end($ending);
@@ -100,6 +100,16 @@ final readonly class HealthRecordRule implements RetentionRule
         DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
 
         return $ending;
+    }
+
+    /**
+     * FOR UPDATE waits for every entry of this person that is on its way, and lets none begin: a key to a person holds the row just a little.
+     * The write makes a hold of the same second stop us at the stricter levels too.
+     */
+    public static function lockPerson(string $personId): void
+    {
+        DB::select('SELECT 1 FROM persons WHERE id = ? FOR UPDATE', [$personId]);
+        DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
     }
 
     /** People whose years are over, with nothing open and something left. Nobody can have such a record who is here for a shorter time. */

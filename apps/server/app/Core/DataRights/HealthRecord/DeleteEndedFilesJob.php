@@ -45,8 +45,9 @@ final class DeleteEndedFilesJob implements ShouldQueue
         do {
             $some = StoredFile::query()->whereNotNull('ended_person_id')->whereNull('deleted_at')
                 ->whereRaw("NOT {$held->sql('files.ended_person_id', '(SELECT p.user_id FROM persons p WHERE p.id = files.ended_person_id)')}")
-                ->when($after !== null, static fn ($rest) => $rest->where('id', '>', $after))->orderBy('id')->limit(self::AT_ONCE)->pluck('ended_person_id', 'id')->map(strval(...))->all();
-            $after = array_key_last($some);
+                ->when($after !== null, static fn ($rest) => $rest->whereRaw('(ended_person_id, id) > (?, ?)', $after))->orderBy('ended_person_id')->orderBy('id')->limit(self::AT_ONCE)->pluck('ended_person_id', 'id')->map(strval(...))->all();
+            $last = array_key_last($some);
+            $after = $last === null ? null : [$some[$last], $last];
             foreach (array_diff_key($some, array_flip($named->among(array_keys($some)))) as $id => $personId) {
                 try {
                     DB::transaction(fn () => $this->delete($files, $named, $held, $id, $personId, $run, $clock), 2);
@@ -66,7 +67,7 @@ final class DeleteEndedFilesJob implements ShouldQueue
      */
     private function delete(FileStore $files, NamedFiles $named, HeldPeople $held, string $id, string $personId, ErasureRun $run, Clock $clock): void
     {
-        DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+        HealthRecordRule::lockPerson($personId);
         if (DB::table('persons')->where('id', $personId)->whereRaw($held->sql('persons.id', 'persons.user_id'))->exists()) {
             return;
         }
