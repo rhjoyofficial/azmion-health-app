@@ -6,10 +6,11 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\DoctorPortal\Models\BookingIntervention;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\Slot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use Tests\Support\IndexPlan;
 
 /*
@@ -133,7 +134,14 @@ describe('who acted, once, and between which times (019005)', function (): void 
 
     it('finds who is free at exactly this time, and how often a doctor acted, by an index', function (): void {
         IndexPlan::clean('slots');
-        $id = (string) Str::uuid7();
+        // In an empty table each index costs the same, and chance picks one. With 600 times of one speciality only the right one is cheap.
+        $slot = Slot::factory()->at(CarbonImmutable::parse('2027-01-18 03:00+00'))->create(['doctor_id' => Doctor::factory()->create()->id]);
+        DB::statement(<<<'SQL'
+            INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
+            SELECT s.doctor_id, s.speciality_id, s.starts_at + n * interval '15 minutes', s.starts_at + (n + 1) * interval '15 minutes', s.modes, s.status
+              FROM slots s, generate_series(1, 600) n WHERE s.id = ?
+            SQL, [$slot->id]);
+        $id = $slot->speciality_id;
 
         expect(IndexPlan::of("SELECT id FROM slots WHERE speciality_id = ? AND starts_at = '2027-01-18 03:00+00' AND status = 'open'", [$id]))->toContain('slots_open_at_index')
             ->and(IndexPlan::of("SELECT count(*) FROM booking_interventions WHERE doctor_id = ? AND created_at > '2027-01-01 00:00+00'", [$id]))->toContain('booking_interventions_doctor_created_index')

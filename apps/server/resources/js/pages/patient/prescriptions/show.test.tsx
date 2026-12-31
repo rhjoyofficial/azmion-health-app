@@ -88,6 +88,7 @@ const caregiver: RxPatientPaper = {
         },
     ],
     reportUrl: null,
+    pharmacyUrl: null,
     bookUrl: null,
     officePhone: '+880 9600 000000',
     startUrl: null,

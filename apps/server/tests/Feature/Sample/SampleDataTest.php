@@ -32,6 +32,7 @@ use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\PerksSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\ServiceSample;
 use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
@@ -72,6 +73,7 @@ const SAMPLE_DATA_TABLES = [
     'health_videos', 'health_video_renditions',
     'bookings', 'booking_status_history', 'booking_moves', 'consults', 'intake_forms', 'danger_sign_checks', 'schedule_exceptions', 'slots',
     'checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings',
+    'service_orders', 'service_order_items', 'service_order_events',
     'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
@@ -96,18 +98,18 @@ const SAMPLE_DATA_MENUS = [
     'HW' => ['home', 'security'],
     'PU' => ['home', 'partner-orders', 'security'],
     'OPS' => [
-        'home', 'partners', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
-    'FIN' => ['home', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
+    'FIN' => ['home', 'service-orders', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
         'critical-values', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai', 'helplines', 'hospitals', 'security',
     ],
     'ADM' => [
-        'home', 'partners', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
@@ -558,7 +560,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -574,8 +576,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the fifteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, SupportSample::class, VaultSample::class, CallSample::class];
+    it('registers every part in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

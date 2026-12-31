@@ -16,6 +16,7 @@ use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Support\OrderAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -48,7 +49,7 @@ final class LabOrdersController
     {
         $opened = $this->lab($request, $order);
 
-        return new JsonResponse(['data' => [...$this->row($opened), ...self::snake($this->pages->more($opened))]], headers: self::PRIVATE);
+        return new JsonResponse(['data' => [...$this->row($opened), ...self::snake($this->more($opened))]], headers: self::PRIVATE);
     }
 
     public function cancel(Request $request, string $order, CancelOrder $cancel): JsonResponse
@@ -80,6 +81,14 @@ final class LabOrdersController
     private function row(ServiceOrder $order): array
     {
         return self::snake($this->pages->facts($order));
+    }
+
+    /** @return array<string, mixed> without the words of a pharmacy, which no order of a lab has */
+    private function more(ServiceOrder $order): array
+    {
+        $more = $this->pages->more($order);
+
+        return [...$more, 'lines' => array_map(static fn (array $line): array => Arr::only($line, ['name', 'quantity', 'taka']), $more['lines'])];
     }
 
     /**

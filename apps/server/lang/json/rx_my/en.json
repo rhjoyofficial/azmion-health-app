@@ -37,6 +37,8 @@
     "rx_my.tests": "Tests",
     "rx_my.advice": "Advice",
     "rx_my.next_visit": "Next visit",
+    "rx_my.pharmacy.title": "Send to a pharmacy",
+    "rx_my.pharmacy.hint": "A pharmacy tells you what it has and for how much. After you pay, it brings the medicines.",
     "rx_my.file.title": "The paper",
     "rx_my.file.save": "Keep on this phone",
     "rx_my.file.warning": "Anyone who uses this phone can open the file.",

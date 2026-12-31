@@ -59,12 +59,24 @@ export default function PartnerOrders(props: PartnerOrdersPage) {
                         </div>
                         <div className="flex flex-col gap-1 text-body text-text-primary">
                             <p>
-                                {t('partner_desk.tests', { count: row.tests })}
+                                {t(
+                                    row.kind === 'medicine'
+                                        ? 'partner_desk.medicines'
+                                        : 'partner_desk.tests',
+                                    { count: row.tests },
+                                )}
                             </p>
                             {row.visitFrom === null ? null : (
                                 <p>
                                     {t('partner_desk.visit')}:{' '}
                                     {format.dateTime(row.visitFrom)}
+                                </p>
+                            )}
+                            {row.answerBy === null ? null : (
+                                <p>
+                                    {t('partner_desk.answer_by', {
+                                        time: format.dateTime(row.answerBy),
+                                    })}
                                 </p>
                             )}
                             {row.sentAt === null ? null : (

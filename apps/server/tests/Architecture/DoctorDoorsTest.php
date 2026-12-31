@@ -51,6 +51,9 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_29_019010_booking_moves_by_the_doctor.php',
     // call_messages_guard: a line beside the consult of a sample PERSON goes with sample:reset only (plan-WP-16, CallMessageSampleDoorTest).
     'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
+    // service_orders_delete_guard, service_order_events_guard, service_order_items_frozen: an order of a sample PERSON at a partner goes with
+    // sample:reset only (plan-WP-22, ServiceSampleTest).
+    'database/migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',
     // perks_refuse_delete_but_sample: codes used, discounts given back and waiting consults of a sample LOGIN (Wp14SchemaTest).
     'database/migrations/2026_12_30_014000_put_discounts_aside.php',
     // perks_refuse_delete_but_sample_login and the token book: tokens, steps and invites of a sample LOGIN (Wp14bSchemaTest, MoneySampleTest).
