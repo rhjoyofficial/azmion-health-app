@@ -145,7 +145,7 @@ function ConsultCard({ row, isOver }: { row: BookingRow; isOver: boolean }) {
                 <BookingBadge
                     status={booking.status}
                     isOver={isOver}
-                    isMissedCall={row.own?.alertCallNotHeld ?? false}
+                    isNotHeld={row.callNotHeld}
                 />
                 <Badge tone="neutral">
                     {t(`booking.label.${booking.label}`)}

@@ -7,9 +7,11 @@ namespace App\Modules\Booking\Http\Support;
 use App\Core\Http\ETag;
 use App\Core\Http\Paginated;
 use App\Core\Time\Clock;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Booking\Actions\Booking\ListBookings;
+use App\Modules\Booking\Contracts\AlertDoor;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\ReviewDoor;
 use App\Modules\Booking\Enums\BookingKind;
@@ -33,6 +35,7 @@ final class MyBookingPages
         private readonly CannotCome $cannotCome,
         private readonly CallDoor $call,
         private readonly ReviewDoor $review,
+        private readonly AlertDoor $alerts,
         private readonly Clock $clock,
     ) {}
 
@@ -46,7 +49,7 @@ final class MyBookingPages
         $side = $basis !== PersonBasis::Shared;
         $facts = $this->parts->factsOf($page->data);
         $out = self::outOf($page->data, $this->cannotCome);
-        $notHeld = $side ? AlertCallsMissed::among($page->data) : [];
+        $notHeld = AlertCallsMissed::among($page->data);
         $checked = $side ? $this->parts->checkedUntilOf($page->data) : [];
 
         return [
@@ -54,11 +57,11 @@ final class MyBookingPages
             'bookings' => $page->through(fn (Booking $booking): array => [
                 'booking' => $facts[$booking->id],
                 'doctorCannotCome' => isset($out[$booking->id]),
+                'callNotHeld' => isset($notHeld[$booking->id]),
                 'url' => self::listUrl($personId)."/{$booking->id}",
                 ...($side ? ['own' => [
                     'payBy' => $booking->status === 'pending_payment' && ! isset($checked[$booking->id]) ? $booking->pay_by?->toIso8601ZuluString() : null,
                     'checkedUntil' => $checked[$booking->id] ?? null,
-                    'alertCallNotHeld' => isset($notHeld[$booking->id]),
                 ]] : []),
             ])->toArray(),
             'bookUrl' => $side ? "/app/people/{$personId}/book" : null,
@@ -73,14 +76,16 @@ final class MyBookingPages
     public function show(User $viewer, PersonBasis $basis, Booking $booking, mixed $day): array
     {
         $facts = $this->parts->facts($booking);
+        $notHeld = $this->notHeld($viewer, $basis, $booking);
 
         return [
             'booking' => $facts,
             'doctorCannotCome' => $this->parts->doctorCannotCome($booking),
+            'callNotHeld' => $notHeld,
             'earlier' => $this->parts->earlier($booking),
             'listUrl' => self::listUrl($booking->person_id),
             'barName' => $this->parts->nameInBar($basis, $booking->person_id),
-            ...($basis === PersonBasis::Shared ? [] : ['own' => $this->own($viewer, $booking, $day, $this->isOver($booking, $facts['endsAt']))]),
+            ...($basis === PersonBasis::Shared ? [] : ['own' => $this->own($viewer, $booking, $day, $this->isOver($booking, $facts['endsAt']), $notHeld !== null)]),
         ];
     }
 
@@ -103,17 +108,15 @@ final class MyBookingPages
     }
 
     /** @return array<string, mixed> BookingOwnPart */
-    private function own(User $viewer, Booking $booking, mixed $day, bool $isOver): array
+    private function own(User $viewer, Booking $booking, mixed $day, bool $isOver, bool $isNotHeld): array
     {
         $consent = $this->parts->consent($viewer, $booking);
-        $notHeld = isset(AlertCallsMissed::among([$booking])[$booking->id]);
 
         return [
             'version' => ETag::forModel($booking),
             'bookedBy' => $this->parts->bookedBy($viewer, $booking),
             'movedBy' => $this->parts->movedBy($viewer, $booking),
-            'cancelledBy' => $notHeld ? null : $this->parts->cancelledBy($viewer, $booking),
-            'alertCallNotHeld' => $notHeld ? ['emergencyUrl' => $this->parts->emergencyUrl($booking->person_id)] : null,
+            'cancelledBy' => $isNotHeld ? null : $this->parts->cancelledBy($viewer, $booking),
             'checkedUntil' => $this->parts->checkedUntilOf([$booking])[$booking->id] ?? null,
             'refund' => $this->parts->refund($booking),
             'move' => $this->moves->of($booking, $day),
@@ -131,6 +134,23 @@ final class MyBookingPages
             'recordingUrl' => $this->call->recordingForPatient($viewer, $booking->id, $booking->person_id),
             'reviewUrl' => $this->review->forPatient($viewer, $booking->id),
         ];
+    }
+
+    /**
+     * A call after a dangerous value that did not take place. That there was such a value reads only who may read it: who helps with the
+     * bookings, or was shown them, gets one plain sentence, and nothing says that there is more.
+     *
+     * @return array{title: string, body: string|null, emergencyUrl: string|null}|null CallNotHeld
+     */
+    private function notHeld(User $viewer, PersonBasis $basis, Booking $booking): ?array
+    {
+        if (AlertCallsMissed::among([$booking]) === []) {
+            return null;
+        }
+
+        return $basis !== PersonBasis::Shared && $booking->critical_alert_id !== null && $this->alerts->mayKnow($viewer, $booking->critical_alert_id)
+            ? ['title' => Words::get('booking_mine.alert_call.title'), 'body' => Words::get('booking_mine.alert_call.body'), 'emergencyUrl' => $this->parts->emergencyUrl($booking->person_id)]
+            : ['title' => Words::get('booking_mine.not_held.title'), 'body' => null, 'emergencyUrl' => null];
     }
 
     /** The same again: another consult of "a doctor now", or another time with this doctor. The doctor of an alert may have no times to book. */
