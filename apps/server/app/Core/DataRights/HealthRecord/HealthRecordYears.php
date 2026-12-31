@@ -29,6 +29,9 @@ final class HealthRecordYears
 {
     public const string RULE = 'retention.health_records.years_after_last_activity';
 
+    /** No signed word goes sooner, whatever the setting says. The database holds the same five years (health_record_may_end). */
+    public const int LEAST_YEARS = 5;
+
     /** The day somebody comes of age, by law and not by a setting: `accounts.own_account_age` says something else. */
     public const int OF_AGE = 18;
 

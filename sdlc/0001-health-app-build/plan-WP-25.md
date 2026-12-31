@@ -282,6 +282,18 @@ All three are settings or environment values and do not stop the build. A second
 | B16 | Scanner down, unscanned files pass | MEDIUM | 25: they wait |
 | B17 | A rule for later years is forgotten | MEDIUM | 7: test and red line a year before |
 
+## As built, 25b, the health record, 1 Jan
+
+- **Activity** is an entry in the record, work of a doctor, and a look by the person, the family or a doctor. A look of the office, a job, a copy and a sign-in are none. A record with something open (booking, consult, order, complaint, payment, request, hold) is never due. A chat with the AI helper keeps the record until that chat has a rule of its own (WP-21).
+- **A child:** the years count from the 18th birthday at the earliest. An erased child keeps the day it comes of age (`persons.of_age_on`) and no birth date. `PurgeIntakeAfterYearsJob` and the rule for messages of a call are gone: one clock for the whole record.
+- **The looks need the access log**, so `retention.access_logs.years` cannot be set shorter than the years of the record; such a value is refused.
+- **One person, one transaction,** behind the lock of the person. It locks rows, no table. Measured on the PC of the build with 200,001 people: the count 6.0 s; the end of a record with 2,000 values and 300 papers 4.1 s, the search for it included; its 304 files 2.2 s, each in a transaction of its own after the record, behind the lock of the person, with the hold and the names asked once more.
+- **The door in the database** (`health_record_may_end`): the flag of this transaction, five years written there, no hold. One class may set the flag (`DoctorDoorsTest`). Through it a signed row is deleted, or emptied whole; a signed line keeps what was signed.
+- **A paper that an order names** stays as long as the order, emptied; the rule for orders takes both (in the list "not yet").
+- **The check of the seals** (`prescriptions:verify`) excuses a signed paper that is gone or emptied only when the list outside is five years old, less seven days because a paper comes into a list some nights after it was signed; when a night of this rule has a line for it that fits; and when an emptied one still has the hashes of the list. It names how many ended since the last list.
+- **A replay after a restore** is not stopped by the brake as long as no more is due than the log outside names; one more, and a person has to look.
+- **Not built:** a notice to the patient before the record ends. The owner is asked (first possible date December 2031).
+
 ## As built, 25a-2 (backups and the way back), 31 Dec
 
 Runbook and proof: `infra/local/backup/README.md` and `try.sh` (its own containers on a PC, with the app's schema and sample data). Different from above, and why:

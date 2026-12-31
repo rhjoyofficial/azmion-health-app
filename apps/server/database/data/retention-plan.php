@@ -63,6 +63,6 @@ return [
         'retention.operations.years' => 'rosters, tasks and staff who left',
         'retention.doctors.years_after_leave' => 'doctors who left',
         'retention.data_rights.years' => 'requests about personal data',
-        'retention.deletion_logs.years' => 'the log of what was deleted',
+        'retention.deletion_logs.years' => 'the log of what was deleted; a line of prescription_versions stays as long as the list outside names that paper, because SealCheck asks for it every night',
     ],
 ];

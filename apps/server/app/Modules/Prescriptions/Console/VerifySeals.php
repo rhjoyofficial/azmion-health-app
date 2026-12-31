@@ -27,6 +27,10 @@ final class VerifySeals extends Command
         if ($result['isFirstList']) {
             $this->warn('This was the first list: the audit log knows none before it. If there were lists already, call the lead.');
         }
+        if ($result['ended'] > 0) {
+            // A sudden jump is for a person to look at, also when every single one is in order.
+            Log::info('Prescriptions that ended with their health record since the last list', ['ended' => $result['ended']]);
+        }
         if ($result['problems'] !== []) {
             foreach ($result['problems'] as $problem) {
                 $this->error("Prescription check FAILED: {$problem}");
@@ -36,7 +40,7 @@ final class VerifySeals extends Command
 
             return self::FAILURE;
         }
-        $this->info("Prescriptions verified: {$result['versions']} signatures, {$result['cancelled']} cancels, {$result['lists']} lists.");
+        $this->info("Prescriptions verified: {$result['versions']} signatures, {$result['cancelled']} cancels, {$result['lists']} lists. {$result['ended']} ended with their health record since the last list.");
 
         return self::SUCCESS;
     }

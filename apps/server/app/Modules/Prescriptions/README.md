@@ -17,7 +17,7 @@ Prescriptions, their versions, items, tests, warnings, pharmacy shares, follow-u
 - **Sign.** `Actions/SignPrescription` signs exactly the words the preview showed (`wordsHash`), as a change in one transaction: the old version is superseded, then the new one is signed, then `prescriptions.current_version_id` follows. `Support/MaySignNow` asks the lock of a real website (`SigningReady`), the doctor and the login; the trigger of the database asks login and doctor again.
 - **End.** `Support/ConsultClosing` is the only place that closes a consult. It moves no money and answers nothing about the call: `Consult::waitsForAnswer()` stays true until the office has said whether the call gave care.
 - **Locks.** Always through `Support/RxLocks`, in the order person, booking, consult, prescription.
-- **Seal.** `Support/WordsSeal` seals words and hashes; `prescriptions:verify` looks every night at the seals and at its own lists (`Support/SealLists`), which lie outside the database (`RX_SEAL_LIST_DISK`).
+- **Seal.** `Support/WordsSeal` seals words and hashes; `prescriptions:verify` looks every night at the seals and at its own lists (`Support/SealLists`), which lie outside the database (`RX_SEAL_LIST_DISK`). A signed paper goes lawfully in one way only, with the health record; `Support/EndedPapers` says what that needs, first of all a list outside that is five years old. The answer names how many ended since the last list.
 
 ## What it takes from other modules
 

@@ -57,7 +57,10 @@ return new class extends Migration
                     IF TG_OP = 'DELETE' THEN
                         RETURN OLD;
                     END IF;
-                    IF NEW.version_id = OLD.version_id THEN
+                    -- Of a line that stays for an order: what the patient wrote or proved. What was signed stays as it was signed.
+                    IF num_nonnulls(to_jsonb(NEW) ->> 'prior_evidence_vault_item_id', to_jsonb(NEW) ->> 'instructions_bn') = 0
+                       AND to_jsonb(NEW) - ARRAY['prior_evidence_vault_item_id','prior_evidence_confirmed','instructions_bn','updated_at']
+                         = to_jsonb(OLD) - ARRAY['prior_evidence_vault_item_id','prior_evidence_confirmed','instructions_bn','updated_at'] THEN
                         RETURN NEW;
                     END IF;
                 END IF;

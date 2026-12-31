@@ -45,11 +45,11 @@ final class DeleteEndedFilesJob implements ShouldQueue
         do {
             $some = StoredFile::query()->whereNotNull('ended_person_id')->whereNull('deleted_at')
                 ->whereRaw("NOT {$held->sql('files.ended_person_id', '(SELECT p.user_id FROM persons p WHERE p.id = files.ended_person_id)')}")
-                ->when($after !== null, static fn ($rest) => $rest->where('id', '>', $after))->orderBy('id')->limit(self::AT_ONCE)->pluck('id')->all();
-            $after = $some === [] ? null : $some[array_key_last($some)];
-            foreach (array_diff($some, $named->among(array_values($some))) as $id) {
+                ->when($after !== null, static fn ($rest) => $rest->where('id', '>', $after))->orderBy('id')->limit(self::AT_ONCE)->pluck('ended_person_id', 'id')->map(strval(...))->all();
+            $after = array_key_last($some);
+            foreach (array_diff_key($some, array_flip($named->among(array_keys($some)))) as $id => $personId) {
                 try {
-                    DB::transaction(fn () => $this->delete($files, $id, $run, $clock), 2);
+                    DB::transaction(fn () => $this->delete($files, $named, $held, $id, $personId, $run, $clock), 2);
                 } catch (Throwable $why) {
                     $failed = $why;
                 }
@@ -60,13 +60,21 @@ final class DeleteEndedFilesJob implements ShouldQueue
         }
     }
 
-    private function delete(FileStore $files, string $id, ErasureRun $run, Clock $clock): void
+    /**
+     * A file cannot come back, so everything is asked once more: a hold waits for the row of the person (PlaceLegalHold), a new name for the
+     * row of the file. Always the person first. Who is held or named by now keeps the file, and nothing is written.
+     */
+    private function delete(FileStore $files, NamedFiles $named, HeldPeople $held, string $id, string $personId, ErasureRun $run, Clock $clock): void
     {
-        $file = StoredFile::query()->whereKey($id)->lockForUpdate()->first();
-        if ($file === null || $file->isDeleted()) {
+        DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+        if (DB::table('persons')->where('id', $personId)->whereRaw($held->sql('persons.id', 'persons.user_id'))->exists()) {
             return;
         }
-        DeletionLines::write($run, 'files', [$id => (string) $file->getAttribute('ended_person_id')], $clock->now());
+        $file = StoredFile::query()->whereKey($id)->where('ended_person_id', $personId)->lockForUpdate()->first();
+        if ($file === null || $file->isDeleted() || $named->among([$id]) !== []) {
+            return;
+        }
+        DeletionLines::write($run, 'files', [$id => $personId], $clock->now());
         // The object last: when the storage refuses, the row and its line roll back and the file is found again.
         $files->delete($file, HealthRecordYears::RULE);
     }
