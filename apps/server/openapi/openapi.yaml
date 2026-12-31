@@ -1321,6 +1321,186 @@ paths:
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '429': { $ref: '#/components/responses/Problem' }
+    /lab-orders:
+        get:
+            operationId: listLabOrders
+            summary: 'The orders of a person at labs, the newest first.'
+            description: 'Without a filter those of the own person. A caregiver needs the scope bookings.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - {
+                      name: 'filter[person_id]',
+                      in: query,
+                      description: 'Without it the own person.',
+                      schema: { type: string, format: uuid },
+                  }
+                - { $ref: '#/components/parameters/Limit' }
+                - { $ref: '#/components/parameters/Cursor' }
+            responses:
+                '200':
+                    description: One page of orders.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta, links]
+                                properties:
+                                    data:
+                                        {
+                                            type: array,
+                                            items:
+                                                {
+                                                    $ref: '#/components/schemas/LabOrder',
+                                                },
+                                        }
+                                    meta:
+                                        {
+                                            $ref: '#/components/schemas/CursorMeta',
+                                        }
+                                    links:
+                                        {
+                                            $ref: '#/components/schemas/CursorLinks',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+        post:
+            operationId: placeLabOrder
+            summary: 'Order tests at a lab.'
+            description: 'The price is fixed with the order, and the lab hears of it only when it is paid: go on with /service-orders/{order}/pay before pay_by. Problems (409): kind_closed, consent_due, lab_gone, tests_gone, window_gone, and price_changed with total_taka, the sum of now.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            additionalProperties: false
+                            required:
+                                [kind, partner_id, service_ids, total_taka]
+                            properties:
+                                kind:
+                                    type: string
+                                    enum: [lab_home_collection, lab_walk_in]
+                                partner_id: { type: string, format: uuid }
+                                service_ids:
+                                    type: array
+                                    minItems: 1
+                                    maxItems: 20
+                                    uniqueItems: true
+                                    items: { type: string, format: uuid }
+                                total_taka:
+                                    type: integer
+                                    minimum: 0
+                                    description: The sum the app showed.
+                                upazila_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: 'With lab_home_collection, like address, day and window.'
+                                address:
+                                    type: [string, 'null']
+                                    minLength: 5
+                                    maxLength: 300
+                                day: { type: [string, 'null'], format: date }
+                                window:
+                                    type: [string, 'null']
+                                    description: 'As the website shows it, such as 08:00-10:00.'
+                                form_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: 'The same one for the same form: a second press finds the order of the first.'
+                                person_id:
+                                    type: [string, 'null']
+                                    format: uuid
+                                    description: Without it the own person.
+            responses:
+                '201':
+                    description: The order; it waits for its payment.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/LabOrder',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /lab-orders/{order}:
+        get:
+            operationId: showLabOrder
+            summary: 'One order at a lab with its lines and its history.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+            responses:
+                '200':
+                    description: The order.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/LabOrderWhole',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /orders/lab/{order}/cancel:
+        post:
+            operationId: cancelLabOrder
+            summary: 'Cancel an order at a lab while that costs nothing.'
+            description: 'What was paid goes back the way it came. Later only our office can cancel. Problems (409): too_late_to_cancel, and over when it has ended.'
+            tags: [Services]
+            security:
+                - bearer: []
+            parameters:
+                - { $ref: '#/components/parameters/ServiceOrderId' }
+                - { $ref: '#/components/parameters/IdempotencyKey' }
+            responses:
+                '200':
+                    description: The cancelled order.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/LabOrder',
+                                        }
+                '400': { $ref: '#/components/responses/Problem' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /service-orders/{order}/pay:
         get:
             operationId: quoteOrderPayment
@@ -8583,6 +8763,169 @@ components:
                         items: { $ref: '#/components/schemas/PaymentLine' },
                     }
                 to_pay_taka: { type: integer, minimum: 0 }
+        LabOrder:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    number,
+                    kind,
+                    partner,
+                    status,
+                    step,
+                    total_taka,
+                    ordered_at,
+                    visit_from,
+                    visit_to,
+                    pay_by,
+                    money_back,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                kind: { type: string, enum: [lab_home_collection, lab_walk_in] }
+                partner: { type: [string, 'null'] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                accepted,
+                                scheduled,
+                                in_progress,
+                                completed,
+                                cancelled,
+                                rejected,
+                            ],
+                    }
+                step:
+                    {
+                        type: [string, 'null'],
+                        enum: [on_the_way, sample_taken, null],
+                    }
+                total_taka: { type: [integer, 'null'] }
+                ordered_at: { type: string, format: date-time }
+                visit_from: { type: [string, 'null'], format: date-time }
+                visit_to: { type: [string, 'null'], format: date-time }
+                pay_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Null: nothing is to be paid now.',
+                    }
+                money_back:
+                    { type: [string, 'null'], enum: [on_its_way, sent, null] }
+        LabOrderWhole:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    number,
+                    kind,
+                    partner,
+                    status,
+                    step,
+                    total_taka,
+                    ordered_at,
+                    visit_from,
+                    visit_to,
+                    pay_by,
+                    money_back,
+                    lines,
+                    history,
+                    address,
+                    visitor,
+                    checked_until,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                number: { type: string }
+                kind: { type: string, enum: [lab_home_collection, lab_walk_in] }
+                partner: { type: [string, 'null'] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                requested,
+                                accepted,
+                                scheduled,
+                                in_progress,
+                                completed,
+                                cancelled,
+                                rejected,
+                            ],
+                    }
+                step:
+                    {
+                        type: [string, 'null'],
+                        enum: [on_the_way, sample_taken, null],
+                    }
+                total_taka: { type: [integer, 'null'] }
+                ordered_at: { type: string, format: date-time }
+                visit_from: { type: [string, 'null'], format: date-time }
+                visit_to: { type: [string, 'null'], format: date-time }
+                pay_by:
+                    {
+                        type: [string, 'null'],
+                        format: date-time,
+                        description: 'Null: nothing is to be paid now.',
+                    }
+                money_back:
+                    { type: [string, 'null'], enum: [on_its_way, sent, null] }
+                lines:
+                    {
+                        type: array,
+                        items:
+                            {
+                                type: object,
+                                additionalProperties: false,
+                                required: [name, quantity, taka],
+                                properties:
+                                    {
+                                        name: { type: string },
+                                        quantity: { type: integer },
+                                        taka: { type: integer },
+                                    },
+                            },
+                    }
+                history:
+                    {
+                        type: array,
+                        items:
+                            {
+                                type: object,
+                                additionalProperties: false,
+                                required: [at, status, step, note],
+                                properties:
+                                    {
+                                        at: { type: string, format: date-time },
+                                        status: { type: string },
+                                        step: { type: [string, 'null'] },
+                                        note:
+                                            {
+                                                type: [string, 'null'],
+                                                description: 'A word, never typed text.',
+                                            },
+                                    },
+                            },
+                    }
+                address: { type: [string, 'null'] }
+                visitor:
+                    {
+                        type: [object, 'null'],
+                        additionalProperties: false,
+                        required: [name, phone],
+                        properties:
+                            {
+                                name: { type: string },
+                                phone: { type: [string, 'null'] },
+                            },
+                    }
+                checked_until: { type: [string, 'null'], format: date-time }
         PaymentOffer:
             type: object
             additionalProperties: false

@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Services;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\SettingsService;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\PartnerShares;
 use App\Modules\Payments\Contracts\SaleDebts;
+use App\Modules\Services\DataRights\LiveOrderBlocker;
+use App\Modules\Services\DataRights\LiveOrderRemoval;
+use App\Modules\Services\DataRights\OrdersSection;
+use App\Modules\Services\DataRights\PartnerUsersSection;
 use App\Modules\Services\Settings\ReportsWaitForAlarms;
 use App\Modules\Services\Settings\VisitWindows;
 use App\Modules\Services\Support\LabReportRight;
@@ -30,6 +35,10 @@ final class ServicesServiceProvider extends ServiceProvider
         $this->app->bind(PartnerOrderRight::class, LabReportRight::class);
         $this->app->tag(OrderPurpose::class, CheckoutPurpose::TAG);
         $this->app->tag([VisitWindows::class, ReportsWaitForAlarms::class], SettingsService::CROSS_CHECKS);
+        $this->app->tag(OrdersSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag(PartnerUsersSection::class, PersonDataRegistry::USER_SECTIONS);
+        $this->app->tag(LiveOrderBlocker::class, PersonDataRegistry::BLOCKERS);
+        $this->app->tag(LiveOrderRemoval::class, PersonDataRegistry::REMOVAL_CHECKS);
     }
 
     public function boot(): void

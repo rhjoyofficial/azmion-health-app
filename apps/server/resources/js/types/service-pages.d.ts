@@ -119,7 +119,7 @@ export type OrderShowPage = {
     checkedUntil: string | null;
     /** The reports of the lab that this reader may open in the record. */
     reports: { title: string; url: string }[];
-    payUrl: string | null;
+    payPageUrl: string | null;
     /** Null: this side cannot leave it by itself (any more). */
     cancelUrl: string | null;
     listUrl: string;

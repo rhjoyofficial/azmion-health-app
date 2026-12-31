@@ -13,6 +13,7 @@ use App\Modules\Prescriptions\Support\NoticedPrescriptions;
 use App\Modules\Prescriptions\Support\NoticedReports;
 use App\Modules\Support\Messages\LoginThatPaid;
 use App\Modules\Vault\Support\NoticedShares;
+use App\Modules\Vault\Support\VaultNotices;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -22,7 +23,7 @@ use Illuminate\Support\Str;
  *
  * - `booking.*`, and `consult.*` that leads to a booking: NoticedBookings; `consult.*` that leads to the consult: its doctor (NoticedConsults);
  * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
- * - the two notices about shared papers: NoticedShares;
+ * - the notices about shared papers, and about a report that a lab took back: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
  * - `support.*`: the login that wrote to us;
  * - `review.*`: whoever sees the person of the consult;
@@ -102,7 +103,8 @@ final class ReadableNotices
                     || (in_array($notice->person_id, $family, true) && in_array($notice->template_key, SeenPeople::FAMILY_NEWS, true)) ? true : null,
                 'vault' => $notice->person_id !== null && match ($notice->template_key) {
                     self::SHARE_RECEIVED => in_array($notice->person_id, $shared, true),
-                    self::SHARE_STARTED => $this->shares->started($reader, $notice->person_id),
+                    self::SHARE_STARTED, VaultNotices::WITHDRAWN => $this->shares->started($reader, $notice->person_id),
+                    VaultNotices::WITHDRAWN_DOCTOR => $this->shares->mayRead($reader),
                     default => false,
                 } ? true : null,
                 // It says that a doctor wants another doctor to look: only who may answer it.

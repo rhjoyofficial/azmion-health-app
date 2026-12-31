@@ -97,7 +97,7 @@ return [
         'staff_profiles.user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
         'staff_approvals.target_user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
         'staff_approvals.new_phone_enc' => ['subject' => 'user', 'export' => 'none: an approval record of operations', 'erase' => 'anonymise:new_phone_enc', 'owner_wp' => 'WP-25', 'implemented' => false],
-        'partner_users.user_id' => ['subject' => 'user', 'export' => 'partners.users', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'partner_users.user_id' => ['subject' => 'user', 'export' => 'partners.users', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-22', 'implemented' => true],
 
         // Later modules: the strategy proposed now, flipped by the owner work package.
         'bookings.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
@@ -200,10 +200,14 @@ return [
         'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'anonymise:content_enc', 'owner_wp' => 'WP-20', 'implemented' => true],
         'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
         'ai_chat_sessions.user_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
-        'service_orders.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'service_orders.address_enc' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'anonymise:address_enc', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'service_orders.visitor_name_enc' => ['subject' => 'person', 'export' => 'none: the name of a helper of the partner, not of the patient', 'erase' => 'anonymise:visitor_name_enc', 'owner_wp' => 'WP-22', 'implemented' => false],
-        'service_orders.visitor_phone_enc' => ['subject' => 'person', 'export' => 'none: the phone of a helper of the partner, not of the patient', 'erase' => 'anonymise:visitor_phone_enc', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'service_orders.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => true],
+        'service_orders.address_enc' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'anonymise:address_enc', 'owner_wp' => 'WP-22', 'implemented' => true],
+        'service_orders.visitor_name_enc' => ['subject' => 'person', 'export' => 'none: the name of a helper of the partner, not of the patient', 'erase' => 'anonymise:visitor_name_enc', 'owner_wp' => 'WP-22', 'implemented' => true],
+        'service_orders.visitor_phone_enc' => ['subject' => 'person', 'export' => 'none: the phone of a helper of the partner, not of the patient', 'erase' => 'anonymise:visitor_phone_enc', 'owner_wp' => 'WP-22', 'implemented' => true],
+        'service_orders.upazila_id' => ['subject' => 'person', 'export' => 'none: the area of the address, which is exported', 'erase' => 'anonymise:upazila_id', 'owner_wp' => 'WP-22', 'implemented' => true],
+        // What was ordered says what somebody feared: the sums of the line stay, its words and the way to the price list go.
+        'service_order_items.name_snapshot' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'anonymise:name_snapshot', 'owner_wp' => 'WP-22', 'implemented' => true],
+        'service_order_events.order_id' => ['subject' => 'person', 'export' => 'none: the steps of the order; how it ended is exported', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => true],
         'package_purchases.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
         'plan_members.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
         'plan_subscriptions.holder_user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],

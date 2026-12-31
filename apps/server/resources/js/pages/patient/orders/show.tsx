@@ -23,7 +23,7 @@ export default function OrderShow(props: OrderShowPage) {
     const [asks, setAsks] = useState(false);
     const title = t('services.show.title', { number: order.number });
     const refused = (errors as Record<string, string> | undefined)?.form;
-    const isPaid = props.payUrl === null;
+    const isPaid = props.payPageUrl === null;
 
     const cancel = () => {
         if (props.cancelUrl === null || visit.busy) {
@@ -90,7 +90,7 @@ export default function OrderShow(props: OrderShowPage) {
                             })}
                         />
                     )}
-                    {props.payUrl === null ||
+                    {props.payPageUrl === null ||
                     props.checkedUntil !== null ||
                     order.totalTaka === null ? null : (
                         <div className="flex flex-col items-start gap-2">
@@ -104,7 +104,7 @@ export default function OrderShow(props: OrderShowPage) {
                                 </p>
                             )}
                             <Button asChild className={wrapButton}>
-                                <Link href={props.payUrl}>
+                                <Link href={props.payPageUrl}>
                                     {t('services.show.pay', {
                                         taka: formatMoney(order.totalTaka, {
                                             digits,

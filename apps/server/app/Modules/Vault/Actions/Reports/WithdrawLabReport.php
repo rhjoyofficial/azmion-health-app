@@ -16,6 +16,7 @@ use App\Modules\Vault\Events\LabReportWithdrawn;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\PersonRow;
 use App\Modules\Vault\Support\TimelineRef;
+use App\Modules\Vault\Support\VaultNotices;
 use App\Modules\Vault\Support\VaultProblem;
 use App\Modules\Vault\Support\WithdrawnReports;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ final class WithdrawLabReport
         private readonly DoctorShares $shares,
         private readonly RemoveTimelineEntry $timeline,
         private readonly ForgetHiddenItem $hidden,
+        private readonly VaultNotices $notices,
         private readonly WithdrawnReports $withdrawn,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -64,7 +66,9 @@ final class WithdrawLabReport
             $this->hidden->handle($item->person_id, HiddenItemType::VaultItem, $item->id);
             $this->audit->audit('vault.lab_report.withdrawn', $item, after: ['service_order_id' => $orderId], reason: $reason);
             $this->orders->note($orderId, 'report_withdrawn', $actor);
-            LabReportWithdrawn::dispatch($item->id, $orderId, $item->person_id, $reason, $this->withdrawn->doctorsWhoRead($item->person_id, $item->id));
+            $doctors = $this->withdrawn->doctorsWhoRead($item->person_id, $item->id);
+            $this->notices->reportWithdrawn($item->id, $item->person_id, $doctors);
+            LabReportWithdrawn::dispatch($item->id, $orderId, $item->person_id, $reason, $doctors);
         }, 2);
     }
 

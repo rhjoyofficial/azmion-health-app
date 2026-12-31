@@ -46,7 +46,7 @@ final class OrderPages
             'order' => $this->facts($order),
             ...$this->more($order),
             'reports' => $this->reports->readable($viewer, $order->person_id, $order->id),
-            'payUrl' => $this->isWaitingForMoney($order) ? PayAddress::order($order->person_id, $order->id) : null,
+            'payPageUrl' => $this->isWaitingForMoney($order) ? PayAddress::order($order->person_id, $order->id) : null,
             'cancelUrl' => $this->cancel->isFree($order) ? "{$page}/cancel" : null,
             'listUrl' => "/app/people/{$order->person_id}/orders",
         ];

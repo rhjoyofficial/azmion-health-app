@@ -208,7 +208,9 @@ return new class extends Migration
                 REFERENCES prescription_items (id) ON DELETE RESTRICT,
             DROP CONSTRAINT service_order_items_one_thing_check,
             ADD CONSTRAINT service_order_items_one_thing_check CHECK (
-                (partner_service_id IS NOT NULL) <> (medicine_id IS NOT NULL OR prescription_item_id IS NOT NULL));
+                (partner_service_id IS NOT NULL) <> (medicine_id IS NOT NULL OR prescription_item_id IS NOT NULL)
+                -- The account was deleted: what it was is gone, what it cost stays.
+                OR (name_snapshot = '(erased text)' AND num_nonnulls(partner_service_id, medicine_id, prescription_item_id) = 0));
         -- One line for one service and for one medicine of the paper: more of it is the quantity.
         CREATE UNIQUE INDEX service_order_items_service_unique ON service_order_items (order_id, partner_service_id) WHERE partner_service_id IS NOT NULL;
         CREATE UNIQUE INDEX service_order_items_prescription_item_unique ON service_order_items (order_id, prescription_item_id) WHERE prescription_item_id IS NOT NULL;
@@ -219,9 +221,17 @@ return new class extends Migration
         DECLARE
             v_order uuid := CASE WHEN TG_OP = 'DELETE' THEN OLD.order_id ELSE NEW.order_id END;
             v_priced timestamptz;
+            v_status text;
         BEGIN
             -- Written, not only locked: a price that is fixed at the same moment is seen (repo CLAUDE.md).
-            UPDATE service_orders SET updated_at = updated_at WHERE id = v_order RETURNING priced_at INTO v_priced;
+            UPDATE service_orders SET updated_at = updated_at WHERE id = v_order RETURNING priced_at, status INTO v_priced, v_status;
+            -- A deletion takes the words of an order that is over, whole, and leaves every number.
+            IF TG_OP = 'UPDATE' AND v_status IN ('completed','cancelled','rejected') AND NEW.name_snapshot = '(erased text)'
+               AND num_nonnulls(NEW.partner_service_id, NEW.medicine_id, NEW.prescription_item_id) = 0
+               AND (NEW.id, NEW.order_id, NEW.quantity, NEW.unit_price_taka, NEW.line_total_taka)
+                   IS NOT DISTINCT FROM (OLD.id, OLD.order_id, OLD.quantity, OLD.unit_price_taka, OLD.line_total_taka) THEN
+                RETURN NEW;
+            END IF;
             IF v_priced IS NOT NULL THEN
                 RAISE EXCEPTION 'service order %: its price is fixed, so are its lines', v_order USING ERRCODE = 'restrict_violation';
             END IF;

@@ -37,6 +37,7 @@ final class PersonDataMap
         'settlement_rows.resolution_note' => ['checkouts.payer_user_id', 'wallet_payouts.user_id'],
         'booking_interventions.reason' => ['bookings.person_id'],
         'no_show_records.override_reason' => ['bookings.person_id'],
+        'service_order_items.name_snapshot' => ['service_orders.person_id'],
     ];
 
     /**
