@@ -72,6 +72,8 @@ function wp24a_kinds(): array
         'held_payments' => [['FIN', 'ADM'], '/admin/money/payments?filter[status]=on_hold', fn () => Payment::factory()->create(['status' => 'on_hold', 'hold_reason' => 'amount', 'confirmed_paisa' => 100])],
         'second_person' => [['FIN', 'ADM'], '/admin/money', fn () => MoneyApproval::factory()->create()],
         'withdrawals' => [['FIN'], '/admin/money/withdrawals', fn () => WithdrawalRequest::factory()->create()],
+        // The day of the plan was Thursday, yesterday.
+        'batch_due' => [['FIN'], '/admin/money/withdrawals', fn () => WithdrawalRequest::factory()->approved()->create(['decided_at' => '2027-01-13T05:00:00Z'])],
         'payout_batches' => [['FIN', 'ADM'], '/admin/money/batches', fn () => PayoutRun::factory()->create()],
         'differences' => [['FIN', 'ADM'], '/admin/money/differences', fn () => MoneyDifference::factory()->create()],
         'wallet_payouts' => [['FIN', 'ADM'], '/admin/money/wallet-payouts', fn () => WalletPayout::factory()->create()],

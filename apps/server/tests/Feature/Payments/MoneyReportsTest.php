@@ -148,9 +148,9 @@ it('has a row for each doctor with their work and their money', function (): voi
 
 it('shows stars only while they are switched on, with one decimal', function (): void {
     $doctorId = CalendarFixtures::doctor();
-    foreach ([5, 4, 4, 4] as $stars) {
-        $consult = R::done(1, '2027-01-15T05:00:00Z', $doctorId);
-        Review::factory()->create(['consult_id' => $consult?->id, 'rating' => $stars])->forceFill(['status' => 'approved', 'moderated_by' => $this->finance->id, 'moderated_at' => '2027-01-15T06:00:00Z', 'comment' => 'Clear'])->save();
+    foreach ([5, 4, 4, 4] as $i => $stars) {
+        $consult = R::done(1, "2027-01-15T0{$i}:00:00Z", $doctorId);
+        Review::factory()->create(['consult_id' => $consult?->id, 'rating' => $stars])->forceFill(['status' => 'approved', 'moderated_by' => AccessFixtures::staff(['OPS'])->id, 'moderated_at' => '2027-01-15T06:00:00Z', 'comment' => 'Clear'])->save();
     }
     $shown = static function (bool $isOn): array {
         PayFixtures::set('reviews.ratings_enabled', $isOn);

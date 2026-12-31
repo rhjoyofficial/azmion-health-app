@@ -62,18 +62,18 @@ final class ReportFixtures
     }
 
     /**
-     * Consults that were brought to an end: 60 seconds of waiting, 600 of talking.
+     * Consults that were brought to an end: 60 seconds of waiting, 600 of talking. One doctor has them half an hour apart, the last one at $endedAt.
      *
      * @param  array<string, mixed>  $booking
      */
     public static function done(int $many, string $endedAt, ?string $doctorId = null, array $booking = []): ?Consult
     {
-        $ended = CarbonImmutable::parse($endedAt);
         $last = null;
         for ($i = 0; $i < $many; $i++) {
-            $slot = Slot::factory()->at($ended->subSeconds(660 + $i))->create($doctorId === null ? [] : ['doctor_id' => $doctorId]);
+            $ended = CarbonImmutable::parse($endedAt)->subSeconds($i * ($doctorId === null ? 1 : 1800));
+            $slot = Slot::factory()->at($ended->subSeconds(660))->create($doctorId === null ? [] : ['doctor_id' => $doctorId]);
             $booked = Booking::factory()->create(['slot_id' => $slot->id, 'status' => 'completed', ...$booking]);
-            $last = Consult::factory()->closed()->create(['booking_id' => $booked->id, 'mode' => $booked->mode, 'started_at' => $ended->subSeconds(600 + $i), 'ended_at' => $ended->subSeconds($i),
+            $last = Consult::factory()->closed()->create(['booking_id' => $booked->id, 'mode' => $booked->mode, 'started_at' => $ended->subSeconds(600), 'ended_at' => $ended,
                 'closed_at' => $ended->addMinute(), 'close_kind' => 'no_prescription']);
         }
 

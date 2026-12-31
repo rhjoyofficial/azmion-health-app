@@ -67,7 +67,7 @@ it('shows each role the numbers of its own work', function (array $roles, array 
 
 it('gives nothing to whoever may not see the dashboard', function (): void {
     expect(wp24a_home(AccessFixtures::staff(['CE'])))->tiles->toBe([]);
-    DB::table('role_permissions')->whereIn('permission_id', DB::table('permissions')->select('id')->where('key', 'admin.dashboard.read'))->delete();
+    DB::table('role_permissions')->whereNotIn('role_id', DB::table('roles')->select('id')->where('code', 'ADM'))->whereIn('permission_id', DB::table('permissions')->select('id')->where('key', 'admin.dashboard.read'))->delete();
     Cache::flush();
     app()->forgetScopedInstances();
 

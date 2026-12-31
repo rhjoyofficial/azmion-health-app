@@ -100,7 +100,7 @@ it('has the words of every report and column in both languages', function (): vo
 it('holds for somebody whose right was taken away a moment ago', function (): void {
     $staff = AccessFixtures::staff(['OPS']);
     SupportFixtures::get($staff, '/admin/reports/consults')->assertOk();
-    DB::table('role_permissions')->whereIn('permission_id', DB::table('permissions')->select('id')->where('key', 'admin.reports.run'))->delete();
+    DB::table('role_permissions')->whereNotIn('role_id', DB::table('roles')->select('id')->where('code', 'ADM'))->whereIn('permission_id', DB::table('permissions')->select('id')->where('key', 'admin.reports.run'))->delete();
     Cache::flush();
     app()->forgetScopedInstances();
 

@@ -150,7 +150,7 @@ it('takes no order for a report, a form or days that are not theirs', function (
 ]);
 
 it('needs a right of its own', function (): void {
-    DB::table('role_permissions')->whereIn('permission_id', DB::table('permissions')->select('id')->where('key', 'admin.reports.export'))->delete();
+    DB::table('role_permissions')->whereNotIn('role_id', DB::table('roles')->select('id')->where('code', 'ADM'))->whereIn('permission_id', DB::table('permissions')->select('id')->where('key', 'admin.reports.export'))->delete();
     Cache::flush();
     app()->forgetScopedInstances();
 

@@ -28,7 +28,7 @@ it('has a row for each consult, each missed one and each cancelled one, on its o
     $doctor = Doctor::factory()->create(['full_name' => 'Dr. Salma Akter']);
     $done = R::done(1, '2027-01-14T18:00:00Z', $doctor->id, ['speciality_id' => $skin->id, 'mode' => 'audio', 'kind' => 'follow_up']);
     $missed = NoShowRecord::factory()->create(['detected_at' => '2027-01-15T05:00:00Z', 'party' => 'doctor']);
-    NoShowRecord::factory()->create(['detected_at' => '2027-01-15T05:00:00Z', 'overridden_at' => '2027-01-15T06:00:00Z', 'overridden_by' => AccessFixtures::staff()->id, 'override_reason' => 'It was us']);
+    NoShowRecord::factory()->create(['detected_at' => '2027-01-15T05:00:00Z', 'overridden_at' => '2027-01-15T06:00:00Z', 'overridden_by' => AccessFixtures::staff()->id, 'override_reason' => 'The line of the doctor was down']);
     $gone = Booking::factory()->create(['status' => 'cancelled', 'cancelled_at' => '2027-01-15T07:00:00Z', 'cancelled_by' => null]);
     // The day before and the day after.
     R::done(1, '2027-01-14T17:59:59Z');
@@ -62,7 +62,7 @@ it('is narrowed by speciality, way and kind, and its sums with it', function ():
 it('names no patient, no phone and no reason of a visit', function (): void {
     $done = R::done(1, '2027-01-15T05:00:00Z');
     $person = Booking::query()->findOrFail($done?->booking_id)->person_id;
-    $name = DB::table('persons')->where('id', $person)->value('full_name');
+    $name = DB::table('persons')->where('id', $person)->value('display_name');
     $read = json_encode(R::read('consults', AccessFixtures::staff(['ADM']), '2027-01-15', '2027-01-15'), JSON_THROW_ON_ERROR);
 
     expect($read)->not->toContain((string) $person)->and($name === null || ! str_contains($read, (string) $name))->toBeTrue();
