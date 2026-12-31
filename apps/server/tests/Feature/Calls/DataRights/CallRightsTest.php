@@ -21,6 +21,7 @@ use App\Modules\Calls\Models\RecordingAccessLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\DeletionFixtures;
@@ -104,7 +105,22 @@ it('keeps the recording at a deletion for its own years, and says so', function 
     RecordingAccessLog::factory()->create(['recording_id' => $recording->id, 'user_id' => $this->scene->patient->id]);
     $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person)));
     $why = '1 kept (evidence of the consult, retention.recordings.years, plan-WP-16 decision 29)';
-    expect($outcome['recordings'])->toBe([$why])->and($outcome['recording_access_logs'])->toBe([$why])->and($recording->refresh()->deleted_at)->toBeNull();
+    expect($outcome['recordings'])->toBe([$why])->and($outcome['recording_access_logs'][0])->toStartWith('1 kept')->and($recording->refresh()->deleted_at)->toBeNull();
+});
+
+it('keeps who opened a recording and the reason they typed, says so, and counts what others opened too', function (): void {
+    DeletionFixtures::everythingIsBuilt();
+    rights16_over($this->scene);
+    $recording = Recording::factory()->create(['consult_id' => $this->scene->consultId, 'status' => 'ready']);
+    RecordingAccessLog::factory()->create(['recording_id' => $recording->id, 'user_id' => $this->scene->patient->id]);
+    $byStaff = RecordingAccessLog::factory()->create(['recording_id' => $recording->id, 'role' => 'medical_lead', 'purpose' => 'complaint', 'reason' => 'Rahima says the dose was wrong',
+        'basis_type' => 'complaint', 'basis_id' => (string) Str::uuid7()]);
+    RecordingAccessLog::factory()->create(['recording_id' => Recording::factory()->create()->id]);
+
+    $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->scene->clock, $this->scene->person)));
+
+    expect($outcome['recording_access_logs'])->toBe(['2 kept (who opened a recording and why, the reasons staff typed stay as typed, retention.recordings.years, plan-WP-16 decision 29)'])
+        ->and($byStaff->refresh()->reason)->toBe('Rahima says the dose was wrong');
 });
 
 it('gives nobody the words of somebody else about a recording, and each their own', function (): void {
