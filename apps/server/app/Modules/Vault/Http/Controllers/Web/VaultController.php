@@ -92,9 +92,8 @@ final class VaultController
         $viewer = VaultPages::user($request);
         $paper = $show->handle($viewer, $person->id, self::itemId($request));
         $item = $paper->item;
-        if ($item->prescription_version_id !== null) {
-            $prescriptionId = PaperOfPrescription::prescriptionsOf([$item->id])[$item->id];
-
+        $prescriptionId = $item->prescription_version_id === null ? null : PaperOfPrescription::prescriptionOf($item->id);
+        if ($prescriptionId !== null) {
             return redirect()->to(VaultAddress::prescription($prescriptionId));
         }
         VaultPages::logRead($request, $item);
