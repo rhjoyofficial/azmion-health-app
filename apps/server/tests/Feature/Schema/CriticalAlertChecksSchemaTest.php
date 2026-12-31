@@ -27,7 +27,7 @@ function alertCallsMigration(): Migration
     return require database_path('migrations/2026_12_31_019030_alert_calls.php');
 }
 
-it('names a call in the app only with the consult of that call, and one consult for one alert', function (): void {
+it('names a call in the app only with the consult of that call', function (): void {
     schemaRefuses(fn () => CriticalAlert::factory()->handled()->create(['outcome' => 'called_in_app']), 'critical_alerts_called_check');
     schemaAccepts(function (): void {
         $alert = CriticalAlert::factory()->handled()->create();
