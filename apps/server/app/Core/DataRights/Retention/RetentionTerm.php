@@ -20,12 +20,17 @@ final readonly class RetentionTerm
 
     public function __construct(public string $setting, public int $value, public CarbonImmutable $now)
     {
-        if (preg_match('/[._](days|years)(_|\z)/', $setting, $unit) !== 1) {
+        if (preg_match('/[._](days|years)(_|\z)/', $setting) !== 1) {
             throw new InvalidArgumentException("the name of {$setting} says neither days nor years");
         }
-        [$this->before, $this->until] = $unit[1] === 'days'
+        [$this->before, $this->until] = self::isInDays($setting)
             ? [$now->subDays($value), $now->addDays($value)]
             : [$now->subYearsNoOverflow($value), $now->addYearsNoOverflow($value)];
+    }
+
+    public static function isInDays(string $setting): bool
+    {
+        return preg_match('/[._]days(_|\z)/', $setting) === 1;
     }
 
     /** What is older than this may go; for a comparison in SQL. */

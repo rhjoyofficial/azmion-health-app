@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Foundation\Actions\ReleaseRetentionRun;
+use App\Modules\Foundation\Http\Controllers\Admin\DeletionsController;
 use App\Modules\Foundation\Http\Controllers\Admin\RecordHistoryController;
 use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffApprovalController;
@@ -148,6 +150,11 @@ Route::prefix('admin')
         Route::post('staff/{staffUser}/unlock', [StaffSecurityController::class, 'unlock'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.unlock');
         Route::post('staff/{staffUser}/reset-second-step', [StaffSecurityController::class, 'resetSecondStep'])
             ->middleware(['can:'.PermissionKeys::SECOND_STEP_RESET, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reset-second-step');
+
+        // WP-25 (AD-58): what the nightly deletion took, and the release of a run its brake stopped.
+        Route::get('deletions', [DeletionsController::class, 'index'])->middleware(['can:'.ReleaseRetentionRun::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('deletions.index');
+        Route::post('deletions/runs/{run}/release', [DeletionsController::class, 'release'])->whereUuid('run')
+            ->middleware(['can:'.ReleaseRetentionRun::KEY, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('deletions.release');
 
         Route::get('staff-approvals', [StaffApprovalController::class, 'index'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.index');
         Route::post('staff-approvals/{staffApproval}/approve', [StaffApprovalController::class, 'approve'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.approve');

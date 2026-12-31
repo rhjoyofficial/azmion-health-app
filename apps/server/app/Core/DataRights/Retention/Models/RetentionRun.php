@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\DataRights\Retention\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -29,13 +31,19 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $released_at
  * @property string|null $release_reason
  */
-final class RetentionRun extends Model
+final class RetentionRun extends Model implements DeclaresAuditFields
 {
     use HasUuids;
 
     protected $guarded = [];
 
     protected $dateFormat = 'Y-m-d H:i:s.uP';
+
+    /** @return array<string, AuditField> nothing of it is about a person */
+    public function auditFields(): array
+    {
+        return array_fill_keys(['rule', 'status', 'due', 'released_at'], AuditField::Clear);
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

@@ -23,6 +23,9 @@ use Throwable;
  */
 final readonly class RetentionNight
 {
+    /** Dhaka, in the schedule and on the page. */
+    public const string AT = '02:00';
+
     private const int AT_ONCE = 200;
 
     private const int COUNTED_HOURS = 12;

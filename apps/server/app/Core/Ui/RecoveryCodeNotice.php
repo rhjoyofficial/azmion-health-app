@@ -66,6 +66,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/consults/waiting',
         'admin/data-rights/index',
         'admin/data-rights/show',
+        'admin/deletions/index',
         'admin/doctor-applications/index',
         'admin/doctor-applications/show',
         'admin/doctor-document-types/index',

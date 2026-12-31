@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
+use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
@@ -288,7 +289,7 @@ Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
 Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // What is past its days or years, rule by rule (plan-WP-25 decision 7). Beside the other lines of its minute, because it may take long.
-Schedule::command('retention:run')->dailyAt('02:00')->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();
+Schedule::command('retention:run')->dailyAt(RetentionNight::AT)->timezone('Asia/Dhaka')->withoutOverlapping(360)->runInBackground();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

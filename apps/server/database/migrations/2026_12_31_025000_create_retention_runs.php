@@ -63,6 +63,9 @@ return new class extends Migration
             DROP INDEX deletion_logs_person_id_index;
             CREATE INDEX deletion_logs_person_deleted_index ON deletion_logs (person_id, deleted_at DESC);
             CREATE INDEX deletion_logs_job_run_index ON deletion_logs (job_run_id);
+            -- Q: the page of deletions, newest first; the same by rule; the different rules.
+            CREATE INDEX deletion_logs_deleted_index ON deletion_logs (deleted_at DESC, id DESC);
+            CREATE INDEX deletion_logs_rule_index ON deletion_logs (rule_key, deleted_at DESC);
 
             -- Q: what is past its time (the rules).
             CREATE INDEX device_sessions_revoked_index ON device_sessions (revoked_at) WHERE revoked_at IS NOT NULL;
@@ -155,7 +158,7 @@ return new class extends Migration
                 ADD CONSTRAINT service_checks_service_check CHECK (service IN
                     ('web','api','reverb','livekit','egress','ai','postgres','redis','storage','queue'));
             DROP INDEX recording_access_logs_started_index, fraud_signals_created_index, service_checks_checked_index, device_sessions_revoked_index,
-                deletion_logs_job_run_index, deletion_logs_person_deleted_index;
+                deletion_logs_rule_index, deletion_logs_deleted_index, deletion_logs_job_run_index, deletion_logs_person_deleted_index;
             CREATE INDEX deletion_logs_person_id_index ON deletion_logs (person_id);
             DROP TABLE retention_runs;
             SQL);

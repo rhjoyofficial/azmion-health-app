@@ -12,3 +12,9 @@ Ops note (decision 11): every PIN hash is keyed by `PIN_PEPPER_KEY` (`Support\Pi
 
 - Granting a role outside `two_step.roles_may_disable` must set `user_two_factor.enabled` and `users.two_factor_required` to true and write the audit row, in the GrantRole Action's transaction (plan-WP-03 decision 5; spec/02 put it in a trigger, which cannot write a valid audit row).
 - The permission catalogue and role matrix (spec/03 section 3) are seeded there.
+
+## What goes after its time (plan-WP-25)
+
+- `Retention\OldDevices`, `OldBackupRuns` (the last good one of each kind stays), `OldServiceChecks` (no brake: a thirtieth of the table goes every night) and `OldFraudSignals` are rules of the nightly deletion (`app/Core/README.md`, `DataRights\Retention`).
+- `/admin/deletions` (AD-58, `ShowDeletions`, key `foundation.backups.read_status`): each rule, its last night, what the next one takes, and the log by kind, rule and day. Ids only. `ReleaseRetentionRun` lets a run the brake stopped go on: a reason, a fresh second step, an audit line; `RunReleasedRetentionJob` does it.
+- `DataRights\StaffDataSection` (`staff.profile`): the profile of a staff login and the changes asked for about it. Its erasure refuses a login that still has a role or whose phone the alarm at night still rings; it closes what waits through `StaffApprovals::close()` and then empties the numbers. Nothing calls it before `retention.operations.years` has a rule (`retention-plan.php`, "not yet").

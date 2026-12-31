@@ -430,6 +430,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/message-log',
                 permissions: ['support.message_log.read'],
             },
+            // WP-25: what was deleted after its time (AD-58).
+            {
+                key: 'deletions',
+                labelKey: 'admin_nav.deletions',
+                href: '/admin/deletions',
+                permissions: ['foundation.backups.read_status'],
+            },
         ],
     },
     {

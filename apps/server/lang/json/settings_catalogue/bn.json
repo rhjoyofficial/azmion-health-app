@@ -852,5 +852,13 @@
     "settings_catalogue.reviews.min_to_show.label": "রেটিং দেখাতে কতটি রিভিউ লাগে",
     "settings_catalogue.reviews.min_to_show.description": "একজন ডাক্তারের এতটি অনুমোদিত রিভিউ না হলে তাঁর কোনো রেটিং বা রিভিউ দেখানো হয় না।",
     "settings_catalogue.reviews.group_size.label": "একসঙ্গে কতটি রিভিউ গোনা হয়",
-    "settings_catalogue.reviews.group_size.description": "ডাক্তারের রেটিং মাসে একবার বদলায়, আর তখনই বদলায় যখন এতটি রিভিউ যোগ হয়েছে বা বাদ গেছে। এতে কে কত তারা দিয়েছেন তা বোঝা যায় না।"
+    "settings_catalogue.reviews.group_size.description": "ডাক্তারের রেটিং মাসে একবার বদলায়, আর তখনই বদলায় যখন এতটি রিভিউ যোগ হয়েছে বা বাদ গেছে। এতে কে কত তারা দিয়েছেন তা বোঝা যায় না।",
+    "settings_catalogue.retention.brake_rows.label": "মোছার ব্রেক: সংখ্যা",
+    "settings_catalogue.retention.brake_rows.description": "কোনো নিয়মে এর বেশি তথ্য মোছার থাকলে রাতের মোছা থেমে যায়, কিছুই মোছে না। আগে একজন অ্যাডমিন দেখেন।",
+    "settings_catalogue.retention.brake_percent.label": "মোছার ব্রেক: অংশ",
+    "settings_catalogue.retention.brake_percent.description": "কোনো নিয়মে তালিকার এত শতাংশের বেশি মোছার থাকলে রাতের মোছা থেমে যায়, কিছুই মোছে না।",
+    "settings_catalogue.retention.brake_least_rows.label": "মোছার ব্রেক: সবসময় অনুমোদিত",
+    "settings_catalogue.retention.brake_least_rows.description": "তালিকা যত ছোটই হোক, এত কম তথ্যে রাতের মোছা কখনও থামে না।",
+    "settings_catalogue.retention.service_checks.days.label": "সেবা পরীক্ষা রাখার সময়",
+    "settings_catalogue.retention.service_checks.days.description": "আমাদের সেবার প্রতি মিনিটের পরীক্ষা কত দিন রাখা হয়।"
 }
