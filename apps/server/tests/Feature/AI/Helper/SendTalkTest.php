@@ -131,7 +131,7 @@ it('sends nothing with the switch off or without a doctor on duty, and says so b
     AiServiceFake::setting('helper.own_condition_to_duty_doctor', true);
     DB::table('duty_shift_members')->update(['checked_out_at' => now()]);
     ($this->send)()->assertStatus(409)->assertJsonPath('code', 'helper_nobody_on_duty');
-    expect($this->scene->call('GET', "talks/{$this->scene->talkId}")->json('doctor'))->toBe(['canSend' => true, 'isOnDuty' => false, 'chatId' => null])
+    expect($this->scene->call('GET', "talks/{$this->scene->talkId}")->json('doctor'))->toBe(['canSend' => true, 'isOnDuty' => false, 'feeTaka' => 0, 'chatId' => null])
         ->and(send21_cases())->toBe([]);
 });
 

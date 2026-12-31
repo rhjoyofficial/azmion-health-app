@@ -20,6 +20,7 @@ use Tests\Support\IndexPlan;
  */
 
 const WP21_MIGRATION = '2026_12_29_021000_helper_texts_and_talks';
+const WP21_VALUES = '2026_12_31_021110_helper_reads_values';
 
 function wp21Draft(string $kind): string
 {
@@ -167,13 +168,14 @@ describe('a line', function (): void {
         schemaRefuses(fn () => AiChatMessage::factory()->create(['source_id' => $id]), 'ai_chat_messages_source_check');
         schemaRefuses(fn () => AiChatMessage::factory()->create(['source_type' => 'the_internet', 'source_id' => $id]), 'ai_chat_messages_source_type_check');
         schemaAccepts(fn () => AiChatMessage::factory()->create(['source_type' => 'helper_topic', 'source_id' => $id]));
+        schemaAccepts(fn () => AiChatMessage::factory()->create(['source_type' => 'observation', 'source_id' => $id]));
         schemaRefuses(fn () => AiChatMessage::factory()->create(['source_type' => 'medicine_explanation', 'source_id' => $id]), 'ai_chat_messages_medicine_check');
         schemaAccepts(fn () => AiChatMessage::factory()->create(['source_type' => 'medicine_explanation', 'source_id' => $id, 'prescription_item_id' => PrescriptionItem::factory()->create()->id]));
     });
 
     it('knows the reasons of the helper to refuse', function (string $reason): void {
         schemaAccepts(fn () => AiChatMessage::factory()->refused()->create(['refusal_reason' => $reason]));
-    })->with(['switch_off', 'dose_change', 'diagnosis_request', 'out_of_scope', 'not_own_medicine', 'better_doctor', 'no_approved_text', 'unsafe_reply']);
+    })->with(['switch_off', 'dose_change', 'diagnosis_request', 'out_of_scope', 'not_own_medicine', 'better_doctor', 'no_approved_text', 'unsafe_reply', 'not_own_value']);
 });
 
 describe('the door for old talks', function (): void {
@@ -223,6 +225,7 @@ it('finds each thing by its index', function (string $sql, array $bindings, stri
 
 it('goes down and up again while the tables are empty, and refuses to go down over texts or talks', function (): void {
     $migration = require database_path('migrations/'.WP21_MIGRATION.'.php');
+    $values = require database_path('migrations/'.WP21_VALUES.'.php');
     $tables = "'^(ai_chat_|doctor_chats|rule_sets|helper_topics|medicine_explanations)'";
     $shape = fn (): array => array_map(fn (object $row): array => (array) $row, DB::select(
         "SELECT conrelid::regclass::text AS t, conname::text AS n, pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conrelid::regclass::text ~ {$tables}
@@ -232,12 +235,15 @@ it('goes down and up again while the tables are empty, and refuses to go down ov
          UNION ALL SELECT 'function', proname::text, prosrc FROM pg_proc WHERE proname IN ('rule_sets_publish_guard', 'core_rule_sets_kind_guard') ORDER BY 1, 2, 3"));
     $now = $shape();
 
+    // The later one widened two rules of the first.
+    $values->down();
     $migration->down();
     expect(DB::table('pg_proc')->whereIn('proname', ['ai_chat_messages_guard', 'ai_chat_messages_open_guard'])->count())->toBe(0)
         ->and(DB::scalar("SELECT to_regclass('helper_topics')"))->toBeNull()
         ->and(DB::scalar("SELECT to_regclass('medicine_explanations')"))->toBeNull();
     schemaRefuses(fn () => wp21Draft('helper_topics'), 'rule_sets_kind_check');
     $migration->up();
+    $values->up();
     expect($shape())->toEqual($now);
 
     DB::beginTransaction();
@@ -247,6 +253,16 @@ it('goes down and up again while the tables are empty, and refuses to go down ov
     AiChatSession::factory()->create();
     expect(fn () => $migration->down())->toThrow(RuntimeException::class, '2026_12_29_021000 does not go back');
 });
+
+it('keeps the rules for a line about a value while such a line stands', function (array $line): void {
+    $values = require database_path('migrations/'.WP21_VALUES.'.php');
+    AiChatMessage::factory()->create($line);
+
+    expect(fn () => $values->down())->toThrow(RuntimeException::class, '2026_12_31_021110 does not go back');
+})->with([
+    'the value' => [['source_type' => 'observation', 'source_id' => '0198c0de-0000-7000-8000-000000000001']],
+    'the no' => [['role' => 'assistant', 'refused' => true, 'refusal_reason' => 'not_own_value']],
+]);
 
 it('takes the paid chat back and makes it again, and stays while a chat waits for its money', function (): void {
     $migration = require database_path('migrations/2026_12_31_021100_paid_doctor_chats.php');
