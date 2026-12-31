@@ -668,3 +668,71 @@ The numbers are estimates or come from made-up rows on this PC (see "Not proven"
 - **The book stays right without the old rows.** The cause of a lot is asked only when the lot is made. `FillCreditsJob` looks 60 days back once there are older rows, so a row that was deleted after its years is not written again; and one basket can never have two lots.
 - **A wrong invite code at the sign-up is not refused.** The account is made without it, and the hint beside the field says so. In the app, where a login asks, the answer is `invite_wrong`.
 - **At a deletion** the row of the invite code and of the step stay, because others point at them. The code becomes another one that nobody knows, the numbers become 0.
+
+## Departures of WP-14c (31 Dec 2026)
+
+- **14c is the office side of earning, without the shop.** Rules for earning tokens, all tokens in sums and the invites in numbers. The shop (decision 10: the link, the two feeds, `shop_purchases`, `/admin/perks/links`) is a package of its own, WP-14d, after the shop has agreed to the page below (decided by the lead).
+- **`/admin/perks/earn-rules`.** A rule is born off. On needs a second person (`money_approvals.kind = 'earn_rule'`), and the database asks for that agreement too (`014030`); off one person does alone. There is no page for changing the terms, the order or the last day: another rule is made. Every press carries the version of the page.
+- **Only rules for consults are made here.** The table also knows chats, packages, plans, orders and the shop, but nothing earns for them yet.
+- **A doctor is named by the BMDC number.** There is no search for doctors in the office kit, and this page alone does not need one.
+- **`/admin/perks/tokens` shows sums only,** no name and no single movement. The totals come from the token book, the sources from the lots of the last 30 days, the invites from `invite.reward_window_days`.
+- **The sample rule for earning is off** since `014030`. It gave what the setting gives, one token for each taka.
+- **No page for the patient on the web.** The perks home, the history and the invite page belong to WP-31 (the app). The web has the balance on the price step and the field for a code at the sign-up, both from 14b.
+
+## For the Bionic shop: what we need from you (draft of 31 Dec 2026)
+
+This page is for whoever runs the shop. It is a proposal: nothing is built yet, and every line may still change. The shop sends, the health app only listens. The health app never tells the shop who its patients are, and never anything about health.
+
+**What it is for.** A customer of the shop who also uses the health app can link the two. Then the shop's customer tier gives a discount on consults, and purchases in the shop earn tokens.
+
+**Two lists, sent by the shop's server to ours**
+
+| | List of customers | List of purchases |
+|---|---|---|
+| Address | `POST /integrations/bionic/tier-feed` | `POST /integrations/bionic/purchases` |
+| When | once a night, all customers with a tier | at least once a day, only what is new since the last time |
+| Which rows | one row for each customer | orders that are final: delivered, paid, and the days for sending back are over |
+
+**A row in the list of customers**
+
+| Field | What it holds | Example |
+|---|---|---|
+| `phone_hash` | the phone number, made unreadable (see below) | 64 letters and digits |
+| `customer_ref` | your own number of the customer; it never changes | `C-10482` |
+| `tier` | the key of the tier, always written the same way | `gold` |
+| `customer_type` | the key of the kind of customer | `retail` |
+| `valid_until` | the last day of the tier | `2027-06-30` |
+
+**A row in the list of purchases**
+
+| Field | What it holds | Example |
+|---|---|---|
+| `order_ref` | your order number; it never comes twice for two orders | `S-20931` |
+| `customer_ref` | the same number as in the list of customers | `C-10482` |
+| `paid_taka` | whole taka really paid for goods, without delivery and after all discounts | `1250` |
+| `paid_at` | day and time with the time zone | `2027-02-01T14:05:00+06:00` |
+| `returned_taka` | whole taka given back so far; 0 when nothing came back | `0` |
+
+No name, no address, no email and no list of what was bought.
+
+**When something comes back.** Send the same `order_ref` again with the new `returned_taka`, the whole sum so far. When all of it came back, that is the whole `paid_taka`. We take back the tokens that are still there.
+
+**The phone number.** Write it as `+8801XXXXXXXXX`. Then make it unreadable with HMAC-SHA256 and the key for phone numbers. A customer without a phone number is left out.
+
+**How we know that it is you**
+
+- There are two keys: one for phone numbers, one for the signature. We hand both over in person or through a safe channel, never by email or chat. They are only on your server, never in the shop's pages or in an app.
+- Every message has three headers: `X-Timestamp` (seconds since 1970), `X-Feed-Id` (a number of this message that you never use again) and `X-Signature`, which is HMAC-SHA256 over the timestamp, a point, and the body exactly as it is sent.
+- A message older than five minutes, with a wrong signature, or with a number that we have seen, is not taken.
+- One message is at most 1 MB. A longer list goes out as several messages, each with its own number.
+
+**What we answer.** `202` and nothing else: it means that the message has arrived, not that a customer is known here. With any other answer, or none, send the same rows again after some minutes, as a new message with a new number and a new time. An order that arrives twice counts once.
+
+**What we need to hear from you**
+
+1. Who is our contact, and who is told when no list came for two days?
+2. What are the keys of your tiers and kinds of customers, and what does each one mean?
+3. After how many days can an order no longer come back?
+4. Do all customers have a phone number, and is it checked with a code?
+5. Can you send from one fixed address on the internet, and can we have a test shop with made-up customers first?
+6. Who pays for the tokens that a purchase in the shop earns, when they are used for a consult? The two owners decide that, before anything is built.

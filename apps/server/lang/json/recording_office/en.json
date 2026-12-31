@@ -70,6 +70,7 @@
     "recording_office.reviews.none": "There is nothing to look at",
     "recording_office.reviews.none_message": "New calls come at night.",
     "recording_office.reviews.reason": "For the quality review",
+    "recording_office.reviews.aids": "What the AI wrote about this consult",
     "recording_office.reviews.is.yes": "Yes",
     "recording_office.reviews.is.partly": "Partly",
     "recording_office.reviews.is.no": "No",

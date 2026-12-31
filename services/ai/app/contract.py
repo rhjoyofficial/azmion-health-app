@@ -12,6 +12,8 @@ type Kind = Literal[
     "soap_draft",
     "rx_draft",
     "care_plan_draft",
+    "triage",
+    "patient_chat_answer",
     "evaluation",
 ]
 type Language = Literal["bn", "en"]
@@ -82,11 +84,43 @@ class DraftInputs(Form):
     sources: Annotated[list[Source], Field(max_length=60)]
 
 
+class HelperLine(Form):
+    n: Annotated[int, Field(ge=1)]
+    by: Literal["person", "helper"]
+    text: Annotated[str, Field(max_length=4000)]
+
+
+type HelperLines = Annotated[list[HelperLine], Field(min_length=1, max_length=6)]
+
+
+class TriageInputs(Form):
+    person: Person
+    lines: HelperLines
+
+
+class Topic(Form):
+    code: Annotated[str, Field(pattern=r"^[a-z0-9_]{1,60}$")]
+    title: Annotated[str, Field(max_length=200)]
+    phrases: Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=100)]
+
+
+class DoctorKind(Form):
+    code: Annotated[str, Field(max_length=100)]
+    name: Annotated[str, Field(max_length=200)]
+
+
+class TopicInputs(Form):
+    person: Person
+    lines: HelperLines
+    topics: Annotated[list[Topic], Field(max_length=500)]
+    specialities: Annotated[list[DoctorKind], Field(max_length=200)]
+
+
 class EvaluationInputs(Form):
     sentence: Annotated[str, Field(min_length=1, max_length=200)]
 
 
-type Inputs = VoiceNoteInputs | BriefInputs | TrackInputs | DraftInputs | EvaluationInputs
+type Inputs = VoiceNoteInputs | BriefInputs | TrackInputs | DraftInputs | TriageInputs | TopicInputs | EvaluationInputs
 
 INPUTS_OF: dict[str, type[Form]] = {
     "voice_note_summary": VoiceNoteInputs,
@@ -95,6 +129,8 @@ INPUTS_OF: dict[str, type[Form]] = {
     "soap_draft": DraftInputs,
     "rx_draft": DraftInputs,
     "care_plan_draft": DraftInputs,
+    "triage": TriageInputs,
+    "patient_chat_answer": TopicInputs,
     "evaluation": EvaluationInputs,
 }
 
@@ -164,6 +200,15 @@ class DraftResult(Form):
     not_heard: list[Literal["allergies", "medicines_now", "pregnancy", "follow_up"]]
 
 
+class TriageResult(Form):
+    level: Literal["normal", "beyond_normal", "danger"]
+
+
+class TopicResult(Form):
+    topic: Annotated[str, Field(max_length=60)] | None
+    speciality: Annotated[str, Field(max_length=100)] | None
+
+
 class EvaluationResult(Form):
     text: Annotated[str, Field(min_length=1, max_length=500)]
 
@@ -175,6 +220,8 @@ RESULT_OF: dict[str, type[Form]] = {
     "soap_draft": DraftResult,
     "rx_draft": DraftResult,
     "care_plan_draft": DraftResult,
+    "triage": TriageResult,
+    "patient_chat_answer": TopicResult,
     "evaluation": EvaluationResult,
 }
 

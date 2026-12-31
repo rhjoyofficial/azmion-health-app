@@ -16,6 +16,9 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 final class TokenEarnRuleFactory extends Factory
 {
+    /** @use AgreedByTwo<TokenEarnRule> */
+    use AgreedByTwo;
+
     protected $model = TokenEarnRule::class;
 
     /** @return array<string, mixed> */

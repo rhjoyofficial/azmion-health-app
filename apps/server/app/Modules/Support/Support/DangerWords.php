@@ -17,16 +17,28 @@ use Normalizer;
  */
 final class DangerWords
 {
-    /** @var array{version: string, phrases: list<string>}|null a published list never changes, so it is read once */
+    /** @var array{version: string, phrases: array<string, list<string>>}|null a published list never changes, so it is read once */
     private ?array $list = null;
 
     public function __construct(private readonly DangerSignsNow $signs) {}
 
     public function in(string $text): bool
     {
-        $text = ' '.self::plain($text);
+        return $this->signsIn($text) !== [];
+    }
 
-        return array_any($this->phrases(), fn (string $phrase): bool => str_contains($text, $phrase));
+    /** @return list<string> the ids of the signs that are written of */
+    public function signsIn(string $text): array
+    {
+        $text = ' '.self::plain($text);
+        $signs = [];
+        foreach ($this->phrases() as $phrase => $ids) {
+            if (str_contains($text, (string) $phrase)) {
+                $signs = [...$signs, ...$ids];
+            }
+        }
+
+        return array_values(array_unique($signs));
     }
 
     /** False: no list is published, so nothing is compared; the health page says it. */
@@ -35,7 +47,7 @@ final class DangerWords
         return $this->phrases() !== [];
     }
 
-    /** @return list<string> as in() looks for them: a phrase in Latin letters begins with the space before its word */
+    /** @return array<string, list<string>> each phrase as phrase() writes it, with the signs it stands for */
     private function phrases(): array
     {
         $version = $this->signs->version();
@@ -46,19 +58,28 @@ final class DangerWords
             $phrases = [];
             foreach (DangerSign::query()->where('rule_set_id', $version)->get(['id', 'ai_trigger_phrases_bn', 'ai_trigger_phrases_en']) as $sign) {
                 foreach ([...$sign->ai_trigger_phrases_bn, ...$sign->ai_trigger_phrases_en] as $phrase) {
-                    $plain = self::plain((string) $phrase);
+                    $plain = self::phrase((string) $phrase);
                     if ($plain !== '') {
-                        $phrases[(preg_match('/\A[a-z0-9]/', $plain) === 1 ? ' ' : '').$plain] = true;
+                        $phrases[$plain][] = $sign->id;
                     }
                 }
             }
-            $this->list = ['version' => $version, 'phrases' => array_map(strval(...), array_keys($phrases))];
+            $this->list = ['version' => $version, 'phrases' => $phrases];
         }
 
         return $this->list['phrases'];
     }
 
-    private static function plain(string $text): string
+    /** A phrase as it is looked for: in Latin letters it begins with the space before its word, in Bangla it may stand inside one. */
+    public static function phrase(string $phrase): string
+    {
+        $plain = self::plain($phrase);
+
+        return (preg_match('/\A[a-z0-9]/', $plain) === 1 ? ' ' : '').$plain;
+    }
+
+    /** One spelling for everything that is compared. */
+    public static function plain(string $text): string
     {
         $text = mb_scrub($text, 'UTF-8');
         $text = mb_strtolower(Normalizer::normalize($text, Normalizer::FORM_C) ?: $text, 'UTF-8');

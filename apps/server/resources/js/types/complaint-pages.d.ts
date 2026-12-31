@@ -202,6 +202,8 @@ export type ComplaintPage = {
         hasPicture: boolean;
         stepUp: { url: string; method: 'pin' | 'totp'; minutes: number };
     } | null;
+    /** WP-20: what the AI wrote about the consult. Null: this reader may not open it with this case. */
+    aidsUrl: string | null;
     /** All by POST but `self`; `note`, `reply`, `ask`, `resolve` and `escalate` with an Idempotency-Key. `number` answers JSON { phone }. */
     urls: {
         self: string;

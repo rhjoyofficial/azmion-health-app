@@ -348,6 +348,31 @@ describe('a question to a doctor', () => {
     });
 });
 
+describe('what the AI wrote about the consult of a case', () => {
+    const url = '/admin/consults/n-1/ai?case=complaint&case_id=c-1';
+    const words = 'What the AI wrote about this consult';
+
+    it('is a link for whoever may open it', () => {
+        setAdminPage(CASE_URL);
+        renderKit(
+            <DeskComplaint
+                Frame={AdminDesk}
+                page={caseOne({}, { aidsUrl: url })}
+            />,
+        );
+        expect(screen.getByRole('link', { name: words })).toHaveAttribute(
+            'href',
+            url,
+        );
+    });
+
+    it('is not named to anybody else', () => {
+        setAdminPage(CASE_URL);
+        renderKit(<DeskComplaint Frame={AdminDesk} page={caseOne()} />);
+        expect(screen.queryByText(words)).toBeNull();
+    });
+});
+
 describe('the recording of the call on a case', () => {
     const recording = {
         open: '/admin/recordings/r-1/open',

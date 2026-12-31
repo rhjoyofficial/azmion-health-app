@@ -37,6 +37,8 @@ final class RuleDataFixtures
         'critical_values' => 'critical-values',
         'helplines' => 'helplines',
         'hospitals' => 'hospitals',
+        'helper_topics' => 'helper-topics',
+        'medicine_explanations' => 'medicine-explanations',
     ];
 
     /** The clock, the settings catalogue (sample mode on), the permission catalogue and the Barguna areas. */
@@ -155,6 +157,14 @@ final class RuleDataFixtures
                 'upazila_code' => '100409', 'name_en' => 'Amtali Upazila Health Complex',
                 'name_bn' => 'আমতলী উপজেলা স্বাস্থ্য কমপ্লেক্স', 'kind' => 'upazila_health_complex', 'phone' => '01300000501',
                 'address' => 'Amtali', 'has_emergency' => 'yes', 'lat' => '22.139000', 'lng' => '90.229000',
+            ],
+            RuleSetKind::HelperTopics => [
+                'code' => 'fever', 'title_bn' => 'নমুনা: জ্বর', 'title_en' => 'Sample: fever', 'body_bn' => 'নমুনা লেখা।', 'body_en' => 'Sample text.',
+                'phrases_bn' => 'জ্বর | গা গরম', 'phrases_en' => 'fever | jor', 'speciality' => null, 'source' => 'Test',
+            ],
+            RuleSetKind::MedicineExplanations => [
+                'content' => 'paracetamol', 'used_for_bn' => 'নমুনা: কিসের ওষুধ।', 'used_for_en' => 'Sample: what it is for.',
+                'cautions_bn' => 'নমুনা: সতর্কতা।', 'cautions_en' => 'Sample: be careful.', 'source' => 'Test',
             ],
         };
 

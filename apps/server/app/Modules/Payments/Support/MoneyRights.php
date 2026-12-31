@@ -36,6 +36,7 @@ final class MoneyRights
         // What we give away (plan-WP-14 decision 9). `perks.settings.manage` alone does not do: finance holds it too, to look (spec/03 M14).
         PerkTerms::COUPON => 'settings.edit',
         PerkTerms::STEP => 'settings.edit',
+        PerkTerms::RULE => 'settings.edit',
     ];
 
     /**

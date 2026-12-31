@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
+use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Prescriptions\Checks\Finding;
 use App\Modules\Prescriptions\Checks\Level;
 use App\Modules\Prescriptions\Models\MedicineInteraction;
@@ -101,6 +102,24 @@ it('gives the same answer, numbers and all, when the running medicine is hidden 
 
     $hidden = app(RunningMedicines::class)->hiddenFrom($this->doctor->id, $this->consult->person_id, null, DhakaTime::date(app(Clock::class)->now()));
     expect($hidden)->toHaveCount(1)->and($hidden[0]->contents[0]->name)->toBe('warfarin');
+})->with(['from everybody' => true, 'from this doctor' => false]);
+
+it('counts the medicine of a hidden consult as hidden too, and gives the same answer as when there is none', function (bool $fromAll): void {
+    ($this->pair)('aspirin', 'warfarin', 'major');
+    RxFixtures::line($this->version, 'aspirin');
+    $without = RxFixtures::check($this->version);
+    $other = RxFixtures::signedFor($this->consult->person_id, 'warfarin');
+    expect(($this->found)())->toHaveCount(1);
+
+    PrivacyRule::factory()->create(['person_id' => $this->consult->person_id, 'item_type' => 'consult', 'item_id' => $other->consult_id, 'hidden_from_user_id' => $fromAll ? null : $this->doctor->id]);
+    $running = app(RunningMedicines::class);
+    $today = DhakaTime::date(app(Clock::class)->now());
+
+    expect(RxFixtures::check($this->version))->toEqual($without)
+        ->and($running->visibleTo($this->doctor->id, $this->consult->person_id, null, $today))->toBe([])
+        ->and($running->priorDays($this->doctor->id, $this->consult->person_id, null, [(string) DB::table('ingredients')->where('name', 'warfarin')->value('id')]))->toBe([]);
+    $hidden = $running->hiddenFrom($this->doctor->id, $this->consult->person_id, null, $today);
+    expect($hidden)->toHaveCount(1)->and($hidden[0]->contents[0]->name)->toBe('warfarin')->and($hidden[0]->number)->toBe('');
 })->with(['from everybody' => true, 'from this doctor' => false]);
 
 it('still tells it when it is hidden from somebody else only', function (): void {

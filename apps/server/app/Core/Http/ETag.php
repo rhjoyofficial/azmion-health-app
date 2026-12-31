@@ -63,10 +63,10 @@ final class ETag
     }
 
     /**
-     * The versions of many rows of one table, read at once.
+     * The versions of many rows with one question, for a list.
      *
      * @param  list<string>  $ids
-     * @return array<string, string> version by id
+     * @return array<string, string> by id; an id without a row is missing
      */
     public static function ofMany(string $table, array $ids): array
     {

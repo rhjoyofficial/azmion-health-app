@@ -6,6 +6,7 @@ use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Prescriptions\Checks\RunningLine;
 use App\Modules\Prescriptions\Models\MedicationReminder;
 use App\Modules\Prescriptions\Models\MedicineInteraction;
@@ -75,6 +76,19 @@ it('tells the person and not the caregiver who may not see it, on the page, in t
         ->and([$mine['person'], $theirs['person']])->toBe(array_fill(0, 2, ['name' => $this->person->display_name, 'hasLogin' => true]))
         ->and([($this->told)($this->user, 'prescription.note'), ($this->told)($this->caregiver, 'prescription.note')])->toBe([1, 0])
         ->and(MessageLog::query()->where('channel', 'sms')->where('circle', 'side_hidden_item')->pluck('user_id')->all())->toBe([$this->user->id]);
+});
+
+it('warns the patient of a medicine from a hidden consult, and the doctor learns nothing of it', function (): void {
+    $other = ($this->sign)('paracetamol');
+    PrivacyRule::factory()->create(['person_id' => $this->person->id, 'item_type' => 'consult', 'item_id' => $other->consult_id, 'hidden_from_user_id' => null]);
+    $paper = ($this->sign)('paracetamol');
+
+    $note = PrescriptionPrivateConflict::query()->sole();
+    expect($note->serious)->toBeTrue()->and(DB::table('prescription_items')->where('id', $note->hidden_item_id)->value('version_id'))->toBe($other->current_version_id)
+        ->and(($this->page)($this->user, $paper)['notes'])->toHaveCount(1)->and(($this->told)($this->user, 'prescription.note'))->toBe(1);
+    // What the doctor gets back for the same lines names no other prescription.
+    $found = RxFixtures::check(PrescriptionVersion::query()->findOrFail($paper->current_version_id));
+    expect($found->toAnswer())->toBe([])->and((string) json_encode($found))->not->toContain($other->number);
 });
 
 it('is a quiet line for a quiet pair: no SMS, no list of the office, and nothing waits', function (): void {

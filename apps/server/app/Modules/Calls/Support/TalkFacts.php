@@ -41,6 +41,25 @@ final class TalkFacts
     }
 
     /**
+     * The pieces of sound that lie there, of many consults in one question.
+     *
+     * @param  list<string>  $consultIds
+     * @return array<string, list<string>> consult => pieces
+     */
+    public function sealedSounds(array $consultIds): array
+    {
+        $pieces = [];
+        $rows = RecordingTrack::query()->toBase()->join('recordings', 'recordings.id', '=', 'recording_tracks.recording_id')->whereIn('recordings.consult_id', $consultIds)
+            ->whereNotIn('recordings.status', self::NOTHING)->whereNull('recordings.keep_from_ms')
+            ->where('recording_tracks.kind', 'audio')->where('recording_tracks.status', PieceStatus::Complete->value)->get(['recordings.consult_id', 'recording_tracks.id']);
+        foreach ($rows as $row) {
+            $pieces[(string) $row->consult_id][] = (string) $row->id;
+        }
+
+        return $pieces;
+    }
+
+    /**
      * Recorded consults whose call ended since then and that wait for their doctor to close them, read one by one (index consults_unclosed_index).
      *
      * @return LazyCollection<int, string>

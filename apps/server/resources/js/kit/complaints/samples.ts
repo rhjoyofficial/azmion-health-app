@@ -213,6 +213,7 @@ export function caseOne(
         visitFound: null,
         askDays: 3,
         recording: null,
+        aidsUrl: null,
         urls: {
             self: CASE_URL,
             take: `${CASE_URL}/take`,
