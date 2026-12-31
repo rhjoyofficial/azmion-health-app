@@ -15,6 +15,7 @@ use App\Modules\Calls\Support\CallsCheck;
 use App\Modules\Calls\Support\RecordingsCheck;
 use App\Modules\Education\Support\FilmCutterCheck;
 use App\Modules\Education\Support\StorageRoomCheck;
+use App\Modules\Foundation\Backups\BackupsCheck;
 use App\Modules\Payments\Support\NightCheck;
 use App\Modules\Support\Support\DangerWordsCheck;
 use App\Modules\Support\Support\LateComplaintsCheck;
@@ -45,6 +46,7 @@ return [
         RecordingsCheck::class,
         QueueRunnerCheck::class,
         RetentionCheck::class,
+        BackupsCheck::class,
     ],
 
     // Each network check gives up after this many seconds.

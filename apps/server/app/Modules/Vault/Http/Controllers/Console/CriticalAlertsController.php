@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Http\Controllers\Console;
 
 use App\Core\Http\ListQuery;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
+use App\Modules\Vault\Actions\Alerts\CallAfterAlert;
 use App\Modules\Vault\Actions\Alerts\ListDutyAlerts;
 use App\Modules\Vault\Actions\Alerts\ShowAlertPhone;
 use App\Modules\Vault\Actions\Alerts\ShowDutyAlert;
@@ -51,7 +53,8 @@ final class CriticalAlertsController
 
     public function show(Request $request, ShowDutyAlert $show): Response
     {
-        $detail = $this->resource->detail($show->handle(VaultPages::user($request), self::id($request)));
+        $shown = $show->handle(VaultPages::user($request), self::id($request));
+        $detail = $this->resource->detail($shown);
         $url = self::BASE."/{$detail['id']}";
 
         return VaultPages::console('critical-alerts/show', [
@@ -72,6 +75,9 @@ final class CriticalAlertsController
             'takeOverUrl' => $detail['may_take_over'] ? "{$url}/take-over" : null,
             'outcomeUrl' => $detail['may_write_outcome'] ? "{$url}/outcome" : null,
             'numberUrl' => $detail['may_see_number'] ? "{$url}/phone" : null,
+            'callUrl' => $shown->mayCall ? "{$url}/call" : null,
+            // After its end the page is no longer theirs to open.
+            'emergencyUrl' => EmergencyWindows::askUrl(VaultPages::user($request), 'critical_alert', $detail['id']),
             'backUrl' => self::BASE,
         ]);
     }
@@ -96,6 +102,12 @@ final class CriticalAlertsController
         $write->handle(VaultPages::user($request), self::id($request), $request->outcome(), $request->note());
 
         return $request->outcome()->isFinal() ? redirect(self::BASE, 303) : self::back($request);
+    }
+
+    /** To the work on the consult: "Start" there rings the patient. */
+    public function call(Request $request, CallAfterAlert $call): RedirectResponse
+    {
+        return redirect('/console/consults/'.$call->handle(VaultPages::user($request), self::id($request)).'/work', 303);
     }
 
     /** The number is only ever in this answer, never in the props of the page. */

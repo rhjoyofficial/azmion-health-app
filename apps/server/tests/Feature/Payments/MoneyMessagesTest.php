@@ -41,7 +41,7 @@ const MONEY_IN_THE_APP = [
     MoneyNotices::RECEIPT_READY,
     MoneyNotices::PAYOUT_SENT, MoneyNotices::PAYOUT_PAID, MoneyNotices::PAYOUT_REFUSED, MoneyNotices::PAYOUT_BACK, MoneyNotices::WALLET_CHANGED,
     MoneyNotices::DUE_ADDED, MoneyNotices::DUE_PAID, MoneyNotices::DUE_WAIVED,
-    MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK,
+    MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK, MoneyNotices::FOR_FINANCE_BATCH_DUE,
 ];
 
 /** To a doctor, in the app alone: the page of their earnings has the rest (plan-WP-13 decision 49). */
@@ -108,13 +108,14 @@ it('writes no SMS for the receipt, for the wallet and for finance, also when it 
     ($this->switchOn)();
     $finance = OfficeFixtures::office(['FIN'], 'Ann Office');
     moneyTold($this->basket, MoneyNotices::RECEIPT_READY);
+    $forFinance = array_filter(MONEY_IN_THE_APP, static fn (string $key): bool => str_starts_with($key, 'money.finance_'));
     foreach (array_slice(MONEY_IN_THE_APP, 1) as $key) {
-        str_starts_with($key, 'money.finance_') ? app(MoneyNotices::class)->finance('payments.ledger.read', $key, new NotificationLink('payment', (string) Str::uuid7()))
+        in_array($key, $forFinance, true) ? app(MoneyNotices::class)->finance('payments.ledger.read', $key, new NotificationLink('payment', (string) Str::uuid7()))
             : app(MoneyNotices::class)->wallet($this->payer->id, $key, (string) Str::uuid7());
     }
 
-    expect(Notification::query()->where('user_id', $finance->id)->count())->toBe(4)
-        ->and(Notification::query()->where('user_id', $this->payer->id)->count())->toBe(count(MONEY_IN_THE_APP) - 4)->and(moneyRows())->toBe([]);
+    expect(Notification::query()->where('user_id', $finance->id)->count())->toBe(count($forFinance))
+        ->and(Notification::query()->where('user_id', $this->payer->id)->count())->toBe(count(MONEY_IN_THE_APP) - count($forFinance))->and(moneyRows())->toBe([]);
 });
 
 it('tells one event once, however often it is told, and the next event again', function (): void {

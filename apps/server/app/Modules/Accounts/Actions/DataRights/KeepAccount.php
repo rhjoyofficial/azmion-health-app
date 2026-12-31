@@ -12,6 +12,7 @@ use App\Modules\Accounts\Actions\RecordConsentTicks;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\DeletionLocks;
 use App\Modules\Accounts\Support\DeletionNotices;
 use App\Modules\Accounts\Support\SwitchedOff;
@@ -97,7 +98,7 @@ final class KeepAccount
             $found = SwitchedOff::requestsOf([$person->id])[$person->id] ?? null;
             $request = $found === null || $person->user_id !== $user->id ? null
                 : DataRightsRequest::query()->whereKey($found->id)->where('status', 'switched_off')->lockForUpdate()->first();
-            if ($request === null) {
+            if ($request === null || $request->getAttribute('origin') === DataRequests::RESTORE) {
                 throw CodeProblem::ticketInvalid();
             }
             // Nobody is signed in yet, so the audit row names the role and, in its values, the login.

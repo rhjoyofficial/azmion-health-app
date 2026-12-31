@@ -67,32 +67,37 @@ export function HistoryPart({ url }: { url: string }) {
                     rows={running.map((one) => `${one.name} (${one.number})`)}
                 />
             </AdminCard>
-            <AdminCard title={t('work_page.patient.form')}>
-                {form.questions.length === 0 ? (
-                    <p className="text-body text-text-secondary">
-                        {t('work_page.patient.no_form')}
-                    </p>
-                ) : (
-                    <Answers
-                        questions={form.questions}
-                        answers={form.answers}
-                    />
-                )}
-                {form.voice === null ? null : (
-                    <Recording
-                        voice={form.voice}
-                        renew={async () => {
-                            const answer = await requestJson<WorkHistory>(url, {
-                                method: 'GET',
-                            });
+            {form === undefined ? null : (
+                <AdminCard title={t('work_page.patient.form')}>
+                    {form.questions.length === 0 ? (
+                        <p className="text-body text-text-secondary">
+                            {t('work_page.patient.no_form')}
+                        </p>
+                    ) : (
+                        <Answers
+                            questions={form.questions}
+                            answers={form.answers}
+                        />
+                    )}
+                    {form.voice === null ? null : (
+                        <Recording
+                            voice={form.voice}
+                            renew={async () => {
+                                const answer = await requestJson<WorkHistory>(
+                                    url,
+                                    {
+                                        method: 'GET',
+                                    },
+                                );
 
-                            return answer.ok
-                                ? (answer.data.form.voice?.url ?? null)
-                                : null;
-                        }}
-                    />
-                )}
-            </AdminCard>
+                                return answer.ok
+                                    ? (answer.data.form?.voice?.url ?? null)
+                                    : null;
+                            }}
+                        />
+                    )}
+                </AdminCard>
+            )}
             <Rows<WorkOldPrescription>
                 title={t('work_page.patient.prescriptions')}
                 none={t('work_page.patient.no_prescriptions')}

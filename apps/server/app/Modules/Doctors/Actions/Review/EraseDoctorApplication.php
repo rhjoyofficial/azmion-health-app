@@ -47,9 +47,24 @@ final class EraseDoctorApplication
     /** @param  Closure(Doctor): ?ErasureRun  $due  asked under the lock; null: leave it */
     public function handle(string $doctorId, Closure $due): ErasureOutcome
     {
+        return $this->run($doctorId, $due, isAgain: false);
+    }
+
+    /**
+     * The second erasure, after the database came back from a copy (EraseApplicationAgain). In an older copy the application may still have been with the
+     * reviewers: it goes back to the applicant first, as a reviewer would send it, because the database erases none that is with them.
+     */
+    public function again(string $doctorId, ErasureRun $run): ErasureOutcome
+    {
+        return $this->run($doctorId, static fn (): ErasureRun => $run, isAgain: true);
+    }
+
+    /** @param  Closure(Doctor): ?ErasureRun  $due */
+    private function run(string $doctorId, Closure $due, bool $isAgain): ErasureOutcome
+    {
         $userId = (string) Doctor::query()->whereKey($doctorId)->valueOrFail('user_id');
 
-        return DB::transaction(function () use ($doctorId, $userId, $due): ErasureOutcome {
+        return DB::transaction(function () use ($doctorId, $userId, $due, $isAgain): ErasureOutcome {
             $this->lock->lockUser($userId);
             // A real write that changes nothing: whoever changes this application now has finished, or waits for us.
             DB::update('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid', [$doctorId]);
@@ -58,9 +73,13 @@ final class EraseDoctorApplication
             if ($run === null) {
                 return ErasureOutcome::NotDue;
             }
-            $this->assertNeverADoctor($doctor);
+            $isWithReviewers = $isAgain && in_array(DoctorStatus::from($doctor->status), [DoctorStatus::Applied, DoctorStatus::UnderReview], true);
+            $this->assertNeverADoctor($doctor, $isWithReviewers);
             if ($this->hold->blocks($userId)) {
                 return ErasureOutcome::Kept;
+            }
+            if ($isWithReviewers) {
+                $doctor->transitionTo(DoctorStatus::ChangesRequested, 'erased before the restore');
             }
             $this->erase($doctor, $run);
 
@@ -117,11 +136,11 @@ final class EraseDoctorApplication
         DB::select("SELECT set_config('dorodi.doctor_erase', '', true)");
     }
 
-    private function assertNeverADoctor(Doctor $doctor): void
+    private function assertNeverADoctor(Doctor $doctor, bool $isWithReviewers): void
     {
         $was = $doctor->approved_at !== null
             || DB::table('doctor_status_history')->where('doctor_id', $doctor->id)->where('to_status', DoctorStatus::Approved->value)->exists();
-        if ($was || ! in_array(DoctorStatus::from($doctor->status), self::ERASABLE, true)) {
+        if ($was || (! $isWithReviewers && ! in_array(DoctorStatus::from($doctor->status), self::ERASABLE, true))) {
             throw new LogicException("doctor {$doctor->id} is no application that may be erased");
         }
     }

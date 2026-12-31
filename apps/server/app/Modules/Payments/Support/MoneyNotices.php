@@ -73,6 +73,9 @@ final class MoneyNotices
 
     public const string FOR_FINANCE_REFUND_STUCK = 'money.finance_refund_stuck';
 
+    /** Today is a day of the payout plan, and agreed withdrawals stand in no batch. */
+    public const string FOR_FINANCE_BATCH_DUE = 'money.finance_batch_due';
+
     /** To a doctor: once a day, however many shares became ready. */
     public const string EARNINGS_READY = 'doctor.earnings_ready';
 

@@ -1,4 +1,5 @@
 {
+    "settings_catalogue.group.desk": "কাজের তালিকা",
     "settings_catalogue.group.brand": "ব্র্যান্ড",
     "settings_catalogue.group.lang": "ভাষা",
     "settings_catalogue.group.system": "সিস্টেম",
@@ -41,6 +42,7 @@
     "settings_catalogue.group.api": "এপিআই",
     "settings_catalogue.group.app": "অ্যাপ",
     "settings_catalogue.group.fraud": "জালিয়াতি",
+    "settings_catalogue.group.backup": "ব্যাকআপ",
     "settings_catalogue.group.doctors": "ডাক্তার",
     "settings_catalogue.group.doctor_emergency": "ডাক্তার আসতে না পারলে",
     "settings_catalogue.group.shifts": "শিফট",
@@ -837,6 +839,8 @@
     "settings_catalogue.rate_limits.service_orders.description": "পার্টনার ল্যাব ও ফার্মেসিতে অর্ডারের সীমা, প্রতি ব্যবহারকারী: [সংখ্যা, মিনিট]।",
     "settings_catalogue.rate_limits.partner_actions.label": "পার্টনারের কাজ",
     "settings_catalogue.rate_limits.partner_actions.description": "পার্টনারের লগইন অর্ডারে কত কাজ করতে পারে তার সীমা, প্রতি ব্যবহারকারী: [সংখ্যা, মিনিট]।",
+    "settings_catalogue.rate_limits.emergency_access.label": "প্রতি ডাক্তারের জরুরি প্রবেশ",
+    "settings_catalogue.rate_limits.emergency_access.description": "একজন ডাক্তার জরুরি প্রয়োজনে কতবার রেকর্ড খুলতে পারবেন: কত মিনিটে কতবার।",
     "settings_catalogue.services.pay_minutes_medicine.label": "ওষুধের টাকা দেওয়ার সময় (মিনিট)",
     "settings_catalogue.services.pay_minutes_medicine.description": "ফার্মেসি ওষুধের দাম জানানোর পর কত মিনিটের মধ্যে টাকা দেওয়া যায়।",
     "settings_catalogue.services.medicine_orders_open_max.label": "একজনের চলমান ওষুধের অর্ডার",
@@ -880,5 +884,17 @@
     "settings_catalogue.retention.brake_least_rows.label": "মোছার ব্রেক: সবসময় অনুমোদিত",
     "settings_catalogue.retention.brake_least_rows.description": "তালিকা যত ছোটই হোক, এত কম তথ্যে রাতের মোছা কখনও থামে না।",
     "settings_catalogue.retention.service_checks.days.label": "সেবা পরীক্ষা রাখার সময়",
-    "settings_catalogue.retention.service_checks.days.description": "আমাদের সেবার প্রতি মিনিটের পরীক্ষা কত দিন রাখা হয়।"
+    "settings_catalogue.retention.service_checks.days.description": "আমাদের সেবার প্রতি মিনিটের পরীক্ষা কত দিন রাখা হয়।",
+    "settings_catalogue.retention.backups.days.label": "ব্যাকআপ রাখার সময়",
+    "settings_catalogue.retention.backups.days.description": "ডেটাবেসের কপি ও মোছা ফাইলের কপি কত দিন রাখা হয়। আমরা কাউকে ৩৫ দিনের বেশি বলি না।",
+    "settings_catalogue.backup.full_weekday.label": "সম্পূর্ণ কপির বার",
+    "settings_catalogue.backup.full_weekday.description": "অন্য রাতে শুধু যা বদলেছে তা কপি হয় (ISO: ১ = সোমবার, ৭ = রবিবার)।",
+    "settings_catalogue.backup.drill_weekday.label": "ব্যাকআপ ফিরিয়ে দেখার বার",
+    "settings_catalogue.backup.drill_weekday.description": "এই দিনে একটি কপি ফিরিয়ে দেখা হয় পড়া যায় কি না (ISO: ১ = সোমবার, ৭ = রবিবার)।",
+    "settings_catalogue.reports.max_rows.label": "এক রিপোর্ট ফাইলের সারি",
+    "settings_catalogue.reports.max_rows.description": "একটি রিপোর্ট ফাইলে সর্বোচ্চ কত সারি থাকতে পারে। এর বেশি হলে পাতা কম দিন বেছে নিতে বলে।",
+    "settings_catalogue.reports.max_days.label": "এক রিপোর্টের দিন",
+    "settings_catalogue.reports.max_days.description": "একটি রিপোর্ট সর্বোচ্চ কত দিনের হতে পারে।",
+    "settings_catalogue.desk.late_hours.label": "কাজ দেরি ধরা হবে",
+    "settings_catalogue.desk.late_hours.description": "কাজের তালিকায় যে কাজের নিজের তারিখ নেই, সেটি কত ঘণ্টা পর দেরি হিসেবে ধরা হবে।"
 }

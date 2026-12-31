@@ -98,6 +98,9 @@ final class NoticeAddresses
         'withdrawal_request' => ['admin' => '/admin/money/withdrawals'],
         // The money of the AI for today is spent (WP-20).
         'ai_vendor' => ['admin' => '/admin/ai'],
+        // To the admins and the medical lead: what a doctor on duty opened without a yes (WP-19).
+        'emergency_access' => ['admin' => '/admin/emergency-access'],
+        'record_access' => ['app' => '/app/account/access-log?filter[person]={person}'],
     ];
 
     public static function knows(string $type): bool

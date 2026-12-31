@@ -63,6 +63,12 @@ final readonly class AlertDesk
         return CriticalAlert::query()->where('critical_alerts.duty_shift_id', $seat->shiftId)->whereNotNull('critical_alerts.outcome')->where('critical_alerts.outcome', '<>', AlertOutcome::NotReached->value);
     }
 
+    /** The patient of an open alert before this seat, or null: for the emergency access of the DoctorPortal. */
+    public function personOfOpen(DeskSeat $seat, string $alertId): ?string
+    {
+        return $this->openFor($seat)->whereKey($alertId)->first()?->observation()->firstOrFail()->person_id;
+    }
+
     /** One alert for this login, or 404. Whoever gets it reads and acts from here on as what they are at this desk, on the console and in the app: both logs say so. */
     public function find(User $user, string $alertId): CriticalAlert
     {

@@ -38,6 +38,7 @@ use App\Modules\Payments\Support\SettingSecondPerson;
 use App\Modules\Payments\Support\StaffNames;
 use App\Modules\Payments\Support\TwoPeople;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as Rows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -60,6 +61,13 @@ final class WaitingRows
     public function count(User $viewer): int
     {
         return (int) DB::query()->fromSub($this->asked()->toBase(), 'asked')->count() + $this->approvals($viewer)->count();
+    }
+
+    /** Since when each of them waits, as rows with `asked_at`. */
+    public function moments(User $viewer): Rows
+    {
+        return DB::query()->fromSub(DB::query()->fromSub($this->asked()->toBase(), 'refunds')->select('asked_at')
+            ->unionAll($this->approvals($viewer)->toBase()->select('created_at')), 'waits');
     }
 
     /** @return array{rows: list<array<string, mixed>>, hasMore: bool} WaitingList */

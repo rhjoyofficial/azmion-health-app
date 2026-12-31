@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\AI\Broadcasting\HelperTalkChannel;
 use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Booking\Support\DutyPost;
 use App\Modules\Calls\Broadcasting\ConsultChannel;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use Illuminate\Support\Facades\Broadcast;
@@ -31,3 +32,11 @@ Broadcast::channel('bookings.{id}', function (User $user, string $id): bool {
 
 // An offer came to this duty doctor or is gone: the doctor alone, while approved.
 Broadcast::channel('doctors.{id}', fn (User $user, string $id): bool => $user->status === 'active' && ApprovedDoctor::idOf($user) === strtolower($id));
+
+// plan-WP-19 decision 20, the board: whoever has a seat on this shift while it runs, its supervisor too. The others learn an id and no name.
+Broadcast::channel('duty-shifts.{shift}', function (User $user, string $shift): array|false {
+    $doctorId = $user->status === 'active' ? ApprovedDoctor::idOf($user) : null;
+    $seat = $doctorId === null ? null : app(DutyPost::class)->of($doctorId);
+
+    return $seat !== null && $seat['shiftId'] === strtolower($shift) ? ['id' => $doctorId] : false;
+});

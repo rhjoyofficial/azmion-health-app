@@ -158,6 +158,7 @@ export const batch: BatchPage = {
     isMaker: false,
     approveUrl: null,
     cancelUrl: null,
+    bankListUrl: `${HOME}/batches/b-1/bank-list`,
     listUrl: `${HOME}/batches`,
 };
 
@@ -175,6 +176,7 @@ export const draft: BatchPage = {
     ],
     approveUrl: `${HOME}/batches/b-1/approve`,
     cancelUrl: `${HOME}/batches/b-1/cancel`,
+    bankListUrl: null,
 };
 
 export const batches: BatchesPage = {

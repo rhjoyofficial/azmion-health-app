@@ -131,6 +131,25 @@ describe('one alert', () => {
         );
     });
 
+    it('calls in the app with one press, and only for the doctor who has it', async () => {
+        const { unmount } = renderKit(<Show {...waitingAlert} />);
+        expect(
+            screen.queryByRole('button', { name: 'Call in the app' }),
+        ).toBeNull();
+        unmount();
+
+        renderKit(<Show {...ownAlert} />);
+        await userEvent.click(
+            screen.getByRole('button', { name: 'Call in the app' }),
+        );
+
+        expect(post).toHaveBeenCalledWith(
+            `${desk}/a1/call`,
+            {},
+            expect.anything(),
+        );
+    });
+
     it('shows the number only after the press, and whose it is', async () => {
         const fetch = vi.fn(async () =>
             Response.json({

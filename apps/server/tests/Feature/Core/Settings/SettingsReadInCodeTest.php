@@ -90,11 +90,10 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
 // plan-WP-25: the rules of the nightly deletion name five of these: five less.
-const SETTINGS_NOT_READ_YET_MAX = 95;
+// plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
+const SETTINGS_NOT_READ_YET_MAX = 93;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.emergency_minutes', 'access.emergency_notify_patient',
-    'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
     'ai.indicator', 'ai.live_batch_ms',
@@ -108,13 +107,12 @@ const SETTINGS_NOT_READ_YET = [
     'low_data.video_off_by_default',
     'notifications.lock_screen_detail',
     'payments.gateway_fee_on_refund',
-    'payouts.run_weekday', 'payouts.schedule',
     'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_number_day', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
     'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor', 'rate_limits.upload',
     'rate_limits.webhooks',
-    'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
+    'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years',
     'retention.audit_logs.years',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
@@ -148,6 +146,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
     // plan-WP-22: read at run time by name, like the others.
     'rate_limits.service_orders', 'rate_limits.partner_actions',
+    // plan-WP-19: read at run time by name too.
+    'rate_limits.emergency_access',
     // plan-WP-14: earning (14b) reads the first one.
     'rate_limits.coupon_check',
 ];

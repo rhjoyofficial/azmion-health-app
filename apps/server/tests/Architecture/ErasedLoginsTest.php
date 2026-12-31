@@ -41,6 +41,9 @@ it('deletes no login: its row stays, emptied', function (): void {
 it('knows everybody who erases a login', function (): void {
     expect(erasedLoginFiles('/\bTombstoneLogin\s+\$|\bTombstoneLogin\s*::\s*class/'))->toBe([
         'app/Modules/Accounts/Actions/DataRights/EraseAccount.php',
+        // After a restore from a copy: the person again, and a login whose person or application came after the copy (plan-WP-25 decision 14).
+        'app/Modules/Accounts/Actions/DataRights/EraseAgain.php',
         'app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php',
+        'app/Modules/Foundation/Backups/EraseLoginAgain.php',
     ]);
 });

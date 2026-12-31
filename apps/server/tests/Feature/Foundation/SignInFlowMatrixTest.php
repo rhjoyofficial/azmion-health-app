@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Models\UserTwoFactor;
 use App\Modules\Foundation\SignIn\Surface;
 use Carbon\CarbonImmutable;
@@ -12,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 
@@ -223,7 +225,8 @@ it('answers each account state with the right step or problem (pairwise, decisio
 
     match ($case) {
         'patient locked', 'staff locked' => $user->forceFill(['status' => 'locked'])->save(),
-        'patient closed' => $user->forceFill(['status' => 'closed', 'closed_at' => now()])->save(),
+        // As in life: the database lets nobody be closed without the deletion that did it.
+        'patient closed' => DeletionFixtures::off(Person::query()->where('user_id', $user->id)->sole(), $user),
         'patient reset required', 'staff reset required' => $user->forceFill(['pin_reset_required' => true])->save(),
         'staff without pin, window open' => flowsMatrixNoPin($user, CarbonImmutable::now()->addHour()),
         'staff without pin, window shut' => flowsMatrixNoPin($user, CarbonImmutable::now()->subSecond()),
@@ -231,7 +234,7 @@ it('answers each account state with the right step or problem (pairwise, decisio
         default => null,
     };
 
-    $phone = (string) $user->phone_enc;
+    $phone = (string) $user->refresh()->phone_enc;
     $this->post("/{$surface}/sign-in/code", ['phone' => $phone]);
     $answer = $this->post("/{$surface}/sign-in/verify", ['code' => FlowsFixtures::code($phone) ?? '000000']);
     if ($answer->headers->get('Location') === url("/{$surface}/sign-in/second-step")) {

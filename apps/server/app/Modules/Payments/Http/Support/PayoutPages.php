@@ -184,6 +184,7 @@ final readonly class PayoutPages
             'isMaker' => $isMaker,
             'approveUrl' => $run->status === 'draft' && ! $isMaker && $may('payments.payout_runs.approve') ? MoneyAddress::batch($run->id).'/approve' : null,
             'cancelUrl' => $run->status === 'draft' && ($may('payments.payout_runs.create') || $may('payments.payout_runs.approve')) ? MoneyAddress::batch($run->id).'/cancel' : null,
+            'bankListUrl' => $mayRead && $items->contains('status', 'pending') ? MoneyAddress::batch($run->id).'/bank-list' : null,
             'listUrl' => MoneyAddress::BATCHES,
         ];
     }

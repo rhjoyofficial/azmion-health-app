@@ -87,7 +87,7 @@ final class DeletionNotices
         $person = self::person($request);
         $told = $this->receivers($request);
         $date = self::day($request->erase_after ?? throw new LogicException('an accepted deletion has a date'));
-        $key = self::keyFor($person, 'accepted');
+        $key = self::keyFor($request, $person, 'accepted');
         if ($person->user_id === null) {
             $this->tell($told, $request, $key, ['date' => $date], text: false);
         }
@@ -121,7 +121,7 @@ final class DeletionNotices
     {
         $person = self::person($request);
         $about = new MessageAbout('deletion', $request->id);
-        $key = self::keyFor($person, 'last_notice');
+        $key = self::keyFor($request, $person, 'last_notice');
         $last = $this->outbox->lastAbout($about, userId: $user->id, templateKey: $key);
         if ($last !== null && $this->isOfThisNotice($last, $request, $user)) {
             return $last;
@@ -144,7 +144,7 @@ final class DeletionNotices
     public function lastNoticeGiven(DataRightsRequest $request, array $receivers, CarbonInterface $eraseAfter): void
     {
         $person = self::person($request);
-        $key = self::keyFor($person, 'last_notice');
+        $key = self::keyFor($request, $person, 'last_notice');
         $values = ['date' => self::day($eraseAfter)];
         if ($receivers === []) {
             $this->tellOperations($key, $values);
@@ -197,9 +197,11 @@ final class DeletionNotices
     }
 
     /** @param  'accepted'|'last_notice'  $what */
-    private static function keyFor(Person $person, string $what): string
+    private static function keyFor(DataRightsRequest $request, Person $person, string $what): string
     {
         return match (true) {
+            // These words name no button: nobody can keep that record.
+            $request->getAttribute('origin') === DataRequests::RESTORE => "accounts.restored_deletion_{$what}",
             $person->user_id !== null => "accounts.deletion_{$what}",
             $person->deleted_at !== null => "accounts.removed_deletion_{$what}",
             default => "accounts.dependant_deletion_{$what}",

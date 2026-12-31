@@ -19,10 +19,10 @@ final class BackupRunFactory extends Factory
     public function definition(): array
     {
         return [
-            'kind' => 'db_dump',
+            'kind' => 'db_full',
             'started_at' => CarbonImmutable::now(),
             'status' => 'running',
-            'target' => 'backups/db/'.fake()->date('Y-m-d').'.dump',
+            'target' => 'database',
         ];
     }
 }

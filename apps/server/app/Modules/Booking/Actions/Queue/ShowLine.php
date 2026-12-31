@@ -13,6 +13,7 @@ use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\QueueStatus;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\QueueEntry;
+use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Booking\Support\DutyPost;
 use App\Modules\Booking\Support\LineReads;
 use App\Modules\Booking\Support\RuleSnapshot;
@@ -20,6 +21,7 @@ use App\Modules\Booking\Support\WholeLine;
 use App\Modules\Doctors\Enums\ShiftKind;
 use App\Modules\Doctors\Support\BookedWith;
 use App\Modules\Doctors\Support\DutySeats;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,6 +110,8 @@ final class ShowLine
                 'offerUrl' => $waits ? "{$here}/offer" : null,
                 'backUrl' => $canTakeBack ? "{$here}/back" : null,
                 'notTakenPlaceUrl' => $canTakeBack ? "{$here}/not-taken-place" : null,
+                'formUrl' => $user->can(BookingPermissions::INTAKE_READ) ? "/console/duty/queue/{$entry->id}/form" : null,
+                'emergencyUrl' => EmergencyWindows::askUrl($user, 'queue_entry', $entry->id),
             ];
         }
         $this->context->setActorRole('SUP');

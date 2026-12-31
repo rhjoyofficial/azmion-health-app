@@ -58,7 +58,7 @@ beforeEach(function (): void {
         $credit = Perks::finished($friend, $taka);
         app()->forgetScopedInstances();
         app(CountPerks::class)->handle($credit->id);
-        $lastMonth && Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()]);
+        $lastMonth && Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()->utc()]);
 
         return $credit->refresh();
     };
@@ -108,7 +108,7 @@ it('waits for the month to end, for a complaint, and for money that is still her
     ($this->pay)();
     expect(($this->got)())->toBe(0);
     if ($why === 'this month') {
-        Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()]); // As the next month sees it.
+        Perks::past('perk_credits', $credit->id, ['counted_at' => $this->month->subDay()->utc()]); // As the next month sees it.
     } elseif ($why !== 'complaint') {
         ($this->treated)($friend); // A later consult can still count.
     }

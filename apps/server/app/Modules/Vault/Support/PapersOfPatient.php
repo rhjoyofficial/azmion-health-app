@@ -37,15 +37,16 @@ final readonly class PapersOfPatient
     /**
      * One paper with short-lived links to its pages, and its line in the access log. The links ask the policy again at every fetch.
      *
+     * @param  string|null  $emergencyAccessId  the emergency that opens it; null: a consult
      * @return array<string, mixed>
      */
-    public function open(User $doctor, string $personId, string $itemId): array
+    public function open(User $doctor, string $personId, string $itemId, ?string $emergencyAccessId = null): array
     {
         $paper = VaultItem::query()->whereKey($itemId)->where('person_id', $personId)->whereNull('prescription_version_id')->first();
         if ($paper === null || ! $this->policy->viewAsDoctor($doctor, $paper)->allowed()) {
             throw new NotFoundHttpException;
         }
-        $this->access->log($personId, $paper, AccessBasis::Consult);
+        $this->access->log($personId, $paper, $emergencyAccessId === null ? AccessBasis::Consult : AccessBasis::Emergency, $emergencyAccessId);
 
         return ['kind' => $paper->kind, 'title' => $paper->title, 'on' => $paper->occurred_on->format('Y-m-d'),
             'pages' => $this->pages->links($paper, 'console.vault.files.show'), 'linkMinutes' => $this->settings->int('files.url_minutes')];

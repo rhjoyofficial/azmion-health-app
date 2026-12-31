@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions;
 
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\MayStillHear;
@@ -33,6 +34,7 @@ use App\Modules\Prescriptions\Support\CourseReminders;
 use App\Modules\Prescriptions\Support\MedicineTimes;
 use App\Modules\Prescriptions\Support\PaperStillSays;
 use App\Modules\Prescriptions\Support\PrescriptionNotices;
+use App\Modules\Prescriptions\Support\UnsignedDesk;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
@@ -50,6 +52,9 @@ final class PrescriptionsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(UnsignedDesk::class, DeskWork::TAG);
+
         $this->app->singleton(MedicineRuleEntries::class);
         $this->app->tag([MedicineRuleEntries::class], RuleSetService::ENTRY_HANDLERS);
         // plan-WP-17 decision 41.

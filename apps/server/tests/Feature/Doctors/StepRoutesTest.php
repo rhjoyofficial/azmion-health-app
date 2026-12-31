@@ -32,7 +32,7 @@ const WP11W12_STEP_ROUTES = [
     // The money of doctors (WP-13c): the wish of the doctor, the batches, the bank, holds, and doctors who have left.
     'POST console/earnings/withdrawals', 'POST console/earnings/withdrawals/{withdrawal}/cancel', 'PUT console/earnings/account', 'POST api/v1/doctor/me/withdrawals',
     'POST admin/money/withdrawals/{withdrawal}/decide', 'POST admin/money/payout-holds/{doctor}', 'POST admin/money/payout-holds/{doctor}/lift',
-    'POST admin/money/batches', 'POST admin/money/batches/{run}/approve', 'POST admin/money/batches/{run}/cancel',
+    'POST admin/money/batches', 'POST admin/money/batches/{run}/approve', 'POST admin/money/batches/{run}/cancel', 'POST admin/money/batches/{run}/bank-list/{format}',
     'POST admin/money/batches/{run}/items/{item}/paid', 'POST admin/money/batches/{run}/items/{item}/failed', 'POST admin/money/batches/{run}/items/{item}/returned',
     'POST admin/money/batches/{run}/items/{item}/account', 'POST admin/money/bank-files', 'POST admin/money/differences/{difference}/solve',
     'POST admin/money/last-payouts/{doctor}', 'POST admin/money/left-doctors/{doctor}/account', 'POST admin/money/left-shares/{earning}',

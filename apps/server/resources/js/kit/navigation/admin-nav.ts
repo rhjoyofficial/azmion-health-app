@@ -169,6 +169,19 @@ export const adminNav: NavNode[] = [
                 href: '/admin/quality-reviews',
                 permissions: ['admin.quality_review.run'],
             },
+            // WP-19: what a doctor on duty opened without a yes (AD-30).
+            {
+                key: 'emergency-access',
+                labelKey: 'admin_nav.emergency_access',
+                href: '/admin/emergency-access',
+                permissions: ['foundation.emergency_access.review'],
+            },
+            {
+                key: 'incident',
+                labelKey: 'admin_nav.incident',
+                href: '/admin/incidents/new',
+                permissions: ['admin.incidents.report'],
+            },
             // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
             {
                 key: 'doctor-applications',
@@ -436,6 +449,19 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.reports',
         icon: ChartColumn,
         children: [
+            // WP-24: the reports (AD-53, AD-55), and each of them as a file.
+            {
+                key: 'reports-run',
+                labelKey: 'admin_nav.reports_run',
+                href: '/admin/reports',
+                permissions: ['admin.reports.run'],
+            },
+            {
+                key: 'report-files',
+                labelKey: 'admin_nav.report_files',
+                href: '/admin/exports',
+                permissions: ['admin.reports.export'],
+            },
             // WP-08: the consent log (AD-57).
             {
                 key: 'consent-log',

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Calls\Actions\Office;
 
+use App\Core\Desk\DeskCount;
+use App\Core\Desk\DeskLine;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -41,6 +43,7 @@ final class WaitsForOffice
         private readonly CallPresence $presence,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
+        private readonly DeskCount $desk,
     ) {}
 
     /** Consult::waitsForAnswer() for a row that is read already. */
@@ -91,6 +94,22 @@ final class WaitsForOffice
         usort($rows, static fn (array $a, array $b): int => [$a['since'], $a['id']] <=> [$b['since'], $b['id']]);
 
         return ['waiting' => $rows, 'hasMore' => $hasMoreUnjudged || $ended->count() > self::AT_ONCE];
+    }
+
+    /** The same consults as on the page, as one line of the desk. */
+    public function line(string $url): ?DeskLine
+    {
+        $hours = $this->settings->int('calls.office_answer_hours');
+        $ended = $this->desk->since(Consult::query()->waitsForAnswer(), 'ended_at', $url, $hours);
+        [$unjudged, $hasMore] = $this->unjudged();
+        $since = array_filter(array_column($this->heads->ofMany(array_keys($unjudged)), 'startsAt'));
+        if ($since === []) {
+            return $ended;
+        }
+        $late = $this->clock->now()->subHours($hours);
+
+        return new DeskLine(($ended->count ?? 0) + count($since), $hasMore || $ended?->hasMore === true, min([...$since, ...($ended === null ? [] : [$ended->since])]), false,
+            ($ended->late ?? 0) + count(array_filter($since, static fn (CarbonImmutable $one): bool => $one->lessThan($late))), $url);
     }
 
     /**

@@ -189,6 +189,8 @@ export const waitingAlert: DutyAlertPageProps = {
     takeOverUrl: null,
     outcomeUrl: null,
     numberUrl: null,
+    callUrl: null,
+    emergencyUrl: null,
     backUrl: desk,
 };
 
@@ -202,6 +204,7 @@ export const ownAlert: DutyAlertPageProps = {
     acknowledgeUrl: null,
     outcomeUrl: `${desk}/a1/outcome`,
     numberUrl: `${desk}/a1/phone`,
+    callUrl: `${desk}/a1/call`,
 };
 
 /** A second value joined it before anybody took it. */
@@ -234,4 +237,5 @@ export const leftAlert: DutyAlertPageProps = {
     takeOverUrl: `${desk}/a1/take-over`,
     outcomeUrl: null,
     numberUrl: null,
+    callUrl: null,
 };

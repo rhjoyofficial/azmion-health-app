@@ -579,6 +579,7 @@ describe('each kind of page', () => {
                 ]}
                 activeRole="support"
                 actions={{ setActiveRole: '/admin/active-role' }}
+                lateEmergencies={null}
             />,
             async () => {
                 await userEvent.click(

@@ -121,6 +121,9 @@ const CATALOGUE_DEPARTURES = [
     'services.answer_hours' => 'plan-WP-22 decision 14: when a partner that has not answered is reminded',
     'services.answer_max_hours' => 'plan-WP-22 decision 14: when an order without an answer ends',
     'services.lab_reports_open' => 'plan-WP-22 decision 18: whether labs may add reports, off until dangerous values are heard',
+    'reports.max_rows' => 'plan-WP-24, settings: how many rows a file of a report may have',
+    'reports.max_days' => 'plan-WP-24, settings: how many days one report may cover',
+    'desk.late_hours' => 'plan-WP-24, settings: when a thing on the work desk is late that has no date of its own',
     'services.report_undo_hours' => 'plan-WP-22 decision 17: how long a lab may take its report back',
     'services.report_late_days' => 'plan-WP-22 decision 15: how long after the end a report may still come',
     'services.days_ahead' => 'plan-WP-22, settings: how far ahead a home visit can be asked for',
@@ -148,6 +151,9 @@ const CATALOGUE_DEPARTURES = [
     'retention.brake_percent' => 'plan-WP-25 decision 9: above such a part of the table it stops',
     'retention.brake_least_rows' => 'plan-WP-25 decision 9: so few rows never stop it',
     'retention.service_checks.days' => 'plan-WP-25: how long the minute checks of the services stay',
+    'retention.backups.days' => 'plan-WP-25 decision 3 (there backup.keep_days): under this name a shorter time takes a second person',
+    'backup.full_weekday' => 'plan-WP-25 decision 2: the day of the full copy',
+    'backup.drill_weekday' => 'plan-WP-25 decision 6: the day of the restore',
     'retention.contact_messages.days' => 'plan-WP-15 decisions 40 and 41: the messages of the contact page',
     'reviews.min_to_show' => 'plan-WP-15 decisions 38 and 41: with fewer reviews nothing is shown of a doctor',
     'reviews.group_size' => 'plan-WP-15 decisions 38 and 41: the number of a doctor moves by so many at once',
@@ -246,6 +252,7 @@ const CATALOGUE_NEW_LIMITERS = [
     'webhook_calls' => 'plan-WP-16 decision 9: messages of the call server, per IP',
     'service_orders' => 'plan-WP-22, settings: orders placed at partners, per user',
     'partner_actions' => 'plan-WP-22, settings: what a login of a partner does with orders, per user',
+    'emergency_access' => 'plan-WP-19, settings: records opened in an emergency, per user',
     'coupon_check' => 'plan-WP-14 decision 8: wrong discount codes, per user and per IP',
 ];
 
@@ -303,6 +310,8 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.video_upload' => [600, 60],
     'rate_limits.video_play' => [240, 1],
     'rate_limits.video_reports' => [10, 60],
+    // plan-WP-19: a new limiter, five records in an hour.
+    'rate_limits.emergency_access' => [5, 60],
     // plan-WP-22: a new limiter, twenty orders an hour.
     'rate_limits.service_orders' => [20, 60],
     'rate_limits.partner_actions' => [120, 60],
@@ -438,6 +447,7 @@ const CATALOGUE_STEP_UP_ROLE = [
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
 const CATALOGUE_NOT_MONEY_OR_ROLE = [
+    'rate_limits.emergency_access' => 'plan-WP-19: how often a record is opened in an emergency; each opening asks for the second step itself',
     'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
     'doctor_emergency.tell_office_after' => 'an alert count for operations (plan-WP-19 decision 19); no money moves on it',
     'booking.max_unpaid' => 'how many unpaid holds one login may have (plan-WP-12 decision 17); no money moves on it',
@@ -571,7 +581,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 405 definitions with unique keys and every field', function (): void {
+it('holds 412 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -590,8 +600,8 @@ it('holds 405 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(405)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(405)
+    expect($rows)->toHaveCount(412)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(412)
         ->and($problems)->toBe([]);
 });
 
@@ -738,7 +748,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(405)
+        ->and(count(catalogueRows()))->toBe(412)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -765,9 +775,12 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // WP-12c: referral.valid_days, class none; plan-WP-15c: two of the reviews, class none.
         // 18b, plan-WP-18 decision 48: eight, vault.values_open of class role, the others none.
         // plan-WP-14: five, four of class money and one of class none.
+        // plan-WP-24, 24a: three, all of class none.
         // plan-WP-21: five of the helper, all of class none.
         // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none.
-        ->toBe(['brand' => 5, 'money' => 72, 'none' => 282, 'role' => 45, 'spec' => 1]);
+        // plan-WP-19 decision 22: the limiter of the emergency access, class none.
+        // plan-WP-25 decision 9: the three of the brake and the days of the service checks, class none; decisions 1 to 6: three of the backups.
+        ->toBe(['brand' => 5, 'money' => 72, 'none' => 289, 'role' => 45, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -949,7 +962,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 405 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 412 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -998,7 +1011,7 @@ it('seeds exactly the 405 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(405)
+    expect($stored)->toHaveCount(412)
         ->and($problems)->toBe([]);
 });
 

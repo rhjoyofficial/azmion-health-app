@@ -5,6 +5,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { CalendarClock, Volume2 } from 'lucide-react';
 import { Suspense, lazy, useState } from 'react';
 import { Button } from '@/kit/actions/button';
+import { wrapButton } from '@/kit/accounts/account-page';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { unlessExpired } from '@/kit/data/stale-write';
 import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
@@ -33,6 +34,7 @@ const FRESH = [
     'doctors',
     'offer',
     'patient',
+    'boardUrl',
     'lineUrl',
 ];
 
@@ -170,7 +172,14 @@ function Desk(props: DutyDeskPage) {
     );
 }
 
-function Now({ waiting, doctors, lineUrl, offer, patient }: DutyDeskPage) {
+function Now({
+    waiting,
+    doctors,
+    boardUrl,
+    lineUrl,
+    offer,
+    patient,
+}: DutyDeskPage) {
     const { t } = useI18n();
     const format = useFormat();
 
@@ -199,9 +208,26 @@ function Now({ waiting, doctors, lineUrl, offer, patient }: DutyDeskPage) {
                         {t('duty_desk.now.quiet')}
                     </p>
                 ) : null}
+                {boardUrl === null ? null : (
+                    <div>
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
+                            <Link href={boardUrl}>
+                                {t('duty_desk.board.open')}
+                            </Link>
+                        </Button>
+                    </div>
+                )}
                 {lineUrl === null ? null : (
                     <div>
-                        <Button asChild variant="secondary">
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
                             <Link href={lineUrl}>
                                 {t('duty_desk.now.line')}
                             </Link>
