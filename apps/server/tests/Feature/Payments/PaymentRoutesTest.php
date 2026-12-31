@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Modules\Booking\Http\Middleware\InOpenSession;
 use App\Modules\Payments\PaymentsServiceProvider;
 use App\Modules\Payments\Support\MoneyRights;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -134,9 +135,9 @@ const PAY_APP_ROUTES = [
 /** Beside a patient, inside an open session (WP-24). */
 const PAY_HELP = [...PAY_ADMIN, 'can:accounts.assist.lookup_phone', 'can:payments.checkout.pay'];
 const PAY_HELP_ROUTES = [
-    'POST hw/sessions/{session}/bookings/{booking}/pay' => ['throttle:booking_write'],
-    'GET hw/sessions/{session}/payments/{payment}/wait' => ['throttle:api'],
-    'GET hw/sessions/{session}/payments/{payment}/state' => ['throttle:api'],
+    'POST hw/sessions/{session}/bookings/{booking}/pay' => [InOpenSession::class, 'throttle:booking_write'],
+    'GET hw/sessions/{session}/payments/{payment}/wait' => [InOpenSession::class, 'throttle:api'],
+    'GET hw/sessions/{session}/payments/{payment}/state' => [InOpenSession::class, 'throttle:api'],
     'GET hw/practice-bank/{payment}' => ['throttle:api'],
     'POST hw/practice-bank/{payment}' => ['throttle:api'],
 ];

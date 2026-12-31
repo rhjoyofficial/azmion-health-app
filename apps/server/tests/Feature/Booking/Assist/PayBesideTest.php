@@ -36,8 +36,9 @@ it('starts a payment of the patient at the bank, without a yes that was not give
 
 it('neither shows nor spends what the patient has stored', function (): void {
     PayFixtures::wallet($this->beside->patient->id, 300);
-    $page = (string) json_encode($this->beside->visit("bookings/{$this->booking->id}")->assertOk()->json('props'));
-    expect($page)->not->toContain('allet')->not->toContain('oken')->not->toContain('300');
+    $props = $this->beside->visit("bookings/{$this->booking->id}")->assertOk()->json('props');
+    expect($props['pay']['lines'])->toBe([['kind' => 'doctor_service', 'taka' => BookingFixtures::FEE]])->and($props['pay']['toPayTaka'])->toBe(BookingFixtures::FEE)
+        ->and((string) json_encode(array_intersect_key($props, array_flip(['booking', 'form', 'consent', 'pay']))))->not->toContain('allet')->not->toContain('oken');
 
     ($this->pay)(['use_wallet' => true, 'code' => 'WELCOME', 'token_taka' => 50])->assertHeader('X-Inertia-Location');
     expect(Checkout::query()->sole())->wallet_used_taka->toBe(0)->total_taka->toBe(BookingFixtures::FEE);

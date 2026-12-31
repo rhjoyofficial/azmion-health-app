@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Booking\Models\Booking;
+use Database\Seeders\Booking\IntakeTemplateSeeder;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,6 +25,7 @@ final class BesideFixtures
     {
         AccessFixtures::boot();
         $clock = PayFixtures::boot();
+        (new IntakeTemplateSeeder)->run();
         $worker = HelperFixtures::worker();
         AccessFixtures::signIn($worker, stepUp: false);
         [$patient, $person] = BookingFixtures::signedUp();

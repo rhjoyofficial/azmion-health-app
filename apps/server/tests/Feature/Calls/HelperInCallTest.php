@@ -20,7 +20,6 @@ use Tests\Support\BesideFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\HelperFixtures;
 use Tests\Support\PayFixtures;
-use Tests\Support\SettingsFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -78,7 +77,7 @@ it('puts the worker out of the room at the next look when the session ends', fun
     $this->scene->talking();
     $this->scene->enter($this->worker);
     ($this->over)();
-    $this->scene->look();
+    $this->scene->run(15);
 
     expect($this->scene->place($this->worker)->removed_at)->not->toBeNull()->and(($this->ask)())->toBe('404');
 });
@@ -111,7 +110,7 @@ it('opens the page of the call with nothing of the patient but the call', functi
     AccessFixtures::signIn($this->worker, stepUp: false);
     $at = "/hw/sessions/{$this->session->id}/consults/{$this->scene->consultId}/call";
     app()->forgetScopedInstances();
-    $props = $this->withHeaders(SettingsFixtures::inertia())->get($at)->assertOk()->json('props');
+    $props = json_decode((string) json_encode($this->get($at)->assertOk()->viewData('page')), true)['props'];
 
     expect($props['role'])->toBe('health_worker')->and($props['urls']['token'])->toBe("{$at}/token")
         ->and($props['urls']['back'])->toBe("/hw/sessions/{$this->session->id}/bookings/{$this->scene->bookingId}")

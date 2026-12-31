@@ -12,7 +12,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BesideFixtures;
-use Tests\Support\BookingFixtures;
 use Tests\Support\HelperFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\PayFixtures;
@@ -76,7 +75,7 @@ it('tells patient and doctor who helped', function (): void {
     $booking = $this->beside->booked();
     PeopleFixtures::web($this->beside->patient);
 
-    expect(PeopleFixtures::visit("/app/people/{$this->beside->person->id}/bookings/{$booking->id}")->assertOk()->json('props.booking.helpedBy'))->toBe('Rina Helper');
+    expect(PeopleFixtures::page("/app/people/{$this->beside->person->id}/bookings/{$booking->id}")[1]['booking']['helpedBy'])->toBe('Rina Helper');
 });
 
 it('opens nothing once the session is over, at the next click', function (string $method, string $path): void {
@@ -108,7 +107,8 @@ it('is shut to another worker, and after the hour', function (): void {
 });
 
 it('hides a booking that was made without help, in the list and behind its address', function (): void {
-    $own = BookingFixtures::held($this->beside->patient, $this->beside->person->id, BookingFixtures::slot($this->beside->doctor, '2027-01-18 09:00'));
+    $own = $this->beside->booked();
+    DB::table('bookings')->where('id', $own->id)->update(['assisted_by_user_id' => null]);
 
     expect($this->beside->visit()->json('props.bookings'))->toBe([]);
     foreach (['get' => '', 'put' => '/intake', 'post' => '/pay'] as $method => $what) {

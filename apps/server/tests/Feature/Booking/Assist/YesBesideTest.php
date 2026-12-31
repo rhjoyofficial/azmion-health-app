@@ -64,7 +64,7 @@ it('takes no wrong code and no code twice', function (): void {
 
 it('is a yes to this consult and to no other one', function (): void {
     $slot = BookingFixtures::slot($this->beside->doctor, '2027-01-18 09:00');
-    $this->beside->send('bookings', $this->beside->order(['slot_id' => $slot]))->assertSessionHasNoErrors();
+    $this->beside->send('bookings', $this->beside->order(['slot_id' => $slot]))->assertStatus(303)->assertSessionHasNoErrors();
     $other = Booking::query()->where('slot_id', $slot)->sole();
     $code = $this->beside->yesCode($this->booking);
     ($this->yes)(['code' => $code], $other);
