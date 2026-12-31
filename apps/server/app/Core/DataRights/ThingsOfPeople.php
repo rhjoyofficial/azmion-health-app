@@ -6,6 +6,7 @@ namespace App\Core\DataRights;
 
 use App\Core\Database\Casts\PgArray;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * The ids of everything that belongs to some people: what points at them, what points at that, and so on, along the foreign keys of the
@@ -60,7 +61,7 @@ final class ThingsOfPeople
     /** @return list<array{child: string, column: string, parent: string}> every foreign key of a table whose rows have an id */
     private function keys(): array
     {
-        return $this->keys ??= array_values(array_map(static fn (object $row): array => ['child' => (string) $row->child, 'column' => (string) $row->col, 'parent' => (string) $row->parent], DB::select(<<<'SQL'
+        return $this->keys ??= array_values(array_map(static fn (stdClass $row): array => ['child' => (string) $row->child, 'column' => (string) $row->col, 'parent' => (string) $row->parent], DB::select(<<<'SQL'
             SELECT c.relname AS child, a.attname AS col, f.relname AS parent
             FROM pg_constraint k
             JOIN pg_class c ON c.oid = k.conrelid
