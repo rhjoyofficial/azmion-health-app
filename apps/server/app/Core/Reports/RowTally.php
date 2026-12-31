@@ -14,9 +14,9 @@ final readonly class RowTally
      * The columns are fixed text of a class, never anything typed.
      *
      * @param  Builder  $rows  one row for each thing, without a time
-     * @param  string  $at  the column whose day counts
-     * @param  array<string, string>  $columns  Part value => column
-     * @param  string|null  $adds  the column that is added up; null counts the rows
+     * @param  literal-string  $at  the column whose day counts
+     * @param  array<string, literal-string>  $columns  Part value => column
+     * @param  literal-string|null  $adds  the column that is added up; null counts the rows
      */
     public function __construct(private Builder $rows, private string $at, private array $columns, private ?string $adds = null) {}
 
@@ -41,6 +41,7 @@ final readonly class RowTally
             array_combine(array_column($by, 'value'), array_map(static fn (Part $part): ?string => $row->{"{$part->value}_of"}, $by)), (int) $row->value))->all());
     }
 
+    /** @return literal-string */
     private function column(Part $part): string
     {
         return match ($part) {
