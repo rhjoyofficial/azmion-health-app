@@ -110,7 +110,7 @@ final class ShowLine
                 'offerUrl' => $waits ? "{$here}/offer" : null,
                 'backUrl' => $canTakeBack ? "{$here}/back" : null,
                 'notTakenPlaceUrl' => $canTakeBack ? "{$here}/not-taken-place" : null,
-                'formUrl' => $user->can(BookingPermissions::INTAKE_READ) ? "/console/duty/bookings/{$booking->id}/form" : null,
+                'formUrl' => $user->can(BookingPermissions::INTAKE_READ) ? "/console/duty/queue/{$entry->id}/form" : null,
                 'emergencyUrl' => EmergencyWindows::askUrl($user, 'queue_entry', $entry->id),
             ];
         }

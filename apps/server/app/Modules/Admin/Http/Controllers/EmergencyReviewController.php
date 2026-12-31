@@ -43,7 +43,7 @@ final class EmergencyReviewController
                 'isOwn' => $isOwn($one),
                 'doctor' => (string) ($doctors[$one->userId] ?? ''),
                 'role' => $one->actorRole,
-                'patient' => (string) ($patients[$one->personId] ?? ''),
+                'patient' => $isOwn($one) ? '' : (string) ($patients[$one->personId] ?? ''),
                 'place' => $one->contextType,
                 'reason' => $isOwn($one) ? '' : $one->reason,
                 'openedAt' => $one->openedAt->toIso8601ZuluString(),

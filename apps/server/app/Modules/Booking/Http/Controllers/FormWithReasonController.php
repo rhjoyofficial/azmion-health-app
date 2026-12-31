@@ -7,9 +7,11 @@ namespace App\Modules\Booking\Http\Controllers;
 use App\Core\Files\FileStore;
 use App\Models\User;
 use App\Modules\Booking\Actions\Intake\ReadFormWithReason;
+use App\Modules\Booking\Models\QueueEntry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The form of a patient for the supervisor of the shift (console) and the medical lead (admin). The reason comes in the body and not in
@@ -18,6 +20,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 final class FormWithReasonController
 {
     public function __construct(private readonly ReadFormWithReason $read) {}
+
+    /** The board names a place in the line, never the booking (plan-WP-12 decision 41). */
+    public function ofLine(Request $request, string $entry, FileStore $files): JsonResponse
+    {
+        return $this->show($request, QueueEntry::query()->find(strtolower($entry))->booking_id ?? throw new NotFoundHttpException, $files);
+    }
 
     public function show(Request $request, string $booking, FileStore $files): JsonResponse
     {

@@ -61,7 +61,7 @@ export const waits: LineRow = {
     backUrl: null,
     notTakenPlaceUrl: null,
     emergencyUrl: '/console/emergency-access/ask?place=queue_entry&place_id=e1',
-    formUrl: '/console/duty/bookings/b-1/form',
+    formUrl: '/console/duty/queue/e1/form',
 };
 
 export const hasDoctor: LineRow = {

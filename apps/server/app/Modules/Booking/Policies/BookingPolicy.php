@@ -12,6 +12,7 @@ use App\Modules\Booking\Contracts\OwnMoney;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingPermissions;
+use App\Modules\Booking\Support\DutyPost;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Doctors\Support\RunningSupervisor;
 use App\Modules\Foundation\Support\PermissionSet;
