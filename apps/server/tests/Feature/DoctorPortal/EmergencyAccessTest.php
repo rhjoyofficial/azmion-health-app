@@ -13,11 +13,11 @@ use App\Modules\DoctorPortal\Actions\Chats\GiveBackChat;
 use App\Modules\DoctorPortal\Actions\Emergency\OpenEmergencyAccess;
 use App\Modules\DoctorPortal\Actions\Emergency\ReadInEmergency;
 use App\Modules\DoctorPortal\Models\DoctorChat;
+use App\Modules\DoctorPortal\Support\EmergencyNotices;
 use App\Modules\DoctorPortal\Support\EmergencyPlace;
 use App\Modules\DoctorPortal\Support\WorkProblem;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\EmergencyAccess;
-use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Vault\Actions\Alerts\AcknowledgeAlert;
 use App\Modules\Vault\Actions\Alerts\WriteAlertOutcome;
@@ -162,12 +162,10 @@ it('opens nothing when nobody else can be told', function (): void {
     expect(($this->open)($this->doctor))->toBe('emergency_nobody_to_tell')->and(($this->rows)())->toBe(0)->and(($this->told)())->toBe([]);
 });
 
-it('does not count the opener as somebody who was told, also when the login has no phone number', function (): void {
-    DB::table('users')->whereIn('id', [$this->lead->id, $this->admin->id])->update(['status' => 'locked']);
-    UserRole::factory()->code('ADM')->create(['user_id' => $this->doctor->id]);
-    DB::table('users')->where('id', $this->doctor->id)->update(['email' => 'both@example.test', 'phone_enc' => null, 'phone_hash' => null]);
+it('never names the opener among those who are told, also when the login has no phone number', function (): void {
+    DB::table('users')->where('id', $this->admin->id)->update(['email' => 'office@example.test', 'phone_enc' => null, 'phone_hash' => null]);
 
-    expect(($this->open)($this->doctor->refresh()))->toBe('emergency_nobody_to_tell')->and(($this->rows)())->toBe(0);
+    expect(array_column(EmergencyNotices::readers($this->admin->refresh()), 'id'))->toBe([$this->lead->id]);
 });
 
 it('opens nothing when the notice cannot be written', function (): void {
