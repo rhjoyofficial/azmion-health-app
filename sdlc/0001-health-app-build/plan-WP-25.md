@@ -42,7 +42,7 @@ Sources: `requirements.md`, `build-readiness.md`, `spec/01` to `spec/06`, the co
 ## What is there already and used again
 
 - **Tables:** `backup_runs`, `service_checks`, `deletion_logs` (append-only), `fraud_signals`, `legal_holds`.
-- **Rights:** `foundation.backups.read_status` (ADM), `foundation.service_status.read` (OPS, ADM), `foundation.fraud.work` (ADM; FIN only refund and coupon signals). No new right.
+- **Rights:** `foundation.backups.read_status` (ADM), `foundation.service_status.read` (OPS, ADM), `foundation.fraud.work` (ADM; FIN only refund and coupon signals). One new right, a departure decided on 31 Dec: `foundation.retention.release` (ADM only, frozen both ways in `ProtectedPermissions`). A right called "read status" must not start a deletion that cannot be undone: whoever gets it later only to look could delete.
 - **Data rights (WP-08):** `PersonDataMap` (every column that points at a person, with its rule), `PersonDataSection`, `UserDataSection`, `ErasureRun`, `LegalHolds`, `EraseAccount`, `HealthRecordYears`, `TombstoneLogin`.
 - **Jobs with a rule of their own:** `PurgeIntakeAfterYearsJob`, `PruneAuthRecords`, `PruneExportsJob`, `PurgeDeletedVaultFilesJob`, `PruneRejectedApplicationsJob`; later `EndOldAiWords` (WP-20) and `EndOldTalks` (WP-21), which delete by themselves and get only a health line here.
 - **Settings:** 35 keys `retention.*`, `fraud.max_accounts_per_device` (8), `refunds.signal_count`.
@@ -158,7 +158,7 @@ Not tried: pgBackRest itself, the scanner, a restore at real size.
 | POST `/admin/system/alarms/{alarm}/acknowledge` | `foundation.service_status.read` | note |
 | POST `/admin/system/backups/{run}/acknowledge` | `foundation.backups.read_status` | failed ones only |
 | GET `/admin/deletions` (AD-58) | `foundation.backups.read_status` | filter by kind, rule, day; ids only, no names; what is due next night |
-| POST `/admin/deletions/runs/{run}/release` | the same, PIN + reason | a braked run |
+| POST `/admin/deletions/runs/{run}/release` | `foundation.retention.release`, PIN + reason (route and Action) | a braked run; the button shows only with this right |
 | GET `/admin/fraud`, `/{signal}`; POST `/{signal}/decide` (page beside AD-59, new id by the lead) | `foundation.fraud.work`; finance sees two kinds, others are 404 | names only on the detail page, opening is audited |
 
 There is **no button** for "back up now", "restore" or "delete now". Those are commands on the server: `backup:run`, `restore:drill`, `restore:replay`, `retention:run --count`. The API gets nothing except `/health` as today.

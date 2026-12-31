@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Keys a permission-set save may never change on a role (plan-WP-09 decision 31):
- * (a) the four sign-in keys and foundation.roles.manage are frozen both ways on every role (a custom role keeps
- *     exactly the sign-in keys it was copied with; who may edit roles is decided by ADM and the matrix only);
+ * (a) the four sign-in keys, foundation.roles.manage and foundation.retention.release are frozen both ways on every role (a custom role keeps
+ *     exactly the sign-in keys it was copied with; who may edit roles or release a deletion is decided by the matrix only);
  * (b) foundation.menus.read_own is never removed;
  * (c) the patients' statutory rights stay on the patient-side roles.
  * Only a real change counts: adding a key the role holds, or removing one it lacks, is no change.
@@ -20,6 +20,7 @@ final class ProtectedPermissions
     /** @var list<string> */
     public const array FROZEN = [
         'web.sign_in.patient', 'web.sign_in.doctor_app', 'web.sign_in.console', 'web.sign_in.admin', 'foundation.roles.manage',
+        'foundation.retention.release',
     ];
 
     /** @var list<string> */

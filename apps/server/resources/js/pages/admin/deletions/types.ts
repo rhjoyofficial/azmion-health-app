@@ -12,7 +12,7 @@ export type DeletionRun = {
     releasedAt: string | null;
     releasedByName: string | null;
     releaseReason: string | null;
-    /** Only while the brake holds the run. */
+    /** Only while the brake holds the run, and only for somebody who may release it. */
     releaseUrl: string | null;
 };
 

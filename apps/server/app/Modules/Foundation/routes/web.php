@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Foundation\Actions\ReleaseRetentionRun;
+use App\Modules\Foundation\Actions\ShowDeletions;
 use App\Modules\Foundation\Http\Controllers\Admin\DeletionsController;
 use App\Modules\Foundation\Http\Controllers\Admin\RecordHistoryController;
 use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
@@ -152,7 +153,7 @@ Route::prefix('admin')
             ->middleware(['can:'.PermissionKeys::SECOND_STEP_RESET, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reset-second-step');
 
         // WP-25 (AD-58): what the nightly deletion took, and the release of a run its brake stopped.
-        Route::get('deletions', [DeletionsController::class, 'index'])->middleware(['can:'.ReleaseRetentionRun::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('deletions.index');
+        Route::get('deletions', [DeletionsController::class, 'index'])->middleware(['can:'.ShowDeletions::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('deletions.index');
         Route::post('deletions/runs/{run}/release', [DeletionsController::class, 'release'])->whereUuid('run')
             ->middleware(['can:'.ReleaseRetentionRun::KEY, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('deletions.release');
 

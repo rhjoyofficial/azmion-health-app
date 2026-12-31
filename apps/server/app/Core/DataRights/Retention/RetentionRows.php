@@ -74,7 +74,7 @@ final readonly class RetentionRows
                 DeletionLines::write($run, $this->table, array_column($gone, 'person_id', 'id'), $term->now);
             }
 
-            return new RetentionSwept(count($gone), 0, end($ids));
+            return new RetentionSwept(count($gone), 0, $ids[array_key_last($ids)] ?? null);
         }, 2);
     }
 

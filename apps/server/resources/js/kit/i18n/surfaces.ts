@@ -193,7 +193,6 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     console: [
         'accounts',
         'admin_common',
-        'admin_deletions',
         'admin_nav',
         'ai',
         'auth',

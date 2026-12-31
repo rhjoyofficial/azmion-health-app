@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\DataRights\Retention\Models\RetentionRun;
-use App\Core\Settings\Contracts\StepUpGate;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Jobs\RunReleasedRetentionJob;
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final readonly class ReleaseRetentionRun
 {
-    public const string KEY = 'foundation.backups.read_status';
+    public const string KEY = 'foundation.retention.release';
 
     public function __construct(private StepUpGate $stepUp, private AuditLogger $audit, private Clock $clock) {}
 

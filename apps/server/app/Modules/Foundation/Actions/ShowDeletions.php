@@ -32,6 +32,8 @@ use InvalidArgumentException;
  */
 final readonly class ShowDeletions
 {
+    public const string KEY = 'foundation.backups.read_status';
+
     /** Counting reads whole tables; ten minutes old is good enough for "the next night". */
     private const int COUNT_SECONDS = 600;
 
@@ -46,9 +48,10 @@ final readonly class ShowDeletions
     public function handle(Request $request): array
     {
         $next = $this->nextNight();
+        $mayRelease = $request->user()?->can(ReleaseRetentionRun::KEY) === true;
 
         return [
-            'rules' => array_map(fn (RetentionRule $rule): array => $this->rule($rule, $next), array_values($this->rules->all())),
+            'rules' => array_map(fn (RetentionRule $rule): array => $this->rule($rule, $next, $mayRelease), array_values($this->rules->all())),
             'rows' => $this->rows($request)->toArray(),
             'kinds' => self::different('data_type'),
             'ruleKeys' => self::different('rule_key'),
@@ -64,7 +67,7 @@ final readonly class ShowDeletions
     }
 
     /** @return array<string, mixed> DeletionRule */
-    private function rule(RetentionRule $rule, CarbonImmutable $next): array
+    private function rule(RetentionRule $rule, CarbonImmutable $next, bool $mayRelease): array
     {
         $value = $this->settings->int($rule->setting());
         $term = new RetentionTerm($rule->setting(), $value, $next);
@@ -81,12 +84,12 @@ final readonly class ShowDeletions
             'unit' => RetentionTerm::isInDays($rule->setting()) ? 'days' : 'years',
             'dueNext' => $due,
             'heldNext' => $held,
-            'last' => $last === null ? null : $this->run($last),
+            'last' => $last === null ? null : $this->run($last, $mayRelease),
         ];
     }
 
     /** @return array<string, mixed> DeletionRun */
-    private function run(RetentionRun $run): array
+    private function run(RetentionRun $run, bool $mayRelease): array
     {
         $by = $run->released_by === null ? null : User::query()->find($run->released_by);
 
@@ -101,14 +104,15 @@ final readonly class ShowDeletions
             'releasedAt' => $run->released_at === null ? null : DhakaTime::toDhaka($run->released_at)->toIso8601String(),
             'releasedByName' => $by === null ? null : $this->names->for($by),
             'releaseReason' => $run->release_reason,
-            'releaseUrl' => $run->status === 'stopped' && $run->released_at === null ? "/admin/deletions/runs/{$run->id}/release" : null,
+            'releaseUrl' => $mayRelease && $run->status === 'stopped' && $run->released_at === null ? "/admin/deletions/runs/{$run->id}/release" : null,
         ];
     }
 
     /** @return Paginated<array<string, mixed>> DeletionRow */
     private function rows(Request $request): Paginated
     {
-        return ListQuery::from($request)->defaultSort('-deleted_at')->filters([
+        /** @var Paginated<array<string, mixed>> $rows */
+        $rows = ListQuery::from($request)->defaultSort('-deleted_at')->filters([
             'kind' => 'data_type',
             'rule' => 'rule_key',
             'day' => fn (Builder $query, string $day): Builder => $query->where('deleted_at', '>=', self::start($day))->where('deleted_at', '<', self::start($day)->addDay()),
@@ -123,6 +127,8 @@ final readonly class ShowDeletions
             'ruleValue' => $line->rule_value,
             'files' => $line->files_deleted,
         ]);
+
+        return $rows;
     }
 
     private static function start(string $day): CarbonImmutable
@@ -142,10 +148,10 @@ final readonly class ShowDeletions
      */
     private static function different(string $column): array
     {
-        return array_map(static fn (object $row): string => (string) data_get($row, 'word'), DB::select("WITH RECURSIVE words AS (
+        return array_values(array_map(static fn (mixed $row): string => (string) data_get($row, 'word'), DB::select("WITH RECURSIVE words AS (
                 (SELECT {$column} AS word FROM deletion_logs ORDER BY {$column} LIMIT 1)
                 UNION ALL
                 SELECT (SELECT l.{$column} FROM deletion_logs l WHERE l.{$column} > w.word ORDER BY l.{$column} LIMIT 1) FROM words w WHERE w.word IS NOT NULL
-            ) SELECT word FROM words WHERE word IS NOT NULL ORDER BY word"));
+            ) SELECT word FROM words WHERE word IS NOT NULL ORDER BY word")));
     }
 }
