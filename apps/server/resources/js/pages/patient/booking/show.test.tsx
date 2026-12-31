@@ -10,6 +10,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import {
     alertCall,
+    callNotHeld,
     cancelled,
     doctorOut,
     own,
@@ -53,6 +54,7 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
         ['one that is to come', show],
         ['a cancelled one', cancelled],
         ['a call after an alert that was not held', alertCall],
+        ['a call that was not held', callNotHeld],
         ['one whose doctor cannot come', doctorOut],
         ['one that was only shared', shared],
     ])('has no axe violation: %s', async (_name, props) => {
@@ -63,42 +65,63 @@ describe.each(looks)('the page of a booking, %s, %s', (locale, theme) => {
     });
 });
 
-it.each(['bn', 'en'] as const)(
-    'says of a call after an alert that was not held that the doctor tried, and what to do now, in %s',
+describe.each(['bn', 'en'] as const)(
+    'a call that was not held, %s',
     (locale) => {
-        const { container } = renderKit(<BookingShow {...alertCall} />, {
-            locale,
-        });
         const link = (key: string) =>
-            screen.getByRole('link', { name: w(locale, key) });
+            screen.queryByRole('link', { name: w(locale, key) });
+        // The badge alone, for nobody cancelled it.
+        const saysNoCancel = (container: HTMLElement) => {
+            expect(
+                screen.getByText(w(locale, 'booking_mine.not_held.state')),
+            ).toBeVisible();
+            expect(container).not.toHaveTextContent(
+                locale === 'bn' ? 'বাতিল' : /cancel/i,
+            );
+        };
 
-        expect(
-            screen.getByText(w(locale, 'booking_mine.alert_call.title')),
-        ).toBeVisible();
-        expect(
-            screen.getByText(w(locale, 'booking_mine.alert_call.body')),
-        ).toBeVisible();
-        expect(link('booking_mine.list.book')).toHaveAttribute(
-            'href',
-            '/app/people/p1/book',
-        );
-        expect(link('booking_find.danger_line.help')).toHaveAttribute(
-            'href',
-            '/app/people/p1/emergency',
-        );
-        expect(link('booking_find.danger_line.call')).toHaveAttribute(
-            'href',
-            'tel:999',
-        );
-        // Nobody cancelled it, and nobody booked it before.
-        expect(container).not.toHaveTextContent(
-            locale === 'bn' ? 'বাতিল' : /cancel/i,
-        );
-        expect(
-            screen.queryByRole('link', {
-                name: w(locale, 'booking_mine.show.book_again'),
-            }),
-        ).toBeNull();
+        it('says that the doctor tried, and what to do now, to whoever may know of the value', () => {
+            const { container } = renderKit(<BookingShow {...alertCall} />, {
+                locale,
+            });
+
+            expect(
+                screen.getByText(alertCall.callNotHeld!.title),
+            ).toBeVisible();
+            expect(
+                screen.getByText(alertCall.callNotHeld!.body!),
+            ).toBeVisible();
+            expect(link('booking_mine.list.book')).toHaveAttribute(
+                'href',
+                '/app/people/p1/book',
+            );
+            expect(link('booking_find.danger_line.help')).toHaveAttribute(
+                'href',
+                '/app/people/p1/emergency',
+            );
+            expect(link('booking_find.danger_line.call')).toHaveAttribute(
+                'href',
+                'tel:999',
+            );
+            expect(link('booking_mine.show.book_again')).toBeNull();
+            saysNoCancel(container);
+        });
+
+        it.each([
+            ['the side', callNotHeld],
+            ['a reader', { ...callNotHeld, own: undefined }],
+        ])('says one sentence to everybody else: %s', (_who, props) => {
+            const { container } = renderKit(<BookingShow {...props} />, {
+                locale,
+            });
+
+            expect(
+                screen.getByText(callNotHeld.callNotHeld!.title),
+            ).toBeVisible();
+            expect(link('booking_find.danger_line.help')).toBeNull();
+            expect(link('booking_find.danger_line.call')).toBeNull();
+            saysNoCancel(container);
+        });
     },
 );
 

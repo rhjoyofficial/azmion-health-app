@@ -105,7 +105,7 @@ it('opens the other tab by its address', async () => {
 });
 
 it.each(['bn', 'en'] as const)(
-    'says that a call after an alert did not take place, not that it was cancelled, in %s',
+    'says to a reader too that a call did not take place, not that it was cancelled, in %s',
     (locale) => {
         const row = list.bookings.data[0]!;
         renderKit(
@@ -118,7 +118,8 @@ it.each(['bn', 'en'] as const)(
                         {
                             ...row,
                             booking: { ...row.booking, status: 'cancelled' },
-                            own: { ...row.own!, alertCallNotHeld: true },
+                            callNotHeld: true,
+                            own: undefined,
                         },
                     ],
                 }}
@@ -127,7 +128,7 @@ it.each(['bn', 'en'] as const)(
         );
 
         expect(
-            screen.getByText(w(locale, 'booking_mine.alert_call.state')),
+            screen.getByText(w(locale, 'booking_mine.not_held.state')),
         ).toBeVisible();
         expect(
             screen.queryByText(w(locale, 'booking.status.cancelled')),

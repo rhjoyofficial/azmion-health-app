@@ -35,7 +35,6 @@ export const own: BookingOwnPart = {
     bookedBy: { who: 'viewer', name: null },
     movedBy: null,
     cancelledBy: null,
-    alertCallNotHeld: null,
     checkedUntil: null,
     refund: null,
     move: {
@@ -97,6 +96,7 @@ export const own: BookingOwnPart = {
 export const show: BookingShowPage = {
     booking: consult,
     doctorCannotCome: false,
+    callNotHeld: null,
     earlier: [],
     listUrl: '/app/people/p1/bookings',
     barName: null,
@@ -107,6 +107,7 @@ export const show: BookingShowPage = {
 export const shared: BookingShowPage = {
     booking: consult,
     doctorCannotCome: false,
+    callNotHeld: null,
     earlier: [],
     listUrl: '/app/people/p1/bookings',
     barName: null,
@@ -150,16 +151,30 @@ export const cancelled: BookingShowPage = {
 export const alertCall: BookingShowPage = {
     ...cancelled,
     booking: { ...consult, status: 'cancelled', endsAt: null, feeTaka: 0 },
+    callNotHeld: {
+        title: 'The doctor tried to reach you',
+        body: 'The call after your alert did not take place.',
+        emergencyUrl: '/app/people/p1/emergency',
+    },
     own: {
         ...cancelled.own!,
         bookedBy: { who: 'doctor', name: null },
         cancelledBy: null,
-        alertCallNotHeld: { emergencyUrl: '/app/people/p1/emergency' },
         refund: null,
         intake: null,
         voice: null,
         consent: null,
         bookAgainUrl: '/app/people/p1/book',
+    },
+};
+
+/** The same for somebody who may not read the value: one sentence, and nothing that says there is more. */
+export const callNotHeld: BookingShowPage = {
+    ...alertCall,
+    callNotHeld: {
+        title: 'The call did not take place',
+        body: null,
+        emergencyUrl: null,
     },
 };
 
@@ -170,11 +185,11 @@ export const list: BookingListViewPage = {
             {
                 booking: consult,
                 doctorCannotCome: false,
+                callNotHeld: false,
                 url: '/app/people/p1/bookings/b1',
                 own: {
                     payBy: null,
                     checkedUntil: null,
-                    alertCallNotHeld: false,
                 },
             },
             {
@@ -184,11 +199,11 @@ export const list: BookingListViewPage = {
                     status: 'pending_payment',
                 },
                 doctorCannotCome: false,
+                callNotHeld: false,
                 url: '/app/people/p1/bookings/b2',
                 own: {
                     payBy: '2027-01-15T06:10:00Z',
                     checkedUntil: null,
-                    alertCallNotHeld: false,
                 },
             },
         ],
