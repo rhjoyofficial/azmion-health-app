@@ -140,6 +140,10 @@ const CATALOGUE_DEPARTURES = [
     'support.open_hours' => 'plan-WP-15 decisions 22, 23 and 41: when our people read and call back',
     'support.auto_close_days' => 'plan-WP-15 decisions 21 and 41: when a chat closes by itself',
     'support.alarm_phones' => 'plan-WP-15 decisions 34 and 41: who is woken by a danger word',
+    'retention.brake_rows' => 'plan-WP-25 decision 9: above so many rows the nightly deletion stops',
+    'retention.brake_percent' => 'plan-WP-25 decision 9: above such a part of the table it stops',
+    'retention.brake_least_rows' => 'plan-WP-25 decision 9: so few rows never stop it',
+    'retention.service_checks.days' => 'plan-WP-25: how long the minute checks of the services stay',
     'retention.contact_messages.days' => 'plan-WP-15 decisions 40 and 41: the messages of the contact page',
     'reviews.min_to_show' => 'plan-WP-15 decisions 38 and 41: with fewer reviews nothing is shown of a doctor',
     'reviews.group_size' => 'plan-WP-15 decisions 38 and 41: the number of a doctor moves by so many at once',
@@ -555,7 +559,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 391 definitions with unique keys and every field', function (): void {
+it('holds 395 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -932,7 +936,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 391 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 395 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
