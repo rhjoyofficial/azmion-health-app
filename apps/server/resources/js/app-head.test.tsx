@@ -9,7 +9,7 @@ import {
     managedTags,
     readTags,
 } from '@/kit/test/head-tags';
-import { progressBarIsGone } from '@/kit/test/progress-bar';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
@@ -129,5 +129,5 @@ it('keeps the head right on a visit, on a page without it and on Back', async ()
         { timeout: 20_000 },
     );
     expect(document.head.querySelector('[rel="icon"]')).not.toBeNull();
-    await progressBarIsGone();
+    await appIsAtRest();
 }, 90_000);
