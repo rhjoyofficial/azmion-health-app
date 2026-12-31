@@ -8,6 +8,7 @@ use App\Core\Directory\VideoDoctors;
 use App\Core\Http\ETag;
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
+use App\Core\Ids\SystemActor;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\Words;
 use App\Models\User;
@@ -98,7 +99,7 @@ final class MyVideoPages
             'sentBack' => $this->sentBack($video),
             'takenOff' => $video->unpublished_at !== null && $isTakenOffShown ? [
                 'by' => match ($video->unpublished_by) {
-                    null => 'system',
+                    null, SystemActor::ID => 'system',
                     $user->id => 'me',
                     default => 'staff',
                 },

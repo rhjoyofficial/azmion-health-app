@@ -9,6 +9,7 @@ use App\Core\Http\ETag;
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
+use App\Core\Ids\SystemActor;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Education\Actions\Staff\SwitchWebsite;
@@ -156,7 +157,7 @@ final class LibraryPages
      */
     public static function by(?string $userId, array $names): ?string
     {
-        return $userId === null ? Words::get('admin_settings.system_actor') : ($names[$userId] ?? null);
+        return $userId === null || $userId === SystemActor::ID ? Words::get('admin_settings.system_actor') : ($names[$userId] ?? null);
     }
 
     /** @return array{title: string|null, href: string} no title while its doctor works on it (decision 32) */
