@@ -49,7 +49,7 @@ final readonly class BankList
             if ($rows === []) {
                 throw new PaymentProblem('item_moved');
             }
-            $this->audit->audit('payout_run.bank_list', $run, after: ['format' => $format, 'items_count' => count($rows)]);
+            $this->audit->audit('payout_run.bank_list', $run, after: ['items_count' => count($rows)], reason: $format);
 
             return ['name' => "bank-list-{$run->scheduled_for->toDateString()}.{$format}", 'mime' => SheetWriter::MIME[$format], 'content' => base64_encode(self::written($rows, $format))];
         }, 3);

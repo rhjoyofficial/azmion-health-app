@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Models;
 
-use App\Core\Database\ModuleRecord;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Database\Factories\Foundation\ExportJobFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
