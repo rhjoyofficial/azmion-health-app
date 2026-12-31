@@ -59,5 +59,7 @@
     "admin_access.forbidden.admin_grant_needs_active_admin": "অ্যাডমিন ক্ষমতা শুধু একজন সক্রিয় অ্যাডমিন দিতে পারেন। যে অ্যাডমিন এটি চেয়েছেন তার অ্যাকাউন্ট লক করা, বা তিনি এখন আর অ্যাডমিন নন। কিছুই বদলানো হয়নি।",
     "admin_access.problem.own_number": "এটি আপনার নিজের নম্বর। পার্টনারের কর্মীর নিজের আলাদা লগইন লাগবে।",
     "admin_access.problem.partner_login_closed": "এই নম্বরের লগইনটি বন্ধ করা আছে। আগে স্টাফ পাতায় সেটি খুলুন।",
-    "admin_access.problem.run_not_stopped": "এখানে কিছু থেমে নেই: আগেই ছাড়া হয়েছে।"
+    "admin_access.problem.run_not_stopped": "এখানে কিছু থেমে নেই: আগেই ছাড়া হয়েছে।",
+    "admin_access.problem.fraud_decided": "এটি আগেই কেউ ঠিক করেছেন।",
+    "admin_access.problem.fraud_own_side": "এটি আপনার বা আপনার পরিবারের কারও বিষয়ে। একজন সহকর্মী সিদ্ধান্ত নেবেন।"
 }

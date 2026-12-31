@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\Foundation\Actions\ReleaseRetentionRun;
 use App\Modules\Foundation\Actions\ShowDeletions;
+use App\Modules\Foundation\Fraud\FraudAccess;
 use App\Modules\Foundation\Http\Controllers\Admin\DeletionsController;
+use App\Modules\Foundation\Http\Controllers\Admin\FraudController;
 use App\Modules\Foundation\Http\Controllers\Admin\RecordHistoryController;
 use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffApprovalController;
@@ -156,6 +158,11 @@ Route::prefix('admin')
         Route::get('deletions', [DeletionsController::class, 'index'])->middleware(['can:'.ShowDeletions::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('deletions.index');
         Route::post('deletions/runs/{run}/release', [DeletionsController::class, 'release'])->whereUuid('run')
             ->middleware(['can:'.ReleaseRetentionRun::KEY, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('deletions.release');
+
+        // WP-25 (AD-24): the list of misuse. Finance sees two kinds and decides nothing (FraudAccess).
+        Route::get('fraud', [FraudController::class, 'index'])->middleware(['can:'.FraudAccess::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('fraud.index');
+        Route::get('fraud/{signal}', [FraudController::class, 'show'])->whereUuid('signal')->middleware(['can:'.FraudAccess::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('fraud.show');
+        Route::post('fraud/{signal}/decide', [FraudController::class, 'decide'])->whereUuid('signal')->middleware(['can:'.FraudAccess::KEY, 'throttle:api'])->defaults('surface', 'admin')->name('fraud.decide');
 
         Route::get('staff-approvals', [StaffApprovalController::class, 'index'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.index');
         Route::post('staff-approvals/{staffApproval}/approve', [StaffApprovalController::class, 'approve'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.approve');

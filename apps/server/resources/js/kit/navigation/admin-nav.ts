@@ -457,6 +457,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/deletions',
                 permissions: ['foundation.backups.read_status'],
             },
+            // WP-25: the list of misuse (AD-24).
+            {
+                key: 'fraud',
+                labelKey: 'admin_nav.fraud',
+                href: '/admin/fraud',
+                permissions: ['foundation.fraud.work'],
+            },
             // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
             {
                 key: 'audit-log',

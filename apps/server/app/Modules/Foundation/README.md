@@ -13,6 +13,13 @@ Ops note (decision 11): every PIN hash is keyed by `PIN_PEPPER_KEY` (`Support\Pi
 - Granting a role outside `two_step.roles_may_disable` must set `user_two_factor.enabled` and `users.two_factor_required` to true and write the audit row, in the GrantRole Action's transaction (plan-WP-03 decision 5; spec/02 put it in a trigger, which cannot write a valid audit row).
 - The permission catalogue and role matrix (spec/03 section 3) are seeded there.
 
+## The list of misuse (plan-WP-25, FR-FND-12, AD-24)
+
+- `RaiseFraudSignal` puts a line on the list and does nothing else to anybody: one open line for a subject, `times` counts up, and what somebody decided is quiet for `fraud.quiet_days` unless its `amount` grew by half. A module with a rule of its own writes a `Fraud\FraudRule` and tags it (`FraudRule::TAG`); `FraudScanJob` asks them all at 04:50 Dhaka, each on its own.
+- `ManyAccountsOnOneDevice` counts households (`People\Contracts\Households`), and leaves out every device a staff or partner login used. `CodeFlood` counts what is ASKED for a number and a network in a day, also what a limit refuses. It hangs on no login: anybody can type a number.
+- **The two rules about devices see only the app.** The website sends no mark of the device, so what happens in a browser is not on the list; the page says so. `fraud.codes_per_network_day` is a guess, to be set after the first real weeks.
+- `/admin/fraud` (`FraudAccess`, key `foundation.fraud.work`): operations and admins see all of it and decide, finance reads refunds and coupons. Each look at one line is in the audit log, because names stand there. Nobody decides about themselves or their own family. A decision locks nobody.
+
 ## What goes after its time (plan-WP-25)
 
 - `Retention\OldDevices`, `OldBackupRuns` (the last good one of each kind stays), `OldServiceChecks` (no brake: a thirtieth of the table goes every night) and `OldFraudSignals` are rules of the nightly deletion (`app/Core/README.md`, `DataRights\Retention`).

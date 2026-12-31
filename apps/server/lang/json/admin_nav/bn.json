@@ -77,6 +77,7 @@
     "admin_nav.reviews": "রিভিউ",
     "admin_nav.consult_notes": "ডাক্তারদের মন্তব্য",
     "admin_nav.deletions": "মুছে ফেলা",
+    "admin_nav.fraud": "অপব্যবহারের লক্ষণ",
     "admin_nav.audit_log": "কাজের খাতা",
     "admin_nav.recording_views": "রেকর্ডিং কে দেখেছেন"
 }

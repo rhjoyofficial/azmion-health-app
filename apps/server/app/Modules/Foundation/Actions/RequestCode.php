@@ -11,6 +11,7 @@ use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
+use App\Modules\Foundation\Fraud\CodeFlood;
 use App\Modules\Foundation\Jobs\DeliverCode;
 use App\Modules\Foundation\SignIn\DeviceInfo;
 use App\Modules\Foundation\SignIn\KnownDevice;
@@ -44,6 +45,7 @@ final class RequestCode
     public function __construct(
         private readonly SmsSender $sms,
         private readonly Outbox $outbox,
+        private readonly CodeFlood $flood,
     ) {}
 
     /**
@@ -72,6 +74,8 @@ final class RequestCode
         }
 
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $e164);
+        // For a person to look at, never a refusal: a list that cannot be written stops no code.
+        rescue(fn () => $this->flood->asked($phoneHash, $device?->ip));
         $own = self::ownCount($user, $device, $surface, $phoneHash);
         $wait = RateLimits::hitPhone('otp_send', 'per_phone', $phoneHash, $own);
         if ($wait === null) {

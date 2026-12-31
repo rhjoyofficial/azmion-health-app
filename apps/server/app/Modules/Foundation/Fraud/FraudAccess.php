@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Foundation\Fraud;
+
+use App\Core\People\Contracts\Households;
+use App\Models\User;
+use App\Modules\Foundation\Models\FraudSignal;
+use App\Modules\Foundation\Support\PermissionSet;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Who sees which lines of misuse, and who may decide (spec/03 "Work the fraud queue", spec/05): operations and admins all of it, finance
+ * reads refunds and coupons and decides nothing. A line somebody may not see is a 404. Nobody decides about themselves or their own family.
+ */
+final readonly class FraudAccess
+{
+    public const string KEY = 'foundation.fraud.work';
+
+    /** In the order of the filter. */
+    public const array SIGNALS = ['many_accounts_one_device', 'repeated_refunds', 'coupon_abuse', 'otp_flood', 'other'];
+
+    private const array OF_FINANCE = ['repeated_refunds', 'coupon_abuse'];
+
+    public function __construct(private PermissionSet $permissions, private MarkedDevices $devices, private Households $households) {}
+
+    /** @return list<string> */
+    public function signals(User $staff): array
+    {
+        return match (true) {
+            $this->mayDecide($staff) => self::SIGNALS,
+            in_array('FIN', $this->permissions->rolesFor($staff), true) => self::OF_FINANCE,
+            default => [],
+        };
+    }
+
+    public function mayDecide(User $staff): bool
+    {
+        return array_intersect(['OPS', 'ADM'], $this->permissions->rolesFor($staff)) !== [];
+    }
+
+    public function find(User $staff, string $id, bool $lock = false): FraudSignal
+    {
+        return FraudSignal::query()->when($lock, static fn ($query) => $query->lockForUpdate())->whereKey(Str::isUuid($id) ? $id : throw new NotFoundHttpException)
+            ->whereIn('signal', $this->signals($staff))->first() ?? throw new NotFoundHttpException;
+    }
+
+    /** @return list<string> the logins a line is about; none for a number or a network, which anybody can use */
+    public function logins(FraudSignal $line): array
+    {
+        return match ($line->subject_type) {
+            'user', 'users' => [$line->subject_id],
+            'device' => $line->device_fingerprint_hash === null ? [] : $this->devices->loginsOn($line->device_fingerprint_hash),
+            default => [],
+        };
+    }
+
+    /** @param  list<string>  $logins  those of the line */
+    public function isOwnSide(User $staff, FraudSignal $line, array $logins): bool
+    {
+        if ($line->subject_type === 'number') {
+            return is_string($staff->phone_hash) && FraudSubject::id($staff->phone_hash) === $line->subject_id;
+        }
+
+        return $this->households->isClose($staff->id, $logins);
+    }
+}

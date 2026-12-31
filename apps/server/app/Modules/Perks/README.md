@@ -47,6 +47,7 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-14.md`. Payments decides wh
 - `Actions/CountPerks`: one waiting row becomes tokens and a step, or nothing. Lock order: booking, basket, the row, the step, the token book. `FillCredits` writes at night the rows that a finished consult left out; it never writes one that was deleted after its years.
 - `Support/TokenPurse` makes, spends and ends tokens; `EndLotsJob` runs it at night. Nobody is told that tokens will end (plan-WP-14 decision 11).
 - `Actions/RecountLoyalty`: the step of the last `loyalty.window_days`; every night for all who have a row.
+- `Fraud/RewardsOnOneDevice`: every night, the same coupon or an invite used by several logins on one device, family or not (RT-49), becomes a line on the list of misuse. It refuses nothing. It sees only devices of the app.
 - `Actions/RedeemInvite`, `Actions/PayInvites`: an invite is taken before the first basket and paid in the first days of a month, so that no reward tells the day of a consult. `asked_month` lets each friend be asked once a month. The sign-up reaches it through the Core contract `InviteDoor`.
 - `Payments/Contracts/KeptMoney`: how much of a basket is still here.
 - `Actions/SaveEarnRule`, `Actions/ListEarnRules`: rules for earning in the office. On needs a second person, off does not, the terms never change (014030). `Actions/ShowPerkNumbers`: tokens and invites in sums, never a name.

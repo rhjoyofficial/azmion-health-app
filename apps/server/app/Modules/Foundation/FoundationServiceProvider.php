@@ -18,6 +18,8 @@ use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
 use App\Modules\Foundation\DataRights\StaffDataSection;
+use App\Modules\Foundation\Fraud\FraudRule;
+use App\Modules\Foundation\Fraud\ManyAccountsOnOneDevice;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
 use App\Modules\Foundation\Http\Middleware\EnsureSurface;
 use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
@@ -88,6 +90,8 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->tag([StaffDataSection::class], PersonDataRegistry::USER_SECTIONS);
         // plan-WP-25 decision 7: what goes after its days or years.
         $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class], RetentionRule::TAG);
+        // plan-WP-25 decision 21: what the night looks for. Perks adds its own.
+        $this->app->tag([ManyAccountsOnOneDevice::class], FraudRule::TAG);
     }
 
     public function boot(): void
