@@ -13,5 +13,6 @@ Route::prefix('app/helper')->middleware(['auth', 'device-session', 'surface:app'
         Route::post('talks', [TalkController::class, 'open'])->name('talks.open');
         Route::get('talks/{talk}', [TalkController::class, 'show'])->name('talks.show');
         Route::post('talks/{talk}/messages', [TalkController::class, 'send'])->name('talks.send');
+        Route::post('talks/{talk}/send', [TalkController::class, 'toDoctor'])->middleware('can:'.HelperPermissions::SEND)->name('talks.to-doctor');
         Route::post('talks/{talk}/end', [TalkController::class, 'end'])->name('talks.end');
     });

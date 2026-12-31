@@ -39,5 +39,8 @@
     "work_chats.leave.title": "Leave without sending?",
     "work_chats.leave.stay": "Stay here",
     "work_chats.leave.go": "Leave",
-    "work_chats.leave.lost": "Your answer has not been sent. If you leave now, it is lost."
+    "work_chats.leave.lost": "Your answer has not been sent. If you leave now, it is lost.",
+    "work_chats.helper.normal": "Sent from the AI helper. The words are the patient's own.",
+    "work_chats.helper.beyond_normal": "Sent from the AI helper: it said that a doctor should look at this. The words are the patient's own.",
+    "work_chats.helper.danger": "Sent from the AI helper: there was a danger sign. The words are the patient's own."
 }

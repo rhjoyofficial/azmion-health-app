@@ -8,6 +8,7 @@ use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\SeenPeople;
 use App\Modules\Booking\Support\NoticedBookings;
+use App\Modules\DoctorPortal\Support\OwnSideChats;
 use App\Modules\Prescriptions\Support\NoticedConsults;
 use App\Modules\Prescriptions\Support\NoticedPrescriptions;
 use App\Modules\Prescriptions\Support\NoticedReports;
@@ -53,6 +54,7 @@ final class ReadableNotices
         private readonly NoticedConsults $consults,
         private readonly NoticedPrescriptions $prescriptions,
         private readonly NoticedReports $reports,
+        private readonly OwnSideChats $chats,
     ) {}
 
     /**
@@ -81,6 +83,7 @@ final class ReadableNotices
         $written = $this->consults->of($reader, self::consults($notices));
         $papers = $this->prescriptions->of($reader, self::idsOf($notices, 'prescription'));
         $reports = $this->reports->of($reader, self::idsOf($notices, 'report'));
+        $chats = $this->chats->readable($reader, self::idsOf($notices, 'doctor_chat'));
         $family = $this->people->inFamily($reader, array_values($family));
         $paid = $this->payer->paidBy($reader->id, self::paidThings($notices));
         $shared = $this->shares->received($reader, array_values($shared));
@@ -95,6 +98,7 @@ final class ReadableNotices
                 'prescription' => in_array($notice->data['id'] ?? null, match ($notice->data['type'] ?? null) {
                     'report' => $reports, 'consult_prescription' => $written, default => $papers,
                 }, true) ? true : null,
+                'chat' => in_array($notice->data['id'] ?? null, $chats, true) ? true : null,
                 'payment', 'money' => (str_starts_with($notice->template_key, self::FOR_FINANCE)
                     ? isset($finance[$notice->data['type'] ?? ''])
                     : in_array($notice->data['id'] ?? null, $paid[$notice->data['type'] ?? ''] ?? [], true)) ? true : null,
@@ -155,7 +159,7 @@ final class ReadableNotices
 
     /**
      * @param  list<Notification>  $notices
-     * @param  'prescription'|'report'  $type
+     * @param  'prescription'|'report'|'doctor_chat'  $type
      * @return list<string>
      */
     private static function idsOf(array $notices, string $type): array

@@ -15,6 +15,7 @@ use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Support\PatientPapers;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -114,7 +115,7 @@ final readonly class OwnMedicines
 
         return array_values($items->map(static fn (PrescriptionItem $item): array => [
             'id' => $item->id, 'name' => $item->name_snapshot,
-            'contents' => array_values(($contents->get($item->id) ?? collect())->map(static fn (object $in): array => ['id' => (string) $in->id, 'name' => (string) $in->name])->all()),
+            'contents' => array_values(($contents->get($item->id) ?? collect())->map(static fn (stdClass $in): array => ['id' => (string) $in->id, 'name' => (string) $in->name])->all()),
         ])->all());
     }
 }

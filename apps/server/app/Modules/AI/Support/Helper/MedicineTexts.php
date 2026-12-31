@@ -49,10 +49,14 @@ final readonly class MedicineTexts
         $texts = MedicineExplanation::query()->where('rule_set_id', $version)->whereIn('ingredient_id', array_column($contents, 'id'))->get()->keyBy('ingredient_id');
         $all = [];
         foreach ($contents as $content) {
-            $all[] = $texts->get($content['id']);
+            $text = $texts->get($content['id']);
+            if ($text === null) {
+                return null;
+            }
+            $all[] = $text;
         }
 
-        return $all === [] || in_array(null, $all, true) ? null : array_values(array_filter($all));
+        return $all === [] ? null : $all;
     }
 
     /**

@@ -125,6 +125,8 @@ final class NoticeRules
             'vault.critical_alert.escalated' => new NoticeRule(null, Pot::Critical, Circle::Critical, mustArrive: true),
             // In the app alone: the list of a doctor on duty refreshes by itself, and to the patient a doctor has spoken.
             'vault.critical_alert.raised', 'vault.critical_alert.doctor_acted' => null,
+            // In the app alone, as the answer to a report: a chat is never for an emergency.
+            'chat.answered' => null,
             default => null,
         };
     }

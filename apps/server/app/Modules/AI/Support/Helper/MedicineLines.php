@@ -50,4 +50,14 @@ final readonly class MedicineLines
 
         return $shown;
     }
+
+    /** What a doctor gets of a line: the words the person wrote. A pressed medicine goes without its name, and so does a question they may not read any more. */
+    public function toSend(User $reader, AiChatSession $talk, AiChatMessage $line): string
+    {
+        if ($line->prescription_item_id === null || $line->capability === HelperReplies::MEDICINE) {
+            return $line->body_enc;
+        }
+
+        return $this->of($reader, $talk, new Collection([$line]))[$line->id]['text'];
+    }
 }

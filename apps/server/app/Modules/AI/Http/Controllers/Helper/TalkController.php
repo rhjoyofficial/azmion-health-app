@@ -9,6 +9,7 @@ use App\Modules\AI\Actions\Helper\EndTalk;
 use App\Modules\AI\Actions\Helper\OpenTalk;
 use App\Modules\AI\Actions\Helper\Pressed;
 use App\Modules\AI\Actions\Helper\SendHelperMessage;
+use App\Modules\AI\Actions\Helper\SendTalkToDoctor;
 use App\Modules\AI\Actions\Helper\SentLine;
 use App\Modules\AI\Actions\Helper\ShowTalk;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +47,15 @@ final class TalkController
             $topic === null && $medicine === null ? null : new Pressed($topic, $medicine));
 
         return new JsonResponse(['talk' => self::after($show, $user, $sent), 'isDanger' => $sent->isDanger, 'isKept' => $sent->isKept], 201, self::NOT_KEPT);
+    }
+
+    public function toDoctor(Request $request, string $talk, SendTalkToDoctor $send): JsonResponse
+    {
+        /** @var array{lines: list<string>} $given */
+        $given = $request->validate(['lines' => ['present', 'list', 'max:200'], 'lines.*' => ['bail', 'required', 'string', 'uuid', 'distinct']]);
+        $chatId = $send->handle(self::user($request), $talk, array_map(strtolower(...), $given['lines']));
+
+        return new JsonResponse(['id' => $chatId, 'url' => "/app/doctor-chats/{$chatId}"], 201, self::NOT_KEPT);
     }
 
     public function end(Request $request, string $talk, EndTalk $end): JsonResponse

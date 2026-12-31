@@ -20,6 +20,7 @@ export type HelperLine = {
         | 'doctor_kind'
         | 'medicine'
         | 'which_medicine'
+        | 'sent'
         | 'beyond_normal'
         | 'danger'
         | 'refused';
@@ -61,6 +62,8 @@ export type HelperTalk = {
     lines: HelperLine[];
     /** Why: there are older ones. */
     hasMore: boolean;
+    /** Why: the button "send to a doctor on duty". `chatId`: the newest case of this talk, to open it. */
+    doctor: { canSend: boolean; isOnDuty: boolean; chatId: string | null };
     /** Why: 999, helplines, hospitals. Only at the level `danger`. */
     help: HelpNow | null;
 };
@@ -73,4 +76,36 @@ export type HelperSent = {
     isDanger: boolean;
     /** Why: false: it warned and was not stored. */
     isKept: boolean;
+};
+
+/** What was sent to a doctor on duty and the answer. */
+export type DoctorAnswer = {
+    /** Why: names the case in the address of older lines. */
+    id: string;
+    /** Why: `late` says "not answered yet, you can book". No time is promised before. */
+    state: 'waiting' | 'late' | 'answered' | 'closed';
+    /** Why: at most 50, the oldest first. */
+    lines: {
+        id: string;
+        isDoctor: boolean;
+        text: string | null;
+        /** Why: name and BMDC number (BMDC 7.4). */
+        doctor: string | null;
+        at: string;
+    }[];
+    /** Why: there are older ones. */
+    hasMore: boolean;
+    /** Why: the way back to the helper. */
+    isFromHelper: boolean;
+};
+
+/** component `patient/doctor-chats/show` */
+export type DoctorAnswerPage = {
+    /** Why: the bar "acting for". Null: the own case. */
+    barName: string | null;
+    person: { name: string };
+    chat: DoctorAnswer;
+    /** Why: "book this doctor" is a visit for this person. */
+    bookUrl: string;
+    helperUrl: string;
 };

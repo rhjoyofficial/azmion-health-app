@@ -87,6 +87,12 @@ final readonly class HelperReplies
         return $this->say($talk, 'a_medicine', ['triage_class' => 'normal', 'capability' => self::MEDICINE, 'ai_job_id' => $jobId, 'prescription_item_id' => $itemId]);
     }
 
+    /** "It went to the doctors on duty." */
+    public function sent(AiChatSession $talk, string $chatId): AiChatMessage
+    {
+        return $this->say($talk, 'sent', ['triage_class' => null, 'doctor_chat_id' => $chatId]);
+    }
+
     /** Which kind of doctor, never which doctor. */
     public function doctorKind(AiChatSession $talk, string $specialityId, string $jobId): AiChatMessage
     {

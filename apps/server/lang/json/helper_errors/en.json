@@ -3,5 +3,10 @@
     "helper_errors.helper_wait": "Please wait a little before you write again. In an emergency call 999.",
     "helper_errors.helper_empty": "Write your question first.",
     "helper_errors.helper_too_long": "This text is too long. Write up to 1,000 letters.",
-    "helper_errors.helper_topic_gone": "This topic has just been changed. Load the page again."
+    "helper_errors.helper_topic_gone": "This topic has just been changed. Load the page again.",
+    "helper_errors.helper_send_off": "Sending to a doctor is switched off at the moment. You can book a doctor.",
+    "helper_errors.helper_talk_over": "This talk is closed. Start a new one.",
+    "helper_errors.helper_nobody_on_duty": "No doctor is on duty at the moment. You can book a doctor. In an emergency call 999.",
+    "helper_errors.helper_sent_enough": "You have sent enough for today. You can book a doctor. In an emergency call 999.",
+    "helper_errors.helper_no_lines": "Tick at least one of your own lines."
 }

@@ -11,5 +11,6 @@
     "helper_replies.a_medicine": "A medicine from the prescription",
     "helper_replies.not_own_medicine": "This is not on your prescriptions. The helper only explains medicines that a doctor here has prescribed. Please ask a doctor.",
     "helper_replies.medicine_without_text": "We have no checked text for this medicine yet. Please ask your doctor what it is for.",
-    "helper_replies.which_medicine": "You are asking about a medicine on your prescription. Press it below to read what it is for."
+    "helper_replies.which_medicine": "You are asking about a medicine on your prescription. Press it below to read what it is for.",
+    "helper_replies.sent": "Your message went to the doctors on duty. This is not for emergencies: in an emergency call 999."
 }

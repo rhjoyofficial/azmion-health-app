@@ -12,6 +12,7 @@ use App\Modules\AI\Support\Helper\MedicineLines;
 use App\Modules\AI\Support\Helper\Talks;
 use App\Modules\AI\Support\Helper\TalkTasks;
 use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\DoctorPortal\Support\HelperChats;
 use App\Modules\Support\Actions\EmergencyHelp;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,8 @@ final readonly class ShowTalk
 {
     private const int LINES = 50;
 
-    public function __construct(private Talks $talks, private TalkTasks $tasks, private EmergencyHelp $help, private BookingAccess $places, private MedicineLines $medicines) {}
+    public function __construct(private Talks $talks, private TalkTasks $tasks, private EmergencyHelp $help, private BookingAccess $places, private MedicineLines $medicines,
+        private SendTalkToDoctor $send, private HelperChats $chats) {}
 
     /** @return array<string, mixed> */
     public function handle(User $user, string $talkId, ?string $before = null): array
@@ -41,8 +43,17 @@ final readonly class ShowTalk
             'isWaiting' => $talk->closed_at === null && ! $isDanger && $this->tasks->areOpen($talk),
             'lines' => $this->rows($user, $talk, $lines->take(self::LINES)->reverse()->values()),
             'hasMore' => $lines->count() > self::LINES,
+            'doctor' => $this->doctor($talk),
             'help' => $isDanger ? $this->helpFor($user, $talk) : null,
         ];
+    }
+
+    /** @return array{canSend: bool, isOnDuty: bool, chatId: string|null} */
+    private function doctor(AiChatSession $talk): array
+    {
+        $canSend = $talk->closed_at === null && $this->send->isOn();
+
+        return ['canSend' => $canSend, 'isOnDuty' => $canSend && $this->send->isSomebodyThere(), 'chatId' => $this->chats->newest($talk->id)];
     }
 
     /**
@@ -90,6 +101,7 @@ final readonly class ShowTalk
     {
         return match (true) {
             $line->role === 'user' => 'question',
+            $line->doctor_chat_id !== null => 'sent',
             $line->refused => 'refused',
             $line->triage_class === Talks::DANGER => 'danger',
             $line->triage_class === 'beyond_normal' => 'beyond_normal',
