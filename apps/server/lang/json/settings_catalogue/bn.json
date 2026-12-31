@@ -825,6 +825,8 @@
     "settings_catalogue.rate_limits.service_orders.description": "পার্টনার ল্যাব ও ফার্মেসিতে অর্ডারের সীমা, প্রতি ব্যবহারকারী: [সংখ্যা, মিনিট]।",
     "settings_catalogue.rate_limits.partner_actions.label": "পার্টনারের কাজ",
     "settings_catalogue.rate_limits.partner_actions.description": "পার্টনারের লগইন অর্ডারে কত কাজ করতে পারে তার সীমা, প্রতি ব্যবহারকারী: [সংখ্যা, মিনিট]।",
+    "settings_catalogue.rate_limits.emergency_access.label": "প্রতি ডাক্তারের জরুরি প্রবেশ",
+    "settings_catalogue.rate_limits.emergency_access.description": "একজন ডাক্তার জরুরি প্রয়োজনে কতবার রেকর্ড খুলতে পারবেন: কত মিনিটে কতবার।",
     "settings_catalogue.services.lab_reports_open.label": "ল্যাব রিপোর্ট যোগ করতে পারে",
     "settings_catalogue.services.lab_reports_open.description": "পার্টনার ল্যাব তাদের অর্ডারের রোগীর রেকর্ডে রিপোর্ট যোগ করতে পারে। নমুনা মোডের বাইরে তখনই, যখন বিপজ্জনক মান ডাক্তারের কাছে পৌঁছায় (WP-18b)।",
     "settings_catalogue.services.report_undo_hours.label": "রিপোর্ট ফেরত নেওয়ার সময় (ঘণ্টা)",

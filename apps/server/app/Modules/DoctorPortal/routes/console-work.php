@@ -6,6 +6,7 @@ use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Booking\Support\BookingPermissions;
 use App\Modules\Calls\Http\Middleware\CallPageHeaders;
 use App\Modules\DoctorPortal\Http\Controllers\ChatsController;
+use App\Modules\DoctorPortal\Http\Controllers\EmergencyAccessController;
 use App\Modules\DoctorPortal\Http\Controllers\HistoryController;
 use App\Modules\DoctorPortal\Http\Controllers\NotesController;
 use App\Modules\DoctorPortal\Http\Controllers\NumbersController;
@@ -67,3 +68,17 @@ Route::get('console/office/unfinished', UnfinishedController::class)->middleware
 // The numbers of a doctor (plan-WP-19 decision 25).
 Route::get('console/performance', [NumbersController::class, 'own'])->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.WorkPermissions::PERFORMANCE, 'throttle:api'])->name('console.performance');
 Route::get('admin/doctors/{doctor}/performance', [NumbersController::class, 'ofDoctor'])->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'can:'.WorkPermissions::PERFORMANCE, 'throttle:api'])->whereUuid('doctor')->name('admin.doctors.performance');
+
+// Emergency access of a doctor on duty (plan-WP-19 decision 22). The key opens nothing by itself: the shift and the patient of it are asked behind each.
+Route::prefix('console/emergency-access')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.WorkPermissions::EMERGENCY_OPEN])
+    ->name('console.emergency-access.')->whereUuid(['access', 'prescription', 'item'])->controller(EmergencyAccessController::class)->group(function (): void {
+        Route::get('ask', 'ask')->middleware('throttle:api')->name('ask');
+        Route::post('/', 'store')->middleware('throttle:emergency_access')->name('store');
+        Route::middleware('throttle:api')->group(function (): void {
+            Route::get('{access}', 'show')->name('show');
+            Route::get('{access}/history', 'history')->name('history');
+            Route::get('{access}/history/{part}', 'more')->whereIn('part', ['prescriptions', 'notes', 'papers'])->name('more');
+            Route::get('{access}/history/prescriptions/{prescription}', 'prescription')->name('prescription');
+            Route::get('{access}/history/papers/{item}', 'paper')->name('paper');
+        });
+    });

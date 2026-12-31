@@ -825,6 +825,8 @@
     "settings_catalogue.rate_limits.service_orders.description": "Rate limit on orders at partner labs and pharmacies, per user: [count, minutes].",
     "settings_catalogue.rate_limits.partner_actions.label": "Steps of partners",
     "settings_catalogue.rate_limits.partner_actions.description": "Rate limit on what a login of a partner does with orders, per user: [count, minutes].",
+    "settings_catalogue.rate_limits.emergency_access.label": "Emergency access per doctor",
+    "settings_catalogue.rate_limits.emergency_access.description": "How often one doctor may open a record in an emergency: a count per number of minutes.",
     "settings_catalogue.services.lab_reports_open.label": "Labs may add reports",
     "settings_catalogue.services.lab_reports_open.description": "Partner labs may add a report to the record of the patient of their order. Outside sample mode only when dangerous values reach a doctor (WP-18b).",
     "settings_catalogue.services.report_undo_hours.label": "Hours to take back a report",
