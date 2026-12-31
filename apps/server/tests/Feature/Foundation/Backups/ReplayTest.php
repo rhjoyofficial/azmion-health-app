@@ -270,6 +270,16 @@ it('leaves an application under a legal hold, with its login, for an admin to de
         ->and(w25p_replay(w25p_admin()))->toBe(0);
 });
 
+it('empties no login whose number belongs to somebody under a legal hold', function (): void {
+    $login = ApplicationErasureFixtures::application('draft')->user;
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($login);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->value('id'), 'consult_id' => null, 'released_at' => null]);
+    // The application itself came after the copy, or was never one: only the login is told.
+    w25p_outside([w25p_line('users', $login->id, 'tombstoned', rule: 'doctors.application.withdrawn')]);
+
+    expect(w25p_replay())->toBe(1)->and(w25p_proof()['held'])->toBe(["users {$login->id}"])->and($login->refresh()->phone_hash)->not->toBeNull();
+});
+
 it('lets nobody wave through somebody who was erased and still stands here', function (): void {
     // In the copy this one is a doctor who works: nothing of ours erases that.
     $doctor = Doctor::factory()->create(['status' => 'approved']);
