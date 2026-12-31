@@ -163,6 +163,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'checkouts' => ['perk_tier_id' => 'WP-14 1'],
     'coupon_redemptions' => ['reversed_as' => 'WP-14 5'],
     'coupons' => ['switched_on_by' => 'WP-14 8', 'switched_on_at' => 'WP-14 8'],
+    // plan-WP-14, migration 014020: in which month a friend was asked for, that nobody is paid for them, and the basket that counted.
+    'invite_redemptions' => ['asked_month' => 'WP-14 7', 'passed_over_at' => 'WP-14 7', 'qualified_checkout_id' => 'WP-14 7'],
     'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
     // plan-WP-15, migrations 015000 and 015010: the row is the order, the state and the proof of a message (decisions 1, 2, 4, 6,
     // 7, 9); to_enc is a number that is no login, while the row is open; whom a planned reminder is about.
