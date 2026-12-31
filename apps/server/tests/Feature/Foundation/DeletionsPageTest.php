@@ -76,6 +76,8 @@ it('shows each rule with its time, what the next night takes and how the last on
         ->and(w25e_page()['nextNight'])->toBe('2027-01-16T02:00:00+06:00');
 
     $run = w25e_stopped();
+    // A day went by, so the session is over.
+    RightsFixtures::panel($this->admin);
     expect($run->status)->toBe('stopped')->and(w25e_rule()['last'])->toMatchArray(['id' => $run->id, 'status' => 'stopped', 'reason' => 'brake_percent', 'due' => 12, 'deleted' => 0,
         'releaseUrl' => W25_PAGE."/runs/{$run->id}/release"]);
 });
