@@ -12,6 +12,7 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\NoShowRecord;
 use App\Modules\Doctors\Models\Slot;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /* What did not happen, by whom, and what is still to come (plan-WP-24 decisions 2 and 6). */
 
