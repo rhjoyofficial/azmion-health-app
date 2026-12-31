@@ -6,53 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
+import { pharmacyPage as page } from '@/kit/test/service-samples';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
-import type { PharmacyOrderPage } from '@/types/service-pages';
 import PharmacyOrder from './pharmacy';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
 const say = (key: string) => w('en', `services.${key}`);
-
-const page: PharmacyOrderPage = {
-    barName: null,
-    paperUrl: '/app/prescriptions/r1',
-    whyNot: null,
-    orderUrl: null,
-    versionId: 'v1',
-    medicines: [
-        {
-            id: 'i1',
-            name: 'NAPA 500 mg',
-            contents: 'PARACETAMOL 500 mg',
-            dose: '1 tablet in the morning, 5 days',
-        },
-        {
-            id: 'i2',
-            name: 'MOXACIL 250 mg',
-            contents: 'AMOXICILLIN 250 mg',
-            dose: '1 capsule at night, 5 days',
-        },
-    ],
-    deliveredOn: null,
-    upazilaId: 'u1',
-    places: {
-        districts: [{ id: 'd1', name: 'Dhaka' }],
-        upazilas: [{ id: 'u1', districtId: 'd1', name: 'Savar' }],
-    },
-    pharmacies: [{ id: 'p1', name: 'Green Pharmacy', address: 'Main road' }],
-    text: {
-        key: 'pharmacy_send',
-        version: 1,
-        locale: 'en',
-        required: true,
-        title: 'Consent to send a prescription',
-        body: ['I agree.'],
-        isDraft: true,
-    },
-    url: '/app/prescriptions/r1/pharmacy',
-    formId: 'f1',
-};
 
 beforeEach(() => {
     setPageProps({});

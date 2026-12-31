@@ -267,7 +267,7 @@ it('ends an offer that nobody pays, and an order that no pharmacy answers', func
     expect($order->refresh()->status)->toBe('cancelled')->and($order->refund_bp)->toBeNull();
 
     $second = Rx::sent($this->user, $this->paper, $this->pharmacy);
-    $this->clock->advance('24 hours');
+    $this->clock->advance('24 hours 1 second');
     app()->forgetScopedInstances();
     app()->call([new SilentPartnersJob, 'handle']);
     expect($second->refresh()->status)->toBe('cancelled');

@@ -134,13 +134,14 @@ describe('who acted, once, and between which times (019005)', function (): void 
 
     it('finds who is free at exactly this time, and how often a doctor acted, by an index', function (): void {
         IndexPlan::clean('slots');
-        // In an empty table each index costs the same, and chance picks one. With forty times of one speciality only the right one is cheap.
-        $first = CarbonImmutable::parse('2027-01-18 03:00+00');
-        $doctor = Doctor::factory()->create()->id;
-        foreach (range(0, 39) as $n) {
-            Slot::factory()->at($first->addMinutes(15 * $n))->create(['doctor_id' => $doctor]);
-        }
-        $id = (string) DB::table('slots')->where('doctor_id', $doctor)->value('speciality_id');
+        // In an empty table each index costs the same, and chance picks one. With 600 times of one speciality only the right one is cheap.
+        $slot = Slot::factory()->at(CarbonImmutable::parse('2027-01-18 03:00+00'))->create(['doctor_id' => Doctor::factory()->create()->id]);
+        DB::statement(<<<'SQL'
+            INSERT INTO slots SELECT r.* FROM slots s, generate_series(1, 600) n, LATERAL jsonb_populate_record(NULL::slots, to_jsonb(s)
+              || jsonb_build_object('id', uuidv7(), 'starts_at', s.starts_at + n * interval '15 minutes', 'ends_at', s.ends_at + n * interval '15 minutes')) r
+            WHERE s.id = ?
+            SQL, [$slot->id]);
+        $id = $slot->speciality_id;
 
         expect(IndexPlan::of("SELECT id FROM slots WHERE speciality_id = ? AND starts_at = '2027-01-18 03:00+00' AND status = 'open'", [$id]))->toContain('slots_open_at_index')
             ->and(IndexPlan::of("SELECT count(*) FROM booking_interventions WHERE doctor_id = ? AND created_at > '2027-01-01 00:00+00'", [$id]))->toContain('booking_interventions_doctor_created_index')

@@ -137,5 +137,7 @@ final class PharmacyFixtures
         RxFixtures::freshLogin($doctor);
         RxFixtures::post("/console/prescriptions/{$paper->id}/cancel", ['reason' => 'She must not take it any more'])->assertOk();
         PayFixtures::commitChecks();
+        // The next one who acts does it from a device of their own.
+        app()->forgetScopedInstances();
     }
 }

@@ -6,84 +6,17 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
+import {
+    DESK as AT,
+    medicineDesk as page,
+    medicineLine as line,
+} from '@/kit/test/service-samples';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
-import type { PartnerOrderPage } from '@/types/service-pages';
 import PartnerOrder from './show';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
 const say = (key: string) => w('en', `partner_desk.${key}`);
-
-const AT = '/admin/partner/orders/o1';
-const line = {
-    id: 'l1',
-    name: 'NAPA 500 mg',
-    contents: 'PARACETAMOL 500 mg',
-    dose: '1 tablet, morning and night, 5 days',
-    most: 10,
-    isAvailable: null,
-    pieces: null,
-    taka: null,
-} as const;
-const page: PartnerOrderPage = {
-    order: {
-        id: 'o1',
-        number: 'SO-2027-000001',
-        kind: 'medicine',
-        status: 'requested',
-        step: null,
-        sentAt: '2027-01-15T06:00:00Z',
-        visitFrom: null,
-        visitTo: null,
-        answerBy: '2027-01-16T06:00:00Z',
-    },
-    patient: { name: 'Rahima Begum', age: 36, sex: 'female' },
-    contact: {
-        phone: '+8801711000111',
-        address: 'House 7',
-        area: 'Savar, Dhaka',
-    },
-    medicine: {
-        doctor: 'Dr. Karim',
-        bmdc: 'A-12345',
-        date: '2027-01-15',
-        isValid: true,
-        deliveredOn: null,
-        totalTaka: null,
-        payBy: null,
-        lines: [
-            line,
-            { ...line, id: 'l2', name: 'COUGH SYRUP', most: null },
-            { ...line, id: 'l3', name: 'MOXACIL 250 mg' },
-        ],
-    },
-    lines: [],
-    shareTaka: null,
-    history: [
-        {
-            at: '2027-01-15T06:00:00Z',
-            status: 'requested',
-            step: null,
-            note: 'sent_to_pharmacy',
-        },
-    ],
-    visitor: null,
-    reasons: ['no_time'],
-    reports: [],
-    withdrawReasons: [],
-    actions: {
-        accept: null,
-        decline: `${AT}/decline`,
-        visitor: null,
-        sample: null,
-        report: null,
-        offer: `${AT}/offer`,
-        packed: null,
-        onTheWay: null,
-        complete: null,
-    },
-    listUrl: '/admin/partner/orders',
-};
 
 beforeEach(() => {
     setPageProps({});

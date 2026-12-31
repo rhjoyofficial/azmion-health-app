@@ -13,13 +13,16 @@ import {
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
+import {
+    listOf as list,
+    OFFICE as AT,
+    officeOrder as order,
+    officeOrderPage as page,
+    officeOrders as orders,
+    officeOwed as owed,
+} from '@/kit/test/service-samples';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
-import type {
-    MoreList,
-    OfficeOrderPage,
-    OfficeOrdersPage,
-    OfficeOwedPage,
-} from '@/types/service-pages';
+import type { OfficeOrderPage } from '@/types/service-pages';
 import ServiceOrders from './index';
 import Owed from './owed';
 import ServiceOrder from './show';
@@ -27,95 +30,6 @@ import ServiceOrder from './show';
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
 const say = (key: string) => w('en', `office_orders.${key}`);
-
-const AT = '/admin/service-orders/o1';
-const list = <T,>(...data: T[]): MoreList<T> => ({
-    data,
-    meta: { limit: 20, has_more: false, next_cursor: null },
-    links: { next: null },
-});
-const order = {
-    id: 'o1',
-    number: 'SO-20270115-0001',
-    kind: 'lab_home_collection',
-    partner: 'Green Lab',
-    status: 'requested',
-    isPaid: true,
-    isCallDue: false,
-    isLate: true,
-    answerBy: '2027-01-16T06:00:00Z',
-    orderedAt: '2027-01-15T06:00:00Z',
-    totalTaka: 1000,
-    moneyBack: null,
-} as const;
-const orders: OfficeOrdersPage = {
-    orders: list({ ...order, url: AT }),
-    late: 1,
-    toCall: 0,
-    seesOrders: true,
-    owedUrl: '/admin/service-orders/owed',
-};
-const page: OfficeOrderPage = {
-    order,
-    partner: {
-        name: 'Green Lab',
-        phone: '02-9876543',
-        url: '/admin/partners/p1',
-    },
-    money: {
-        totalTaka: 1000,
-        partnerTaka: 850,
-        ourTaka: 150,
-        partnerBackTaka: 0,
-        backBp: null,
-    },
-    details: {
-        visitFrom: '2027-01-17T03:00:00Z',
-        visitTo: '2027-01-17T05:00:00Z',
-        lines: [{ name: 'Blood sugar', quantity: 1 }],
-        history: [
-            {
-                at: '2027-01-15T06:00:00Z',
-                status: 'requested',
-                step: null,
-                note: 'sent',
-            },
-        ],
-        reports: [
-            {
-                keptAt: '2027-01-16T06:00:00Z',
-                pages: 2,
-                withdrawnAt: null,
-                withdrawUrl: `${AT}/report/r1/withdraw`,
-            },
-        ],
-        withdrawReasons: ['wrong_person', 'wrong_file', 'unreadable'],
-        phoneUrl: `${AT}/phone`,
-        handledUrl: null,
-    },
-    stop: {
-        url: `${AT}/stop`,
-        reasons: [
-            { reason: 'patient_asked', givesBack: false },
-            { reason: 'partner_failed', givesBack: true },
-        ],
-    },
-    listUrl: '/admin/service-orders',
-};
-const owed: OfficeOwedPage = {
-    partners: list({
-        id: 'p1',
-        name: 'Green Lab',
-        kind: 'lab',
-        status: 'active',
-        readyTaka: 850,
-        waitingTaka: 0,
-        url: null,
-    }),
-    readyTaka: 850,
-    waitingTaka: 0,
-    listUrl: '/admin/service-orders',
-};
 
 const show = (change: Partial<OfficeOrderPage> = {}) =>
     renderKit(<ServiceOrder {...page} {...change} />);
@@ -243,6 +157,15 @@ describe('one order', () => {
         );
 
         expect(post.mock.lastCall?.slice(0, 2)).toEqual([`${AT}/handled`, {}]);
+    });
+
+    it('tells the history from the side of the office, not of the partner', () => {
+        show();
+
+        expect(screen.getByText(say('event.sent'))).toBeVisible();
+        expect(
+            screen.queryByText(w('en', 'partner_desk.event.sent')),
+        ).toBeNull();
     });
 
     it('is the money and nothing else for finance', () => {
