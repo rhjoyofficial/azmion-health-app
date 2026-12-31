@@ -16,6 +16,8 @@ SCHEMA_OF = {
     "soap_draft": ("DraftInputs", "DraftResult"),
     "rx_draft": ("DraftInputs", "DraftResult"),
     "care_plan_draft": ("DraftInputs", "DraftResult"),
+    "triage": ("TriageInputs", "TriageResult"),
+    "patient_chat_answer": ("TopicInputs", "TopicResult"),
     "evaluation": ("EvaluationInputs", "EvaluationResult"),
 }
 
