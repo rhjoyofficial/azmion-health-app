@@ -9338,12 +9338,13 @@ components:
                 person_id: { type: string, format: uuid }
         HelperLineToSend:
             type: object
-            description: 'One of text, topic, medicine. client_key: one press; sent again it is the same line.'
+            description: 'One of text, topic, medicine, value (the id of a value of an own report). client_key: one press; sent again it is the same line.'
             properties:
                 client_key: { type: string, format: uuid }
                 text: { type: [string, 'null'] }
                 topic: { type: [string, 'null'] }
                 medicine: { type: [string, 'null'] }
+                value: { type: [string, 'null'] }
         HelperLinesToDoctor:
             type: object
             additionalProperties: false
@@ -9366,7 +9367,7 @@ components:
         HelperStart:
             type: object
             additionalProperties: false
-            required: [is_open, rule, topics, medicines, longest, talk]
+            required: [is_open, rule, topics, medicines, values, longest, talk]
             properties:
                 is_open: { type: boolean }
                 rule:
@@ -9395,6 +9396,17 @@ components:
                         properties:
                             id: { type: string, format: uuid }
                             name: { type: string }
+                values:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, name_bn, name_en, at]
+                        properties:
+                            id: { type: string, format: uuid }
+                            name_bn: { type: string }
+                            name_en: { type: string }
+                            at: { type: string, format: date-time }
                 longest: { type: integer }
                 talk:
                     oneOf:
@@ -9477,6 +9489,7 @@ components:
                             doctor_kind,
                             medicine,
                             which_medicine,
+                            value,
                             sent,
                             beyond_normal,
                             danger,

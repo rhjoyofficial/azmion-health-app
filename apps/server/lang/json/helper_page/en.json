@@ -56,5 +56,6 @@
     "helper_page.answer.pay": "Pay {taka}",
     "helper_page.answer.unpaid_ended": "This was not sent, because it was not paid in time",
     "helper_page.answer.unpaid_ended_text": "You can send it again from the helper. Money that came later goes back to you.",
-    "helper_page.paid": "Paid. Your question is with the doctors on duty."
+    "helper_page.paid": "Paid. Your question is with the doctors on duty.",
+    "helper_page.values": "Values from the reports: read them out"
 }

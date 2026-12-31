@@ -8,7 +8,11 @@ const EVERY_MS = 5_000;
 /** The question of the clock is no use of the login. */
 const POLL = { 'X-Dorodi-Poll': '1' };
 
-export type Press = { text: string } | { topic: string } | { medicine: string };
+export type Press =
+    | { text: string }
+    | { topic: string }
+    | { medicine: string }
+    | { value: string };
 
 type Failed = { press: Press; key: string; message: string | null };
 

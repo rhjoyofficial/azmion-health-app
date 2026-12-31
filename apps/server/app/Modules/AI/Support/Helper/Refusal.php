@@ -12,6 +12,7 @@ enum Refusal: string
     case DiagnosisRequest = 'diagnosis_request';
     case OutOfScope = 'out_of_scope';
     case NotOwnMedicine = 'not_own_medicine';
+    case NotOwnValue = 'not_own_value';
     case BetterDoctor = 'better_doctor';
     case NoApprovedText = 'no_approved_text';
 }

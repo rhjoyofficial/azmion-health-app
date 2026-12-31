@@ -20,6 +20,8 @@ final readonly class HelperReplies
 {
     public const string MEDICINE = 'medicine_explain';
 
+    public const string VALUE = 'report_readback';
+
     public function __construct(private Talks $talks) {}
 
     /** The language in which this person reads our site. */
@@ -32,6 +34,12 @@ final readonly class HelperReplies
     public static function aMedicine(string $userId): string
     {
         return self::words(self::language($userId), 'helper_replies.a_medicine', []);
+    }
+
+    /** The same for a value of a report. */
+    public static function aValue(string $userId): string
+    {
+        return self::words(self::language($userId), 'helper_replies.a_value', []);
     }
 
     public static function whichMedicineWords(string $userId): string
@@ -87,6 +95,12 @@ final readonly class HelperReplies
         return $this->say($talk, 'a_medicine', ['triage_class' => 'normal', 'capability' => self::MEDICINE, 'ai_job_id' => $jobId, 'prescription_item_id' => $itemId]);
     }
 
+    /** A value of an own report. The line points at it and says neutral words: the number is read when it is shown (ReportValues). */
+    public function value(AiChatSession $talk, string $valueId): AiChatMessage
+    {
+        return $this->say($talk, 'a_value', ['triage_class' => 'normal', 'capability' => self::VALUE, 'source_type' => ReportValues::SOURCE, 'source_id' => $valueId]);
+    }
+
     /** "It went to the doctors on duty." */
     public function sent(AiChatSession $talk, string $chatId): AiChatMessage
     {
@@ -116,7 +130,7 @@ final readonly class HelperReplies
      *
      * @param  array<string, string>  $words
      */
-    private static function words(string $language, string $key, array $words): string
+    public static function words(string $language, string $key, array $words): string
     {
         $text = __($key, [], $language);
 

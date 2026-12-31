@@ -9,6 +9,7 @@ use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Models\HelperTopic;
 use App\Modules\AI\Support\Helper\MedicineLines;
+use App\Modules\AI\Support\Helper\ReportValues;
 use App\Modules\AI\Support\Helper\Talks;
 use App\Modules\AI\Support\Helper\TalkTasks;
 use App\Modules\Booking\Support\BookingAccess;
@@ -23,7 +24,7 @@ final readonly class ShowTalk
 {
     private const int LINES = 50;
 
-    public function __construct(private Talks $talks, private TalkTasks $tasks, private EmergencyHelp $help, private BookingAccess $places, private MedicineLines $medicines,
+    public function __construct(private Talks $talks, private TalkTasks $tasks, private EmergencyHelp $help, private BookingAccess $places, private MedicineLines $medicines, private ReportValues $values,
         private SendTalkToDoctor $send, private HelperChats $chats) {}
 
     /** @return array<string, mixed> */
@@ -78,8 +79,9 @@ final readonly class ShowTalk
             ->get(['id', 'slug', 'name_bn', 'name_en'])->keyBy('id');
 
         $medicines = $this->medicines->of($user, $talk, $lines);
+        $values = $this->values->of($user, $talk, $lines);
 
-        return array_values($lines->map(function (AiChatMessage $line) use ($topics, $kinds, $medicines): array {
+        return array_values($lines->map(function (AiChatMessage $line) use ($topics, $kinds, $medicines, $values): array {
             $topic = $line->source_type === 'helper_topic' ? $topics->get($line->source_id) : null;
             /** @var stdClass|null $kind */
             $kind = $kinds->get($line->source_type === 'speciality' ? $line->source_id : $topic?->speciality_id);
@@ -87,8 +89,8 @@ final readonly class ShowTalk
             return [
                 'id' => $line->id,
                 'isMe' => $line->role === 'user',
-                'kind' => $medicines[$line->id]['kind'] ?? self::kind($line),
-                'text' => $medicines[$line->id]['text'] ?? $line->body_enc,
+                'kind' => $medicines[$line->id]['kind'] ?? $values[$line->id]['kind'] ?? self::kind($line),
+                'text' => $medicines[$line->id]['text'] ?? $values[$line->id]['text'] ?? $line->body_enc,
                 'refusedFor' => $line->refusal_reason,
                 'topic' => $topic === null ? null : ['titleBn' => $topic->title_bn, 'titleEn' => $topic->title_en],
                 'content' => $medicines[$line->id]['content'] ?? null,

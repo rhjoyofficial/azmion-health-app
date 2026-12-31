@@ -20,6 +20,7 @@ export type HelperLine = {
         | 'doctor_kind'
         | 'medicine'
         | 'which_medicine'
+        | 'value'
         | 'sent'
         | 'beyond_normal'
         | 'danger'
@@ -33,6 +34,7 @@ export type HelperLine = {
         | 'diagnosis_request'
         | 'out_of_scope'
         | 'not_own_medicine'
+        | 'not_own_value'
         | 'better_doctor'
         | 'no_approved_text'
         | 'unsafe_reply'
@@ -138,6 +140,8 @@ export type HelperPage = {
     topics: { code: string; titleBn: string; titleEn: string }[];
     /** Why: the buttons "what is it for". */
     medicines: { id: string; name: string }[];
+    /** Why: the buttons "read this value out", the newest of each kind. Empty while the switch is off. */
+    values: { id: string; nameBn: string; nameEn: string; at: string }[];
     /** Why: how long one line may be. */
     longest: number;
     /** Why: the talk that is open. */

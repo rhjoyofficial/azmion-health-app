@@ -18,6 +18,7 @@ use App\Modules\AI\Support\Helper\MedicineTexts;
 use App\Modules\AI\Support\Helper\NeverWords;
 use App\Modules\AI\Support\Helper\PublishedTopics;
 use App\Modules\AI\Support\Helper\Refusal;
+use App\Modules\AI\Support\Helper\ReportValues;
 use App\Modules\AI\Support\Helper\Talks;
 use App\Modules\AI\Support\Helper\TalkTasks;
 use App\Modules\AI\Work\TriageWork;
@@ -54,6 +55,7 @@ final readonly class SendHelperMessage
         private TalkTasks $tasks,
         private PublishedTopics $topics,
         private MedicineTexts $medicines,
+        private ReportValues $values,
         private HelperReplies $replies,
         private AskAi $ask,
         private SettingsService $settings,
@@ -147,6 +149,9 @@ final readonly class SendHelperMessage
 
             return new SentLine($talk->id, isDanger: $talk->highest_triage === Talks::DANGER);
         }
+        if ($pressed->value !== null) {
+            return $this->pressValue($user, $talk, $clientKey, $pressed->value);
+        }
         $medicine = $this->medicines->isOn() ? $this->medicines->pressed($user, $talk, (string) $pressed->medicine) : null;
         $this->line($talk, $clientKey, HelperReplies::aMedicine($user->id), null, about: ['capability' => HelperReplies::MEDICINE, 'prescription_item_id' => $medicine['id'] ?? null]);
         if (! $this->isWarned($talk)) {
@@ -157,6 +162,26 @@ final readonly class SendHelperMessage
                 $medicine === null => $this->replies->refused($talk, Refusal::NotOwnMedicine),
                 $texts === null => $this->replies->medicineWithoutText($talk),
                 default => $this->replies->medicine($talk, $texts, $medicine['id']),
+            };
+        }
+
+        return new SentLine($talk->id, isDanger: $talk->highest_triage === Talks::DANGER);
+    }
+
+    private function pressValue(User $user, AiChatSession $talk, string $clientKey, string $valueId): SentLine
+    {
+        $isOn = $this->values->isOn();
+        $value = $isOn ? $this->values->pressed($user, $talk, $valueId) : null;
+        $this->line($talk, $clientKey, HelperReplies::aValue($user->id), null, about: ['capability' => HelperReplies::VALUE,
+            'source_type' => $value === null ? null : ReportValues::SOURCE, 'source_id' => $value?->row->id]);
+        if (! $this->isWarned($talk)) {
+            match (true) {
+                ! $isOn => $this->replies->refused($talk, Refusal::SwitchOff),
+                // The same words for one that is hidden, taken back, of somebody else, or nowhere.
+                $value === null => $this->replies->refused($talk, Refusal::NotOwnValue),
+                // Never read out as if it were like any other: the alert of the vault goes its own way, and here a doctor is named.
+                $value->row->is_critical => $this->replies->beyondNormal($talk),
+                default => $this->replies->value($talk, $value->row->id),
             };
         }
 
