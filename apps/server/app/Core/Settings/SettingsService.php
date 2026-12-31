@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Core\Ids\SystemActor;
+use App\Core\Settings\Checks\KeepsLess;
 use App\Core\Settings\Checks\NotScheduled;
 use App\Core\Settings\Contracts\SecondPerson;
 use App\Core\Settings\Models\Setting;
@@ -76,7 +77,7 @@ final class SettingsService
 
     /**
      * Changed only when a second person agrees (plan-WP-13 decision 47): set() keeps a request and refuses, agreedByTwo() writes. The
-     * trigger setting_changes_second_person names the same keys.
+     * trigger setting_changes_second_person names the same keys, and has the rule of Checks\KeepsLess for the retention settings.
      */
     public const array SECOND_PERSON_KEYS = ['money.two_person_threshold_taka', 'services.commission_bp', 'tokens.per_taka', 'tokens.max_earn_bp', 'invite.reward_tokens', 'invite.reward_tokens_new_user'];
 
@@ -260,7 +261,11 @@ final class SettingsService
         if ($problem !== null) {
             throw InvalidSettingValue::because($key, $problem);
         }
-        if (! $this->agreedByTwo && in_array($key, self::SECOND_PERSON_KEYS, true)) {
+        $isLess = ! $this->asSystem && KeepsLess::than($key, $value, array_column($this->valuesFrom($key, $now), 'value'));
+        if ($isLess && $effectiveFrom->greaterThan($now)) {
+            throw InvalidSettingValue::because($key, NotScheduled::PROBLEM);
+        }
+        if (! $this->agreedByTwo && ($isLess || in_array($key, self::SECOND_PERSON_KEYS, true))) {
             throw InvalidSettingValue::secondPerson($key, $this->app->make(SecondPerson::class)->ask($key, $value, $actorId, $reason));
         }
 

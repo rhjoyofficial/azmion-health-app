@@ -9,6 +9,7 @@ use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
@@ -16,6 +17,7 @@ use App\Core\Notify\Sms\SmsBinding;
 use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
+use App\Modules\Foundation\DataRights\StaffDataSection;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
 use App\Modules\Foundation\Http\Middleware\EnsureSurface;
 use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
@@ -83,6 +85,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->singleton(StaffDisplayNames::class);
         $this->app->singleton(PartnerDisplayNames::class);
         $this->app->tag([StaffDisplayNames::class, PartnerDisplayNames::class], DisplayNamesForKind::TAG);
+        $this->app->tag([StaffDataSection::class], PersonDataRegistry::USER_SECTIONS);
         // plan-WP-25 decision 7: what goes after its days or years.
         $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class], RetentionRule::TAG);
     }
