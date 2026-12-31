@@ -97,9 +97,9 @@ final class HelperScene
     }
 
     /** What stands in the talk: [kind, words, reason of a no]. @return list<array{0: string, 1: string, 2: string|null}> */
-    public function lines(): array
+    public function lines(?User $as = null): array
     {
-        return array_map(static fn (array $line): array => [$line['kind'], $line['text'], $line['refusedFor']], $this->call('GET', "talks/{$this->talkId}")->assertOk()->json('lines'));
+        return array_map(static fn (array $line): array => [$line['kind'], $line['text'], $line['refusedFor']], $this->call('GET', "talks/{$this->talkId}", as: $as)->assertOk()->json('lines'));
     }
 
     /** @return list<string> the kinds alone */
