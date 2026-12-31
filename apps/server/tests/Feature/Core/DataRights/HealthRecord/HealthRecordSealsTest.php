@@ -81,6 +81,8 @@ it('is silent about a paper that went with its record, and about one that stays 
     w25s_look();
     w25s_later('1900 days');
     expect(HealthRecordFixtures::nights()->deleted)->toBe(2);
+    // The records end at 02:00, this look is at 00:50.
+    $this->clock->advance('22 hours');
 
     $look = w25s_look();
     expect($look['problems'])->not->toContain($this->version)->not->toContain((string) $ordered->current_version_id)
@@ -120,7 +122,10 @@ it('cries about an old paper that is gone when the line does not come from a nig
     expect(w25s_look())->ended->toBe(0)->problems->toContain("version {$this->version}: stands in the list of");
 })->with([
     'no line' => [fn () => null],
-    'a run nobody knows' => [fn (string $version) => w25s_line($version, (string) Str::uuid7())],
+    'a run nobody knows, beside a real one' => [function (string $version): void {
+        w25s_run();
+        w25s_line($version, (string) Str::uuid7());
+    }],
     'a run of another rule' => [fn (string $version) => w25s_line($version, w25s_run('foundation.devices'))],
     'a run that only counted' => [fn (string $version) => w25s_line($version, w25s_run(status: 'counted'))],
     'a line of a day without that run' => [fn (string $version) => w25s_line($version, w25s_run(), ['deleted_at' => '2027-03-01 00:00:00+00'])],

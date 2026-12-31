@@ -11,6 +11,7 @@ use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Tests\Support\ErasureFixtures;
 use Tests\Support\HealthRecordFixtures;
@@ -79,10 +80,16 @@ it('takes nothing one day too early, and nothing the second time', function (): 
 
 it('keeps everything of somebody under a legal hold, on the person or on one consult, and counts them apart', function (Closure $hold): void {
     $record = HealthRecordFixtures::whole();
+    // Somebody else is due, so the night does walk through its list.
+    $other = HealthRecordFixtures::whole('Karim Ali');
     HealthRecordFixtures::older('9 years');
     $before = HealthRecordFixtures::left($record['person']);
     $placed = $hold($record);
-    expect(w25h_run(HealthRecordFixtures::nights()))->toBe(['status' => 'done', 'due' => 0, 'held' => 1, 'deleted' => 0])->and(HealthRecordFixtures::left($record['person']))->toBe($before);
+    Exceptions::fake();
+    expect(w25h_run(HealthRecordFixtures::nights()))->toBe(['status' => 'done', 'due' => 1, 'held' => 1, 'deleted' => 1])->and(HealthRecordFixtures::left($record['person']))->toBe($before)
+        ->and(HealthRecordFixtures::left($other['person']))->toBe([]);
+    // The database refuses it as well, but nobody even tried.
+    Exceptions::assertNothingReported();
 
     $placed->forceFill(['released_by' => $placed->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
     expect(HealthRecordFixtures::night()->deleted)->toBe(1)->and(HealthRecordFixtures::left($record['person']))->toBe([]);
@@ -102,9 +109,11 @@ it('asks again behind the lock of the person: a hold, an order or a new paper of
             $meanwhile($record);
         }
     });
+    Exceptions::fake();
     $swept = app(HealthRecordRule::class)->sweep(new RetentionTerm('retention.health_records.years_after_last_activity', 5, $this->clock->now()),
         new ErasureRun('retention', 'retention.health_records.years_after_last_activity', '5', (string) Str::uuid7()), null, 10);
 
+    Exceptions::assertNothingReported();
     expect($isDone)->toBeTrue()->and($swept->rows)->toBe(0)->and(HealthRecordFixtures::left($record['person']))->toMatchArray(array_diff_key($before, ['person_allergies' => 0]));
 })->with([
     'a hold' => [fn (array $record) => LegalHold::factory()->create(['person_id' => $record['person']->id])],
