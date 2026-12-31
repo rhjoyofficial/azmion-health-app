@@ -15,4 +15,4 @@ Route::prefix('hw/sessions/{session}')->middleware(['auth', 'device-session', 's
     });
 
 // Back from the bank, for whoever holds the phone: it only sends on, and each page behind it asks for itself.
-Route::get('payments/{payment}/back', [PayBesideController::class, 'back'])->middleware(['auth', 'device-session', 'auth-page', 'throttle:api'])->whereUuid('payment')->name('payments.back');
+Route::get('payments/{payment}/back', [PayBesideController::class, 'back'])->middleware(['auth', 'device-session', 'auth-page', 'can:payments.checkout.pay', 'throttle:api'])->whereUuid('payment')->name('payments.back');
