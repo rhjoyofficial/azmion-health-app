@@ -45,6 +45,8 @@ The new tests ran on the code of before (b28b29891): all 37 red, because the cla
 | 18dd35307 | GitHub, run 52904028737 (`w14b2a`) | Perks, Payments, Sample, the four schema files, `Wp14PerksRaceTest`; page tests of paying and signing in; style, static check, lint, types | 2414 passed, 12 skipped; 304 page tests passed; all checks clean |
 | 18dd35307 | GitHub, run 52904038244 (`w14b2b`) | Core, Accounts (with `ErasureTest`), Foundation, Architecture, `RouteCoverageTest` | 5477 passed, 3 skipped |
 | 1a06cc083 (two races sharper, nothing else) | this PC (`earn2`) | the races of earning | 22 passed |
+| af28adb03 (join-11 merged) | GitHub, run 52924721121 (`w14b3a`) | Perks, Payments; page tests of paying and signing in; style, static check, lint, types | 2046 passed, 12 skipped; all page tests and checks green |
+| af28adb03 | GitHub, run 52924732147 (`w14b3b`) | the whole Schema folder with its races, `ErasureTest`, `LegalHoldTest`, `RateLimitTest`, `RecoveryCodeNoticeKeptTest`, `SampleDataTest`, Core/Settings, Services, Architecture | 6480 passed, 1 failed: `SpecColumnsTest` did not know the three new columns of `invite_redemptions`; they are named there since |
 
 Not run for this package: the browser tests of the sign-up (`auth.browser.test.tsx`) and the test files of the other modules. The whole round on GitHub does both.
 
