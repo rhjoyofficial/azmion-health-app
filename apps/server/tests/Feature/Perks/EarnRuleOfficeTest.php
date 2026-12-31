@@ -67,7 +67,7 @@ it('makes a rule that is off and asks a second person to switch it on; then a co
 
     Back::signIn($this->ben);
     expect(Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0])->toMatchArray(['asks' => 'earn_rule', 'amountTaka' => null,
-        'setting' => Words::get('perks_admin.asked.rule', ['name' => 'Double in January', 'gives' => Words::get('perks_admin.gives.rate', ['tokens' => 2]), 'priority' => 100]), 'whyNot' => null]);
+        'setting' => Words::get('perks_admin.asked.rule', ['name' => 'Double in January', 'gives' => Words::get('perks_admin.gives.rate', ['tokens' => 2]), 'whom' => Words::get('perks_admin.rules.for_all'), 'priority' => 100]), 'whyNot' => null]);
     ($this->agree)($this->ann)->assertSessionHasErrors(['form' => __('payment_errors.second_person_same')]);
     ($this->agree)($this->fin);
     expect($rule->refresh()->is_active)->toBeFalse();
@@ -120,6 +120,27 @@ it('is for one kind, one speciality or one doctor, found by the number of the BM
         ->and(($this->row)())->toMatchArray(['doctor' => 'Dr Rima Sultana', 'speciality' => 'হৃদরোগ', 'bookingKind' => 'instant', 'mode' => 'audio', 'minTaka' => 600, 'maxTaka' => 900, 'exampleTaka' => 600,
             'fixedTokens' => 3000, 'until' => '2027-01-15']);
     ($this->write)('', ($this->form)(['doctor_bmdc' => 'A-99 999']))->assertSessionHasErrors(['doctor_bmdc' => __('payment_errors.doctor_unknown')]);
+});
+
+it('names the approved doctor, never an applicant with the same number, and the second person reads the name', function (): void {
+    $number = ['bmdc_number' => 'SAMPLE-45678'];
+    Doctor::factory()->applied()->create([...$number, 'full_name' => 'Dr Applicant']);
+    Doctor::factory()->create([...$number, 'full_name' => 'Dr Rejected', 'status' => 'rejected']);
+    ($this->write)('', ($this->form)(['doctor_bmdc' => 'SAMPLE-45678']))->assertSessionHasErrors(['doctor_bmdc' => __('payment_errors.doctor_unknown')]);
+
+    $doctor = Doctor::factory()->create([...$number, 'full_name' => 'Dr Rima Sultana']);
+    $rule = ($this->rule)(['doctor_bmdc' => 'SAMPLE-45678', 'mode' => 'audio', 'min_amount_taka' => 600]);
+    expect($rule->doctor_id)->toBe($doctor->id);
+    ($this->press)($rule, 'on')->assertSessionHasNoErrors();
+    Back::signIn($this->ben);
+    expect(Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0]['setting'])->toContain('Dr Rima Sultana')
+        ->toContain(Words::get('perks_admin.mode.audio'))->toContain(Words::get('perks_admin.rules.from_price', ['from' => Words::get('perks_admin.discount.fixed', ['taka' => 600])]));
+
+    // Suspended later: the rule still says whose it is, and nobody makes a new one for them.
+    Back::signIn($this->ann);
+    Perks::past('doctors', $doctor->id, ['status' => 'suspended', 'is_bookable' => false]);
+    expect(($this->row)()['doctor'])->toBe('Dr Rima Sultana');
+    ($this->write)('', ($this->form)(['doctor_bmdc' => 'SAMPLE-45678']))->assertSessionHasErrors(['doctor_bmdc' => __('payment_errors.doctor_unknown')]);
 });
 
 it('takes only what makes sense', function (array $with, string $field): void {
