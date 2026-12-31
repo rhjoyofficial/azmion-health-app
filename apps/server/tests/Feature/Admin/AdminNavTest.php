@@ -106,6 +106,9 @@ const ADMIN_NAV_LEAVES = [
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
+    // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
+    'audit-log' => ['reports > audit-log', '/admin/audit', ['foundation.audit.read']],
+    'recording-views' => ['reports > recording-views', '/admin/recording-views', ['foundation.audit.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 
