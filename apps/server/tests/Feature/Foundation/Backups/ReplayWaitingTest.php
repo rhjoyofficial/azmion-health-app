@@ -12,6 +12,7 @@ use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use App\Modules\Accounts\Support\SwitchedOff;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Backups\OutsideLog;
 use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
 use App\Modules\Foundation\Models\BackupRun;
@@ -174,3 +175,20 @@ it('leaves an application with the reviewers that is with them in the copy', fun
     expect(w25q_replay())->toBe(1)->and(w25q_proof())->toMatchArray(['waiting' => ["doctors {$doctor->id}: under_review"], 'failed' => []])
         ->and(w25q_replay(confirmed: true))->toBe(0)->and($doctor->refresh()->status)->toBe('under_review');
 });
+
+/** One night buries several applications in one run. */
+it('does not let the one that waits hide the others of the same night', function (string $status, bool $isHeld, bool $goes): void {
+    $waits = ApplicationErasureFixtures::application($isHeld ? 'draft' : 'under_review');
+    if ($isHeld) {
+        LegalHold::factory()->create(['person_id' => Person::factory()->create(['user_id' => $waits->user_id])->id, 'consult_id' => null, 'released_at' => null]);
+    }
+    $other = ApplicationErasureFixtures::application($status);
+    $run = (string) Str::uuid7();
+    $line = static fn (Doctor $doctor): array => ['id' => (string) Str::uuid7(), 'type' => 'doctors', 'record' => $doctor->id, 'person' => null, 'method' => 'tombstoned', 'trigger' => 'retention',
+        'rule' => 'doctors.draft_keep_days', 'value' => '30', 'files' => 0, 'run' => $run, 'at' => '2027-01-15T05:00:00.000000Z'];
+    app(OutsideLog::class)->write(2, $this->clock->now()->addDay(), app(OutsideLog::class)->read(1)['sha256'], [$line($waits), $line($other)]);
+
+    expect(w25q_replay())->toBe(1)->and(w25q_proof()[$isHeld ? 'held' : 'waiting'])->toHaveCount(1)->and(w25q_proof()['failed'])->toBe($goes ? [] : ["doctors {$other->id}"])
+        ->and(Doctor::query()->whereKey($other->id)->whereNull('erased_at')->exists())->toBe(! $goes)
+        ->and(w25q_replay(confirmed: true))->toBe($goes ? 0 : 1);
+})->with(['one waits, the other goes' => ['draft', false, true], 'one is held, the other goes' => ['draft', true, true], 'one waits, the other cannot go' => ['approved', false, false]]);
