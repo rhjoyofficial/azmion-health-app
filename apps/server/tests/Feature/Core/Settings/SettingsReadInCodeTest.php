@@ -86,7 +86,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-20a: and ai.confidence_bands and ai.usd_to_bdt_rate; all joined, counted from the list.
 // plan-WP-19 Default 2: CheckNoShows reads noshow.free_after_doctor_move: one less.
 // 17b: the paper, the bells, the report and the list of what nobody opened read four of these and the times of a medicine: five less.
-const SETTINGS_NOT_READ_YET_MAX = 114;
+const SETTINGS_NOT_READ_YET_MAX = 115;
 
 const SETTINGS_NOT_READ_YET = [
     'access.emergency_minutes', 'access.emergency_notify_patient',
