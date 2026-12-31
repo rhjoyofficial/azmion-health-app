@@ -88,6 +88,7 @@ final readonly class ConsultsReport implements Report
         }
         [$fields, $doctors] = [Names::fields(), Names::doctors()];
         foreach (RowPieces::of($this->all($ask)) as $row) {
+            /** @var object{day: string, number: string, speciality_id: string, doctor_id: string, mode: string, kind: string, outcome: string, by_side: string|null, wait_s: int|null, length_s: int|null} $row */
             $is = static fn (string $outcome): int => $row->outcome === $outcome ? 1 : 0;
             yield [
                 'day' => $row->day, 'booking' => $row->number, 'field' => $fields[$row->speciality_id] ?? null, 'doctor' => $doctors[$row->doctor_id] ?? null,
@@ -144,10 +145,18 @@ final readonly class ConsultsReport implements Report
         return $averages;
     }
 
+    /**
+     * @param  literal-string  $at
+     * @return literal-string
+     */
+    private static function day(string $at): string
+    {
+        return "to_char({$at} AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM-DD') AS day";
+    }
+
     /** Read from the rows themselves and not from the numbers: the sums at the end hold the two against each other. */
     private function all(Ask $ask): Builder
     {
-        $day = static fn (string $at): string => "to_char({$at} AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM-DD') AS day";
         $only = static function (Builder $query, string $at, string $mode) use ($ask): Builder {
             $query->where($at, '>=', $ask->span->begins())->where($at, '<', $ask->span->ends());
             foreach (['field' => 'b.speciality_id', 'mode' => $mode, 'kind' => 'b.kind'] as $part => $column) {
@@ -160,14 +169,14 @@ final readonly class ConsultsReport implements Report
         $done = DB::table('consults as c')->join('bookings as b', 'b.id', '=', 'c.booking_id')->leftJoin('queue_entries as q', 'q.booking_id', '=', 'c.booking_id')
             ->where('c.status', 'closed')->whereIn('c.close_kind', ['signed', 'no_prescription'])
             ->select(['c.ended_at as at', 'c.id', 'b.number', 'b.speciality_id', 'c.doctor_id', 'c.mode', 'b.kind'])
-            ->selectRaw($day('c.ended_at'))->selectRaw("'done' AS outcome, NULL::text AS by_side")
+            ->selectRaw(self::day('c.ended_at'))->selectRaw("'done' AS outcome, NULL::text AS by_side")
             ->selectRaw(ConsultNumber::KINDS['wait_seconds'].'::bigint AS wait_s')->selectRaw(ConsultNumber::KINDS['call_seconds'].'::bigint AS length_s');
         $absent = DB::table('no_show_records as n')->join('bookings as b', 'b.id', '=', 'n.booking_id')->whereNull('n.overridden_at')
             ->select(['n.detected_at as at', 'n.id', 'b.number', 'b.speciality_id', 'b.doctor_id', 'b.mode', 'b.kind'])
-            ->selectRaw($day('n.detected_at'))->selectRaw("n.party || '_absent' AS outcome, NULL::text AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s");
+            ->selectRaw(self::day('n.detected_at'))->selectRaw("n.party || '_absent' AS outcome, NULL::text AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s");
         $cancelled = DB::table('bookings as b')->where('b.status', 'cancelled')
             ->select(['b.cancelled_at as at', 'b.id', 'b.number', 'b.speciality_id', 'b.doctor_id', 'b.mode', 'b.kind'])
-            ->selectRaw($day('b.cancelled_at'))->selectRaw("'cancelled' AS outcome, ".BookingsCancelled::BY.' AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s');
+            ->selectRaw(self::day('b.cancelled_at'))->selectRaw("'cancelled' AS outcome, ".BookingsCancelled::BY.' AS by_side, NULL::bigint AS wait_s, NULL::bigint AS length_s');
 
         return $only($done, 'c.ended_at', 'c.mode')->unionAll($only($absent, 'n.detected_at', 'b.mode'))->unionAll($only($cancelled, 'b.cancelled_at', 'b.mode'));
     }

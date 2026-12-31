@@ -51,6 +51,7 @@ final readonly class PayoutsReport implements Report
         $items = DB::table('payout_items as i')->join('payout_runs as b', 'b.id', '=', 'i.payout_run_id')->whereBetween('b.scheduled_for', [$ask->span->from, $ask->span->to])
             ->select(['i.id', 'i.doctor_id', 'i.amount_taka', 'i.status', 'b.status as batch'])->selectRaw('b.scheduled_for::timestamptz AS at, b.scheduled_for::text AS day');
         foreach (RowPieces::of($items) as $row) {
+            /** @var object{day: string, batch: string, doctor_id: string, status: string, amount_taka: int} $row */
             yield ['batch_day' => $row->day, 'batch_state' => Words::get("money_office.batch_state.{$row->batch}"), 'doctor' => $doctors[$row->doctor_id] ?? null,
                 'payout_state' => Words::get("reports.payout.{$row->status}"), 'payouts' => 1, 'amount' => (int) $row->amount_taka];
         }

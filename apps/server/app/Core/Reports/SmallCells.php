@@ -11,7 +11,7 @@ namespace App\Core\Reports;
  */
 final class SmallCells
 {
-    /** @param  array<string, int>  $counts  group => how many */
+    /** @param  array<array-key, int>  $counts  group => how many */
     public static function in(array $counts, int $min): HiddenCells
     {
         $counts = array_filter($counts);
@@ -59,8 +59,8 @@ final class SmallCells
     /**
      * Would the sum minus the cells that are shown tell one of these? Each holds at least 1, so a sum no larger than their number tells all.
      *
-     * @param  array<string, int>  $counts
-     * @param  list<string>  $hidden
+     * @param  array<array-key, int>  $counts
+     * @param  list<array-key>  $hidden
      */
     private static function tells(array $counts, array $hidden, int $min): bool
     {
@@ -70,7 +70,7 @@ final class SmallCells
     }
 
     /**
-     * @param  list<string>  $groups
+     * @param  list<array-key>  $groups
      * @return list<string>
      */
     private static function sorted(array $groups): array

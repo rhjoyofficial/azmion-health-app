@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Models;
+namespace App\Modules\Admin\Support;
 
+use App\Modules\Admin\Models\ReportExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;

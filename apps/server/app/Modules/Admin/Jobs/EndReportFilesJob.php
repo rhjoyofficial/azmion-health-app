@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Jobs;
 
 use App\Core\Files\FileStore;
-use App\Core\Files\StoredFile;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;

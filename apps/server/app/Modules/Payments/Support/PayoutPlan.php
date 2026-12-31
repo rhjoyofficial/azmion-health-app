@@ -10,7 +10,8 @@ use App\Core\Time\DhakaTime;
 use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /** On which days finance sends money to doctors, and what waits for it (plan-WP-24 decision 13). It only reminds: nothing is made or paid by it. */
 final readonly class PayoutPlan
@@ -28,14 +29,14 @@ final readonly class PayoutPlan
     /**
      * What was agreed to before the last day of the plan was over, and stands in no batch.
      *
-     * @return Builder<WithdrawalRequest> with `due_at`, the end of that day
+     * @return Builder rows of withdrawal_requests with `due_at`, the end of that day
      */
     public function waiting(): Builder
     {
         $end = DhakaTime::dayEnd($this->lastDay());
 
-        return WithdrawalRequest::query()->where('status', 'approved')->where('decided_at', '<', $end)
-            ->select('withdrawal_requests.*')->selectRaw('?::timestamptz AS due_at', [$end->subMinute()->format('Y-m-d H:i:s.uP')]);
+        return DB::query()->fromSub(WithdrawalRequest::query()->where('status', 'approved')->where('decided_at', '<', $end)
+            ->select(['id', 'decided_at'])->selectRaw('?::timestamptz AS due_at', [$end->subMinute()->format('Y-m-d H:i:s.uP')]), 'waiting');
     }
 
     /**

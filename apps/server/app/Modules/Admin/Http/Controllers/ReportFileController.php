@@ -6,7 +6,7 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Files\FileStore;
-use App\Core\Files\StoredFile;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ListQuery;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;

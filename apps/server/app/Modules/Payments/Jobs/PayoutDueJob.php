@@ -24,9 +24,9 @@ final class PayoutDueJob implements ShouldQueue
 
     public function handle(PayoutPlan $plan, MoneyNotices $notices, Clock $clock): void
     {
-        $oldest = $plan->isToday() ? $plan->waiting()->orderBy('decided_at')->orderBy('id')->first() : null;
+        $oldest = $plan->isToday() ? $plan->waiting()->orderBy('decided_at')->orderBy('id')->value('id') : null;
         if ($oldest !== null) {
-            $notices->finance(PayoutPlan::RIGHT, MoneyNotices::FOR_FINANCE_BATCH_DUE, new NotificationLink('withdrawal_request', $oldest->id), DhakaTime::date($clock->now()));
+            $notices->finance(PayoutPlan::RIGHT, MoneyNotices::FOR_FINANCE_BATCH_DUE, new NotificationLink('withdrawal_request', (string) $oldest), DhakaTime::date($clock->now()));
         }
     }
 }

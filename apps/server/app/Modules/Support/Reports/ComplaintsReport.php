@@ -80,6 +80,7 @@ final readonly class ComplaintsReport implements Report
             $cases->selectRaw("(coalesce({$is}, false))::int AS is_{$key}");
         }
         foreach (RowPieces::of($cases) as $row) {
+            /** @var object{day: string, number: string, category: string, status: string, days: int|null, is_open: int, is_in_time: int, is_late: int} $row */
             yield ['day' => $row->day, 'complaint' => $row->number, 'topic' => Words::get("complaints_desk.topic.{$row->category}"), 'state' => Words::get("complaints_desk.state.{$row->status}"),
                 'came' => 1, ...array_map(static fn (string $key): int => (int) $row->{"is_{$key}"}, array_combine(array_keys(self::ENDS), array_keys(self::ENDS))),
                 'days_needed' => $row->days === null ? null : (int) $row->days];
