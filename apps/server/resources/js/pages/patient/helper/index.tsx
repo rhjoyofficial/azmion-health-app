@@ -290,7 +290,9 @@ function Danger({
             {help === null ? null : (
                 <>
                     <Helplines lines={help.helplines} />
-                    <Hospitals hospitals={help.hospitals} place={null} />
+                    {help.hospitals.length === 0 ? null : (
+                        <Hospitals hospitals={help.hospitals} place={null} />
+                    )}
                 </>
             )}
             <p className="text-body text-text-primary">
