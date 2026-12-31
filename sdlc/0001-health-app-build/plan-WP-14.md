@@ -658,3 +658,13 @@ The numbers are estimates or come from made-up rows on this PC (see "Not proven"
 - **A code is counted as a try before anybody looks for it,** and given back when it is there. Before, many guesses at one moment were all looked for.
 - **Perks may use one class of Accounts,** `SectionPart`, for the paper form of a person's copy. Everything else goes through contracts of Payments (`AskedTerms`, `BasketSums`).
 - **How long the rows stay** (decided by the lead, 31 Dec 2026). A used code is a part of a money record and stays seven years (`retention.finance.years`). The row that waits for a finished consult (`perk_credits`) says how tokens were earned and is no money record: it stays five years (`retention.perks.years`). The condition: the book of the tokens must stay right without that row once it is deleted. 14b proves this with a test.
+
+## Departures of WP-14b (31 Dec 2026)
+
+- **The shop is a branch of its own,** `wp/14c-shop`, later (decided by the lead: main features first). With it come the link, the two feeds, `shop_purchases`, and the office pages for earn rules, sums of tokens and numbers of invites. Until then a taka earns what `tokens.default_earn_per_taka` says; that setting needs a second person.
+- **The rewards page is API only** (WP-31 builds the pages of the app). On the web the price step says how many tokens can be used now and when the first of them end, and the sign-up has the field for an invite code.
+- **Migrations:** `014020` (consults and invites earn) and `014025` (the tokens of sample people can be cleared). `perk_credits` came with 14a.
+- **`invite_redemptions.qualified_checkout_id` points at the basket,** not at `perk_credits`: that row goes after five years, the reward stays seven.
+- **The book stays right without the old rows.** The cause of a lot is asked only when the lot is made. `FillCreditsJob` looks 60 days back once there are older rows, so a row that was deleted after its years is not written again; and one basket can never have two lots.
+- **A wrong invite code at the sign-up is not refused.** The account is made without it, and the hint beside the field says so. In the app, where a login asks, the answer is `invite_wrong`.
+- **At a deletion** the row of the invite code and of the step stay, because others point at them. The code becomes another one that nobody knows, the numbers become 0.

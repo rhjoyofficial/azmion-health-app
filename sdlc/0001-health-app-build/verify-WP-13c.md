@@ -74,3 +74,4 @@ Branch `wp/13d-alarms`. All tests were seen red on the code of before, for the r
 | The line of the bank about a refund: arrived, only the part for the card, failed but paid, paid late under the first number | `BankFileTest` |
 | All of the part for the card is sent, never less | `RefundStoriesTest`, after every step of 40 random stories |
 | Wallet money on its way to a card, and a silent bank: back into the wallet only through two people | `WalletOutTest` |
+| The code and the tokens of a refund come back once, at the decision, whatever becomes of its money: it arrived late, it was let go by hand, it went into the wallet | `DiscountMoneyTest` |
