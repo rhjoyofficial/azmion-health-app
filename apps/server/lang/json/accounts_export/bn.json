@@ -11,6 +11,7 @@
     "accounts_export.label.booking_doctor_out": "ডাক্তার আসতে পারেননি",
     "accounts_export.label.booking_form": "ডাক্তারের জন্য ফরম",
     "accounts_export.label.booking_made": "বুক করা হয়েছে",
+    "accounts_export.label.ai_notes": "যতগুলো পরামর্শে ডাক্তারের জন্য AI নোট লিখেছে",
     "accounts_export.label.booking_missed": "না হওয়া পরামর্শ",
     "accounts_export.label.booking_moved": "সময় বদল",
     "accounts_export.label.booking_recording": "ডাক্তারের জন্য রেকর্ডিং",

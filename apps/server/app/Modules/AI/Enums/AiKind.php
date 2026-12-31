@@ -10,13 +10,16 @@ enum AiKind: string
     case VoiceNoteSummary = 'voice_note_summary';
     case PreVisitBrief = 'pre_visit_brief';
 
+    /** What one person said in one piece of the recording of a call. */
+    case Track = 'transcribe_track';
+
     /** A fixed sentence of the office: is the AI there? The only kind a company outside may ever get (ai_jobs_guard). */
     case Evaluation = 'evaluation';
 
     /** Which of its vendors a kind needs: the setting `ai.adapter.<this>` names him. */
     public function adapter(): string
     {
-        return $this === self::VoiceNoteSummary ? 'stt_batch' : 'llm';
+        return in_array($this, [self::VoiceNoteSummary, self::Track], true) ? 'stt_batch' : 'llm';
     }
 
     /** Listening may take longer than writing: the key into the setting `ai.answer_seconds`. */

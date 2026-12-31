@@ -9,6 +9,7 @@ use App\Modules\Accounts\Actions\Consent\HearConsultConsent;
 use App\Modules\Calls\Actions\Room\EndCall;
 use App\Modules\Calls\Enums\CallRole;
 use App\Modules\Calls\Enums\ConsultStatus;
+use App\Modules\Calls\Events\ConsentTakenBack;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Support\CallProblem;
@@ -45,6 +46,7 @@ final class TakeConsentBack
             }
             $role === CallRole::Doctor ? $this->heard($consult, $session) : $this->consent->takenBack($user, $consult->person_id, $consult->id);
         });
+        ConsentTakenBack::dispatch($consultId);
     }
 
     /** Heard by the doctor. Without a recording there is no proof of it, and the audit line of the end is all there is. */

@@ -16,10 +16,10 @@ final class AnswerForm
      *
      * @throws UnreadableAnswer
      */
-    public static function rows(array $result, string $name, int $most, array $names): array
+    public static function rows(array $result, string $name, int $most, array $names, bool $mayBeEmpty = false): array
     {
         $rows = $result[$name] ?? null;
-        if (array_keys($result) !== [$name] || ! is_array($rows) || ! array_is_list($rows) || $rows === [] || count($rows) > $most) {
+        if (array_keys($result) !== [$name] || ! is_array($rows) || ! array_is_list($rows) || ($rows === [] && ! $mayBeEmpty) || count($rows) > $most) {
             throw new UnreadableAnswer($name);
         }
         foreach ($rows as $row) {

@@ -10,11 +10,13 @@ use App\Modules\Accounts\Events\AiListeningChanged;
 use App\Modules\AI\Actions\Brief\ShowBrief;
 use App\Modules\AI\Contracts\AiWork;
 use App\Modules\AI\DataRights\AiDraftsSection;
+use App\Modules\AI\Listeners\FollowTheCall;
 use App\Modules\AI\Listeners\FollowTheVisit;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\AI\Settings\VendorModeIsTheCeiling;
 use App\Modules\AI\Work\BriefWork;
 use App\Modules\AI\Work\EvaluationWork;
+use App\Modules\AI\Work\TrackWork;
 use App\Modules\AI\Work\VoiceNoteWork;
 use App\Modules\Booking\Contracts\VisitBrief;
 use App\Modules\Booking\Events\BookingCancelled;
@@ -22,6 +24,8 @@ use App\Modules\Booking\Events\BookingConfirmed;
 use App\Modules\Booking\Events\BookingMoved;
 use App\Modules\Booking\Events\VisitWordsChanged;
 use App\Modules\Booking\Events\VisitWordsPurged;
+use App\Modules\Calls\Events\ConsentTakenBack;
+use App\Modules\Calls\Events\RecordingPieceSealed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -34,7 +38,7 @@ final class AIServiceProvider extends ServiceProvider
         $this->app->tag([AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class], SettingsService::CROSS_CHECKS);
         $this->app->bind(VisitBrief::class, ShowBrief::class);
         $this->app->tag(AiDraftsSection::class, PersonDataRegistry::SECTIONS);
-        $this->app->tag([VoiceNoteWork::class, BriefWork::class, EvaluationWork::class], AiWork::TAG);
+        $this->app->tag([VoiceNoteWork::class, BriefWork::class, TrackWork::class, EvaluationWork::class], AiWork::TAG);
     }
 
     public function boot(): void
@@ -43,6 +47,8 @@ final class AIServiceProvider extends ServiceProvider
         Event::listen([VisitWordsChanged::class, VisitWordsPurged::class], [FollowTheVisit::class, 'words']);
         Event::listen([BookingConfirmed::class, BookingMoved::class, BookingCancelled::class, VisitWordsChanged::class], [FollowTheVisit::class, 'visit']);
         Event::listen(AiListeningChanged::class, [FollowTheVisit::class, 'listening']);
+        Event::listen(RecordingPieceSealed::class, [FollowTheCall::class, 'piece']);
+        Event::listen(ConsentTakenBack::class, [FollowTheCall::class, 'takenBack']);
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group(__DIR__.'/routes/admin.php');
         }

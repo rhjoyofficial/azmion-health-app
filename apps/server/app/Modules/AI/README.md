@@ -27,7 +27,8 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - `Actions/Brief/ThrowAwayOld`: what the patient took back (a recording deleted or made anew, an answer emptied) goes with every draft that was made from it, in the request of the patient, and does not wait for a new brief. A draft remembers what it was made from (`VisitReader::given`). It runs too when the years of the form are over (`VisitWordsPurged`).
 - `Jobs/AiWatchman`: every minute, in the workers: takes up lost tasks, and leaves a mark when the service answered. Only the workers stand in the network of the service; the health check and the page of the office read the mark (`Core/Health/Checks/AiServiceCheck`).
 - `Support/Drafts`: the only class that writes drafts and deletes their words. Call it with the consult held (`Calls/Actions/HoldConsultById`).
-- `Actions/StopForPerson`: the person said no; everything that nobody has taken yet goes at once.
+- `Actions/StopForPerson` and `Actions/StopForConsult`: the person said no, or the consent was taken back in the call; everything that nobody has taken yet goes at once, the text of the call too.
+- `Actions/Transcript/HearPiece` and `Work/TrackWork` (WP-20b): each sealed piece of sound is written down once. The sound comes through `Calls/Support/OpenPiece` alone; a refusal there ends the task (`Contracts/SoundShut`). `Support/TalkText` is the only class that writes and deletes the text.
 - Lock order: consult, job, draft, items, usage.
 - Tests: `tests/Support/AiServiceFake` is the service as its contract describes it. `AiServiceContainerTest` runs against the real container and says "not proven here" without it.
 

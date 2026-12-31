@@ -11,6 +11,7 @@
     "accounts_export.label.booking_doctor_out": "The doctor could not come",
     "accounts_export.label.booking_form": "Form for the doctor",
     "accounts_export.label.booking_made": "Booked",
+    "accounts_export.label.ai_notes": "Consults for which a machine (AI) wrote notes for the doctor",
     "accounts_export.label.booking_missed": "Missed consult",
     "accounts_export.label.booking_moved": "Time changed",
     "accounts_export.label.booking_recording": "Recording for the doctor",

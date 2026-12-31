@@ -46,10 +46,10 @@ final class ConsultFacts
         return array_values(Consult::query()->where('person_id', $personId)->whereNotIn('status', ['closed', 'cancelled'])->pluck('id')->all());
     }
 
-    /** What the consult says itself. The person's own answer of today is asked beside it (AiListeningStatus). */
+    /** What the consult says itself, and nobody took the consent back in its call. The person's own answer of today is asked beside it (AiListeningStatus). */
     public function mayAiListen(string $consultId): bool
     {
-        return Consult::query()->whereKey($consultId)->where('ai_listening_allowed', true)->exists();
+        return Consult::query()->whereKey($consultId)->where('ai_listening_allowed', true)->exists() && ! OpenPiece::isShutByPatient($consultId);
     }
 
     /**
