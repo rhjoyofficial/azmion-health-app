@@ -63,6 +63,7 @@ final class ShowDutyDesk
             'doctors' => $seat === null ? 0 : count($this->seats->present(ShiftKind::InstantGp)),
             'offer' => $seat === null ? null : $this->offer($doctorId),
             'patient' => $seat === null ? null : $this->patient($user, $doctorId),
+            'boardUrl' => $seat === null ? null : '/console/duty/board',
             'lineUrl' => $seat !== null && $seat['isSupervisor'] && Gate::forUser($user)->allows(BookingPermissions::QUEUE_ASSIGN) ? '/console/duty/queue' : null,
         ];
     }

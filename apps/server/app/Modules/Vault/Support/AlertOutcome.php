@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Builder;
 /** What a doctor did about an alert (`critical_alerts.outcome`, plan-WP-18 decision 34). */
 enum AlertOutcome: string
 {
+    /** Spoken with, by a telephone outside the platform. */
     case ContactedPatient = 'contacted_patient';
+    /** Spoken with in the consult of this alert (CallAfterAlert); the server knows whether that is true. */
+    case CalledInApp = 'called_in_app';
     case AdvisedEmergency = 'advised_emergency';
     case NotReached = 'not_reached';
     case FalseAlarm = 'false_alarm';

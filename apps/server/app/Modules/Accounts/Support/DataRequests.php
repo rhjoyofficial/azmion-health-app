@@ -38,6 +38,9 @@ final class DataRequests
     /** Open, or accepted and waiting for its date: a person with a deletion in one of these gets no second one (CR-28). */
     public const array LIVE = [...self::OPEN, 'switched_off'];
 
+    /** Origin of a deletion that has to be done once more after the database came back from a copy (EraseAgain). Nobody asked for it, and nobody can keep the record. */
+    public const string RESTORE = 'restore';
+
     /** One open request per person for these types (the partial unique index of migration 003060). */
     public const array ONE_OPEN = ['export', 'deletion'];
 
@@ -157,6 +160,9 @@ final class DataRequests
     {
         if ($request->getAttribute('origin') === 'operations') {
             return $this->isRemovedPastWindow(Person::query()->findOrFail($request->person_id)) ? AskerRight::Holds : AskerRight::Lost;
+        }
+        if ($request->getAttribute('origin') === self::RESTORE) {
+            return AskerRight::Holds;
         }
         $asker = User::query()->find($request->requested_by);
         if ($request->type === 'deletion' && $request->status === 'switched_off') {

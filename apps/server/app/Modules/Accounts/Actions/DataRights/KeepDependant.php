@@ -41,6 +41,9 @@ final class KeepDependant
             // The manager may have left the family, or been switched off, while the locks were waited for.
             $this->guard->authorize($actor, $person->id, Scope::SwitchedOffRecord, Scope::Manage);
             $request = DataRightsRequest::query()->whereKey($found->id)->lockForUpdate()->firstOrFail();
+            if ($request->getAttribute('origin') === DataRequests::RESTORE) {
+                throw new AccountsProblem('request_step_not_open', 409);
+            }
             if ($request->status !== 'switched_off') {
                 throw new AccountsProblem(in_array($request->status, DataRequests::OPEN, true) ? 'request_step_not_open' : 'data_request_closed', 409);
             }

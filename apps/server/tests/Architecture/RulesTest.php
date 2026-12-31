@@ -520,8 +520,11 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
     'app/Core/Notify/EndMessagesOf.php' => 'was the person of this message erased while it was written? It looks for erased people on purpose, and shows nobody',
     'app/Core/Notify/LateRows.php' => 'the rows that still name an erased person: it looks for erased people on purpose, and shows nobody',
+    'app/Modules/Foundation/Support/EmergencyWindows.php' => 'doctors.erased_at, no person: an erased doctor has no open emergency access; Foundation may not ask Doctors',
     'app/Modules/Support/Support/LoginNames.php' => 'doctors.erased_at, the name of a doctor for our people; the name of a person is empty once they are erased',
     'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
+    'app/Modules/Foundation/Backups/Replay.php' => 'who was erased and stands here again after a restore: it looks at the record itself, and shows ids only',
+    'app/Core/Reports/Names.php' => 'doctors.erased_at, the names of the doctors in a report: no person is read',
     'app/Modules/Vault/Support/DutyRoster.php' => 'doctors.erased_at, the doctors on duty now: no person is read',
 ];
 
@@ -623,5 +626,7 @@ test('only EraseAccount builds an erasure run that names a person', function ():
 
     expect($planted)->toHaveCount(3)
         ->and(array_map(fn (string $hit): int => (int) preg_replace('/^.*:(\d+) .*$/', '$1', $hit) - 1, archRunsNamingAPerson([$fixture])))->toBe($planted)
-        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php'])))->toBe([]);
+        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php',
+            // The same erasure once more, after a restore from a copy (plan-WP-25 decision 14).
+            'app/Modules/Accounts/Actions/DataRights/EraseAgain.php'])))->toBe([]);
 });

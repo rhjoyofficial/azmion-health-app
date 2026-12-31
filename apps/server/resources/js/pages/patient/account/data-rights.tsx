@@ -443,6 +443,12 @@ export default function DataRights(props: DataRightsPageProps) {
                     days,
                     name: person?.name ?? '',
                 });
+    const copiesSentence =
+        props.copyDays === undefined
+            ? null
+            : t('accounts.data_rights.deletion_copies', {
+                  days: props.copyDays,
+              });
     const alone = own ? (me?.soleManagerOf ?? []) : [];
 
     const request = (
@@ -554,6 +560,7 @@ export default function DataRights(props: DataRightsPageProps) {
                     more: [
                         t('accounts.data_rights.deletion_confirm_more'),
                         waitSentence,
+                        copiesSentence,
                     ],
                     confirm: t('accounts.data_rights.deletion_confirm'),
                 }
@@ -671,6 +678,11 @@ export default function DataRights(props: DataRightsPageProps) {
                     {waitSentence ? (
                         <p className="text-body break-words text-text-primary">
                             {waitSentence}
+                        </p>
+                    ) : null}
+                    {copiesSentence ? (
+                        <p className="text-body break-words text-text-secondary">
+                            {copiesSentence}
                         </p>
                     ) : null}
                     {own && me?.handOverFirst ? (

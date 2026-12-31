@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation;
 
+use App\Core\Auth\Contracts\EmergencyAccessResolver;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Settings\SettingChanged;
 use App\Modules\Foundation\Http\Middleware\RequireFreshStepUp;
 use App\Modules\Foundation\Listeners\TwoStepListChanged;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use App\Modules\Foundation\Support\StepUpGateImpl;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
@@ -24,6 +26,8 @@ final class FactorsServiceProvider extends ServiceProvider
     {
         // Scoped: the answer depends on the request's user and device session.
         $this->app->scoped(StepUpGate::class, StepUpGateImpl::class);
+        // plan-WP-19 decision 22: who holds an open emergency access.
+        $this->app->bind(EmergencyAccessResolver::class, EmergencyWindows::class);
     }
 
     public function boot(Router $router): void

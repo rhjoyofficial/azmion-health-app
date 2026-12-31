@@ -16,6 +16,7 @@ final class NoticeRules
     private const array IN_ANY_CASE = [
         'accounts.deletion_accepted', 'accounts.dependant_deletion_accepted', 'accounts.removed_deletion_accepted',
         'accounts.deletion_last_notice', 'accounts.dependant_deletion_last_notice', 'accounts.removed_deletion_last_notice',
+        'accounts.restored_deletion_accepted', 'accounts.restored_deletion_last_notice',
         'accounts.account_deleted',
         'accounts.deletion_in_progress', 'accounts.removed_deletion_in_progress', 'accounts.dependant_deletion_requested', 'accounts.deletion_kept', 'accounts.deletion_accept_undone',
         'accounts.phone_move_requested', 'accounts.phone_return_requested',
@@ -111,7 +112,7 @@ final class NoticeRules
             'money.paid', 'money.checking', 'money.refund_on_its_way', 'money.refund_arrived', 'money.refund_in_wallet', 'money.refund_delayed',
             'money.request_answered', 'money.wrong_sum' => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held, words: self::PAYMENT_WORDS),
             // In the app alone, on purpose: "paid" has told of this payment already, and the others are work for the desk of finance.
-            'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck',
+            'money.receipt_ready', 'money.finance_held', 'money.finance_difference', 'money.finance_request', 'money.finance_refund_stuck', 'money.finance_batch_due',
             // The wallet and the dues (plan-WP-13 decision 49). Money for an account is told by SMS too: security.wallet_payout_asked.
             'money.wallet_payout_sent', 'money.wallet_payout_paid', 'money.wallet_payout_refused', 'money.wallet_payout_back', 'money.wallet_changed',
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,

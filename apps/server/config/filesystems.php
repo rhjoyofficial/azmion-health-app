@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // What leaves the database for a second place: the deletion log and the copies of the files (plan-WP-25). On a server its own volume.
+        'backup' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_ROOT', storage_path('app/backup')),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

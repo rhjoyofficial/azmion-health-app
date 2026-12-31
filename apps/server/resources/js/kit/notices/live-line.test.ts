@@ -13,7 +13,7 @@ const holding = (pattern: RegExp) =>
         pattern.test(readFileSync(join(root, name), 'utf8')),
     );
 
-it('stands in four files, and only "a doctor now", the day of a doctor, a call and the talk with the helper load the last three, once they stand', () => {
+it('stands in four files, and only "a doctor now", the board, the day of a doctor, a call and the talk with the helper load the last three, once they stand', () => {
     expect(holding(/from '@\/lib\/echo'/).toSorted()).toEqual([
         'kit/call/live.tsx',
         'kit/helper/live.tsx',
@@ -25,6 +25,8 @@ it('stands in four files, and only "a doctor now", the day of a doctor, a call a
         [
             'kit/queue/live',
             [
+                // The board of the shift (WP-19) hears when the line moves.
+                'pages/console/duty/board.tsx',
                 'pages/console/duty/index.tsx',
                 // The day of a doctor (WP-19) shows the same call for a patient.
                 'pages/console/home.tsx',

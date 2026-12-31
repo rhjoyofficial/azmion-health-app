@@ -9,6 +9,7 @@ use App\Core\Directory\DoctorNow;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
+use App\Core\Reports\Number;
 use App\Modules\Booking\Console\QueueCloseCommand;
 use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\CallPresence;
@@ -21,11 +22,17 @@ use App\Modules\Booking\Defaults\NoCall;
 use App\Modules\Booking\Defaults\NoReview;
 use App\Modules\Booking\Defaults\NoVisitBrief;
 use App\Modules\Booking\Defaults\PresenceUnknown;
+use App\Modules\Booking\Events\OfferChanged;
+use App\Modules\Booking\Events\QueueMoved;
 use App\Modules\Booking\Http\Support\HelpWithARefusal;
 use App\Modules\Booking\Listeners\EndHelpWithConsult;
 use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
+use App\Modules\Booking\Listeners\TellTheBoards;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Booking\Numbers\BookingsCancelled;
+use App\Modules\Booking\Numbers\BookingsComing;
+use App\Modules\Booking\Numbers\NoShows;
 use App\Modules\Booking\Policies\BookingPolicy;
 use App\Modules\Booking\Support\AssistNotices;
 use App\Modules\Booking\Support\AssistStillSays;
@@ -62,6 +69,9 @@ final class BookingServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag([BookingsComing::class, NoShows::class, BookingsCancelled::class], Number::TAG);
+
         // WP-16 binds its own; `If`, so the order of the providers does not matter. PaymentDoor and OwnMoney are bound by Payments.
         $this->app->bindIf(CallPresence::class, PresenceUnknown::class);
         // The AI module binds its own (plan-WP-20).
@@ -96,6 +106,7 @@ final class BookingServiceProvider extends ServiceProvider
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
         Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
         Event::listen(ConsultClosed::class, EndHelpWithConsult::class);
+        Event::listen([DutyStatusChanged::class, QueueMoved::class, OfferChanged::class], TellTheBoards::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([QueueCloseCommand::class]);

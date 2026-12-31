@@ -154,6 +154,9 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.dependant_deletion_kept' => ['একজন সদস্যের তথ্য আবার চালু', '{{name}}-এর তথ্য আবার চালু হয়েছে। কিছু মোছা হয়নি।', 'A record is open again', 'The record of {{name}} is open again. Nothing was deleted.'],
         'accounts.removed_deletion_accepted' => ['একজন সদস্যের তথ্য বন্ধ আছে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য এখন বন্ধ আছে। {{date}} তারিখের পর তা স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record is switched off', 'The record of a removed family member is switched off and is deleted for good after {{date}}. To keep it, contact us.'],
         'accounts.removed_deletion_last_notice' => ['একজন সদস্যের তথ্য মুছে যাবে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য {{date}} তারিখের পর স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record will be deleted', 'The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.'],
+        // plan-WP-25 decision 14: a record that was deleted came back from a copy, and waits for its second deletion. Nobody can keep it, so no button.
+        'accounts.restored_deletion_accepted' => ['মোছা তথ্য আবার মুছে যাবে', 'আগে মুছে ফেলা কিছু তথ্য সিস্টেম মেরামতের সময় ফিরে এসেছে। তা বন্ধ আছে, কেউ দেখতে পায় না। {{date}} তারিখের পর তা স্থায়ীভাবে মুছে যাবে। আপনার কিছু করতে হবে না।', 'Deleted data is deleted again', 'Data that was deleted before came back when we repaired our system. It is switched off and nobody sees it. After {{date}} it is deleted for good. You need not do anything.'],
+        'accounts.restored_deletion_last_notice' => ['মোছা তথ্য আবার মুছে যাবে', 'মেরামতের সময় ফিরে আসা তথ্য {{date}} তারিখের পর স্থায়ীভাবে মুছে যাবে। আপনার কিছু করতে হবে না।', 'Deleted data is deleted again', 'The data that came back when we repaired our system is deleted for good after {{date}}. You need not do anything.'],
         // To operations and the admins: the list shows which one, and why.
         'accounts.deletion_stopped' => ['একটি মোছার কাজ থেমে আছে', 'একটি মুছে ফেলার কাজ শেষ করা যায়নি। কিছু মোছা হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion stopped', 'A deletion could not be finished. Nothing was deleted. See the list of data requests.'],
         // To operations and the admins: the person is erased, a file of theirs is still there (review W8F2, H2).
@@ -253,6 +256,14 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.removed_deletion_last_notice' => [
             '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।',
             '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.',
+        ],
+        'accounts.restored_deletion_accepted' => [
+            '{{brand}}: মোছা তথ্য ফিরে এসেছে, বন্ধ আছে। {{date}}-এর পর মুছবে।',
+            '{{brand}}: Deleted data came back in a repair. It is switched off and is deleted for good after {{date}}. You need not do anything.',
+        ],
+        'accounts.restored_deletion_last_notice' => [
+            '{{brand}}: ফিরে আসা মোছা তথ্য {{date}}-এর পর স্থায়ীভাবে মুছবে।',
+            '{{brand}}: The deleted data that came back in a repair is deleted for good after {{date}}. You need not do anything.',
         ],
         'accounts.removed_deletion_in_progress' => [
             '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ দেখছি। রাখতে জানান।',
@@ -520,6 +531,20 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * To every admin, in the app and by mail (plan-WP-25; main, 31 Dec 2026): what of the backups is red and what to do. No name of a machine,
+     * no folder. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array BACKUPS = [
+        'staff.backup_database_red' => ['ডেটাবেসের ব্যাকআপ হচ্ছে না', 'ডেটাবেসের কপি হয়নি বা শেষ হয়নি। অ্যাপ চলছে, কিছু হারায়নি; কিন্তু এখন সার্ভার নষ্ট হলে নতুন তথ্য ফেরানো যাবে না। যিনি সার্ভার দেখেন তাঁকে আজই জানান। তিনি "ব্যাকআপ" নির্দেশিকা থেকে শুরু করবেন।', 'The database is not being backed up', 'The copy of the database was not made or did not finish. The app works and nothing is lost, but if the server broke now, new data could not be brought back. Tell the person who looks after the server today. The guide "Backups" says where to begin.'],
+        'staff.backup_files_red' => ['ফাইলের ব্যাকআপ হচ্ছে না', 'রোগী ও ডাক্তারদের ফাইলের কপি হয়নি, বা কোনো ফাইল পাওয়া যায়নি। যিনি সার্ভার দেখেন তাঁকে আজই জানান। তিনি "ব্যাকআপ" নির্দেশিকা থেকে শুরু করবেন।', 'The files are not being backed up', 'The copy of the files of patients and doctors was not made, or a file was not found. Tell the person who looks after the server today. The guide "Backups" says where to begin.'],
+        'staff.backup_restore_red' => ['ব্যাকআপ ফিরিয়ে দেখা যায়নি', 'প্রতি সপ্তাহে একটি কপি ফিরিয়ে দেখা হয়। এবার তা হয়নি, বা কপিতে ভুল পাওয়া গেছে। এটি ঠিক না হওয়া পর্যন্ত ব্যাকআপের ওপর ভরসা করবেন না। যিনি সার্ভার দেখেন তাঁকে আজই জানান।', 'A backup could not be restored', 'Every week a copy is restored to see that it can be read. This time that did not happen, or something in it was wrong. Do not rely on the backups until it is solved. Tell the person who looks after the server today.'],
+        'staff.backup_deletions_red' => ['মোছার তালিকা বাইরে যাচ্ছে না', 'যা মোছা হয়েছে তার তালিকা প্রতি ঘণ্টায় বাইরে রাখা হয়, যাতে ব্যাকআপ ফেরালে মোছা রোগী ফিরে না আসে। কয়েক ঘণ্টা ধরে তা হচ্ছে না। যিনি সার্ভার দেখেন তাঁকে আজই জানান।', 'The list of deletions is not sent out', 'What was deleted is written down outside every hour, so that a deleted patient does not come back with a restore. For some hours this has not happened. Tell the person who looks after the server today.'],
+        'staff.backup_well' => ['ব্যাকআপ আবার ঠিক আছে', 'ব্যাকআপের যে সমস্যার কথা জানানো হয়েছিল তা আর নেই। আপনার কিছু করতে হবে না।', 'The backups are well again', 'The problem with the backups that we told you about is over. There is nothing for you to do.'],
+    ];
+
+    /**
      * To the staff who read the message log (plan-WP-15 decision 6), in the app and by mail. {{pot}} is the name that the setting
      * `sms.daily_parts` gives it. As SECURITY.
      *
@@ -579,6 +604,18 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-19 decisions 22 and 23, in-app only: a record was opened in an emergency, to the admins and the medical leads, and to the
+     * patient's side when the window is over. No name, no reason and no health word.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array EMERGENCY = [
+        'staff.emergency_access' => ['জরুরি প্রবেশে একটি রেকর্ড খোলা হয়েছে', 'ডিউটির একজন ডাক্তার এটি খুলেছেন। কারণটি পড়ুন, আর ঠিক ছিল কি না লিখুন।', 'A record was opened in an emergency', 'A doctor on duty opened it. Read the reason and write whether it was right.'],
+        'staff.emergency_access_late' => ['জরুরি প্রবেশ দেখা বাকি আছে', '{{count}}টি জরুরি প্রবেশ সময়মতো দেখা হয়নি। আজই দেখুন।', 'Emergency accesses wait too long', '{{count}} emergency accesses were not looked at in time. Look at them today.'],
+        'record.emergency_opened' => ['জরুরি প্রয়োজনে একটি রেকর্ড খোলা হয়েছিল', 'ডিউটির একজন ডাক্তার {{date}} তারিখ {{time}}টায় রেকর্ডটি দেখেছেন। কে কী দেখেছেন, তা "কে দেখেছেন" পাতায় আছে।', 'A record was opened in an emergency', 'A doctor on duty looked at it on {{date}} at {{time}}. The page "who saw my data" says who and what.'],
+    ];
+
+    /**
      * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
@@ -630,6 +667,7 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.last_payout_paid' => ['আপনার বাকি আয় পাঠানো হয়েছে', 'টাকা আপনার অ্যাকাউন্টে পাঠানো হয়েছে। ব্যাংকে দেখাতে এক-দুই দিন লাগতে পারে।', 'The rest of your earnings was sent', 'The money was sent to your account. It can take a day or two until the bank shows it.'],
         'doctor.last_payout_failed' => ['আপনার বাকি আয় পৌঁছায়নি', 'টাকা আপনার অ্যাকাউন্টে পাঠানো যায়নি। টাকা আপনারই আছে। আমাদের অফিসে ফোন করুন।', 'The rest of your earnings did not arrive', 'The money could not be sent to your account. It is still yours. Please call our office.'],
         'money.finance_refund_stuck' => ['একটি ফেরত আটকে আছে', 'ব্যাংক একটি টাকা ফেরত নিচ্ছে না। টাকার পাতায় দেখুন।', 'A refund is stuck', 'The bank does not take a refund. See the money pages.'],
+        'money.finance_batch_due' => ['আজ টাকা পাঠানোর দিন', 'অনুমোদিত অনুরোধগুলো এখনো কোনো তালিকায় নেই। টাকার পাতায় তালিকা বানান।', 'A payout batch is due today', 'Requests that were agreed to stand in no batch yet. Make one on the money pages.'],
     ];
 
     /**
@@ -738,7 +776,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::BACKUPS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::EMERGENCY, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
@@ -751,7 +789,7 @@ final class NotificationTemplateSeeder extends Seeder
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
         }
-        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::DOCTOR_BOOKING_MAIL, ...self::SMS_POTS, ...self::BACKUPS, ...self::SUPPORT_DESK] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'bn', 'title' => $bnTitle, 'body' => $bnBody];
             $security[] = ['key' => $key, 'channel' => 'email', 'locale' => 'en', 'title' => $enTitle, 'body' => $enBody];
         }

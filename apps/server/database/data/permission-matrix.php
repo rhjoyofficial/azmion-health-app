@@ -1295,4 +1295,11 @@ return [
         'scope' => 'R: a written reason and a fresh PIN; exactly the rows that run had counted',
         'reason' => 'plan-WP-25, departure of 31 Dec: foundation.backups.read_status only looks, and what is deleted never comes back',
     ],
+    [
+        'key' => 'admin.reports.export', 'module' => 'M11', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Take a report away as a file',
+        'letters' => 'N N - N N N N N N S S N S A A*',
+        'scope' => 'as admin.reports.run, which it needs too: the file holds what the page shows this person, never more',
+        'reason' => 'plan-WP-24 decision 11: a file leaves the house, so it can be taken from a role that may still look',
+    ],
 ];

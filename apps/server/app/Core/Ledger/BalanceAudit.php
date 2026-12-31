@@ -55,6 +55,12 @@ final class BalanceAudit
         return $differences;
     }
 
+    /** Entries whose two sides are not equal. The poster writes none, so each is a row that was changed or lost. */
+    public function unequalEntries(): int
+    {
+        return (int) DB::connection($this->connection)->scalar('SELECT count(*) FROM (SELECT entry_id FROM journal_lines GROUP BY entry_id HAVING sum(debit_amount) <> sum(credit_amount)) wrong');
+    }
+
     /**
      * Debit-side balances minus credit-side balances of one book. Double entry keeps this at 0.
      */

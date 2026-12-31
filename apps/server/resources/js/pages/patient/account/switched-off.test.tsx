@@ -322,6 +322,14 @@ describe('my data rights: before somebody asks for a deletion', () => {
         expect(screen.queryByText(/two waits/)).toBeNull();
     });
 
+    it('says how long a sealed copy may still hold what was deleted', () => {
+        renderKit(<DataRights {...withRows()} copyDays={35} />);
+
+        expect(
+            screen.getByText(/backup copies.*gone 35 days after/),
+        ).toBeVisible();
+    });
+
     it('never says a number the server did not send', () => {
         renderKit(<DataRights {...withRows()} deletionWaitDays={undefined} />);
 

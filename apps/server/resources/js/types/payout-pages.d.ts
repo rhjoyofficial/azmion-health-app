@@ -179,8 +179,13 @@ export type BatchPage = {
     isMaker: boolean;
     approveUrl: string | null;
     cancelUrl: string | null;
+    /** POST with /csv or /xlsx behind it, after the PIN: the open lines with the whole account numbers (BankListFile). */
+    bankListUrl: string | null;
     listUrl: string;
 };
+
+/** The file itself, in base64: it stands nowhere on the server. */
+export type BankListFile = { name: string; mime: string; content: string };
 
 export type PayoutPageComponents = {
     'admin/money/withdrawals': WithdrawalsPage;

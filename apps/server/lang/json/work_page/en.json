@@ -97,5 +97,6 @@
     "work_page.refer.refused": "This can not be sent now.",
     "work_page.refer.unknown": "No answer came. Press again: it is sent only once.",
     "work_page.refer.loading": "Loading the doctors…",
-    "work_page.refer.failed": "The list could not be loaded"
+    "work_page.refer.failed": "The list could not be loaded",
+    "work_page.incident": "Something went wrong here"
 }

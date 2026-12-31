@@ -17,7 +17,9 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Actions\Recordings\RecordingRequests;
+use App\Modules\Admin\Jobs\DailyMetricsJob;
 use App\Modules\Admin\Jobs\DrawSampleJob;
+use App\Modules\Admin\Jobs\EndReportFilesJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\AI\Jobs\AiWatchman;
 use App\Modules\AI\Jobs\DueBriefsJob;
@@ -43,6 +45,8 @@ use App\Modules\Calls\Jobs\RingJob;
 use App\Modules\DoctorPortal\Jobs\DailyStatsJob;
 use App\Modules\DoctorPortal\Jobs\EndUnpaidChatsJob;
 use App\Modules\DoctorPortal\Jobs\GiveBackChatsJob;
+use App\Modules\DoctorPortal\Jobs\LateEmergencyReviewsJob;
+use App\Modules\DoctorPortal\Jobs\TellOfEmergencyAccessJob;
 use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
@@ -56,14 +60,17 @@ use App\Modules\Education\Jobs\EndOldUploadsJob;
 use App\Modules\Education\Jobs\RemoveShownFilmsJob;
 use App\Modules\Education\Jobs\StartFilmRunsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
+use App\Modules\Foundation\Jobs\ShipDeletionLogJob;
 use App\Modules\Foundation\Jobs\StaffWithoutNumberJob;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
+use App\Modules\Foundation\Jobs\WatchBackupsJob;
 use App\Modules\Payments\Jobs\AskOpenPaymentsJob;
 use App\Modules\Payments\Jobs\CountLatePapersJob;
 use App\Modules\Payments\Jobs\DueRefundsJob;
 use App\Modules\Payments\Jobs\IssueMissingPapersJob;
 use App\Modules\Payments\Jobs\NightlyCompareJob;
 use App\Modules\Payments\Jobs\NightlySumsJob;
+use App\Modules\Payments\Jobs\PayoutDueJob;
 use App\Modules\Payments\Jobs\PayShiftJob;
 use App\Modules\Payments\Jobs\RefuseOldHeldPaymentsJob;
 use App\Modules\Payments\Jobs\ReleaseEarningsJob;
@@ -110,6 +117,17 @@ Artisan::command('inspire', function () {
 // The job works out "yesterday" when it runs, not when this file is loaded.
 Schedule::job(new SealAuditDay)->dailyAt('00:10')->timezone('Asia/Dhaka');
 Schedule::command('audit:verify-seals')->dailyAt('00:40')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// A database that came back from a copy still holds who was deleted since: the app shuts itself until restore:replay has run (decision 14).
+Schedule::command('restore:door')->everyMinute()->withoutOverlapping(5);
+
+// What was deleted goes out of the database, so that a restore can take it away again (plan-WP-25 decision 13).
+Schedule::job(new ShipDeletionLogJob)->hourlyAt(5)->withoutOverlapping(30);
+
+// New files go to the second place every hour (decision 3): the database comes back to the last minutes, and its files with it. The
+// copies of the database and the restores start from outside the app (infra/local/backup/nightly.sh), where the key is.
+Schedule::job(new WatchBackupsJob)->everyTenMinutes()->withoutOverlapping(10);
+Schedule::command('backup:files')->hourlyAt(20)->withoutOverlapping(720)->runInBackground();
 
 // Partitions (plan-WP-02): keep this month and the next three ready for every partitioned table.
 Schedule::command('core:partitions')->monthlyOn(1, '01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
@@ -209,6 +227,8 @@ Schedule::job(new NightlySumsJob)->dailyAt(NightRuns::START)->timezone('Asia/Dha
 // Decisions 37 and 51: the shares whose days are over are ready to withdraw, and the hours of a shift whose own job was lost.
 Schedule::job(new PayShiftJob)->dailyAt('02:15')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new ReleaseEarningsJob)->dailyAt('05:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+// plan-WP-24 decision 13: on a day of the payout plan finance hears that a batch is due.
+Schedule::job(new PayoutDueJob)->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping(10);
 // Decisions 34 and 36: papers that were never written, and papers whose file was never made.
 Schedule::job(new IssueMissingPapersJob)->everyFiveMinutes()->withoutOverlapping();
 Schedule::job(new RenderPaperJob)->everyFiveMinutes()->withoutOverlapping();
@@ -314,5 +334,13 @@ Schedule::command('messages:end-old')->dailyAt('03:20')->timezone('Asia/Dhaka')-
 
 // Doctor chats (plan-WP-19 decision 24): what a doctor left without an answer waits for the next shift.
 Schedule::job(new GiveBackChatsJob)->everyMinute()->withoutOverlapping();
+// Emergency access (plan-WP-19 decision 23): the patient's side hears of it when it has ended, and what nobody looked at in time is told each morning.
+Schedule::job(new TellOfEmergencyAccessJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new LateEmergencyReviewsJob)->dailyAt('09:10')->timezone('Asia/Dhaka')->withoutOverlapping();
 // The numbers of the doctors (plan-WP-19 decision 25): the last three days anew, after the day is over.
 Schedule::job(new DailyStatsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The numbers of the first page of the admin panel (plan-WP-24 decision 4): the last three days anew.
+Schedule::job(new DailyMetricsJob)->dailyAt('01:30')->timezone('Asia/Dhaka')->withoutOverlapping(15);
+// The files of reports whose days are over.
+Schedule::job(new EndReportFilesJob)->hourlyAt(40)->withoutOverlapping(15);

@@ -17,6 +17,14 @@ use App\Core\Notify\Sms\SmsBinding;
 use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
+use App\Modules\Foundation\Backups\MomentOfTheSource;
+use App\Modules\Foundation\Backups\QuietMoment;
+use App\Modules\Foundation\Console\BackupBegin;
+use App\Modules\Foundation\Console\BackupEnd;
+use App\Modules\Foundation\Console\BackupFiles;
+use App\Modules\Foundation\Console\RestoreCheckCommand;
+use App\Modules\Foundation\Console\RestoreDoorCommand;
+use App\Modules\Foundation\Console\RestoreReplay;
 use App\Modules\Foundation\DataRights\StaffDataSection;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
 use App\Modules\Foundation\Http\Middleware\EnsureSurface;
@@ -65,6 +73,7 @@ final class FoundationServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(MomentOfTheSource::class, QuietMoment::class);
         // Decision 34, R21: the real permission sets replace Core's fail-closed NoPermissions (one instance per request).
         $this->app->scoped(PermissionSet::class);
         $this->app->scoped(PermissionLookup::class, fn ($app): PermissionSet => $app->make(PermissionSet::class));
@@ -103,6 +112,9 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->registerSessionMiddleware();
         $this->renderRefusedTokens();
         $this->loadRoutes();
+        if ($this->app->runningInConsole()) {
+            $this->commands([BackupBegin::class, BackupEnd::class, BackupFiles::class, RestoreCheckCommand::class, RestoreDoorCommand::class, RestoreReplay::class]);
+        }
     }
 
     /**

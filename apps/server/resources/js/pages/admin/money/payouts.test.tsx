@@ -326,6 +326,53 @@ describe('a batch', () => {
         }
     });
 
+    it('saves the list for the bank as a file, and says so', async () => {
+        const saved: Blob[] = [];
+        vi.stubGlobal(
+            'URL',
+            Object.assign(URL, {
+                createObjectURL: (file: Blob) => {
+                    saved.push(file);
+
+                    return 'blob:list';
+                },
+                revokeObjectURL: () => undefined,
+            }),
+        );
+        const click = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => undefined);
+        vi.mocked(requestJson).mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            data: {
+                name: 'bank-list.csv',
+                mime: 'text/csv',
+                content: btoa('1,Dr Test'),
+            },
+        });
+        renderKit(<Batch {...batch} />);
+        await press(w('en', 'money_office.bank_list.csv'));
+
+        expect(
+            await screen.findByText(w('en', 'money_office.bank_list.done')),
+        ).toBeInTheDocument();
+        expect(vi.mocked(requestJson).mock.lastCall).toEqual([
+            `${batch.bankListUrl}/csv`,
+        ]);
+        expect(await saved[0]?.text()).toBe('1,Dr Test');
+        expect(click).toHaveBeenCalledTimes(1);
+        click.mockRestore();
+    });
+
+    it('offers no list for the bank to whoever may not have it', () => {
+        renderKit(<Batch {...draft} />);
+
+        expect(
+            screen.queryByText(w('en', 'money_office.bank_list.title')),
+        ).toBeNull();
+    });
+
     it('says when the number could not be loaded', async () => {
         vi.mocked(requestJson).mockResolvedValueOnce({
             ok: false,

@@ -11,6 +11,7 @@ export function Disclosure({
     title,
     headingLevel = 3,
     defaultOpen = false,
+    onOpenChange,
     children,
     className,
 }: {
@@ -18,6 +19,8 @@ export function Disclosure({
     /** The level of the title in the page's outline. */
     headingLevel?: 2 | 3 | 4;
     defaultOpen?: boolean;
+    /** For a body that is fetched when it is opened. */
+    onOpenChange?: (open: boolean) => void;
     children: ReactNode;
     className?: string;
 }) {
@@ -32,7 +35,10 @@ export function Disclosure({
                     type="button"
                     aria-expanded={open}
                     aria-controls={panelId}
-                    onClick={() => setOpen(!open)}
+                    onClick={() => {
+                        setOpen(!open);
+                        onOpenChange?.(!open);
+                    }}
                     className="flex min-h-touch w-full items-center gap-3 rounded-sm px-1 py-3 text-left text-body-strong text-text-primary hover:bg-surface-sunken"
                 >
                     <span className="min-w-0 flex-1 break-words">{title}</span>

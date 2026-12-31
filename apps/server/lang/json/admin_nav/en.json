@@ -60,6 +60,8 @@
     "admin_nav.data_requests": "Data rights requests",
     "admin_nav.legal_holds": "Legal holds",
     "admin_nav.consent_texts": "Consent texts",
+    "admin_nav.reports_run": "Numbers and sums",
+    "admin_nav.report_files": "Report files",
     "admin_nav.consent_log": "Consent log",
     "admin_nav.doctor_applications": "Doctor applications",
     "admin_nav.duty_roster": "Duty roster",
@@ -79,5 +81,6 @@
     "admin_nav.deletions": "Deletions",
     "admin_nav.audit_log": "Audit log",
     "admin_nav.recording_views": "Looks at recordings",
-    "admin_nav.help_patients": "Help a patient"
+    "admin_nav.help_patients": "Help a patient",
+    "admin_nav.incident": "Something went wrong"
 }

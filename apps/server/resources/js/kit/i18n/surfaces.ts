@@ -216,6 +216,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'rx_office',
         'rx_page',
         'vault_pages',
+        'work_emergency',
         'work_page',
         'work_shelf',
     ],
@@ -237,6 +238,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'console_day',
         'console_vault',
         'console_videos',
+        // WP-19: requests about signed papers.
+        'corrections',
         'data',
         'doctors',
         'duty_desk',
@@ -244,6 +247,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'fees',
         'forms',
+        // WP-19: "something went wrong".
+        'incident',
         'nav',
         'notices',
         'questions',
@@ -263,6 +268,8 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'videos_common',
         'vault_values',
         'work_chats',
+        // The way to the question of an emergency access stands on the desk, on a danger value and on a chat.
+        'work_emergency',
         'work_numbers',
         'work_office',
         'work_shelf',
@@ -307,6 +314,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'message_texts',
         'money_office',
+        'incident',
         'nav',
         'notices',
         'office_orders',
@@ -317,6 +325,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'partner_desk',
         'partners',
         'perks_admin',
+        'reports',
         'reviews_desk',
         'roster',
         'roster_swaps',
@@ -326,6 +335,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'rx_page',
         'schedule',
         'site_videos',
+        'staff_home',
         'support_office',
         // WP-22: a lab adds a report; what is wrong with a file is said as to a patient.
         'vault_pages',

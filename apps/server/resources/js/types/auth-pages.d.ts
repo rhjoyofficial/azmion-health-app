@@ -276,10 +276,50 @@ export type PhoneChangeProps = {
 
 /** AD-03 admin home with the active role picker (component `admin/home`). */
 export type AdminHomePageProps = {
+    /** Emergency accesses nobody looked at in time (plan-WP-19 decision 23); null for who may not, and when there is none. */
+    lateEmergencies: { count: number; url: string } | null;
     roles: { code: string; name: string }[];
     activeRole: string | null;
     /** POST { role } */
     actions: { setActiveRole: string };
+    /** Null where the module that counts is not there. */
+    work?: StaffHomeWork | null;
+};
+
+/** The numbers and the desk of the first page (AD-04, AD-05; plan-WP-24 decisions 4, 5 and 9). */
+export type StaffHomeWork = {
+    asOf: string;
+    span: 'day' | 'month';
+    /** YYYY-MM: the month the numbers speak of, for whoever sees only months. */
+    month: string | null;
+    tiles: StaffTile[];
+    desk: StaffDeskLine[];
+    /** For an administrator: POST {url}/{YYYY-MM-DD}/again */
+    againUrl: string | null;
+};
+
+export type StaffTile = {
+    /** Its words: staff_home.number.{key}.name and .what */
+    key: string;
+    unit: 'count' | 'taka' | 'seconds';
+    state: 'shown' | 'empty' | 'small' | 'unread';
+    value: number | null;
+    /** The day or the month before; null when it was not counted or is too small to show. */
+    before: number | null;
+    url: string | null;
+};
+
+export type StaffDeskLine = {
+    /** Its words: staff_home.desk.{key} */
+    key: string;
+    isUnread: boolean;
+    count: number | null;
+    hasMore: boolean;
+    since: string | null;
+    /** `since` is the date it was due, not since when it waits. */
+    isDue: boolean;
+    late: number;
+    url: string | null;
 };
 
 /** The home of the console: the day of the doctor (component `console/home`, plan-WP-19 decision 1). */

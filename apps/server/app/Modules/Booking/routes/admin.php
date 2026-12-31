@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Booking\Http\Controllers\Admin\DoctorOutController;
 use App\Modules\Booking\Http\Controllers\Admin\NoShowController;
 use App\Modules\Booking\Http\Controllers\Admin\OfficeBookingController;
+use App\Modules\Booking\Http\Controllers\FormWithReasonController;
 use App\Modules\Booking\Http\Middleware\LimitOfficeSearch;
 use App\Modules\Booking\Support\BookingPermissions;
 use Illuminate\Support\Facades\Route;
@@ -23,4 +24,11 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
         Route::post('bookings/{booking}/called', [OfficeBookingController::class, 'called'])->middleware('can:'.BookingPermissions::CHANGE)->name('called');
         // WP-12b group H (decision 42): a person overrules a no-show.
         Route::post('bookings/{booking}/no-show', NoShowController::class)->middleware('can:'.BookingPermissions::NO_SHOW_OVERRIDE)->name('no-show');
+    });
+
+// The medical lead reads the form of any booking with a written reason (plan-WP-19 decision 20). They have no list of bookings.
+Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'auth-page', 'can:'.BookingPermissions::INTAKE_READ, 'throttle:api'])
+    ->name('admin.booking-forms.')->whereUuid(['booking', 'file'])->controller(FormWithReasonController::class)->group(function (): void {
+        Route::post('bookings/{booking}/form', 'show')->name('show');
+        Route::get('booking-forms/voice-notes/{file}', 'voiceNote')->middleware('signed')->name('voice-note');
     });

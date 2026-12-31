@@ -12,3 +12,4 @@ require __DIR__.'/cms.php';
 require __DIR__.'/cms-topics.php';
 require __DIR__.'/recordings.php';
 require __DIR__.'/audit.php';
+require __DIR__.'/work.php';

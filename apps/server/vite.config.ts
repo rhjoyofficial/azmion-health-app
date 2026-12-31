@@ -67,11 +67,12 @@ const chunkGroups = [
     },
     // What stands in the frame of every area: the sheet, the button, the banners, the top bar with its switches, the frame of the
     // pages before the sign-in, which is the one of the website, with the number 999 in its footer. Whatever a signed-in
-    // page shares with the website belongs here: from the group "site" it would bring the whole website along (page-weight test).
+    // page shares with the website belongs here, like the row that opens and closes: from the group "site" it would bring the
+    // whole website along (page-weight test).
     {
         name: 'frame',
         test: ours(
-            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/badge|kit/feedback/state-block|kit/layouts/(?:slots|website-layout)|kit/navigation/(?:bars|website-top-bar)',
+            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/(?:badge|disclosure)|kit/feedback/state-block|kit/layouts/(?:slots|website-layout)|kit/navigation/(?:bars|website-top-bar)',
         ),
         priority: 30,
     },

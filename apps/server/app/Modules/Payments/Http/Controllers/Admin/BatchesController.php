@@ -6,8 +6,10 @@ namespace App\Modules\Payments\Http\Controllers\Admin;
 
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
+use App\Core\Sheets\SheetWriter;
 use App\Core\Ui\Words;
 use App\Modules\Payments\Actions\Payouts\ApproveBatch;
+use App\Modules\Payments\Actions\Payouts\BankList;
 use App\Modules\Payments\Actions\Payouts\CancelBatch;
 use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\MakeBatch;
@@ -77,6 +79,16 @@ final class BatchesController
     public function account(Request $request, string $run, string $item, ReadItemAccount $read): JsonResponse
     {
         return new JsonResponse($read->handle(MoneyToast::staff($request), self::item($run, $item)), headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * JSON as well: the file stands in the answer and in no folder of ours.
+     *
+     * @param  key-of<SheetWriter::MIME>  $format
+     */
+    public function bankList(Request $request, string $run, string $format, BankList $list): JsonResponse
+    {
+        return new JsonResponse($list->handle(MoneyToast::staff($request), strtolower($run), $format), headers: ['Cache-Control' => 'no-store, private']);
     }
 
     public function failed(MoneyNoteRequest $request, string $run, string $item, ItemFailed $failed): RedirectResponse

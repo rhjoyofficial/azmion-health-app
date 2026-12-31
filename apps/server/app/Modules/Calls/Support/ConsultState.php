@@ -28,11 +28,13 @@ final readonly class ConsultState
         public bool $closedForDoctor,
         public ?string $serviceOutcome,
         public ?CarbonImmutable $followupUntil = null,
+        /** The shift whose doctor took it; null: a booked one. */
+        public ?string $dutyShiftId = null,
     ) {}
 
     public static function of(Consult $consult): self
     {
         return new self($consult->id, $consult->booking_id, $consult->person_id, $consult->doctor_id, $consult->status, $consult->mode, $consult->label, $consult->ended_at,
-            $consult->closed_at, $consult->close_kind, $consult->closed_by, $consult->closed_for_doctor, $consult->service_outcome, $consult->followup_window_until);
+            $consult->closed_at, $consult->close_kind, $consult->closed_by, $consult->closed_for_doctor, $consult->service_outcome, $consult->followup_window_until, $consult->duty_shift_id);
     }
 }

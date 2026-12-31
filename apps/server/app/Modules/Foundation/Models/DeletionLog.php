@@ -36,7 +36,6 @@ final class DeletionLog extends Model
         return [
             'files_deleted' => 'integer',
             'deleted_at' => 'immutable_datetime',
-            'shipped_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }

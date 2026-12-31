@@ -16,6 +16,9 @@
     "work_errors.chat_own_side": "This chat is not for you. Another doctor takes it.",
     "work_errors.chat_answered": "This chat has its answer already.",
     "work_errors.chat_over": "This chat is closed.",
+    "work_errors.emergency_reason_short": "Write in at least 20 letters why you need the record now.",
+    "work_errors.emergency_own_side": "This patient is you or somebody of your side. Another doctor on duty has to look.",
+    "work_errors.emergency_nobody_to_tell": "Nobody else can be told, so the record stays closed. Please call the office.",
     "work_errors.own_consult": "You were part of this consult, or it is about somebody of your side. Somebody else has to look at it.",
     "work_errors.case_unknown": "What was said cannot be opened for this case."
 }

@@ -22,7 +22,8 @@ final class AccountWayBack implements WayBack
     {
         $personId = Person::query()->where('user_id', $userId)->value('id');
         $request = is_string($personId) ? (SwitchedOff::requestsOf([$personId])[$personId] ?? null) : null;
-        if ($request === null || $request->erase_after === null) {
+        // Somebody who was erased already and is here from a copy again has none (EraseAgain).
+        if ($request === null || $request->erase_after === null || $request->getAttribute('origin') === DataRequests::RESTORE) {
             return null;
         }
 

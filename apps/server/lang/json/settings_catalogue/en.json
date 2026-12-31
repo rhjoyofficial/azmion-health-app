@@ -1,4 +1,5 @@
 {
+    "settings_catalogue.group.desk": "Work desk",
     "settings_catalogue.group.brand": "Brand",
     "settings_catalogue.group.lang": "Language",
     "settings_catalogue.group.system": "System",
@@ -41,6 +42,7 @@
     "settings_catalogue.group.api": "API",
     "settings_catalogue.group.app": "Apps",
     "settings_catalogue.group.fraud": "Fraud",
+    "settings_catalogue.group.backup": "Backups",
     "settings_catalogue.group.doctors": "Doctors",
     "settings_catalogue.group.doctor_emergency": "A doctor who cannot come",
     "settings_catalogue.group.shifts": "Shifts",
@@ -837,6 +839,8 @@
     "settings_catalogue.rate_limits.service_orders.description": "Rate limit on orders at partner labs and pharmacies, per user: [count, minutes].",
     "settings_catalogue.rate_limits.partner_actions.label": "Steps of partners",
     "settings_catalogue.rate_limits.partner_actions.description": "Rate limit on what a login of a partner does with orders, per user: [count, minutes].",
+    "settings_catalogue.rate_limits.emergency_access.label": "Emergency access per doctor",
+    "settings_catalogue.rate_limits.emergency_access.description": "How often one doctor may open a record in an emergency: a count per number of minutes.",
     "settings_catalogue.services.pay_minutes_medicine.label": "Minutes to pay for medicines",
     "settings_catalogue.services.pay_minutes_medicine.description": "Minutes in which the price that a pharmacy named for medicines can be paid.",
     "settings_catalogue.services.medicine_orders_open_max.label": "Open medicine orders of one person",
@@ -880,5 +884,17 @@
     "settings_catalogue.retention.brake_least_rows.label": "Deletion brake: always allowed",
     "settings_catalogue.retention.brake_least_rows.description": "So few rows never stop the nightly deletion, however small the table is.",
     "settings_catalogue.retention.service_checks.days.label": "Service check retention",
-    "settings_catalogue.retention.service_checks.days.description": "Days the minute checks of our services are kept."
+    "settings_catalogue.retention.service_checks.days.description": "Days the minute checks of our services are kept.",
+    "settings_catalogue.retention.backups.days.label": "Backup retention",
+    "settings_catalogue.retention.backups.days.description": "Days a copy of the database and of a deleted file is kept. We promise nobody more than 35.",
+    "settings_catalogue.backup.full_weekday.label": "Weekday of the full copy",
+    "settings_catalogue.backup.full_weekday.description": "The other nights copy what changed (ISO: 1 = Monday, 7 = Sunday).",
+    "settings_catalogue.backup.drill_weekday.label": "Weekday of the restore test",
+    "settings_catalogue.backup.drill_weekday.description": "On this day a copy is restored to see that it can be read (ISO: 1 = Monday, 7 = Sunday).",
+    "settings_catalogue.reports.max_rows.label": "Rows in one report file",
+    "settings_catalogue.reports.max_rows.description": "Rows a file of a report may have. Above it the page asks for fewer days.",
+    "settings_catalogue.reports.max_days.label": "Days in one report",
+    "settings_catalogue.reports.max_days.description": "Days that one report may cover.",
+    "settings_catalogue.desk.late_hours.label": "Work is late after",
+    "settings_catalogue.desk.late_hours.description": "Hours after which work on the desk is late when it has no date of its own."
 }

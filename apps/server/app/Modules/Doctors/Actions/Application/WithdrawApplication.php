@@ -22,6 +22,8 @@ use Illuminate\Support\Str;
  */
 final class WithdrawApplication
 {
+    public const string RULE = 'doctors.application.withdrawn';
+
     public function __construct(
         private readonly OwnDoctor $own,
         private readonly VerifyPin $verifyPin,
@@ -34,7 +36,7 @@ final class WithdrawApplication
         $doctor = $this->own->get($user);
         $this->verifyPin->handle($user, $pin);
 
-        $run = new ErasureRun('data_rights', 'doctors.application.withdrawn', 'own request', (string) Str::uuid7());
+        $run = new ErasureRun('data_rights', self::RULE, 'own request', (string) Str::uuid7());
         $outcome = $this->erase->handle($doctor->id, fn (Doctor $now): ?ErasureRun => $now->status === DoctorStatus::Draft->value ? $run : null);
 
         match ($outcome) {

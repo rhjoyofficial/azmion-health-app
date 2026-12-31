@@ -54,6 +54,15 @@ final readonly class ListWalletPayouts
         ];
     }
 
+    /** @return array{0: Builder<WalletPayout>, 1: Builder<WalletPayout>} the two kinds of needsAHand() */
+    public static function waiting(): array
+    {
+        return [
+            WalletPayout::query()->whereNull('payment_id')->whereIn('status', ['requested', 'approved']),
+            WalletPayout::query()->where('status', 'initiated')->whereIn('id', self::unclear()->select('wallet_payout_id')),
+        ];
+    }
+
     /**
      * To an account and not ended, or to a card and nobody knows how it ends; the oldest first, one more than are shown. Two questions,
      * for each has its index: one question with an "or" would read the whole table.
@@ -62,8 +71,9 @@ final readonly class ListWalletPayouts
      */
     private function needsAHand(): Collection
     {
-        return self::oldest(WalletPayout::query()->whereNull('payment_id')->whereIn('status', ['requested', 'approved']))
-            ->concat(self::oldest(WalletPayout::query()->where('status', 'initiated')->whereIn('id', self::unclear()->select('wallet_payout_id'))))
+        [$toAccounts, $unclear] = self::waiting();
+
+        return self::oldest($toAccounts)->concat(self::oldest($unclear))
             ->sortBy([['created_at', 'asc'], ['id', 'asc']])->take(self::AT_ONCE + 1)->values();
     }
 
