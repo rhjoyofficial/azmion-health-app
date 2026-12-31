@@ -29,6 +29,7 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-20.md`. Here is the one pla
 - `Support/Drafts`: the only class that writes drafts and deletes their words. Call it with the consult held (`Calls/Actions/HoldConsultById`).
 - `Actions/StopForPerson`: the person said no; everything that nobody has taken yet goes at once.
 - Lock order: consult, job, draft, items, usage.
+- **No line of a talk keeps words out of the health record.** Such words are stale the moment a right ends. A line stores neutral words and what it points at (`ai_chat_messages.prescription_item_id`); the name and the text are read at each reading through the door of the module that owns them, with the right of that moment (`Support/Helper/MedicineLines`, `Prescriptions/Reads/OwnMedicines`). That door writes the access log itself. The worker reads no prescription: which medicine a question names is found when it is sent.
 - Tests: `tests/Support/AiServiceFake` is the service as its contract describes it. `AiServiceContainerTest` runs against the real container and says "not proven here" without it.
 
 ## For later work packages

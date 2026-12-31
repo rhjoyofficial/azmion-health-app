@@ -17,6 +17,6 @@ final readonly class ShowMedicines
     public function handle(User $user, string $personId): array
     {
         return $this->texts->isOn()
-            ? array_map(static fn (array $one): array => ['id' => $one['id'], 'name' => $one['name']], $this->medicines->of($user, $personId)) : [];
+            ? array_map(static fn (array $one): array => ['id' => $one['id'], 'name' => $one['name']], $this->medicines->all($user, $personId)) : [];
     }
 }

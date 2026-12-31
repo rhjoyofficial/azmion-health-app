@@ -99,11 +99,16 @@ return new class extends Migration
                 ADD COLUMN client_key uuid NULL,
                 ADD COLUMN source_type text NULL,
                 ADD COLUMN source_id uuid NULL,
+                ADD COLUMN prescription_item_id uuid NULL,
+                ADD CONSTRAINT ai_chat_messages_prescription_item_id_foreign FOREIGN KEY (prescription_item_id) REFERENCES prescription_items (id) ON DELETE RESTRICT,
+                -- The text about a medicine is shown through the right to its prescription, so the line has to name it.
+                ADD CONSTRAINT ai_chat_messages_medicine_check CHECK (source_type <> 'medicine_explanation' OR prescription_item_id IS NOT NULL),
                 ADD CONSTRAINT ai_chat_messages_source_check CHECK ((source_type IS NULL) = (source_id IS NULL)),
                 ADD CONSTRAINT ai_chat_messages_source_type_check CHECK (source_type IN ('helper_topic','medicine_explanation','speciality')),
                 DROP CONSTRAINT ai_chat_messages_refusal_reason_check,
                 ADD CONSTRAINT ai_chat_messages_refusal_reason_check CHECK (refusal_reason IN ('switch_off','dose_change','diagnosis_request',
                     'out_of_scope','not_own_medicine','better_doctor','no_approved_text','unsafe_reply'));
+            CREATE INDEX ai_chat_messages_prescription_item_id_index ON ai_chat_messages (prescription_item_id);
             CREATE UNIQUE INDEX ai_chat_messages_client_key_unique ON ai_chat_messages (session_id, client_key) WHERE client_key IS NOT NULL;
 
             -- Q: my open talk about this person.
@@ -166,6 +171,7 @@ return new class extends Migration
                 ADD CONSTRAINT ai_chat_messages_refusal_reason_check CHECK (refusal_reason IN ('switch_off','dose_change','diagnosis_request','out_of_scope')),
                 DROP CONSTRAINT ai_chat_messages_source_type_check,
                 DROP CONSTRAINT ai_chat_messages_source_check,
+                DROP COLUMN prescription_item_id,
                 DROP COLUMN source_id,
                 DROP COLUMN source_type,
                 DROP COLUMN client_key;

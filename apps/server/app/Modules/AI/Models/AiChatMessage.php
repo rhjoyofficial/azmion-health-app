@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $client_key one press of the person: sent again it is the same line
  * @property string|null $source_type
  * @property string|null $source_id which approved text was shown
+ * @property string|null $prescription_item_id the medicine it is about; its name is never in the words (MedicineLines)
  * @property CarbonImmutable $sent_at
  * @property CarbonImmutable $created_at
  */

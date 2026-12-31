@@ -120,11 +120,12 @@ final readonly class SendHelperMessage
         if ($pressed !== null) {
             return $this->press($user, $talk, $clientKey, $pressed);
         }
-        $line = $this->line($talk, $clientKey, $text, null);
+        $never = NeverWords::in($text);
+        $isAsked = $never === null && $talk->highest_triage !== Talks::DANGER;
+        $line = $this->line($talk, $clientKey, $text, null, about: ['prescription_item_id' => $isAsked ? $this->medicines->namedIn($user, $talk, $text) : null]);
         if ($this->isWarned($talk)) {
             return new SentLine($talk->id, isDanger: true);
         }
-        $never = NeverWords::in($text);
         if ($never !== null) {
             $this->replies->refused($talk, $never);
         } else {
@@ -147,7 +148,7 @@ final readonly class SendHelperMessage
             return new SentLine($talk->id, isDanger: $talk->highest_triage === Talks::DANGER);
         }
         $medicine = $this->medicines->isOn() ? $this->medicines->pressed($user, $talk, (string) $pressed->medicine) : null;
-        $this->line($talk, $clientKey, $medicine['name'] ?? $this->replies->aMedicine($user->id), null);
+        $this->line($talk, $clientKey, HelperReplies::aMedicine($user->id), null, about: ['capability' => HelperReplies::MEDICINE, 'prescription_item_id' => $medicine['id'] ?? null]);
         if (! $this->isWarned($talk)) {
             $texts = $medicine === null ? null : $this->medicines->of($medicine['contents']);
             match (true) {
@@ -155,7 +156,7 @@ final readonly class SendHelperMessage
                 // The same words for one that is hidden, replaced, of somebody else, or nowhere.
                 $medicine === null => $this->replies->refused($talk, Refusal::NotOwnMedicine),
                 $texts === null => $this->replies->medicineWithoutText($talk),
-                default => $this->replies->medicine($talk, $texts),
+                default => $this->replies->medicine($talk, $texts, $medicine['id']),
             };
         }
 
@@ -193,9 +194,10 @@ final readonly class SendHelperMessage
         }
     }
 
-    private function line(AiChatSession $talk, string $clientKey, string $text, ?string $level, ?string $checkId = null): AiChatMessage
+    /** @param  array<string, string|null>  $about  the medicine it is about: never its name in the words that are stored */
+    private function line(AiChatSession $talk, string $clientKey, string $text, ?string $level, ?string $checkId = null, array $about = []): AiChatMessage
     {
-        return $this->talks->write($talk, ['role' => 'user', 'client_key' => $clientKey, 'body_enc' => $text, 'triage_class' => $level, 'danger_check_id' => $checkId]);
+        return $this->talks->write($talk, ['role' => 'user', 'client_key' => $clientKey, 'body_enc' => $text, 'triage_class' => $level, 'danger_check_id' => $checkId, ...$about]);
     }
 
     private function again(User $user, AiChatSession $talk, string $clientKey): SentLine

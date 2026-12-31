@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Models\HelperTopic;
+use App\Modules\AI\Support\Helper\MedicineLines;
 use App\Modules\AI\Support\Helper\Talks;
 use App\Modules\AI\Support\Helper\TalkTasks;
 use App\Modules\Booking\Support\BookingAccess;
@@ -21,7 +22,7 @@ final readonly class ShowTalk
 {
     private const int LINES = 50;
 
-    public function __construct(private Talks $talks, private TalkTasks $tasks, private EmergencyHelp $help, private BookingAccess $places) {}
+    public function __construct(private Talks $talks, private TalkTasks $tasks, private EmergencyHelp $help, private BookingAccess $places, private MedicineLines $medicines) {}
 
     /** @return array<string, mixed> */
     public function handle(User $user, string $talkId, ?string $before = null): array
@@ -38,7 +39,7 @@ final readonly class ShowTalk
             'level' => $talk->highest_triage,
             'isOpen' => $talk->closed_at === null,
             'isWaiting' => $talk->closed_at === null && ! $isDanger && $this->tasks->areOpen($talk),
-            'lines' => $this->rows($lines->take(self::LINES)->reverse()->values()),
+            'lines' => $this->rows($user, $talk, $lines->take(self::LINES)->reverse()->values()),
             'hasMore' => $lines->count() > self::LINES,
             'help' => $isDanger ? $this->helpFor($user, $talk) : null,
         ];
@@ -58,16 +59,15 @@ final readonly class ShowTalk
      * @param  Collection<int, AiChatMessage>  $lines
      * @return list<array<string, mixed>>
      */
-    private function rows(Collection $lines): array
+    private function rows(User $user, AiChatSession $talk, Collection $lines): array
     {
         $topics = HelperTopic::query()->whereKey($lines->where('source_type', 'helper_topic')->pluck('source_id')->unique()->all())->get(['id', 'title_bn', 'title_en', 'speciality_id'])->keyBy('id');
         $kinds = DB::table('specialities')->whereIn('id', [...$topics->pluck('speciality_id')->filter()->all(), ...$lines->where('source_type', 'speciality')->pluck('source_id')->all()])
             ->get(['id', 'slug', 'name_bn', 'name_en'])->keyBy('id');
 
-        $contents = DB::table('medicine_explanations as text')->join('ingredients', 'ingredients.id', '=', 'text.ingredient_id')
-            ->whereIn('text.id', $lines->where('source_type', 'medicine_explanation')->pluck('source_id')->unique()->all())->pluck('ingredients.name', 'text.id');
+        $medicines = $this->medicines->of($user, $talk, $lines);
 
-        return array_values($lines->map(function (AiChatMessage $line) use ($topics, $kinds, $contents): array {
+        return array_values($lines->map(function (AiChatMessage $line) use ($topics, $kinds, $medicines): array {
             $topic = $line->source_type === 'helper_topic' ? $topics->get($line->source_id) : null;
             /** @var stdClass|null $kind */
             $kind = $kinds->get($line->source_type === 'speciality' ? $line->source_id : $topic?->speciality_id);
@@ -75,11 +75,11 @@ final readonly class ShowTalk
             return [
                 'id' => $line->id,
                 'isMe' => $line->role === 'user',
-                'kind' => self::kind($line),
-                'text' => $line->body_enc,
+                'kind' => $medicines[$line->id]['kind'] ?? self::kind($line),
+                'text' => $medicines[$line->id]['text'] ?? $line->body_enc,
                 'refusedFor' => $line->refusal_reason,
                 'topic' => $topic === null ? null : ['titleBn' => $topic->title_bn, 'titleEn' => $topic->title_en],
-                'content' => $line->source_type === 'medicine_explanation' ? $contents->get($line->source_id) : null,
+                'content' => $medicines[$line->id]['content'] ?? null,
                 'doctorKind' => $kind === null ? null : ['slug' => $kind->slug, 'nameBn' => $kind->name_bn, 'nameEn' => $kind->name_en],
                 'sentAt' => $line->sent_at->toIso8601ZuluString(),
             ];
@@ -94,8 +94,6 @@ final readonly class ShowTalk
             $line->triage_class === Talks::DANGER => 'danger',
             $line->triage_class === 'beyond_normal' => 'beyond_normal',
             $line->source_type === 'speciality' => 'doctor_kind',
-            $line->source_type === 'medicine_explanation' => 'medicine',
-            $line->capability === 'medicine_explain' => 'which_medicine',
             default => 'topic',
         };
     }

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class HelperReplies
 {
-    private const string MEDICINE = 'medicine_explain';
+    public const string MEDICINE = 'medicine_explain';
 
     public function __construct(private Talks $talks) {}
 
@@ -28,10 +28,15 @@ final readonly class HelperReplies
         return DB::table('users')->where('id', $userId)->value('locale') === 'en' ? 'en' : 'bn';
     }
 
-    /** What stands as the line of the person when we do not say which medicine it was. */
-    public function aMedicine(string $userId): string
+    /** What is stored for a medicine, and all that stays of it for a reader who may not see the prescription any more. */
+    public static function aMedicine(string $userId): string
     {
         return self::words(self::language($userId), 'helper_replies.a_medicine', []);
+    }
+
+    public static function whichMedicineWords(string $userId): string
+    {
+        return self::words(self::language($userId), 'helper_replies.which_medicine', []);
     }
 
     public function danger(AiChatSession $talk, ?string $checkId, ?string $jobId = null): AiChatMessage
@@ -58,17 +63,15 @@ final readonly class HelperReplies
     }
 
     /**
-     * One line for each content, each with its own text.
+     * One line for each content. The line says neutral words and what it points at: name and text are read when it is shown (MedicineLines).
      *
      * @param  list<MedicineExplanation>  $texts
      */
-    public function medicine(AiChatSession $talk, array $texts): void
+    public function medicine(AiChatSession $talk, array $texts, string $itemId): void
     {
-        $language = self::language($talk->user_id);
         foreach ($texts as $text) {
-            $this->keep($talk, $text->{"used_for_{$language}"}."\n\n".$text->{"cautions_{$language}"}, [
-                'triage_class' => 'normal', 'capability' => self::MEDICINE, 'source_type' => 'medicine_explanation', 'source_id' => $text->id,
-            ]);
+            $this->say($talk, 'a_medicine', ['triage_class' => 'normal', 'capability' => self::MEDICINE, 'source_type' => 'medicine_explanation', 'source_id' => $text->id,
+                'prescription_item_id' => $itemId]);
         }
     }
 
@@ -78,10 +81,10 @@ final readonly class HelperReplies
         return $this->say($talk, 'medicine_without_text', ['triage_class' => 'normal', 'capability' => self::MEDICINE, 'refused' => true, 'refusal_reason' => Refusal::NoApprovedText->value]);
     }
 
-    /** "Press your medicine": the page shows them as buttons. */
-    public function whichMedicine(AiChatSession $talk, string $jobId): AiChatMessage
+    /** "Press your medicine": the page shows them as buttons. Which one was named is kept beside the words, not in them. */
+    public function whichMedicine(AiChatSession $talk, string $jobId, string $itemId): AiChatMessage
     {
-        return $this->say($talk, 'which_medicine', ['triage_class' => 'normal', 'capability' => self::MEDICINE, 'ai_job_id' => $jobId]);
+        return $this->say($talk, 'a_medicine', ['triage_class' => 'normal', 'capability' => self::MEDICINE, 'ai_job_id' => $jobId, 'prescription_item_id' => $itemId]);
     }
 
     /** Which kind of doctor, never which doctor. */

@@ -80,8 +80,10 @@ final class TriageWork extends HelperWork
 
             return;
         }
-        if ($this->medicines->areNamedIn($talk, AiChatMessage::query()->findOrFail($job->subject_id)->body_enc)) {
-            $this->replies->whichMedicine($talk, $job->id);
+        // Found when the question was sent: nobody reads a prescription in here.
+        $named = AiChatMessage::query()->whereKey($job->subject_id)->value('prescription_item_id');
+        if ($named !== null && $this->medicines->isOn()) {
+            $this->replies->whichMedicine($talk, $job->id, $named);
 
             return;
         }

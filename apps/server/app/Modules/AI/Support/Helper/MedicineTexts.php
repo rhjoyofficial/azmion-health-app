@@ -55,22 +55,25 @@ final readonly class MedicineTexts
         return $all === [] || in_array(null, $all, true) ? null : array_values(array_filter($all));
     }
 
-    /** Does the person write about one of their own medicines? Then its button is the answer: a name that is typed opens nothing else. */
-    public function areNamedIn(AiChatSession $talk, string $text): bool
+    /**
+     * The own medicine a question names. Its button is the answer: a name that is typed opens nothing else.
+     *
+     * @return string|null the id of its line on the prescription
+     */
+    public function namedIn(User $user, AiChatSession $talk, string $text): ?string
     {
-        $user = $this->isOn() ? User::query()->find($talk->user_id) : null;
-        if ($user === null) {
-            return false;
+        if (! $this->isOn()) {
+            return null;
         }
         $text = ' '.DangerWords::plain($text).' ';
-        foreach ($this->medicines->of($user, $talk->person_id) as $medicine) {
+        foreach ($this->medicines->all($user, $talk->person_id) as $medicine) {
             foreach ([$medicine['name'], ...array_column($medicine['contents'], 'name')] as $name) {
                 if (DangerWords::plain($name) !== '' && str_contains($text, DangerWords::phrase($name).' ')) {
-                    return true;
+                    return $medicine['id'];
                 }
             }
         }
 
-        return false;
+        return null;
     }
 }
