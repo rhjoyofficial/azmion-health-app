@@ -58,9 +58,9 @@ const POLICY_SCOPE_NO_RECORDS = [
 ];
 
 /**
- * Policy class => [its key, the roles it has a rule for, its methods and what each gets].
+ * Policy class => [its key, the roles it has a rule for, its methods and what each gets, and what another role may by a key of its own].
  *
- * @return array<class-string, array{0: string, 1: list<string>, 2: array<string, Closure(User): list<mixed>>}>
+ * @return array<class-string, array{0: string, 1: list<string>, 2: array<string, Closure(User): list<mixed>>, 3?: list<string>}>
  */
 function policyScopeRows(): array
 {
@@ -74,7 +74,7 @@ function policyScopeRows(): array
     return [
         DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
         // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's. `actForDoctor` asks for a key of its own (test below), the two of the form for `booking.intake.read` (BoardTest).
-        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'actForDoctor' => $booking, 'readFormOfShift' => $booking, 'readFormAsLead' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking]],
+        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'actForDoctor' => $booking, 'readFormOfShift' => $booking, 'readFormAsLead' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking], ['ML readFormAsLead']],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
         // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
         PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],
@@ -86,6 +86,7 @@ function policyScopeRows(): array
 it('denies every role without a scope rule, whatever key it holds', function (string $policy): void {
     AccessFixtures::boot();
     [$key, $ruled, $methods] = policyScopeRows()[$policy];
+    $byAnotherKey = policyScopeRows()[$policy][3] ?? [];
     /** @var list<string> $others */
     $others = DB::table('roles')->where('has_login', true)->whereNotIn('code', $ruled)->orderBy('code')->pluck('code')->all();
     // The guards of the role editor would refuse most of these grants: that is the first wall, this test is the second.
@@ -106,7 +107,7 @@ it('denies every role without a scope rule, whatever key it holds', function (st
         }
     }
 
-    expect($others)->not->toBe([])->and($wrong)->toBe([]);
+    expect($others)->not->toBe([])->and($wrong)->toBe($byAnotherKey);
 })->with(array_keys(policyScopeRows()));
 
 it('lets an admin with the key accept a deletion or undo it, and no other role, whatever keys it holds (CR-28)', function (): void {
