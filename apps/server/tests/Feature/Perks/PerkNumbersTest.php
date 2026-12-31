@@ -39,7 +39,7 @@ it('says what is open and what it is worth, what ended, and where the tokens of 
     Perks::tokens($user->id, 6000);
     $old = Perks::tokens($user->id, 2400);
     Pay::commitChecks();
-    Perks::past('token_lots', $old->id, ['expires_at' => now()->subMinute(), 'created_at' => now()->subDays(31)]);
+    Perks::past('token_lots', $old->id, ['expires_at' => '2026-12-14 00:00:00+06', 'created_at' => '2026-12-01 00:00:00+06']);
     DB::transaction(fn (): int => app(TokenPurse::class)->end($user->id));
 
     expect(($this->page)())->toMatchArray(['tokens' => ['open' => 6000, 'worthTaka' => 50, 'putAside' => 0, 'given' => 8400, 'spent' => 0, 'ended' => 2400, 'perTaka' => 120, 'perTakaPaid' => 1, 'mostBp' => 1000],

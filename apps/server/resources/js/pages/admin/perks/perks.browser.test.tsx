@@ -7,8 +7,10 @@ import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, tooSmall } from '@/kit/test/browser-shots';
 import { w } from '@/kit/test/lang-words';
 import Coupons from './coupons';
-import { page, steps } from './samples';
+import EarnRules from './earn-rules';
+import { numbers, page, rules, steps } from './samples';
 import Steps from './steps';
+import Tokens from './tokens';
 
 const props = {
     auth: {
@@ -17,9 +19,12 @@ const props = {
     },
 };
 const COUPONS = '/admin/perks/coupons';
+const RULES = '/admin/perks/earn-rules';
 const pages: Record<string, { url: string; node: ReactElement }> = {
     codes: { url: COUPONS, node: <Coupons {...page} /> },
     steps: { url: '/admin/perks/steps', node: <Steps {...steps} /> },
+    rules: { url: RULES, node: <EarnRules {...rules} /> },
+    tokens: { url: '/admin/perks/tokens', node: <Tokens {...numbers} /> },
 };
 
 describe.each(Object.entries(pages))('%s', (_name, { url, node }) => {
@@ -47,19 +52,26 @@ describe.each(Object.entries(pages))('%s', (_name, { url, node }) => {
     );
 });
 
-it.each(['bn', 'en'] as const)(
-    'the form for a new code fits a phone, %s',
-    async (locale) => {
+const forms = [
+    ['bn', 'coupons', <Coupons {...page} />, COUPONS],
+    ['en', 'coupons', <Coupons {...page} />, COUPONS],
+    ['bn', 'rules', <EarnRules {...rules} />, RULES],
+    ['en', 'rules', <EarnRules {...rules} />, RULES],
+] as const;
+
+it.each(forms)(
+    'the form for a new one fits a phone, %s, %s',
+    async (locale, name, node, url) => {
         await browser.viewport(360, 800);
-        await renderKitPage(<Coupons {...page} />, {
+        await renderKitPage(node, {
             locale,
-            url: COUPONS,
+            url,
             props,
             largeText: true,
         });
         await userEvent.click(
             browser.getByRole('button', {
-                name: w(locale, 'perks_admin.coupons.new'),
+                name: w(locale, `perks_admin.${name}.new`),
                 exact: true,
             }),
         );

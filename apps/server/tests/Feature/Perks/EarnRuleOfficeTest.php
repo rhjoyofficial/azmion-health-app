@@ -107,9 +107,9 @@ it('refuses a press on a page that is old', function (): void {
 });
 
 it('is for one kind, one speciality or one doctor, found by the number of the BMDC', function (): void {
-    $doctor = Doctor::factory()->create(['bmdc_number' => 'A-45 678', 'full_name' => 'Dr Rima Sultana']);
+    $doctor = Doctor::factory()->create(['bmdc_number' => 'SAMPLE-45678', 'full_name' => 'Dr Rima Sultana']);
     $speciality = Speciality::factory()->create(['name_en' => 'Cardiology', 'name_bn' => 'হৃদরোগ']);
-    $rule = ($this->rule)(['doctor_bmdc' => 'a45678', 'speciality_id' => $speciality->id, 'booking_kind' => 'instant', 'mode' => 'audio', 'min_amount_taka' => 600, 'max_amount_taka' => 900,
+    $rule = ($this->rule)(['doctor_bmdc' => 'sample 45678', 'speciality_id' => $speciality->id, 'booking_kind' => 'instant', 'mode' => 'audio', 'min_amount_taka' => 600, 'max_amount_taka' => 900,
         'gives' => 'fixed', 'tokens_per_taka' => 7, 'fixed_tokens' => 3000, 'valid_to' => '2027-01-15']);
 
     expect($rule)->doctor_id->toBe($doctor->id)->speciality_id->toBe($speciality->id)->tokens_per_taka->toBeNull()->fixed_tokens->toBe(3000)

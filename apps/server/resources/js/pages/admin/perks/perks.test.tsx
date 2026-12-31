@@ -11,8 +11,21 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { givenAway } from './cards/new-coupon';
 import Coupons from './coupons';
-import { off, on, page, regular, silver, steps } from './samples';
+import EarnRules from './earn-rules';
+import {
+    january,
+    narrow,
+    numbers,
+    off,
+    on,
+    page,
+    regular,
+    rules,
+    silver,
+    steps,
+} from './samples';
 import Steps from './steps';
+import Tokens from './tokens';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
@@ -45,6 +58,10 @@ const pages: Record<string, ReactElement> = {
         <Coupons {...page} isPaused coupons={{ ...page.coupons, data: [] }} />
     ),
     steps: <Steps {...steps} />,
+    rules: <EarnRules {...rules} />,
+    'no rules': <EarnRules {...rules} rules={{ ...rules.rules, data: [] }} />,
+    tokens: <Tokens {...numbers} />,
+    'no tokens yet': <Tokens {...numbers} sources={[]} />,
 };
 
 describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
@@ -176,4 +193,80 @@ describe('a step', () => {
             { note: NOTE, discount_bp: 500, max_discount_taka: null },
         ]);
     });
+});
+
+describe('a rule for earning', () => {
+    it.each([
+        ['on', january],
+        ['off', narrow],
+    ] as const)(
+        'goes %s with a reason and the version of the page',
+        async (way, row) => {
+            renderKit(<EarnRules {...rules} />);
+            await press(word(`press.${way}_of`, { name: row.name }));
+            await userEvent.type(dialog().getByRole('textbox'), NOTE);
+            await press(word(`press.${way}`), dialog());
+
+            expect(sent()).toEqual([
+                row[`${way}Url`],
+                { note: NOTE, version: row.version },
+            ]);
+        },
+    );
+
+    it('is written down for one kind of consult', async () => {
+        renderKit(<EarnRules {...rules} />);
+        await press(word('rules.new'));
+        await press(word('save'));
+        expect(screen.getByText(word('wrong.name'))).toBeInTheDocument();
+        expect(post).not.toHaveBeenCalled();
+
+        await write(word('field.rule_name'), 'Double at night');
+        await write(word('field.tokens_per_taka'), '2');
+        await userEvent.selectOptions(
+            screen.getByRole('combobox', { name: word('field.booking_kind') }),
+            'instant',
+        );
+        await write(word('field.min_amount'), '600');
+        await press(word('save'));
+
+        expect(sent()).toEqual([
+            rules.makeUrl,
+            {
+                name: 'Double at night',
+                booking_kind: 'instant',
+                mode: null,
+                speciality_id: null,
+                doctor_bmdc: null,
+                min_amount_taka: 600,
+                max_amount_taka: null,
+                gives: 'rate',
+                tokens_per_taka: 2,
+                fixed_tokens: null,
+                priority: 100,
+                valid_from: rules.today,
+                valid_to: null,
+            },
+        ]);
+    });
+
+    it('that waits or is over has no button to go on', () => {
+        renderKit(<EarnRules {...rules} />);
+
+        for (const name of ['It waits', 'It is over']) {
+            expect(
+                screen.queryByRole('button', {
+                    name: word('press.on_of', { name }),
+                }),
+            ).not.toBeInTheDocument();
+        }
+    });
+});
+
+it('tokens and invites are numbers, with what is still open', () => {
+    renderKit(<Tokens {...numbers} />);
+
+    for (const text of ['1,234,567', '10,288\u09f3', '25']) {
+        expect(screen.getByText(text)).toBeInTheDocument();
+    }
 });
