@@ -18,6 +18,7 @@ use App\Modules\DoctorPortal\Support\InboxChats;
 use App\Modules\DoctorPortal\Support\WorkPermissions;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Doctors\Support\BookedWith;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -80,7 +81,8 @@ final readonly class ReadInbox
                 'id' => $one->id, 'side' => $one->sender_side, 'text' => $one->body_enc, 'hasFile' => $one->file_id !== null,
                 'doctor' => $one->doctor_name_snapshot === null ? null : "{$one->doctor_name_snapshot}, BMDC {$one->bmdc_snapshot}", 'at' => $one->sent_at->toIso8601ZuluString(),
             ])->all()),
-            'urls' => ['answer' => "/console/chats/{$chat->id}/answer", 'giveBack' => $chat->status === 'assigned' ? "/console/chats/{$chat->id}/give-back" : null, 'back' => '/console/chats'],
+            'urls' => ['answer' => "/console/chats/{$chat->id}/answer", 'giveBack' => $chat->status === 'assigned' ? "/console/chats/{$chat->id}/give-back" : null,
+                'emergency' => $chat->status === 'assigned' ? EmergencyWindows::askUrl($user, 'doctor_chat', $chat->id) : null, 'back' => '/console/chats'],
         ];
     }
 

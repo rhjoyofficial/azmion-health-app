@@ -31,5 +31,7 @@ final readonly class DutyAlert
         public bool $mayTake,
         public bool $mayTakeOver,
         public bool $mayWriteOutcome,
+        /** The doctor who has it, while they are on duty (CallAfterAlert). */
+        public bool $mayCall,
     ) {}
 }

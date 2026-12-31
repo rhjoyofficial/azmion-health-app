@@ -220,6 +220,7 @@ export function homeProps(login: Login, locale: Locale): AdminHomePageProps {
         roles: [{ code: login, name: who.role[locale] }],
         activeRole: login,
         actions: { setActiveRole: '/admin/active-role' },
+        lateEmergencies: null,
     };
 }
 

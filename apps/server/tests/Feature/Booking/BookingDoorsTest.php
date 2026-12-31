@@ -67,6 +67,8 @@ it('has a key and a limiter before every route of the module, and the person whe
     ksort($table);
 
     expect($table)->toBe([
+        'admin.booking-forms.show' => 'can:booking.intake.read throttle:api',
+        'admin.booking-forms.voice-note' => 'can:booking.intake.read throttle:api signed',
         'admin.bookings.called' => 'can:booking.bookings.read_office throttle:api can:booking.bookings.change',
         'admin.bookings.cancel' => 'can:booking.bookings.read_office throttle:api can:booking.bookings.change',
         'admin.bookings.doctor-out' => 'can:booking.bookings.read_office throttle:api can:booking.doctor_emergency.act',
@@ -141,8 +143,11 @@ it('has a key and a limiter before every route of the module, and the person whe
         'console.consults.referral.index' => 'can:booking.referrals.create throttle:api',
         'console.consults.referral.store' => 'can:booking.referrals.create throttle:booking_write',
         'console.duty.accept' => 'throttle:api can:doctor_portal.offers.respond',
+        'console.duty.board' => 'throttle:api can:doctor_portal.queue.read_own',
         'console.duty.decline' => 'throttle:api can:doctor_portal.offers.respond',
         'console.duty.finish' => 'throttle:api can:doctor_portal.offers.respond',
+        'console.duty.forms.show' => 'throttle:api can:doctor_portal.queue.assign can:booking.intake.read',
+        'console.duty.forms.voice-note' => 'throttle:api can:doctor_portal.queue.assign can:booking.intake.read signed',
         'console.duty.index' => 'throttle:api can:doctor_portal.queue.read_own',
         'console.duty.queue' => 'throttle:api can:doctor_portal.queue.assign',
         'console.duty.queue.back' => 'throttle:api can:doctor_portal.queue.assign',

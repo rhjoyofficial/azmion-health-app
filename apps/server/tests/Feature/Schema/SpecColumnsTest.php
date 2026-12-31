@@ -78,6 +78,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'partners' => ['commission_bp' => 'WP-22 20'],
     // plan-WP-18, 18b: what the danger check answered and which alert a value joined; who took an alert first, who answered, whom it reached.
     'observations' => ['deleted_at' => 'WP-18 26', 'danger_check' => 'WP-18 25', 'folded_into_alert_id' => 'WP-18 28'],
+    // plan-WP-19 decision 23: what the reviewer wrote.
+    'emergency_accesses' => ['review_note_enc' => 'WP-19 23'],
     'critical_alerts' => [
         'acknowledged_by' => 'WP-18 33', 'outcome_at' => 'WP-18 34', 'outcome_by' => 'WP-18 34', 'earlier_outcomes_enc' => 'WP-18 34',
         'patient_sms_at' => 'WP-18 36', 'nobody_told_at' => 'WP-18 35',

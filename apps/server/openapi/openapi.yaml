@@ -6719,7 +6719,7 @@ paths:
         post:
             operationId: writeDutyAlertOutcome
             summary: 'Doctor app. What I did about it.'
-            description: 'Problems: acknowledge_first, alert_of_another_doctor, alert_finished (409), alert_note_required (422). not_reached leaves the alert open.'
+            description: 'Problems: acknowledge_first, alert_of_another_doctor, alert_finished, alert_call_not_held (409), alert_note_required (422). not_reached leaves the alert open.'
             tags: [Vault]
             security:
                 - bearer: []
@@ -6739,6 +6739,7 @@ paths:
                                     enum:
                                         [
                                             contacted_patient,
+                                            called_in_app,
                                             advised_emergency,
                                             not_reached,
                                             false_alarm,
@@ -11248,6 +11249,7 @@ components:
                                 enum:
                                     [
                                         contacted_patient,
+                                        called_in_app,
                                         advised_emergency,
                                         not_reached,
                                         false_alarm,

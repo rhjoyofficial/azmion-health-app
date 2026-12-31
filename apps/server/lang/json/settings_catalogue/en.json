@@ -837,6 +837,8 @@
     "settings_catalogue.rate_limits.service_orders.description": "Rate limit on orders at partner labs and pharmacies, per user: [count, minutes].",
     "settings_catalogue.rate_limits.partner_actions.label": "Steps of partners",
     "settings_catalogue.rate_limits.partner_actions.description": "Rate limit on what a login of a partner does with orders, per user: [count, minutes].",
+    "settings_catalogue.rate_limits.emergency_access.label": "Emergency access per doctor",
+    "settings_catalogue.rate_limits.emergency_access.description": "How often one doctor may open a record in an emergency: a count per number of minutes.",
     "settings_catalogue.services.pay_minutes_medicine.label": "Minutes to pay for medicines",
     "settings_catalogue.services.pay_minutes_medicine.description": "Minutes in which the price that a pharmacy named for medicines can be paid.",
     "settings_catalogue.services.medicine_orders_open_max.label": "Open medicine orders of one person",

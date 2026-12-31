@@ -7,6 +7,7 @@ import { Button } from '@/kit/actions/button';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { unlessExpired } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
+import { EmergencyLead } from '@/kit/duty/emergency-lead';
 import { StaleNote } from '@/kit/duty/stale-note';
 import { useFresh } from '@/kit/duty/use-fresh';
 import { Alert } from '@/kit/feedback/alert';
@@ -307,6 +308,7 @@ function PatientOfLine({
                         : deed('not_taken_place', notTakenPlaceUrl, 'ghost')}
                 </div>
             ) : null}
+            <EmergencyLead url={row.emergencyUrl} name={name} />
         </article>
     );
 }

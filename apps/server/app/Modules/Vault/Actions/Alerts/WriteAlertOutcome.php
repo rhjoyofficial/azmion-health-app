@@ -8,6 +8,8 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonsNear;
+use App\Modules\Booking\Actions\AfterAlert\EndAlertCall;
+use App\Modules\Booking\Support\AlertCall;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Vault\Models\CriticalAlert;
 use App\Modules\Vault\Support\AlertDesk;
@@ -33,6 +35,7 @@ final class WriteAlertOutcome
         private readonly AlertDesk $desk,
         private readonly PersonRow $people,
         private readonly EscalateAlert $escalate,
+        private readonly EndAlertCall $endCall,
         private readonly AlertReceivers $receivers,
         private readonly AlertNotices $notices,
         private readonly PersonsNear $near,
@@ -55,6 +58,7 @@ final class WriteAlertOutcome
             $alert = $this->desk->find($user, $alertId);
             $this->assertMayWrite($user, $alert);
 
+            $this->settleCall($alert, $outcome, $user);
             $now = $this->clock->now();
             $before = $alert->outcome;
             $alert->update(['outcome' => $outcome->value, 'outcome_note_enc' => $note, 'outcome_at' => $now, 'outcome_by' => $user->id,
@@ -92,6 +96,18 @@ final class WriteAlertOutcome
         }
         if (! $seat->isSupervisor && $alert->outcome === null) {
             throw new VaultProblem('alert_of_another_doctor', 409);
+        }
+    }
+
+    /** A call in the app that never came about ends with the outcome, and "called in the app" is only written about one that was held. */
+    private function settleCall(CriticalAlert $alert, AlertOutcome $outcome, User $user): void
+    {
+        $call = $alert->followup_booking_id === null ? null : AlertCall::of($alert->followup_booking_id);
+        if ($outcome === AlertOutcome::CalledInApp && $call?->isHeld !== true) {
+            throw new VaultProblem('alert_call_not_held', 409);
+        }
+        if ($call?->isWaiting === true) {
+            $this->endCall->handle($call->bookingId, $user);
         }
     }
 

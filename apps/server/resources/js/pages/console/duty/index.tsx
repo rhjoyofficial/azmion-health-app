@@ -33,6 +33,7 @@ const FRESH = [
     'doctors',
     'offer',
     'patient',
+    'boardUrl',
     'lineUrl',
 ];
 
@@ -170,7 +171,14 @@ function Desk(props: DutyDeskPage) {
     );
 }
 
-function Now({ waiting, doctors, lineUrl, offer, patient }: DutyDeskPage) {
+function Now({
+    waiting,
+    doctors,
+    boardUrl,
+    lineUrl,
+    offer,
+    patient,
+}: DutyDeskPage) {
     const { t } = useI18n();
     const format = useFormat();
 
@@ -199,6 +207,15 @@ function Now({ waiting, doctors, lineUrl, offer, patient }: DutyDeskPage) {
                         {t('duty_desk.now.quiet')}
                     </p>
                 ) : null}
+                {boardUrl === null ? null : (
+                    <div>
+                        <Button asChild variant="secondary">
+                            <Link href={boardUrl}>
+                                {t('duty_desk.board.open')}
+                            </Link>
+                        </Button>
+                    </div>
+                )}
                 {lineUrl === null ? null : (
                     <div>
                         <Button asChild variant="secondary">

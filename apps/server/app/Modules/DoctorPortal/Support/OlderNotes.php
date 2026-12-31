@@ -20,11 +20,11 @@ final readonly class OlderNotes
     public function __construct(private PrivacyFilter $privacy, private BookedWith $doctors) {}
 
     /** @return Paginated<array<string, mixed>> the newest first */
-    public function page(User $doctor, string $personId, string $exceptConsultId, ListQuery $list): Paginated
+    public function page(User $doctor, string $personId, ?string $exceptConsultId, ListQuery $list): Paginated
     {
         // In a table of its own, so that the page is sorted by the signature of the version that is shown.
         $notes = DB::table('consult_notes')->join('consults', 'consults.id', '=', 'consult_notes.consult_id')
-            ->where('consults.person_id', $personId)->where('consults.id', '<>', $exceptConsultId)
+            ->where('consults.person_id', $personId)->when($exceptConsultId !== null, static fn ($others) => $others->where('consults.id', '<>', $exceptConsultId))
             ->whereNotIn('consults.id', $this->privacy->hiddenFromDoctor($doctor->id, $personId, HiddenItemType::Consult))
             ->whereNotNull('consult_notes.signed_at')
             ->whereNotExists(static fn ($newer) => $newer->selectRaw('1')->from('consult_notes as newer')

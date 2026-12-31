@@ -60,6 +60,7 @@ final class CallBooking
             $booking->acting_for,
             $rules->doctorGraceMinutes,
             $rules->patientGraceMinutes,
+            $booking->kind === BookingKind::AlertFollowup->value,
         );
     }
 

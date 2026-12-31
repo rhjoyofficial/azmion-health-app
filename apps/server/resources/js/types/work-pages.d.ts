@@ -1,5 +1,7 @@
 // The contract of the doctor's working place (plan-WP-19): what the server gives the workspace of a consult and its parts. HEALTH DATA:
 // nothing of it goes into a title, an address, a log or the memory of the browser.
+import type { AccountStepUp } from './accounts-pages';
+import type { AuthProblem } from './auth-pages';
 import type {
     ConsoleBookingRow,
     IntakeAnswer,
@@ -32,6 +34,10 @@ export type WorkConsult = {
     urls: {
         /** Null: the record is not open now. */
         history: string | null;
+        /** The question of an emergency access; null while the record is open, or when this is no patient of the shift. */
+        emergency: string | null;
+        /** The form "something went wrong", about this consult. */
+        incident: string | null;
         notes: string;
         correct: string;
         back: string;
@@ -228,7 +234,8 @@ export type WorkHistory = {
         }[];
         conditions: { words: string; since: string | null; status: string }[];
     };
-    form: {
+    /** Not there in an emergency: the form belongs to the doctor of the booking. */
+    form?: {
         questions: IntakeQuestion[];
         answers: IntakeAnswer[];
         voice: VoiceNote | null;
@@ -378,7 +385,13 @@ export type WorkChat = WorkChatTimes & {
         doctor: string | null;
         at: string;
     }[];
-    urls: { answer: string; giveBack: string | null; back: string };
+    urls: {
+        answer: string;
+        giveBack: string | null;
+        /** The question of an emergency access; null when it is not theirs to ask. */
+        emergency: string | null;
+        back: string;
+    };
 };
 
 /** component `console/chats/show` */
@@ -415,4 +428,24 @@ export type WorkUnfinishedPage = {
     rows: { doctorName: string | null; endedAt: string; closeUrl: string }[];
     reasonMinChars: number;
     ownStepUp: RxWritingPage['ownStepUp'];
+};
+
+/** component `console/emergency/ask` */
+export type EmergencyAskPage = {
+    place: 'consult' | 'queue_entry' | 'critical_alert' | 'doctor_chat';
+    placeId: string;
+    minutes: number;
+    reasonMin: number;
+    reasonMax: number;
+    openUrl: string;
+    stepUp: AccountStepUp;
+    problem: AuthProblem | null;
+};
+
+/** component `console/emergency/show` */
+export type EmergencyShowPage = {
+    /** Both by the clock of the server: the one of the phone may be wrong. */
+    serverNow: string;
+    expiresAt: string;
+    historyUrl: string;
 };

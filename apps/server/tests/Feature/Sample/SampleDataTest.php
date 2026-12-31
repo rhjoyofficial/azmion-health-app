@@ -95,21 +95,24 @@ const SAMPLE_DATA_MENUS = [
     // night: admins only (plan-WP-15b).
     // How calls are recorded: the medical lead and admins; who asked to see one again: they decide, operations hands it over; the quality
     // reviews: the medical lead only (plan-WP-16, 16b). The sample admin is medical lead too (LoginsSample).
-    'HW' => ['home', 'security'],
-    'PU' => ['home', 'partner-orders', 'security'],
+    // Whoever works with patients can report an incident; an emergency access is looked at by the medical lead and admins (plan-WP-19, 19c).
+    'HW' => ['home', 'incident', 'security'],
+    'PU' => ['home', 'partner-orders', 'incident', 'security'],
     'OPS' => [
-        'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations',
+        'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'incident', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
     ],
     // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
     'FIN' => ['home', 'service-orders', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
-        'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules', 'danger-signs',
-        'critical-values', 'helper-topics', 'medicine-explanations', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai', 'helplines', 'hospitals', 'audit-log', 'recording-views', 'security',
+        'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews',
+        'emergency-access', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules',
+        'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai',
+        'helplines', 'hospitals', 'audit-log', 'recording-views', 'security',
     ],
     'ADM' => [
-        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'emergency-access', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'deletions', 'audit-log', 'recording-views', 'security',

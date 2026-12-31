@@ -90,11 +90,10 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-21: the helper reads its switches, its text and its limits; plan-WP-22: two rate limits, read at run time by name; counted from the list.
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
 // plan-WP-25: the rules of the nightly deletion name five of these: five less.
-const SETTINGS_NOT_READ_YET_MAX = 95;
+// plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
+const SETTINGS_NOT_READ_YET_MAX = 93;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.emergency_minutes', 'access.emergency_notify_patient',
-    'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live',
     'ai.indicator', 'ai.live_batch_ms',
@@ -148,6 +147,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.contact', 'rate_limits.support_number', 'rate_limits.support_write',
     // plan-WP-22: read at run time by name, like the others.
     'rate_limits.service_orders', 'rate_limits.partner_actions',
+    // plan-WP-19: read at run time by name too.
+    'rate_limits.emergency_access',
     // plan-WP-14: earning (14b) reads the first one.
     'rate_limits.coupon_check',
 ];

@@ -1,0 +1,19 @@
+{
+    "corrections.title": "আমার রেকর্ড ঠিক করুন",
+    "corrections.intro": "রোগী বলছেন, আপনার সই করা কোনো কাগজে ভুল আছে। পরামর্শের পাতায় ঠিক করে এখানে জানান, অথবা কারণসহ না বলুন।",
+    "corrections.none": "কিছু অপেক্ষায় নেই",
+    "corrections.none_message": "এখন কোনো রোগী আপনার কাছে সংশোধন চাইছেন না।",
+    "corrections.asked": "চেয়েছেন {asked}, উত্তর দিন {due}-এর মধ্যে",
+    "corrections.papers": "এই রোগীর সঙ্গে আপনার পরামর্শ",
+    "corrections.paper": "{date}-এর পরামর্শ",
+    "corrections.off": "রোগী অ্যাকাউন্ট বন্ধ রেখেছেন। এখন উত্তর দেওয়া যাবে না।",
+    "corrections.answer": "আপনার উত্তর",
+    "corrections.answer.corrected": "আমি ঠিক করেছি",
+    "corrections.answer.refused": "না, যেমন আছে তেমনই থাকবে",
+    "corrections.answer_missing": "আপনার উত্তর বেছে নিন।",
+    "corrections.words": "রোগী যা পড়বেন",
+    "corrections.words_hint": "সহজ কথায় লিখুন কী বদলেছেন, বা কেন বদলাননি।",
+    "corrections.words_short": "অন্তত {count} অক্ষর লিখুন।",
+    "corrections.send": "উত্তর পাঠান",
+    "corrections.saved": "উত্তর পাঠানো হয়েছে।"
+}

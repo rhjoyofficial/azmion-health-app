@@ -576,6 +576,18 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-19 decisions 22 and 23, in-app only: a record was opened in an emergency, to the admins and the medical leads, and to the
+     * patient's side when the window is over. No name, no reason and no health word.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array EMERGENCY = [
+        'staff.emergency_access' => ['জরুরি প্রবেশে একটি রেকর্ড খোলা হয়েছে', 'ডিউটির একজন ডাক্তার এটি খুলেছেন। কারণটি পড়ুন, আর ঠিক ছিল কি না লিখুন।', 'A record was opened in an emergency', 'A doctor on duty opened it. Read the reason and write whether it was right.'],
+        'staff.emergency_access_late' => ['জরুরি প্রবেশ দেখা বাকি আছে', '{{count}}টি জরুরি প্রবেশ সময়মতো দেখা হয়নি। আজই দেখুন।', 'Emergency accesses wait too long', '{{count}} emergency accesses were not looked at in time. Look at them today.'],
+        'record.emergency_opened' => ['জরুরি প্রয়োজনে একটি রেকর্ড খোলা হয়েছিল', 'ডিউটির একজন ডাক্তার {{date}} তারিখ {{time}}টায় রেকর্ডটি দেখেছেন। কে কী দেখেছেন, তা "কে দেখেছেন" পাতায় আছে।', 'A record was opened in an emergency', 'A doctor on duty looked at it on {{date}} at {{time}}. The page "who saw my data" says who and what.'],
+    ];
+
+    /**
      * plan-WP-23 decision 28: the health videos, in-app only, general words. No title, no reason and no note.
      *
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
@@ -735,7 +747,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::EMERGENCY, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

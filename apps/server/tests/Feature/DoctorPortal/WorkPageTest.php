@@ -41,7 +41,7 @@ it('shows the call and the patient before the two have talked, and nothing to wr
         ->and($props['consult'])->toMatchArray(['id' => $scene->consultId, 'status' => 'waiting', 'closedForDoctor' => false,
             'patient' => ['name' => 'Rahima Begum', 'age' => 36, 'sex' => 'female'],
             'urls' => ['history' => "{$at}/history", 'notes' => "{$at}/notes", 'correct' => "{$at}/notes/correct", 'back' => "/console/bookings/{$scene->bookingId}",
-                'templates' => '/console/templates', 'favourites' => '/console/favourites', 'ai' => "{$at}/work/ai"]])
+                'templates' => '/console/templates', 'favourites' => '/console/favourites', 'ai' => "{$at}/work/ai", 'emergency' => null, 'incident' => "/console/incidents/new?consult={$scene->consultId}"]])
         ->and($props['call']['urls']['token'])->toBe("{$at}/call/token")
         ->and($props['writing'])->toBeNull()->and($props['notes'])->toBeNull()
         ->and(DB::table('access_logs')->where('person_id', $scene->person->id)->count())->toBe(1);

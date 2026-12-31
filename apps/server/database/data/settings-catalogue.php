@@ -3292,6 +3292,14 @@ return [
         'description' => 'Until when a patient can cancel a paid order alone and get all of the money back.',
     ],
     [
+        'key' => 'rate_limits.emergency_access', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [5, 60],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on opening records by emergency access, per user: [count, minutes].',
+    ],
+    [
         'key' => 'rate_limits.service_orders', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
         'default' => [20, 60],
         'min' => 1, 'max' => 10000, 'allowed' => null,

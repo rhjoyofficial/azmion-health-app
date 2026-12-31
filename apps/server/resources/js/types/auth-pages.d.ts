@@ -276,6 +276,8 @@ export type PhoneChangeProps = {
 
 /** AD-03 admin home with the active role picker (component `admin/home`). */
 export type AdminHomePageProps = {
+    /** Emergency accesses nobody looked at in time (plan-WP-19 decision 23); null for who may not, and when there is none. */
+    lateEmergencies: { count: number; url: string } | null;
     roles: { code: string; name: string }[];
     activeRole: string | null;
     /** POST { role } */
