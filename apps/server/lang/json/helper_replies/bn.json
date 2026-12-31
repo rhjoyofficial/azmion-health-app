@@ -20,5 +20,6 @@
     "helper_replies.value.from": "রিপোর্টে লেখা: {low} বা তার বেশি।",
     "helper_replies.value.up_to": "রিপোর্টে লেখা: {high} পর্যন্ত।",
     "helper_replies.value.no_range": "রিপোর্টে কোনো সীমা লেখা নেই।",
-    "helper_replies.value.no_meaning": "এর অর্থ কী, সহায়ক তা বলে না। ডাক্তার আপনাকে বুঝিয়ে বলতে পারবেন।"
+    "helper_replies.value.no_meaning": "এর অর্থ কী, সহায়ক তা বলে না। ডাক্তার আপনাকে বুঝিয়ে বলতে পারবেন।",
+    "helper_replies.value.no_limits": "এই ধরনের মানের জন্য আমাদের কোনো বিপদসীমা নেই, তাই এটি যাচাই করা হয়নি।"
 }

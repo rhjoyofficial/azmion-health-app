@@ -20,5 +20,6 @@
     "helper_replies.value.from": "The report itself prints: {low} or more.",
     "helper_replies.value.up_to": "The report itself prints: up to {high}.",
     "helper_replies.value.no_range": "The report prints no range.",
-    "helper_replies.value.no_meaning": "The helper does not say what this means. A doctor can explain it to you."
+    "helper_replies.value.no_meaning": "The helper does not say what this means. A doctor can explain it to you.",
+    "helper_replies.value.no_limits": "We have no danger limits for this kind of value, so it was not checked."
 }

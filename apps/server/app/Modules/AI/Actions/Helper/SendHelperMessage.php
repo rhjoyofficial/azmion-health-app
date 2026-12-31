@@ -179,8 +179,8 @@ final readonly class SendHelperMessage
                 ! $isOn => $this->replies->refused($talk, Refusal::SwitchOff),
                 // The same words for one that is hidden, taken back, of somebody else, or nowhere.
                 $value === null => $this->replies->refused($talk, Refusal::NotOwnValue),
-                // Never read out as if it were like any other: the alert of the vault goes its own way, and here a doctor is named.
-                $value->row->is_critical => $this->replies->beyondNormal($talk),
+                // Dangerous, or never checked: not read out like any other. The alert of the vault goes its own way, and here a doctor is named.
+                ReportValues::isForDoctor($value) => $this->replies->beyondNormal($talk),
                 default => $this->replies->value($talk, $value->row->id),
             };
         }

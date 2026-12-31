@@ -11,8 +11,10 @@ use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ShownValue;
 use App\Modules\Vault\Support\VaultAccess;
+use App\Modules\Vault\Support\VaultPermissions;
 use App\Modules\Vault\Support\VaultRight;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -54,7 +56,8 @@ final readonly class OwnReportValues
     /** @return Builder<Observation> */
     private function seen(User $reader, string $personId): Builder
     {
-        return $this->access->values($reader, $personId)->whereIn('observations.source', self::SOURCES)
+        return $this->access->values($reader, $personId)->unless(Gate::forUser($reader)->allows(VaultPermissions::READ), static fn (Builder $none) => $none->whereRaw('false'))
+            ->whereIn('observations.source', self::SOURCES)
             ->whereNotIn('observations.id', Observation::query()->select('id')->where('person_id', $personId)
                 ->whereIn('vault_item_id', VaultItem::query()->select('id')->where('person_id', $personId)->whereNotNull('withdrawn_at')));
     }

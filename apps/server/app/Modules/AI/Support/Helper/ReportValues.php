@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\Vault\Reads\OwnReportValues;
+use App\Modules\Vault\Support\DangerAnswer;
 use App\Modules\Vault\Support\ShownValue;
 use Illuminate\Support\Collection;
 
@@ -43,7 +44,7 @@ final readonly class ReportValues
 
     /**
      * @param  Collection<int, AiChatMessage>  $lines
-     * @return array<string, array{kind: 'question'|'value', text: string}> by id of the line, only lines about a value
+     * @return array<string, array{kind: 'question'|'value'|'beyond_normal', text: string}> by id of the line, only lines about a value
      */
     public function of(User $reader, AiChatSession $talk, Collection $lines): array
     {
@@ -56,14 +57,26 @@ final readonly class ReportValues
         $shown = [];
         foreach ($lines as $line) {
             $value = $values[$line->source_id] ?? null;
-            $shown[$line->id] = ['kind' => $line->role === 'user' ? 'question' : 'value', 'text' => match (true) {
-                $value === null => HelperReplies::aValue($reader->id),
-                $line->role === 'user' => $value->nameIn($language),
-                default => self::sentence($value, $language),
-            }];
+            $isMe = $line->role === 'user';
+            $shown[$line->id] = match (true) {
+                $value === null => ['kind' => $isMe ? 'question' : 'value', 'text' => HelperReplies::aValue($reader->id)],
+                $isMe => ['kind' => 'question', 'text' => $value->nameIn($language)],
+                // The answer of the check may have changed since the line was written.
+                self::isForDoctor($value) => ['kind' => 'beyond_normal', 'text' => HelperReplies::words($language, 'helper_replies.beyond_normal', [])],
+                default => ['kind' => 'value', 'text' => self::sentence($value, $language)],
+            };
         }
 
         return $shown;
+    }
+
+    /** Read out is only what was checked and is not dangerous, or a kind without danger limits. No default: a new answer has to be decided here. */
+    public static function isForDoctor(ShownValue $value): bool
+    {
+        return $value->row->is_critical || match ($value->answer) {
+            DangerAnswer::Checked, DangerAnswer::NoLimits => false,
+            DangerAnswer::AgeNotCovered, DangerAnswer::TooOld, DangerAnswer::NotSent, null => true,
+        };
     }
 
     /** The figures stay as the paper prints them. */
@@ -80,6 +93,7 @@ final readonly class ReportValues
             HelperReplies::words($language, 'helper_replies.value.number', ['name' => $value->nameIn($language), 'number' => trim("{$value->number} {$value->row->unit}"),
                 'day' => DhakaTime::toDhaka($value->row->observed_at)->format('d/m/Y')]),
             HelperReplies::words($language, "helper_replies.value.{$range}", ['low' => (string) $value->low, 'high' => (string) $value->high]),
+            ...($value->answer === DangerAnswer::NoLimits ? [HelperReplies::words($language, 'helper_replies.value.no_limits', [])] : []),
             HelperReplies::words($language, 'helper_replies.value.no_meaning', []),
         ]);
     }
