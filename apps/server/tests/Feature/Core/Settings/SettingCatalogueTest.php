@@ -179,6 +179,7 @@ const CATALOGUE_DEPARTURES = [
     'ai.helper.answer_seconds' => 'plan-WP-21 decision 5: how long a question of a patient waits for the AI',
     'ai.helper.quiet_hours' => 'plan-WP-21 decision 24: when a talk with the helper closes by itself',
     'ai.helper.sends_per_day' => 'plan-WP-21, routes: talks sent to a doctor, the danger ones apart',
+    'helper.rewording' => 'plan-WP-21 point 19: may the AI say an approved text in simpler words, off until the test phrases of point 20 were passed',
     'doctor_chat.answer_hours' => 'plan-WP-19 decision 24 and plan-WP-21 decision 16: when a chat turns red, a promise to nobody',
     'doctor_chat.danger_answer_minutes' => 'plan-WP-21 decision 16: the same for a chat with a danger sign',
     'noshow.doctor_busy_extra_minutes' => 'plan-WP-16 decision 11: how long a doctor may still be in the call before, class money',
@@ -585,8 +586,8 @@ it('holds 400 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(400)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(400)
+    expect($rows)->toHaveCount(401)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(401)
         ->and($problems)->toBe([]);
 });
 
@@ -733,7 +734,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(400)
+        ->and(count(catalogueRows()))->toBe(401)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -992,7 +993,7 @@ it('seeds exactly the 400 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(400)
+    expect($stored)->toHaveCount(401)
         ->and($problems)->toBe([]);
 });
 

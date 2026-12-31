@@ -7,6 +7,7 @@ use App\Modules\Prescriptions\Models\Ingredient;
 use App\Modules\Prescriptions\Models\Medicine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\AiServiceFake;
 use Tests\Support\HelperScene;
 
 uses(RefreshDatabase::class);
@@ -25,6 +26,7 @@ beforeEach(function (): void {
     $this->scene = HelperScene::signedUp();
     HelperScene::topics([['code' => 'dry_throat', 'title_bn' => 'গলা শুকনো', 'title_en' => 'Dry throat', 'body_bn' => REWORD21_TEXT_BN, 'body_en' => REWORD21_TEXT,
         'phrases_bn' => '{"গলা শুকনো"}', 'phrases_en' => '{"dry throat"}']]);
+    AiServiceFake::setting('helper.rewording', true);
 });
 
 /** What the person reads when the AI said this. */
@@ -44,6 +46,30 @@ it('gives the AI the approved text, and shows its simpler words when they pass',
         ->and($this->scene->wishes('patient_chat_answer')[0]['inputs']['topics'][0]['text'])->toBe(REWORD21_TEXT);
     $line = AiChatMessage::query()->where('role', 'assistant')->sole();
     expect([$line->source_type, $line->source_id])->toBe(['helper_topic', DB::table('helper_topics')->where('body_en', REWORD21_TEXT)->value('id')]);
+});
+
+it('is off until the medical lead turns it on: no text goes to the AI, and words that come all the same are not shown', function (): void {
+    expect(DB::table('setting_definitions')->where('key', 'helper.rewording')->value('default_value'))->toBe('false');
+    AiServiceFake::setting('helper.rewording', false);
+
+    expect(reword21_read($this->scene, REWORD21_GOOD))->toBe(REWORD21_TEXT)
+        ->and(array_column($this->scene->wishes('patient_chat_answer')[0]['inputs']['topics'], 'text'))->toBe([''])
+        ->and(json_encode($this->scene->ai->calls))->not->toContain('drink 8 glasses')
+        ->and(array_column(HelperScene::jobs(), 0))->toBe(['triage', 'patient_chat_answer']);
+});
+
+it('stops words that are on their way when it is turned off', function (): void {
+    $this->scene->ai->results['patient_chat_answer'] = ['topic' => 'dry_throat', 'speciality' => null, 'text' => REWORD21_GOOD];
+    $this->scene->say(HelperScene::ASKED)->assertCreated();
+    $this->scene->ai->running = 0;
+    $this->scene->step();
+    $this->scene->ai->running = 1;
+    $this->scene->step();
+    expect($this->scene->wishes('patient_chat_answer')[0]['inputs']['topics'][0]['text'])->toBe(REWORD21_TEXT);
+    AiServiceFake::setting('helper.rewording', false);
+    $this->scene->work();
+
+    expect($this->scene->lines()[1])->toBe(['topic', REWORD21_TEXT, null]);
 });
 
 it('shows the approved text itself when the AI has no words, or none that pass', function (mixed $said): void {

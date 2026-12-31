@@ -262,6 +262,7 @@ it('keeps triage on while any other helper is on, now or scheduled (check 8)', f
     crossCheckSave('helper.triage', false, from: '2027-03-02 00:00:00');
     crossCheckRefused('helper.report_reader', true, 'cannot be on while helper.triage is off (against helper.triage at global, from 2027-03-02T00:00:00Z)');
     crossCheckSave('helper.report_reader', false);
+    crossCheckRefused('helper.rewording', true, 'cannot be on while helper.triage is off');
 
     expect($this->settings->bool('helper.triage'))->toBeTrue();
 });
