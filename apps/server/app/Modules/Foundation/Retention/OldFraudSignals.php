@@ -13,7 +13,7 @@ use App\Core\DataRights\Retention\RetentionSwept;
 use App\Core\DataRights\Retention\RetentionTerm;
 use App\Core\People\Contracts\HeldPeople;
 
-/** A fraud signal after its years, decided or not (spec/02, "Years fraud signals are kept"). */
+/** A sign of misuse, its years after it was last seen or decided, whichever is later. One that nobody has decided stays: somebody has to look at it first. */
 final readonly class OldFraudSignals implements RetentionRule
 {
     public const string KEY = 'foundation.fraud_signals';
@@ -22,7 +22,7 @@ final readonly class OldFraudSignals implements RetentionRule
 
     public function __construct(HeldPeople $people)
     {
-        $this->rows = new RetentionRows($people, 'fraud_signals', 'old.created_at',
+        $this->rows = new RetentionRows($people, 'fraud_signals', 'greatest(old.last_at, old.reviewed_at)', which: "old.status <> 'open'",
             person: "(CASE WHEN old.subject_type IN ('person', 'persons') THEN old.subject_id END)", login: "(CASE WHEN old.subject_type IN ('user', 'users') THEN old.subject_id END)");
     }
 
