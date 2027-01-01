@@ -6,7 +6,6 @@ use App\Core\Database\Partitions;
 use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
-use App\Modules\Admin\Models\Incident;
 use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
@@ -27,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\SignUpFixtures;
 
@@ -129,8 +129,10 @@ it('is never over while something is open, and is when that has ended', function
     'a booking that waits for a doctor' => [fn () => w25y_open(Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'pending_payment']), 'expired')],
     'a complaint' => [fn () => w25y_open(Complaint::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00',
         'resolved_at' => '2027-01-15 07:00:00', 'resolution_enc' => 'x'])],
-    'something that went wrong and is looked into' => [fn () => w25y_open(Incident::factory()->create(['person_id' => $this->person->id]), 'closed', ['closed_at' => '2027-01-15 07:00:00'])],
-    'the same, about a consult only' => [fn () => w25y_open(Incident::factory()->create(['consult_id' => $this->consult->id]), 'closed', ['closed_at' => '2027-01-15 07:00:00'])],
+    'something that went wrong and is looked into' => [fn () => w25y_open(IncidentFixtures::reported(['person_id' => $this->person->id]), 'closed',
+        ['closed_at' => '2027-01-15 07:00:00', 'root_cause_enc' => 'x', 'actions_enc' => 'x'])],
+    'the same, about a consult only' => [fn () => w25y_open(IncidentFixtures::reported(['consult_id' => $this->consult->id]), 'closed',
+        ['closed_at' => '2027-01-15 07:00:00', 'root_cause_enc' => 'x', 'actions_enc' => 'x'])],
     'a talk with support' => [fn () => w25y_open(SupportThread::factory()->create(['person_id' => $this->person->id, 'user_id' => $this->user->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00'])],
     'a task of the office' => [fn () => w25y_open(SupportTask::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'cancelled')],
     'a chat a doctor has not answered' => [fn () => w25y_open(DoctorChat::factory()->create(['person_id' => $this->person->id]), 'expired')],

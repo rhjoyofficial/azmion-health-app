@@ -5,10 +5,10 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\HealthRecord\HealthRecordRule;
 use App\Core\DataRights\Retention\RetentionTerm;
+use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonAllergy;
-use App\Modules\Admin\Models\Incident;
 use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Database\Events\QueryExecuted;
@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Str;
 use Tests\Support\ErasureFixtures;
 use Tests\Support\HealthRecordFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\SignUpFixtures;
 
@@ -72,7 +73,7 @@ it('leaves the visit and its money, without the words and without a way back to 
 it('ends beside a closed incident and the session of a health worker, which stay for their own years', function (): void {
     $gone = HealthRecordFixtures::whole();
     $about = ['person_id' => $gone['person']->id, 'consult_id' => $gone['consult']->id];
-    $incident = Incident::factory()->closed()->create($about);
+    $incident = IncidentFixtures::closed(User::factory()->kind('staff')->create(), $about);
     $helped = AssistSession::factory()->registeredHere()->closed()->create([...$about, 'booking_id' => $gone['consult']->booking_id]);
     HealthRecordFixtures::older('5 years 1 hour');
     HealthRecordFixtures::pastGuards(fn () => DB::update("UPDATE assist_sessions SET created_at = created_at - interval '6 years', expires_at = expires_at - interval '6 years', closed_at = closed_at - interval '6 years'"));
