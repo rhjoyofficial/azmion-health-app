@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Services;
 
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
@@ -18,6 +19,7 @@ use App\Modules\Prescriptions\Events\PrescriptionReplaced;
 use App\Modules\Services\DataRights\LiveOrderBlocker;
 use App\Modules\Services\DataRights\LiveOrderRemoval;
 use App\Modules\Services\DataRights\OrdersSection;
+use App\Modules\Services\DataRights\OrderUses;
 use App\Modules\Services\DataRights\PartnerUsersSection;
 use App\Modules\Services\Listeners\HearOfEndedPaper;
 use App\Modules\Services\Settings\AnswerHoursInOrder;
@@ -60,6 +62,7 @@ final class ServicesServiceProvider extends ServiceProvider
         });
         $this->app->tag([VisitWindows::class, ReportsWaitForAlarms::class, AnswerHoursInOrder::class], SettingsService::CROSS_CHECKS);
         $this->app->tag(OrdersSection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag([OrderUses::class], UsesHealthRecord::TAG);
         $this->app->tag(PartnerUsersSection::class, PersonDataRegistry::USER_SECTIONS);
         $this->app->tag(LiveOrderBlocker::class, PersonDataRegistry::BLOCKERS);
         $this->app->tag(LiveOrderRemoval::class, PersonDataRegistry::REMOVAL_CHECKS);

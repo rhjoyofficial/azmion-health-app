@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property CarbonImmutable|null $birth_date
+ * @property CarbonImmutable|null $of_age_on the 18th birthday of a child who was erased
  * @property CarbonImmutable|null $own_account_offer_at
  * @property CarbonImmutable|null $own_account_moved_at
  */
@@ -42,6 +43,7 @@ final class Person extends Model
     {
         return [
             'birth_date' => 'immutable_date',
+            'of_age_on' => 'immutable_date',
             'completeness_pct' => 'integer',
             'is_sample' => 'boolean',
             'own_account_offer_at' => 'immutable_datetime',

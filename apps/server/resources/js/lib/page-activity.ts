@@ -114,7 +114,10 @@ export function keepMyself(): () => void {
 export function signInAddress(): string {
     const [, area = ''] = window.location.pathname.split('/');
 
-    return `/${['console', 'admin'].includes(area) ? area : 'app'}/sign-in`;
+    // The page of a health worker stands on the surface of our people.
+    const surface = area === 'hw' ? 'admin' : area;
+
+    return `/${['console', 'admin'].includes(surface) ? surface : 'app'}/sign-in`;
 }
 
 /**

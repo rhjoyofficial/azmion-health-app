@@ -53,5 +53,6 @@
     "booking_errors.referral_to_self": "নিজের কাছে পাঠানো যায় না। আরেকজন ডাক্তার বেছে নিন।",
     "booking_errors.referral_doctor_unknown": "এই ডাক্তারকে এখন বুক করা যায় না। আরেকজন বেছে নিন।",
     "booking_errors.referral_speciality_unknown": "এই বিভাগ এখন নেই। আরেকটি বেছে নিন।",
-    "booking_errors.referral_open_already": "এই পরামর্শের জন্য একই ধরনের একটি অনুরোধ রোগীর কাছে আছে।"
+    "booking_errors.referral_open_already": "এই পরামর্শের জন্য একই ধরনের একটি অনুরোধ রোগীর কাছে আছে।",
+    "booking_errors.look_up_first": "আগে রোগীকে খুঁজে নিন।"
 }

@@ -47,6 +47,8 @@ beforeEach(function (): void {
 afterEach(fn () => RightsFixtures::cleanFiles());
 
 it('keeps the booking, the form and the recording at a deletion, and says why and until when', function (int $years, string $until): void {
+    // Who looked is kept at least as long as the record (LooksKeptAsLongAsTheRecord).
+    SignUpFixtures::setting('retention.access_logs.years', max(7, $years));
     SignUpFixtures::setting('retention.health_records.years_after_last_activity', $years);
 
     $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));

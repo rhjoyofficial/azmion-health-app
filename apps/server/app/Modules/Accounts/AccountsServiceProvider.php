@@ -11,6 +11,8 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\DataRights\ErasesAgain;
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
@@ -29,6 +31,8 @@ use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\DataRights\EraseAgain;
 use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
+use App\Modules\Accounts\DataRights\AccountUses;
+use App\Modules\Accounts\DataRights\ProfileRecord;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
@@ -124,6 +128,8 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->tag([
             CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
         ], PersonDataRegistry::SECTIONS);
+        $this->app->tag([AccountUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([ProfileRecord::class], HealthRecordPart::TAG);
         // plan-WP-18, "Step 0: for the lead", point 2: a file of the person that no built part deletes stops the deletion.
         $this->app->tag([UnhandledFiles::class], PersonDataRegistry::BLOCKERS);
 

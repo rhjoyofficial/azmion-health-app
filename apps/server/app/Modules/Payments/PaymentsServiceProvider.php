@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments;
 
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
@@ -31,6 +32,7 @@ use App\Modules\Payments\Contracts\PassMoney;
 use App\Modules\Payments\Contracts\RefundRequestDoor;
 use App\Modules\Payments\DataRights\MoneySection;
 use App\Modules\Payments\DataRights\MoneyUnderWayBlocker;
+use App\Modules\Payments\DataRights\MoneyUses;
 use App\Modules\Payments\DataRights\OpenDueBlocker;
 use App\Modules\Payments\DataRights\WalletMoneyBlocker;
 use App\Modules\Payments\Events\CheckoutPaid;
@@ -109,6 +111,7 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->tag([MoneyReport::class, RefundsReport::class, PayoutsReport::class, 'payments.report.doctors', 'payments.report.doctors_work'], Report::TAG);
 
         $this->app->tag(MoneySection::class, PersonDataRegistry::SECTIONS);
+        $this->app->tag([MoneyUses::class], UsesHealthRecord::TAG);
         $this->app->tag(HeldMoneyWaits::class, WaitingWork::TAG);
         $this->app->tag(FeeDifferencePurpose::class, CheckoutPurpose::TAG);
         $this->app->bind(PassMoney::class, PassMoneyDesk::class);

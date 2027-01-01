@@ -15,6 +15,7 @@ export type WordSurface =
     | 'patient_videos'
     | 'patient_orders'
     | 'patient_review'
+    | 'patient_assist'
     | 'patient_helper'
     | 'console'
     | 'console_call'
@@ -122,6 +123,20 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'forms',
         'helper_page',
+        'nav',
+        'notices',
+    ],
+    // Who helps the patient now, opened from a notice.
+    patient_assist: [
+        'accounts',
+        'assist',
+        'auth',
+        'auth_errors',
+        'booking_steps',
+        'common',
+        'data',
+        'feedback',
+        'forms',
         'nav',
         'notices',
     ],
@@ -278,6 +293,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_settings',
         'admin_staff',
         'admin_videos',
+        'assist',
         'video_reports',
         'auth',
         'auth_errors',

@@ -34,6 +34,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   they never see the form, the voice note or the ticked signs;
  * - a consult the person hid from a viewer (plan-WP-08 decision 18) does not exist for them: not in a list, and its page, form,
  *   recording and every write are the 404 of an unknown id, also for the caregiver who booked it;
+ * - a health worker with an open session (PersonBasis::Assisted) is none of these: nothing here opens to them by itself;
  * - a reader sees only what was confirmed at least once, never a time that was held and not paid;
  * - the doctor of the booking, only while approved (Doctors\Support\ApprovedDoctor, asked by BookingPolicy::readAsDoctor() and the
  *   list) and only in the states of doctorMayRead(), asked again at every read, also behind a signed link.
@@ -107,7 +108,7 @@ final class BookingAccess
     {
         $basis = $this->people->basis($viewer, $booking->person_id, Scope::Bookings);
 
-        return $basis !== null && ! $this->isHiddenFrom($viewer, $booking)
+        return $basis !== null && $basis !== PersonBasis::Assisted && ! $this->isHiddenFrom($viewer, $booking)
             && ($basis !== PersonBasis::Shared || self::onceConfirmed(Booking::query()->whereKey($booking->id))->exists());
     }
 
@@ -121,7 +122,10 @@ final class BookingAccess
         $bookings = Booking::query()->where('person_id', $personId);
         $hidden = $this->consults->bookingIdsOf($this->hidden->hiddenIds($viewer, $personId, HiddenItemType::Consult->value));
 
-        return ($this->people->basis($viewer, $personId, Scope::Bookings) === PersonBasis::Shared ? self::onceConfirmed($bookings) : $bookings)
+        $basis = $this->people->basis($viewer, $personId, Scope::Bookings);
+
+        return ($basis === PersonBasis::Shared ? self::onceConfirmed($bookings) : $bookings)
+            ->when($basis === PersonBasis::Assisted, fn (Builder $query): Builder => $query->whereRaw('false'))
             ->when($hidden !== [], fn (Builder $query): Builder => $query->whereNotIn('id', $hidden));
     }
 

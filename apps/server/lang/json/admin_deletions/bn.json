@@ -14,7 +14,7 @@
     "admin_deletions.rule.education.video_views": "স্বাস্থ্য ভিডিও দেখার হিসাব",
     "admin_deletions.rule.calls.quality": "কলের মান, প্রতি মিনিটের",
     "admin_deletions.rule.calls.recording_views": "কে রেকর্ডিং দেখেছেন",
-    "admin_deletions.rule.calls.messages": "কলের সময় লেখা বার্তা",
+    "admin_deletions.rule.core.health_record": "পুরো স্বাস্থ্য রেকর্ড, একজন একজন করে",
     "admin_deletions.status.never": "এখনও চলেনি",
     "admin_deletions.status.counted": "শুধু গোনা হয়েছে",
     "admin_deletions.status.running": "চলছে",

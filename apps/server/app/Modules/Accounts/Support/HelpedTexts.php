@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Modules\Accounts\Actions\ConsentStatus;
+use App\Modules\Accounts\Actions\Family\AddDependant;
+use Carbon\CarbonImmutable;
+
+/** The texts a health worker's page shows to the patient beside them, in the language of that patient and not of the page (plan-WP-24 decision 27). */
+final readonly class HelpedTexts
+{
+    public function __construct(private ConsentStatus $consent, private ConsentRows $rows, private BirthDate $birthDate) {}
+
+    /** @return list<array{key: string, version: int, locale: string, required: bool, title: string, body: list<string>, isDraft: bool}> the two of a sign-up, the required one first */
+    public function ofSignUp(string $locale): array
+    {
+        $shown = $this->consent->shown($locale);
+
+        return ConsentPages::documents($shown->isEmpty() ? $this->consent->current($locale) : $shown);
+    }
+
+    /** @return array{key: string, version: int, locale: string, required: bool, title: string, body: list<string>, isDraft: bool}|null that a grown-up agreed to be looked after; null for a child */
+    public function declaration(string $birthDate, string $locale): ?array
+    {
+        return $this->birthDate->hasOwnAccountAge(CarbonImmutable::parse($birthDate, 'UTC'))
+            ? ConsentPages::documents($this->rows->held($locale, AddDependant::DECLARATION))[0]
+            : null;
+    }
+}

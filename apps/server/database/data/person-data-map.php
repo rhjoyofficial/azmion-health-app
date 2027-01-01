@@ -111,7 +111,7 @@ return [
         // The time in the line and a missed consult, with the booking.
         'no_show_records.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         'queue_entries.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
-        // No key to a person: these hang on their booking. The form and the recording go when the years are over (PurgeIntakeAfterYearsJob).
+        // No key to a person: these hang on their booking. The form and the recording go when the years are over (HealthRecordRule).
         'booking_moves.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => true],
         // Why the doctor could not come is not in the copy: it is the doctor's own, and may be an illness (plan-WP-19 decision 19).
         'booking_interventions.booking_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
@@ -197,6 +197,8 @@ return [
         'observations.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: values a doctor or a lab wrote and values that raised an alert stay restricted until retention; values the person typed, and values the machine read out of a paper that is emptied, are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'timeline_entries.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: entries of kept items stay restricted until retention; entries of deleted uploads are deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
         'files.owner_person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_tombstoned: clinical items stay restricted until retention; the person\'s own uploads are emptied and their files deleted', 'owner_wp' => 'WP-18', 'implemented' => true],
+        // The same person once more, from the end of the health record until the content of the file is gone.
+        'files.ended_person_id' => ['subject' => 'person', 'export' => 'none: the file belongs to a record that has ended', 'erase' => 'keep_tombstoned: the content goes with the next run, the row stays without a name', 'owner_wp' => 'WP-25', 'implemented' => true],
         'upload_sessions.person_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => true],
         'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => true],
@@ -223,7 +225,8 @@ return [
         'bionic_links.user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'delete', 'owner_wp' => 'WP-22', 'implemented' => false],
         'health_video_events.user_id' => ['subject' => 'user', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
         'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
-        'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
+        'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => true],
+        'assist_sessions.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => true],
         // WP-19 writes the first incidents, always with the person of the consult: nobody with an incident is erased before WP-24 has its part.
         // For WP-24: description_enc, root_cause_enc, actions_enc and incident_events.note_enc are free words too and need rows here;
         // an incident may name only the consult (person_id empty), and incident_events is append-only, so its words need a way out.
@@ -260,7 +263,7 @@ return [
         'medicine_interactions.end_confirmed_by', 'medicine_interactions.ended_by', 'medicine_interactions.entered_by',
         'money_approvals.decided_by', 'money_approvals.requested_by', 'money_differences.solved_by', 'no_show_records.overridden_by',
         'notification_templates.edited_by', 'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_items.marked_by', 'payout_runs.approved_by',
-        'payout_runs.created_by', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
+        'payout_runs.created_by', 'otp_codes.asked_by_user_id', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by',
         'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',

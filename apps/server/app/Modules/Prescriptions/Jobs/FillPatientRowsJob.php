@@ -56,7 +56,8 @@ final class FillPatientRowsJob implements ShouldQueue
     {
         /** @var list<object{version_id: string, prescription_id: string, person_id: string, user_id: string}&stdClass> $rows */
         $rows = DB::table('prescription_versions as v')->join('prescriptions as p', 'p.id', '=', 'v.prescription_id')->join('doctors as d', 'd.id', '=', 'v.signed_by_doctor_id')
-            ->whereNotNull('v.signed_at')->whereNotExists(fn ($record) => $record->selectRaw('1')->from('vault_items')->whereColumn('vault_items.prescription_version_id', 'v.id'))
+            // One whose health record ended has no row on purpose.
+            ->whereNotNull('v.signed_at')->whereNull('v.emptied_at')->whereNotExists(fn ($record) => $record->selectRaw('1')->from('vault_items')->whereColumn('vault_items.prescription_version_id', 'v.id'))
             ->orderBy('v.signed_at')->limit(self::AT_ONCE)->get(['v.id as version_id', 'v.prescription_id', 'p.person_id', 'd.user_id'])->values()->all();
 
         return $rows;

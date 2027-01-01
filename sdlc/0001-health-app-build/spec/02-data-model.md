@@ -125,6 +125,8 @@ Two-step off rule (FR-FND-04, CR-05): the disable Action refuses unless EVERY ac
 | attempts | smallint | NOT NULL | CHECK (attempts <= 10) |
 | expires_at | timestamptz | NOT NULL | |
 | consumed_at | timestamptz | NULL | |
+| asked_by_user_id | uuid | NULL | FK users RESTRICT, indexed where set. The login that asked for a code sent to somebody else's number, so the code opens only for them (WP-24 decision 20). CHECK: set for `assist_session` and `consent_proof`, open for `sign_up` (a health worker began it), empty for every other purpose |
+| asks_for | text | NULL | CHECK IN ('register','family'), only at a `sign_up` that a health worker began. What the text of the code said, so what the code is a yes to; when the number got or lost an account since, a new code is needed (WP-24 decision 27) |
 Indexes: (phone_hash, purpose, created_at DESC) (Q: latest code to verify; count sends in the window for FR-FND-05, also counted in Redis).
 
 ### `device_sessions` · Sensitive: P · Retention: `retention.device_sessions.days_after_revoke`
@@ -229,6 +231,7 @@ One row per stored object; DB keeps bucket + key, never a URL (FR-FND-10).
 | wrapped_data_key | text | NULL | envelope key, encrypted with the app key |
 | original_name_enc | text | NULL | |
 | owner_person_id | uuid | NULL | FK persons RESTRICT |
+| ended_person_id | uuid | NULL | FK persons RESTRICT; the health record this file belonged to has ended and its content still has to go; the job finds it here until it could (plan-WP-25 decision 7) |
 | uploaded_by | uuid | NULL | FK users SET NULL |
 | deleted_at | timestamptz | NULL | object removed from storage |
 Constraints: UNIQUE (bucket, object_key).
@@ -278,6 +281,7 @@ Every patient profile: adults with a login and dependants without one (DR-01).
 | created_by | uuid | NOT NULL | FK users RESTRICT |
 | is_sample | boolean | NOT NULL | |
 | deleted_at | timestamptz | NULL | profile removed by the holder (records kept per retention) |
+| of_age_on | date | NULL | the 18th birthday of somebody who was a child when they were erased; CHECK (of_age_on IS NULL OR erased_at IS NOT NULL). The years of a health record begin there (plan-WP-25 decision 7) |
 | erased_at | timestamptz | NULL | tombstone (RT-11): display_name set to 'Erased person', birth_date, upazila and blood group set NULL, `person_identities` row deleted; kept finance, consent and audit rows still point here |
 Move at 16 into an EXISTING login (RT-43): if the young person's phone already has a login with its own profile, the move is a MERGE after a phone code to that number: the dependant profile (the one with the clinical history) becomes the login's profile, the other profile's records are re-pointed to it, and the other profile becomes a tombstone; one `audit_logs` row per re-pointed table. A patient registered on a family member's phone (health worker, FL-37) is created as a profile without login in that phone owner's family, never as a second login on the same number.
 Indexes: (upazila_id) (Q: coverage and area reports); (birth_date) WHERE user_id IS NULL (Q: daily own-account age job).
@@ -502,7 +506,7 @@ erDiagram
 | acting_for | boolean | NOT NULL | true when booked_by is not the person's own login |
 | assisted_by_user_id | uuid | NULL | health worker (FR-BKG-14) FK users RESTRICT |
 | kind | text | NOT NULL | CHECK IN ('scheduled','instant','follow_up','referral','report_followup','alert_followup'); `alert_followup` = free audio consult a duty doctor opens from a critical alert (RT-25) |
-| critical_alert_id | uuid | NULL | FK critical_alerts RESTRICT; CHECK (kind <> 'alert_followup' OR critical_alert_id IS NOT NULL) |
+| critical_alert_id | uuid | NULL | FK critical_alerts RESTRICT; CHECK (kind <> 'alert_followup' OR critical_alert_id IS NOT NULL OR the booking is over): the visit stays for its money when the health record ended |
 | mode | text | NOT NULL | CHECK IN ('video','audio') |
 | label | text | NOT NULL | CHECK IN ('first','follow_up','bmdc_follow_up') (FR-BKG-13) |
 | speciality_id | uuid | NOT NULL | FK specialities RESTRICT |
@@ -531,7 +535,7 @@ Columns: booking_id uuid NOT NULL FK bookings CASCADE, from_status text NULL, to
 FR-BKG-03, FR-BKG-04, lead decision G5 (the patient pays BEFORE joining; an entry exists only for a booking whose checkout is paid or free). Columns: booking_id uuid NOT NULL FK bookings CASCADE UNIQUE, duty_shift_id uuid NULL FK duty_shifts, speciality_id uuid NOT NULL FK specialities, entered_at timestamptz NOT NULL, priority smallint NOT NULL default 0, status text NOT NULL CHECK IN ('waiting','offered','assigned','left','timed_out'), offered_doctor_id uuid NULL FK doctors, offer_expires_at timestamptz NULL (setting `queue.instant.accept_seconds`; CHECK (status <> 'offered' OR offer_expires_at IS NOT NULL)), declined_doctor_ids uuid[] NOT NULL default '{}' (not offered again to the same doctor), assigned_doctor_id uuid NULL FK doctors, assigned_at timestamptz NULL, max_wait_until timestamptz NOT NULL (entered_at + setting `queue.instant.max_wait_minutes`; past it the entry times out and the auto refund runs), refund_id uuid NULL FK refunds, estimated_wait_s integer NULL, assigned_how text NULL CHECK IN ('offer_accepted','supervisor'). ONE assignment model (lead RT-06): the server offers each waiting entry to ONE free duty doctor at a time (`offered`, accept timer `queue.instant.accept_seconds`); accept = 'assigned'; decline or timeout adds the doctor to `declined_doctor_ids` and offers the next one. There is no broadcast list and no first-to-accept race; a duty supervisor may assign by hand ('supervisor'). Indexes: (speciality_id, status, priority DESC, entered_at) WHERE status = 'waiting' (Q: next patient in line); (max_wait_until) WHERE status IN ('waiting','offered') (Q: timeout + auto refund job); (offer_expires_at) WHERE status = 'offered' (Q: re-offer job).
 
 ### `assist_sessions` · Sensitive: S · Retention: `retention.operations.years`
-FR-BKG-14, lead RT-08. The health worker's scope: from the moment the patient proves they agree (phone code to the patient's own phone, or the worker registers the patient with them present) until the consult closes. The Policy for a health worker reads only persons with an OPEN session. Columns: health_worker_user_id uuid NOT NULL FK users RESTRICT, person_id uuid NOT NULL FK persons RESTRICT, opened_by text NOT NULL CHECK IN ('lookup_code','registered_here'), code_verified_at timestamptz NULL, CHECK (opened_by <> 'lookup_code' OR code_verified_at IS NOT NULL) (the row is INSERTED only after the patient's `assist_session` code verifies, or in the same transaction that registers the patient in person; a lookup alone creates no row, round 3), booking_id uuid NULL FK bookings RESTRICT, consult_id uuid NULL FK consults RESTRICT, status text NOT NULL CHECK IN ('open','closed','expired'), expires_at timestamptz NOT NULL (opened + `hw.assist_session_hours`, or the consult close, whichever is first), closed_at timestamptz NULL. UNIQUE (health_worker_user_id, person_id) WHERE status = 'open'. Index (health_worker_user_id) WHERE status = 'open' (Q: my assisted patients today). The lookup endpoint answers only "match yes / no" plus initials before the code is verified (05), so it is not a phone enumeration tool.
+FR-BKG-14, lead RT-08. The health worker's scope: from the moment the patient proves they agree (phone code to the patient's own phone, or the worker registers the patient with them present) until the consult closes. The Policy for a health worker reads only persons with an OPEN session. Columns: health_worker_user_id uuid NOT NULL FK users RESTRICT, person_id uuid NOT NULL FK persons RESTRICT, opened_by text NOT NULL CHECK IN ('lookup_code','registered_here'), code_verified_at timestamptz NULL, CHECK (opened_by <> 'lookup_code' OR code_verified_at IS NOT NULL) (the row is INSERTED only after the patient's `assist_session` code verifies, or in the same transaction that registers the patient in person; a lookup alone creates no row, round 3), booking_id uuid NULL FK bookings RESTRICT, consult_id uuid NULL FK consults RESTRICT, status text NOT NULL CHECK IN ('open','closed','expired'), expires_at timestamptz NOT NULL (opened + `hw.assist_session_hours`, or the consult close, whichever is first), closed_at timestamptz NULL, phone_hash bytea NOT NULL (the number the code went to), code_id uuid NULL UNIQUE FK otp_codes SET NULL (one code opens one session; old codes are cleared away), closed_by text NULL CHECK IN ('worker','patient','consult','time','newer'). UNIQUE (person_id) WHERE status = 'open' (one patient, one open session; CR-24-03). Index (health_worker_user_id) WHERE status = 'open' (Q: my assisted patients today), (health_worker_user_id, created_at DESC, id DESC) (Q: my own sessions), (expires_at) WHERE status = 'open' (Q: those that are over). A guard refuses: another worker, person, number, way or time later; a session that ended and opens again; a worker who is no staff login or is the patient; a code that is not used up, was made for something else or went to another number. The lookup endpoint answers only "match yes / no" plus initials before the code is verified (05), so it is not a phone enumeration tool.
 
 ### `intake_form_templates` · FHIR: Questionnaire · Sensitive: - · Retention: -
 Columns: speciality_id uuid NULL FK specialities, version integer NOT NULL, status text NOT NULL CHECK IN ('draft','published','retired'), questions jsonb NOT NULL (id, type, label_bn, label_en, required, options). UNIQUE NULLS NOT DISTINCT (speciality_id, version).
@@ -588,6 +592,7 @@ erDiagram
 | checklist_done_at | timestamptz | NULL | CHECK (status <> 'closed' OR checklist_done_at IS NOT NULL) (FR-CALL-11) |
 | service_outcome | text | NULL | CHECK IN ('enough','not_enough') after any drop (FR-CALL-04) |
 | service_outcome_note | text | NULL | |
+| words_gone_at | timestamptz | NULL | the health record of this consult ended: its words, notes and chat are gone, the row stays for the money and the doctor's numbers (plan-WP-25 decision 7) |
 | followup_window_until | timestamptz | NULL | closed_at + setting days (FR-RX-12) |
 | quality_summary | jsonb | NULL | avg bitrate, drops, audio fallback seconds (FR-CALL-10) |
 | recording_mode | text | NOT NULL | CHECK IN ('off','audio_only','audio_video'); snapshot at creation of the lookup in 08 section 2.7: `recording_mode_rules` (speciality + consult type, then speciality, then consult type) else `recordings.default_mode`; an audio consult records audio only (FR-CALL-09, CR-10) |
@@ -660,6 +665,7 @@ erDiagram
 | status | text | NOT NULL | CHECK IN ('draft','signed','amended','cancelled') (status of the latest version) |
 | current_version_id | uuid | NULL | FK prescription_versions (DEFERRABLE) |
 | qr_token | text | NOT NULL | UNIQUE; 128-bit random, base32; the QR verify URL carries only this (FR-RX-06) |
+| emptied_at | timestamptz | NULL | its health record ended and it stays only for an order at a pharmacy, without diagnosis, words, PDF or the medicines nobody ordered; no page and no list shows it (plan-WP-25 decision 7) |
 Indexes: (person_id, created_at DESC) (Q: my prescriptions); (consult_id).
 
 ### `prescription_versions` · FHIR: Composition (+ Provenance for the signature) · Sensitive: S · Retention: health records
@@ -683,6 +689,7 @@ FR-RX-01, 02, 06, 07, 08, 14; BR-13.
 | signature_method | text | NULL | CHECK IN ('session','session_plus_biometric') |
 | content_hash | bytea | NULL | SHA-256 of the canonical signed content |
 | pdf_file_id | uuid | NULL | FK files RESTRICT |
+| emptied_at | timestamptz | NULL | its health record ended and it stays only for an order at a pharmacy, without diagnosis, words, PDF or the medicines nobody ordered; no page and no list shows it (plan-WP-25 decision 7) |
 | paper_size | text | NOT NULL | snapshot of setting (A4 default) |
 | amend_reason | text | NULL | CHECK (version_no = 1 OR amend_reason IS NOT NULL) |
 | cancel_reason | text | NULL | CHECK (status <> 'cancelled' OR cancel_reason IS NOT NULL) |
@@ -708,7 +715,7 @@ Indexes: (prescription_id, version_no DESC).
 | dose_noon | numeric(3,1) | NULL | dose marks, noon; CHECK (dose_noon >= 0) |
 | dose_night | numeric(3,1) | NULL | dose marks, night; CHECK (dose_night >= 0). CHECK: the three dose marks are all NULL or all set. When set, `dose` is written from them ("1-0-1") so the text and the marks never differ |
 | list_tag_snapshot | text | NOT NULL | CHECK IN ('O','A','B1','B2') (blocked can never be saved) |
-| prior_evidence_vault_item_id | uuid | NULL | FK vault_items RESTRICT; an earlier prescription from outside the platform that the doctor checked (RT-33) |
+| prior_evidence_vault_item_id | uuid | NULL | FK vault_items NO ACTION DEFERRABLE (both end together with the health record); an earlier prescription from outside the platform that the doctor checked (RT-33) |
 | prior_evidence_confirmed | boolean | NOT NULL | default false; CHECK (NOT prior_evidence_confirmed OR prior_evidence_vault_item_id IS NOT NULL); counts as prior evidence for the B-2 rule (08 section 3.4) |
 | sort | smallint | NOT NULL | |
 Index (version_id, sort).

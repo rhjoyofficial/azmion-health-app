@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AuditLogFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\HelperFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -83,6 +84,16 @@ it('finds each kind of side that somebody can stand on', function (Closure $side
         patientIds_grant(test()->own, 'doctor_share', 'doctor', patientIds_doctor($login), ['revoked_at' => CarbonImmutable::now()->subMinute()]);
 
         return [$login, test()->own];
+    }, false],
+    'a patient they are helping as a health worker' => [function (): array {
+        HelperFixtures::session($worker = HelperFixtures::worker(), test()->own);
+
+        return [$worker, test()->own];
+    }, true],
+    'a patient whose help has ended' => [function (): array {
+        HelperFixtures::session($worker = HelperFixtures::worker(), test()->own, ['status' => 'closed', 'closed_at' => CarbonImmutable::now(), 'closed_by' => 'worker']);
+
+        return [$worker, test()->own];
     }, false],
     'a stranger' => [fn (): array => [test()->reader, test()->own], false],
 ]);

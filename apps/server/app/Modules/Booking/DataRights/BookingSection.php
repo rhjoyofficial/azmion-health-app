@@ -7,6 +7,7 @@ namespace App\Modules\Booking\DataRights;
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * `booking.bookings` (plan-WP-12 decision 48): the bookings of a person in the copy of their data (BookingCopy) and at a deletion.
  *
  * A deletion keeps them: they are part of the health record, which has its own years. The form and the recording go when those
- * years are over (PurgeIntakeAfterYearsJob), so the outcome names their last day. Only the words the office typed when it
+ * years are over (HealthRecordRule), so the outcome names their last day. Only the words the office typed when it
  * cancelled go now: nobody is treated by them, and a name may stand in them.
  */
 final class BookingSection implements PersonDataSection
@@ -30,6 +31,9 @@ final class BookingSection implements PersonDataSection
 
     private const string RECORD = 'part of the health record, '.HealthRecordYears::RULE.', plan-WP-12 decision 48';
 
+    /** Who of our people helped the patient, and when: it says nothing of an illness, and a complaint may ask for it. */
+    private const string OURS = 'a record of our own work, retention.operations.years, plan-WP-24 decision 22';
+
     public function __construct(private readonly BookingCopy $copy, private readonly HealthRecordYears $years, private readonly Interventions $interventions, private readonly ConsultFacts $consults) {}
 
     public function key(): string
@@ -39,7 +43,7 @@ final class BookingSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['bookings', 'booking_status_history', 'booking_moves', 'booking_interventions', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records', 'referrals'];
+        return ['bookings', 'booking_status_history', 'booking_moves', 'booking_interventions', 'danger_sign_checks', 'intake_forms', 'voice_notes', 'queue_entries', 'no_show_records', 'referrals', 'assist_sessions'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -71,6 +75,7 @@ final class BookingSection implements PersonDataSection
             ->anonymised('no_show_records', $missed, ['override_reason'])
             ->kept('no_show_records', $ofBookings('no_show_records'), self::RECORD)
             ->kept('referrals', DB::table('referrals')->whereIn('from_consult_id', $this->consults->idsOf($personId))->count(), self::RECORD)
+            ->kept('assist_sessions', DB::table('assist_sessions')->where('person_id', $personId)->count(), self::OURS)
             ->kept('intake_forms', $ofBookings('intake_forms'), $until)
             ->kept('voice_notes', $ofBookings('voice_notes'), $until);
     }

@@ -9,6 +9,7 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeCheck;
 use App\Modules\Foundation\Support\CodeProblem;
@@ -41,11 +42,13 @@ final class VerifyCode
     /**
      * @param  string  $phone  as typed or E.164 (from the session)
      * @param  string  $purpose  as asked when the code was requested
+     * @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14), never read from a request
+     * @param  User|null  $askedBy  the health worker who asked for the code. The right code of somebody else is a wrong code here (plan-WP-24
+     *                              decision 20): the same answer, one try less.
      *
      * @throws CodeProblem for a bad number or purpose (nothing is written then)
      */
-    /** @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14), never read from a request */
-    public function handle(string $phone, string $purpose, Surface $surface, string $code, ?CodePurpose $serverPurpose = null): CodeCheck
+    public function handle(string $phone, string $purpose, Surface $surface, string $code, ?CodePurpose $serverPurpose = null, ?User $askedBy = null): CodeCheck
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
         $asked = $serverPurpose ?? CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
@@ -53,6 +56,7 @@ final class VerifyCode
         if ($asked === CodePurpose::PinReset && ! $surface->isPatientSide()) {
             throw CodeProblem::purposeNotAllowed();
         }
+        $asked->assertAsker($askedBy?->id);
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $e164);
         $max = $this->settings->int('otp.max_attempts');
         $now = $this->clock->now();
@@ -62,10 +66,10 @@ final class VerifyCode
             return CodeCheck::failed($e164, $phoneHash, null);
         }
 
-        $right = preg_match('/^\d{6}$/', $code) === 1 && $this->hasher->check($live['id'], $code, $live['code_hash']);
+        $right = preg_match('/^\d{6}$/', $code) === 1 && $this->hasher->check($live['id'], $code, $live['code_hash']) && $live['asked_by'] === $askedBy?->id;
 
         if ($right) {
-            [$sql, $bindings] = self::consumeStatement($live['id'], $now, $max);
+            [$sql, $bindings] = self::consumeStatement($live['id'], $now, $max, $askedBy?->id);
             $consumed = DB::transaction(fn (): array => DB::select($sql, $bindings));
 
             return $consumed === []
@@ -103,7 +107,7 @@ final class VerifyCode
             $row = $this->newestLive(BlindIndex::of(BlindIndex::PHONE, $e164), $surface->audience(), $purpose, $now);
             $live[$field] = $row['id'] ?? null;
             $right[$field] = $row !== null && preg_match('/^\d{6}$/', $one['code']) === 1
-                && $this->hasher->check($row['id'], $one['code'], $row['code_hash']);
+                && $this->hasher->check($row['id'], $one['code'], $row['code_hash']) && $row['asked_by'] === null;
         }
 
         if ($asked !== [] && ! in_array(false, $right, true)) {
@@ -218,17 +222,17 @@ final class VerifyCode
     }
 
     /**
-     * The right code, consumed at most once (decision 5).
+     * The right code, consumed at most once (decision 5), and only by whoever asked for it; null: a code of the number alone.
      *
-     * @return array{0: string, 1: list<int|string>}
+     * @return array{0: string, 1: list<int|string|null>}
      */
-    public static function consumeStatement(string $codeId, CarbonImmutable $now, int $maxAttempts): array
+    public static function consumeStatement(string $codeId, CarbonImmutable $now, int $maxAttempts, ?string $askedByUserId = null): array
     {
         $at = $now->format('Y-m-d H:i:s.uP');
 
         return ['UPDATE otp_codes SET consumed_at = ?, updated_at = ?
-            WHERE id = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < ?
-            RETURNING id', [$at, $at, $codeId, $at, $maxAttempts]];
+            WHERE id = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < ? AND asked_by_user_id IS NOT DISTINCT FROM ?::uuid
+            RETURNING id', [$at, $at, $codeId, $at, $maxAttempts, $askedByUserId]];
     }
 
     /**
@@ -260,14 +264,14 @@ final class VerifyCode
             [$at, $at, Bytea::literal($phoneHash), $audience]);
     }
 
-    /** @return array{id: string, code_hash: string, purpose: string}|null */
+    /** @return array{id: string, code_hash: string, purpose: string, asked_by: ?string}|null */
     private function newestLive(string $phoneHash, string $audience, CodePurpose $asked, CarbonImmutable $now): ?array
     {
         $family = $asked->storedValues();
         $marks = implode(', ', array_fill(0, count($family), '?'));
         $at = $now->format('Y-m-d H:i:s.uP');
 
-        $row = DB::selectOne("SELECT id, code_hash, purpose FROM otp_codes
+        $row = DB::selectOne("SELECT id, code_hash, purpose, asked_by_user_id FROM otp_codes
             WHERE phone_hash = ? AND audience = ? AND purpose IN ({$marks}) AND consumed_at IS NULL AND expires_at > ?
             ORDER BY created_at DESC, id DESC
             LIMIT 1", [Bytea::literal($phoneHash), $audience, ...$family, $at]);
@@ -277,6 +281,7 @@ final class VerifyCode
         }
         $row = (array) $row;
 
-        return ['id' => (string) $row['id'], 'code_hash' => (string) $row['code_hash'], 'purpose' => (string) $row['purpose']];
+        return ['id' => (string) $row['id'], 'code_hash' => (string) $row['code_hash'], 'purpose' => (string) $row['purpose'],
+            'asked_by' => $row['asked_by_user_id'] === null ? null : (string) $row['asked_by_user_id']];
     }
 }

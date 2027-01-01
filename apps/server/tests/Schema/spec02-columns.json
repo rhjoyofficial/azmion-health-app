@@ -570,6 +570,14 @@
                 "nullable": true,
                 "type": "timestamptz"
             },
+            "closed_by": {
+                "nullable": true,
+                "type": "text"
+            },
+            "code_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
             "code_verified_at": {
                 "nullable": true,
                 "type": "timestamptz"
@@ -593,6 +601,10 @@
             "person_id": {
                 "nullable": false,
                 "type": "uuid"
+            },
+            "phone_hash": {
+                "nullable": false,
+                "type": "bytea"
             },
             "status": {
                 "nullable": false,
@@ -1713,6 +1725,10 @@
             "video_seconds": {
                 "nullable": false,
                 "type": "int4"
+            },
+            "words_gone_at": {
+                "nullable": true,
+                "type": "timestamptz"
             }
         },
         "has_id": true
@@ -4078,6 +4094,14 @@
     "otp_codes": {
         "append_only": false,
         "columns": {
+            "asked_by_user_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "asks_for": {
+                "nullable": true,
+                "type": "text"
+            },
             "attempts": {
                 "nullable": false,
                 "type": "int2"
@@ -4670,6 +4694,10 @@
                 "nullable": false,
                 "type": "bool"
             },
+            "of_age_on": {
+                "nullable": true,
+                "type": "date"
+            },
             "own_account_moved_at": {
                 "nullable": true,
                 "type": "timestamptz"
@@ -5010,6 +5038,10 @@
                 "nullable": true,
                 "type": "text"
             },
+            "emptied_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
             "findings_enc": {
                 "nullable": true,
                 "type": "text"
@@ -5117,6 +5149,10 @@
             "doctor_id": {
                 "nullable": false,
                 "type": "uuid"
+            },
+            "emptied_at": {
+                "nullable": true,
+                "type": "timestamptz"
             },
             "number": {
                 "nullable": false,

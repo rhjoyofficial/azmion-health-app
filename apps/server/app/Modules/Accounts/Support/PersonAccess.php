@@ -36,6 +36,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - shared: a live family_share grant for the scope while the two still share a family (the viewer an active holder or
  *   adult of a group where the person is an active member, their own profile not removed), or a live doctor_share of the
  *   viewer's own doctor row.
+ * - assisted: a health worker of our staff while their session with the person is open (plan-WP-24 decision 23, RL-06), for the scopes
+ *   `bookings`, `payments` and, of the profile, name, age and sex. Never for themselves or anybody near them. The guard of the patient's
+ *   pages says no to it (PersonGuard); only the pages of the health worker ask for it by name.
  * - a switched-off person (CR-28, decision 51) answers null to everybody, the person included, for every scope but one: a
  *   manager of a live dependant holds switched_off_record, to see the request with its date and to keep the record.
  * - an account that is locked or closed holds nothing but its own record (the way back of CR-28): a request is stopped long
@@ -69,14 +72,24 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         'nid', 'address',
     ];
 
+    /** All that a session of a health worker opens. */
+    private const array SCOPES_ASSISTED = [Scope::Profile, Scope::Bookings, Scope::Payments];
+
+    /** The right a health worker must still hold at every request, not only when the session was opened. */
+    private const string HELPER_KEY = 'accounts.assist.lookup_phone';
+
     /** So many pairs readAhead() asks for in one statement. */
     private const int AT_ONCE = 500;
 
-    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool}|null> */
+    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, session: bool}|null> */
     private array $facts = [];
+
+    /** @var array<string, bool> what helps() has read, by viewer and person */
+    private array $sessions = [];
 
     public function __construct(
         private readonly Clock $clock,
+        private readonly PersonsNear $near,
         private readonly SettingsService $settings,
         private readonly AuditContext $context,
     ) {}
@@ -113,6 +126,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return match (true) {
             in_array($key, $facts['caregiver'], true) => PersonBasis::Caregiver,
             in_array($key, $facts['shared'], true) => PersonBasis::Shared,
+            in_array($scope, self::SCOPES_ASSISTED, true) && $facts['session'] && $this->helps($viewer, $personId) => PersonBasis::Assisted,
             default => null,
         };
     }
@@ -133,6 +147,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             $facts['manages'] => PersonBasis::FamilyManager,
             $facts['caregiver'] !== [] => PersonBasis::Caregiver,
             $facts['shared'] !== [] => PersonBasis::Shared,
+            $facts['session'] && $this->helps($viewer, $personId) => PersonBasis::Assisted,
             default => null,
         };
     }
@@ -141,7 +156,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
      * Does this login stand on the side of this person: its own record, a child it manages, somebody it cares for with whatever scope, or
      * anything shared with it? Asked where nobody may decide for their own side (Payments\Support\TwoPeople), and it opens nothing. So it
      * says yes where basis() and anyBasis() say no: for a login that is locked or closed, for a person who is switched off, and for a
-     * child that was removed from the family this login manages. Every yes of those two is a yes here.
+     * child that was removed from the family this login manages. Every yes of those two is a yes here: whoever helps a patient as a health
+     * worker stands beside them too while the session is open, whatever the hour.
      */
     public function standsBy(User $viewer, string $personId): bool
     {
@@ -150,19 +166,19 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             return false;
         }
 
-        return $facts['user_id'] === $viewer->id || $facts['side']
+        return $facts['user_id'] === $viewer->id || $facts['side'] || $facts['session']
             || ($facts['deleted_at'] !== null && (bool) DB::scalar('SELECT '.FormerFamily::sql(':person', ':viewer'), ['person' => $personId, 'viewer' => $viewer->id]));
     }
 
     /**
-     * The deciding answer (decision 19): as basis(), and a yes as family_manager or caregiver writes the person into
+     * The deciding answer (decision 19): as basis(), and a yes as family_manager, caregiver or health worker writes the person into
      * the request's AuditContext, so every audit row of the request carries acting_for_person_id. One request acts for
      * one person: a second, different one is a bug and throws.
      */
     public function allows(User $viewer, string $personId, Scope $scope, ?string $itemId = null): ?PersonBasis
     {
         $basis = $this->basis($viewer, $personId, $scope, $itemId);
-        if ($basis === PersonBasis::FamilyManager || $basis === PersonBasis::Caregiver) {
+        if (in_array($basis, [PersonBasis::FamilyManager, PersonBasis::Caregiver, PersonBasis::Assisted], true)) {
             $current = $this->context->actingForPersonId();
             if ($current !== null && $current !== strtolower($personId)) {
                 throw new LogicException('one request acts for one person only');
@@ -183,6 +199,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     public function forget(): void
     {
         $this->facts = [];
+        $this->sessions = [];
     }
 
     /** ActingForResolver: family_manager or caregiver for exactly this scope. A scope that is not a Scope is no. */
@@ -254,7 +271,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     {
         return match ($basis) {
             PersonBasis::Own => AccessBasis::Own,
-            PersonBasis::FamilyManager, PersonBasis::Caregiver => AccessBasis::ActingFor,
+            PersonBasis::FamilyManager, PersonBasis::Caregiver, PersonBasis::Assisted => AccessBasis::ActingFor,
             PersonBasis::Shared => AccessBasis::Share,
         };
     }
@@ -272,9 +289,36 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     }
 
     /**
+     * Does the open session that facts() has seen open anything now? A statement of its own, only when there is a session, so nobody else
+     * pays for it. It asks for itself everything a yes needs, as managedAtTheRemoval() does: the session, its hour, the login and its
+     * right, a person who can be shown. Then a second one, which can only turn the yes into a no: nobody helps themselves or anybody near
+     * them, through whichever login of the same number.
+     */
+    private function helps(User $viewer, string $personId): bool
+    {
+        $memo = $viewer->id.'|'.strtolower($personId);
+        if (isset($this->sessions[$memo])) {
+            return $this->sessions[$memo];
+        }
+        $shown = SwitchedOff::openSql('p');
+        $may = (bool) DB::scalar(<<<SQL
+            SELECT EXISTS (
+                SELECT 1 FROM assist_sessions s JOIN users w ON w.id = s.health_worker_user_id JOIN persons p ON p.id = s.person_id
+                WHERE s.health_worker_user_id = :viewer AND s.person_id = :person AND s.status = 'open' AND s.expires_at > :now
+                  AND w.status = 'active' AND w.account_kind = 'staff' AND {$shown} AND EXISTS (
+                      SELECT 1 FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id JOIN permissions k ON k.id = rp.permission_id
+                      WHERE ur.user_id = w.id AND ur.revoked_at IS NULL AND k.key = :key
+                  )
+            )
+            SQL, ['now' => $this->clock->now()->format('Y-m-d H:i:s.uP'), 'key' => self::HELPER_KEY, 'viewer' => $viewer->id, 'person' => $personId]);
+
+        return $this->sessions[$memo] = $may && ! in_array(strtolower($personId), $this->near->besidesHelping($viewer), true);
+    }
+
+    /**
      * Every fact the thirteen scopes need, in ONE query (a second one about a removed person), memoised for the request.
      *
-     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool}|null
+     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, session: bool}|null
      */
     private function facts(User $viewer, string $personId): ?array
     {
@@ -286,8 +330,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             return $this->facts[$memo];
         }
         $row = DB::selectOne(
-            'SELECT '.self::factsSql([1 => ':viewer1', ':viewer2', ':viewer3', ':viewer4', ':viewer5', ':viewer6', ':viewer7']).' FROM persons p WHERE p.id = :person',
-            ['person' => $personId, ...array_fill_keys(['viewer1', 'viewer2', 'viewer3', 'viewer4', 'viewer5', 'viewer6', 'viewer7'], $viewer->id), ...$this->momentOfFacts()],
+            'SELECT '.self::factsSql([1 => ':viewer1', ':viewer2', ':viewer3', ':viewer4', ':viewer5', ':viewer6', ':viewer7', ':viewer8']).' FROM persons p WHERE p.id = :person',
+            ['person' => $personId, ...array_fill_keys(['viewer1', 'viewer2', 'viewer3', 'viewer4', 'viewer5', 'viewer6', 'viewer7', 'viewer8'], $viewer->id), ...$this->momentOfFacts()],
         );
 
         return $this->facts[$memo] = $row === null ? null : $this->factsOf($viewer->id, $personId, $row);
@@ -311,7 +355,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         }
         foreach (array_chunk($asked, self::AT_ONCE) as $some) {
             $rows = DB::select(
-                'SELECT asked.viewer_id AS asked_viewer, asked.person_id AS asked_person, '.self::factsSql(array_fill(1, 7, 'asked.viewer_id'))
+                'SELECT asked.viewer_id AS asked_viewer, asked.person_id AS asked_person, '.self::factsSql(array_fill(1, 8, 'asked.viewer_id'))
                 .' FROM unnest(:viewers::uuid[], :people::uuid[]) AS asked (viewer_id, person_id) JOIN persons p ON p.id = asked.person_id WHERE p.deleted_at IS NULL',
                 ['viewers' => PgArray::literal(array_column($some, 0)), 'people' => PgArray::literal(array_column($some, 1)), ...$this->momentOfFacts()],
             );
@@ -324,7 +368,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     /**
      * What is read about a viewer and the person `p`, the one text for facts() and readAhead().
      *
-     * @param  array<int, literal-string>  $viewer  the viewer at each of the seven places of the text: a placeholder of its own, or a column
+     * @param  array<int, literal-string>  $viewer  the viewer at each of the eight places of the text: a placeholder of its own, or a column
      * @return literal-string
      */
     private static function factsSql(array $viewer): string
@@ -370,7 +414,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
                         OR (g.source = 'doctor_share' AND g.grantee_type = 'doctor'
                             AND g.grantee_id IN (SELECT dr.id FROM doctors dr WHERE dr.user_id = {$viewer[7]}))
                       )
-                ) AS shared
+                ) AS shared,
+                EXISTS (SELECT 1 FROM assist_sessions s WHERE s.person_id = p.id AND s.status = 'open' AND s.health_worker_user_id = {$viewer[8]}) AS session
             SQL;
     }
 
@@ -380,7 +425,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return array_fill_keys(['now1', 'now2', 'now3', 'now4', 'now5'], $this->clock->now()->format('Y-m-d H:i:s.uP'));
     }
 
-    /** @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool} */
+    /** @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>, side: bool, session: bool} */
     private function factsOf(string $viewerId, string $personId, stdClass $row): array
     {
         $active = (bool) $row->viewer_active;
@@ -396,6 +441,8 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             'shared' => $active ? self::textArray($row->shared) : [],
             // Whatever the state of the login: standsBy() alone reads it.
             'side' => (bool) $row->manages || self::textArray($row->caregiver) !== [] || self::textArray($row->shared) !== [],
+            // The same: an open session, whatever its hour and whoever may still use it. A yes for the patient's pages asks helps() too.
+            'session' => (bool) $row->session,
         ];
     }
 

@@ -145,9 +145,10 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     // DeleteOldRecording: before the files of a recording go, at the end of its years (plan-WP-16 decision 29).
     // EndOldAiWordsJob: before the text of a call and the words of the AI go, at the end of their years (plan-WP-20 decision 23).
     // EraseAgain: before somebody is erased a second time, after a restore from a copy (plan-WP-25 decision 14).
+    // The end of a health record asks through HeldPeople, in the list and under the lock (plan-WP-25, HealthRecordEndsTest).
     // The others count or show holds and destroy nothing.
     expect($askers)->toBe([
-        'DeleteOldRecording', 'DeletionChecks', 'EndOldAiWordsJob', 'EraseAgain', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgeIntakeAfterYearsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+        'DeleteOldRecording', 'DeletionChecks', 'EndOldAiWordsJob', 'EraseAgain', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
         // Ends a conversation, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
         'SupportRetentionDoor',
     ]);

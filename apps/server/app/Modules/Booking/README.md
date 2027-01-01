@@ -94,6 +94,21 @@ The seat stands before the booking, and only the place in the line says which se
 - `Actions/Referrals/BookReferral`: `BookConsult` with the right to the kind `referral`. No route takes a kind.
 - The reason is a health word: encrypted, never in the audit, a notice, a title or an address.
 
+## A health worker beside a patient
+
+Plan-WP-24 decisions 20 to 23. The page is `/hw`, on the surface of our people.
+
+- `Actions/Assist/LookUpPatient`: one whole number, "somebody" or "nobody". A locked, closed or switched-off account, the worker and everybody near them answer as a number nobody has.
+- `Accounts/Support/HelpedPeople`: whom a number speaks for: its holder and the children that login looks after. An adult with an account of their own needs their own phone.
+- `Http/Support/HelpSteps`: number and step stand in the login's own session on the server, never in an address, a page or a log.
+- `Actions/Assist/AskAssistCode`: the code belongs to the worker who asked. In other hands it is a wrong code.
+- `Actions/Assist/OpenAssistSession` and `EndAssistSession`: one open session of a patient, a newer one ends the older. An end is final. `PersonAccess` reads the session at every request, so nothing waits for the job.
+- `Actions/Assist/RegisterAndHelp` (decision 27): the worker types who the patient is, the patient ticks the two texts and reads a code out. A number without an account becomes the login of the patient; on a number that has one, the person joins the family of its holder. Until the code is right the page is the same for both.
+- The worker sets no PIN. `RegisterHelpedPatient` marks the new login with "a new PIN is due": the first sign-in on the patient's own phone sends a code there and asks for a PIN. What was typed wrongly the patient changes in their own profile.
+- `Support/EndedHelp`: an ended session keeps a day, a reason and first letters. The access is gone, so the name is too.
+- Known limit: the own family of a worker is found by the families in the app and by the phone number of the worker. A relative who has no account, or whose family is not in the app, is not recognised. The rule for the people: a worker does not register or help relatives, they ask another worker.
+- `/app/people/{person}/assist/{session}`: where the patient sees who helps and ends it. The notice `assist.started` leads there.
+
 ## Rules for a page or an answer
 
 - The props of every page and the fields of every answer stand in `resources/js/types/booking-pages.d.ts` and, for the line, `queue-pages.d.ts`, each with why, who and basis. `Tests\Support\BookingPagesContract` compares a page with it.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Audit;
 
 use App\Core\Audit\Models\AuditLog;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\LazyCollection;
 
@@ -23,7 +24,7 @@ final class AuditSubjectReader
             ->map(static fn (mixed $after): array => (array) json_decode((string) $after, true, flags: JSON_THROW_ON_ERROR))->all());
     }
 
-    /** @return LazyCollection<int, string> the id of the subject of every such row since then, the oldest first */
+    /** @return LazyCollection<int, array{id: string, at: CarbonImmutable}> the subject and the moment of every such row since then, the oldest first */
     public function subjects(string $subjectType, string $action, ?DateTimeInterface $since = null): LazyCollection
     {
         $rows = AuditLog::query()->toBase()->where('subject_type', $subjectType)->where('action', $action);
@@ -31,6 +32,7 @@ final class AuditSubjectReader
             $rows->where('occurred_at', '>=', AuditRowHash::time($since));
         }
 
-        return $rows->select(['id', 'subject_id'])->orderBy('id')->lazy(self::AT_ONCE)->map(static fn (object $row): string => (string) $row->subject_id);
+        return $rows->select(['id', 'subject_id', 'occurred_at'])->orderBy('id')->lazy(self::AT_ONCE)
+            ->map(static fn (object $row): array => ['id' => (string) $row->subject_id, 'at' => CarbonImmutable::parse((string) $row->occurred_at)]);
     }
 }

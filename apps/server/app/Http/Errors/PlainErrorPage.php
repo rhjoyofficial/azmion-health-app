@@ -17,7 +17,7 @@ final class PlainErrorPage
     /** @param  string|null  $lastPage  after a form: the page it was sent from, a path of ours */
     public static function response(int $status, Request $request, ?string $lastPage): Response
     {
-        $isStaff = $request->is('admin', 'admin/*', 'console', 'console/*')
+        $isStaff = $request->is('admin', 'admin/*', 'hw', 'hw/*', 'console', 'console/*')
             || in_array($request->route()?->parameter('surface'), UiPreferences::STAFF_SURFACES, true);
         // An empty address is the one that is open.
         $again = htmlspecialchars($lastPage ?? '', ENT_QUOTES);

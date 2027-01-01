@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureRun;
 use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\AI\DataRights\ChatsSection;
 use App\Modules\AI\Jobs\EndOldTalksJob;
 use App\Modules\Support\Models\Complaint;
@@ -169,4 +171,24 @@ it('has one door through which a talk goes, and one that asks for it', function 
     }
 
     expect($names)->toBe(['EndOldTalksJob.php']);
+});
+
+it('keeps the health record of its person as long as the talk is there, and no longer', function (): void {
+    $this->scene->say('Can I stop taking my tablets?');
+    $person = $this->scene->person;
+    $entry = PersonAllergy::factory()->create(['person_id' => $person->id]);
+    HelperScene::grownOld($this->scene->talkId, '9 years');
+    DB::statement("SET LOCAL session_replication_role = 'replica'");
+    DB::table('persons')->where('id', $person->id)->update(['birth_date' => '1980-01-01', 'created_at' => now()->subYears(9)]);
+    DB::table('person_allergies')->where('id', $entry->id)->update(['created_at' => now()->subYears(9)]);
+    DB::statement("SET LOCAL session_replication_role = 'origin'");
+    $isOver = function () use ($person): bool {
+        app()->forgetScopedInstances();
+
+        return app(HealthRecordYears::class)->isOver($person->id);
+    };
+
+    expect($isOver())->toBeFalse();
+    old21_run();
+    expect(DB::table('ai_chat_sessions')->count())->toBe(0)->and($isOver())->toBeTrue();
 });

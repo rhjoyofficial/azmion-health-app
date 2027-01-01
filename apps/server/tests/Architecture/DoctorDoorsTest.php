@@ -14,8 +14,11 @@ use Tests\Architecture\Support\SourceScan;
 const DOCTOR_DOORS = [
     // Erasing an application (group 3b).
     'dorodi.doctor_erase' => ['app/Modules/Doctors/Actions/Review/EraseDoctorApplication.php'],
-    // Messages of a call, views of a recording and views of a video after their years, by the nightly deletion (plan-WP-25).
-    'dorodi.call_messages_retention' => ['app/Modules/Calls/Retention/OldCallMessages.php'],
+    // A whole health record after its years: signed notes, prescriptions, messages. The guards ask for five years and a hold themselves (plan-WP-25).
+    'dorodi.health_record_retention' => ['app/Core/DataRights/HealthRecord/HealthRecordRule.php'],
+    // The older door of the messages of a call; 025041 took it out of the guard, so nothing opens it any more.
+    'dorodi.call_messages_retention' => [],
+    // Views of a recording and views of a video after their years, by the nightly deletion (plan-WP-25).
     'dorodi.recording_log_retention' => ['app/Modules/Calls/Retention/OldRecordingViews.php'],
     'dorodi.video_events_retention' => ['app/Modules/Education/Retention/OldVideoViews.php'],
     // The working data of a doctor who left (group 3b).
@@ -57,6 +60,8 @@ const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_30_016100_add_sample_door_to_call_messages.php',
     // The same guard again with the same door for sample people, and a second one for the end of the years (plan-WP-25, RetentionRulesTest).
     'database/migrations/2026_12_31_025000_create_retention_runs.php',
+    // health_record_may_end: the one door of the notes, prescriptions and messages of a record whose years are over (plan-WP-25, HealthRecordDoorsTest).
+    'database/migrations/2026_12_31_025041_open_a_door_for_the_end_of_a_health_record.php',
     // service_orders_delete_guard, service_order_events_guard, service_order_items_frozen: an order of a sample PERSON at a partner goes with
     // sample:reset only (plan-WP-22, ServiceSampleTest).
     'database/migrations/2026_12_31_022015_add_sample_door_to_service_orders.php',
