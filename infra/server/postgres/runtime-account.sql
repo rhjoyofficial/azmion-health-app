@@ -16,5 +16,6 @@ GRANT USAGE ON SCHEMA public TO :"runtime";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"runtime";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO :"runtime";
 -- The nightly copy counts rows at a moment when nobody writes, and has to see the sessions of everybody for it (Foundation\Backups\QuietMoment).
--- It is a right to look at numbers of the server, not at rows.
+-- It opens no table, but it is wider than it should be: it also shows the words of the queries that other sessions run just now. Package 25h
+-- puts a function that only counts in its place.
 GRANT pg_read_all_stats TO :"runtime";

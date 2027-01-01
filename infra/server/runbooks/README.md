@@ -34,4 +34,4 @@ You should see a list of containers, most of them `Up` and `healthy`. The list i
 
 ## How sure is this
 
-Each page ends with "Tried". It says which steps were really run on a PC and which were not. **Nothing here has run on the real server yet**, and the folder `infra/server` with `compose.yaml` is built after these pages. Whoever walks a page for the first time there corrects it the same day.
+Each page ends with "Tried". It says which steps were really run on a PC and which were not. **Nothing here has run on the real server yet**, and `infra/server/compose.yaml` was tried on a PC only. Whoever walks a page for the first time there corrects it the same day.

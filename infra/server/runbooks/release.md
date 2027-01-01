@@ -19,31 +19,35 @@ The **very first** release: do part B before part A.
 
    You should see `diff copy ...` or `full copy ...`. No copy, no release.
 5. Nobody in a call? `art tinker --execute='echo DB::table("call_sessions")->whereNotNull("gate_opened_at")->whereNull("ended_at")->count();'` says `0`. Tell the duty doctor, then `art queue:close --force` ends the line of "a doctor now" and gives everybody the fee back. New people can still join until step 6, so go on at once.
-6. **Shut:** `art down --retry=60`, then let the work in hand end: `art horizon:terminate`, `dc stop horizon scheduler`. Write down the time. It is the moment you can go back to.
+6. **Shut:** `art down --retry=60`, then let the work in hand end: `dc stop horizon scheduler`. It waits for what runs, 16 minutes at most. Write down the time. It is the moment you can go back to.
    `docker exec -u postgres dorodi-postgres-1 pgbackrest --stanza=dorodi check` must end without an error.
-7. **Change the database**, with the new version and nothing else running:
+7. **Change the database**, with the new version and nothing else running. Only `owner` may do it: it has the account that owns the tables, and the app itself does not.
 
    ```sh
-   dc run --rm app php artisan migrate --force
-   dc run --rm app php artisan db:seed --force
+   dc run --rm owner php artisan migrate --force
+   dc run --rm owner php artisan db:seed --force
+   dc run --rm owner php artisan core:partitions --months=24
    ```
 
-   Both end with `DONE` on every line. The second one brings new settings, rights and words. It makes no logins and can run again. **An error:** part D, now.
-8. **Start:** `dc up -d`, then `dc ps`: all `Up`, none `Restarting`. `art restore:door --start; echo $?` says `0`. `art horizon:status` says `running`.
+   The third one makes the months of the large tables for two years ahead. The app cannot make one, and **without its month nothing can be written into the audit log**. No release for a year: run this line alone, it harms nobody. The first two end with `DONE` on every line. The second one brings new settings, rights and words. It makes no logins and can run again. **An error:** part D, now.
+8. **Start:** `dc up -d`, then `docker tag dorodi-app:<new> dorodi-app:current` (the weekly restore works with that name), then `dc ps`: all `Up`, none `Restarting`. `art restore:door --start; echo $?` says `0`. `art horizon:status` says `running`.
 9. **Open:** `art up`
 10. **Look for ten minutes:** the website, one sign-in with a code, one booking up to the page of the bank, the health page all green, `art queue:failed` says none, `dc logs --since 10m app horizon | grep -ci error` says `0` or something you know.
 11. Write into the release book: when shut, when open, what was strange.
 
 ## B. Before the very first start
 
-1. **`/etc/dorodi/server.env`** (only root reads it). All keys drawn new, none from a PC, all on paper at two places: [lost-keys.md](lost-keys.md).
+- [ ] **RELEASE BLOCKER: database hardening (package 25h) is built and proven.** Until then no server with real patients starts.
+
+1. **`/etc/dorodi/server.env`** (only root reads it). It begins as a copy of `infra/server/server.env.example`, which says what each line is. `python3 scripts/check-server-env.py /etc/dorodi/server.env` must say `OK`. Then `mkdir -p /var/log/dorodi` and `dc build`, and `docker tag dorodi-app:<version> dorodi-app:current`. All keys drawn new, none from a PC, all on paper at two places: [lost-keys.md](lost-keys.md).
    - `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, `DEV_MESSAGES=false`
+   - Two accounts for the database, with different passwords: `DB_USERNAME` for the app, `DB_OWNER_USERNAME` for the steps with `dc run --rm owner`.
    - `TRUSTED_PROXIES` is the address of the web server in front. **Empty, and all visitors look like one**: after a few sign-ins nobody gets in any more.
    - `AI_REQUEST_SECRET` and `AI_ANSWER_SECRET`: two **different** values of 32 characters or more, else the AI service does not start.
    - `LIVEKIT_RECORDER=true`, `PAYMENTS_GATEWAY=sslcommerz`, `SMS_GATEWAY` the name of the company.
    - `PAGE_POLICY=report`, see part C.
 2. **All containers share one folder `storage/framework`**, or `art down` shuts only one of them.
-3. **The database:** the image with the program for the copies, started with `init: true` (else dead little processes pile up), then the list "For the owner" in `infra/local/backup/README.md`, every point of it. Also the second machine and the watcher outside. The watcher asks for `/bn` **and** `/up`, because `/up` answers also while the app is shut.
+3. **The database:** the image with the program for the copies, started with `init: true` (else dead little processes pile up), then the list "For the owner" in `infra/local/backup/README.md`, every point of it. `setup.sh` comes after `dc up -d postgres`. The file `/root/dorodi-backup/app.env` is for the weekly look at a restored copy and holds no key of the owner account: `grep -E '^[A-Z]' /etc/dorodi/server.env | grep -vE '^(DB_OWNER|GARAGE|RECORDER|S3|LIVEKIT)' > /root/dorodi-backup/app.env; chmod 600 /root/dorodi-backup/app.env`. The buckets: `dc up -d garage`, then `sh infra/server/buckets.sh`. Also the second machine and the watcher outside. The watcher asks for `/bn` **and** `/up`, because `/up` answers also while the app is shut.
 4. **The seal of prescriptions.** The secret goes into the file, the public part onto the screen:
 
    ```sh
@@ -85,10 +89,10 @@ The **very first** release: do part B before part A.
 ## D. Going back
 
 1. Shut (A6), if it is not shut yet.
-2. **No migration in this version:** `git checkout <old>`, `APP_VERSION=<old>`, `dc up -d`, `art up`. Done.
+2. **No migration in this version:** `git checkout <old>`, `APP_VERSION=<old>`, `dc up -d`, `docker tag dorodi-app:<old> dorodi-app:current`, `art up`. Done.
 3. **With a migration:** never `migrate:rollback` on real data. The old version may not know the new rows. Ask the developer whether the old code runs on the new database. Yes: `art messages:run --finish` first (it ends messages that the old one cannot send), then as in 2.
 4. No: [restore.md](restore.md) to the time of A6. Everything since then is lost. So decide in the first ten minutes, while nothing has happened yet.
 
 ## Tried
 
-On a PC, 1 January 2027, in one container with sample data: `down`, `migrate --force` (nothing to do), `db:seed --force` a second time, `up`, `queue:close --force`, `queue:failed`, `horizon:status`, `restore:door --start`; that the website says 503 and `/up` still 200 while it is shut; the seal pair of B4, and that the app takes it only with its public line; the strict policy on about 325 pages and in a call, with nothing stopped. B9 is walked by `AdminFirstTest` at every change of the code, up to the staff page, and two at the same moment make one admin. Not tried: everything under `dc`, a real migration with data, the web server in front, the firewall, a real bank, a real SMS, and part D.
+On a PC, 1 January 2027, in one container with sample data: `down`, `migrate --force` (nothing to do), `db:seed --force` a second time, `up`, `queue:close --force`, `queue:failed`, `horizon:status`, `restore:door --start`; that the website says 503 and `/up` still 200 while it is shut; the seal pair of B4, and that the app takes it only with its public line; the strict policy on about 325 pages and in a call, with nothing stopped. B9 is walked by `AdminFirstTest` at every change of the code, up to the staff page, and two at the same moment make one admin. Under `dc`, on a PC with a made-up `server.env` and an empty database: the build, A7, `dc up -d` without the recorder, the web server in front with certificates of its own, and that the account of the app is refused when it wants to change a table or make an account. Not tried: a real migration with data, real names and certificates, the firewall, the recorder and a call, `app.env`, a real bank, a real SMS, and part D.
