@@ -56,6 +56,14 @@ final readonly class HelpedPeople
         return array_map(HelpedPerson::of(...), [$holder, ...$children->values()->all()]);
     }
 
+    /** The login that holds the number of a session, while it still speaks for this patient: what is done in the session belongs to it. */
+    public function loginOf(string $phoneHash, string $personId): ?User
+    {
+        $login = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->where('status', 'active')->first();
+
+        return $login !== null && in_array($this->access->basis($login, $personId, Scope::Manage), [PersonBasis::Own, PersonBasis::FamilyManager], true) ? $login : null;
+    }
+
     /**
      * The names of the people whose sessions are open, for the list of the worker's own ones.
      *

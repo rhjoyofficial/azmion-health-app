@@ -6,7 +6,7 @@ namespace App\Modules\Booking\Support;
 
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
-use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\AssistSession;
 use Illuminate\Container\Container;
@@ -56,8 +56,9 @@ final readonly class Assist
         $people = Container::getInstance()->make(PersonAccess::class);
         $people->forget();
         $worker = User::query()->find($this->healthWorkerUserId);
-        if ($worker === null || $people->basis($worker, $this->personId, Scope::Bookings) !== PersonBasis::Assisted) {
+        if ($worker === null) {
             throw new NotFoundHttpException;
         }
+        Container::getInstance()->make(PersonGuard::class)->authorizeHelper($worker, $this->personId, Scope::Bookings);
     }
 }

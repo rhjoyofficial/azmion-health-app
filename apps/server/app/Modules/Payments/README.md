@@ -82,3 +82,8 @@ The rules are in `sdlc/0001-health-app-build/plan-WP-13.md`. Here is the one pla
 ## Money for the dashboard and the reports (WP-24)
 
 - `Contracts/MoneyFigures`: the one reader of the books for sums of a time. It says what each account and each kind of entry is; a new account or kind needs its place there, or `MoneyFiguresTest` is red. Numbers: paid, back, newly owed, the parts of the doctors, the partners and us. Always: paid + owed = back + doctors + partners + ours.
+
+## Paying beside a health worker (WP-24 decision 26)
+
+- `routes/hw-pay.php`, `PayBesideController`: the payer is the login of the patient, the way is the page of the bank alone. A wallet, a token or a code has no way in, whatever is sent.
+- The payment settles like every other one, also when the session ended meanwhile. `Support/WayBack` sends a browser that comes back from the bank to `payments/{payment}/back`, which asks who is there: the patient or the worker.

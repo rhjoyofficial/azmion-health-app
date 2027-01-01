@@ -11,7 +11,8 @@ final readonly class UsedCode
 {
     /**
      * @param  string  $phoneHash  raw bytes
-     * @param  string|null  $asksFor  `register` or `family`: what the text said that a health worker wants (plan-WP-24 decision 27)
+     * @param  string|null  $asksFor  `register` or `family`: what the text said that a health worker wants (plan-WP-24 decision 27);
+     *                                for a consent_proof the consult, the language and the version of the text it is a yes to (decision 25)
      */
     public function __construct(public string $id, public string $phoneHash, public CarbonImmutable $provedAt, public ?string $asksFor = null) {}
 }

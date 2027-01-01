@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useBesidePatient } from '@/kit/auth/beside-patient';
 import { usePickedPerson } from '@/kit/accounts/acting-for-bar';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import { Dialog } from '@/kit/feedback/dialog';
@@ -747,7 +748,7 @@ type SharedSignedIn = {
  * the person, and the session timeout dialog when the server shares `sessionTimeout`.
  */
 export function AuthWorkArea({
-    surface,
+    surface: ownSurface,
     title,
     activeKey,
     actingFor,
@@ -806,6 +807,9 @@ export function AuthWorkArea({
     children: ReactNode;
 }) {
     const { t } = useI18n();
+    // The pages of a booking, read by a health worker beside the patient: the same page in the frame of the staff.
+    const isBeside = useBesidePatient();
+    const surface = isBeside ? 'admin' : ownSurface;
     const { props } = usePage();
     const picked = usePickedPerson();
     const shared = props as unknown as SharedSignedIn;
@@ -832,7 +836,7 @@ export function AuthWorkArea({
             surface === 'patient_web'
                 ? patientMenu(picked, props.doctorNow === true)
                 : menus[surface],
-        activeKey,
+        activeKey: isBeside ? 'help-patients' : activeKey,
         user,
         signOutHref: session?.signOutUrl,
     };
@@ -841,6 +845,9 @@ export function AuthWorkArea({
     const body = (
         <>
             <RecoveryCodeBanner securityHref={securityHref} className="mb-4" />
+            {isBeside && actingFor ? (
+                <div className="mb-4">{actingFor}</div>
+            ) : null}
             {children}
             {session && sessionWindow !== false ? (
                 <SessionTimeoutDialog {...session}>

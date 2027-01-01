@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\Auth\HelpedLogin;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
@@ -36,6 +37,7 @@ final class BookingPurpose implements CheckoutPurpose
         private readonly YesBeforePaying $yes,
         private readonly DoctorOfOwnSide $ownSide,
         private readonly ConfirmBooking $confirm,
+        private readonly HelpedLogin $helped,
         private readonly Clock $clock,
     ) {}
 
@@ -52,7 +54,10 @@ final class BookingPurpose implements CheckoutPurpose
         if ($booking->slot_id !== null && in_array($booking->status, [BookingStatus::PendingPayment->value, BookingStatus::Expired->value], true)) {
             $this->ownSide->assertNot((string) $booking->doctor_id, $booking->person_id, $payer, 'form');
         }
-        $this->yes->assertGiven($payer, $booking);
+        // Beside a health worker the yes is a code or is said to the doctor at the start of the call: it does not hold the payment up.
+        if ($this->helped->helperOf($payer->id) === null) {
+            $this->yes->assertGiven($payer, $booking);
+        }
     }
 
     public function mayPay(User $payer, string $purposeId): bool
@@ -101,6 +106,7 @@ final class BookingPurpose implements CheckoutPurpose
             platformFeeBp: $booking->platform_fee_bp ?? throw new LogicException("booking {$booking->id} was sold without our share"),
             doctorId: $booking->doctor_id,
             byTheHour: $booking->kind === BookingKind::Instant->value,
+            isHelped: $booking->assisted_by_user_id !== null,
         );
     }
 

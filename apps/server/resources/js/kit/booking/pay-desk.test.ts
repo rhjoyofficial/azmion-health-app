@@ -16,7 +16,9 @@ const files = (readdirSync(root, { recursive: true }) as string[])
             !/\.(test|d)\.tsx?$/.test(name) &&
             !GENERATED.test(name) &&
             // The addresses the server would give.
-            !/^kit\/(booking|money)\/test-fixtures\.ts$/.test(name),
+            !/^kit\/((booking|money)\/test-fixtures|test\/help-samples)\.ts$/.test(
+                name,
+            ),
     )
     .map((name) => ({
         name,
@@ -32,6 +34,8 @@ const PAY = 'pages/patient/payments/pay.tsx';
 /** The difference to a dearer doctor (plan-WP-19 decision 17). */
 const NEW_DOCTOR = 'pages/patient/booking/new-doctor.tsx';
 const NEWS = 'kit/booking/pay-news.tsx';
+/** A health worker beside the patient (plan-WP-24 decision 25): a door of their own, in cash or at the bank, never the wallet. */
+const BESIDE = 'pages/admin/hw/booking.tsx';
 
 /** Every place of these words: the file, once for each. */
 const found = (words: RegExp) =>
@@ -54,8 +58,14 @@ describe('the way to the payment', () => {
             /const sendPayment = \(wish: PayWish\) => \{\s+if \(!isAlive\(wish\)/,
         );
         expect(textOf(DESK)).toContain('sendPayment(wish);');
-        // What it sends is written in three places: the type here, and the one press of each page with a sum.
-        expect(found(/\buse_wallet['"]?\s*:/)).toEqual([DESK, NEW_DOCTOR, PAY]);
+        // What it sends is written in three places: the type here, and the one press of each page with a sum. The health worker's page has its own.
+        expect(found(/\buse_wallet['"]?\s*:/)).toEqual([
+            DESK,
+            BESIDE,
+            NEW_DOCTOR,
+            PAY,
+        ]);
+        expect(textOf(BESIDE)).toMatch(/\buse_wallet: false,/);
         // One send opens the page with the sum, one pays. No other way leads to an address.
         expect(textOf(DESK).match(/\bsend\(/g)).toHaveLength(2);
         expect(textOf(DESK)).toMatch(/send\(\s*'get',\s*url,\s*\{\},/);

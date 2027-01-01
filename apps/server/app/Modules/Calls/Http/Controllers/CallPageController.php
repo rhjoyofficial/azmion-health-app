@@ -24,6 +24,14 @@ final class CallPageController
         return AuthPages::render('patient/calls/call', $page->of($call->user, $call->consult, $call->role, $call->doors));
     }
 
+    /** A health worker with the patient beside them (plan-WP-24 decision 27). */
+    public function helper(Request $request, CallPage $page): Response
+    {
+        $call = CallRequest::of($request);
+
+        return AuthPages::render('admin/hw/call', $page->of($call->user, $call->consult, $call->role, $call->doors, $call->helpId));
+    }
+
     /** The doctor: each opening stands in the access log, before anything is shown. */
     public function doctor(Request $request, CallPage $page, AccessLogger $access): Response
     {

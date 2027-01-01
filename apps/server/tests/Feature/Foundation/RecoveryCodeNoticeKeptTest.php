@@ -130,6 +130,22 @@ function n8BannerInTheSource(array $files): array
         }
     } while ($grew);
 
+    // A page that draws the page of somebody else (a health worker beside the patient, plan-WP-24) shows what that one shows.
+    do {
+        $known = count($pages);
+        foreach ($files as $name => $source) {
+            if (! str_starts_with($name, 'pages/') || preg_match('/^export default\b/m', $source) !== 1) {
+                continue;
+            }
+            preg_match_all("/^import (\w+) from '@\/pages\/([^']+)';/m", $source, $borrowed, PREG_SET_ORDER);
+            foreach ($borrowed as [, $component, $page]) {
+                if (isset($pages[$page]) && preg_match("/<{$component}[\s\/>]/", $source) === 1) {
+                    $pages[substr($name, strlen('pages/'), -strlen('.tsx'))] = true;
+                }
+            }
+        }
+    } while (count($pages) > $known);
+
     $pages = array_keys($pages);
     sort($pages);
 
@@ -246,9 +262,11 @@ it('the source reader follows a frame inside a frame and a page that mounts the 
         'pages/x/handed-over.tsx' => "export default function Five() {\n    return <Desk Frame={Outer} page={props} />;\n}\n",
         'pages/x/parts.tsx' => "export function Part() {\n    return <Outer />;\n}\n",
         'pages/x/through-parts.tsx' => "export default function Six() {\n    return <Part />;\n}\n",
+        'pages/x/borrowed.tsx' => "import One from '@/pages/x/through-two-frames';\n\nexport default function Seven() {\n    return <One />;\n}\n",
+        'pages/x/borrowed-without.tsx' => "import Three from '@/pages/x/without';\n\nexport default function Eight() {\n    return <Three />;\n}\n",
         'pages/x/near-name.tsx' => "export default function Four() {\n    return <FrameLike />;\n}\n",
     ]);
 
-    expect($found['pages'])->toBe(['x/direct', 'x/handed-over', 'x/through-parts', 'x/through-two-frames'])
+    expect($found['pages'])->toBe(['x/borrowed', 'x/direct', 'x/handed-over', 'x/through-parts', 'x/through-two-frames'])
         ->and($found['carriers'])->toBe(['RecoveryCodeBanner', 'Frame', 'Outer', 'Part']);
 });

@@ -1,14 +1,29 @@
 // The two pages of the help of a health worker in the real browser (plan-WP-24, part 24c): each step on a phone of 360, also with text of 130 %,
 // axe with the contrast rule on, targets of 44 px, and a picture of each to look at.
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import AssistShow from '@/pages/patient/assist/show';
+import * as made from '@/kit/test/help-samples';
+import BookDoctors from './book-doctors';
+import BookStart from './book-start';
+import BookTimes from './book-times';
+import HelpBooking from './booking';
+import HelpCall from './call';
+import Emergency from './emergency';
 import HelpAPatient from './index';
 import { form, steps } from './samples';
+import HelpHome from './session';
+import Wait from './wait';
+
+vi.mock('@/kit/admin/request-json', () => ({
+    requestJson: vi.fn(async () => ({ ok: false, status: 404, errors: {} })),
+}));
+// The live line needs a server.
+vi.mock('@/kit/call/live', () => ({ default: () => null }));
 
 const props = {
     auth: { user: { id: 'u', name: 'Rina Helper' }, permissions: [] },
@@ -22,6 +37,36 @@ const pages: Record<string, { node: ReactElement; url: string }> = {
             { node: <HelpAPatient {...state} form={form} />, url: '/hw' },
         ]),
     ),
+    'in-home': { node: <HelpHome {...made.home} />, url: `${made.AT}` },
+    'in-booking': {
+        node: <HelpBooking {...made.booking} />,
+        url: `${made.AT}/bookings/b1`,
+    },
+    'in-paid': {
+        node: <HelpBooking {...made.paid} />,
+        url: `${made.AT}/bookings/b1`,
+    },
+    'in-start': { node: <BookStart {...made.start} />, url: `${made.AT}/book` },
+    'in-doctors': {
+        node: <BookDoctors {...made.doctors} />,
+        url: `${made.AT}/book/doctors`,
+    },
+    'in-times': {
+        node: <BookTimes {...made.times} />,
+        url: `${made.AT}/book/doctors/d1`,
+    },
+    'in-emergency': {
+        node: <Emergency {...made.emergency} />,
+        url: `${made.AT}/emergency`,
+    },
+    'in-wait': {
+        node: <Wait {...made.wait} />,
+        url: `${made.AT}/payments/p1/wait`,
+    },
+    'in-call': {
+        node: <HelpCall {...made.call} />,
+        url: `${made.AT}/consults/c1/call`,
+    },
     patient: {
         node: (
             <AssistShow

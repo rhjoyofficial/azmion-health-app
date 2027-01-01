@@ -21,6 +21,7 @@ export type WordSurface =
     | 'console_call'
     | 'console_work'
     | 'admin'
+    | 'admin_help'
     | 'all';
 
 /** The folders of lang/json each area loads. */
@@ -294,7 +295,6 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'admin_settings',
         'admin_staff',
         'admin_videos',
-        'assist',
         'video_reports',
         'auth',
         'auth_errors',
@@ -347,6 +347,29 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'videos_common',
         // The numbers of a doctor (WP-19).
         'work_numbers',
+    ],
+    // A health worker beside a patient (WP-24): the pages of a booking, of paying and of the call in the frame of the staff.
+    admin_help: [
+        'accounts',
+        'admin_common',
+        'admin_nav',
+        'assist',
+        'auth',
+        'auth_errors',
+        'booking',
+        'booking_find',
+        'booking_mine',
+        'booking_steps',
+        'call',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'payments',
+        'referrals',
+        'vault_pages',
     ],
 };
 

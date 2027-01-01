@@ -212,8 +212,8 @@ export type WaitPage = {
     isChat: boolean;
     /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
-    /** The payment under "my payments": where the money is. */
-    paymentUrl: string;
+    /** The payment under "my payments": where the money is. Null for a health worker, who has no such page. */
+    paymentUrl: string | null;
 };
 
 /** The JSON of `stateUrl`, and of GET /api/v1/payments/{payment} inside `data`. */

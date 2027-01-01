@@ -117,6 +117,10 @@ Plan-WP-24 decisions 20 to 23. The page is `/hw`, on the surface of our people.
 - Money is whole taka, a share is basis points, a moment is UTC, a day is a Dhaka day. Time comes from `Clock`.
 
 - A service that remembers what it read (`BookingAccess`, `PersonAccess`) comes as an argument of the controller method, not of its constructor: Laravel keeps the controller on its route, so the next request in the same process would ask the old memory.
+- Inside a session (decisions 24 to 27, `routes/hw.php`): `Support/HelpSessions::open()` proves the session at every request and gives an `OpenHelp`: the worker, the session, and the LOGIN OF THE PATIENT, to which everything belongs. `Core/Auth/HelpedLogin` remembers for that request who stands in for that login, so `StillSignedIn` asks for the device of the worker and holds the session to the end of each write. The Actions of the patient stay as they are.
+- `Http/Support/BookPages` makes the pages from "is my area served" to a free time for both; `HelpPages::twin()` gives them the addresses of the session and leaves out every address that has no twin.
+- `Actions/Assist/AskForYes`: the yes to a consult is a code. Its row says which booking, language and version it is a yes to; `GiveConsultConsent::byCode` writes `patient_otp` with that code as the proof. There is no tick for the worker. Without it the doctor asks at the start of the call.
+- The form is written once by the worker and never read back. A worker sees and joins only bookings that were made with help.
 
 ## Sample data
 
