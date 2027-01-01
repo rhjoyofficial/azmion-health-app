@@ -1,0 +1,452 @@
+# All parts of the app on the one server (plan-WP-25 decision 26). Used by the pages in infra/server/runbooks, always like this:
+#   docker compose -p dorodi --env-file /etc/dorodi/server.env -f infra/server/compose.yaml ...
+# Every value comes from that file (server.env.example says what each is). Nothing in this file is a secret.
+#
+# The walls:
+#   front   the web server, the app, the live line, the call server. The only network with a way out.
+#   data    database, Valkey, file store, and who works with them. No way out.
+#   pdf, ai one service each, and horizon. No way out.
+#   calls   call server, its own Valkey, recorder, file store. No way out.
+# Ports to the outside: 80 and 443 of `web`. The call server can have one more, for sound and pictures (CALLS_UDP_BIND).
+#
+# A service taken from infra/local/compose.yaml with `extends` has all its walls and limits from there, so they are written and tested once.
+# Memory: the limits are the most each may take, for a server with 16 GB. Cutter, joiner and recorder take theirs only while they work.
+name: dorodi
+
+x-log: &log
+  driver: json-file
+  options: {max-size: "20m", max-file: "5"}
+
+x-app: &app
+  image: dorodi-app:${APP_VERSION:?the version, in server.env}
+  env_file:
+    - path: ${SERVER_ENV_FILE:-/etc/dorodi/server.env}
+  environment: &app-env
+    # The keys of the other services are not for the app.
+    LIVEKIT_KEYS: ""
+    GARAGE_RPC_SECRET: ""
+    GARAGE_ADMIN_TOKEN: ""
+    RECORDER_S3_KEY: ""
+    RECORDER_S3_SECRET: ""
+    # The store calls them by the names that infra/local/compose.yaml has.
+    AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+    AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+    # Always so on this server; the folders of the copies and the films are mounted below.
+    BACKUP_ROOT: /copies
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  depends_on: &app-needs
+    folders: {condition: service_completed_successfully}
+    postgres: {condition: service_healthy}
+    valkey: {condition: service_healthy}
+  restart: unless-stopped
+  logging: *log
+
+x-app-tmpfs: &app-tmpfs
+  - /run/dorodi:size=64m,uid=33,gid=33,mode=0700
+  - /tmp:size=1g,mode=1777
+
+services:
+  # The web server in front: https, the names, sizes, the log (infra/server/web).
+  web:
+    image: dorodi-web:2.11.9
+    build: {context: ./web}
+    environment:
+      SITE_ADDRESSES: ${SITE_ADDRESSES:?https://name, with a comma between several}
+      CALLS_NAME: ${CALLS_NAME:?the name of the call server}
+      TURN_NAME: ${TURN_NAME:?the second name of the call server}
+      CERT_MAIL: ${CERT_MAIL:?mail for the company of the certificates}
+      # Empty on a server: real certificates. `local_certs` on a PC.
+      WEB_OPTION: ${WEB_OPTION:-}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?}
+    ports:
+      - "${WEB_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${WEB_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    networks:
+      front:
+        # The app believes this address, and no other, who the visitor is.
+        ipv4_address: ${TRUSTED_PROXIES:?the address of the web server in the network front, 10.87.0.10}
+    volumes:
+      # The certificates. Lost = drawn anew at the next start, but only a few times a week.
+      - web_data:/data
+      - type: bind
+        source: ${LOG_FOLDER:-/var/log/dorodi}
+        target: /var/log/dorodi
+    read_only: true
+    tmpfs: ["/config:size=8m"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+    healthcheck:
+      # By the address of the machine itself no name fits; this only asks whether it listens and answers.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    logging: *log
+
+  # Once at every start: the folders that several parts share belong to the user of the app. Ends at once.
+  folders:
+    image: dorodi-app:${APP_VERSION}
+    entrypoint: ["chown", "www-data:www-data"]
+    command: ["/framework", "/copies", "/films", "/horizon-tmp"]
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - framework:/framework
+      - backup_files:/copies
+      - films_in:/films
+      - horizon_tmp:/horizon-tmp
+    restart: "no"
+    logging: *log
+
+  app:
+    <<: *app
+    build:
+      context: ../../apps/server
+      dockerfile: ../../infra/server/app/Dockerfile
+      additional_contexts: {files: ./app}
+    command: ["start.sh", "web"]
+    networks: [front, data]
+    volumes:
+      # Shared by all four: `art down` shuts every part.
+      - framework:/var/www/server/storage/framework
+      - backup_files:/copies
+      # Only looked at, by the health page and for the free room.
+      - films_in:/var/films/in:ro
+      - films_out:/var/films/out:ro
+      - films_signs:/var/films/signs:ro
+      - joiner_signs:/var/recordings/signs:ro
+    tmpfs: *app-tmpfs
+    mem_limit: 3g
+    pids_limit: 256
+    healthcheck: &app-health
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # All queues: also `report-files`, which has a worker of its own in here (config/horizon.php).
+  horizon:
+    <<: *app
+    command: ["start.sh", "horizon"]
+    # The image is a web server's and would be asked to stop with another signal, which PHP does not hear.
+    stop_signal: SIGTERM
+    # It ends what it works on: a film may take 15 minutes.
+    stop_grace_period: 16m
+    networks: [front, data, pdf, ai]
+    volumes:
+      - framework:/var/www/server/storage/framework
+      - backup_files:/copies
+      - films_in:/var/films/in
+      - films_out:/var/films/out
+      - films_signs:/var/films/signs
+      - joiner_in:/var/recordings/in
+      - joiner_out:/var/recordings/out
+      - joiner_signs:/var/recordings/signs
+      # The finished versions of a film pass through here, up to 1 GB: on the (encrypted) disk, not in memory.
+      - horizon_tmp:/tmp
+    tmpfs: ["/run/dorodi:size=64m,uid=33,gid=33,mode=0700"]
+    mem_limit: 4g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+
+  scheduler:
+    <<: *app
+    command: ["start.sh", "scheduler"]
+    stop_signal: SIGTERM
+    stop_grace_period: 2m
+    networks: [front, data]
+    volumes:
+      - framework:/var/www/server/storage/framework
+      - backup_files:/copies
+      - films_in:/var/films/in:ro
+      - films_out:/var/films/out:ro
+      - films_signs:/var/films/signs:ro
+      - joiner_signs:/var/recordings/signs:ro
+    tmpfs: *app-tmpfs
+    mem_limit: 768m
+    pids_limit: 128
+    healthcheck:
+      # Is the clock itself there? What it starts is watched by the health page.
+      test: ["CMD-SHELL", "grep -qa schedule:work /proc/[0-9]*/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # The live line. Browsers reach it through `web`, at /app/<key> only.
+  reverb:
+    <<: *app
+    command: ["start.sh", "reverb"]
+    stop_signal: SIGTERM
+    networks: [front, data]
+    volumes:
+      - framework:/var/www/server/storage/framework
+      - backup_files:/copies:ro
+    tmpfs: *app-tmpfs
+    mem_limit: 384m
+    pids_limit: 64
+    # Each open page holds one line, and each line is an open file.
+    ulimits: {nofile: 20000}
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8080) === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # With the program of the copies (infra/local/backup/README.md).
+  postgres:
+    image: dorodi-postgres-backup:18.7
+    build: {context: ../local/backup}
+    # Else dead little processes of the copies pile up, and a stray one can stop the database.
+    init: true
+    command: ["postgres",
+      "-c", "max_locks_per_transaction=256", "-c", "max_connections=150",
+      "-c", "shared_buffers=1GB", "-c", "effective_cache_size=3GB", "-c", "maintenance_work_mem=256MB",
+      # No row of a patient in the log of the database (plan-WP-12, T11); the health page asks for these three.
+      "-c", "log_error_verbosity=terse", "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0",
+      # The running log goes to the store of the copies, at the latest after five minutes.
+      "-c", "archive_mode=on", "-c", "archive_command=pgbackrest --stanza=dorodi archive-push %p", "-c", "archive_timeout=300"]
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: ${DB_DATABASE:?}
+    networks: [data]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - backup_store:/repo
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      # This one file, not its folder: beside it lie the keys of the app.
+      - type: bind
+        source: ${BACKUP_CONF_FILE:-/root/dorodi-backup/pgbackrest.conf}
+        target: /etc/pgbackrest/pgbackrest.conf
+        read_only: true
+        bind: {create_host_path: false}
+    shm_size: 512m
+    mem_limit: 4g
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 2m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+      start_interval: 2s
+    restart: unless-stopped
+    logging: *log
+
+  # Sign-ins, queues, quick copies. The password goes in by the input, so it stands in no list of processes.
+  valkey:
+    image: valkey/valkey:9.2.1
+    user: valkey
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$REDIS_PASSWORD" in *[!A-Za-z0-9]*|"") echo "REDIS_PASSWORD: letters and digits only" >&2; exit 1;; esac
+        exec valkey-server - <<END
+        requirepass $$REDIS_PASSWORD
+        dir /data
+        appendonly yes
+        maxmemory 512mb
+        maxmemory-policy noeviction
+        END
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    networks: [data]
+    volumes:
+      - valkeydata:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+      start_interval: 2s
+    restart: unless-stopped
+    logging: *log
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?}
+      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN:?}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:?}
+      GARAGE_DEFAULT_BUCKET: ${AWS_BUCKET:?}
+    networks: [data, calls]
+    volumes:
+      # Nothing in it belongs to a PC only: no address, no secret.
+      - ../local/garage/garage.toml:/etc/garage.toml:ro
+      - garagedata:/var/lib/garage
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+      start_interval: 2s
+    restart: unless-stopped
+    logging: *log
+
+  # The call server. Signs of a call come through `web` (CALLS_NAME). Sound and pictures go straight to one port (CALLS_UDP_BIND), or, where a
+  # phone company lets nothing else through, hidden in https on port 443 (TURN_NAME).
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    environment:
+      # One line for each key, `name: secret`; two lines while the secret changes (runbooks/call-server-secret.md).
+      LIVEKIT_KEYS: ${LIVEKIT_KEYS:?}
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          udp_port: 7882
+          tcp_port: 0
+          use_external_ip: false
+          node_ip: ${SERVER_IP:?the address of this server in the internet}
+          # For those who come through port 443: they end in this container and reach it by its inner address.
+          advertise_internal_ip: true
+          ips: {includes: ["${FRONT_NET:-10.87.0}.0/24"]}
+          congestion_control: {allow_pause: true}
+        turn:
+          enabled: true
+          domain: ${TURN_NAME}
+          udp_port: 0
+          tls_port: 5349
+          # `web` holds the certificate, opens the https and says who calls.
+          external_tls: true
+          proxy_protocol: true
+          proxy_protocol_trusted_cidrs: ["${TRUSTED_PROXIES}/32"]
+          allow_restricted_peer_cidrs: ["${FRONT_NET:-10.87.0}.20/32"]
+        redis: {address: "livekit-valkey:6379"}
+        # These four as in infra/local/livekit/livekit.yaml, which says why.
+        room: {auto_create: false, empty_timeout: 300, departure_timeout: 300}
+        token_revocation: {enabled: true, ttl: 30m}
+        webhook: {api_key: "${LIVEKIT_API_KEY:?}", urls: ["http://app:8000/webhooks/livekit"]}
+        prometheus: {port: 6789}
+        logging: {level: info}
+    ports:
+      # 127.0.0.1 = shut. 0.0.0.0 opens it, and then the firewall has to let it in too (FIREWALL.md).
+      - "${CALLS_UDP_BIND:-127.0.0.1}:${CALLS_UDP_PORT:-7882}:7882/udp"
+    networks:
+      front:
+        ipv4_address: ${FRONT_NET:-10.87.0}.20
+      calls:
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    depends_on:
+      livekit-valkey: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    logging: *log
+
+  livekit-valkey:
+    extends: {file: ../local/compose.yaml, service: livekit-valkey}
+    logging: *log
+
+  # No call begins without it, so here it always runs.
+  recorder:
+    extends: {file: ../local/compose.yaml, service: recorder}
+    profiles: !reset []
+    logging: *log
+
+  recorder-sender:
+    extends: {file: ../local/compose.yaml, service: recorder-sender}
+    profiles: !reset []
+    logging: *log
+
+  # These two have no check of their own: they say "idle" every few seconds, and the health page of the app reads it.
+  film-cutter:
+    extends: {file: ../local/compose.yaml, service: film-cutter}
+    logging: *log
+
+  film-joiner:
+    extends: {file: ../local/compose.yaml, service: film-joiner}
+    logging: *log
+
+  pdf:
+    extends: {file: ../local/compose.yaml, service: pdf}
+    logging: *log
+
+  # Only horizon stands in its network. It does not start without its two secrets.
+  ai:
+    extends: {file: ../local/compose.yaml, service: ai}
+    logging: *log
+
+networks:
+  front:
+    ipam:
+      config: [{subnet: "${FRONT_NET:-10.87.0}.0/24"}]
+  data:
+    internal: true
+  pdf:
+    internal: true
+  ai:
+    internal: true
+  calls:
+    internal: true
+
+volumes:
+  pgdata:
+    # After a restore another one (runbooks/restore.md, step 5).
+    name: ${PGDATA_VOLUME:-dorodi_pgdata}
+  backup_store:
+  backup_files:
+  valkeydata:
+  garagedata:
+  web_data:
+  framework:
+  horizon_tmp:
+  recorder_backup:
+  films_in:
+  # In memory and of a fixed size, like on a PC (infra/local/compose.yaml says why). The difference: here the app is not root, so its group (33)
+  # may clear them away. The user of ffmpeg (1000) still writes into `out` and nowhere else.
+  films_out:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1g,nr_inodes=1200,uid=1000,gid=33,mode=0775,nosuid,nodev,noexec"}
+  films_signs:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,nr_inodes=64,uid=0,gid=33,mode=0775,nosuid,nodev,noexec"}
+  joiner_in:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=2g,nr_inodes=4000,uid=33,gid=33,mode=0755,nosuid,nodev,noexec"}
+  joiner_out:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=2g,nr_inodes=1200,uid=1000,gid=33,mode=0775,nosuid,nodev,noexec"}
+  joiner_signs:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,nr_inodes=64,uid=0,gid=33,mode=0775,nosuid,nodev,noexec"}
