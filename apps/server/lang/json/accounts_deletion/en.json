@@ -10,6 +10,7 @@
     "accounts_deletion.stop.money_under_way": "A payment or money back has no end yet. Wait until it has arrived or our office has decided, then ask again.",
     "accounts_deletion.stop.no_manager": "No parent or manager can sign in now to keep this record.",
     "accounts_deletion.stop.notice_failed": "The last text before the end could not be sent on three days. Nothing goes on by itself. Check the phone number, undo the accept, and accept again.",
+    "accounts_deletion.stop.notice_failed_restore": "The last text before the end could not be sent on three days. Nothing goes on by itself. Check the phone number, then send the last notice again.",
     "accounts_deletion.stop.number_move_open": "A number change is still open for this person.",
     "accounts_deletion.stop.open_critical_alert": "An open matter with a doctor must be finished first.",
     "accounts_deletion.stop.open_due": "An amount is still to be paid. It must be paid first, or our office cancels it.",

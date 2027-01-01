@@ -19,6 +19,7 @@ use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
 use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
+use App\Modules\Accounts\Actions\DataRights\SendLastNoticeAgain;
 use App\Modules\Accounts\Actions\DataRights\TransitionDataRequest;
 use App\Modules\Accounts\Actions\DataRights\UndoDeletionAccept;
 use App\Modules\Accounts\Http\Requests\Admin\AcceptDeletionRequest;
@@ -161,6 +162,7 @@ final class DataRequestController
                 // Decision 33: the accept and its undo. There is no address that starts the end of a deletion.
                 'acceptDeletion' => $open && AcceptDeletion::startsFrom($row) && Gate::allows('accept', $row) ? $url.'/accept-deletion' : null,
                 'undoAccept' => $row->status === 'switched_off' && $row->getAttribute('origin') !== DataRequests::RESTORE && Gate::allows('undoAccept', $row) ? $url.'/undo-accept' : null,
+                'noticeAgain' => SendLastNoticeAgain::isOpenFor($row) && Gate::allows('noticeAgain', $row) ? $url.'/notice-again' : null,
                 'history' => $url.'/history',
                 'back' => PublicUrl::to(self::LIST),
             ],
@@ -193,6 +195,12 @@ final class DataRequestController
     public function undoAccept(UndoAcceptRequest $request, string $req, UndoDeletionAccept $undo): RedirectResponse
     {
         return self::saved(self::LIST.'/'.$undo->handle(self::actor($request), $req, $request->reason())->id);
+    }
+
+    /** One more try of a last notice that failed three times, where nobody can undo the accept. The same form: a reason. */
+    public function noticeAgain(UndoAcceptRequest $request, string $req, SendLastNoticeAgain $send): RedirectResponse
+    {
+        return self::saved(self::LIST.'/'.$send->handle(self::actor($request), $req, $request->reason())->id);
     }
 
     public function store(OpenDataRequestRequest $request, MakeDataRequest $make): RedirectResponse
@@ -228,7 +236,7 @@ final class DataRequestController
             'eraseAfter' => PeopleLists::iso($row->erase_after),
             'lastNoticeAt' => $row->last_notice_at === null ? null : PeopleLists::iso($row->last_notice_at),
             'stopped' => $row->stopped_at === null || $row->stopped_by === null ? null
-                : ['at' => PeopleLists::iso($row->stopped_at), 'reason' => StopReasons::sentence($row->stopped_by)],
+                : ['at' => PeopleLists::iso($row->stopped_at), 'reason' => StopReasons::sentence(SendLastNoticeAgain::isOpenFor($row) ? 'notice_failed_restore' : $row->stopped_by)],
         ];
     }
 
