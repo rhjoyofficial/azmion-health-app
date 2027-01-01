@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Actions\Incidents;
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Database\StaleWrite;
 use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Models\Incident;

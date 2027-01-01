@@ -13,6 +13,7 @@ use App\Modules\Admin\Support\IncidentReaders;
 use App\Modules\Admin\Support\IncidentSeverity;
 use App\Modules\Support\Support\LoginNames;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,7 @@ final class ListIncidents
 {
     public function __construct(private readonly IncidentReaders $readers) {}
 
-    /** @return Paginated<array<string, mixed>> */
+    /** @return Paginated<array{id: string, number: string, kind: string, severity: string, state: string, createdAt: string, investigator: string|null, isSelfClosed: bool, url: string}> */
     public function handle(User $staff, Request $request, string $base): Paginated
     {
         $page = ListQuery::from($request)->filters([
@@ -49,8 +50,8 @@ final class ListIncidents
     /**
      * Severe, and nobody has it yet: what stands on the desk.
      *
-     * @param  Builder<Incident>  $query
-     * @return Builder<Incident>
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
      */
     public static function waiting(Builder $query): Builder
     {

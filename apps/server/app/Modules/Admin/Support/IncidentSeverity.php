@@ -26,6 +26,6 @@ enum IncidentSeverity: string
     /** @return list<string> those that are told to the admins and the medical lead at once, and stand on the desk until somebody has them */
     public static function atOnce(): array
     {
-        return array_values(app(SettingsService::class)->list('incidents.tell_at_once'));
+        return array_map(strval(...), app(SettingsService::class)->list('incidents.tell_at_once'));
     }
 }

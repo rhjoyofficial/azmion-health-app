@@ -102,7 +102,7 @@ final class QualityReviewController
 
     /**
      * @param  list<string>  $ids
-     * @return array<string, array{doctor: string, startedAt: string|null, recordingId: string|null}>
+     * @return array<string, array{bookingId: string, doctor: string, startedAt: string|null, recordingId: string|null}>
      */
     private function consults(array $ids): array
     {
