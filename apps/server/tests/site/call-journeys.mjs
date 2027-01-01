@@ -386,13 +386,12 @@ try {
             await one.readLang();
         }
         const [answer] = await Promise.all([
-            one.page.waitForResponse(
-                (response) =>
-                    // The doctor's call is on the page where the notes are written too.
-                    [
-                        scene[one.who].call,
-                        scene[one.who].call.replace(/call$/, 'work'),
-                    ].includes(new URL(response.url()).pathname),
+            one.page.waitForResponse((response) =>
+                // The doctor's call is on the page where the notes are written too.
+                [
+                    scene[one.who].call,
+                    scene[one.who].call.replace(/call$/, 'work'),
+                ].includes(new URL(response.url()).pathname),
             ),
             one.page
                 .getByRole('link', { name: one.word(key), exact: true })
