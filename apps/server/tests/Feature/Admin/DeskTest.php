@@ -8,6 +8,7 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Models\Consult;
@@ -69,6 +70,7 @@ function wp24a_kinds(): array
         'doctor_applications' => [['ML', 'ADM'], '/admin/doctor-applications', fn () => Doctor::factory()->create(['status' => 'applied', 'submitted_at' => '2027-01-15T05:00:00Z'])],
         'videos' => [['ML', 'ADM'], '/admin/videos/review', fn () => HealthVideo::factory()->at('in_review')->create()],
         'recording_requests' => [['ML', 'ADM'], '/admin/recording-requests?filter[status]=requested', fn () => RecordingRequest::factory()->create()],
+        'incidents' => [['ML', 'ADM'], '/admin/incidents?filter[waits]=1', fn () => Incident::factory()->create(['severity' => 'severe'])],
         'quality_reviews' => [['ML'], '/admin/quality-reviews?filter[status]=assigned', fn (User $staff) => QualityReview::factory()->create(['reviewer_id' => $staff->id])],
         'orders_late' => [['OPS', 'ADM'], '/admin/service-orders?filter[state]=late', fn () => ServiceOrder::factory()->medicine()->create(['status' => 'requested', 'sent_at' => '2027-01-10T05:00:00Z'])],
         'orders_to_call' => [['OPS', 'ADM'], '/admin/service-orders?filter[state]=call', fn () => ServiceOrder::factory()->medicine()->create(['call_due_at' => '2027-01-15T05:00:00Z'])],

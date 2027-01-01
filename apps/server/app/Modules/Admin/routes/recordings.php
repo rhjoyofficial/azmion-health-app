@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
 use App\Modules\Admin\Http\Controllers\EmergencyReviewController;
+use App\Modules\Admin\Http\Controllers\IncidentController;
 use App\Modules\Admin\Http\Controllers\IncidentReportController;
 use App\Modules\Admin\Http\Controllers\OwnQualityController;
 use App\Modules\Admin\Http\Controllers\QualityReviewController;
 use App\Modules\Admin\Http\Controllers\RecordingRequestController;
+use App\Modules\Admin\Support\IncidentReaders;
 use App\Modules\Admin\Support\RecordingOffice;
 use App\Modules\Calls\Support\CallPermissions;
 use App\Modules\Foundation\Support\EmergencyReviews;
@@ -32,7 +34,7 @@ Route::prefix('admin')->middleware(['auth', 'device-session', 'surface:admin', '
         Route::get('/', [EmergencyReviewController::class, 'index'])->name('index');
         Route::post('{access}/review', [EmergencyReviewController::class, 'store'])->whereUuid('access')->name('review');
     });
-    // An incident of anybody of the office (plan-WP-19 decision 26). The log itself is WP-24.
+    // An incident of anybody of the office (plan-WP-19 decision 26).
     Route::prefix('incidents')->middleware('can:'.ReportIncident::REPORT)->name('incidents.')->group(function (): void {
         Route::get('new', [IncidentReportController::class, 'admin'])->name('create');
         Route::post('/', [IncidentReportController::class, 'store'])->middleware('throttle:booking_write')->name('store');
@@ -51,3 +53,15 @@ Route::prefix('console/incidents')->middleware(['auth', 'device-session', 'surfa
     Route::get('new', [IncidentReportController::class, 'console'])->name('create');
     Route::post('/', [IncidentReportController::class, 'store'])->middleware('throttle:booking_write')->name('store');
 });
+
+// Looking into incidents (AD-29, plan-WP-24 decision 16): the admin panel, and the console for a supervisor, whose login is the one of a doctor.
+foreach (['admin', 'console'] as $surface) {
+    Route::prefix("{$surface}/incidents")->middleware(['auth', 'device-session', "surface:{$surface}", 'idle', 'auth-page', 'can:'.IncidentReaders::INVESTIGATE, 'throttle:api'])->name("{$surface}.incidents.")
+        ->whereUuid('incident')->group(function (): void {
+            Route::get('/', [IncidentController::class, 'index'])->name('index');
+            Route::get('{incident}', [IncidentController::class, 'show'])->name('show');
+            foreach (['take', 'note', 'action', 'close', 'again', 'raise'] as $step) {
+                Route::post("{incident}/{$step}", [IncidentController::class, $step])->middleware('throttle:booking_write')->name($step);
+            }
+        });
+}

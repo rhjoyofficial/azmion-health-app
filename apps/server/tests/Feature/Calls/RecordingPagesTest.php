@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Crypto\BlindIndex;
 use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -17,7 +18,10 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
 use Tests\Support\CallScene;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RecordingPagesContract;
@@ -105,6 +109,11 @@ it('gives each page the props it is written for', function (): void {
     RecordingRequest::factory()->create(['recording_id' => $recording->id, 'requested_by' => $scene->patient->id]);
     RecordingModeRule::factory()->create(['speciality_id' => $scene->bookingRow()->speciality_id, 'booking_kind' => null, 'mode' => 'audio_only']);
     $page = "/app/people/{$scene->person->id}/consults/{$scene->consultId}/recording";
+    $sup = FlowsFixtures::login(['DOC', 'SUP']);
+    $shift = CalendarFixtures::shift([CalendarFixtures::doctor()], '2027-01-14 10:00', '2027-01-14 14:00');
+    DB::table('doctors')->where('id', DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('role', 'supervisor')->value('doctor_id'))->update(['user_id' => $sup->id]);
+    DB::table('consults')->where('id', $scene->consultId)->update(['duty_shift_id' => $shift]);
+    $incident = IncidentFixtures::acted($lead, ['consult_id' => $scene->consultId]);
 
     $seen = [
         $open($scene->patient, Surface::PatientWeb, "/app/people/{$scene->person->id}/recordings"),
@@ -117,6 +126,10 @@ it('gives each page the props it is written for', function (): void {
         $open($lead, Surface::Admin, '/admin/quality-reviews/'.QualityReview::query()->sole()->id),
         $open($lead, Surface::Admin, '/admin/emergency-access'),
         $open($lead, Surface::Admin, '/admin/incidents/new'),
+        $open($lead, Surface::Admin, '/admin/incidents'),
+        $open($lead, Surface::Admin, "/admin/incidents/{$incident->id}"),
+        $open($sup, Surface::Console, '/console/incidents'),
+        $open($sup, Surface::Console, "/console/incidents/{$incident->id}"),
         $open($scene->doctorLogin, Surface::Console, '/console/incidents/new'),
     ];
     expect(array_column($seen, 0))->toEqualCanonicalizing(array_keys(RecordingPagesContract::PAGES))
@@ -212,6 +225,27 @@ it('asks for the PIN again before a decision and before a delivery', function (s
     DB::table('device_sessions')->where('user_id', $staff->id)->update(['step_up_at' => null]);
     $this->postJson("/admin/recording-requests/{$request->id}/{$what}", ['yes' => true, 'reason' => 'Own consult, no reason against it'])->assertForbidden()->assertJsonPath('code', 'step_up_required');
 })->with(['decide', 'deliver']);
+
+it('leads from an open review to the form of that booking, for whoever may read it', function (): void {
+    CallScene::world();
+    $lead = AccessFixtures::staff(['ML']);
+    $review = QualityReview::factory()->create(['reviewer_id' => $lead->id]);
+    $booking = DB::table('consults')->where('id', $review->consult_id)->value('booking_id');
+    $form = fn () => recpage16_try($lead, Surface::Admin, 'GET x', "/admin/quality-reviews/{$review->id}")->assertOk()->viewData('page')['props']['form'];
+
+    expect($form())->toBe(['url' => PublicUrl::to("/admin/bookings/{$booking}/form"), 'reasonMin' => 20, 'reasonMax' => 500]);
+    // A review that is done, or of somebody beside the patient, leads nowhere.
+    $booker = User::query()->findOrFail(DB::table('bookings')->where('id', $booking)->value('booked_by_user_id'));
+    $number = ['phone_enc' => '+8801712000997', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000997')];
+    $lead->forceFill($number)->save();
+    expect($form())->not->toBeNull();
+    $booker->forceFill($number)->save();
+    expect($form())->toBeNull();
+    $booker->forceFill(['phone_enc' => null, 'phone_hash' => null])->save();
+    expect($form())->not->toBeNull();
+    $review->update(['status' => 'done', 'done_at' => now(), 'scores' => ['history taken' => 'yes', 'advice clear' => 'partly'], 'total_score' => 75]);
+    expect($form())->toBeNull();
+});
 
 it('keeps the review of one medical lead from another', function (): void {
     CallScene::world();

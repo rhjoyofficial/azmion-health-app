@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $incident_id
  * @property string|null $from_status
  * @property string $to_status
+ * @property string|null $from_severity how bad it was taken to be, when it turned out worse in this step
+ * @property string|null $to_severity
  * @property string|null $note_enc
  * @property string $by_user_id
  * @property CarbonImmutable $at

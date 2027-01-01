@@ -148,7 +148,9 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     // The end of a health record asks through HeldPeople, in the list and under the lock (plan-WP-25, HealthRecordEndsTest).
     // The others count or show holds and destroy nothing.
     expect($askers)->toBe([
-        'DeleteOldRecording', 'DeletionChecks', 'EndOldAiWordsJob', 'EraseAgain', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
+        'DeleteOldRecording', 'DeletionChecks', 'EndOldAiWordsJob', 'EraseAgain', 'ErasedRecord', 'ErasureHold', 'ForgetInvitedNumbersJob',
+        // Ends an incident after its years (plan-WP-24, 024015).
+        'IncidentRetentionDoor', 'LegalHoldController', 'MayDestroy', 'OwnAccountRefusals', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold',
         // Ends a conversation, a complaint or a message of the contact page after its years (plan-WP-15 decision 40).
         'SupportRetentionDoor',
     ]);

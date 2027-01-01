@@ -15,6 +15,14 @@ Areas, CMS entries and versions, incidents with their events, quality reviews, r
 - A search goes by POST and leaves one row `audit_log.searched`; its filter stays in the session, so no reason and no typed id stands in an address.
 - An id of a person or of a patient's login finds nothing, exactly as an unknown id does. Rows about the reader's own side are left out in the SQL.
 
+## Incidents (WP-24b)
+
+- `Actions/Incidents`: `ReportIncident` writes one (by hand, from an emergency access, from a complaint), `MoveIncident` is every step after it. `Support/IncidentReaders` alone says whose work one is. Whoever served the consult, was in the call, is the patient or their family finds it nowhere (404); the database says the same of whoever would take it (`incident_party()`).
+- Each step is one line in `incident_events`, and the database asks for it at the commit. How bad it was may only turn out worse; the line keeps the word before.
+- `Support/IncidentAlarm` tells the admins and the medical lead once of one that is as bad as `incidents.tell_at_once` says.
+- An incident is no door to a record. Its recording and the text of the call open for whoever has it, while it is open (`CasesOfRecordings`). What the doctor of the consult has to say, whoever looks into it asks in person; there is no page for it.
+- It leaves only through `Support/IncidentRetentionDoor`, after `retention.incidents.years`.
+
 ## First page and reports (WP-24a)
 
 - `Metrics/ReadStaffHome`: the tiles and the work desk of whoever signs in. `DailyMetricsJob` (01:30 Dhaka) counts the last three days into `daily_metrics`; `POST /admin/metrics` counts one day again.

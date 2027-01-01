@@ -1,4 +1,4 @@
-// The complaints desk in the console, for a supervisor. A file of its own: a page of the admin panel must not carry the menu of the console.
+// The desk of the complaints, and of the incidents, in the console, for a supervisor. A file of its own: a page of the admin panel must not carry the menu of the console.
 import { Head } from '@inertiajs/react';
 import type { ComponentProps } from 'react';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -12,13 +12,12 @@ export function ConsoleDesk({
     back,
     dialog,
     children,
-}: ComponentProps<DeskFrame>) {
+    activeKey = 'shift-complaints',
+}: ComponentProps<DeskFrame> & {
+    activeKey?: 'shift-complaints' | 'incidents';
+}) {
     return (
-        <AuthWorkArea
-            surface="console"
-            title={title}
-            activeKey="shift-complaints"
-        >
+        <AuthWorkArea surface="console" title={title} activeKey={activeKey}>
             <Head title={title} />
             <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6">
                 {back === undefined ? null : <BackLink {...back} />}

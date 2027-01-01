@@ -17,9 +17,11 @@ const MOST = 500;
 type Shared = { auth?: { user?: { name?: string | null } | null } | null };
 
 export function CaseRecording({
+    kind = 'complaint',
     caseId,
     recording,
 }: {
+    kind?: 'complaint' | 'incident';
     caseId: string;
     recording: NonNullable<ComplaintPage['recording']>;
 }) {
@@ -32,8 +34,8 @@ export function CaseRecording({
     const [given, setGiven] = useState<string | null>(null);
     // The same object every time: the player asks again whenever it changes.
     const body = useMemo(
-        () => ({ case: 'complaint', case_id: caseId, reason: given }),
-        [caseId, given],
+        () => ({ case: kind, case_id: caseId, reason: given }),
+        [kind, caseId, given],
     );
 
     return (

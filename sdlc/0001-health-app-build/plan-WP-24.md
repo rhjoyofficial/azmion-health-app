@@ -299,6 +299,21 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 | D23 | (nothing) A process that is killed while it writes a table | Main's word, 31 Dec. The CSV for the bank is written in memory alone; an XLSX and the files of the reports need a folder. All of them stand in one, `framework/cache/sheets`, and what is older than an hour goes: every hour, and before each list for the bank |
 | D24 | (nothing) A call after an alert that was not held | Main's word, 1 Jan. Its booking ends as cancelled by the doctor, but it is no cancellation: a column of its own in the report of the consults, and in no number about a doctor. The patient's side reads on its pages and in the copy of the data that the doctor tried to reach them and nobody is to blame, with the ways that exist: book a consult, emergency help. Only for whoever may read the value (`AlertDoor`, bound by Vault): a caregiver with the bookings alone, one from whom the value is hidden, and whoever was only shown the bookings read "The call did not take place" |
 
+## Departures while building (24b, incidents)
+
+- **I1** A supervisor works at `/console/incidents`: their login is the one of a doctor, and the admin panel takes staff only. The same pages in the other frame, as the complaints do it.
+- **I2** An own case is not in the list and answers 404, as with the complaints. Nobody learns there that something was reported about them.
+- **I3** Whoever hands a complaint over chooses the kind and how bad it was and writes at least 20 letters. The plan named no value, and a program should not guess how bad something was. The words of the complaint are not copied: not everybody who looks into incidents may read complaints.
+- **I4** The incident of a complaint is written in the transaction of the hand-over, no longer after it: both or none.
+- **I5** `incident_events.seq`: the order of the lines, since two can have one time.
+- **I6** The line of a finding keeps cause and action too, so the first finding is still there when an incident is opened again.
+- **I7** Only the person who has it writes the finding. From a colleague only the medical lead or an admin takes it; a supervisor sees the name.
+- **I8** The recording opens for the one who has it, no longer for each medical lead and admin while it is open.
+- **I9** Free words have no rows of their own in the personal data map, as with the complaints: they stay with their row, and `ErasureTest` names each of them.
+- **I10** How bad it was may turn out worse, never less bad (main's word, 1 Jan): a patient can die days later, and nobody would be told. Whoever has it or a lead says so with 20 letters or more. The line keeps the word before, the alarm rings the first time only, a closed one is opened again first, and of a patient whose data is deleted nothing is raised. The reporter goes on reading the word they gave.
+- **I11** The medical lead comes from an open quality review to the form of that booking, with a reason, as WP-19 decision 20 asks. Not from an incident.
+- **I12** What is asked of the doctor of the consult has no page: whoever looks into it asks them in person (main's word, 1 Jan).
+
 ## Gate
 
 - [x] The owner's word: accepted in advance with the defaults, 29 Dec 2026

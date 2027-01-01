@@ -418,6 +418,15 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'incident board' => [
         "SELECT * FROM incidents WHERE status = 'open' ORDER BY severity", [], 'incidents_status_severity_index',
     ],
+    'the list of incidents' => [
+        'SELECT * FROM incidents ORDER BY created_at DESC, id DESC LIMIT 25', [], 'incidents_created_index',
+    ],
+    'the incidents of the shifts of a supervisor' => [
+        'SELECT * FROM incidents WHERE duty_shift_id = ? ORDER BY created_at DESC, id DESC LIMIT 25', [INDEX_USE_ID], 'incidents_duty_shift_index',
+    ],
+    'the last line of an incident' => [
+        'SELECT * FROM incident_events WHERE incident_id = ? ORDER BY seq DESC LIMIT 1', [INDEX_USE_ID], 'incident_events_incident_seq_index',
+    ],
     "an incident's timeline" => [
         'SELECT * FROM incident_events WHERE incident_id = ? ORDER BY at', [INDEX_USE_ID], 'incident_events_incident_at_index',
     ],

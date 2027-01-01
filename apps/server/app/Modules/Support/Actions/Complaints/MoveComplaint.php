@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Actions\Complaints;
 
+use App\Core\Incidents\ComplaintBecameIncident;
 use App\Models\User;
 use App\Modules\Booking\Support\VisitsToName;
-use App\Modules\Support\Events\ComplaintBecameIncident;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\ComplaintHistory;
 use App\Modules\Support\Support\ComplaintNews;
@@ -115,16 +115,16 @@ final class MoveComplaint
     }
 
     /** Hand over to incident: WP-24 goes on with it, our answer to the person stays our work. @throws SupportProblem */
-    public function escalate(User $staff, string $id, string $note): void
+    public function escalate(User $staff, string $id, string $note, string $kind, string $severity): void
     {
-        DB::transaction(function () use ($staff, $id, $note): void {
+        DB::transaction(function () use ($staff, $id, $note, $kind, $severity): void {
             $complaint = $this->cases->handled($staff, $id);
             if ($complaint->status === 'escalated') {
                 return;
             }
             $this->history->step($complaint, $staff->id, ['status' => 'escalated'], $note, false);
             $this->news->toAdmins($complaint, ComplaintNews::ESCALATED);
-            ComplaintBecameIncident::dispatch($complaint->id);
+            ComplaintBecameIncident::dispatch($complaint->id, $staff->id, $kind, $severity, $note);
         }, 3);
     }
 

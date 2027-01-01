@@ -8,6 +8,7 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Contracts\ComplaintBasis;
@@ -18,8 +19,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Which case lets staff into the recording of a consult (plan-WP-16 decision 33): a review handed out to them, a complaint they handle
- * (the Support module says which, plan-WP-15 decision 28), an incident of this consult that is not closed and that they did not write
- * down themselves, a request that is approved and waits to be delivered.
+ * (the Support module says which, plan-WP-15 decision 28), an open incident of this consult that they look into and
+ * did not write down themselves (plan-WP-24 decision 17), a request that is approved and waits to be delivered.
  */
 final class CasesOfRecordings implements RecordingBasis
 {
@@ -35,7 +36,7 @@ final class CasesOfRecordings implements RecordingBasis
         return match ($kind) {
             CaseKind::QualitySample => QualityReview::query()->whereKey($caseId)->where('consult_id', $consultId)->where('reviewer_id', $staff->id)->where('status', 'assigned')->exists(),
             CaseKind::Complaint => $this->complaints->recordingBasis($staff->id, $consultId, $caseId) === $caseId,
-            CaseKind::Incident => DB::table('incidents')->where('id', $caseId)->where('consult_id', $consultId)->where('status', '<>', 'closed')->exists() && ! self::wroteItDown($staff, $caseId),
+            CaseKind::Incident => Incident::query()->whereKey($caseId)->where('consult_id', $consultId)->where('investigator_id', $staff->id)->where('status', '<>', 'closed')->exists() && ! self::wroteItDown($staff, $caseId),
             CaseKind::Request => RecordingRequest::query()->whereKey($caseId)->where('status', 'approved')
                 ->whereIn('recording_id', DB::table('recordings')->where('consult_id', $consultId)->select('id'))->exists(),
         };

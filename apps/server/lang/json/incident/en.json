@@ -11,6 +11,8 @@
     "incident.words_short": "Please write at least {count} letters.",
     "incident.save": "Save",
     "incident.saved": "It is saved. Its number is {number}.",
+    "incident.own": "What you reported",
+    "incident.own_hint": "Only you see your words here. Those who look into it write nothing here.",
     "incident.severity.near_miss": "Nearly happened, no harm",
     "incident.severity.low": "Slight",
     "incident.severity.moderate": "Moderate",

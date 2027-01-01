@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\DataRights;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Notify\NotificationLink;
 use App\Models\User;
 use App\Modules\Accounts\Jobs\ExportDataJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
@@ -159,6 +161,7 @@ final class TransitionDataRequest
             }
             $request->forceFill($after)->save();
             $this->audit->audit('data_request.assigned', $request, before: $before, after: $after);
+            AccountNotices::sendAfterCommit($doctor, 'accounts.correction_to_answer', link: new NotificationLink('correction', $request->id));
             if ($before['status'] !== 'in_progress') {
                 $this->requests->tellRequester($request, $staff);
             }

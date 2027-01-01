@@ -106,6 +106,7 @@ const review: QualityReviewPage = {
     points: null,
     remark: null,
     isDone: false,
+    form: null,
     urls: {
         save: '/admin/quality-reviews/v1',
         open: '/admin/recordings/c1/open',
@@ -249,6 +250,33 @@ describe('a review', () => {
             'href',
             url,
         );
+    });
+
+    it('leads to the form of the booking, and asks for a reason first', async () => {
+        const words = w('en', 'recording_office.reviews.form');
+        const { unmount } = renderKit(<QualityReview {...review} />, {
+            locale: 'en',
+        });
+        expect(screen.queryByRole('button', { name: words })).toBeNull();
+        unmount();
+
+        renderKit(
+            <QualityReview
+                {...review}
+                form={{
+                    url: '/admin/bookings/b1/form',
+                    reasonMin: 20,
+                    reasonMax: 500,
+                }}
+            />,
+            { locale: 'en' },
+        );
+        await userEvent.click(screen.getByRole('button', { name: words }));
+        expect(
+            screen.getByRole('button', {
+                name: w('en', 'duty_desk.form.read'),
+            }),
+        ).toBeVisible();
     });
 
     it('is not saved with an open question, and then sends every answer', async () => {
