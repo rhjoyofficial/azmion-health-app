@@ -32,3 +32,21 @@
 | Going back is refused while an incident belongs to a complaint, and names it | `Wp24IncidentSchemaTest` |
 | A doctor hears in the app of a request for a correction, once, without a name | `CorrectionByDoctorTest` |
 | Pages in both languages, light and dark, at 360 px with large text, no fault of axe | `desk.test.tsx`, `desk.browser.test.tsx` |
+
+## The runs on GitHub
+
+Each folder ran once. What was red was mended afterwards and ran again by itself on this PC; **no whole round ran on the last commit**, the join does that.
+
+| Run | On | What | Green | Red |
+|---|---|---|---|---|
+| 53062205505 | `d7d7ce9a7` | Unit, Architecture, Accounts, Foundation; Pint, Larastan, types, lint | 6483 | 0 |
+| 53140711017 | `d7d7ce9a7` | the files of Feature/Schema | 3989 | 0 |
+| 53141623483 | `d1d4d7da6` | the races of Feature/Schema | 1844 | 0 |
+| 53141615810 | `d1d4d7da6` | Booking, Calls, DoctorPortal, Admin, Support | 3736 | 1, the list of the menu |
+| 53140906233 | `d1d4d7da6` | Core, Notify, Ui, the files of Feature | 2189 | 2, the name of a group of settings |
+| 53142529750 | `d1d4d7da6` | Vault, Sample, Prescriptions, AI, Web | 4051 | 1, the menu of the sample logins |
+| 53058595244 | `34e72aac0` | page tests of the kit and the pages | 7730 | 0 |
+
+On this PC: the pages in Chromium at 360 px with large text in both languages, the weight of the pages, and the three new indexes asked three ways (as it is, without the plain index scan, with the index taken away).
+
+Not run: the folders Doctors, Education, Payments, Perks, Services, Health and Dev.
