@@ -63,6 +63,15 @@ function w25r_message(Consult $consult, string $day): string
     return (string) CallMessage::factory()->create(['consult_id' => $consult->id, 'sent_at' => w25r_day($day)])->id;
 }
 
+/** A line about somebody, seen for the last time on this day, and decided then or on another day. */
+function w25r_signal(string $type, string $of, string $seen, ?string $decided = null): string
+{
+    $at = w25r_day($decided ?? $seen);
+
+    return (string) FraudSignal::factory()->create(['subject_type' => $type, 'subject_id' => $of, 'created_at' => w25r_day('2020-01-01'), 'last_at' => w25r_day($seen), 'status' => 'dismissed',
+        'reviewed_by' => AccessFixtures::staff(['ADM'])->id, 'reviewed_at' => $at, 'decided_note' => 'One family on one phone', 'quiet_until' => $at->addDays(30)])->id;
+}
+
 /**
  * The second night is 2 June 2027, 20:00. Each maker gives a row of this day, for this patient (or this login).
  *
@@ -72,9 +81,9 @@ function w25r_cases(): array
 {
     return [
         'fraud signals: two years' => ['foundation.fraud_signals', 'fraud_signals', '2025-06-01', '2025-06-03',
-            fn (string $day, Person $person): string => (string) FraudSignal::factory()->create(['subject_type' => 'user', 'subject_id' => $person->user_id, 'created_at' => w25r_day($day)])->id],
+            fn (string $day, Person $person): string => (string) w25r_signal('user', (string) $person->user_id, $day)],
         'fraud signals about a person' => ['foundation.fraud_signals', 'fraud_signals', '2025-06-01', '2025-06-03',
-            fn (string $day, Person $person): string => (string) FraudSignal::factory()->create(['subject_type' => 'person', 'subject_id' => $person->id, 'created_at' => w25r_day($day)])->id],
+            fn (string $day, Person $person): string => (string) w25r_signal('person', $person->id, $day)],
         'the numbers of the line: a year' => ['calls.quality', 'call_quality_stats', '2026-06-01', '2026-06-03', function (string $day, Person $person): string {
             w25r_months('call_quality_stats', $day);
             $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
@@ -118,10 +127,24 @@ it('keeps what belongs to a login of staff or of a doctor while a patient with t
         ->and(DB::table($table)->where('id', $stays)->exists())->toBeTrue()->and(DB::table($table)->where('id', $goes)->exists())->toBeFalse();
 })->with([
     'a device' => ['foundation.devices', 'device_sessions', fn (User $user): string => (string) DeviceSession::factory()->create(['user_id' => $user->id, 'created_at' => w25r_day('2024-01-01'), 'revoked_at' => w25r_day('2024-06-01')])->id],
-    'a sign of misuse' => ['foundation.fraud_signals', 'fraud_signals', fn (User $user): string => (string) FraudSignal::factory()->create(['subject_type' => 'user', 'subject_id' => $user->id, 'created_at' => w25r_day('2024-06-01')])->id],
+    'a sign of misuse' => ['foundation.fraud_signals', 'fraud_signals', fn (User $user): string => (string) w25r_signal('user', $user->id, '2024-06-01')],
     'a look at a recording' => ['calls.recording_views', 'recording_access_logs', fn (User $user): string => (string) RecordingAccessLog::factory()->create(['user_id' => $user->id,
         'recording_id' => Recording::factory()->create(['consult_id' => Consult::factory()->inProgress()->create()->id])->id, 'started_at' => w25r_day('2020-06-01')])->id],
 ]);
+
+it('counts the years of a sign of misuse from the day it was last seen or decided, whichever is later, and takes none that nobody has decided', function (): void {
+    $people = Person::factory()->count(5)->create()->pluck('id')->all();
+    $goes = w25r_signal('person', $people[0], '2024-01-01', '2025-06-01');
+    $stays = [
+        'seen again last month' => w25r_signal('person', $people[1], '2027-05-01', '2024-01-01'),
+        'decided late' => w25r_signal('person', $people[2], '2022-01-01', '2025-06-03'),
+        'not decided' => (string) FraudSignal::factory()->create(['subject_type' => 'person', 'subject_id' => $people[3], 'created_at' => w25r_day('2022-01-01'), 'last_at' => w25r_day('2022-01-01')])->id,
+    ];
+
+    // What nobody has decided stays in the number of all, which the brake and the page of deletions show.
+    expect(w25r_nights('foundation.fraud_signals')->only(['status', 'due', 'held', 'total', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'held' => 0, 'total' => 4, 'deleted' => 1])
+        ->and(DB::table('fraud_signals')->pluck('id')->all())->toEqualCanonicalizing(array_values($stays))->not->toContain($goes);
+});
 
 it('takes the views of a video after a year; they lead to nobody, so none can be held and none is listed', function (): void {
     w25r_view('2026-06-01');
