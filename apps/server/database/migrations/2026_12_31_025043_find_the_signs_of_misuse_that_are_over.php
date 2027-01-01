@@ -10,7 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::unprepared("CREATE INDEX fraud_signals_over_index ON fraud_signals (greatest(last_at, reviewed_at)) WHERE status <> 'open'");
+        // Of all rows: PostgreSQL does not use the statistics of an expression in a partial index here, guesses a third of the table and reads all of it.
+        DB::unprepared('CREATE INDEX fraud_signals_over_index ON fraud_signals (greatest(last_at, reviewed_at))');
         // The night asked by the day of the first sign before; nothing else does.
         DB::unprepared('DROP INDEX fraud_signals_created_index');
     }
