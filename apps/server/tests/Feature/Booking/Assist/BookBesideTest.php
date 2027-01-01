@@ -10,6 +10,7 @@ use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BesideFixtures;
 use Tests\Support\BookingFixtures;
@@ -115,6 +116,40 @@ it('hides a booking that was made without help, in the list and behind its addre
     $this->beside->visit("bookings/{$own->id}")->assertNotFound();
     $this->beside->send("bookings/{$own->id}/intake", IntakeFixtures::sent(), 'put')->assertNotFound();
     $this->beside->send("bookings/{$own->id}/pay", ['use_wallet' => false, 'total' => BookingFixtures::FEE])->assertNotFound();
+});
+
+it('opens nothing of another patient, also of one the same worker has helped, behind any door with an id', function (): void {
+    $this->beside->booked();
+    [$other, $person] = BookingFixtures::signedUp();
+    HelperFixtures::session($this->beside->worker, $person);
+    $theirs = PayFixtures::booked($other, $person->id, BookingFixtures::slot($this->beside->doctor, '2027-01-18 09:00'));
+    $payment = PayFixtures::start($other, $theirs->id)->paymentId;
+    DB::table('bookings')->where('id', $theirs->id)->update(['assisted_by_user_id' => $this->beside->worker->id]);
+    $check = DangerSignCheck::factory()->create(['person_id' => $person->id, 'checked_by_user_id' => $other->id, 'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
+        'outcome' => 'emergency_shown', 'emergency_shown_at' => now(), 'continued_to' => null])->id;
+    // What a good caller sends, so that a no is about the thing and not about the words.
+    $sent = ['bookings.pay' => ['use_wallet' => false, 'total' => BookingFixtures::FEE], 'bookings.intake' => IntakeFixtures::sent(), 'bookings.consent' => ['code' => '123456'],
+        'bookings.consent.code' => ['version' => 1, 'shown_locale' => 'en', 'locale' => 'en'], 'danger-checks.left' => ['to' => 'left']];
+    $asked = [];
+    $open = [];
+
+    foreach (Route::getRoutes() as $route) {
+        $name = str_replace('hw.sessions.', '', (string) $route->getName());
+        // The doors of a call have the same walk in CallIdorTest; a doctor is nobody's secret.
+        if (! str_starts_with((string) $route->getName(), 'hw.sessions.') || str_starts_with($name, 'call.') || preg_match('/\{(booking|payment|check)\}/', $route->uri()) !== 1) {
+            continue;
+        }
+        $path = str_replace(['hw/sessions/{session}/', '{booking}', '{payment}', '{check}'], ['', $theirs->id, $payment, $check], $route->uri());
+        $method = strtolower($route->methods()[0]);
+        $status = ($method === 'get' ? $this->beside->visit($path) : $this->beside->send($path, $sent[$name], $method))->baseResponse->getStatusCode();
+        $asked[] = $name;
+        if ($status !== 404) {
+            $open[$name] = $status;
+        }
+    }
+
+    expect($open)->toBe([])->and(count($asked))->toBeGreaterThanOrEqual(8)
+        ->and(DB::table('intake_forms')->where('booking_id', $theirs->id)->count())->toBe(0)->and(DB::table('payments')->count())->toBe(1);
 });
 
 it('refuses the worker as the doctor of the consult, whichever login they use', function (): void {

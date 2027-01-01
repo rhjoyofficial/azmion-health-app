@@ -156,8 +156,8 @@ it('says in one sentence why a doctor who is not approved now sees nobody, and s
 })->with(['suspended', 'left']);
 
 it('names the health worker who made the booking with the patient, and nobody on any other one', function (): void {
-    OfficeFixtures::standInIntake();
     $booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-15 15:00');
+    OfficeFixtures::standInIntake();
     ($this->signIn)();
     expect(OfficeFixtures::visit("/console/bookings/{$booking->id}")->json('props'))->not->toHaveKey('helpedBy');
 
