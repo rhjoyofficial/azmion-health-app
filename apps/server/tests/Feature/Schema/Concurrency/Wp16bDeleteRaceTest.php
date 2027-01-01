@@ -15,6 +15,7 @@ use App\Modules\Support\Models\Complaint;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CallScene;
 use Tests\Support\FakeRecorder;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\RacePair;
 
 /*
@@ -57,7 +58,7 @@ beforeEach(function (): void {
         // One a doctor files names no person, and one that is moved to another subject begins to need the recording.
         'complaint without a person' => fn () => Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct', 'person_id' => null]),
         'complaint about the visit' => fn () => Complaint::factory()->create(['booking_id' => $scene->bookingId, 'consult_id' => null, 'category' => 'privacy', 'person_id' => null]),
-        'incident' => fn () => Incident::factory()->create(['consult_id' => $scene->consultId]),
+        'incident' => fn () => IncidentFixtures::reported(['consult_id' => $scene->consultId]),
         'request' => fn () => RecordingRequest::factory()->create(['recording_id' => $id]),
         'review' => fn () => QualityReview::factory()->create(['consult_id' => $scene->consultId]),
     ];
