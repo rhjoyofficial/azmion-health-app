@@ -37,7 +37,6 @@ const PERSON_ACCESS_CALLERS = [
     'Accounts/Support/WhoToCall.php' => [1, 'no: only a family manager or a caregiver is called for a patient'],
     'Booking/Http/Support/BookingParts.php' => [2, 'no: only the bases named there pay or learn who reads the form'],
     'Booking/Http/Support/BookingWay.php' => [1, 'no: asks for a caregiver'],
-    'Booking/Support/Assist.php' => [1, 'the one yes: the proof that a session is open now'],
     'Booking/Support/BookingAccess.php' => [6, 'no in every answer: a page of the worker asks for itself'],
     'Booking/Support/DoctorOfOwnSide.php' => [1, 'no: only a family manager or a caregiver is the own side of a doctor'],
     'Payments/Http/Controllers/Patient/DuesController.php' => [1, 'never comes so far: QuoteCheckout asks OwnDues before'],
