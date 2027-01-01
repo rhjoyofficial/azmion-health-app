@@ -149,17 +149,14 @@ final readonly class Replay
         $lines = self::tombstoned($lost);
         $waiting = array_values(array_filter($lines, static fn (array $line): bool => ! $isLogin($line)));
         // Whoever waits is asked again as long as somebody else went meanwhile: children before the last adult, other adults before the holder.
-        // First without the word of an admin, then with it, where one confirmed.
-        foreach ($confirmedBy === null ? [null] : [null, $confirmedBy] as $by) {
-            do {
-                [$asked, $waiting, $before] = [$waiting, [], $done['erased']];
-                foreach ($asked as $line) {
-                    if (! $this->bury($line, $runs[(string) $line['run']], $again, $rules, $by, false, $done)) {
-                        $waiting[] = $line;
-                    }
+        do {
+            [$asked, $waiting, $before] = [$waiting, [], $done['erased']];
+            foreach ($asked as $line) {
+                if (! $this->bury($line, $runs[(string) $line['run']], $again, $rules, null, false, $done)) {
+                    $waiting[] = $line;
                 }
-            } while ($waiting !== [] && $done['erased'] > $before);
-        }
+            }
+        } while ($waiting !== [] && $done['erased'] > $before);
         foreach ([...$waiting, ...array_filter($lines, $isLogin)] as $line) {
             $this->bury($line, $runs[(string) $line['run']], $again, $rules, $confirmedBy, true, $done);
         }
