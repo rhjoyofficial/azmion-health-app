@@ -6,11 +6,11 @@ namespace App\Modules\Foundation\Backups;
 
 use App\Core\DataRights\AgainOutcome;
 use App\Core\DataRights\ErasureRun;
+use App\Core\People\Contracts\HeldPeople;
 use App\Models\User;
 use App\Modules\Foundation\Actions\EraseFormerLogin;
 use App\Modules\Foundation\Actions\TombstoneLogin;
 use App\Modules\Foundation\Retention\FormerLogins;
-use App\Modules\Foundation\Support\HeldLogins;
 use Illuminate\Support\Facades\DB;
 
 /** A login that was emptied after the copy and whose person or application came after it too, so nobody else empties it (plan-WP-25 decision 14). */
@@ -18,13 +18,13 @@ final readonly class EraseLoginAgain
 {
     public const string TYPE = 'users';
 
-    public function __construct(private HeldLogins $held, private TombstoneLogin $login, private EraseFormerLogin $former) {}
+    public function __construct(private HeldPeople $held, private TombstoneLogin $login, private EraseFormerLogin $former) {}
 
     public function eraseAgain(string $userId, ErasureRun $run): AgainOutcome
     {
         return DB::transaction(function () use ($userId, $run): AgainOutcome {
             $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
-            if ($this->held->isHeld($userId)) {
+            if (DB::table('users as mine')->where('mine.id', $userId)->whereRaw($this->held->sql('NULL::uuid', 'mine.id'))->exists()) {
                 return AgainOutcome::held();
             }
             if ($run->ruleKey === FormerLogins::SETTING) {

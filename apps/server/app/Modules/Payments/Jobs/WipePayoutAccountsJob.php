@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Jobs;
 
 use App\Core\Database\Casts\PgArray;
+use App\Core\People\Contracts\HeldPeople;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -37,7 +38,7 @@ final class WipePayoutAccountsJob implements ShouldQueue
         $this->onQueue(QueueName::Maintenance);
     }
 
-    public function handle(SettingsService $settings, Clock $clock): void
+    public function handle(SettingsService $settings, Clock $clock, HeldPeople $held): void
     {
         $days = $settings->int('retention.payout_accounts.days');
         $before = $clock->now()->subDays($days)->format('Y-m-d H:i:s.uP');
@@ -46,8 +47,8 @@ final class WipePayoutAccountsJob implements ShouldQueue
         MoneyApproval::query()->where('kind', LeftAccount::KIND)->where('status', 'pending')->where('expires_at', '<=', $clock->now())->update(['status' => 'expired', 'account_enc' => null]);
         foreach (['wallet_payouts', 'payout_items'] as $table) {
             do {
-                $wiped = DB::transaction(function () use ($table, $before, $days, $run, $clock): int {
-                    $ids = $table === 'wallet_payouts' ? $this->wallets($before) : $this->doctors($before);
+                $wiped = DB::transaction(function () use ($table, $before, $days, $run, $clock, $held): int {
+                    $ids = $table === 'wallet_payouts' ? $this->wallets($before) : $this->doctors($before, $held);
                     $this->log($table, $ids, $days, $run, $clock->now()->format('Y-m-d H:i:s.uP'));
 
                     return count($ids);
@@ -77,16 +78,17 @@ final class WipePayoutAccountsJob implements ShouldQueue
     }
 
     /**
-     * One batch of the payouts of doctors. An item that is not marked yet still needs its account. The login of a doctor is never a person's, so no legal hold can lie on it.
+     * One batch of the payouts of doctors. An item that is not marked yet still needs its account. The login of a doctor is never a person's, but the patient with its number may be the same human.
      *
      * @return list<string>
      */
-    private function doctors(string $before): array
+    private function doctors(string $before, HeldPeople $held): array
     {
         return $this->ids(DB::select(<<<'SQL'
             UPDATE payout_items SET account_enc = NULL
-            WHERE id IN (SELECT id FROM payout_items WHERE account_enc IS NOT NULL AND marked_at IS NOT NULL AND marked_at <= ?
-                ORDER BY marked_at LIMIT ? FOR UPDATE SKIP LOCKED)
+            WHERE id IN (SELECT i.id FROM payout_items i JOIN doctors d ON d.id = i.doctor_id WHERE i.account_enc IS NOT NULL AND i.marked_at IS NOT NULL AND i.marked_at <= ? AND NOT
+            SQL.$held->sql('NULL::uuid', 'd.user_id').<<<'SQL'
+                ORDER BY i.marked_at LIMIT ? FOR UPDATE OF i SKIP LOCKED)
             RETURNING id
             SQL, [$before, self::AT_ONCE]));
     }
