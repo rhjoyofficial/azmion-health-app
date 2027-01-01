@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Modules\Support\Actions\Notices\NoticeAddresses;
 use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\AnswerCorrection;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Support\Actions\Notices\NoticeAddresses;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
