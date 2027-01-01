@@ -85,9 +85,7 @@ it('serves each new query with its own index', function (string $sql, array $bin
     'originals that were kept long enough' => [
         "SELECT id FROM health_videos WHERE status = 'published' AND source_removed_at IS NULL AND published_at < now() - interval '90 days' ORDER BY published_at LIMIT 200", [], 'health_videos_source_due_index',
     ],
-    'reports of the old days' => [
-        "SELECT id FROM health_video_reports WHERE status IN ('dismissed','actioned') AND created_at < now() - interval '2 years' AND handled_at < now() - interval '2 years' LIMIT 200", [], 'health_video_reports_status_created_index',
-    ],
+    // The reports of the old days: RetentionIndexTest asks the real question of the night among 200,000 of them.
 ]);
 
 it('goes back step by step to what stood before, and forward again to the same', function (): void {

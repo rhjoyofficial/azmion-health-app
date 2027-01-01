@@ -72,7 +72,7 @@ function policyScopeRows(): array
     $user = static fn (User $user): array => [$user];
 
     return [
-        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
+        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request, 'noticeAgain' => $request]],
         // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's. `actForDoctor` asks for a key of its own (test below), the two of the form for `booking.intake.read` (BoardTest).
         BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'actForDoctor' => $booking, 'readFormOfShift' => $booking, 'readFormAsLead' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking], ['ML readFormAsLead']],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
