@@ -102,6 +102,10 @@ final class NoticeAddresses
         'ai_vendor' => ['admin' => '/admin/ai'],
         // To the admins and the medical lead: what a doctor on duty opened without a yes (WP-19).
         'emergency_access' => ['admin' => '/admin/emergency-access'],
+        // To the doctor who signed the paper: the list of the requests that wait for them.
+        'correction' => ['console' => '/console/corrections'],
+        // To the admins and the medical lead: a severe incident that nobody has yet (WP-24).
+        'incident' => ['admin' => '/admin/incidents/{id}'],
         'record_access' => ['app' => '/app/account/access-log?filter[person]={person}'],
     ];
 

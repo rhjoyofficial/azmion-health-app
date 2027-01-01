@@ -183,6 +183,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/emergency-access',
                 permissions: ['foundation.emergency_access.review'],
             },
+            // WP-24: looking into them (AD-29).
+            {
+                key: 'incidents',
+                labelKey: 'admin_nav.incidents',
+                href: '/admin/incidents',
+                permissions: ['admin.incidents.investigate'],
+            },
             {
                 key: 'incident',
                 labelKey: 'admin_nav.incident',

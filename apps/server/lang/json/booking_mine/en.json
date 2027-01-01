@@ -128,5 +128,6 @@
     "booking_mine.lost.look": "Look at the booking again",
     "booking_mine.wait.title": "You are in the line for a doctor.",
     "booking_mine.wait.open": "Go to the waiting page",
-    "booking_mine.show.review": "How was the consult?"
+    "booking_mine.show.review": "How was the consult?",
+    "booking_mine.show.helped_by": "Booked with the help of"
 }

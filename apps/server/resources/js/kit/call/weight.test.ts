@@ -1,4 +1,4 @@
-// The call server's own code weighs more than a whole page (plan-WP-16, step 1): only the two pages of a call may bring it, and
+// The call server's own code weighs more than a whole page (plan-WP-16, step 1): only the pages of a call may bring it, and
 // also those only after the press on "join". Read from the source: every module each page reaches.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -65,6 +65,7 @@ function reachedBy(page: string, kinds: RegExp[]): string[] {
 }
 
 const CALL_PAGES = [
+    'pages/admin/hw/call.tsx',
     'pages/console/calls/call.tsx',
     'pages/console/work/consult.tsx',
     'pages/patient/calls/call.tsx',

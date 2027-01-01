@@ -105,15 +105,17 @@ export default function Wait(props: WaitPage) {
                                 </Link>
                             </Button>
                         )}
-                        <Button
-                            asChild
-                            variant="secondary"
-                            className={wrapButton}
-                        >
-                            <Link href={props.paymentUrl}>
-                                {t('payments.wait.money')}
-                            </Link>
-                        </Button>
+                        {props.paymentUrl === null ? null : (
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={wrapButton}
+                            >
+                                <Link href={props.paymentUrl}>
+                                    {t('payments.wait.money')}
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 </AccountCard>
             </div>

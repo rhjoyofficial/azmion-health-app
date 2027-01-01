@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Support\Http\Controllers;
 
 use App\Core\Http\PublicUrl;
+use App\Core\Incidents\IncidentChoices;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
@@ -53,7 +54,7 @@ final class ComplaintDeskController
         ]);
     }
 
-    public function show(Request $request, string $complaint, #[CurrentUser] User $staff, ShowComplaint $show, VisitsToName $visits, DeskCase $cases, RecordingOfComplaint $recordings, AidsOfCase $aids): Response
+    public function show(Request $request, string $complaint, #[CurrentUser] User $staff, ShowComplaint $show, VisitsToName $visits, DeskCase $cases, RecordingOfComplaint $recordings, AidsOfCase $aids, IncidentChoices $choices): Response
     {
         $id = strtolower($complaint);
         $case = $show->handle($staff, $id);
@@ -68,6 +69,7 @@ final class ComplaintDeskController
             // The visit is shown before it is added for good. False: there is none with this number for this person.
             'visitFound' => $isLooking ? ($visits->byNumber($number, $row->person_id) ?? false) : null,
             'askDays' => AskDoctor::DAYS,
+            'incident' => ['kinds' => $choices->kinds(), 'severities' => $choices->severities(), 'wordsMin' => $choices->wordsMin()],
             'recording' => $recordings->doorFor($staff, $id, $row->consult_id, $row->booking_id),
             'aidsUrl' => $aids->linkFor($staff, CaseKind::Complaint, $id, $row->consult_id, $row->booking_id),
             'urls' => array_map(fn (string $step): string => "{$url}/{$step}", [
@@ -122,7 +124,7 @@ final class ComplaintDeskController
 
     public function escalate(DeskStepRequest $request, string $complaint, #[CurrentUser] User $staff, MoveComplaint $move): RedirectResponse
     {
-        $move->escalate($staff, strtolower($complaint), $request->text('note'));
+        $move->escalate($staff, strtolower($complaint), $request->text('note'), $request->text('kind'), $request->text('severity'));
 
         return self::back($request, $complaint, 'escalated');
     }

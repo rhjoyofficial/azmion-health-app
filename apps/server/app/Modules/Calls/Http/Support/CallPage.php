@@ -35,7 +35,7 @@ final class CallPage
     ) {}
 
     /** @return array<string, mixed> */
-    public function of(User $user, Consult $consult, CallRole $role, CallDoors $doors): array
+    public function of(User $user, Consult $consult, CallRole $role, CallDoors $doors, ?string $helpId = null): array
     {
         $facts = $this->bookings->facts($consult->booking_id);
         $isPatientSide = $this->mayEnter->isPatientSide($user, $role, $consult);
@@ -60,7 +60,7 @@ final class CallPage
             ],
             'enoughMinutes' => $role === CallRole::Doctor ? $this->settings->int('calls.enough_minutes') : null,
             'channel' => "consults.{$consult->id}",
-            'urls' => $doors->urls($consult, $role, $isPatientSide),
+            'urls' => $doors->urls($consult, $role, $isPatientSide, $helpId),
             'state' => $this->state->of($consult, $user->id, $role),
         ];
     }

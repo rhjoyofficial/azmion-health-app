@@ -57,7 +57,8 @@ final class CallBooking
             $booking->scheduled_start ?? QueueEntry::query()->where('booking_id', $booking->id)->first(['assigned_at'])?->assigned_at,
             $booking->kind === BookingKind::Instant->value,
             $booking->booked_by_user_id,
-            $booking->acting_for,
+            // A health worker who helped cannot tick for the patient either, so there too the yes may be given by voice (RL-16 d).
+            $booking->acting_for || $booking->assisted_by_user_id !== null,
             $rules->doctorGraceMinutes,
             $rules->patientGraceMinutes,
             $booking->kind === BookingKind::AlertFollowup->value,

@@ -35,7 +35,7 @@ uses(RefreshDatabase::class);
  * the website and in the app, times everybody who might try it. The answer for the real ids is the answer for ids that do not exist, to the
  * byte but the ids and the number of the request, and nothing is written. A new route with an id in its address turns the first
  * test red until it stands in the table. The office and the console have the same proof in Office/WhoMayLookTest and
- * Console/DoctorBookingsTest: there a role decides, not a family.
+ * Console/DoctorBookingsTest: there a role decides, not a family. Beside a health worker the open session decides: Assist/BookBesideTest.
  */
 
 beforeEach(function (): void {
@@ -184,7 +184,7 @@ it('knows every door of the patient with an id in its address', function (): voi
     $found = [];
     foreach (Route::getRoutes() as $route) {
         $name = (string) $route->getName();
-        if (str_starts_with($route->getActionName(), 'App\Modules\Booking\\') && preg_match('/^(admin|console)\./', $name) !== 1
+        if (str_starts_with($route->getActionName(), 'App\Modules\Booking\\') && preg_match('/^(admin|console|hw)\./', $name) !== 1
             && preg_match('/\{(person|booking|file|note|check|referral)\}/', $route->uri()) === 1) {
             $found[] = $name;
         }

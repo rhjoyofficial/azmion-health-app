@@ -61,6 +61,7 @@ const ADMIN_NAV_LEAVES = [
     'quality-reviews' => ['operations > quality-reviews', '/admin/quality-reviews', ['admin.quality_review.run']],
     // WP-19 (plan-WP-19 decision 23).
     'emergency-access' => ['operations > emergency-access', '/admin/emergency-access', ['foundation.emergency_access.review']],
+    'incidents' => ['operations > incidents', '/admin/incidents', ['admin.incidents.investigate']],
     'incident' => ['operations > incident', '/admin/incidents/new', ['admin.incidents.report']],
     'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
     'doctors' => ['operations > doctors', '/admin/doctors', [

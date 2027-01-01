@@ -1,6 +1,17 @@
 import type { IsoTime } from './admin-pages';
 import type { AuthProblem, ConsentDocument } from './auth-pages';
 import type { AccountConsentText, AreaChoices } from './accounts-pages';
+import type {
+    BookingDoctorsPage,
+    BookingFacts,
+    BookingStartPage,
+    BookingTimesPage,
+    ConsentText,
+    BookingEmergencyPage,
+    IntakeQuestion,
+} from './booking-pages';
+import type { CallPage } from './calls-pages';
+import type { PriceLine, WaitPage } from './payment-pages';
 
 // The health worker beside a patient (plan-WP-24 decisions 20 to 22): the page of the worker and the page where the patient ends the help.
 //
@@ -42,6 +53,8 @@ export type OpenHelp = {
     id: string;
     name: string;
     endsAt: IsoTime;
+    /** The start page of the session. */
+    url: string;
     /** POST. */
     endUrl: string;
 };
@@ -99,7 +112,62 @@ export type AssistShowPageProps = {
     endUrl: string | null;
 };
 
+/** The start page of a session: who sits there, and what was booked with help and is still to come. */
+export type HelpHomePageProps = {
+    patient: {
+        name: string | null;
+        age: number | null;
+        sex: string | null;
+    };
+    endsAt: IsoTime;
+    bookings: { id: string; url: string; facts: BookingFacts }[];
+    bookUrl: string;
+    /** POST. */
+    endUrl: string;
+};
+
+/** One booking made with help. Nothing the patient has stored is in it, and no answer of the form. */
+export type HelpBookingPageProps = {
+    barName: string | null;
+    booking: BookingFacts;
+    /** Until when the time is held; null when nothing is to be paid. */
+    payBy: IsoTime | null;
+    serverNow: string;
+    /** The questions, while nothing is written; the worker writes once and does not read it again. */
+    form: { questions: IntakeQuestion[]; saveUrl: string } | null;
+    isFormWritten: boolean;
+    consent: {
+        isGiven: boolean;
+        /** In both languages, that of the patient first; empty when nobody can say yes now. */
+        texts: ConsentText[];
+        /** POST {version, shown_locale}: the code that the patient reads out as the yes. */
+        codeUrl: string;
+        /** POST {code}. */
+        giveUrl: string;
+    };
+    /** The url (POST) is null while the bank is asked. */
+    pay: {
+        lines: PriceLine[];
+        toPayTaka: number;
+        url: string | null;
+        checkedUntil: IsoTime | null;
+        isPractice: boolean;
+    } | null;
+    callUrl: string | null;
+    homeUrl: string;
+    problem: AuthProblem | null;
+    codeMinutes: number;
+};
+
 export type AssistPageComponents = {
     'admin/hw/index': HelpPageProps;
+    'admin/hw/session': HelpHomePageProps;
+    'admin/hw/booking': HelpBookingPageProps;
+    'admin/hw/book-start': BookingStartPage;
+    'admin/hw/book-doctors': BookingDoctorsPage;
+    'admin/hw/book-times': BookingTimesPage;
+    'admin/hw/emergency': BookingEmergencyPage;
+    'admin/hw/wait': WaitPage;
+    'admin/hw/call': CallPage;
     'patient/assist/show': AssistShowPageProps;
 };

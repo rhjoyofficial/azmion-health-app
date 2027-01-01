@@ -13,12 +13,15 @@ import type { FormAnswer } from '@/types/queue-pages';
 export function FormWithReason({
     url,
     name,
+    heading: Heading = 'h3',
     reasonMin,
     reasonMax,
     onClose,
 }: {
     url: string;
     name: string;
+    /** The level that comes next on the page. */
+    heading?: 'h2' | 'h3';
     reasonMin: number;
     reasonMax: number;
     onClose: () => void;
@@ -62,7 +65,9 @@ export function FormWithReason({
             aria-label={title}
             className="flex min-w-0 flex-col gap-4 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4"
         >
-            <h3 className="text-h3 wrap-anywhere text-text-primary">{title}</h3>
+            <Heading className="text-h3 wrap-anywhere text-text-primary">
+                {title}
+            </Heading>
             {failed === undefined ? null : (
                 <Alert tone="danger" title={failed} announce />
             )}

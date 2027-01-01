@@ -26,6 +26,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $reported_by
  * @property string|null $consult_id
  * @property string|null $person_id
+ * @property string|null $duty_shift_id
+ * @property string|null $complaint_id
+ * @property string|null $emergency_access_id
  * @property string $severity
  * @property string $category
  * @property string $description_enc

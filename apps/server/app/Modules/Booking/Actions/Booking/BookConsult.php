@@ -95,6 +95,8 @@ final class BookConsult
             $person = $this->guard->hold($personId);
             $basis = $this->access->side($booker, $personId);
             $this->signedIn->assert($booker->id);
+            // Asked here too, so that no caller can name a health worker without a session that is held to the end.
+            $order->assist?->hold();
             // Both locks are ours: nothing is waited for between here and the hold.
             $this->settings->readAhead(self::SETTINGS);
             if (! $this->bookable->is($personId)) {

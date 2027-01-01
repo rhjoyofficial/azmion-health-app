@@ -38,6 +38,8 @@ const AREA_OF_FOLDER: Record<string, WordSurface> = {
     // The record in an emergency is the part "patient" of the workspace.
     'console/emergency': 'console_work',
     'console/work': 'console_work',
+    // The health worker beside a patient: the booking, the payment and the call of the patient in the frame of the staff.
+    'admin/hw': 'admin_help',
     website: 'site',
     patient: 'patient',
     console: 'console',

@@ -78,7 +78,8 @@ export default function PatientCall(page: CallPage) {
                         <ProblemLine view={view} room={room} />
                         {state.ring?.isRinging === true &&
                         !isInside &&
-                        page.isPatientSide ? (
+                        page.isPatientSide &&
+                        page.urls.ringAnswer !== null ? (
                             <Ring
                                 doctor={page.doctor}
                                 isBusy={phase === 'entering'}
@@ -146,8 +147,12 @@ export default function PatientCall(page: CallPage) {
                 )}
                 {/* Before, during and after the call: the server says until when something may still be added. */}
                 <div className="grid min-w-0 items-start gap-6">
-                    <CallChat url={page.urls.messages} news={chatNews} />
-                    <CallPapers url={page.urls.papers} news={paperNews} />
+                    {page.urls.messages === null ? null : (
+                        <CallChat url={page.urls.messages} news={chatNews} />
+                    )}
+                    {page.urls.papers === null ? null : (
+                        <CallPapers url={page.urls.papers} news={paperNews} />
+                    )}
                     {/* The patient and a manager of the family alone, and nobody is asked into a call that is over. */}
                     {page.urls.invitations === null || state.isOver ? null : (
                         <CallInvite

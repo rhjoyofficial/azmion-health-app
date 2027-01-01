@@ -56,7 +56,7 @@ return [
         'retention.finance.years' => 'payments, ledger and papers, and the orders at a partner with the emptied prescription they were made from (prescriptions.emptied_at); the accountant is asked first',
         'retention.complaints.years' => 'complaints, through SupportRetentionDoor',
         'retention.support.years' => 'chats and tasks of support, through SupportRetentionDoor',
-        'retention.incidents.years' => 'incidents (WP-24)',
+        'retention.incidents.years' => 'incidents, through IncidentRetentionDoor',
         'retention.reviews.years' => 'reviews, through SupportRetentionDoor',
         'retention.stats.years' => 'the numbers of the day',
         'retention.quality.years' => 'quality reviews',

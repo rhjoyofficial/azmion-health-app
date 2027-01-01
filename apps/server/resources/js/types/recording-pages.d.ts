@@ -113,6 +113,8 @@ export type QualityReviewPage = {
     points: number | null;
     remark: string | null;
     isDone: boolean;
+    /** Null: the review is shut, or this reader stands beside the patient. */
+    form: { url: string; reasonMin: number; reasonMax: number } | null;
     urls: {
         save: string | null;
         open: string | null;
@@ -179,4 +181,93 @@ export type IncidentFormPage = {
     wordsMin: number;
     wordsMax: number;
     saveUrl: string;
+    /** The own reports, the newest first, without anything of the inquiry. */
+    reports: {
+        number: string;
+        kind: string;
+        severity: string;
+        createdAt: string;
+        words: string;
+    }[];
+};
+
+export type IncidentState =
+    | 'reported'
+    | 'investigating'
+    | 'action_taken'
+    | 'closed';
+
+export type IncidentRow = {
+    id: string;
+    number: string;
+    kind: string;
+    severity: string;
+    state: IncidentState;
+    createdAt: string;
+    investigator: string | null;
+    /** Reported and closed by the same person. */
+    isSelfClosed: boolean;
+    url: string;
+};
+
+/** components `admin/incidents/list` and `console/incidents/list` (AD-29, plan-WP-24 decision 16) */
+export type IncidentsPage = {
+    incidents: Paginated<IncidentRow>;
+    severities: string[];
+    newUrl: string | null;
+};
+
+/** components `admin/incidents/one` and `console/incidents/one`. Each opening is one line in the access log of the patient. */
+export type IncidentPage = {
+    caseId: string;
+    number: string;
+    kind: string;
+    severity: string;
+    state: IncidentState;
+    words: string;
+    cause: string | null;
+    actions: string | null;
+    createdAt: string;
+    closedAt: string | null;
+    reporter: string | null;
+    investigator: string | null;
+    isMine: boolean;
+    isSelfClosed: boolean;
+    patient: string | null;
+    doctor: string | null;
+    startedAt: string | null;
+    complaintNumber: string | null;
+    events: {
+        id: string;
+        from: string | null;
+        to: string;
+        by: string | null;
+        at: string;
+        note: string | null;
+        /** It turned out worse in this step. */
+        worse: { from: string; to: string } | null;
+    }[];
+    /** What it may still turn out to be. */
+    worse: string[];
+    /** Null: this reader does not look into it, or nothing can be heard. */
+    recording: {
+        open: string;
+        close: string;
+        hasPicture: boolean;
+        stepUp: RecordingStepUp;
+    } | null;
+    aidsUrl: string | null;
+    /** Goes back with every step. */
+    version: string;
+    wordsMax: number;
+    /** POST { version, … }; null: not a step of this reader now. `note` and `again` { note }, `action` { cause, actions }. */
+    urls: {
+        take: string | null;
+        note: string | null;
+        action: string | null;
+        close: string | null;
+        again: string | null;
+        raise: string | null;
+    };
+    listUrl: string;
 };

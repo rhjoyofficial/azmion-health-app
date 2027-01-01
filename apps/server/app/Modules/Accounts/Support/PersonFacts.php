@@ -37,7 +37,7 @@ final class PersonFacts
         );
     }
 
-    /** For the page of a call and the order page of a partner (WP-22). The caller asks before whether the viewer may know more than the name. Null for an erased or unknown person. */
+    /** For the page of a call, the order page of a partner (WP-22) and the pages of a health worker's open session (WP-24c). The caller asks before whether the viewer may know more than the name. Null for an erased or unknown person. */
     public function forCall(string $personId): ?ConsultPerson
     {
         $person = $this->living($personId)?->first(['id', 'display_name', 'birth_date', 'sex']);

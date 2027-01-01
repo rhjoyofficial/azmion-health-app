@@ -155,5 +155,6 @@
     "booking_office.own.note": "এই পরামর্শ নিয়ে আমাদের কিছু জানাবেন?",
     "booking_office.own.note_hint": "শুধু আমাদের অফিস ও প্রধান চিকিৎসক পড়েন। রোগী দেখেন না। একবারই পাঠানো যায়।",
     "booking_office.own.note_send": "মন্তব্য পাঠান",
-    "booking_office.own.note_sent": "আপনার মন্তব্য আমরা পেয়েছি।"
+    "booking_office.own.note_sent": "আপনার মন্তব্য আমরা পেয়েছি।",
+    "booking_office.own.helped_by": "স্বাস্থ্যকর্মী {name} এই রোগীকে সাহায্য করছেন।"
 }

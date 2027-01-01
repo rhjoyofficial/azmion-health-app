@@ -23,9 +23,9 @@ final readonly class AskAssistCode
     public function __construct(private RequestCode $codes, private VerifyCode $check) {}
 
     /** @throws CodeProblem */
-    public function send(User $worker, string $phone, string $locale, CodePurpose $purpose = CodePurpose::AssistSession): void
+    public function send(User $worker, string $phone, string $locale, CodePurpose $purpose = CodePurpose::AssistSession, ?string $asksFor = null): void
     {
-        $this->codes->handle($phone, $purpose->value, Surface::Admin, $locale, serverPurpose: $purpose, askedBy: $worker);
+        $this->codes->handle($phone, $purpose->value, Surface::Admin, $locale, serverPurpose: $purpose, askedBy: $worker, asksFor: $asksFor);
     }
 
     /** @throws CodeProblem too many tries for this number; a wrong code is an answer of the check */

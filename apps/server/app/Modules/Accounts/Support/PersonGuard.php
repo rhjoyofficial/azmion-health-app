@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AuditContext;
+use App\Core\Auth\HelpedLogin;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
@@ -31,6 +32,7 @@ final class PersonGuard
         private readonly PersonAccess $access,
         private readonly Families $families,
         private readonly AuditContext $audit,
+        private readonly HelpedLogin $helped,
     ) {}
 
     /** The basis of the first of $scopes that says yes, or 404. */
@@ -42,6 +44,10 @@ final class PersonGuard
         }
         if ($basis === null || ! self::holdsKey($viewer, $basis)) {
             throw new NotFoundHttpException;
+        }
+        // The role of whoever acts. A health worker does something for the login of the patient: they stay the worker.
+        if ($this->helped->helperOf($viewer->id) !== null) {
+            return $basis;
         }
         $this->audit->setActorRole(match ($basis) {
             PersonBasis::Own => 'PAT',
@@ -74,6 +80,12 @@ final class PersonGuard
         $basis = $this->access->basis($someone, $personId, $scope);
 
         return $basis !== null && $basis !== PersonBasis::Assisted && self::holdsKey($someone, $basis) ? $basis : null;
+    }
+
+    /** The question of authorizeHelper() as yes or no, about somebody who may not be the caller: a plain read, for the room of a call. */
+    public function isHelper(User $worker, string $personId): bool
+    {
+        return $this->access->basis($worker, $personId, Scope::Bookings) === PersonBasis::Assisted && self::mayActForOthers($worker);
     }
 
     private static function holdsKey(User $user, PersonBasis $basis): bool
