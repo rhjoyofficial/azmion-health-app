@@ -17,6 +17,9 @@ return [
         'seal_timezone' => 'Asia/Dhaka',
     ],
 
+    // What a browser may do on our pages (Core PagePolicy): `strict` stops what is not allowed, anything else only tells.
+    'page_policy' => env('PAGE_POLICY', 'report'),
+
     // Blind indexes (`*_hash` next to `*_enc`, spec/02 section 1): HMAC-SHA256 with this key, separate from APP_KEY
     // and from the audit key (WP-03). Rotating it means re-hashing every row from its decrypted value.
     'blind_index' => [

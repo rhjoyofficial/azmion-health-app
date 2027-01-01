@@ -6,16 +6,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        {{-- "System" theme follows the device; the value is allow-listed (light, dark, system) on the server. --}}
-        <script>
-            (function() {
-                const appearance = @json($ui['theme']);
-
-                if (appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                    document.documentElement.classList.add('dark');
-                }
-            })();
-        </script>
+        {{-- "System" theme follows the device. A fixed text, allowed by its fingerprint (Core PagePolicy): no other script may stand in a page. --}}
+        @if ($ui['theme'] === 'system')
+            <script>{!! \App\Core\Ui\ThemeScript::TEXT !!}</script>
+        @endif
 
         {{-- First-paint background: Figma surface/page, Light bg/50 and Night night/900 (tokens.css). --}}
         <style>
@@ -28,8 +22,7 @@
             }
         </style>
 
-        {{-- Brand colours from settings (CR-12): fixed names, server-checked #RRGGBB values, Light only.
-             The CSP nonce of the infra WP goes on this element and on Inertia's script. --}}
+        {{-- Brand colours from settings (CR-12): fixed names, server-checked #RRGGBB values, Light only. --}}
         <style id="brand-theme">
 {{ $ui['brand_style'] }}
         </style>
