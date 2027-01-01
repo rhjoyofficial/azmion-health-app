@@ -72,7 +72,9 @@ function w25e_release(RetentionRun $run, string $reason = W25_WHY): mixed
 
 it('shows each rule with its time, what the next night takes and how the last one went', function (): void {
     RightsFixtures::panel($this->admin);
-    FraudSignal::factory()->create(['created_at' => '2024-01-01 10:00+00']);
+    // Only a decided one goes: an open one stays, however old it is.
+    FraudSignal::factory()->create(['created_at' => '2024-01-01 10:00+00', 'status' => 'dismissed', 'reviewed_at' => '2024-01-02 10:00+00',
+        'decided_note' => 'A family with one phone', 'quiet_until' => '2024-04-01 10:00+00']);
     $rule = w25e_rule();
     expect($rule)->toMatchArray(['keeps' => 2, 'unit' => 'years', 'dueNext' => 1, 'heldNext' => 0, 'last' => null])
         ->and(w25e_page()['nextNight'])->toBe('2027-01-16T02:00:00+06:00');
