@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
@@ -22,6 +21,7 @@ use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonInterval;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ApplicationErasureFixtures;
 
@@ -225,7 +225,6 @@ it('keeps the sign-ins and the tickets of somebody under a legal hold, also of a
     [$held, $free] = [AccessFixtures::staff(['OPS'], 'Rahima Khatun'), AccessFixtures::staff(['OPS'], 'Karim Ali')];
     $patient = ApplicationErasureFixtures::patientWithTheNumberOf($held);
     LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->sole()->id]);
-    $number = DB::raw("(SELECT phone_hash FROM users WHERE id = '{$held->id}')");
     $old = $this->clock->now()->subYears(2);
     $event = fn (array $of): string => (string) AuthEvent::query()->create(['event' => 'pin_failed', 'factor' => 'pin', 'occurred_at' => $old, ...$of])->id;
     $ticket = function (User $of) use ($old): string {
@@ -234,10 +233,15 @@ it('keeps the sign-ins and the tickets of somebody under a legal hold, also of a
 
         return $id;
     };
-    $stays = [$event(['user_id' => $held->id]), $event(['user_id' => $patient->id]), $event(['user_id' => null])];
-    DB::table('auth_events')->where('id', $stays[2])->update(['phone_hash' => $number]);
+    $try = function (User $of) use ($old): string {
+        $id = (string) Str::uuid7();
+        DB::insert("INSERT INTO auth_events (id, phone_hash, event, factor, occurred_at) SELECT ?, phone_hash, 'pin_failed', 'pin', ? FROM users WHERE id = ?", [$id, $old->format('Y-m-d H:i:s.uP'), $of->id]);
+
+        return $id;
+    };
+    $stays = [$event(['user_id' => $held->id]), $event(['user_id' => $patient->id]), $try($held)];
     $event(['user_id' => $free->id]);
-    $event(['user_id' => null]);
+    $try($free);
     $kept = $ticket($held);
     $ticket($free);
 

@@ -49,7 +49,7 @@ it('stays while the money waits to be sent, however long', function (): void {
 });
 
 it('stays while a patient with the number of the doctor is under a legal hold, and goes after it', function (): void {
-    $patient = ApplicationErasureFixtures::patientWithTheNumberOf(User::query()->findOrFail($this->doctor->user_id));
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf(User::query()->findOrFail(DB::table('doctors')->where('id', $this->doctor)->value('user_id')));
     $hold = LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->sole()->id]);
     app(PayItem::class)->handle($this->one, $this->item->id, 'BANK-1');
     $this->clock->advance('90 days');
