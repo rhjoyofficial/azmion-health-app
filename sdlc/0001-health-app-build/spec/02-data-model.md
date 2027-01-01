@@ -1151,7 +1151,7 @@ FR-ADM-07, FR-WEB-01, 02, 03. Columns: kind text NOT NULL CHECK IN ('page','post
 Columns: entry_id uuid NOT NULL FK cms_entries CASCADE, version integer NOT NULL, title text NOT NULL, summary text NULL, blocks jsonb NOT NULL (content blocks, images as file ids in public-media), seo jsonb NULL, edited_by uuid NOT NULL. UNIQUE (entry_id, version). No tracking or ad pixel block types exist (BR-09).
 
 ### `incidents` · FHIR: (AdverseEvent) · Sensitive: S · Retention: `retention.incidents.years`
-FR-ADM-10. Columns: number text NOT NULL UNIQUE, reported_by uuid NOT NULL FK users, consult_id uuid NULL FK consults, person_id uuid NULL FK persons, severity text NOT NULL CHECK IN ('near_miss','low','moderate','severe','death'), category text NOT NULL, description_enc text NOT NULL, status text NOT NULL CHECK IN ('reported','investigating','action_taken','closed'), investigator_id uuid NULL, root_cause_enc, actions_enc text NULL, closed_at timestamptz NULL. Index (status, severity).
+FR-ADM-10. Columns: number text NOT NULL UNIQUE, reported_by uuid NOT NULL FK users, consult_id uuid NULL FK consults, person_id uuid NULL FK persons, severity text NOT NULL CHECK IN ('near_miss','low','moderate','severe','death'), category text NOT NULL, description_enc text NOT NULL, status text NOT NULL CHECK IN ('reported','investigating','action_taken','closed'), investigator_id uuid NULL, root_cause_enc, actions_enc text NULL, closed_at timestamptz NULL. Indexes: (status, severity); (closed_at) (Q: incidents that are over).
 
 ### `incident_events` · Sensitive: S · Retention: incidents · APPEND-ONLY
 Columns: incident_id uuid NOT NULL FK incidents CASCADE, from_status, to_status text, note_enc text NULL, by_user_id uuid NOT NULL, at timestamptz NOT NULL.

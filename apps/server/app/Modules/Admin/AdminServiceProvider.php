@@ -6,6 +6,7 @@ namespace App\Modules\Admin;
 
 use App\Core\Areas\AreaTree;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Desk\DeskWork;
 use App\Core\Incidents\ComplaintBecameIncident;
 use App\Core\Incidents\IncidentChoices;
@@ -19,6 +20,7 @@ use App\Modules\Admin\DataRights\IncidentsSection;
 use App\Modules\Admin\Listeners\MakeIncidentOfComplaint;
 use App\Modules\Admin\Metrics\ReadStaffHome;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Admin\Retention\OldIncidents;
 use App\Modules\Admin\Support\AdminDesk;
 use App\Modules\Admin\Support\AreaScopeTargets;
 use App\Modules\Admin\Support\CachedAreaTree;
@@ -58,6 +60,7 @@ final class AdminServiceProvider extends ServiceProvider
         // plan-WP-16 decision 33: behind which case staff may open a recording.
         $this->app->bind(RecordingBasis::class, CasesOfRecordings::class);
         $this->app->tag([IncidentsSection::class], PersonDataRegistry::SECTIONS);
+        $this->app->tag([OldIncidents::class], RetentionRule::TAG);
         $this->app->bind(IncidentChoices::class, ChoicesOfIncidents::class);
     }
 
