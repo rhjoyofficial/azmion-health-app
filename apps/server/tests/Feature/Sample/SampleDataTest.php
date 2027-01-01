@@ -97,7 +97,8 @@ const SAMPLE_DATA_MENUS = [
     // reviews: the medical lead only (plan-WP-16, 16b). The sample admin is medical lead too (LoginsSample).
     // Whoever works with patients can report an incident; an emergency access is looked at by the medical lead and admins (plan-WP-19, 19c).
     // The list of misuse: operations and admins, and finance for refunds and coupons (foundation.fraud.work, plan-WP-25).
-    'HW' => ['home', 'incident', 'security'],
+    // A health worker helps a patient at their side (plan-WP-24, 24c).
+    'HW' => ['home', 'help-patients', 'incident', 'security'],
     'PU' => ['home', 'partner-orders', 'incident', 'security'],
     'OPS' => [
         'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes',
