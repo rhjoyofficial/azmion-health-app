@@ -40,6 +40,7 @@ use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Retention\FormerLogins;
 use App\Modules\Foundation\Retention\OldBackupRuns;
 use App\Modules\Foundation\Retention\OldDevices;
 use App\Modules\Foundation\Retention\OldFraudSignals;
@@ -100,7 +101,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->tag([StaffDisplayNames::class, PartnerDisplayNames::class], DisplayNamesForKind::TAG);
         $this->app->tag([StaffDataSection::class], PersonDataRegistry::USER_SECTIONS);
         // plan-WP-25 decision 7: what goes after its days or years.
-        $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class], RetentionRule::TAG);
+        $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class, FormerLogins::class], RetentionRule::TAG);
         // plan-WP-25 decision 21: what the night looks for. Perks adds its own.
         $this->app->tag([ManyAccountsOnOneDevice::class], FraudRule::TAG);
         $this->app->tag([MarkedDevices::class], DeviceLogins::TAG);

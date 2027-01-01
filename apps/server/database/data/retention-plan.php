@@ -61,7 +61,7 @@ return [
         'retention.stats.years' => 'the numbers of the day',
         'retention.quality.years' => 'quality reviews',
         'retention.perks.years' => 'codes, invites and steps',
-        'retention.operations.years' => 'rosters, tasks and staff who left',
+        'retention.operations.years' => 'rosters, shifts, care-call tasks and the sessions of health workers (who left goes by rules of its own)',
         'retention.doctors.years_after_leave' => 'doctors who left',
         'retention.data_rights.years' => 'requests about personal data',
         'retention.deletion_logs.years' => 'the log of what was deleted; a line of prescription_versions stays as long as the list outside names that paper, because SealCheck asks for it every night',

@@ -523,7 +523,7 @@
     "settings_catalogue.retention.video_reports.years.label": "Years a video report is kept",
     "settings_catalogue.retention.video_reports.years.description": "How many years a report about a health video is kept after it was answered.",
     "settings_catalogue.retention.operations.years.label": "Operations retention",
-    "settings_catalogue.retention.operations.years.description": "Years rosters, shifts and care-call tasks are kept.",
+    "settings_catalogue.retention.operations.years.description": "Years rosters, shifts and care-call tasks are kept, and the logins of staff and partners after they left.",
     "settings_catalogue.retention.doctors.years_after_leave.label": "Doctor profile retention",
     "settings_catalogue.retention.doctors.years_after_leave.description": "Years after a doctor leaves that the profile and credentials are kept.",
     "settings_catalogue.retention.data_rights.years.label": "Data rights request retention",

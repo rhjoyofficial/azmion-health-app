@@ -523,7 +523,7 @@
     "settings_catalogue.retention.video_reports.years.label": "ভিডিও রিপোর্ট কত বছর থাকবে",
     "settings_catalogue.retention.video_reports.years.description": "উত্তর দেওয়া হয়েছে এমন ভিডিও রিপোর্ট কত বছর রাখা হবে।",
     "settings_catalogue.retention.operations.years.label": "অপারেশনসের তথ্য রাখার সময়",
-    "settings_catalogue.retention.operations.years.description": "রোস্টার, শিফট ও কেয়ার-কলের কাজ কত বছর রাখা হয়।",
+    "settings_catalogue.retention.operations.years.description": "রোস্টার, শিফট ও কেয়ার-কলের কাজ, আর চলে যাওয়া কর্মী ও পার্টনারদের লগইন কত বছর রাখা হয়।",
     "settings_catalogue.retention.doctors.years_after_leave.label": "ডাক্তারের প্রোফাইল রাখার সময়",
     "settings_catalogue.retention.doctors.years_after_leave.description": "ডাক্তার চলে যাওয়ার কত বছর পর পর্যন্ত প্রোফাইল ও সনদ রাখা হয়।",
     "settings_catalogue.retention.data_rights.years.label": "ডেটা অধিকারের অনুরোধ রাখার সময়",

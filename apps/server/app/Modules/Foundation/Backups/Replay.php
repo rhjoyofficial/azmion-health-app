@@ -18,6 +18,7 @@ use App\Core\People\Contracts\HeldPeople;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Models\BackupRun;
+use App\Modules\Foundation\Retention\FormerLogins;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Console\Kernel;
@@ -137,7 +138,7 @@ final readonly class Replay
             $again[$one->type()] = $one;
         }
         $rules = array_map(static fn (ErasesAgain $one): array => $one->rules(), $again);
-        $rules[EraseLoginAgain::TYPE] = array_merge(...array_values($rules));
+        $rules[EraseLoginAgain::TYPE] = array_merge([FormerLogins::SETTING], ...array_values($rules));
         $runs = [];
         foreach ($lost as $line) {
             $runs[(string) $line['run']][] = $line;
@@ -154,7 +155,7 @@ final readonly class Replay
             }
             if (! in_array($rule, $rules[$type], true)) {
                 $done['by_hand'][] = "{$type} {$id}: {$rule}";
-                $done['stays'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
+                $done['stays'] += $this->withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
 
                 continue;
             }
@@ -167,10 +168,10 @@ final readonly class Replay
                     continue;
                 }
                 $done[$outcome->state === 'waiting' ? 'waiting' : 'held'][] = $outcome->why === null ? "{$type} {$id}" : "{$type} {$id}: {$outcome->why}";
-                $done['stays'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
+                $done['stays'] += $this->withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
             } catch (Throwable $stopped) {
                 report($stopped);
-                $done['broken'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
+                $done['broken'] += $this->withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
             }
         }
 
@@ -185,17 +186,32 @@ final readonly class Replay
      * @param  list<array<string, mixed>>  $run  all lines of its run
      * @return array<string, true> ids of lines
      */
-    private static function withAllOf(array $line, array $run, ?ErasesAgain $module): array
+    private function withAllOf(array $line, array $run, ?ErasesAgain $module): array
     {
         $own = [(string) $line['id'] => true];
+        if ($line['type'] === EraseLoginAgain::TYPE) {
+            return $own + self::hanging($run, $this->logins->hangsOn((string) $line['record']));
+        }
         if ($module === null) {
             return $own;
         }
         $records = array_unique(array_map(static fn (array $of): string => "{$of['type']} {$of['record']}",
             array_filter(self::tombstoned($run), static fn (array $of): bool => $of['type'] !== EraseLoginAgain::TYPE)));
         $with = count($records) === 1 ? null : $module->hangsOn((string) $line['record']);
+
+        return $own + ($with === null ? array_fill_keys(array_map(strval(...), array_column($run, 'id')), true) : self::hanging($run, $with));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $run
+     * @param  array<string, list<string>>  $with  table => ids
+     * @return array<string, true> ids of lines
+     */
+    private static function hanging(array $run, array $with): array
+    {
+        $own = [];
         foreach ($run as $of) {
-            if ($with === null || in_array($of['record'], $with[(string) $of['type']] ?? [], true)) {
+            if (in_array($of['record'], $with[(string) $of['type']] ?? [], true)) {
                 $own[(string) $of['id']] = true;
             }
         }

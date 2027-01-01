@@ -2152,7 +2152,7 @@ return [
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Years rosters, shifts and care-call tasks are kept.',
+        'description' => 'Years rosters, shifts and care-call tasks are kept, and the logins of staff and partners after they left.',
     ],
     [
         'key' => 'retention.doctors.years_after_leave', 'spec_row' => 'retention.doctors.years_after_leave', 'type' => 'int',
