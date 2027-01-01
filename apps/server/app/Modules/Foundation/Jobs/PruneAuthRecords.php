@@ -34,8 +34,6 @@ final class PruneAuthRecords implements ShouldQueue
 
     private const int CODE_GRACE_HOURS = 24;
 
-    private const string SETTING = 'retention.auth_events.days';
-
     /** A try or a ticket without a login still has the number. One patient has it at most. */
     private const string BY_NUMBER = '(SELECT owner.id FROM users same JOIN persons owner ON owner.user_id = same.id WHERE same.phone_hash = old.phone_hash LIMIT 1)';
 
@@ -47,7 +45,7 @@ final class PruneAuthRecords implements ShouldQueue
     public function handle(Clock $clock, SettingsService $settings, HeldPeople $held): void
     {
         $now = $clock->now();
-        $term = new RetentionTerm(self::SETTING, $settings->int(self::SETTING), $now);
+        $term = new RetentionTerm('retention.auth_events.days', $settings->int('retention.auth_events.days'), $now);
 
         $counts = [
             // A code is a secret of minutes. That it was asked for and tried stands in auth_events.
@@ -61,7 +59,7 @@ final class PruneAuthRecords implements ShouldQueue
 
     private function unlessHeld(RetentionRows $rows, RetentionTerm $term): int
     {
-        $run = new ErasureRun('retention', self::SETTING, (string) $term->value, strtolower((string) Str::uuid7()));
+        $run = new ErasureRun('retention', $term->setting, (string) $term->value, strtolower((string) Str::uuid7()));
         [$total, $after] = [0, null];
         do {
             $swept = $rows->sweep($term, $run, $after, self::BATCH);

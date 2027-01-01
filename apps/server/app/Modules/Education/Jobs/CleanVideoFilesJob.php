@@ -99,9 +99,8 @@ final class CleanVideoFilesJob implements ShouldBeEncrypted, ShouldQueue
     /** The answered reports after their years. Who is under a legal hold keeps theirs, also when only the number of the login is theirs. */
     private function reports(HeldPeople $held, SettingsService $settings, CarbonImmutable $now): void
     {
-        $setting = 'retention.video_reports.years';
-        $term = new RetentionTerm($setting, $settings->int($setting), $now);
-        $run = new ErasureRun('retention', $setting, (string) $term->value, strtolower((string) Str::uuid7($now)));
+        $term = new RetentionTerm('retention.video_reports.years', $settings->int('retention.video_reports.years'), $now);
+        $run = new ErasureRun('retention', $term->setting, (string) $term->value, strtolower((string) Str::uuid7($now)));
         $rows = new RetentionRows($held, 'health_video_reports', 'old.handled_at', login: 'old.reporter_user_id', which: "old.status IN ('dismissed', 'actioned')");
         $after = null;
         do {
