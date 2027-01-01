@@ -52,6 +52,7 @@ function w25i_fill(string $table, string $id, array $moments, string $more = '')
     DB::statement("INSERT INTO {$table} SELECT filled.* FROM {$table} one
         CROSS JOIN (SELECT CASE WHEN n % 2000 = 0 THEN timestamptz '2007-01-01' ELSE timestamptz '2027-05-31' - n * interval '10 seconds' END AS moment FROM generate_series(1, 200000) n) at
         CROSS JOIN LATERAL jsonb_populate_record(one, jsonb_build_object('id', uuidv7(), {$set} {$more})) filled WHERE one.id = ?", [$id]);
+    DB::statement('ANALYZE '.$table);
 }
 
 /** @return list<array{string, array<int, mixed>}> the different questions this work asks for the rows that are over; what it deletes comes back */
@@ -59,8 +60,9 @@ function w25i_asked(string $table, callable $work): array
 {
     $asked = [];
     DB::listen(function (QueryExecuted $query) use (&$asked, $table): void {
-        // Not the one that reads the people of a portion by its ids.
-        if (preg_match("/^SELECT .*FROM {$table} old/s", $query->sql) === 1 && ! str_contains($query->sql, 'old.id = ANY')) {
+        // Not the ones that read a portion again by its ids.
+        $sql = str_replace('"', '', $query->sql);
+        if (preg_match("/^SELECT .*FROM {$table} (as )?old/si", $sql) === 1 && preg_match('/old\.id = /', $sql) === 0) {
             $asked[$query->sql] ??= [$query->sql, $query->bindings];
         }
     });
@@ -151,7 +153,7 @@ it('finds what is over by an index, also where a new row cannot be made old', fu
 
     w25i_expect(w25i_ofRule($rule, $table), $index);
 })->with([
-    'the help of health workers' => ['booking.assist_sessions', 'assist_sessions', 'assist_sessions_closed_index', '', fn (): AssistSession => HelperFixtures::session(HelperFixtures::worker(), Person::factory()->create(),
+    'the help of health workers' => ['booking.assist_sessions', 'assist_sessions', 'assist_sessions_closed_index', ", 'code_id', null", fn (): AssistSession => HelperFixtures::session(HelperFixtures::worker(), Person::factory()->create(),
         ['status' => 'closed', 'created_at' => '2006-01-01 00:00:00+00', 'expires_at' => '2027-06-01 00:00:00+00', 'closed_at' => '2027-05-01 00:00:00+00', 'closed_by' => 'patient'])],
     'incidents' => ['admin.incidents', 'incidents', 'incidents_closed_index', ", 'number', uuidv7()::text", fn (): Incident => IncidentFixtures::closed(AccessFixtures::staff(['ML']))],
 ]);

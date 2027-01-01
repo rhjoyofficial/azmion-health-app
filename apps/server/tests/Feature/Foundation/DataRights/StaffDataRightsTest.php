@@ -245,6 +245,8 @@ it('finds the logins by indexes among 200,000 accounts', function (): void {
         SELECT uuidv7(), CASE WHEN n % 400 = 0 THEN 'staff' ELSE 'patient' END, 'x', sha256(n::text::bytea), 'active', now() - interval '9 years', now() FROM generate_series(1, 200000) n");
     DB::statement('INSERT INTO user_roles (id, user_id, role_id, granted_by, revoked_at)
         SELECT uuidv7(), u.id, r.id, u.id, now() - (row_number() OVER () % 3000) * interval \'1 day\' FROM users u JOIN roles r ON r.account_kind = u.account_kind WHERE r.code IN (\'PAT\', \'OPS\')');
+    // As the database does by itself after so many new rows. Without it, it takes the table for a small one, and the question ran for 15 minutes.
+    DB::statement('ANALYZE users, user_roles');
     $asked = [];
     DB::listen(function (QueryExecuted $query) use (&$asked): void {
         if (str_contains($query->sql, 'AS past')) {
