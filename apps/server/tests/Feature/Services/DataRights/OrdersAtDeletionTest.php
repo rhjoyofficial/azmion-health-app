@@ -217,7 +217,7 @@ describe('the copy of the data', function (): void {
     })->with(['bn', 'en']);
 });
 
-it('keeps the logins of a partner for the years of operations, and refuses one that still works there', function (): void {
+it('gives a login of a partner its places, refuses to erase one that still works there, and takes the places with the login', function (): void {
     $desk = Svc::partnerLogin($this->lab);
     $section = collect(app(PersonDataRegistry::class)->userSections())->sole(static fn (UserDataSection $one): bool => $one->key() === 'partners.users');
     $run = new ErasureRun('retention', 'retention.operations.years', '6', (string) Str::uuid7());
@@ -230,5 +230,5 @@ it('keeps the logins of a partner for the years of operations, and refuses one t
     PartnerUser::query()->where('user_id', $desk->id)->sole()->update(['revoked_at' => Svc::now()]);
     $section->eraseForUser($desk->id, $run);
 
-    expect(PartnerUser::query()->where('user_id', $desk->id)->count())->toBe(1);
+    expect(PartnerUser::query()->where('user_id', $desk->id)->count())->toBe(0);
 });

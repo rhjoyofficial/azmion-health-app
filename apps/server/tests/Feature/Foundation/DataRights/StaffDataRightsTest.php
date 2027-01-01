@@ -191,6 +191,55 @@ it('takes the line of who worked for which partner after the same years, and nev
         ->and(DB::table('deletion_logs')->where('data_type', 'partner_users')->pluck('record_id')->all())->toBe([$goes]);
 });
 
+/** A login that works for another partner now, with the line of its old place, and a patient account with the same number. @return array{string, Person} */
+function w25l_heldPlace(): array
+{
+    $desk = ServiceFixtures::partnerLogin(Partner::factory()->create());
+    PartnerUser::query()->where('user_id', $desk->id)->update(['created_at' => '2015-01-01 00:00:00+00', 'revoked_at' => '2020-01-01 00:00:00+00']);
+    $place = (string) PartnerUser::query()->where('user_id', $desk->id)->value('id');
+    PartnerUser::factory()->create(['partner_id' => Partner::factory()->create()->id, 'user_id' => $desk->id]);
+
+    return [$place, Person::query()->where('user_id', ApplicationErasureFixtures::patientWithTheNumberOf($desk)->id)->sole()];
+}
+
+it('keeps the line of a partner too while a patient with the same number is under a legal hold, and counts it as held', function (): void {
+    [$place, $patient] = w25l_heldPlace();
+    $hold = LegalHold::factory()->create(['person_id' => $patient->id]);
+
+    expect(w25l_nights(W25L_PLACES)->only(['status', 'due', 'held', 'deleted']))->toBe(['status' => 'done', 'due' => 0, 'held' => 1, 'deleted' => 0])
+        ->and(PartnerUser::query()->whereKey($place)->exists())->toBeTrue();
+
+    $hold->forceFill(['released_at' => $this->clock->now(), 'released_by' => $hold->getAttribute('placed_by'), 'release_reason' => 'The case is closed'])->save();
+    w25l_nights(W25L_PLACES);
+    expect(PartnerUser::query()->whereKey($place)->exists())->toBeFalse();
+});
+
+it('locks the patient with the same number before it looks at the line of a partner again', function (): void {
+    [$place, $patient] = w25l_heldPlace();
+    $isDone = false;
+    DB::listen(function (QueryExecuted $query) use ($patient, &$isDone): void {
+        if (! $isDone && str_contains($query->sql, 'UPDATE persons SET updated_at = updated_at') && str_contains((string) json_encode($query->bindings), $patient->id)) {
+            $isDone = true;
+            LegalHold::factory()->create(['person_id' => $patient->id]);
+        }
+    });
+    $swept = app(RetentionRules::class)->all()[W25L_PLACES]->sweep(new RetentionTerm('retention.operations.years', 5, CarbonImmutable::parse('2027-06-02 20:00:00', 'UTC')),
+        new ErasureRun('retention', 'retention.operations.years', '5', (string) Str::uuid7()), null, 10);
+
+    expect($isDone)->toBeTrue()->and($swept->rows)->toBe(0)->and(PartnerUser::query()->whereKey($place)->exists())->toBeTrue();
+});
+
+it('takes the lines of the partners together with the login: without its number nobody could find the hold any more', function (): void {
+    $desk = ServiceFixtures::partnerLogin(Partner::factory()->create());
+    DB::table('users')->where('id', $desk->id)->update(['created_at' => '2015-01-01 00:00:00+00']);
+    DB::table('user_roles')->where('user_id', $desk->id)->update(['revoked_at' => '2020-01-01 00:00:00+00']);
+    PartnerUser::query()->where('user_id', $desk->id)->update(['created_at' => '2015-01-01 00:00:00+00', 'revoked_at' => '2020-01-01 00:00:00+00']);
+    $place = (string) PartnerUser::query()->where('user_id', $desk->id)->value('id');
+
+    expect(w25l_nights()->deleted)->toBe(1)->and(w25l_isGone($desk))->toBeTrue()->and(PartnerUser::query()->count())->toBe(0)
+        ->and(DB::table('deletion_logs')->where('data_type', 'partner_users')->pluck('record_id')->all())->toBe([$place]);
+});
+
 it('finds the logins by indexes among 200,000 accounts', function (): void {
     DB::statement("INSERT INTO users (id, account_kind, phone_enc, phone_hash, status, created_at, updated_at)
         SELECT uuidv7(), CASE WHEN n % 400 = 0 THEN 'staff' ELSE 'patient' END, 'x', sha256(n::text::bytea), 'active', now() - interval '9 years', now() FROM generate_series(1, 200000) n");

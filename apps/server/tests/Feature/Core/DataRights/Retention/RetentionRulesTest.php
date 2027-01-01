@@ -6,6 +6,7 @@ use App\Core\Database\Partitions;
 use App\Core\DataRights\Retention\Models\RetentionRun;
 use App\Core\DataRights\Retention\RetentionNight;
 use App\Core\DataRights\Retention\RetentionRules;
+use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
@@ -16,11 +17,13 @@ use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingAccessLog;
 use App\Modules\Education\Models\HealthVideoEvent;
 use App\Modules\Foundation\Models\BackupRun;
+use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\Models\FraudSignal;
 use App\Modules\Foundation\Models\ServiceCheck;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplicationErasureFixtures;
 
 /*
  * Every rule that deletes after its time (plan-WP-25 decision 7): a row one day past its time goes, a row one day before it stays, and a
@@ -104,6 +107,21 @@ function w25r_view(string $day): string
 
     return (string) HealthVideoEvent::factory()->create(['occurred_at' => w25r_day($day)])->id;
 }
+
+it('keeps what belongs to a login of staff or of a doctor while a patient with the same number is under a legal hold', function (string $rule, string $table, Closure $make): void {
+    [$held, $free] = [AccessFixtures::staff(['OPS'], 'Rahima Khatun'), AccessFixtures::staff(['OPS'], 'Karim Ali')];
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($held);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->sole()->id]);
+    [$stays, $goes] = [$make($held), $make($free)];
+
+    expect(w25r_nights($rule)->only(['status', 'due', 'held', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'held' => 1, 'deleted' => 1])
+        ->and(DB::table($table)->where('id', $stays)->exists())->toBeTrue()->and(DB::table($table)->where('id', $goes)->exists())->toBeFalse();
+})->with([
+    'a device' => ['foundation.devices', 'device_sessions', fn (User $user): string => (string) DeviceSession::factory()->create(['user_id' => $user->id, 'created_at' => w25r_day('2024-01-01'), 'revoked_at' => w25r_day('2024-06-01')])->id],
+    'a sign of misuse' => ['foundation.fraud_signals', 'fraud_signals', fn (User $user): string => (string) FraudSignal::factory()->create(['subject_type' => 'user', 'subject_id' => $user->id, 'created_at' => w25r_day('2024-06-01')])->id],
+    'a look at a recording' => ['calls.recording_views', 'recording_access_logs', fn (User $user): string => (string) RecordingAccessLog::factory()->create(['user_id' => $user->id,
+        'recording_id' => Recording::factory()->create(['consult_id' => Consult::factory()->inProgress()->create()->id])->id, 'started_at' => w25r_day('2020-06-01')])->id],
+]);
 
 it('takes the views of a video after a year; they lead to nobody, so none can be held and none is listed', function (): void {
     w25r_view('2026-06-01');

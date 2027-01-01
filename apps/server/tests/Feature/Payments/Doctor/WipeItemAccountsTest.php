@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Payments\Actions\Payouts\PayItem;
 use App\Modules\Payments\Jobs\WipePayoutAccountsJob;
 use App\Modules\Payments\Models\PayoutItem;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ApplicationErasureFixtures;
 use Tests\Support\DoctorMoneyFixtures as Earn;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
@@ -42,4 +46,17 @@ it('stays while the money waits to be sent, however long', function (): void {
     $this->clock->advance('400 days');
     ($this->run)();
     expect(($this->left)($this->item)[0])->toBeTrue()->and(DB::table('deletion_logs')->where('data_type', 'payout_items')->count())->toBe(0);
+});
+
+it('stays while a patient with the number of the doctor is under a legal hold, and goes after it', function (): void {
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf(User::query()->findOrFail($this->doctor->user_id));
+    $hold = LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->sole()->id]);
+    app(PayItem::class)->handle($this->one, $this->item->id, 'BANK-1');
+    $this->clock->advance('90 days');
+    ($this->run)();
+    expect(($this->left)($this->item)[0])->toBeTrue();
+
+    $hold->forceFill(['released_at' => $this->clock->now(), 'released_by' => $hold->getAttribute('placed_by'), 'release_reason' => 'The case is closed'])->save();
+    ($this->run)();
+    expect(($this->left)($this->item)[0])->toBeFalse();
 });
