@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use App\Core\Http\PagePolicy;
+use App\Core\Logging\AllowlistProcessor;
 use App\Core\Ui\ThemeScript;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Monolog\Level;
+use Monolog\LogRecord;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\SiteFixtures;
 
@@ -159,7 +162,10 @@ describe('the place that takes the reports', function (): void {
     it('keeps which rule, which page and which host, and nothing of a person', function (): void {
         ($this->tell)(($this->report)())->assertNoContent();
 
-        expect($this->lines)->toBe([['rule' => 'script-src-elem', 'page' => 'app/people/{person}/bookings', 'from' => 'https://evil.test']]);
+        expect($this->lines)->toBe([['check' => 'script-src-elem', 'route' => 'app/people/{person}/bookings', 'reason' => 'https://evil.test']]);
+        // Our log drops every word it does not know, and then the line would say nothing.
+        $kept = (new AllowlistProcessor)(new LogRecord(new DateTimeImmutable, 'test', Level::Warning, 'page policy', $this->lines[0]));
+        expect($kept->context)->toBe($this->lines[0]);
     });
 
     it('says the same thing once an hour', function (): void {
