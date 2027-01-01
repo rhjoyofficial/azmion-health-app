@@ -18,6 +18,7 @@ use App\Core\People\Contracts\HeldPeople;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Models\BackupRun;
+use App\Modules\Foundation\Retention\FormerLogins;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Console\Kernel;
@@ -137,44 +138,76 @@ final readonly class Replay
             $again[$one->type()] = $one;
         }
         $rules = array_map(static fn (ErasesAgain $one): array => $one->rules(), $again);
-        $rules[EraseLoginAgain::TYPE] = array_merge(...array_values($rules));
+        $rules[EraseLoginAgain::TYPE] = array_merge([FormerLogins::SETTING], ...array_values($rules));
         $runs = [];
         foreach ($lost as $line) {
             $runs[(string) $line['run']][] = $line;
         }
-        $lines = self::tombstoned($lost);
-        usort($lines, static fn (array $a, array $b): int => ($a['type'] === EraseLoginAgain::TYPE) <=> ($b['type'] === EraseLoginAgain::TYPE));
 
         $done = ['erased' => 0, 'held' => [], 'waiting' => [], 'by_hand' => [], 'stays' => [], 'broken' => []];
-        foreach ($lines as $line) {
-            [$type, $id, $rule] = [(string) $line['type'], (string) $line['record'], (string) $line['rule']];
-            // Made and erased after the copy, or done by an earlier line: there is nothing to do. A login goes with its person: also when that one stays.
-            if (! isset($rules[$type]) || isset($done['stays'][$line['id']]) || isset($done['broken'][$line['id']]) || ! $this->stands($type, $id)) {
-                continue;
-            }
-            if (! in_array($rule, $rules[$type], true)) {
-                $done['by_hand'][] = "{$type} {$id}: {$rule}";
-                $done['stays'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
-
-                continue;
-            }
-            try {
-                $with = new ErasureRun((string) $line['trigger'], $rule, (string) $line['value'], (string) Str::uuid7());
-                $outcome = $type === EraseLoginAgain::TYPE ? $this->logins->eraseAgain($id, $with) : $again[$type]->eraseAgain($id, $with, $confirmedBy);
-                if ($outcome->isBuried()) {
-                    $done['erased']++;
-
-                    continue;
+        $isLogin = static fn (array $line): bool => $line['type'] === EraseLoginAgain::TYPE;
+        $lines = self::tombstoned($lost);
+        $waiting = array_values(array_filter($lines, static fn (array $line): bool => ! $isLogin($line)));
+        // Whoever waits is asked again as long as somebody else went meanwhile: children before the last adult, other adults before the holder.
+        do {
+            [$asked, $waiting, $before] = [$waiting, [], $done['erased']];
+            foreach ($asked as $line) {
+                if (! $this->bury($line, $runs[(string) $line['run']], $again, $rules, null, false, $done)) {
+                    $waiting[] = $line;
                 }
-                $done[$outcome->state === 'waiting' ? 'waiting' : 'held'][] = $outcome->why === null ? "{$type} {$id}" : "{$type} {$id}: {$outcome->why}";
-                $done['stays'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
-            } catch (Throwable $stopped) {
-                report($stopped);
-                $done['broken'] += self::withAllOf($line, $runs[(string) $line['run']], $again[$type] ?? null);
             }
+        } while ($waiting !== [] && $done['erased'] > $before);
+        foreach ([...$waiting, ...array_filter($lines, $isLogin)] as $line) {
+            $this->bury($line, $runs[(string) $line['run']], $again, $rules, $confirmedBy, true, $done);
         }
 
         return $done;
+    }
+
+    /**
+     * @param  array<string, mixed>  $line
+     * @param  list<array<string, mixed>>  $run  all lines of its run
+     * @param  array<string, ErasesAgain>  $again
+     * @param  array<string, list<string>>  $rules
+     * @param  bool  $isLast  who has to wait is written down; before that they are only told apart
+     * @param  array{erased: int, held: list<string>, waiting: list<string>, by_hand: list<string>, stays: array<string, true>, broken: array<string, true>}  $done
+     * @return bool false: this one has to wait, and is asked again
+     */
+    private function bury(array $line, array $run, array $again, array $rules, ?User $confirmedBy, bool $isLast, array &$done): bool
+    {
+        [$type, $id, $rule] = [(string) $line['type'], (string) $line['record'], (string) $line['rule']];
+        // Made and erased after the copy, or done by an earlier line: there is nothing to do. A login goes with its person: also when that one stays.
+        if (! isset($rules[$type]) || isset($done['stays'][$line['id']]) || isset($done['broken'][$line['id']]) || ! $this->stands($type, $id)) {
+            return true;
+        }
+        if (! in_array($rule, $rules[$type], true)) {
+            $done['by_hand'][] = "{$type} {$id}: {$rule}";
+            $done['stays'] += $this->withAllOf($line, $run, $again[$type] ?? null);
+
+            return true;
+        }
+        try {
+            $with = new ErasureRun((string) $line['trigger'], $rule, (string) $line['value'], (string) Str::uuid7());
+            $outcome = $type === EraseLoginAgain::TYPE ? $this->logins->eraseAgain($id, $with) : $again[$type]->eraseAgain($id, $with, $confirmedBy);
+        } catch (Throwable $stopped) {
+            report($stopped);
+            $done['broken'] += $this->withAllOf($line, $run, $again[$type] ?? null);
+
+            return true;
+        }
+        if ($outcome->isBuried()) {
+            $done['erased']++;
+
+            return true;
+        }
+        $isWaiting = $outcome->state === 'waiting';
+        if ($isWaiting && ! $isLast) {
+            return false;
+        }
+        $done[$isWaiting ? 'waiting' : 'held'][] = $outcome->why === null ? "{$type} {$id}" : "{$type} {$id}: {$outcome->why}";
+        $done['stays'] += $this->withAllOf($line, $run, $again[$type] ?? null);
+
+        return true;
     }
 
     /**
@@ -185,17 +218,32 @@ final readonly class Replay
      * @param  list<array<string, mixed>>  $run  all lines of its run
      * @return array<string, true> ids of lines
      */
-    private static function withAllOf(array $line, array $run, ?ErasesAgain $module): array
+    private function withAllOf(array $line, array $run, ?ErasesAgain $module): array
     {
         $own = [(string) $line['id'] => true];
+        if ($line['type'] === EraseLoginAgain::TYPE) {
+            return $own + self::hanging($run, $this->logins->hangsOn((string) $line['record']));
+        }
         if ($module === null) {
             return $own;
         }
         $records = array_unique(array_map(static fn (array $of): string => "{$of['type']} {$of['record']}",
             array_filter(self::tombstoned($run), static fn (array $of): bool => $of['type'] !== EraseLoginAgain::TYPE)));
         $with = count($records) === 1 ? null : $module->hangsOn((string) $line['record']);
+
+        return $own + ($with === null ? array_fill_keys(array_map(strval(...), array_column($run, 'id')), true) : self::hanging($run, $with));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $run
+     * @param  array<string, list<string>>  $with  table => ids
+     * @return array<string, true> ids of lines
+     */
+    private static function hanging(array $run, array $with): array
+    {
+        $own = [];
         foreach ($run as $of) {
-            if ($with === null || in_array($of['record'], $with[(string) $of['type']] ?? [], true)) {
+            if (in_array($of['record'], $with[(string) $of['type']] ?? [], true)) {
                 $own[(string) $of['id']] = true;
             }
         }

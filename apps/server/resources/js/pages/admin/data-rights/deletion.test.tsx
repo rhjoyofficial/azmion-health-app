@@ -32,6 +32,7 @@ const get = vi.mocked(router.get);
 
 const ACCEPT = `${REQUEST_URL}/accept-deletion`;
 const UNDO = `${REQUEST_URL}/undo-accept`;
+const AGAIN = `${REQUEST_URL}/notice-again`;
 const ID = '019b3f6e-0000-7000-8000-0000000091ad';
 
 const asked: DataRequestPageProps = {
@@ -374,6 +375,47 @@ describe('an accepted deletion', () => {
 
         expect(screen.getByRole('alert')).toHaveTextContent(
             'This account has already been deleted.',
+        );
+    });
+
+    it('a deletion after a restore that stopped at its last notice can be sent again, with a reason, and not undone', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <DataRequest
+                {...stopped}
+                request={{ ...stopped.request, origin: 'restore' }}
+                actions={{
+                    ...off.actions,
+                    undoAccept: null,
+                    noticeAgain: AGAIN,
+                }}
+            />,
+        );
+
+        expect(
+            screen.queryByRole('button', { name: 'Undo the accept' }),
+        ).toBeNull();
+        const card = within(cardOf('Send the last notice again'));
+        expect(
+            card.getByText(/One more text goes to Rafi Ahmed/),
+        ).toBeVisible();
+        const send = card.getByRole('button', {
+            name: 'Send the last notice again',
+        });
+        await user.click(send);
+        expect(post).not.toHaveBeenCalled();
+
+        await user.type(
+            card.getByRole('textbox', { name: /^Reason/ }),
+            'The number works again',
+        );
+        await user.click(send);
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post).toHaveBeenCalledWith(
+            AGAIN,
+            { reason: 'The number works again' },
+            expect.any(Object),
         );
     });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Files\Models\StoredFile;
 use App\Core\Ids\SystemActor;
+use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Events\DoctorStatusChanged;
 use App\Modules\Education\Jobs\CleanVideoFilesJob;
 use App\Modules\Education\Listeners\TakeOffVideosOfLeftDoctor;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplicationErasureFixtures;
 use Tests\Support\VideoFixtures;
 use Tests\Support\VideoVisits;
 
@@ -106,6 +108,28 @@ it('deletes a report two years after its answer, and never an open one', functio
     cleanRun();
 
     expect(HealthVideoReport::query()->pluck('id')->all())->toEqualCanonicalizing($kept);
+});
+
+it('keeps the report of somebody under a legal hold, also of a login with their number, and writes a line for each that goes', function (): void {
+    $video = VideoFixtures::approved($this->doctor);
+    [$staff, $free] = [AccessFixtures::staff(['OPS'], 'Rahima Khatun'), AccessFixtures::staff(['OPS'], 'Karim Ali')];
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($staff);
+    $hold = LegalHold::factory()->create(['person_id' => DB::table('persons')->where('user_id', $patient->id)->value('id')]);
+    $make = function (string $reporter) use ($video, $free): string {
+        $report = HealthVideoReport::factory()->create(['video_id' => $video->id, 'reporter_user_id' => $reporter, 'created_at' => '2024-01-01 05:00:00+00']);
+        $report->update(['status' => 'dismissed', 'handled_by' => $free->id, 'handled_at' => '2025-01-10 05:00:00+00']);
+
+        return $report->id;
+    };
+    [$held, $goes] = [[$make($patient->id), $make($staff->id)], $make($free->id)];
+    cleanRun();
+    expect(HealthVideoReport::query()->pluck('id')->all())->toEqualCanonicalizing($held);
+
+    $hold->forceFill(['released_at' => $this->clock->now(), 'released_by' => $hold->getAttribute('placed_by'), 'release_reason' => 'The case is closed'])->save();
+    cleanRun();
+    cleanRun();
+    expect(HealthVideoReport::query()->count())->toBe(0)
+        ->and(DB::table('deletion_logs')->where('data_type', 'health_video_reports')->where('rule_key', 'retention.video_reports.years')->pluck('record_id')->all())->toEqualCanonicalizing([...$held, $goes]);
 });
 
 it('takes the videos of a doctor off who has left, in the name of the system, and leaves the others', function (): void {

@@ -4,21 +4,26 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Jobs;
 
+use App\Core\DataRights\ErasureRun;
+use App\Core\DataRights\Retention\RetentionRows;
+use App\Core\DataRights\Retention\RetentionTerm;
+use App\Core\People\Contracts\HeldPeople;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Doctors\Support\ErasureHold;
 use App\Modules\Education\Models\HealthVideo;
-use App\Modules\Education\Models\HealthVideoReport;
 use App\Modules\Education\Models\HealthVideoRun;
 use App\Modules\Education\Support\FilmRemoval;
 use App\Modules\Education\Support\LeftDoctorVideos;
 use App\Modules\Education\Support\VideoDeletion;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
@@ -54,16 +59,14 @@ final class CleanVideoFilesJob implements ShouldBeEncrypted, ShouldQueue
         $this->onQueue(QueueName::Media);
     }
 
-    public function handle(SettingsService $settings, Clock $clock, FilmRemoval $removal, VideoDeletion $deletion, ErasureHold $holds, LeftDoctorVideos $left): void
+    public function handle(SettingsService $settings, Clock $clock, FilmRemoval $removal, VideoDeletion $deletion, ErasureHold $holds, LeftDoctorVideos $left, HeldPeople $held): void
     {
         $now = $clock->now();
         $unused = $now->subDays($settings->int('videos.unused_keep_days'));
         $original = $now->subDays($settings->int('videos.source_keep_days'));
 
         if ($this->kind === 'reports') {
-            $this->portion(HealthVideoReport::query()->whereIn('status', ['dismissed', 'actioned'])
-                ->where('handled_at', '<', $now->subYears($settings->int('retention.video_reports.years'))),
-                fn (string $id): mixed => HealthVideoReport::query()->whereKey($id)->delete());
+            $this->reports($held, $settings, $now);
 
             return;
         }
@@ -93,6 +96,18 @@ final class CleanVideoFilesJob implements ShouldBeEncrypted, ShouldQueue
         });
     }
 
+    /** The answered reports after their years. Who is under a legal hold keeps theirs, also when only the number of the login is theirs. */
+    private function reports(HeldPeople $held, SettingsService $settings, CarbonImmutable $now): void
+    {
+        $term = new RetentionTerm('retention.video_reports.years', $settings->int('retention.video_reports.years'), $now);
+        $run = new ErasureRun('retention', $term->setting, (string) $term->value, strtolower((string) Str::uuid7($now)));
+        $rows = new RetentionRows($held, 'health_video_reports', 'old.handled_at', login: 'old.reporter_user_id', which: "old.status IN ('dismissed', 'actioned')");
+        $after = null;
+        do {
+            $after = $rows->sweep($term, $run, $after, 500)->last;
+        } while ($after !== null);
+    }
+
     /** An open report holds the files: whoever answers it wants to see the film. */
     private static function openReport(\Illuminate\Database\Query\Builder $query): void
     {
@@ -100,7 +115,7 @@ final class CleanVideoFilesJob implements ShouldBeEncrypted, ShouldQueue
     }
 
     /**
-     * @param  Builder<HealthVideo>|Builder<HealthVideoReport>  $due
+     * @param  Builder<HealthVideo>  $due
      * @param  callable(string): mixed  $do
      */
     private function portion(Builder $due, callable $do): void

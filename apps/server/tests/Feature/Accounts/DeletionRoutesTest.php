@@ -42,6 +42,7 @@ const DELR_ROUTES = [
     'GET app/family/stay' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.profile.edit_own', 'throttle:api'],
     'POST app/family/stay' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.profile.edit_own', 'throttle:api'],
     'POST admin/data-requests/{req}/accept-deletion' => ['auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.deletion.accept', 'throttle:api', 'step_up'],
+    'POST admin/data-requests/{req}/notice-again' => ['auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.deletion.accept', 'throttle:api', 'step_up'],
     'POST admin/data-requests/{req}/undo-accept' => ['auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.deletion.accept', 'throttle:api', 'step_up'],
     'POST api/v1/auth/gates/keep-account' => ['throttle:second_step'],
     'POST api/v1/data-requests/{req}/keep' => ['auth:sanctum', 'token-fresh', 'can:accounts.data_rights.request_own', 'throttle:api'],

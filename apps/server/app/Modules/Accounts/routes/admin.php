@@ -58,6 +58,7 @@ Route::prefix('admin/data-requests')->middleware(['auth', 'device-session', 'sur
         // Group F (decision 33): admins only, a fresh step-up.
         $accept = ['can:'.DataRequests::ACCEPT_DELETION, 'throttle:api', 'step_up'];
         Route::post('{req}/accept-deletion', [DataRequestController::class, 'acceptDeletion'])->middleware($accept)->defaults('surface', 'admin')->name('accept-deletion');
+        Route::post('{req}/notice-again', [DataRequestController::class, 'noticeAgain'])->middleware($accept)->defaults('surface', 'admin')->name('notice-again');
         Route::post('{req}/undo-accept', [DataRequestController::class, 'undoAccept'])->middleware($accept)->defaults('surface', 'admin')->name('undo-accept');
     });
 

@@ -34,7 +34,8 @@ beforeEach(function (): void {
     [$this->person, $this->signal] = $this->pair->committed(function (): array {
         $person = Person::factory()->create();
 
-        return [$person, FraudSignal::factory()->create(['subject_type' => 'person', 'subject_id' => $person->id, 'created_at' => '2024-01-01 10:00+00'])];
+        return [$person, FraudSignal::factory()->create(['subject_type' => 'person', 'subject_id' => $person->id, 'created_at' => '2024-01-01 10:00+00', 'status' => 'dismissed',
+            'reviewed_by' => User::factory()->create()->id, 'reviewed_at' => '2024-01-02 10:00+00', 'decided_note' => 'One family on one phone', 'quiet_until' => '2024-02-02 10:00+00'])];
     });
 });
 

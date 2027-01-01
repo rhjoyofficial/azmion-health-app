@@ -102,22 +102,14 @@ final readonly class RetentionRows
         return $this->login ?? self::NOBODY;
     }
 
-    /**
-     * In the order of their ids, so that two runs never wait for each other in a circle.
-     *
-     * @param  list<string>  $ids
-     */
+    /** @param  list<string>  $ids */
     private function lockPeople(array $ids): void
     {
         if ($this->person === null && $this->login === null) {
             return;
         }
-        $people = self::ids(DB::select("SELECT p.id FROM persons p WHERE p.id IN (
-                SELECT {$this->personSql()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[]))
-            OR p.user_id IN (SELECT {$this->loginSql()} FROM {$this->table} old WHERE old.id = ANY (?::uuid[])) ORDER BY p.id FOR UPDATE", [PgArray::literal($ids), PgArray::literal($ids)]));
-        if ($people !== []) {
-            DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ANY (?::uuid[])', [PgArray::literal($people)]);
-        }
+        $of = DB::select("SELECT DISTINCT {$this->personSql()} AS person, {$this->loginSql()} AS login FROM {$this->table} old WHERE old.id = ANY (?::uuid[])", [PgArray::literal($ids)]);
+        $this->people->lock(array_values(array_unique(array_filter(array_column($of, 'person')))), array_values(array_unique(array_filter(array_column($of, 'login')))));
     }
 
     /**

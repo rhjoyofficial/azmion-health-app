@@ -365,6 +365,8 @@
     "accounts.admin.request.undo.body": "For an accept by mistake. {name} is switched on again at once, and the person is told. The request goes back to \"In progress\".",
     "accounts.admin.request.undo.reason": "Reason",
     "accounts.admin.request.undo.hint": "Say why, in a few words. Do not write a name or a number.",
+    "accounts.admin.request.again.title": "Send the last notice again",
+    "accounts.admin.request.again.body": "One more text goes to {name} with the next run, between 10:00 and 17:00. After it there are full days again before anything is deleted. If this text fails too, the request stops again. Nobody can take this deletion back.",
     "accounts.staff_prefs.intro": "Saved on your account, so they follow you to every device.",
     "accounts.staff_prefs.language_hint": "The language of your own screens. It changes nothing for patients.",
     "accounts.staff_prefs.save": "Save display choices",

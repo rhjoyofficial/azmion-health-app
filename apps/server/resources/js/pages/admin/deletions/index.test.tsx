@@ -54,7 +54,7 @@ it('says of each rule how long it keeps, what comes next and why it stopped', ()
     expect(
         within(line).getByText('Too many rows at once. Nothing was deleted.'),
     ).toBeVisible();
-    expect(screen.getByText('Has not run yet')).toBeVisible();
+    expect(screen.getAllByText('Has not run yet')).toHaveLength(5);
     expect(
         screen.getAllByRole('button', { name: /^Let it go on/ }),
     ).toHaveLength(1);
