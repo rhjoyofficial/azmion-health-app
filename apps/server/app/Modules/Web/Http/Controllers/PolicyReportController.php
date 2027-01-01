@@ -30,7 +30,8 @@ final class PolicyReportController
             $rule = $report['effective-directive'] ?? null;
             $from = self::from($report['blocked-uri'] ?? null);
             if (is_string($rule) && preg_match('/^[a-z-]{5,30}$/D', $rule) === 1 && $from !== null) {
-                $line = ['rule' => $rule, 'page' => self::page($report['document-uri'] ?? null), 'from' => $from];
+                // The names are words our log keeps (AllowlistProcessor).
+                $line = ['check' => $rule, 'route' => self::page($report['document-uri'] ?? null), 'reason' => $from];
                 if (Cache::add('policy-report:'.hash('xxh128', implode(' ', $line)), true, 3600)) {
                     Log::warning('page policy: a browser was stopped, or would have been', $line);
                 }
