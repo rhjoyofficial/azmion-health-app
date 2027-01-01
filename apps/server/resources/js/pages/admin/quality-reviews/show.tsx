@@ -11,6 +11,7 @@ import { RadioGroup } from '@/kit/forms/radio-group';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
+import { FormWithReason } from '@/kit/duty/form-with-reason';
 import { AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type {
     QualityReviewPage,
@@ -37,6 +38,7 @@ export default function QualityReview(page: QualityReviewPage) {
     const [remark, setRemark] = useState(page.remark ?? '');
     const [error, setError] = useState<string | null>(null);
     const [isBusy, setIsBusy] = useState(false);
+    const [isFormOpen, setFormOpen] = useState(false);
     // The same object every time: the player asks again whenever it changes.
     const body = useMemo(
         () => ({
@@ -104,10 +106,30 @@ export default function QualityReview(page: QualityReviewPage) {
                 />
             )}
             {page.urls.aids === null ? null : (
-                <Button asChild variant="secondary" className="self-start">
+                <Button
+                    asChild
+                    variant="secondary"
+                    className="h-auto max-w-full self-start py-2 whitespace-normal"
+                >
                     <Link href={page.urls.aids}>
                         {t('recording_office.reviews.aids')}
                     </Link>
+                </Button>
+            )}
+            {page.form === null ? null : isFormOpen ? (
+                <FormWithReason
+                    {...page.form}
+                    heading="h2"
+                    name={t('recording_office.reviews.form_whose')}
+                    onClose={() => setFormOpen(false)}
+                />
+            ) : (
+                <Button
+                    variant="secondary"
+                    className="h-auto max-w-full self-start py-2 whitespace-normal"
+                    onClick={() => setFormOpen(true)}
+                >
+                    {t('recording_office.reviews.form')}
                 </Button>
             )}
             {page.points === null ? null : (

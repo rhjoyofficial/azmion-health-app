@@ -18,7 +18,7 @@ import {
     ownOffers,
     specialitiesPage,
 } from '@/kit/test/fee-fixtures';
-import { progressBarIsGone } from '@/kit/test/progress-bar';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteProps } from '@/kit/test/site-props';
 import { account, earnings } from '@/pages/console/earnings/samples';
@@ -224,5 +224,5 @@ it('sign-up, application, console, error page and staff, in two languages', asyn
         .toEqual(['en,admin', 'en,site', 'en,console']);
     expect(shown.size).toBe(1 + 2 * rest.length);
     expect([...keys]).toEqual([]);
-    await progressBarIsGone();
+    await appIsAtRest();
 }, 120_000);

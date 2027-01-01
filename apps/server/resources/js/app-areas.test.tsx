@@ -5,7 +5,7 @@ import { http, router } from '@inertiajs/react';
 import { screen } from '@testing-library/react';
 import { expect, it, vi } from 'vite-plus/test';
 import { loadMessages } from '@/kit/i18n/messages';
-import { progressBarIsGone } from '@/kit/test/progress-bar';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
@@ -146,5 +146,5 @@ it('patient, website, console, staff in two languages, patient', async () => {
     expect.soft(asked().slice(5)).toEqual([]);
 
     expect([...keys]).toEqual([]);
-    await progressBarIsGone();
+    await appIsAtRest();
 }, 60_000);

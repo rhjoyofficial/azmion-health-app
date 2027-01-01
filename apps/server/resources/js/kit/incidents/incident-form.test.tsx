@@ -38,6 +38,15 @@ const page: IncidentFormPage = {
     wordsMin: 20,
     wordsMax: 2000,
     saveUrl: '/console/incidents',
+    reports: [
+        {
+            number: 'IN-2027-000003',
+            kind: 'delay',
+            severity: 'low',
+            createdAt: '2027-01-14T05:00:00Z',
+            words: 'The call began twenty minutes late.',
+        },
+    ],
 };
 const save = () =>
     userEvent.click(screen.getByRole('button', { name: word('save') }));

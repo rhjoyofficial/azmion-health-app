@@ -6,6 +6,7 @@ use App\Core\Database\Partitions;
 use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\DoctorPortal\Models\ConsultNote;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\SignUpFixtures;
 
@@ -77,6 +79,8 @@ it('starts again with everything the person, the family or a doctor does', funct
     'the patient looks at a paper' => [fn () => w25y_look('PAT')],
     'the family looks' => [fn () => w25y_look('FAD')],
     'a doctor looks' => [fn () => w25y_look('DOC')],
+    'a health worker looks, at the side of the patient' => [fn () => w25y_look('HW')],
+    'a health worker helps with the phone' => [fn () => AssistSession::factory()->registeredHere()->closed()->create(['person_id' => $this->person->id, 'created_at' => now()])],
     'a note is changed by a new version' => [fn () => ConsultNote::factory()->create(['consult_id' => $this->consult->id, 'version_no' => 2, 'amend_reason' => 'A word was wrong', 'created_at' => now()])],
     'a doctor writes in a chat' => [function (): void {
         $chat = DoctorChat::factory()->create(['person_id' => $this->person->id, 'created_at' => '2027-01-15 06:00:00']);
@@ -125,6 +129,10 @@ it('is never over while something is open, and is when that has ended', function
     'a booking that waits for a doctor' => [fn () => w25y_open(Booking::factory()->create(['person_id' => $this->person->id, 'status' => 'pending_payment']), 'expired')],
     'a complaint' => [fn () => w25y_open(Complaint::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00',
         'resolved_at' => '2027-01-15 07:00:00', 'resolution_enc' => 'x'])],
+    'something that went wrong and is looked into' => [fn () => w25y_open(IncidentFixtures::reported(['person_id' => $this->person->id]), 'closed',
+        ['closed_at' => '2027-01-15 07:00:00', 'root_cause_enc' => 'x', 'actions_enc' => 'x'])],
+    'the same, about a consult only' => [fn () => w25y_open(IncidentFixtures::reported(['consult_id' => $this->consult->id]), 'closed',
+        ['closed_at' => '2027-01-15 07:00:00', 'root_cause_enc' => 'x', 'actions_enc' => 'x'])],
     'a talk with support' => [fn () => w25y_open(SupportThread::factory()->create(['person_id' => $this->person->id, 'user_id' => $this->user->id, 'status' => 'open']), 'closed', ['closed_at' => '2027-01-15 07:00:00'])],
     'a task of the office' => [fn () => w25y_open(SupportTask::factory()->create(['person_id' => $this->person->id, 'status' => 'open']), 'cancelled')],
     'a chat a doctor has not answered' => [fn () => w25y_open(DoctorChat::factory()->create(['person_id' => $this->person->id]), 'expired')],

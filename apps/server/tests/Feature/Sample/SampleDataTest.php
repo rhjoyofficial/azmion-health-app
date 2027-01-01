@@ -97,7 +97,8 @@ const SAMPLE_DATA_MENUS = [
     // reviews: the medical lead only (plan-WP-16, 16b). The sample admin is medical lead too (LoginsSample).
     // Whoever works with patients can report an incident; an emergency access is looked at by the medical lead and admins (plan-WP-19, 19c).
     // The list of misuse: operations and admins, and finance for refunds and coupons (foundation.fraud.work, plan-WP-25).
-    'HW' => ['home', 'incident', 'security'],
+    // A health worker helps a patient at their side (plan-WP-24, 24c).
+    'HW' => ['home', 'help-patients', 'incident', 'security'],
     'PU' => ['home', 'partner-orders', 'incident', 'security'],
     'OPS' => [
         'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes',
@@ -110,12 +111,12 @@ const SAMPLE_DATA_MENUS = [
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
         'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews',
-        'emergency-access', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules',
+        'emergency-access', 'incidents', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules',
         'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai',
         'helplines', 'hospitals', 'reports-run', 'report-files', 'audit-log', 'recording-views', 'security',
     ],
     'ADM' => [
-        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'emergency-access', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'emergency-access', 'incidents', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
         'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
         'message-texts', 'settings-all', 'ai', 'roles', 'staff',
         'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'reports-run', 'report-files', 'consent-log', 'message-log',

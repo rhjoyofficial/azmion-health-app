@@ -11,6 +11,8 @@
     "incident.words_short": "অন্তত {count} অক্ষর লিখুন।",
     "incident.save": "সেভ করুন",
     "incident.saved": "সেভ হয়েছে। নম্বর {number}।",
+    "incident.own": "আপনি যা জানিয়েছেন",
+    "incident.own_hint": "এখানে আপনার লেখা শুধু আপনি দেখেন। যাঁরা এটি দেখছেন তাঁরা এখানে কিছু লেখেন না।",
     "incident.severity.near_miss": "ঘটতে যাচ্ছিল, ক্ষতি হয়নি",
     "incident.severity.low": "সামান্য",
     "incident.severity.moderate": "মাঝারি",

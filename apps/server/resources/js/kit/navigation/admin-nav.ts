@@ -68,6 +68,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/bookings',
                 permissions: ['booking.bookings.read_office'],
             },
+            // WP-24c: a health worker beside a patient (AD-64).
+            {
+                key: 'help-patients',
+                labelKey: 'admin_nav.help_patients',
+                href: '/hw',
+                permissions: ['accounts.assist.lookup_phone'],
+            },
             // WP-16: the calls of a day, and the consults that wait for a word of the office.
             {
                 key: 'consults',
@@ -175,6 +182,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.emergency_access',
                 href: '/admin/emergency-access',
                 permissions: ['foundation.emergency_access.review'],
+            },
+            // WP-24: looking into them (AD-29).
+            {
+                key: 'incidents',
+                labelKey: 'admin_nav.incidents',
+                href: '/admin/incidents',
+                permissions: ['admin.incidents.investigate'],
             },
             {
                 key: 'incident',

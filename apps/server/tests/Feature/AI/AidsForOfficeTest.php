@@ -17,6 +17,7 @@ use Tests\Support\AccessFixtures;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\RightsFixtures;
 use Tests\Support\RosterFixtures;
@@ -88,7 +89,7 @@ it('shows what was said by the rule of the recording: an open case of this consu
     $case = match ($kind) {
         'quality_sample' => QualityReview::factory()->create(['consult_id' => $this->talk->consultId, 'reviewer_id' => $lead->id]),
         'complaint' => Complaint::factory()->create(['consult_id' => $this->talk->consultId, 'category' => 'doctor_conduct', 'assigned_to' => $lead->id]),
-        'incident' => Incident::factory()->create(['consult_id' => $this->talk->consultId]),
+        'incident' => IncidentFixtures::taken($lead, ['consult_id' => $this->talk->consultId]),
     };
     // The case has to be named: that there is one opens nothing.
     aids20_isShut($this->at);
@@ -109,16 +110,14 @@ it('opens it by no case of somebody else, of another consult, that is closed, or
         'the review of another reader' => ['quality_sample', QualityReview::factory()->create(['consult_id' => $consultId, 'reviewer_id' => AccessFixtures::staff(['ML'])->id])],
         'a review that is done' => ['quality_sample', QualityReview::factory()->done()->create(['consult_id' => $consultId, 'reviewer_id' => $lead->id])],
         'the complaint of another handler' => ['complaint', Complaint::factory()->create(['consult_id' => $consultId, 'category' => 'doctor_conduct', 'assigned_to' => AccessFixtures::staff(['ML'])->id])],
-        'a closed incident' => ['incident', Incident::factory()->closed()->create(['consult_id' => $consultId])],
-        'an incident of another consult' => ['incident', Incident::factory()->create(['consult_id' => Consult::factory()->create()->id])],
-        'their own incident' => ['incident', Incident::factory()->create(['consult_id' => $consultId, 'reported_by' => $lead->id])],
-        'an incident of their other login' => ['incident', Incident::factory()->create(['consult_id' => $consultId, 'reported_by' => $this->doctor->user_id])],
+        'a closed incident' => ['incident', IncidentFixtures::closed($lead, ['consult_id' => $consultId])],
+        'an incident of another consult' => ['incident', IncidentFixtures::taken($lead, ['consult_id' => Consult::factory()->create()->id])],
+        'an incident that nobody has taken' => ['incident', Incident::factory()->create(['consult_id' => $consultId])],
+        'their own incident' => ['incident', IncidentFixtures::taken($lead, ['consult_id' => $consultId, 'reported_by' => $lead->id])],
+        'an incident of their other login' => ['incident', IncidentFixtures::taken($lead, ['consult_id' => $consultId, 'reported_by' => ($other = User::factory()->kind('doctor')->create())->id])],
         'a request of the patient' => ['recording_request', RecordingRequest::factory()->approved()->create(['recording_id' => DB::table('recordings')->where('consult_id', $consultId)->value('id')])],
     };
     if ($why === 'an incident of their other login') {
-        // Not the doctor of this consult: that would be their own side.
-        $other = User::factory()->kind('doctor')->create();
-        $case->forceFill(['reported_by' => $other->id])->save();
         $lead->forceFill(['phone_enc' => '+8801712000999', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000999')])->save();
         $other->forceFill(['phone_enc' => $lead->phone_enc, 'phone_hash' => $lead->phone_hash])->save();
     }
@@ -127,7 +126,7 @@ it('opens it by no case of somebody else, of another consult, that is closed, or
     aids20_ask($this->at, ['case' => $kind, 'case_id' => $case->id])->assertUnprocessable()->assertJsonPath('code', 'case_unknown');
     expect(DB::table('audit_logs')->where('action', 'ai.aids_read_refused')->sole())->reason->toBeNull()->after->toContain($case->id)->toContain('case_unknown')
         ->and(DB::table('access_logs')->where('person_id', $this->person->id)->count())->toBe(0);
-})->with(['the review of another reader', 'a review that is done', 'the complaint of another handler', 'a closed incident', 'an incident of another consult', 'their own incident', 'an incident of their other login', 'a request of the patient']);
+})->with(['the review of another reader', 'a review that is done', 'the complaint of another handler', 'a closed incident', 'an incident of another consult', 'an incident that nobody has taken', 'their own incident', 'an incident of their other login', 'a request of the patient']);
 
 it('opens nothing for the office because the patient may watch again', function (): void {
     OfficeFixtures::signIn(AccessFixtures::staff(['ML']));

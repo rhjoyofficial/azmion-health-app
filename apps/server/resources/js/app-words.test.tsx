@@ -3,6 +3,7 @@
 // for a key that stands where a word belongs.
 import { screen } from '@testing-library/react';
 import { expect, it, vi } from 'vite-plus/test';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteProps } from '@/kit/test/site-props';
 
@@ -44,4 +45,5 @@ it('a page outside the website never shows a key, not even for a moment', async 
     );
 
     expect(keys).toEqual([]);
+    await appIsAtRest();
 }, 60_000);

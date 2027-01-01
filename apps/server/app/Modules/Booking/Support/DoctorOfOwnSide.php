@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Support;
 
+use App\Core\Auth\HelpedLogin;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Doctors\Support\NotSelfRule;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class DoctorOfOwnSide
 {
-    public function __construct(private readonly PersonAccess $access, private readonly CaregiverLinks $links) {}
+    public function __construct(private readonly PersonAccess $access, private readonly CaregiverLinks $links, private readonly HelpedLogin $helped, private readonly NotSelfRule $notSelf) {}
 
     /** @throws BookingProblem own_doctor (409) */
     public function assertNot(string $doctorId, string $personId, User $viewer, string $field = 'slot'): void
@@ -43,6 +45,11 @@ final class DoctorOfOwnSide
      */
     public function words(string $doctorId, string $personId, ?User $viewer): ?string
     {
+        // Nor does a doctor who works as a health worker help somebody to a time with themselves (plan-WP-24 decision 24).
+        $helper = $viewer === null ? null : $this->helped->helperOf($viewer->id);
+        if ($helper !== null && $this->notSelf->isSelf(User::query()->findOrFail($helper), $doctorId)) {
+            return Words::get('booking_errors.own_doctor_helper');
+        }
         $logins = User::query()->whereIn('id', DB::table('users as u')
             ->join('users as me', fn ($join) => $join->on('u.id', '=', 'me.id')->orOn('u.phone_hash', '=', 'me.phone_hash'))
             ->join('doctors as d', 'd.user_id', '=', 'me.id')->where('d.id', $doctorId)->select('u.id'))->get();

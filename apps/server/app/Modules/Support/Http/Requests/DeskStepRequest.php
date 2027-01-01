@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Http\Requests;
 
+use App\Core\Incidents\IncidentChoices;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,7 +17,9 @@ final class DeskStepRequest extends FormRequest
     public function rules(): array
     {
         return match ($this->segment(4)) {
-            'notes', 'escalate' => ['note' => ['required', 'string', 'max:'.self::MOST_NOTE]],
+            'notes' => ['note' => ['required', 'string', 'max:'.self::MOST_NOTE]],
+            'escalate' => ['note' => ['required', 'string', 'min:'.app(IncidentChoices::class)->wordsMin(), 'max:'.self::MOST_NOTE],
+                'kind' => ['required', 'string', Rule::in(app(IncidentChoices::class)->kinds())], 'severity' => ['required', 'string', Rule::in(app(IncidentChoices::class)->severities())]],
             'topic' => ['topic' => ['required', 'string', Rule::in(FileComplaintRequest::TOPICS)], 'about' => ['nullable', 'uuid']],
             'clinical' => ['clinical' => ['required', 'boolean']],
             'visit' => ['visit' => ['required', 'uuid']],

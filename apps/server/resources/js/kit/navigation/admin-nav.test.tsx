@@ -60,7 +60,10 @@ describe('the admin menu registry', () => {
                 expect(node.href, node.key).toBeUndefined();
                 expect(node.permissions, node.key).toBeUndefined();
             } else {
-                expect(node.href, node.key).toMatch(/^\/admin(\/[a-z0-9-]+)*$/);
+                // The page of a health worker has an address of its own (plan-WP-24 decision 20).
+                expect(node.href, node.key).toMatch(
+                    /^\/(admin(\/[a-z0-9-]+)*|hw)$/,
+                );
                 expect(node.permissions?.length, node.key).toBeGreaterThan(0);
             }
 

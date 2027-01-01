@@ -12,6 +12,7 @@
     "booking_errors.slot_taken": "This time is no longer free. Choose another one.",
     "booking_errors.own_doctor": "You cannot book a time with yourself. Please choose another doctor.",
     "booking_errors.own_doctor_acts_for": "You are this person's doctor and also act for them. Please choose another doctor.",
+    "booking_errors.own_doctor_helper": "You are this doctor. A health worker cannot help somebody to a time with themselves. Please choose another doctor.",
     "booking_errors.own_doctor_other": "This doctor cannot take this person as a patient. Please choose another doctor.",
     "booking_errors.price_changed": "The price has changed. Look at the new price and book again.",
     "booking_errors.consult_consent_due": "Give your consent to the consult first, then pay.",
@@ -30,6 +31,7 @@
     "booking_errors.not_open_any_more": "This booking is no longer open, so nothing was changed.",
     "booking_errors.intake_closed": "The form can be changed until the start of the consult.",
     "booking_errors.stale_write": "This form was saved somewhere else in the meantime. What you typed is still here. Compare it with the saved text, then save again.",
+    "booking_errors.form_is_written": "The form is already filled in. It can be changed on the phone of the patient.",
     "booking_errors.form_not_agreed": "The form and the recording for the doctor are closed to you, because your caregiver link was agreed to before our text named them. To open them, the person or their family manager has to end your link and invite you again. You can still book, move and pay.",
     "booking_errors.voice_not_sound": "This file is not a sound recording we can play.",
     "booking_errors.voice_too_long": "The recording is too long. Record a shorter one.",
@@ -53,5 +55,6 @@
     "booking_errors.referral_to_self": "You cannot send a patient to yourself. Choose another doctor.",
     "booking_errors.referral_doctor_unknown": "This doctor cannot be booked now. Choose another one.",
     "booking_errors.referral_speciality_unknown": "This speciality is not offered now. Choose another one.",
-    "booking_errors.referral_open_already": "The patient already has an open request of this kind from this consult."
+    "booking_errors.referral_open_already": "The patient already has an open request of this kind from this consult.",
+    "booking_errors.look_up_first": "Look the patient up first."
 }

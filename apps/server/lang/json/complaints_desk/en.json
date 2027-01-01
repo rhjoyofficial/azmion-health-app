@@ -89,6 +89,7 @@
     "complaints_desk.write.reply": "A word to the person, the work goes on",
     "complaints_desk.write.resolve": "Our answer, the work ends",
     "complaints_desk.write.escalate": "Hand over as an incident",
+    "complaints_desk.write.incident_hint": "At least {count} letters: what happened. Whoever looks into it reads this text, and not the complaint.",
     "complaints_desk.write.words": "Your words",
     "complaints_desk.write.reply_hint": "The person reads this. Only addresses of our own pages.",
     "complaints_desk.write.contact_hint": "Nobody is told by us. Call or write to the person yourself, and write here when you did it.",

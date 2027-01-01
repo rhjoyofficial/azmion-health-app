@@ -1,9 +1,9 @@
 // What a finger can press on a page, for `pnpm test:browser`: names each target that is lower than 44 px. A radio button and a
 // check box of the kit are measured by their row, where the mark and the words stand; a link by the highest of itself and what lies in it, because a press on that is a
-// press on the link.
+// press on the link. The hidden field that a radio button puts into a form is nothing to press.
 export function tooSmall(): string[] {
     const targets = document.querySelectorAll<HTMLElement>(
-        'main button, main a[href], main select, main textarea, main input, [role=dialog] button, [role=alertdialog] button',
+        'main button, main a[href], main select, main textarea, main input:not([aria-hidden=true]), [role=dialog] button, [role=alertdialog] button',
     );
     const heightOf = (one: HTMLElement) =>
         Math.max(

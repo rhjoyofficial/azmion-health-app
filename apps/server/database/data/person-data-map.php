@@ -225,11 +225,12 @@ return [
         'bionic_links.user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'delete', 'owner_wp' => 'WP-22', 'implemented' => false],
         'health_video_events.user_id' => ['subject' => 'user', 'export' => 'none: always empty, a view is never written with a person', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => true],
         'health_video_reports.reporter_user_id' => ['subject' => 'user', 'export' => 'education.videos', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => true],
-        'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
-        // WP-19 writes the first incidents, always with the person of the consult: nobody with an incident is erased before WP-24 has its part.
-        // For WP-24: description_enc, root_cause_enc, actions_enc and incident_events.note_enc are free words too and need rows here;
-        // an incident may name only the consult (person_id empty), and incident_events is append-only, so its words need a way out.
-        'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => false],
+        'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => true],
+        'assist_sessions.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => true],
+        // What was reported, found and done stays with its row, sealed, for the years: a deletion empties the person and the login, not the
+        // case. The database fills in the patient of the consult; one without a consult and without a patient says of nobody whose it is.
+        'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => true],
+        'incident_events.incident_id' => ['subject' => 'person', 'export' => 'none: the steps of the inquiry', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => true],
         // Handled although the page is WP-25's: an erasure keeps it, and foundation.security says so in the outcome (review W8F2, H1).
         // The years count from the day it was last seen or decided, whichever is later; an open one stays until somebody has decided it.
         'fraud_signals.subject_id' => ['subject' => 'person', 'export' => 'none: fraud review evidence', 'erase' => 'keep_until_retention:retention.fraud_signals.years', 'owner_wp' => 'WP-25', 'implemented' => true],
@@ -263,7 +264,7 @@ return [
         'medicine_interactions.end_confirmed_by', 'medicine_interactions.ended_by', 'medicine_interactions.entered_by',
         'money_approvals.decided_by', 'money_approvals.requested_by', 'money_differences.solved_by', 'no_show_records.overridden_by',
         'notification_templates.edited_by', 'observations.entered_by', 'patient_dues.waived_by', 'payout_holds.lifted_by', 'payout_holds.opened_by', 'payout_items.marked_by', 'payout_runs.approved_by',
-        'payout_runs.created_by', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
+        'payout_runs.created_by', 'otp_codes.asked_by_user_id', 'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
         'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
         'prescription_change_watch.opened_by', 'prescription_private_conflicts.read_by', 'prescription_shares.shared_by', 'prescription_starts.said_by',
         'prescription_versions.cancelled_by', 'quality_reviews.reviewer_id', 'queue_entries.offered_by', 'recording_mode_rules.set_by',

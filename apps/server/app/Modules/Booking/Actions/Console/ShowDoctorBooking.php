@@ -20,6 +20,7 @@ use App\Modules\Booking\Http\Support\DoctorBookingRows;
 use App\Modules\Booking\Http\Support\ReferralPages;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Policies\BookingPolicy;
+use App\Modules\Booking\Support\HelperNames;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -41,6 +42,7 @@ final class ShowDoctorBooking
         private readonly CallDoor $call,
         private readonly ReferralPages $referrals,
         private readonly ReviewDoor $review,
+        private readonly HelperNames $helpers,
     ) {}
 
     /**
@@ -55,6 +57,7 @@ final class ShowDoctorBooking
             throw new NotFoundHttpException;
         }
         $this->access->log($booking->person_id, $booking, AccessBasis::Consult);
+        $helper = $this->helpers->of([$booking])[$booking->id] ?? null;
 
         return [
             'booking' => $this->rows->of([$booking])[0],
@@ -67,6 +70,7 @@ final class ShowDoctorBooking
             'callUrl' => $this->call->forDoctor($booking->id),
             'recordingUrl' => $this->call->recordingForDoctor($doctor, $booking->id),
             'note' => $this->review->forDoctor($doctor, $booking->id),
+            ...($helper === null ? [] : ['helpedBy' => $helper]),
         ];
     }
 

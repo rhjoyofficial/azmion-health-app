@@ -10,6 +10,7 @@ use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\IncidentEvent;
+use App\Modules\Admin\Support\IncidentAlarm;
 use App\Modules\Admin\Support\IncidentKind;
 use App\Modules\Admin\Support\IncidentSeverity;
 use App\Modules\Admin\Support\PatientOfConsult;
@@ -26,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Somebody of the staff writes down that something went wrong with a patient's care (plan-WP-19 decision 26, FR-ADM-10): the same Action from
- * the console and the admin panel. It opens nothing for its writer (CasesOfRecordings). Looking into it and closing it is WP-24.
+ * the console and the admin panel. It opens nothing for its writer (CasesOfRecordings). Looking into it is MoveIncident.
  */
 final class ReportIncident
 {
@@ -44,6 +45,7 @@ final class ReportIncident
         private readonly DutyPost $duty,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
+        private readonly IncidentAlarm $alarm,
     ) {}
 
     /**
@@ -65,21 +67,36 @@ final class ReportIncident
      * @throws AuthorizationException without the key
      * @throws ReviewRefused incident_words (422), incident_erased (409)
      */
-    public function onPerson(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, string $personId): Incident
+    public function ofEmergencyAccess(User $by, IncidentSeverity $severity, string $words, string $personId, string $accessId): Incident
     {
         Gate::forUser($by)->authorize(self::REPORT);
 
-        return $this->write($by, $kind, $severity, $words, null, $personId);
+        return $this->write($by, IncidentKind::EmergencyAccess, $severity, $words, null, $personId, ['emergency_access_id' => $accessId]);
     }
 
-    private function write(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, ?string $consultId, ?string $personId): Incident
+    /**
+     * A complaint that is handed over; the desk of the complaints has asked whose work it is.
+     *
+     * @throws AuthorizationException without the key
+     * @throws ReviewRefused incident_words (422), incident_erased (409)
+     */
+    public function ofComplaint(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, string $complaintId, ?string $consultId, ?string $personId): Incident
+    {
+        Gate::forUser($by)->authorize(self::REPORT);
+
+        // The patient of a consult is the one the consult names.
+        return $this->write($by, $kind, $severity, $words, $consultId, $consultId === null ? $personId : DB::table('consults')->where('id', $consultId)->value('person_id'), ['complaint_id' => $complaintId]);
+    }
+
+    /** @param  array<string, string>  $from  the complaint or the emergency access it came from */
+    private function write(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, ?string $consultId, ?string $personId, array $from = []): Incident
     {
         $words = trim($words);
         if (mb_strlen($words) < self::WORDS_MIN || mb_strlen($words) > self::WORDS_MAX) {
             throw new ReviewRefused('incident_words', 422, 'words');
         }
 
-        return DB::transaction(function () use ($by, $kind, $severity, $words, $consultId, $personId): Incident {
+        return DB::transaction(function () use ($by, $kind, $severity, $words, $consultId, $personId, $from): Incident {
             if ($personId !== null && PatientOfConsult::isPersonErased($personId)) {
                 throw new ReviewRefused('incident_erased', 409);
             }
@@ -87,10 +104,11 @@ final class ReportIncident
             $incident = Incident::query()->create([
                 'number' => sprintf('IN-%s-%06d', DhakaTime::toDhaka($now)->format('Y'), (int) DB::scalar("SELECT nextval('incident_number_seq')")),
                 'reported_by' => $by->id, 'consult_id' => $consultId, 'person_id' => $personId,
-                'severity' => $severity->value, 'category' => $kind->value, 'description_enc' => $words, 'status' => 'reported',
+                'severity' => $severity->value, 'category' => $kind->value, 'description_enc' => $words, 'status' => 'reported', ...$from,
             ]);
             IncidentEvent::query()->create(['incident_id' => $incident->id, 'from_status' => null, 'to_status' => 'reported', 'by_user_id' => $by->id, 'at' => $now]);
             $this->audit->audit('incident.reported', $incident, [], ['number' => $incident->number, 'severity' => $severity->value, 'category' => $kind->value]);
+            $this->alarm->tell($incident);
 
             return $incident;
         }, 3);

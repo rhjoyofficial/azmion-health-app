@@ -178,8 +178,8 @@ it('says that the call is over, and offers no way in any more', () => {
 
 describe('beside the call', () => {
     it.each([
-        ['messages', patientPage.urls.messages],
-        ['papers', patientPage.urls.papers],
+        ['messages', patientPage.urls.messages!],
+        ['papers', patientPage.urls.papers!],
     ])(
         'asks for the %s, and again when the live line says so',
         async (what, url) => {
@@ -198,9 +198,9 @@ describe('beside the call', () => {
         show({ status: 'ended', isOver: true, waitsFor: null });
 
         await waitFor(() =>
-            expect(asked(patientPage.urls.messages)).toHaveLength(1),
+            expect(asked(patientPage.urls.messages!)).toHaveLength(1),
         );
-        expect(asked(patientPage.urls.papers)).toHaveLength(1);
+        expect(asked(patientPage.urls.papers!)).toHaveLength(1);
     });
 });
 
@@ -234,7 +234,7 @@ describe('another doctor takes the patient of "a doctor now"', () => {
         show();
         // The live line stands as soon as the parts beside the call have asked.
         await waitFor(() =>
-            expect(asked(patientPage.urls.messages)).toHaveLength(1),
+            expect(asked(patientPage.urls.messages!)).toHaveLength(1),
         );
         expect(reload).not.toHaveBeenCalled();
 
@@ -257,7 +257,7 @@ describe('another doctor takes the patient of "a doctor now"', () => {
 it('closes the page for somebody whose right to the call was taken back', async () => {
     show();
     await waitFor(() =>
-        expect(asked(patientPage.urls.messages)).toHaveLength(1),
+        expect(asked(patientPage.urls.messages!)).toHaveLength(1),
     );
     requestJson.mockResolvedValue({ ok: false, status: 404, errors: {} });
     act(() => live.say('state'));

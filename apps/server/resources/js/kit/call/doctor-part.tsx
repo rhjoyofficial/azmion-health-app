@@ -204,8 +204,12 @@ export function DoctorCallPart({
                     !isInWork && 'lg:grid-cols-2',
                 )}
             >
-                <CallChat url={page.urls.messages} news={chatNews} />
-                <CallPapers url={page.urls.papers} news={paperNews} />
+                {page.urls.messages === null ? null : (
+                    <CallChat url={page.urls.messages} news={chatNews} />
+                )}
+                {page.urls.papers === null ? null : (
+                    <CallPapers url={page.urls.papers} news={paperNews} />
+                )}
             </div>
         </div>
     );

@@ -26,6 +26,7 @@ use App\Modules\Booking\Support\BookingAccess;
 use App\Modules\Booking\Support\BookingRefunds;
 use App\Modules\Booking\Support\ConsentHolds;
 use App\Modules\Booking\Support\DoctorsMove;
+use App\Modules\Booking\Support\HelperNames;
 use App\Modules\Booking\Support\RefundRule;
 use App\Modules\Booking\Support\RefundShare;
 use App\Modules\Booking\Support\RuleSnapshot;
@@ -48,6 +49,7 @@ final class BookingParts
 {
     public function __construct(
         private readonly BookedWith $with,
+        private readonly HelperNames $helpers,
         private readonly CannotCome $cannotCome,
         private readonly ConsultFacts $consults,
         private readonly NameConsent $nameConsent,
@@ -84,6 +86,7 @@ final class BookingParts
         $doctors = $this->with->doctors($ids('doctor_id'));
         $specialities = $this->with->specialities($ids('speciality_id'), App::getLocale());
         $ends = $this->with->ends($ids('slot_id'));
+        $helpers = $this->helpers->of($bookings);
         $nobody = ['name' => null, 'title' => null, 'photoSmallUrl' => null, 'bmdcNumber' => null];
 
         $facts = [];
@@ -97,6 +100,7 @@ final class BookingParts
                 'label' => $booking->label,
                 'status' => $booking->status,
                 'feeTaka' => $booking->fee_taka,
+                ...(isset($helpers[$booking->id]) ? ['helpedBy' => $helpers[$booking->id]] : []),
             ];
         }
 

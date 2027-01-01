@@ -16,7 +16,7 @@ final class SiteNotFoundController
      * 404 of its own surface).
      */
     public const array OTHER_AREAS = [
-        'app', 'console', 'admin', 'api', 'dev', 'horizon', 'storage', 'sanctum', 'broadcasting', '_inertia', 'build', 'brand', 'media', 'up',
+        'app', 'console', 'admin', 'hw', 'api', 'dev', 'horizon', 'storage', 'sanctum', 'broadcasting', '_inertia', 'build', 'brand', 'media', 'up',
     ];
 
     /**

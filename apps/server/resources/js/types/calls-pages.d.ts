@@ -137,10 +137,10 @@ export type CallUrls = {
     leave: string;
     /** POST CallMinute, 204: once a minute. Who: all. Basis: D20. */
     numbers: string;
-    /** GET `?after=<id>` to CallMessages, POST `{body}` to CallMessage. Who: all. Basis: D19. */
-    messages: string;
-    /** GET to CallPapers, POST multipart `file` to CallPaper. Who: all. Basis: D19. */
-    papers: string;
+    /** GET `?after=<id>` to CallMessages, POST `{body}` to CallMessage. Who: all but a health worker. Basis: D19, WP-24 D23. */
+    messages: string | null;
+    /** GET to CallPapers, POST multipart `file` to CallPaper. Who: all but a health worker. Basis: D19, WP-24 D23. */
+    papers: string | null;
     /** POST, 204: "I am coming". Who: whoever stands for the patient. Basis: D8. */
     ringAnswer: string | null;
     /** POST, 204: "not now". Who: whoever stands for the patient. Basis: D8. */

@@ -29,6 +29,10 @@ const CALL16_ROOM = [
     ['get', '', []], ['get', '/state', []], ['post', '/token', []], ['post', '/tried', ['reason' => 'no_camera']], ['post', '/published', []], ['post', '/leave', []],
     ['get', '/messages', []], ['post', '/messages', ['body' => 'Hello']], ['get', '/papers', []], ['post', '/papers', []], ['post', '/numbers', []],
 ];
+/** A health worker beside the patient (WP-24): what the call itself needs, and no lines, papers, guests or bell. */
+const CALL16_HELPER = [
+    ['get', '', []], ['get', '/state', []], ['post', '/token', []], ['post', '/tried', []], ['post', '/published', []], ['post', '/leave', []], ['post', '/numbers', []],
+];
 const CALL16_SIDE = [
     ['post', '/ring/answer', []], ['post', '/ring/decline', []], ['post', '/consent/take-back', []],
     ['get', '/invitations', []], ['post', '/invitations', ['phone' => '01712345678']], ['delete', '/invitations/{invitation}', []],
@@ -61,7 +65,8 @@ function call16_picture(): array
 
 it('has every address of a call in its tables', function (): void {
     $known = [];
-    foreach ([['app/people/{person}/consults/{consult}/call', [...CALL16_ROOM, ...CALL16_SIDE]], ['app/calls/{consult}/call', CALL16_ROOM], ['console/consults/{consult}/call', [...CALL16_ROOM, ...CALL16_DOCTOR]]] as [$base, $doors]) {
+    foreach ([['app/people/{person}/consults/{consult}/call', [...CALL16_ROOM, ...CALL16_SIDE]], ['app/calls/{consult}/call', CALL16_ROOM], ['console/consults/{consult}/call', [...CALL16_ROOM, ...CALL16_DOCTOR]],
+        ['hw/sessions/{session}/consults/{consult}/call', CALL16_HELPER]] as [$base, $doors]) {
         foreach ($doors as [$method, $end]) {
             $known[] = strtoupper($method)." {$base}{$end}";
         }

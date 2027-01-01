@@ -14,11 +14,11 @@ final class OwnDues
 {
     public function __construct(private readonly PersonAccess $people) {}
 
-    /** What was only shared with somebody is never money. */
+    /** What was only shared with somebody is never money, and a health worker who helps never pays an old due. */
     public function mayPay(User $user, string $personId): bool
     {
         $this->people->forget();
 
-        return ! in_array($this->people->basis($user, $personId, Scope::Payments), [null, PersonBasis::Shared], true);
+        return ! in_array($this->people->basis($user, $personId, Scope::Payments), [null, PersonBasis::Shared, PersonBasis::Assisted], true);
     }
 }

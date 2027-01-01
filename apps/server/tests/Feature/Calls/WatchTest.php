@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Core\Crypto\BlindIndex;
 use App\Core\Files\Models\StoredFile;
 use App\Models\User;
-use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Models\RecordingRequest;
 use App\Modules\Calls\Actions\Room\EndCall;
@@ -35,6 +34,7 @@ use Tests\Support\ContentFixtures;
 use Tests\Support\FakeJoiner;
 use Tests\Support\FakeRecorder;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\IncidentFixtures;
 
 uses(RefreshDatabase::class);
 
@@ -222,7 +222,7 @@ it('gives staff exactly what their role and the case allow', function (string $r
     $id = match ($case) {
         CaseKind::QualitySample => QualityReview::factory()->create(['consult_id' => $scene->consultId, 'reviewer_id' => $staff->id])->id,
         CaseKind::Complaint => Complaint::factory()->create(['consult_id' => $scene->consultId, 'category' => 'doctor_conduct', 'assigned_to' => $staff->id])->id,
-        CaseKind::Incident => Incident::factory()->create(['consult_id' => $scene->consultId])->id,
+        CaseKind::Incident => IncidentFixtures::taken($staff, ['consult_id' => $scene->consultId])->id,
         CaseKind::Request => RecordingRequest::factory()->create(['recording_id' => $recording->id, 'status' => 'approved', 'approved_by' => User::factory()->create()->id])->id,
     };
     app()->forgetScopedInstances();
@@ -244,18 +244,22 @@ it('gives staff exactly what their role and the case allow', function (string $r
     'finance never' => ['FIN', CaseKind::Complaint, null],
 ]);
 
-it('opens no recording by an incident the reader wrote down, with any of their logins', function (string $who, bool $opens): void {
+it('opens the recording to whoever looks into an open incident, and never by one they wrote down, with any of their logins', function (string $who, bool $opens): void {
     $scene = watch16_over();
     $staff = AccessFixtures::staff(['ML']);
     $other = User::factory()->kind('doctor')->create();
-    if ($who === 'their other login') {
+    if (str_starts_with($who, 'their other login')) {
         $staff->forceFill(['phone_enc' => '+8801712000997', 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801712000997')])->save();
         $other->forceFill(['phone_enc' => $staff->phone_enc, 'phone_hash' => $staff->phone_hash])->save();
     }
-    $incident = Incident::factory()->create(['consult_id' => $scene->consultId, ...match ($who) {
-        'they themselves', 'they themselves, who look into it too' => ['reported_by' => $staff->id],
-        default => ['reported_by' => $other->id],
-    }, ...(str_contains($who, 'look into it') ? ['investigator_id' => $staff->id] : [])]);
+    $values = ['consult_id' => $scene->consultId, 'reported_by' => str_starts_with($who, 'they themselves') ? $staff->id : $other->id];
+    $incident = match (true) {
+        str_contains($who, 'it is closed') => IncidentFixtures::closed($staff, $values),
+        str_contains($who, 'has done something') => IncidentFixtures::acted($staff, $values),
+        str_contains($who, 'look into it') => IncidentFixtures::taken($staff, $values),
+        str_contains($who, 'another one has it') => IncidentFixtures::taken(AccessFixtures::staff(['ADM']), $values),
+        default => IncidentFixtures::reported($values),
+    };
     app()->forgetScopedInstances();
 
     expect(app(MayWatch::class)->asStaff($staff, Recording::query()->sole(), CaseKind::Incident, $incident->id, 'the patient complained') !== null)->toBe($opens);
@@ -263,8 +267,12 @@ it('opens no recording by an incident the reader wrote down, with any of their l
     ['they themselves', false],
     ['they themselves, who look into it too', false],
     ['their other login', false],
-    ['somebody else', true],
+    ['their other login, and they look into it', false],
+    ['somebody else, and nobody has it', false],
+    ['somebody else, and another one has it', false],
     ['somebody else, and they look into it', true],
+    ['somebody else, and the reader has done something', true],
+    ['somebody else, and it is closed', false],
 ]);
 
 it('lets the supervisor of the shift listen on the surface they work on', function (): void {

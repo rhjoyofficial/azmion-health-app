@@ -13,6 +13,7 @@ use App\Modules\Admin\Models\QualityReview;
 use App\Modules\Admin\Support\MedicalLeads;
 use App\Modules\Admin\Support\ReviewRefused;
 use App\Modules\AI\Contracts\AidsOfCase;
+use App\Modules\Booking\Actions\Intake\ReadFormWithReason;
 use App\Modules\Calls\Contracts\OwnConsults;
 use App\Modules\Calls\Enums\CaseKind;
 use Carbon\CarbonImmutable;
@@ -47,7 +48,7 @@ final class QualityReviewController
         ]);
     }
 
-    public function show(Request $request, string $review, OwnConsults $own, AidsOfCase $aids): Response
+    public function show(Request $request, string $review, OwnConsults $own, AidsOfCase $aids, ReadFormWithReason $forms): Response
     {
         $one = QualityReview::query()->whereKey($review)->where('reviewer_id', self::actor($request)->id)->firstOrFail();
         $consult = $this->consults([$one->consult_id])[$one->consult_id];
@@ -64,6 +65,7 @@ final class QualityReviewController
             'points' => $one->total_score,
             'remark' => $one->comments_enc,
             'isDone' => $one->status === 'done',
+            'form' => $isShut ? null : $forms->doorForLead(self::actor($request), $consult['bookingId']),
             'urls' => [
                 'save' => $isShut ? null : PublicUrl::to(self::LIST."/{$one->id}"),
                 'open' => $isShut || $consult['recordingId'] === null ? null : PublicUrl::to("/admin/recordings/{$consult['recordingId']}/open"),
@@ -100,14 +102,14 @@ final class QualityReviewController
 
     /**
      * @param  list<string>  $ids
-     * @return array<string, array{doctor: string, startedAt: string|null, recordingId: string|null}>
+     * @return array<string, array{bookingId: string, doctor: string, startedAt: string|null, recordingId: string|null}>
      */
     private function consults(array $ids): array
     {
         return DB::table('consults as c')->leftJoin('doctors as d', 'd.id', '=', 'c.doctor_id')->leftJoin('recordings as r', 'r.consult_id', '=', 'c.id')->whereIn('c.id', $ids)
-            ->get(['c.id', 'c.started_at', 'd.full_name', 'r.id as recording_id'])
+            ->get(['c.id', 'c.booking_id', 'c.started_at', 'd.full_name', 'r.id as recording_id'])
             ->mapWithKeys(static fn (object $row): array => [(string) $row->id => [
-                'doctor' => (string) $row->full_name, 'startedAt' => $row->started_at === null ? null : CarbonImmutable::parse($row->started_at)->toIso8601String(), 'recordingId' => $row->recording_id === null ? null : (string) $row->recording_id,
+                'bookingId' => (string) $row->booking_id, 'doctor' => (string) $row->full_name, 'startedAt' => $row->started_at === null ? null : CarbonImmutable::parse($row->started_at)->toIso8601String(), 'recordingId' => $row->recording_id === null ? null : (string) $row->recording_id,
             ]])->all();
     }
 

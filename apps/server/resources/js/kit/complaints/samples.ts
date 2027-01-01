@@ -212,6 +212,11 @@ export function caseOne(
         topics: ['no_show', 'staff_conduct', 'other'],
         visitFound: null,
         askDays: 3,
+        incident: {
+            kinds: ['medication', 'delay', 'other'],
+            severities: ['near_miss', 'moderate', 'severe'],
+            wordsMin: 20,
+        },
         recording: null,
         aidsUrl: null,
         urls: {

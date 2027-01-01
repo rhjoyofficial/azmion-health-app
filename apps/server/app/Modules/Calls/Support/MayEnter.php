@@ -17,6 +17,7 @@ use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Contracts\BookableCheck;
 use App\Modules\Doctors\Support\ApprovedDoctor;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
+use App\Modules\Doctors\Support\NotSelfRule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -31,7 +32,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - somebody with an account who took a code and ticked the terms;
  * - nobody else. No role of the office opens a room, and somebody with whom the consults were only shared reads them and stays out.
  *
- * The health worker's way in comes with WP-24.
+ * - a health worker, while their session with the patient is open, into a consult that was booked with help, and never as the doctor of it
+ *   under another login (plan-WP-24 decision 27). The patient sits beside them, so they count as the side of the patient.
  */
 final class MayEnter
 {
@@ -44,6 +46,7 @@ final class MayEnter
         private readonly BookableCheck $doctors,
         private readonly DoctorConsentStatus $doctorConsent,
         private readonly NeedsAdult $needsAdult,
+        private readonly NotSelfRule $notSelf,
     ) {}
 
     public function role(User $user, Consult $consult): ?CallRole
@@ -55,7 +58,7 @@ final class MayEnter
             return $this->doctors->mayPractise($consult->doctor_id) && $this->doctorConsent->isCurrent($consult->doctor_id) ? CallRole::Doctor : null;
         }
 
-        return $this->sideRole($user, $consult) ?? $this->guestRole($user, $consult);
+        return $this->sideRole($user, $consult) ?? $this->helperRole($user, $consult) ?? $this->guestRole($user, $consult);
     }
 
     /** @throws NotFoundHttpException the same answer as for a consult that does not exist */
@@ -71,7 +74,7 @@ final class MayEnter
     public function isPatientSide(User $user, CallRole $role, Consult $consult): bool
     {
         return match ($role) {
-            CallRole::Patient, CallRole::Guardian => true,
+            CallRole::Patient, CallRole::Guardian, CallRole::HealthWorker => true,
             CallRole::Caregiver => $this->people->basisOf($user, $consult->person_id, Scope::ConsultOnBehalf) === PersonBasis::Caregiver,
             default => false,
         };
@@ -93,6 +96,13 @@ final class MayEnter
         };
 
         return $role !== null && $this->hidden->hides($user, $consult->person_id, HiddenItemType::Consult->value, $consult->id) ? null : $role;
+    }
+
+    private function helperRole(User $user, Consult $consult): ?CallRole
+    {
+        $isHelper = $consult->assisted_by_user_id !== null && $user->account_kind === 'staff' && $this->people->isHelper($user, $consult->person_id);
+
+        return $isHelper && ($consult->doctor_id === null || ! $this->notSelf->isSelf($user, $consult->doctor_id)) ? CallRole::HealthWorker : null;
     }
 
     /** The invitation as it stands: taken with its terms, not taken back. Its end counts for the code only, not for who is in. */

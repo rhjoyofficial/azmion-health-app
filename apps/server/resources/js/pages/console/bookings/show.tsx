@@ -26,6 +26,7 @@ export default function ConsoleBooking({
     listUrl,
     callUrl,
     recordingUrl,
+    helpedBy,
     note,
 }: ConsoleBookingPage) {
     const { t } = useI18n();
@@ -62,6 +63,13 @@ export default function ConsoleBooking({
                         <p className="text-body text-text-secondary">
                             {words.kind(booking)}
                         </p>
+                        {helpedBy === undefined ? null : (
+                            <p className="text-body wrap-anywhere text-text-primary">
+                                {t('booking_office.own.helped_by', {
+                                    name: helpedBy,
+                                })}
+                            </p>
+                        )}
                     </div>
                     <Badge tone="neutral" className="self-start">
                         {t(`booking.status.${booking.status}`)}

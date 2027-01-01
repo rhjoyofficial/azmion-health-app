@@ -23,6 +23,7 @@
     "message_texts.channel.sms": "SMS",
     "message_texts.channel.email": "Email",
     "message_texts.area.accounts": "Accounts and family",
+    "message_texts.area.assist": "Help by a health worker",
     "message_texts.area.booking": "Bookings",
     "message_texts.area.call": "Video calls",
     "message_texts.area.chat": "Chats with a doctor",

@@ -57,14 +57,17 @@ final class RequestCode
      * @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14): when given it replaces
      *                                           what the request asked for; it is never read from a request
      * @param  DeviceInfo|null  $device  of a guest, with the trust tokens it sent
+     * @param  User|null  $askedBy  the health worker who asks for a code to the number of somebody beside them; it opens only for them
+     * @param  string|null  $asksFor  what a consent_proof is a yes to; it is written with the code
      *
      * @throws CodeProblem
      */
-    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null, ?DeviceInfo $device = null): CodeRequested
+    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null, ?DeviceInfo $device = null, ?User $askedBy = null, ?string $asksFor = null): CodeRequested
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
 
         $asked = $serverPurpose ?? CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
+        $asked->assertAsker($askedBy?->id);
         // The phone move codes belong to the signed-in account; no other purpose carries a user to the job.
         $userId = null;
         if (in_array($asked, [CodePurpose::PhoneChangeOld, CodePurpose::PhoneChangeNew], true)) {
@@ -92,7 +95,7 @@ final class RequestCode
             throw CodeProblem::tooManyAttempts($wait);
         }
 
-        DeliverCode::dispatch($e164, $asked, $surface, $locale === 'en' ? 'en' : 'bn', $userId, (string) Str::uuid7(), $own !== null);
+        DeliverCode::dispatch($e164, $asked, $surface, $locale === 'en' ? 'en' : 'bn', $userId, (string) Str::uuid7(), $own !== null, $askedBy?->id, $asksFor);
 
         return new CodeRequested($e164, $phoneHash, $asked, $surface);
     }

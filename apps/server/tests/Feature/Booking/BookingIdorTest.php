@@ -20,6 +20,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\DoctorOutFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\HelperFixtures;
 use Tests\Support\IntakeFixtures;
 use Tests\Support\MyBookingFixtures;
 use Tests\Support\PassMoneyStandIn;
@@ -34,7 +35,7 @@ uses(RefreshDatabase::class);
  * the website and in the app, times everybody who might try it. The answer for the real ids is the answer for ids that do not exist, to the
  * byte but the ids and the number of the request, and nothing is written. A new route with an id in its address turns the first
  * test red until it stands in the table. The office and the console have the same proof in Office/WhoMayLookTest and
- * Console/DoctorBookingsTest: there a role decides, not a family.
+ * Console/DoctorBookingsTest: there a role decides, not a family. Beside a health worker the open session decides: Assist/BookBesideTest.
  */
 
 beforeEach(function (): void {
@@ -56,6 +57,7 @@ beforeEach(function (): void {
             'person_id' => $this->person->id, 'checked_by_user_id' => $this->user->id, 'rule_set_id' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns),
             'outcome' => 'emergency_shown', 'emergency_shown_at' => now(), 'continued_to' => null,
         ])->id,
+        'session' => HelperFixtures::session(HelperFixtures::worker(), $this->person)->id,
         'slot' => BookingFixtures::slot($this->doctor, '2027-01-19 10:00'),
         'referral' => ReferralFixtures::waits(ReferralFixtures::over($this->user, $this->person, CalendarFixtures::doctor()), $this->doctor)->id,
     ];
@@ -88,6 +90,8 @@ function wp12a_idor_doors(): array
     $cancel = fn (): array => ['share_bp' => 10_000, 'refund_to' => 'wallet', 'version' => $version];
 
     return [
+        'app.people.assist.show' => ['get', $none],
+        'app.people.assist.end' => ['post', $none],
         'app.people.book' => ['get', $none],
         'app.people.book.doctors' => ['get', $none],
         'app.people.book.times' => ['get', $none],
@@ -180,7 +184,7 @@ it('knows every door of the patient with an id in its address', function (): voi
     $found = [];
     foreach (Route::getRoutes() as $route) {
         $name = (string) $route->getName();
-        if (str_starts_with($route->getActionName(), 'App\Modules\Booking\\') && preg_match('/^(admin|console)\./', $name) !== 1
+        if (str_starts_with($route->getActionName(), 'App\Modules\Booking\\') && preg_match('/^(admin|console|hw)\./', $name) !== 1
             && preg_match('/\{(person|booking|file|note|check|referral)\}/', $route->uri()) === 1) {
             $found[] = $name;
         }

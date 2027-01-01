@@ -3495,4 +3495,12 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Hours after which work on the desk is late when it has no date of its own.',
     ],
+    [
+        'key' => 'incidents.tell_at_once', 'spec_row' => null, 'type' => 'text_list',
+        'default' => ['severe', 'death'],
+        'min' => 1, 'max' => null, 'allowed' => ['near_miss', 'low', 'moderate', 'severe', 'death'],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How bad an incident is when the admins and the medical lead are told at once, in the app and by SMS.',
+    ],
 ];

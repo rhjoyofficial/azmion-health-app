@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\HelperFixtures;
 use Tests\Support\PersonAccessBefore;
 
 /*
@@ -432,4 +433,20 @@ it('says "on their side" alike with and without reading ahead, and wherever ther
     }
 
     expect($said['yes'])->toBeGreaterThan(200)->and($said['no'])->toBeGreaterThan(100)->and($said['yes without any right'])->toBeGreaterThan(20);
+});
+
+it('reads the open session of a health worker ahead too: the same answer, and a question of its own only for whom they help', function (): void {
+    [, $helped] = pasPatient();
+    [, $another] = pasPatient();
+    $worker = HelperFixtures::worker();
+    HelperFixtures::session($worker, $helped);
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+    $access->readAhead([[$worker->id, $helped->id], [$worker->id, $another->id]]);
+
+    expect(pasStatements(fn () => $access->basis($worker, $another->id, Scope::Bookings)))->toBe(0)
+        ->and($access->basis($worker, $another->id, Scope::Bookings))->toBeNull()
+        ->and($access->standsBy($worker, $another->id))->toBeFalse()
+        ->and($access->basis($worker, $helped->id, Scope::Bookings))->toBe(PersonBasis::Assisted)
+        ->and($access->standsBy($worker, $helped->id))->toBeTrue();
 });

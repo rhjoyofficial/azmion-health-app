@@ -570,6 +570,14 @@
                 "nullable": true,
                 "type": "timestamptz"
             },
+            "closed_by": {
+                "nullable": true,
+                "type": "text"
+            },
+            "code_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
             "code_verified_at": {
                 "nullable": true,
                 "type": "timestamptz"
@@ -593,6 +601,10 @@
             "person_id": {
                 "nullable": false,
                 "type": "uuid"
+            },
+            "phone_hash": {
+                "nullable": false,
+                "type": "bytea"
             },
             "status": {
                 "nullable": false,
@@ -4082,6 +4094,14 @@
     "otp_codes": {
         "append_only": false,
         "columns": {
+            "asked_by_user_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "asks_for": {
+                "nullable": true,
+                "type": "text"
+            },
             "attempts": {
                 "nullable": false,
                 "type": "int2"

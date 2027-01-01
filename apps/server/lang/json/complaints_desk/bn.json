@@ -89,6 +89,7 @@
     "complaints_desk.write.reply": "ব্যক্তিকে একটি বার্তা, কাজ চলবে",
     "complaints_desk.write.resolve": "আমাদের উত্তর, কাজ শেষ",
     "complaints_desk.write.escalate": "ঘটনা হিসেবে দিন",
+    "complaints_desk.write.incident_hint": "কমপক্ষে {count} অক্ষর: কী হয়েছে। যিনি ঘটনাটি দেখবেন তিনি এই লেখা পড়েন, অভিযোগটি নয়।",
     "complaints_desk.write.words": "আপনার লেখা",
     "complaints_desk.write.reply_hint": "ব্যক্তি এটি পড়বেন। শুধু আমাদের নিজের পাতার ঠিকানা দিন।",
     "complaints_desk.write.contact_hint": "আমরা কাউকে জানাই না। নিজে ফোন করুন বা লিখুন, আর কখন করেছেন এখানে লিখুন।",

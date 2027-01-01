@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AuditContext;
+use App\Core\Auth\HelpedLogin;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -17,6 +19,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * basis, a basis that is not the viewer's own also needs `accounts.acting_for.use`, and the audit context gets the role
  * the viewer acts in. BindPerson asks it for every route with `{person}`; a route that finds its person through a link or
  * a group asks it in its Action. No yes is a 404, never a 403.
+ *
+ * This is the door of the patient's side. A health worker with an open session is not of it: authorize() and basisOf() say no to them,
+ * so every page and Action of a patient stays shut. What the worker may do asks authorizeHelper() (plan-WP-24 decision 23).
  *
  * Two written exceptions, which ask PersonAccess or the link alone: RestoreDependant (the last holder has lost the family
  * role with the removal it undoes), and a caregiver who ends their own link (giving access up needs no permission).
@@ -27,6 +32,7 @@ final class PersonGuard
         private readonly PersonAccess $access,
         private readonly Families $families,
         private readonly AuditContext $audit,
+        private readonly HelpedLogin $helped,
     ) {}
 
     /** The basis of the first of $scopes that says yes, or 404. */
@@ -34,18 +40,35 @@ final class PersonGuard
     {
         $basis = null;
         foreach ($scopes as $scope) {
-            $basis ??= $this->access->allows($viewer, $personId, $scope);
+            $basis ??= $this->access->basis($viewer, $personId, $scope) === PersonBasis::Assisted ? null : $this->access->allows($viewer, $personId, $scope);
         }
         if ($basis === null || ! self::holdsKey($viewer, $basis)) {
             throw new NotFoundHttpException;
+        }
+        // The role of whoever acts. A health worker does something for the login of the patient: they stay the worker.
+        if ($this->helped->helperOf($viewer->id) !== null) {
+            return $basis;
         }
         $this->audit->setActorRole(match ($basis) {
             PersonBasis::Own => 'PAT',
             PersonBasis::Caregiver => 'CG',
             PersonBasis::FamilyManager, PersonBasis::Shared => 'FAD',
+            PersonBasis::Assisted => throw new LogicException('a health worker is not of the patient\'s side'),
         });
 
         return $basis;
+    }
+
+    /** May this health worker do this for the patient beside them, by the open session alone? Else 404. The audit rows name both. */
+    public function authorizeHelper(User $worker, string $personId, Scope $scope): PersonBasis
+    {
+        if ($this->access->basis($worker, $personId, $scope) !== PersonBasis::Assisted || ! self::mayActForOthers($worker)) {
+            throw new NotFoundHttpException;
+        }
+        $this->access->allows($worker, $personId, $scope);
+        $this->audit->setActorRole('HW');
+
+        return PersonBasis::Assisted;
     }
 
     /**
@@ -56,7 +79,13 @@ final class PersonGuard
     {
         $basis = $this->access->basis($someone, $personId, $scope);
 
-        return $basis !== null && self::holdsKey($someone, $basis) ? $basis : null;
+        return $basis !== null && $basis !== PersonBasis::Assisted && self::holdsKey($someone, $basis) ? $basis : null;
+    }
+
+    /** The question of authorizeHelper() as yes or no, about somebody who may not be the caller: a plain read, for the room of a call. */
+    public function isHelper(User $worker, string $personId): bool
+    {
+        return $this->access->basis($worker, $personId, Scope::Bookings) === PersonBasis::Assisted && self::mayActForOthers($worker);
     }
 
     private static function holdsKey(User $user, PersonBasis $basis): bool

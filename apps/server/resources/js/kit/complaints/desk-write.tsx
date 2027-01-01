@@ -30,6 +30,8 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
     const [text, setText] = useState('');
     const [isSure, setSure] = useState(false);
     const [isMissing, setMissing] = useState(false);
+    const [kind, setKind] = useState<string | undefined>();
+    const [severity, setSeverity] = useState<string | undefined>();
     const { send, busy, errors } = useKeyedSend();
     const isForPerson = way === 'reply' || way === 'resolve';
     const isUnheard =
@@ -45,9 +47,13 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
                 onSubmit={(event) => {
                     event.preventDefault();
                     const typed = text.trim();
-                    setMissing(typed === '');
+                    const isUnsaid =
+                        typed === '' ||
+                        (way === 'escalate' &&
+                            (kind === undefined || severity === undefined));
+                    setMissing(isUnsaid);
 
-                    if (typed !== '') {
+                    if (!isUnsaid) {
                         send({
                             url: urls[way],
                             data: isForPerson
@@ -58,11 +64,18 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
                                           ? { without_doctor: isSure }
                                           : {}),
                                   }
-                                : { note: typed },
+                                : {
+                                      note: typed,
+                                      ...(way === 'escalate'
+                                          ? { kind, severity }
+                                          : {}),
+                                  },
                             doneAt: path,
                             onDone: () => {
                                 setText('');
                                 setSure(false);
+                                setKind(undefined);
+                                setSeverity(undefined);
                                 setWay('note');
                             },
                         });
@@ -71,7 +84,13 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
             >
                 <OtherErrors
                     errors={errors}
-                    fields={['note', 'body', 'without_doctor']}
+                    fields={[
+                        'note',
+                        'body',
+                        'without_doctor',
+                        'kind',
+                        'severity',
+                    ]}
                 />
                 <LimitLine sending={busy} />
                 <RadioGroup
@@ -88,17 +107,57 @@ export function WriteInCase({ page }: { page: ComplaintPage }) {
                     }))}
                     onChange={setWay}
                 />
+                {way === 'escalate' ? (
+                    <>
+                        <RadioGroup
+                            label={t('incident.kind_label')}
+                            value={kind}
+                            disabled={busy}
+                            error={
+                                isMissing && kind === undefined
+                                    ? t('incident.kind_missing')
+                                    : errors.kind
+                            }
+                            options={page.incident.kinds.map((value) => ({
+                                value,
+                                label: t(`incident.kind.${value}`),
+                            }))}
+                            onChange={setKind}
+                        />
+                        <RadioGroup
+                            label={t('incident.severity_label')}
+                            value={severity}
+                            disabled={busy}
+                            error={
+                                isMissing && severity === undefined
+                                    ? t('incident.severity_missing')
+                                    : errors.severity
+                            }
+                            options={page.incident.severities.map((value) => ({
+                                value,
+                                label: t(`incident.severity.${value}`),
+                            }))}
+                            onChange={setSeverity}
+                        />
+                    </>
+                ) : null}
                 <FormField
                     label={t('complaints_desk.write.words')}
-                    hint={t(
-                        !isForPerson
-                            ? 'complaints_desk.write.note_hint'
-                            : complaint.who === 'contact_page'
-                              ? 'complaints_desk.write.contact_hint'
-                              : 'complaints_desk.write.reply_hint',
-                    )}
+                    hint={
+                        way === 'escalate'
+                            ? t('complaints_desk.write.incident_hint', {
+                                  count: page.incident.wordsMin,
+                              })
+                            : t(
+                                  !isForPerson
+                                      ? 'complaints_desk.write.note_hint'
+                                      : complaint.who === 'contact_page'
+                                        ? 'complaints_desk.write.contact_hint'
+                                        : 'complaints_desk.write.reply_hint',
+                              )
+                    }
                     error={
-                        isMissing
+                        isMissing && text.trim() === ''
                             ? t('forms.required')
                             : (errors.note ?? errors.body)
                     }

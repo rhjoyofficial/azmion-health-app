@@ -15,11 +15,13 @@ export type WordSurface =
     | 'patient_videos'
     | 'patient_orders'
     | 'patient_review'
+    | 'patient_assist'
     | 'patient_helper'
     | 'console'
     | 'console_call'
     | 'console_work'
     | 'admin'
+    | 'admin_help'
     | 'all';
 
 /** The folders of lang/json each area loads. */
@@ -122,6 +124,20 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'feedback',
         'forms',
         'helper_page',
+        'nav',
+        'notices',
+    ],
+    // Who helps the patient now, opened from a notice.
+    patient_assist: [
+        'accounts',
+        'assist',
+        'auth',
+        'auth_errors',
+        'booking_steps',
+        'common',
+        'data',
+        'feedback',
+        'forms',
         'nav',
         'notices',
     ],
@@ -234,6 +250,7 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         // WP-19: "something went wrong".
         'incident',
+        'incident_desk',
         'nav',
         'notices',
         'questions',
@@ -299,7 +316,10 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'forms',
         'message_texts',
         'money_office',
+        // The medical lead reads a form with a reason (WP-19).
+        'duty_desk',
         'incident',
+        'incident_desk',
         'nav',
         'notices',
         'office_orders',
@@ -327,6 +347,29 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         'videos_common',
         // The numbers of a doctor (WP-19).
         'work_numbers',
+    ],
+    // A health worker beside a patient (WP-24): the pages of a booking, of paying and of the call in the frame of the staff.
+    admin_help: [
+        'accounts',
+        'admin_common',
+        'admin_nav',
+        'assist',
+        'auth',
+        'auth_errors',
+        'booking',
+        'booking_find',
+        'booking_mine',
+        'booking_steps',
+        'call',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+        'notices',
+        'payments',
+        'referrals',
+        'vault_pages',
     ],
 };
 

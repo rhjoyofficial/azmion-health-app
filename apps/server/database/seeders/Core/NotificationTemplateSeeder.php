@@ -142,6 +142,8 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.legal_hold_released' => ['আইনি আটক তুলে নেওয়া হয়েছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})', 'A legal hold was released', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}})'],
         'accounts.legal_hold_released_other_remains' => ['একটি আইনি আটক তুলে নেওয়া হয়েছে, আরেকটি আছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})। একই ব্যক্তির উপর আরেকটি আইনি আটক এখনও বহাল আছে।', 'A legal hold was released, another remains', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}}). Another legal hold on the same person is still in force.'],
         'accounts.data_request_new' => ['নতুন তথ্যের অনুরোধ', 'একটি নতুন তথ্যের অনুরোধ এসেছে। তথ্যের অনুরোধের তালিকা দেখুন।', 'A new data request', 'A new data request has come in. See the list of data requests.'],
+        // To the doctor who signed the paper (plan-WP-19 decision 27): no name, the page shows which one.
+        'accounts.correction_to_answer' => ['একটি সংশোধনের অনুরোধ আপনার অপেক্ষায়', 'একজন রোগী আপনার সই করা একটি কাগজে সংশোধন চেয়েছেন। অনুরোধটি পড়ে উত্তর দিন।', 'A request for a correction is waiting', 'A patient asked for a correction in a paper that you signed. Read the request and answer it.'],
         // To whoever can still cancel it: a deletion never starts unannounced (decision 29).
         'accounts.deletion_in_progress' => ['মুছে ফেলার অনুরোধ দেখা হচ্ছে', 'আমরা আপনার মুছে ফেলার অনুরোধটি দেখছি। আপনি এখনও এটি বাতিল করতে পারেন।', 'Your deletion request', 'We are looking at your deletion request. You can still cancel it.'],
         // CR-28 (decisions 33, 42, 51): the days between the accept and the end. The accept and the last notice have no in-app
@@ -462,6 +464,8 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body]
      */
     public const array CALLS = [
+        // plan-WP-24 decision 22: a health worker beside the patient.
+        'assist.started' => ['একজন স্বাস্থ্যকর্মী এখন সাহায্য করছেন', '{{name}} {{time}} পর্যন্ত আপনাদের হয়ে ডাক্তার দেখানোর সময় নিতে ও টাকা দেওয়ার পাতা খুলতে পারবেন। রিপোর্ট বা প্রেসক্রিপশন দেখতে পারবেন না। আপনি না চাইলে এখানে শেষ করুন।', 'A health worker is helping now', 'Until {{time}}, {{name}} can book a consult for you and open the page to pay. They cannot see reports or prescriptions. If you do not want this, end it here.'],
         'call.ringing' => ['আপনার ডাক্তার অপেক্ষা করছেন', 'এখনই ভিডিও কলে আসুন।', 'Your doctor is waiting', 'Join the video call now.'],
         'call.doctor_gone' => ['ডাক্তারের সংযোগ কেটে গেছে', 'আপনার সময় ধরে রাখা আছে {{time}} পর্যন্ত। কলের পাতা খুলে রাখুন।', 'The connection to the doctor broke', 'We hold your time until {{time}}. Keep the page of the call open.'],
         'call.invited' => ['একটি ভিডিও কলে আপনাকে ডাকা হয়েছে', 'এসএমএসে পাওয়া কোডটি {{minutes}} মিনিটের মধ্যে লিখুন।', 'You are invited into a video call', 'Type the code from the SMS within {{minutes}} minutes.'],
@@ -497,6 +501,7 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array NOTICE_SMS = [
+        'assist.started' => ['{{brand}}: স্বাস্থ্যকর্মী আপনাকে সাহায্য করছেন। না চাইলে অ্যাপে থামান।', '{{brand}}: a health worker is helping you now. If you do not want this, open the app and end it.'],
         'call.ringing' => ['{{brand}}: পরামর্শে আপনার জন্য অপেক্ষা চলছে। অ্যাপ খুলে কলে আসুন।', '{{brand}}: your consult is waiting for you. Open the app and join the call.'],
         'call.invited' => ['{{brand}}: ভিডিও কলের কোড {{code}}। {{minutes}} মিনিট চলবে।', '{{brand}}: {{code}} is your code for the video call. Open the app and type it within {{minutes}} minutes.'],
         'booking.confirmed' => ['{{brand}}: পরামর্শ ঠিক হয়েছে: {{date}}, {{time}}। অ্যাপে দেখুন।', '{{brand}}: your consult is booked for {{date}} at {{time}}. Open the app to see it.'],
@@ -518,6 +523,8 @@ final class NotificationTemplateSeeder extends Seeder
         'payment.news' => ['{{brand}}: একটি পেমেন্টের খবর আছে। অ্যাপে দেখুন।', '{{brand}}: there is news about a payment. Open the app.'],
         // plan-WP-15 decision 34: to the phones that are woken. How many, and nothing of what was written.
         'staff.danger_words' => ['{{brand}}: বিপদের শব্দ আছে এমন {{count}}টি বার্তা। সাপোর্ট তালিকা খুলুন।', '{{brand}}: {{count}} messages with a danger word are waiting. Open the support list.'],
+        // plan-WP-24 decision 16: to the admins and the medical lead, without a word of what happened.
+        'staff.incident_waits' => ['{{brand}}: একটি ঘটনা অপেক্ষায় আছে। অফিসের পাতা খুলুন।', '{{brand}}: an incident is waiting for you. Please open the office panel.'],
         // plan-WP-22: not what was ordered.
         'order.ended' => ['{{brand}}: আপনার একটি অর্ডার হচ্ছে না। অ্যাপে দেখুন।', '{{brand}}: one of your orders will not take place. Open the app to see why.'],
         'order.priced' => ['{{brand}}: আপনার অর্ডারের দাম জানা গেছে। অ্যাপে দেখুন।', '{{brand}}: there is a price for your order. Open the app to see it.'],
@@ -608,6 +615,8 @@ final class NotificationTemplateSeeder extends Seeder
      */
     public const array EMERGENCY = [
         'staff.emergency_access' => ['জরুরি প্রবেশে একটি রেকর্ড খোলা হয়েছে', 'ডিউটির একজন ডাক্তার এটি খুলেছেন। কারণটি পড়ুন, আর ঠিক ছিল কি না লিখুন।', 'A record was opened in an emergency', 'A doctor on duty opened it. Read the reason and write whether it was right.'],
+        // plan-WP-24 decision 16: that one waits, and nothing of it.
+        'staff.incident_waits' => ['একটি গুরুতর ঘটনা অপেক্ষায় আছে', 'কাউকে এটি দেখতে হবে। ঘটনাটি এখনই খুলুন।', 'A severe incident is waiting', 'Somebody has to look into it. Open it now.'],
         'staff.emergency_access_late' => ['জরুরি প্রবেশ দেখা বাকি আছে', '{{count}}টি জরুরি প্রবেশ সময়মতো দেখা হয়নি। আজই দেখুন।', 'Emergency accesses wait too long', '{{count}} emergency accesses were not looked at in time. Look at them today.'],
         'record.emergency_opened' => ['জরুরি প্রয়োজনে একটি রেকর্ড খোলা হয়েছিল', 'ডিউটির একজন ডাক্তার {{date}} তারিখ {{time}}টায় রেকর্ডটি দেখেছেন। কে কী দেখেছেন, তা "কে দেখেছেন" পাতায় আছে।', 'A record was opened in an emergency', 'A doctor on duty looked at it on {{date}} at {{time}}. The page "who saw my data" says who and what.'],
     ];

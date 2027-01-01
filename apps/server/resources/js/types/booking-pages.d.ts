@@ -261,6 +261,8 @@ export type BookingFacts = {
     status: BookingStatus;
     /** Why: the price agreed, kept whatever a fee does later. Who: side; reader; office. Basis: D18, CR-26. */
     feeTaka: number;
+    /** Why: which health worker made it with the patient; absent when nobody helped. Who: all. Basis: WP-24 D24. */
+    helpedBy?: string;
 };
 
 /** Where the money that goes back is: how much is not worked out yet, a second person has to agree, on its way, arrived, or none goes back. */
@@ -1009,6 +1011,8 @@ export type ConsoleBookingPage = {
     recordingUrl: string | null;
     /** Why: the doctor's own words about a consult they gave, once; null before its end and 30 days after it. Who: doctor. Basis: WP-15 D37. */
     note: { isSent: boolean; url: string } | null;
+    /** Why: which health worker sits beside the patient; absent when nobody helped. Who: doctor. Basis: WP-24 D24. */
+    helpedBy?: string;
 };
 
 // ---------------------------------------------------------------- The doctor cannot come (WP-19b)

@@ -7,7 +7,6 @@ namespace App\Modules\Admin\Actions\Emergency;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
-use App\Modules\Admin\Support\IncidentKind;
 use App\Modules\Admin\Support\IncidentSeverity;
 use App\Modules\Admin\Support\ReviewRefused;
 use App\Modules\Foundation\Support\EmergencyOutcome;
@@ -53,7 +52,7 @@ final class ReviewEmergencyAccess
                 default => null,
             };
             $incident = $outcome === EmergencyOutcome::NeedsFollowup
-                ? $this->report->onPerson($reviewer, IncidentKind::EmergencyAccess, $severity, $note, $case->personId) : null;
+                ? $this->report->ofEmergencyAccess($reviewer, $severity, $note, $case->personId, $case->id) : null;
             $this->reviews->write($reviewer, $case->id, $outcome, $note === '' ? null : $note, $incident?->number);
         }, 3);
     }

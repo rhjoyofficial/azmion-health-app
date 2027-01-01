@@ -118,12 +118,16 @@ final class NoticeRules
             'money.due_added', 'money.due_paid', 'money.due_waived' => null,
             // In the app alone: tokens are no news that an SMS is worth, and another hand may hold the phone.
             'perks.tokens_arrived' => null,
+            // A severe incident (plan-WP-24 decision 16): at any hour, and nobody can switch it off.
+            'staff.incident_waits' => new NoticeRule(null, Pot::Urgent),
             // Work for the desk that looks after the AI: in the app alone.
             'staff.ai_budget_reached' => null,
             // Neutral words that several notices share; the packages for money and for support name them in their own rows.
             self::PAYMENT_WORDS => new NoticeRule('payment', circle: Circle::Payer, night: NoticeNight::Held),
             // plan-WP-16: the doctor waits in the open room. Nobody can switch it off, and it goes at night too.
             'call.ringing' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Side),
+            // plan-WP-24 decision 22: a health worker acts for the patient from now on. Whoever did not mean that has to hear it at any hour.
+            'assist.started' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Side),
             // The code of an invitation into a call, for the login it was sent to: it counts for minutes only.
             'call.invited' => new NoticeRule(null, pot: Pot::Urgent, circle: Circle::Login),
             self::SUPPORT_WORDS => new NoticeRule('support', night: NoticeNight::Held),
