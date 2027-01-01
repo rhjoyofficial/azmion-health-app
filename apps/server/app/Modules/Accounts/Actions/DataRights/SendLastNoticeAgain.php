@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\DataRights;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StepUpGate;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
@@ -12,7 +13,6 @@ use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\DeletionLocks;
 use App\Modules\Accounts\Support\Erasure\DeletionStops;
 use App\Modules\Foundation\Support\AuthProblem;
-use App\Modules\Foundation\Support\StepUpGate;
 use Illuminate\Support\Facades\Gate;
 
 /**

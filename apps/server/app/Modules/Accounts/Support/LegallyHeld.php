@@ -24,7 +24,7 @@ final class LegallyHeld implements HeldPeople
         $owners = array_column(DB::select('SELECT unnest(?::uuid[]) AS id UNION SELECT same.id FROM users mine JOIN users same ON same.phone_hash = mine.phone_hash WHERE mine.id = ANY (?::uuid[])',
             [PgArray::literal($logins), PgArray::literal($logins)]), 'id');
         $found = array_map(strval(...), array_column(DB::select('SELECT p.id FROM persons p WHERE p.id = ANY (?::uuid[]) OR p.user_id = ANY (?::uuid[]) ORDER BY p.id FOR UPDATE',
-            [PgArray::literal($people), PgArray::literal(array_values(array_map(strval(...), $owners)))]), 'id'));
+            [PgArray::literal($people), PgArray::literal(array_map(strval(...), $owners))]), 'id'));
         if ($found !== []) {
             DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ANY (?::uuid[])', [PgArray::literal($found)]);
         }
