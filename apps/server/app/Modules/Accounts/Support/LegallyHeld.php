@@ -13,10 +13,11 @@ final class LegallyHeld implements HeldPeople
 {
     public function sql(string $person, string $login): string
     {
-        $isHeld = LegalHolds::sql('owner.id');
+        // From the few holds to their logins, so that the list is made once for the whole question and not again for each row.
+        $held = 'FROM legal_holds hold LEFT JOIN consults held ON held.id = hold.consult_id JOIN persons owner ON owner.id IN (hold.person_id, held.person_id)';
 
-        return '('.LegalHolds::sql($person)." OR EXISTS (SELECT 1 FROM persons owner WHERE owner.user_id = {$login} AND {$isHeld})
-            OR EXISTS (SELECT 1 FROM users mine JOIN users same ON same.phone_hash = mine.phone_hash JOIN persons owner ON owner.user_id = same.id WHERE mine.id = {$login} AND {$isHeld}))";
+        return '('.LegalHolds::sql($person)." OR coalesce({$login} IN (SELECT owner.user_id {$held} WHERE hold.released_at IS NULL AND owner.user_id IS NOT NULL
+            UNION SELECT same.id {$held} JOIN users mine ON mine.id = owner.user_id JOIN users same ON same.phone_hash = mine.phone_hash WHERE hold.released_at IS NULL), FALSE))";
     }
 
     public function lock(array $people, array $logins): void
