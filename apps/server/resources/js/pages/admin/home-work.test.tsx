@@ -106,6 +106,26 @@ describe('the numbers', () => {
         ).toBeInTheDocument();
     });
 
+    it('says money below zero, now and the day before', () => {
+        renderKit(
+            <HomeWork
+                work={{
+                    ...work,
+                    tiles: [
+                        tile('money_ours', {
+                            unit: 'taka',
+                            value: -1250,
+                            before: -40,
+                        }),
+                    ],
+                }}
+            />,
+        );
+
+        expect(screen.getByText('-1,250৳')).toBeInTheDocument();
+        expect(screen.getByText('Yesterday: -40৳')).toBeInTheDocument();
+    });
+
     it('opens the list behind a number that has one', () => {
         renderKit(<HomeWork work={work} />);
 
