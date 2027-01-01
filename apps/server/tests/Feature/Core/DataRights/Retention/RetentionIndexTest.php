@@ -8,6 +8,9 @@ use App\Core\DataRights\Retention\RetentionRules;
 use App\Core\DataRights\Retention\RetentionTerm;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Admin\Models\Incident;
+use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\CallQualityStat;
 use App\Modules\Calls\Models\Consult;
@@ -26,6 +29,8 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
+use Tests\Support\HelperFixtures;
+use Tests\Support\IncidentFixtures;
 use Tests\Support\IndexPlan;
 
 /* The questions of the night, in tables with 200,000 rows of which a hundred are over. Backup runs are some thousands at most and are not here. */
@@ -139,6 +144,17 @@ it('finds the sign-ins that are over by an index', function (): void {
 
     w25i_expect($asked, 'auth_events_occurred_at_index');
 });
+
+it('finds what is over by an index, also where a new row cannot be made old', function (string $rule, string $table, string $index, string $more, Closure $one): void {
+    DB::statement("ALTER TABLE {$table} DISABLE TRIGGER USER");
+    w25i_fill($table, (string) $one()->id, ['closed_at'], $more);
+
+    w25i_expect(w25i_ofRule($rule, $table), $index);
+})->with([
+    'the help of health workers' => ['booking.assist_sessions', 'assist_sessions', 'assist_sessions_closed_index', '', fn (): AssistSession => HelperFixtures::session(HelperFixtures::worker(), Person::factory()->create(),
+        ['status' => 'closed', 'created_at' => '2006-01-01 00:00:00+00', 'expires_at' => '2027-06-01 00:00:00+00', 'closed_at' => '2027-05-01 00:00:00+00', 'closed_by' => 'patient'])],
+    'incidents' => ['admin.incidents', 'incidents', 'incidents_closed_index', ", 'number', uuidv7()::text", fn (): Incident => IncidentFixtures::closed(AccessFixtures::staff(['ML']))],
+]);
 
 it('finds the reports of videos that are over by an index', function (): void {
     // A report begins open; these are made as they stand years later.

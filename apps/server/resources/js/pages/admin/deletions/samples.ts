@@ -78,6 +78,18 @@ export const deletionsPage = (
             last: null,
         }),
         deletionRule({
+            rule: 'admin.incidents',
+            keeps: 5,
+            unit: 'years',
+            last: null,
+        }),
+        deletionRule({
+            rule: 'booking.assist_sessions',
+            keeps: 5,
+            unit: 'years',
+            last: null,
+        }),
+        deletionRule({
             rule: 'services.partner_places',
             keeps: 5,
             unit: 'years',

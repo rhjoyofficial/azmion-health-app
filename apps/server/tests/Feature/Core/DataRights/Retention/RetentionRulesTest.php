@@ -24,6 +24,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ApplicationErasureFixtures;
+use Tests\Support\HelperFixtures;
+use Tests\Support\IncidentFixtures;
 
 /*
  * Every rule that deletes after its time (plan-WP-25 decision 7): a row one day past its time goes, a row one day before it stays, and a
@@ -72,6 +74,14 @@ function w25r_signal(string $type, string $of, string $seen, ?string $decided = 
         'reviewed_by' => AccessFixtures::staff(['ADM'])->id, 'reviewed_at' => $at, 'decided_note' => 'One family on one phone', 'quiet_until' => $at->addDays(30)])->id;
 }
 
+/** A session of a health worker that the patient ended on this day. */
+function w25r_help(User $worker, Person $person, string $day): string
+{
+    $at = w25r_day($day);
+
+    return (string) HelperFixtures::session($worker, $person, ['status' => 'closed', 'created_at' => $at->subMinutes(10), 'expires_at' => $at->addHours(2), 'closed_at' => $at, 'closed_by' => 'patient'])->id;
+}
+
 /**
  * The second night is 2 June 2027, 20:00. Each maker gives a row of this day, for this patient (or this login).
  *
@@ -84,6 +94,9 @@ function w25r_cases(): array
             fn (string $day, Person $person): string => (string) w25r_signal('user', (string) $person->user_id, $day)],
         'fraud signals about a person' => ['foundation.fraud_signals', 'fraud_signals', '2025-06-01', '2025-06-03',
             fn (string $day, Person $person): string => (string) w25r_signal('person', $person->id, $day)],
+        'an incident: five years after it was closed' => ['admin.incidents', 'incidents', '2022-06-01', '2022-06-03',
+            fn (string $day, Person $person): string => (string) IncidentFixtures::closed(AccessFixtures::staff(['ML']), ['person_id' => $person->id], w25r_day($day))->id],
+        'the help of a health worker: five years' => ['booking.assist_sessions', 'assist_sessions', '2022-06-01', '2022-06-03', fn (string $day, Person $person): string => w25r_help(HelperFixtures::worker(), $person, $day)],
         'the numbers of the line: a year' => ['calls.quality', 'call_quality_stats', '2026-06-01', '2026-06-03', function (string $day, Person $person): string {
             w25r_months('call_quality_stats', $day);
             $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
@@ -127,6 +140,8 @@ it('keeps what belongs to a login of staff or of a doctor while a patient with t
         ->and(DB::table($table)->where('id', $stays)->exists())->toBeTrue()->and(DB::table($table)->where('id', $goes)->exists())->toBeFalse();
 })->with([
     'a device' => ['foundation.devices', 'device_sessions', fn (User $user): string => (string) DeviceSession::factory()->create(['user_id' => $user->id, 'created_at' => w25r_day('2024-01-01'), 'revoked_at' => w25r_day('2024-06-01')])->id],
+    'the help of a health worker' => ['booking.assist_sessions', 'assist_sessions', fn (User $user): string => w25r_help($user, Person::factory()->create(), '2022-06-01')],
+    'an incident they reported' => ['admin.incidents', 'incidents', fn (User $user): string => (string) IncidentFixtures::closed(AccessFixtures::staff(['ML']), ['reported_by' => $user->id], w25r_day('2022-06-01'))->id],
     'a sign of misuse' => ['foundation.fraud_signals', 'fraud_signals', fn (User $user): string => (string) w25r_signal('user', $user->id, '2024-06-01')],
     'a look at a recording' => ['calls.recording_views', 'recording_access_logs', fn (User $user): string => (string) RecordingAccessLog::factory()->create(['user_id' => $user->id,
         'recording_id' => Recording::factory()->create(['consult_id' => Consult::factory()->inProgress()->create()->id])->id, 'started_at' => w25r_day('2020-06-01')])->id],
@@ -144,6 +159,23 @@ it('counts the years of a sign of misuse from the day it was last seen or decide
     // What nobody has decided stays in the number of all, which the brake and the page of deletions show.
     expect(w25r_nights('foundation.fraud_signals')->only(['status', 'due', 'held', 'total', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'held' => 0, 'total' => 4, 'deleted' => 1])
         ->and(DB::table('fraud_signals')->pluck('id')->all())->toEqualCanonicalizing(array_values($stays))->not->toContain($goes);
+});
+
+it('ends no incident that is open, however old, and its lines go with it', function (): void {
+    $lead = AccessFixtures::staff(['ML']);
+    $goes = IncidentFixtures::closed($lead, [], w25r_day('2022-06-01'));
+    $open = [IncidentFixtures::reported(['created_at' => w25r_day('2020-01-01')])->id, IncidentFixtures::step(IncidentFixtures::closed($lead, [], w25r_day('2021-01-01')), 'investigating', $lead, ['closed_at' => null, 'investigator_id' => $lead->id])->id];
+
+    expect(w25r_nights('admin.incidents')->only(['status', 'due', 'held', 'total', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'held' => 0, 'total' => 3, 'deleted' => 1])
+        ->and(DB::table('incidents')->pluck('id')->all())->toEqualCanonicalizing($open)->and(DB::table('incident_events')->where('incident_id', $goes->id)->count())->toBe(0)
+        ->and(DB::table('deletion_logs')->where('data_type', 'incidents')->where('rule_key', 'retention.incidents.years')->pluck('record_id')->all())->toBe([$goes->id])
+        ->and(w25r_nights('admin.incidents')->deleted)->toBe(0);
+});
+
+it('takes no session of a health worker that is still open', function (): void {
+    $session = HelperFixtures::session(HelperFixtures::worker(), Person::factory()->create(), ['created_at' => w25r_day('2020-01-01'), 'expires_at' => w25r_day('2020-01-02')]);
+
+    expect(w25r_nights('booking.assist_sessions')->only(['due', 'total']))->toBe(['due' => 0, 'total' => 1])->and($session->refresh()->status)->toBe('open');
 });
 
 it('takes the views of a video after a year; they lead to nobody, so none can be held and none is listed', function (): void {
