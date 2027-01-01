@@ -315,13 +315,20 @@ it('erases a whole family in whatever order the log has them: the last one is al
 })->with(['a child' => [true], 'another adult who cannot take the family over' => [false]]);
 
 it('keeps the door shut for an adult whose child cannot go yet, and says both', function (): void {
-    [$login, $child] = w25q_child();
+    [$login, $child, $order] = w25q_child();
     $parent = Person::query()->where('user_id', $login->id)->sole();
     w25q_lost($parent, w25q_also($child));
 
     expect(w25q_replay())->toBe(1)->and(w25q_proof())->toMatchArray(['erased' => 0, 'waiting' => ["persons {$parent->id}: last_adult", "persons {$child->id}: live_order"], 'left' => [], 'emptied' => []])
-        ->and(app()->isDownForMaintenance())->toBeTrue()->and(DataRightsRequest::query()->whereIn('person_id', [$parent->id, $child->id])->count())->toBe(0)
-        ->and(w25q_replay(confirmed: true))->toBe(0)->and(w25q_isSeen($child))->toBeFalse()->and(w25q_isSeen($parent))->toBeFalse();
+        ->and(app()->isDownForMaintenance())->toBeTrue()->and(DataRightsRequest::query()->whereIn('person_id', [$parent->id, $child->id])->count())->toBe(0);
+
+    // The word of an admin switches off, and nobody may switch off an adult whose child is still there: the door stays shut, and nobody sees them.
+    expect(w25q_replay(confirmed: true))->toBe(1)->and(w25q_proof()['failed'])->toContain("persons {$parent->id}")->and(app()->isDownForMaintenance())->toBeTrue();
+
+    // Somebody ends the order of the child by hand, as the runbook says: then both go.
+    w25q_close($order);
+    expect(w25q_replay())->toBe(0, (string) json_encode(w25q_proof()))
+        ->and($parent->refresh()->erased_at)->not->toBeNull()->and($child->refresh()->erased_at)->not->toBeNull();
 });
 
 it('is not stopped because nobody of the family is left, or because the login is locked', function (bool $isChild): void {
