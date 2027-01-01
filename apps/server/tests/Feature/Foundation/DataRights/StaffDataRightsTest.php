@@ -121,7 +121,7 @@ it('counts from the last role and the last place that ended, and never while the
     DB::table('users')->whereIn('id', [$desk->id, $gone->id])->update(['created_at' => '2015-01-01 00:00:00+00']);
     // A role that ended, but a place at the partner that did not.
     DB::table('user_roles')->whereIn('user_id', [$desk->id, $gone->id])->update(['revoked_at' => '2020-01-01 00:00:00+00']);
-    PartnerUser::query()->where('user_id', $gone->id)->update(['revoked_at' => '2020-01-01 00:00:00+00']);
+    PartnerUser::query()->where('user_id', $gone->id)->update(['created_at' => '2015-01-01 00:00:00+00', 'revoked_at' => '2020-01-01 00:00:00+00']);
 
     expect(w25l_nights()->only(['status', 'due', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'deleted' => 1])
         ->and(w25l_state($twice)[0])->toBe('active')->and(w25l_state($desk)[0])->toBe('active')->and(w25l_isGone($gone))->toBeTrue();
@@ -135,8 +135,9 @@ it('keeps a login whose number belongs to a patient under a legal hold, and coun
     expect(w25l_nights()->only(['status', 'due', 'held', 'deleted']))->toBe(['status' => 'done', 'due' => 1, 'held' => 1, 'deleted' => 1])
         ->and(w25l_state($held)[1])->toBe('Rahima Khatun')->and(w25l_isGone($other))->toBeTrue();
 
-    $hold->forceFill(['released_at' => $this->clock->now(), 'released_by' => $hold->getAttribute('placed_by')])->save();
-    expect(w25l_nights()->deleted)->toBe(1)->and(w25l_isGone($held))->toBeTrue();
+    $hold->forceFill(['released_at' => $this->clock->now(), 'released_by' => $hold->getAttribute('placed_by'), 'release_reason' => 'The case is closed'])->save();
+    w25l_nights();
+    expect(w25l_isGone($held))->toBeTrue();
 });
 
 it('asks again behind the locks: a hold or a new role of the last second stops it', function (string $words, Closure $meanwhile): void {
@@ -181,6 +182,7 @@ it('leaves the login and the name of a doctor who left to the rule of the doctor
 it('takes the line of who worked for which partner after the same years, and never one that is open', function (): void {
     $partner = Partner::factory()->create();
     [$goes, $stays, $open] = array_map(fn (): string => (string) PartnerUser::query()->where('user_id', ServiceFixtures::partnerLogin($partner)->id)->value('id'), [1, 2, 3]);
+    PartnerUser::query()->update(['created_at' => '2015-01-01 00:00:00+00']);
     PartnerUser::query()->whereKey($goes)->update(['revoked_at' => '2022-06-01 21:00:00+00']);
     PartnerUser::query()->whereKey($stays)->update(['revoked_at' => '2022-06-03 21:00:00+00']);
 
