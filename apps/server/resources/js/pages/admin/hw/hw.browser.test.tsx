@@ -7,7 +7,7 @@ import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import AssistShow from '@/pages/patient/assist/show';
-import * as made from './beside-samples';
+import * as made from '@/kit/test/help-samples';
 import BookDoctors from './book-doctors';
 import BookStart from './book-start';
 import BookTimes from './book-times';

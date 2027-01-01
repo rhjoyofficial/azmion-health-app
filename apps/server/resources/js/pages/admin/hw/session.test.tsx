@@ -10,7 +10,7 @@ import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import * as made from './beside-samples';
+import * as made from '@/kit/test/help-samples';
 import BookDoctors from './book-doctors';
 import BookStart from './book-start';
 import BookTimes from './book-times';
