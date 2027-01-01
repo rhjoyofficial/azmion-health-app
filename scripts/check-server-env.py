@@ -104,6 +104,8 @@ if len(sys.argv) > 1:
             problems.append(f"your file: {name} has to be {FIXED[name]}")
     if real.get("AI_REQUEST_SECRET") == real.get("AI_ANSWER_SECRET"):
         problems.append("your file: AI_REQUEST_SECRET and AI_ANSWER_SECRET have to be different")
+    if real.get("DB_USERNAME") == real.get("DB_OWNER_USERNAME") or real.get("DB_PASSWORD") == real.get("DB_OWNER_PASSWORD"):
+        problems.append("your file: the app needs a database account and a password of its own, not those of DB_OWNER_...")
 
 print("\n".join(problems) or f"OK: {len(app)} names of the app and {len(compose)} of compose.yaml are all accounted for")
 sys.exit(1 if problems else 0)

@@ -44,7 +44,8 @@ COPY --from=files --chmod=0755 start.sh /usr/local/bin/start.sh
 COPY --from=code /var/www/server ./
 COPY --from=pages /var/www/server/public/build public/build
 # What the app writes: the shared folder of the framework, files of a local disk, and /run/dorodi, which start.sh fills anew at every start.
-RUN a2enmod -q rewrite headers \
+# Apache does not press anything: the server in front does, and only one of them may touch the ETag.
+RUN a2enmod -q rewrite headers && a2dismod -q -f deflate && a2disconf -q other-vhosts-access-log \
     && echo 'Listen 8000' > /etc/apache2/ports.conf \
     && mkdir -p /run/dorodi /copies /var/films/in /var/films/out /var/films/signs /var/recordings/in /var/recordings/out /var/recordings/signs \
     && chown -R www-data:www-data storage /run/dorodi /copies /var/films /var/recordings \

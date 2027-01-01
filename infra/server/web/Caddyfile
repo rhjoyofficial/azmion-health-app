@@ -85,6 +85,8 @@
 		max_size 70MB
 	}
 	encode zstd gzip
+	header -Server
+	header -Via
 
 	# The live line: only as a socket and only with our key. Its other addresses are for our own servers and stay shut.
 	@live {

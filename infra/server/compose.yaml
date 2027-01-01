@@ -22,7 +22,9 @@ x-app: &app
   env_file:
     - path: ${SERVER_ENV_FILE:-/etc/dorodi/server.env}
   environment: &app-env
-    # The keys of the other services are not for the app.
+    # Not for the app: the account that owns the tables (service `owner`), and the keys of the other services.
+    DB_OWNER_USERNAME: ""
+    DB_OWNER_PASSWORD: ""
     LIVEKIT_KEYS: ""
     GARAGE_RPC_SECRET: ""
     GARAGE_ADMIN_TOKEN: ""
@@ -130,12 +132,33 @@ services:
     tmpfs: *app-tmpfs
     mem_limit: 3g
     pids_limit: 256
-    healthcheck: &app-health
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+    healthcheck:
+      # By its name: the app refuses every name that is not in APP_URL or TRUSTED_HOSTS.
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://app:8000/up') === false ? 1 : 0);"]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 60s
+
+  # By hand only, never with `dc up`: what needs the account that owns the tables (runbooks/release.md, A7).
+  #   dc run --rm owner php artisan migrate --force
+  # No other part of the app has this account, so a break-in through the website cannot take the locks off the audit log.
+  owner:
+    <<: *app
+    profiles: [owner]
+    command: ["php", "artisan", "migrate:status"]
+    environment:
+      <<: *app-env
+      DB_USERNAME: ${DB_OWNER_USERNAME:?}
+      DB_PASSWORD: ${DB_OWNER_PASSWORD:?}
+    networks: [data]
+    volumes:
+      - framework:/var/www/server/storage/framework
+      - backup_files:/copies
+    tmpfs: *app-tmpfs
+    mem_limit: 1g
+    pids_limit: 128
+    restart: "no"
 
   # All queues: also `report-files`, which has a worker of its own in here (config/horizon.php).
   horizon:
@@ -226,14 +249,19 @@ services:
       # The running log goes to the store of the copies, at the latest after five minutes.
       "-c", "archive_mode=on", "-c", "archive_command=pgbackrest --stanza=dorodi archive-push %p", "-c", "archive_timeout=300"]
     environment:
-      POSTGRES_USER: ${DB_USERNAME:?}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      # Two accounts. This one owns everything and is the superuser: first start, migrations, copies.
+      POSTGRES_USER: ${DB_OWNER_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?}
       POSTGRES_DB: ${DB_DATABASE:?}
+      # And the one the app works with. postgres/runtime-account.sql makes it at the first start.
+      RUNTIME_USER: ${DB_USERNAME:?}
+      RUNTIME_PASSWORD: ${DB_PASSWORD:?}
     networks: [data]
     volumes:
       - pgdata:/var/lib/postgresql
       - backup_store:/repo
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./postgres/runtime-account.sql:/docker-entrypoint-initdb.d/02-runtime-account.sql:ro
       # This one file, not its folder: beside it lie the keys of the app.
       - type: bind
         source: ${BACKUP_CONF_FILE:-/root/dorodi-backup/pgbackrest.conf}
