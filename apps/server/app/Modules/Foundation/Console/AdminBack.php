@@ -77,7 +77,7 @@ final class AdminBack extends Command
     }
 
     /**
-     * The one account this is about, and how many other admins work.
+     * The one account this is about, and how many other admins can sign in.
      *
      * @return array{0: User, 1: int}
      *
@@ -104,7 +104,8 @@ final class AdminBack extends Command
         if (! is_string($user->phone_enc)) {
             throw new NotDone('this account has no phone number, so no code can reach it. Call the developer.');
         }
-        $others = count(array_filter(SecurityNotices::activeAdmins(), fn (User $one): bool => $one->id !== $user->id));
+        // Who has no PIN yet cannot help on the page either.
+        $others = app(ActiveAdmins::class)->othersThan($user->id);
         if ($others >= 2) {
             throw new NotDone('two other admins work: they do it on the page of this person (/admin/staff).');
         }

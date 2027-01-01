@@ -64,7 +64,7 @@ The **very first** release: do part B before part A.
 
    This changes nothing. Compare the last three digits with the phone, then **read the whole number again**: whoever holds it becomes the admin. Then the same line with `--do` at the end. You should see `Done.`, and the invite comes by SMS. The person goes to `/admin/sign-in` **within one hour**, types the code from the SMS and sets a PIN.
    - The hour ran out before the first sign-in: the same line with the same number opens it again.
-   - It went to a wrong number: shut the app at once (`art down`) and call the developer. The command makes no second admin.
+   - It went to a wrong number: shut the app at once (`art down`) for one hour. After that nobody gets in with it any more. The command makes no second admin, so the developer then starts again with an empty database: nothing is in it yet.
    - From then on the command refuses for ever. The next two admins come through `/admin/staff` the same day, because the house needs three ([admin-back.md](admin-back.md)).
 10. **Stays off until somebody has signed for it:** `services.lab_reports_open`, `helper.rewording`, `rx.signing_enabled` (all three are off when new). Orders of medicines have **no switch**: they are closed as long as no pharmacy stands under the partners.
 11. **No real patient** while the map of personal data still names something as not built: `grep -c "'implemented' => false" apps/server/database/data/person-data-map.php` must say `0`. On 1 January 2027 it says 6.
