@@ -6,6 +6,7 @@ namespace App\Modules\Services;
 
 use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
@@ -22,6 +23,7 @@ use App\Modules\Services\DataRights\OrdersSection;
 use App\Modules\Services\DataRights\OrderUses;
 use App\Modules\Services\DataRights\PartnerUsersSection;
 use App\Modules\Services\Listeners\HearOfEndedPaper;
+use App\Modules\Services\Retention\OldPartnerPlaces;
 use App\Modules\Services\Settings\AnswerHoursInOrder;
 use App\Modules\Services\Settings\ReportsWaitForAlarms;
 use App\Modules\Services\Settings\VisitWindows;
@@ -64,6 +66,7 @@ final class ServicesServiceProvider extends ServiceProvider
         $this->app->tag(OrdersSection::class, PersonDataRegistry::SECTIONS);
         $this->app->tag([OrderUses::class], UsesHealthRecord::TAG);
         $this->app->tag(PartnerUsersSection::class, PersonDataRegistry::USER_SECTIONS);
+        $this->app->tag([OldPartnerPlaces::class], RetentionRule::TAG);
         $this->app->tag(LiveOrderBlocker::class, PersonDataRegistry::BLOCKERS);
         $this->app->tag(LiveOrderRemoval::class, PersonDataRegistry::REMOVAL_CHECKS);
     }

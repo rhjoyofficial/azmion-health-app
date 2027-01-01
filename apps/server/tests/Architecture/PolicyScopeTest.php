@@ -72,7 +72,7 @@ function policyScopeRows(): array
     $user = static fn (User $user): array => [$user];
 
     return [
-        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
+        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request, 'noticeAgain' => $request]],
         // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's. `actForDoctor` asks for a key of its own (test below), the two of the form for `booking.intake.read` (BoardTest).
         BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'actForDoctor' => $booking, 'readFormOfShift' => $booking, 'readFormAsLead' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking], ['ML readFormAsLead']],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
@@ -122,14 +122,14 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
         $user = FactorsFixtures::user([(string) $role]);
         $request = DataRightsRequest::factory()->create(['type' => 'deletion', 'assigned_to' => $user->id]);
-        foreach (['accept', 'undoAccept'] as $method) {
+        foreach (['accept', 'noticeAgain', 'undoAccept'] as $method) {
             if (app(DataRightsRequestPolicy::class)->{$method}($user, $request)->allowed()) {
                 $allowed[] = "{$role} {$method}";
             }
         }
     }
 
-    expect($allowed)->toBe(['ADM accept', 'ADM undoAccept']);
+    expect($allowed)->toBe(['ADM accept', 'ADM noticeAgain', 'ADM undoAccept']);
 
     DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
     DB::delete("DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE key = 'accounts.deletion.accept')");
@@ -138,6 +138,7 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     $admin = FactorsFixtures::user(['ADM']);
     $request = DataRightsRequest::factory()->create(['type' => 'deletion']);
     expect(app(DataRightsRequestPolicy::class)->accept($admin, $request)->allowed())->toBeFalse()
+        ->and(app(DataRightsRequestPolicy::class)->noticeAgain($admin, $request)->allowed())->toBeFalse()
         ->and(app(DataRightsRequestPolicy::class)->undoAccept($admin, $request)->allowed())->toBeFalse();
 });
 

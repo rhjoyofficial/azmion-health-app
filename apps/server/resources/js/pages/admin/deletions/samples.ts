@@ -71,6 +71,30 @@ export const deletionsPage = (
             unit: 'years',
             last: null,
         }),
+        deletionRule({
+            rule: 'foundation.former_logins',
+            keeps: 5,
+            unit: 'years',
+            last: null,
+        }),
+        deletionRule({
+            rule: 'admin.incidents',
+            keeps: 5,
+            unit: 'years',
+            last: null,
+        }),
+        deletionRule({
+            rule: 'booking.assist_sessions',
+            keeps: 5,
+            unit: 'years',
+            last: null,
+        }),
+        deletionRule({
+            rule: 'services.partner_places',
+            keeps: 5,
+            unit: 'years',
+            last: null,
+        }),
     ],
     rows: {
         data: [

@@ -209,7 +209,7 @@ const SUL_STEP_UP_ROUTES = [
     'POST app/family/invitations', 'POST app/family/{group}/holder', 'POST app/family/{group}/invitations',
     'POST app/people/{person}/caregivers', 'POST app/people/{person}/own-account', 'PUT app/people/{person}/identity',
     'DELETE admin/legal-holds/{hold}', 'POST admin/consent-texts/{key}/{version}/publish', 'POST admin/data-requests/{req}/accept-deletion',
-    'POST admin/data-requests/{req}/undo-accept', 'POST admin/legal-holds', 'POST admin/phone-moves/{move}/approve',
+    'POST admin/data-requests/{req}/notice-again', 'POST admin/data-requests/{req}/undo-accept', 'POST admin/legal-holds', 'POST admin/phone-moves/{move}/approve',
 ];
 
 it('has the step-up on exactly the routes of the list', function (): void {
@@ -361,6 +361,7 @@ it('asks a fresh step-up of staff before the controller runs', function (string 
     'publish a consent text' => ['post', '/admin/consent-texts/signup_required/1/publish'],
     'accept a deletion' => ['post', '/admin/data-requests/{id}/accept-deletion'],
     'undo the accept' => ['post', '/admin/data-requests/{id}/undo-accept'],
+    'send the last notice again' => ['post', '/admin/data-requests/{id}/notice-again'],
     'place a legal hold' => ['post', '/admin/legal-holds'],
     'release a legal hold' => ['delete', '/admin/legal-holds/{id}'],
     'approve a number move' => ['post', '/admin/phone-moves/{id}/approve'],

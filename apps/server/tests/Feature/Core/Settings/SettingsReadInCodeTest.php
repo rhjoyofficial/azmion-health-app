@@ -118,8 +118,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.deletion_logs.years',
     'retention.doctors.years_after_leave', 'retention.finance.years',
 
-    'retention.incidents.years',
-    'retention.operations.years', 'retention.quality.years',
+    'retention.quality.years',
     'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years',
     'support.first_reply_hours',

@@ -232,6 +232,7 @@ return [
         'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => true],
         'incident_events.incident_id' => ['subject' => 'person', 'export' => 'none: the steps of the inquiry', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => true],
         // Handled although the page is WP-25's: an erasure keeps it, and foundation.security says so in the outcome (review W8F2, H1).
+        // The years count from the day it was last seen or decided, whichever is later; an open one stays until somebody has decided it.
         'fraud_signals.subject_id' => ['subject' => 'person', 'export' => 'none: fraud review evidence', 'erase' => 'keep_until_retention:retention.fraud_signals.years', 'owner_wp' => 'WP-25', 'implemented' => true],
     ],
 

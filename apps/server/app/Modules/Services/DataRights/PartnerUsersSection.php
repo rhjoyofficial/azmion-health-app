@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace App\Modules\Services\DataRights;
 
 use App\Core\DataRights\ErasureRun;
+use App\Core\DataRights\Retention\DeletionLines;
 use App\Core\DataRights\UserDataSection;
+use App\Core\Time\Clock;
 use App\Modules\Services\Models\PartnerUser;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
  * `partners.users` (plan-WP-22, "Data rights"): for which partner a login works or worked. It has no person, so this is a user section: the
- * runs of WP-08 never call it, the retention sweep of WP-25 will. The rows say who of a partner touched an order and stay for
- * `retention.operations.years`; that sweep takes them away after it.
+ * runs of WP-08 never call it, the end of a former login does (plan-WP-25 decision 12). The rows say who of a partner touched an order and stay for
+ * `retention.operations.years`; the place of a login that works elsewhere now goes by Retention\OldPartnerPlaces.
  */
 final class PartnerUsersSection implements UserDataSection
 {
     public const string KEY = 'partners.users';
+
+    public function __construct(private readonly Clock $clock) {}
 
     public function key(): string
     {
@@ -43,5 +48,9 @@ final class PartnerUsersSection implements UserDataSection
         if (PartnerUser::query()->where('user_id', $userId)->whereNull('revoked_at')->exists()) {
             throw new RuntimeException('a login that still works for a partner cannot be erased: take it away from the partner first');
         }
+        // Together with the login: when its number is gone, nobody finds the hold of a patient with the same number any more.
+        $gone = DB::table('partner_users')->where('user_id', $userId)->pluck('id')->map(strval(...))->all();
+        DB::table('partner_users')->whereIn('id', $gone)->delete();
+        DeletionLines::write($run, 'partner_users', array_fill_keys($gone, null), $this->clock->now());
     }
 }

@@ -16,6 +16,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\DataRequestRows;
 use App\Modules\Accounts\Support\DeletionChecks;
 use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use App\Modules\Accounts\Support\Erasure\FailedDeletion;
 use App\Modules\Accounts\Support\SwitchedOff;
 use App\Modules\Doctors\Actions\Application\WithdrawApplication;
 use App\Modules\Doctors\Models\Doctor;
@@ -288,6 +289,48 @@ it('goes the whole way for somebody of whom the copy knows no request', function
     expect($person->refresh()->erased_at)->not->toBeNull()->and($request->refresh()->status)->toBe('done')->and($login->refresh()->status)->toBe($isChild ? 'active' : 'erased');
 })->with(['with a login' => [false], 'a child of a family' => [true]]);
 
+/** @return list<array<string, mixed>> the lines of another one who was erased, in a run of their own */
+function w25q_also(Person $person): array
+{
+    $of = ['person' => $person->id, 'run' => (string) Str::uuid7()];
+
+    return [['type' => 'persons', 'record' => $person->id, ...$of], ...($person->user_id === null ? [] : [['type' => 'users', 'record' => $person->user_id, ...$of]])];
+}
+
+it('erases a whole family in whatever order the log has them: the last one is alone when the turn comes', function (bool $isChild): void {
+    [$login, $holder] = BookingFixtures::signedUp();
+    $family = PeopleFixtures::group($holder);
+    if ($isChild) {
+        $other = PeopleFixtures::dependant($family);
+    } else {
+        [, $other] = PeopleFixtures::patient('Karim Ali');
+        PeopleFixtures::adult($family, $other);
+        // Nobody who could take the family over.
+        User::query()->whereKey($other->user_id)->update(['status' => 'locked']);
+    }
+    w25q_lost($holder, w25q_also($other));
+
+    expect(w25q_replay())->toBe(0, (string) json_encode(w25q_proof()))->and(w25q_proof()['erased'])->toBe(2)
+        ->and($holder->refresh()->erased_at)->not->toBeNull()->and($other->refresh()->erased_at)->not->toBeNull()->and($login->refresh()->status)->toBe('erased');
+})->with(['a child' => [true], 'another adult who cannot take the family over' => [false]]);
+
+it('keeps the door shut for an adult whose child cannot go yet, and says both', function (): void {
+    [$login, $child, $order] = w25q_child();
+    $parent = Person::query()->where('user_id', $login->id)->sole();
+    w25q_lost($parent, w25q_also($child));
+
+    expect(w25q_replay())->toBe(1)->and(w25q_proof())->toMatchArray(['erased' => 0, 'waiting' => ["persons {$parent->id}: last_adult", "persons {$child->id}: live_order"], 'left' => [], 'emptied' => []])
+        ->and(app()->isDownForMaintenance())->toBeTrue()->and(DataRightsRequest::query()->whereIn('person_id', [$parent->id, $child->id])->count())->toBe(0);
+
+    // The word of an admin switches off, and nobody may switch off an adult whose child is still there: the door stays shut, and nobody sees them.
+    expect(w25q_replay(confirmed: true))->toBe(1)->and(w25q_proof()['failed'])->toContain("persons {$parent->id}")->and(app()->isDownForMaintenance())->toBeTrue();
+
+    // Somebody ends the order of the child by hand, as the runbook says: then both go.
+    w25q_close($order);
+    expect(w25q_replay())->toBe(0, (string) json_encode(w25q_proof()))
+        ->and($parent->refresh()->erased_at)->not->toBeNull()->and($child->refresh()->erased_at)->not->toBeNull();
+});
+
 it('is not stopped because nobody of the family is left, or because the login is locked', function (bool $isChild): void {
     [$login, $person, $order] = $isChild ? w25q_child() : [$this->user, $this->person, $this->order];
     if ($isChild) {
@@ -366,3 +409,71 @@ it('takes the way back also from a deletion that was already accepted in the cop
     w25q_hourly();
     expect($person->refresh()->erased_at)->not->toBeNull()->and($request->refresh()->status)->toBe('done');
 })->with(['with a login' => [false], 'a child of a family' => [true]]);
+
+/** The last notice failed on three mornings, and nobody may take this deletion back. */
+function w25q_untold(): DataRightsRequest
+{
+    w25q_lost(test()->person);
+    w25q_replay(confirmed: true);
+    w25q_close(test()->order);
+    $request = DataRightsRequest::query()->where('person_id', test()->person->id)->sole();
+    test()->clock->set($request->erase_after->subDays(6));
+    app(Partitions::class)->ensureAll();
+    foreach ([1, 2, 3] as $morning) {
+        $request->refresh()->forceFill(['stopped_at' => null, 'stopped_by' => null])->save();
+        app(FailedDeletion::class)->mark($request->id);
+        test()->clock->advance('1 minute');
+    }
+    expect($request->refresh()->stopped_by)->toBe('notice_failed');
+
+    return $request;
+}
+
+it('lets an admin send the last notice again after it failed three times, with the reason in the trail, and erases after its full days', function (): void {
+    $request = w25q_untold();
+    $phone = (string) $this->user->refresh()->phone_enc;
+    RightsFixtures::panel($this->admin, stepUp: true);
+    $page = fn (): array => PeopleFixtures::page("/admin/data-requests/{$request->id}")[1];
+    expect($page()['actions'])->toMatchArray(['undoAccept' => null, 'noticeAgain' => url("/admin/data-requests/{$request->id}/notice-again")])
+        ->and($page()['request']['switchedOff']['stopped']['reason'])->not->toContain('undo the accept')->toContain('send');
+
+    $this->post("/admin/data-requests/{$request->id}/notice-again", ['reason' => 'The number works again'])->assertRedirect();
+    expect($request->refresh()->only(['status', 'stopped_by', 'stopped_at', 'last_notice_at']))->toBe(['status' => 'switched_off', 'stopped_by' => null, 'stopped_at' => null, 'last_notice_at' => null]);
+    $audits = AccessFixtures::audits('deletion.resumed');
+    expect($audits)->toHaveCount(1)->and($audits[0]->subject_id)->toBe($request->id)->and($audits[0]->actor_user_id)->toBe($this->admin->id)->and($audits[0]->reason)->toBe('The number works again');
+
+    w25q_hourly();
+    expect(AccessFixtures::texts($phone, 'accounts.restored_deletion_last_notice'))->toHaveCount(1)->and($request->refresh()->last_notice_at)->not->toBeNull()
+        ->and($request->erase_after->greaterThan($this->clock->now()->addDays(3)))->toBeTrue()->and($this->person->refresh()->erased_at)->toBeNull()
+        ->and($page()['actions']['noticeAgain'])->toBeNull();
+    $this->clock->set($request->erase_after->addHour());
+    app(Partitions::class)->ensureAll();
+    w25q_hourly();
+    expect($this->person->refresh()->erased_at)->not->toBeNull();
+});
+
+it('gives one more try for each time it is asked: when that one fails too, the request stops again and staff hear it', function (): void {
+    $request = w25q_untold();
+    RightsFixtures::panel($this->admin, stepUp: true);
+    $this->post("/admin/data-requests/{$request->id}/notice-again", ['reason' => 'The number works again']);
+    app(FailedDeletion::class)->mark($request->id);
+
+    expect($request->refresh()->stopped_by)->toBe('notice_failed');
+});
+
+it('sends no notice again for anything else, nor for anybody else, nor without a reason', function (Closure $change, string $as, array $sent, string $field): void {
+    $request = w25q_untold();
+    $change($request);
+    $before = $request->refresh()->only(['status', 'stopped_by', 'origin']);
+    RightsFixtures::panel($as === 'ADM' ? $this->admin : AccessFixtures::staff([$as]), stepUp: true);
+    $answer = $this->postJson("/admin/data-requests/{$request->id}/notice-again", $sent);
+
+    expect($answer->status())->toBe(['FORBIDDEN' => 403, 'reason' => 422, 'noticeAgain' => 409][$field])
+        ->and($request->refresh()->only(['status', 'stopped_by', 'origin']))->toBe($before)->and(AccessFixtures::audits('deletion.resumed'))->toHaveCount(0);
+})->with([
+    'stopped for another reason' => [fn (DataRightsRequest $request) => $request->forceFill(['stopped_by' => 'legal_hold'])->save(), 'ADM', ['reason' => 'The number works again'], 'noticeAgain'],
+    'not stopped' => [fn (DataRightsRequest $request) => $request->forceFill(['stopped_by' => null, 'stopped_at' => null])->save(), 'ADM', ['reason' => 'The number works again'], 'noticeAgain'],
+    'one that can be undone' => [fn (DataRightsRequest $request) => $request->forceFill(['origin' => 'request'])->save(), 'ADM', ['reason' => 'The number works again'], 'noticeAgain'],
+    'operations' => [fn () => null, 'OPS', ['reason' => 'The number works again'], 'FORBIDDEN'],
+    'no reason' => [fn () => null, 'ADM', ['reason' => 'short'], 'reason'],
+]);

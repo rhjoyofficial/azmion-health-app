@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Jobs;
 
+use App\Core\DataRights\ErasureRun;
+use App\Core\DataRights\Retention\RetentionRows;
+use App\Core\DataRights\Retention\RetentionTerm;
+use App\Core\People\Contracts\HeldPeople;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -11,6 +15,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Daily clean-up of sign-in records (plan-WP-07 decision 5, R26; ExpireOtpCodesJob of spec/01 section 7):
@@ -29,23 +34,39 @@ final class PruneAuthRecords implements ShouldQueue
 
     private const int CODE_GRACE_HOURS = 24;
 
+    /** A try or a ticket without a login still has the number. One patient has it at most. */
+    private const string BY_NUMBER = '(SELECT owner.id FROM users same JOIN persons owner ON owner.user_id = same.id WHERE same.phone_hash = old.phone_hash LIMIT 1)';
+
     public function __construct()
     {
         $this->onQueue(QueueName::Maintenance);
     }
 
-    public function handle(Clock $clock, SettingsService $settings): void
+    public function handle(Clock $clock, SettingsService $settings, HeldPeople $held): void
     {
         $now = $clock->now();
-        $retained = $now->subDays($settings->int('retention.auth_events.days'));
+        $term = new RetentionTerm('retention.auth_events.days', $settings->int('retention.auth_events.days'), $now);
 
         $counts = [
+            // A code is a secret of minutes. That it was asked for and tried stands in auth_events.
             'otp_codes' => $this->prune('otp_codes', 'expires_at', $now->subHours(self::CODE_GRACE_HOURS)->format('Y-m-d H:i:s.uP')),
-            'auth_tickets' => $this->prune('auth_tickets', 'expires_at', $retained->format('Y-m-d H:i:s.uP')),
-            'auth_events' => $this->prune('auth_events', 'occurred_at', $retained->format('Y-m-d H:i:s.uP')),
+            'auth_tickets' => $this->unlessHeld(new RetentionRows($held, 'auth_tickets', 'old.expires_at', person: self::BY_NUMBER, login: 'old.user_id', isListed: false), $term),
+            'auth_events' => $this->unlessHeld(new RetentionRows($held, 'auth_events', 'old.occurred_at', person: self::BY_NUMBER, login: 'old.user_id', isListed: false), $term),
         ];
 
         Log::info('foundation.prune_auth_records', $counts);
+    }
+
+    private function unlessHeld(RetentionRows $rows, RetentionTerm $term): int
+    {
+        $run = new ErasureRun('retention', $term->setting, (string) $term->value, strtolower((string) Str::uuid7()));
+        [$total, $after] = [0, null];
+        do {
+            $swept = $rows->sweep($term, $run, $after, self::BATCH);
+            [$total, $after] = [$total + $swept->rows, $swept->last];
+        } while ($after !== null);
+
+        return $total;
     }
 
     private function prune(string $table, string $column, string $before): int

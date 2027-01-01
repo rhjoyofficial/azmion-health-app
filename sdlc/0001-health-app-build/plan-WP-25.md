@@ -294,6 +294,17 @@ All three are settings or environment values and do not stop the build. A second
 - **A replay after a restore** is not stopped by the brake as long as no more is due than the log outside names; one more, and a person has to look. `ReplayTest` proves it; in `infra/local/backup/try.sh` the database is new, so every rule only counts there.
 - **Not built:** a notice to the patient before the record ends. The owner is asked (first possible date December 2031).
 
+## As built, 25b, the small rules and the logins without a person, 1 Jan
+
+- **Who left** (staff, partners) goes `retention.operations.years` after the last role or the last place at a partner ended: the name, and with it phone, mail and PIN, in one step. `retention.accounts.years_after_close` does not apply: no account can be closed without a request of deletion (the database refuses it), and that request ends it within days. Doctors who left stay in the list "not yet"; their name on signed papers stays in any case.
+- **The places at a partner** go with their login, or years after they ended when the login still works elsewhere. Not after the login: once its number is gone, nobody could find the hold by that number any more.
+- **One question for every hold:** `HeldPeople`. It is yes for the person, for their login, and for a login with the same number, because a doctor, a staff member or a partner can be the patient under the hold. Who asks locks the people first, in the order of their ids. Asked for: places, devices, sign-ins and tickets, looks at recordings, signs of misuse, reports of videos, payout accounts, the logins themselves.
+- **Not asked for, and why:** codes sent by SMS (a secret of minutes, kept as a hash; that one was asked for stands in the sign-ins), sessions of the web and tokens of the apps (they end with the sign-out and say nothing about the past), service checks and backup runs (no person in them), views of videos (never written with a person).
+- **An incident** goes with its lines its years after it was closed, one at a time through `IncidentRetentionDoor`; one that is open, or was opened again, never. **The session of a health worker** goes the years of operations after it ended. A hold on the patient, on who reported it or on who helped keeps both.
+- **A sign of misuse** goes years after it was last seen or decided, whichever is later. One that nobody has decided stays and is counted in the total (main, 1 Jan).
+- **The replay after a restore** asks who waits again after the others went, as long as somebody went. So a family goes child by child and the last adult at the end, whatever order the log has. Who still waits then keeps the door shut (runbook, step 7).
+- **A last notice that failed three times** for a deletion after a restore: an admin sends it again with a reason and a step-up (`deletion.resumed` in the audit). Nobody can undo such a deletion, so there is no other button.
+
 ## As built, 25a-2 (backups and the way back), 31 Dec
 
 Runbook and proof: `infra/local/backup/README.md` and `try.sh` (its own containers on a PC, with the app's schema and sample data). Different from above, and why:

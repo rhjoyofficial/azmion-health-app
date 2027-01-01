@@ -310,6 +310,28 @@ it('empties no login whose number belongs to somebody under a legal hold', funct
     expect(w25p_replay())->toBe(1)->and(w25p_proof()['held'])->toBe(["users {$login->id}"])->and($login->refresh()->phone_hash)->not->toBeNull();
 });
 
+it('empties the login of a former member of staff again, its name too, and opens', function (): void {
+    $login = AccessFixtures::staff(['OPS'], 'Rahima Khatun');
+    DB::table('user_roles')->where('user_id', $login->id)->update(['revoked_at' => '2020-01-01 00:00:00+00']);
+    $line = fn (string $type, string $method): array => w25p_line($type, $login->id, $method, rule: 'retention.operations.years', run: '019b1000-0000-7000-8000-0000000000aa');
+    w25p_outside([$line('staff_profiles', 'anonymised'), $line('users', 'tombstoned')]);
+
+    expect(w25p_replay())->toBe(0, w25p_said())->and($login->refresh()->only(['status', 'phone_enc']))->toBe(['status' => 'erased', 'phone_enc' => null])
+        ->and(DB::table('staff_profiles')->where('user_id', $login->id)->value('display_name'))->toBe('Former member of staff');
+});
+
+it('keeps the login of a former member of staff whose number is under a legal hold, with its name, and says only that', function (): void {
+    $login = AccessFixtures::staff(['OPS'], 'Rahima Khatun');
+    DB::table('user_roles')->where('user_id', $login->id)->update(['revoked_at' => '2020-01-01 00:00:00+00']);
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($login);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->value('id'), 'consult_id' => null, 'released_at' => null]);
+    $line = fn (string $type, string $method): array => w25p_line($type, $login->id, $method, rule: 'retention.operations.years', run: '019b1000-0000-7000-8000-0000000000aa');
+    w25p_outside([$line('staff_profiles', 'anonymised'), $line('users', 'tombstoned')]);
+
+    expect(w25p_replay())->toBe(1)->and(w25p_proof())->toMatchArray(['held' => ["users {$login->id}"], 'failed' => [], 'emptied' => []])
+        ->and(DB::table('staff_profiles')->where('user_id', $login->id)->value('display_name'))->toBe('Rahima Khatun');
+});
+
 it('lets nobody wave through somebody who was erased and still stands here', function (): void {
     // In the copy this one is a doctor who works: nothing of ours erases that.
     $doctor = Doctor::factory()->create(['status' => 'approved']);
