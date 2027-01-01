@@ -176,6 +176,20 @@ describe('a report', () => {
         expect(screen.getByText('42')).toBeInTheDocument();
     });
 
+    it('writes money below zero: on a day that gave back more than came in', () => {
+        renderKit(
+            <AdminReport
+                {...page}
+                rows={[
+                    { day: '2027-01-14', field: 'Skin', paid: -1250, back: 0 },
+                ]}
+                sums={{ paid: -1250, back: 0 }}
+            />,
+        );
+
+        expect(screen.getAllByText('-1,250৳')).toHaveLength(2);
+    });
+
     it('says of a hidden cell and a hidden sum that it is not shown, and of none nothing', () => {
         renderKit(<AdminReport {...months} sums={{}} />);
         const rows = within(screen.getByRole('table')).getAllByRole('row');

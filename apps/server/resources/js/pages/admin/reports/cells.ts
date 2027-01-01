@@ -1,5 +1,5 @@
 // How a cell of a report is written: each by the unit of its column, in the digits of the reader.
-import { applyDigits, formatMoney, formatNumber } from '@/kit/i18n/format';
+import { applyDigits, formatNumber, formatResult } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { ReportUnit } from '@/types/report-pages';
 
@@ -29,7 +29,7 @@ export function useCells() {
             }
 
             if (unit === 'taka') {
-                return formatMoney(value, options);
+                return formatResult(value, options);
             }
 
             return unit === 'seconds'

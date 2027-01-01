@@ -138,10 +138,10 @@ it('names the mark with one constant and reads it with isSiteRequest()', functio
         ->and(SiteRobotsHeader::isSiteRequest($truthy))->toBeFalse();
 });
 
-it('leaves a request that never passed it unmarked and its answer without the header', function (): void {
+it('leaves a request that never passed it unmarked, and its answer stays out of every search', function (): void {
     $response = $this->get('/_test/site-robots/unmarked');
 
     $response->assertOk()->assertSee('false');
     expect($response->headers->get('X-Probe-Mark-Seen-By-Next'))->toBe('NULL')
-        ->and($response->headers->has('X-Robots-Tag'))->toBeFalse();
+        ->and($response->headers->get('X-Robots-Tag'))->toBe(SiteRobotsHeader::CLOSED);
 });

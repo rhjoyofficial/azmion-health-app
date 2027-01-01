@@ -10,8 +10,8 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import {
     applyDigits,
     formatDateTime,
-    formatMoney,
     formatNumber,
+    formatResult,
     formatTime,
 } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -126,7 +126,7 @@ function Tile({ tile, isMonth }: { tile: StaffTile; isMonth: boolean }) {
         const options = { digits, grouping };
 
         if (tile.unit === 'taka') {
-            return formatMoney(value, options);
+            return formatResult(value, options);
         }
 
         return tile.unit === 'seconds'

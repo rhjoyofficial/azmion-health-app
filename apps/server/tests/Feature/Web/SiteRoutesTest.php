@@ -10,7 +10,6 @@ use App\Modules\Web\Http\Middleware\HandleSiteRequests;
 use App\Modules\Web\Http\Middleware\KeptForAnHour;
 use App\Modules\Web\Http\Middleware\SaysOnlyEnough;
 use App\Modules\Web\Http\Middleware\SiteLocale;
-use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Middleware\SetCacheHeaders;
 use Illuminate\Http\Request;
@@ -131,7 +130,7 @@ it('runs the middleware of a page in the order of the plan, the search limiter l
     );
 
     expect($resolved)->toBe([
-        SiteRobotsHeader::class, SiteSecurityHeaders::class, SetCacheHeaders::class.':private;no_cache;etag', SiteLocale::class, HandleAppearance::class,
+        SiteRobotsHeader::class, SetCacheHeaders::class.':private;no_cache;etag', SiteLocale::class, HandleAppearance::class,
         HandleSiteRequests::class, AddLinkHeadersForPreloadedAssets::class, ThrottleRequests::class.':site', ...$last,
     ]);
 })->with([

@@ -9,14 +9,14 @@ use Tests\Support\SiteFixtures;
 
 /*
  * The security headers of the website pages (spec/03 8.10, repair R4-L3): no page of ours stands in a frame of another
- * site, a browser never guesses a type, and another site is not told which page of ours a visitor read. A script policy is
- * not part of this: it comes with WP-25.
+ * site, a browser never guesses a type, and another site is not told which page of ours a visitor read. The whole policy
+ * of a page is proved in Core/Http/SecurityHeadersTest; until it is strict, this much of it holds.
  */
 
 const SITE_SECURITY_HEADERS = [
     'X-Content-Type-Options' => 'nosniff',
     'Referrer-Policy' => 'same-origin',
-    'Content-Security-Policy' => "frame-ancestors 'none'",
+    'Content-Security-Policy' => "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 ];
 
 beforeEach(function (): void {
