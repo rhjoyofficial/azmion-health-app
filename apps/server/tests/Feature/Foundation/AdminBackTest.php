@@ -152,6 +152,18 @@ it('does not count a locked admin among those who work', function (): void {
     expect(adminBackRun()[0])->toBe(0);
 });
 
+it('does not count an admin who cannot sign in: no PIN yet, or a window that is still open', function (array $account, array $step): void {
+    FlowsFixtures::login(['ADM']);
+    $other = FlowsFixtures::login(['ADM']);
+    $other->forceFill($account)->save();
+    UserTwoFactor::query()->where('user_id', $other->id)->sole()->forceFill($step === [] ? [] : [...$step, 'enrol_opened_by' => $other->id])->save();
+
+    expect(adminBackRun()[0])->toBe(0);
+})->with([
+    'no PIN' => [['pin_hash' => null], []],
+    'an open window' => [[], ['enrol_until' => '2027-01-15 12:00+00']],
+]);
+
 it('asks again behind the lock: what changed after the first look counts', function (): void {
     $changed = false;
     // The first statement of the change: a second admin came back between the look and the lock.
