@@ -49,18 +49,21 @@ function w25i_fill(string $table, string $id, array $moments, string $more = '')
         CROSS JOIN LATERAL jsonb_populate_record(one, jsonb_build_object('id', uuidv7(), {$set} {$more})) filled WHERE one.id = ?", [$id]);
 }
 
-/** @return list<array{string, array<int, mixed>}> the questions this work asks for the rows that are over; nothing is deleted */
+/** @return list<array{string, array<int, mixed>}> the different questions this work asks for the rows that are over; what it deletes comes back */
 function w25i_asked(string $table, callable $work): array
 {
     $asked = [];
     DB::listen(function (QueryExecuted $query) use (&$asked, $table): void {
-        if (preg_match("/^SELECT .*FROM {$table} old/s", $query->sql) === 1) {
-            $asked[] = [$query->sql, $query->bindings];
+        // Not the one that reads the people of a portion by its ids.
+        if (preg_match("/^SELECT .*FROM {$table} old/s", $query->sql) === 1 && ! str_contains($query->sql, 'old.id = ANY')) {
+            $asked[$query->sql] ??= [$query->sql, $query->bindings];
         }
     });
+    DB::beginTransaction();
     $work();
+    DB::rollBack();
 
-    return $asked;
+    return array_values($asked);
 }
 
 /** @return list<array{string, array<int, mixed>}> */
@@ -70,11 +73,21 @@ function w25i_ofRule(string $rule, string $table): array
     $term = new RetentionTerm($of->setting(), app(SettingsService::class)->int($of->setting()), app(Clock::class)->now());
     $asked = w25i_asked($table, function () use ($of, $term): void {
         $of->count($term);
-        DB::pretend(fn () => $of->sweep($term, new ErasureRun('retention', $of->setting(), '1', (string) Str::uuid7()), null, 500));
+        $of->sweep($term, new ErasureRun('retention', $of->setting(), '1', (string) Str::uuid7()), null, 500);
     });
     expect($asked)->toHaveCount(2);
 
     return $asked;
+}
+
+/** @param  array{string, array<int, mixed>}  $query */
+function w25i_plan(array $query): string
+{
+    IndexPlan::of(...$query);
+    // The night takes its portions in the order of their ids: a few old rows are sorted, which is what it should do.
+    DB::statement('SET LOCAL enable_sort = on');
+
+    return collect(DB::select('EXPLAIN '.$query[0], $query[1]))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
 }
 
 /**
@@ -85,18 +98,18 @@ function w25i_ofRule(string $rule, string $table): array
 function w25i_expect(array $asked, string $index): void
 {
     foreach ($asked as $query) {
-        expect(IndexPlan::of(...$query))->toMatch(W25I_PLAN.$index.'\b/');
+        expect(w25i_plan($query))->toMatch(W25I_PLAN.$index.'\b/');
     }
     DB::statement('SET LOCAL enable_indexscan = off');
     DB::statement('SET LOCAL enable_indexonlyscan = off');
     foreach ($asked as $query) {
-        expect(IndexPlan::of(...$query))->toMatch(W25I_PLAN.$index.'\b/');
+        expect(w25i_plan($query))->toMatch(W25I_PLAN.$index.'\b/');
     }
     DB::statement('SET LOCAL enable_indexscan = on');
     DB::statement('SET LOCAL enable_indexonlyscan = on');
     DB::statement('DROP INDEX '.$index);
     foreach ($asked as $query) {
-        expect(IndexPlan::of(...$query))->not->toMatch(W25I_PLAN.$index.'\b/');
+        expect(w25i_plan($query))->not->toMatch(W25I_PLAN.$index.'\b/');
     }
 }
 
@@ -121,18 +134,18 @@ it('finds what is over by an index', function (string $rule, string $table, arra
 it('finds the sign-ins that are over by an index', function (): void {
     $one = AuthEvent::query()->create(['event' => 'pin_failed', 'factor' => 'pin', 'occurred_at' => '2027-05-01 00:00:00+00', 'user_id' => AccessFixtures::staff(['OPS'])->id]);
     w25i_fill('auth_events', (string) $one->id, ['occurred_at']);
-    app(SettingsService::class)->int('retention.auth_events.days');
-    $asked = w25i_asked('auth_events', fn () => DB::pretend(fn () => app()->call((new PruneAuthRecords)->handle(...))));
+    $asked = w25i_asked('auth_events', fn () => app()->call((new PruneAuthRecords)->handle(...)));
     expect($asked)->toHaveCount(1);
 
     w25i_expect($asked, 'auth_events_occurred_at_index');
 });
 
 it('finds the reports of videos that are over by an index', function (): void {
+    // A report begins open; these are made as they stand years later.
+    DB::statement('ALTER TABLE health_video_reports DISABLE TRIGGER health_video_reports_guard');
     $one = HealthVideoReport::factory()->create(['created_at' => '2006-01-01 00:00:00+00', 'status' => 'dismissed', 'handled_by' => AccessFixtures::staff(['OPS'])->id, 'handled_at' => '2027-05-01 00:00:00+00']);
     w25i_fill('health_video_reports', (string) $one->id, ['handled_at']);
-    app(SettingsService::class)->int('retention.video_reports.years');
-    $asked = w25i_asked('health_video_reports', fn () => DB::pretend(fn () => app()->call((new CleanVideoFilesJob('reports'))->handle(...))));
+    $asked = w25i_asked('health_video_reports', fn () => app()->call((new CleanVideoFilesJob('reports'))->handle(...)));
     expect($asked)->toHaveCount(1);
 
     w25i_expect($asked, 'health_video_reports_handled_index');
