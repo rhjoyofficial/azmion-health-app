@@ -13,7 +13,9 @@ use App\Modules\Calls\Models\CallQualityStat;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Calls\Models\Recording;
 use App\Modules\Calls\Models\RecordingAccessLog;
+use App\Modules\Education\Jobs\CleanVideoFilesJob;
 use App\Modules\Education\Models\HealthVideoEvent;
+use App\Modules\Education\Models\HealthVideoReport;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Models\AuthEvent;
 use App\Modules\Foundation\Models\DeviceSession;
@@ -124,6 +126,16 @@ it('finds the sign-ins that are over by an index', function (): void {
     expect($asked)->toHaveCount(1);
 
     w25i_expect($asked, 'auth_events_occurred_at_index');
+});
+
+it('finds the reports of videos that are over by an index', function (): void {
+    $one = HealthVideoReport::factory()->create(['created_at' => '2006-01-01 00:00:00+00', 'status' => 'dismissed', 'handled_by' => AccessFixtures::staff(['OPS'])->id, 'handled_at' => '2027-05-01 00:00:00+00']);
+    w25i_fill('health_video_reports', (string) $one->id, ['handled_at']);
+    app(SettingsService::class)->int('retention.video_reports.years');
+    $asked = w25i_asked('health_video_reports', fn () => DB::pretend(fn () => app()->call((new CleanVideoFilesJob('reports'))->handle(...))));
+    expect($asked)->toHaveCount(1);
+
+    w25i_expect($asked, 'health_video_reports_handled_index');
 });
 
 it('reads only the months that are over', function (string $rule, string $table, string $moment, Closure $one): void {
