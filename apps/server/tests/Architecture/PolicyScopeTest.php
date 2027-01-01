@@ -122,14 +122,14 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
         $user = FactorsFixtures::user([(string) $role]);
         $request = DataRightsRequest::factory()->create(['type' => 'deletion', 'assigned_to' => $user->id]);
-        foreach (['accept', 'undoAccept'] as $method) {
+        foreach (['accept', 'noticeAgain', 'undoAccept'] as $method) {
             if (app(DataRightsRequestPolicy::class)->{$method}($user, $request)->allowed()) {
                 $allowed[] = "{$role} {$method}";
             }
         }
     }
 
-    expect($allowed)->toBe(['ADM accept', 'ADM undoAccept']);
+    expect($allowed)->toBe(['ADM accept', 'ADM noticeAgain', 'ADM undoAccept']);
 
     DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
     DB::delete("DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE key = 'accounts.deletion.accept')");
@@ -138,6 +138,7 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     $admin = FactorsFixtures::user(['ADM']);
     $request = DataRightsRequest::factory()->create(['type' => 'deletion']);
     expect(app(DataRightsRequestPolicy::class)->accept($admin, $request)->allowed())->toBeFalse()
+        ->and(app(DataRightsRequestPolicy::class)->noticeAgain($admin, $request)->allowed())->toBeFalse()
         ->and(app(DataRightsRequestPolicy::class)->undoAccept($admin, $request)->allowed())->toBeFalse();
 });
 
