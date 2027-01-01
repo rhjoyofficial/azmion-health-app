@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Core\Incidents\ComplaintBecameIncident;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Support\IncidentKind;
 use App\Modules\Admin\Support\IncidentSeverity;
 use App\Modules\Calls\Models\Consult;
-use App\Modules\Support\Events\ComplaintBecameIncident;
 use App\Modules\Support\Models\Complaint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

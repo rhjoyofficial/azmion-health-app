@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Incidents\ComplaintBecameIncident;
 use App\Models\User;
 use App\Modules\Support\Actions\Complaints\ReopenComplaint;
-use App\Modules\Support\Events\ComplaintBecameIncident;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\ComplaintNews;
 use Illuminate\Support\Facades\DB;
