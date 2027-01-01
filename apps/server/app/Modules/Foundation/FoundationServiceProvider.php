@@ -19,6 +19,8 @@ use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
 use App\Modules\Foundation\Backups\MomentOfTheSource;
 use App\Modules\Foundation\Backups\QuietMoment;
+use App\Modules\Foundation\Console\AdminBack;
+use App\Modules\Foundation\Console\AdminFirst;
 use App\Modules\Foundation\Console\BackupBegin;
 use App\Modules\Foundation\Console\BackupEnd;
 use App\Modules\Foundation\Console\BackupFiles;
@@ -121,7 +123,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->renderRefusedTokens();
         $this->loadRoutes();
         if ($this->app->runningInConsole()) {
-            $this->commands([BackupBegin::class, BackupEnd::class, BackupFiles::class, RestoreCheckCommand::class, RestoreDoorCommand::class, RestoreReplay::class]);
+            $this->commands([AdminBack::class, AdminFirst::class, BackupBegin::class, BackupEnd::class, BackupFiles::class, RestoreCheckCommand::class, RestoreDoorCommand::class, RestoreReplay::class]);
         }
     }
 
