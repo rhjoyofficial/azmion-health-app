@@ -23,7 +23,7 @@ Do not write names of patients into chats or mails while you work on this. Use t
    ```
 
 5. Was our own trail changed? `art audit:verify-seals` and `art prescriptions:verify`. You should see `verified`. Anything else is a part of the breach.
-6. Write the incident in the app: `/admin/incidents/new`. The app is shut: on paper, and into the app later.
+6. Write the incident in the app: `/admin/incidents/new`, kind "privacy". The app is shut: on paper, and into the app later.
 7. Call the owner, then the lawyer. Their numbers stand on the paper in the safe.
 
 ## The first day: whom does it concern
