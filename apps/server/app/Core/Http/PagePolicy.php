@@ -54,8 +54,8 @@ final class PagePolicy
     {
         return implode('; ', [
             "default-src 'self'",
-            // The picture decoders of the PDF viewer are wasm. That word allows no script from a text.
-            "script-src 'self' ".ThemeScript::fingerprint()." 'wasm-unsafe-eval'",
+            // The PDF reader and its wasm run in a worker, which follows the headers of its own file: the page needs no word for them.
+            "script-src 'self' ".ThemeScript::fingerprint(),
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "font-src 'self'",
