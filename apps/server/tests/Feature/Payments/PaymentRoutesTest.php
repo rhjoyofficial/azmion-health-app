@@ -175,7 +175,7 @@ function pay13_wanted(): array
         ...$with(PAY_CONSOLE, PAY_CONSOLE_ROUTES), ...$with(PAY_DOCTOR_APP, PAY_DOCTOR_APP_ROUTES), ...PAY_BANK_ROUTES,
         ...$with(PAY_HELP, PAY_HELP_ROUTES),
         // Back from the bank, for the patient or the health worker: it only sends on.
-        'GET payments/{payment}/back' => ['web', 'auth', 'device-session', 'auth-page', 'can:payments.checkout.pay', 'throttle:api']];
+        'GET payments/{payment}/back' => ['web', 'auth', 'device-session', 'consent-current', 'auth-page', 'can:payments.checkout.pay', 'throttle:api']];
     ksort($all);
 
     return $all;

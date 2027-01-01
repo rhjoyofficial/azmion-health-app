@@ -159,10 +159,10 @@ it('names the health worker who made the booking with the patient, and nobody on
     $booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-15 15:00');
     OfficeFixtures::standInIntake();
     ($this->signIn)();
-    expect(OfficeFixtures::visit("/console/bookings/{$booking->id}")->json('props'))->not->toHaveKey('helpedBy');
+    expect(OfficeFixtures::props("/console/bookings/{$booking->id}"))->not->toHaveKey('helpedBy');
 
     $booking->forceFill(['assisted_by_user_id' => HelperFixtures::worker()->id])->save();
-    $props = OfficeFixtures::visit("/console/bookings/{$booking->id}")->json('props');
+    $props = OfficeFixtures::props("/console/bookings/{$booking->id}");
     expect($props['helpedBy'])->toBe('Rina Helper')->and(BookingPagesContract::mismatchesFor('console/bookings/show', $props))->toBe([]);
 });
 
