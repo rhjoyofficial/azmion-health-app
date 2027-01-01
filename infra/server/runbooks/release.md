@@ -56,7 +56,16 @@ The **very first** release: do part B before part A.
 6. The AI service and the PDF service have no way out and no way in but from our app. On a Linux server a container may still reach programs of the machine itself: **set a rule in the firewall and try it** (`dc exec ai` asks the address of the machine, and must get no answer). The AI service on another machine: only with TLS and a checked certificate.
 7. Migration `025005` stops when a change of a retention time is planned for later. Settle that change first. `024016` blocks the audit log while it runs, so the app stays shut.
 8. **The sample mode is on by default.** Switch it off: setting `system.sample_mode`. On a real server there are no sample people.
-9. **The first admin. There is no way yet.** The seeders make no login, and `/admin/staff` needs an admin. The developer has to build it before this page can be walked to its end.
+9. **The first admin.** The seeders make no login, and `/admin/staff` needs an admin. So once, by hand, with the person beside you and their phone in their hand:
+
+   ```sh
+   art admin:first 01XXXXXXXXX "Name of the person" --mail=name@example.invalid --reason="first start of the system"
+   ```
+
+   This changes nothing. Compare the last three digits with the phone, then **read the whole number again**: whoever holds it becomes the admin. Then the same line with `--do` at the end. You should see `Done.`, and the invite comes by SMS. The person goes to `/admin/sign-in` **within one hour**, types the code from the SMS and sets a PIN.
+   - The hour ran out before the first sign-in: the same line with the same number opens it again.
+   - It went to a wrong number: shut the app at once (`art down`) and call the developer. The command makes no second admin.
+   - From then on the command refuses for ever. The next two admins come through `/admin/staff` the same day, because the house needs three ([admin-back.md](admin-back.md)).
 10. **Stays off until somebody has signed for it:** `services.lab_reports_open`, `helper.rewording`, `rx.signing_enabled` (all three are off when new). Orders of medicines have **no switch**: they are closed as long as no pharmacy stands under the partners.
 11. **No real patient** while the map of personal data still names something as not built: `grep -c "'implemented' => false" apps/server/database/data/person-data-map.php` must say `0`. On 1 January 2027 it says 6.
 
@@ -82,4 +91,4 @@ The **very first** release: do part B before part A.
 
 ## Tried
 
-On a PC, 1 January 2027, in one container with sample data: `down`, `migrate --force` (nothing to do), `db:seed --force` a second time, `up`, `queue:close --force`, `queue:failed`, `horizon:status`, `restore:door --start`; that the website says 503 and `/up` still 200 while it is shut; the seal pair of B4, and that the app takes it only with its public line; the strict policy on about 325 pages and in a call, with nothing stopped. Not tried: everything under `dc`, a real migration with data, the web server in front, the firewall, a real bank, a real SMS, and part D.
+On a PC, 1 January 2027, in one container with sample data: `down`, `migrate --force` (nothing to do), `db:seed --force` a second time, `up`, `queue:close --force`, `queue:failed`, `horizon:status`, `restore:door --start`; that the website says 503 and `/up` still 200 while it is shut; the seal pair of B4, and that the app takes it only with its public line; the strict policy on about 325 pages and in a call, with nothing stopped. B9 is walked by `AdminFirstTest` at every change of the code, up to the staff page, and two at the same moment make one admin. Not tried: everything under `dc`, a real migration with data, the web server in front, the firewall, a real bank, a real SMS, and part D.

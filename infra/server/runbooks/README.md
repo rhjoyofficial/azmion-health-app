@@ -9,7 +9,8 @@ One page for each case. Read the first two lines, then do the steps in order. Do
 | The server does not answer at all, or is gone | [server-dead.md](server-dead.md) |
 | A password or key is lost, or somebody saw one | [lost-keys.md](lost-keys.md) |
 | Somebody saw or took data of patients who should not | [data-breach.md](data-breach.md) |
-| No admin can sign in | [admin-back.md](admin-back.md) |
+| No admin can sign in (`art admin:back`) | [admin-back.md](admin-back.md) |
+| A new system has no admin yet (`art admin:first`) | [release.md](release.md), step B9 |
 | The secret of the call server has to change | [call-server-secret.md](call-server-secret.md) |
 | The website gets a new address, old prescriptions are still on paper | [old-addresses.md](old-addresses.md) |
 

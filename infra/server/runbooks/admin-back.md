@@ -17,15 +17,15 @@ So the house needs **three admins**. With two, a lost phone ends here:
 2. Look first. This changes nothing:
 
    ```sh
-   docker exec -i dorodi-app-1 php -- admin@example.invalid "lost the phone, called back at 03:10" < infra/server/admin-back.php
+   art admin:back admin@example.invalid --reason="lost the phone, called back at 03:10"
    ```
 
-   You should see the mail address, `account locked` or `account active`, the last three digits of the number, and how many other admins work. Put the real mail address and the real reason in: the reason stays in the audit trail for ever.
+   You should see the mail address, `account locked` or `account active`, the last three digits of the number, and how many other admins work. Put the real mail address (or the mobile number) and the real reason in. The reason has ten letters or more and stays in the audit trail for ever, so no phone number goes into it.
 3. **Ask the person for the last three digits.** They do not match, or that phone is not in their hand now: stop. Somebody may have moved the account to their own number. Call the developer.
-4. The same line with `--do` behind the reason:
+4. The same line with `--do` at the end:
 
    ```sh
-   docker exec -i dorodi-app-1 php -- admin@example.invalid "lost the phone, called back at 03:10" --do < infra/server/admin-back.php
+   art admin:back admin@example.invalid --reason="lost the phone, called back at 03:10" --do
    ```
 
    You should see `Done.` All their devices are signed out. The old PIN, the authenticator and the recovery codes are gone.
@@ -41,6 +41,6 @@ The code comes by SMS, so without the SMS company nobody gets in, this way neith
 
 ## Tried
 
-On a PC with sample data, 1 January 2027: steps 2, 4 and 5, from the locked only admin to the first page of the office, and the refusals (no reason, unknown address). Not tried: on a server, step 7, and an account whose number was changed.
+`AdminBackTest` walks steps 2, 4 and 5 at every change of the code, from the locked only admin to the staff page, and every refusal. Not tried: on a server, step 7, and an account whose number was changed.
 
-**Known gap:** the code has no way to make the **first** admin of an empty system. See [release.md](release.md), "Before the first start".
+The **first** admin of an empty system comes another way: [release.md](release.md), step B9.
