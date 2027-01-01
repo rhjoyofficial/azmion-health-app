@@ -41,6 +41,13 @@ final class IncidentReaders
                 ->where('role', MemberRole::Supervisor->value)->whereIn('doctor_id', DoctorRows::supervisingIds($staff))));
     }
 
+    /** @return list<User> the medical leads and the admins who work now */
+    public static function leads(): array
+    {
+        return array_values(User::query()->where('account_kind', 'staff')->where('status', 'active')->whereIn('id', DB::table('user_roles as h')->join('roles as r', 'r.id', '=', 'h.role_id')
+            ->whereIn('r.code', self::LEADS)->whereNull('h.revoked_at')->select('h.user_id'))->orderBy('id')->get()->all());
+    }
+
     /** Whoever closes one, opens it again, and takes it from somebody else. */
     public function isLead(User $staff): bool
     {

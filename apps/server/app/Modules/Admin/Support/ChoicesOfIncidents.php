@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Support;
 
+use App\Core\Incidents\IncidentChoices;
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
-use App\Modules\Support\Contracts\IncidentChoices;
 
 final readonly class ChoicesOfIncidents implements IncidentChoices
 {

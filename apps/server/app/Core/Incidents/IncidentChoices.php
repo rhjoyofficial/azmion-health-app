@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Support\Contracts;
+namespace App\Core\Incidents;
 
-/** What whoever hands a complaint over as an incident chooses from. The lists belong to the incidents (Admin), which stand above this module. */
+/** What whoever hands a complaint over as an incident chooses from. Admin has the lists, Support asks; the two modules do not know each other. */
 interface IncidentChoices
 {
     /** @return list<string> */

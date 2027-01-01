@@ -12,10 +12,10 @@ use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Models\IncidentEvent;
 use App\Modules\Admin\Support\IncidentReaders;
 use App\Modules\Admin\Support\IncidentSeverity;
+use App\Modules\Admin\Support\StaffNames;
 use App\Modules\AI\Contracts\AidsOfCase;
 use App\Modules\Calls\Contracts\RecordingOfComplaint;
 use App\Modules\Calls\Enums\CaseKind;
-use App\Modules\Support\Support\LoginNames;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -40,7 +40,7 @@ final class ShowIncident
         }
         $visit = DB::table('consults as c')->leftJoin('doctors as d', 'd.id', '=', 'c.doctor_id')->where('c.id', $incident->consult_id)->first(['c.started_at', 'd.full_name']);
         $events = $incident->events()->orderByDesc('seq')->limit(self::LINES)->get()->reverse()->values();
-        $names = LoginNames::of([$incident->reported_by, $incident->investigator_id, ...$events->pluck('by_user_id')->all()]);
+        $names = StaffNames::of([$incident->reported_by, $incident->investigator_id, ...$events->pluck('by_user_id')->all()]);
         $patient = $incident->person_id === null ? null : DB::table('persons')->where('id', $incident->person_id)->first(['display_name', 'erased_at']);
         $isMine = $incident->investigator_id === $staff->id;
 

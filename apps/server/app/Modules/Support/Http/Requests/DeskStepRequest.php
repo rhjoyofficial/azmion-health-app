@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Http\Requests;
 
-use App\Modules\Support\Contracts\IncidentChoices;
+use App\Core\Incidents\IncidentChoices;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 

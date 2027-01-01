@@ -8,7 +8,6 @@ use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Notifier;
 use App\Models\User;
 use App\Modules\Admin\Models\Incident;
-use App\Modules\Support\Support\StaffWho;
 
 /**
  * A severe incident is told at once to the admins and the medical lead, in the app and by SMS (plan-WP-24 decision 16): that one waits, and
@@ -28,7 +27,7 @@ final readonly class IncidentAlarm
         if (! in_array($incident->severity, IncidentSeverity::atOnce(), true)) {
             return;
         }
-        $all = StaffWho::hold('ADM', 'ML');
+        $all = IncidentReaders::leads();
         $free = array_filter($all, fn (User $one): bool => $this->readers->readable($one)->whereKey($incident->id)->exists());
         foreach ($free === [] ? $all : $free as $one) {
             $this->notifier->notify($one, self::TEXT, [], new NotificationLink(self::LINK, $incident->id), once: self::TEXT.":{$incident->id}:{$one->id}");

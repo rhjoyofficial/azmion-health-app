@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Support\Events;
+namespace App\Core\Incidents;
 
 use Illuminate\Foundation\Events\Dispatchable;
 

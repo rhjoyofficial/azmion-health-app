@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Listeners;
 
+use App\Core\Incidents\ComplaintBecameIncident;
 use App\Models\User;
 use App\Modules\Admin\Actions\Incidents\ReportIncident;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Support\IncidentKind;
 use App\Modules\Admin\Support\IncidentSeverity;
-use App\Modules\Support\Events\ComplaintBecameIncident;
 use Illuminate\Support\Facades\DB;
 
 /** A complaint that is handed over becomes one incident, in the same transaction (plan-WP-24 decision 15). A second try keeps the first. */

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Actions\Complaints;
 
+use App\Core\Incidents\ComplaintBecameIncident;
 use App\Models\User;
 use App\Modules\Booking\Support\VisitsToName;
-use App\Modules\Support\Events\ComplaintBecameIncident;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Support\ComplaintHistory;
 use App\Modules\Support\Support\ComplaintNews;

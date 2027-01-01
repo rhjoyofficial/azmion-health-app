@@ -11,7 +11,7 @@ use App\Models\User;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Admin\Support\IncidentReaders;
 use App\Modules\Admin\Support\IncidentSeverity;
-use App\Modules\Support\Support\LoginNames;
+use App\Modules\Admin\Support\StaffNames;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -31,7 +31,7 @@ final class ListIncidents
             'mine' => fn (Builder $query, string $on): Builder => $query->where('investigator_id', $on === '1' ? $staff->id : throw InvalidListQuery::filter('mine', 'Only 1.')),
             'waits' => fn (Builder $query, string $on): Builder => $on === '1' ? self::waiting($query) : throw InvalidListQuery::filter('waits', 'Only 1.'),
         ])->defaultSort('-created_at')->pages($this->readers->readable($staff));
-        $names = LoginNames::of(array_column($page->data, 'investigator_id'));
+        $names = StaffNames::of(array_column($page->data, 'investigator_id'));
         $selfClosed = self::selfClosed($page->data);
 
         return $page->through(static fn (Incident $one): array => [
