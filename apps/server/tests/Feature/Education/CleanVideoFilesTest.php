@@ -115,8 +115,12 @@ it('keeps the report of somebody under a legal hold, also of a login with their 
     [$staff, $free] = [AccessFixtures::staff(['OPS'], 'Rahima Khatun'), AccessFixtures::staff(['OPS'], 'Karim Ali')];
     $patient = ApplicationErasureFixtures::patientWithTheNumberOf($staff);
     $hold = LegalHold::factory()->create(['person_id' => DB::table('persons')->where('user_id', $patient->id)->value('id')]);
-    $make = fn (string $reporter): string => (string) HealthVideoReport::factory()->create(['video_id' => $video->id, 'reporter_user_id' => $reporter, 'created_at' => '2024-01-01 05:00:00+00',
-        'status' => 'dismissed', 'handled_by' => $free->id, 'handled_at' => '2025-01-10 05:00:00+00'])->id;
+    $make = function (string $reporter) use ($video, $free): string {
+        $report = HealthVideoReport::factory()->create(['video_id' => $video->id, 'reporter_user_id' => $reporter, 'created_at' => '2024-01-01 05:00:00+00']);
+        $report->update(['status' => 'dismissed', 'handled_by' => $free->id, 'handled_at' => '2025-01-10 05:00:00+00']);
+
+        return $report->id;
+    };
     [$held, $goes] = [[$make($patient->id), $make($staff->id)], $make($free->id)];
     cleanRun();
     expect(HealthVideoReport::query()->pluck('id')->all())->toEqualCanonicalizing($held);
