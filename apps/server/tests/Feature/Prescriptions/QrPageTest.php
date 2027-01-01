@@ -68,6 +68,7 @@ it('needs no script, sets no cookie, is kept by nobody and tells its address to 
         ->and($answer->headers->get('Cache-Control'))->toContain('no-store')
         ->and($answer->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
         ->and($answer->headers->get('Referrer-Policy'))->toBe('no-referrer')
+        ->and($answer->headers->has('Content-Security-Policy-Report-Only'))->toBeFalse()
         ->and($answer->headers->get('Content-Security-Policy'))->toContain("default-src 'none'")
         ->and(strlen((string) $answer->getContent()))->toBeLessThan(9000);
 });

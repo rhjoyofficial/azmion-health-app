@@ -166,7 +166,12 @@ it('lets the camera and the microphone work on the page of a call alone, and spe
     ($this->asPatient)();
     $page = $this->get($this->side)->assertOk();
     expect($page->headers->get('Permissions-Policy'))->toBe('camera=(self), microphone=(self)')
-        ->and($page->headers->get('Content-Security-Policy'))->toBe("connect-src 'self' wss://calls.dorodi.test https://calls.dorodi.test wss://live.dorodi.test:443; frame-ancestors 'none'");
+        // Also while the whole policy only tells: a call spoke to nobody else before there was one.
+        ->and($page->headers->get('Content-Security-Policy'))->toBe("object-src 'none'; base-uri 'self'; frame-ancestors 'none'; connect-src 'self' wss://live.dorodi.test:443 wss://calls.dorodi.test https://calls.dorodi.test")
+        ->and($page->headers->get('Content-Security-Policy-Report-Only'))->toContain("connect-src 'self' wss://live.dorodi.test:443 wss://calls.dorodi.test https://calls.dorodi.test;")->toContain("script-src 'self' ");
+    config(['core.page_policy' => 'strict']);
+    expect($this->get($this->side)->headers->get('Content-Security-Policy'))->toContain("connect-src 'self' wss://live.dorodi.test:443 wss://calls.dorodi.test https://calls.dorodi.test;")->toContain("script-src 'self' ");
+    config(['core.page_policy' => 'report']);
 
     $other = $this->get('/app')->headers;
     expect($other->get('Permissions-Policy'))->toBe('camera=(), microphone=(self)')->and((string) $other->get('Content-Security-Policy'))->not->toContain('connect-src');

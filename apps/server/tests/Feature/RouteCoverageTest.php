@@ -20,6 +20,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET /$#' => 'the website redirect to /{locale}',
     '#^GET up$#' => 'liveness for the load balancer (bootstrap/app.php health)',
     '#^GET api/v1/health$#' => 'health checks; EnsureHealthAccess asks for the health token',
+    '#^POST policy-reports$#' => 'a browser says what the policy of a page stopped: no session, small, twenty a minute, nothing of a person kept (plan-WP-25 decision 24)',
     '#^POST locale$#' => 'the language toggle (plan-WP-06 decision 17), CSRF and throttle',
     '#^(GET|POST) broadcasting/auth$#' => 'the broadcaster authorises each private channel itself (routes/channels.php)',
     '#^GET sanctum/csrf-cookie$#' => 'Sanctum sets the CSRF cookie only (no stateful API, R8)',
