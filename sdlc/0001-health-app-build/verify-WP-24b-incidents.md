@@ -35,7 +35,7 @@
 
 ## The runs on GitHub
 
-Each folder ran once. What was red was mended afterwards and ran again by itself on this PC; **no whole round ran on the last commit**, the join does that.
+Each folder ran once. The four reds were mended afterwards and ran again in run 53147193979; **no whole round ran on one commit**, the join does that.
 
 | Run | On | What | Green | Red |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ Each folder ran once. What was red was mended afterwards and ran again by itself
 | 53140906233 | `d1d4d7da6` | Core, Notify, Ui, the files of Feature | 2189 | 2, the name of a group of settings |
 | 53142529750 | `d1d4d7da6` | Vault, Sample, Prescriptions, AI, Web | 4051 | 1, the menu of the sample logins |
 | 53058595244 | `34e72aac0` | page tests of the kit and the pages | 7730 | 0 |
+| 53147193979 | `b8ba38fe7` | `SampleDataTest`, `AdminNavTest`, Core/Settings, after the repair | 417 | 0 |
+| 53147193735 | `b8ba38fe7` | Doctors, Education, Payments, Perks, Services, Health, Dev | 5218 | 0 |
 
 On this PC: the pages in Chromium at 360 px with large text in both languages, the weight of the pages, and the three new indexes asked three ways (as it is, without the plain index scan, with the index taken away).
-
-Not run: the folders Doctors, Education, Payments, Perks, Services, Health and Dev.
