@@ -1,6 +1,7 @@
 {
     "settings_catalogue.group.desk": "Work desk",
     "settings_catalogue.group.brand": "Brand",
+    "settings_catalogue.group.incidents": "Incidents",
     "settings_catalogue.group.lang": "Language",
     "settings_catalogue.group.system": "System",
     "settings_catalogue.group.coverage": "Coverage",
