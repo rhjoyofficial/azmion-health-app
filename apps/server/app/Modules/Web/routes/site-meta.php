@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', RootRedirectController::class)->middleware([SiteRobotsHeader::class, 'throttle:site'])->name('home');
 
 // A counter of its own, so that a page with a fault never uses up what its reader may ask.
-Route::post(PagePolicy::REPORTS, PolicyReportController::class)->middleware([SiteRobotsHeader::class, 'throttle:20,1,policy-reports'])->name('policy-reports');
+Route::post(PagePolicy::REPORTS, PolicyReportController::class)->middleware('throttle:20,1,policy-reports')->name('policy-reports');
 
 Route::middleware(SiteRequest::FEEDS)->group(function (): void {
     Route::get('sitemap.xml', SitemapController::class)->name('site.sitemap');
