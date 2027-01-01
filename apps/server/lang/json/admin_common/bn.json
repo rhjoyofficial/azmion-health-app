@@ -48,6 +48,8 @@
     "admin_common.action.account.frozen_by_link": "ফোন বদলের লিংক থেকে বন্ধ করা হয়েছে",
     "admin_common.action.account.unlocked": "অ্যাকাউন্ট খুলে দেওয়া হয়েছে",
     "admin_common.action.account.last_admin_frozen": "শেষ অ্যাডমিন লক হয়েছে",
+    "admin_common.action.account.first_admin_made": "সার্ভার থেকে প্রথম অ্যাডমিন তৈরি হয়েছে",
+    "admin_common.action.account.admin_brought_back": "সার্ভার থেকে অ্যাডমিনকে ফিরিয়ে আনা হয়েছে",
     "admin_common.action.account.signed_out_all": "সাপোর্ট সব ডিভাইস থেকে সাইন আউট করেছে",
     "admin_common.action.patient_lookup.searched": "ফোন নম্বর দিয়ে অ্যাকাউন্ট খোঁজা হয়েছে",
     "admin_common.action.patient_lookup.history_read": "অ্যাকাউন্টের ইতিহাস খোলা হয়েছে",

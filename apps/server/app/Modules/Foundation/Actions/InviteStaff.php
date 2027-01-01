@@ -5,23 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Crypto\BlindIndex;
-use App\Core\Database\Casts\Bytea;
-use App\Core\Phone\BdPhone;
-use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\StaffAccount;
-use App\Modules\Foundation\Models\StaffProfile;
-use App\Modules\Foundation\Models\UserTwoFactor;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\AccessProblem;
+use App\Modules\Foundation\Support\NewStaffAccount;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\StaffEnrolment;
-use App\Modules\Foundation\Support\StaffTexts;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -31,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  * unknown_role), never ADM nor a role that holds foundation.roles.manage (role_needs_enrolment: given only after the
  * person has set a second step, review R6).
  *
- * One transaction: the account (staff, active, two-step required, the language of lang.staff_default), the staff
+ * One transaction (NewStaffAccount, shared with the command that makes the first admin): the account (staff, active, two-step required, the language of lang.staff_default), the staff
  * profile, the second step row (PIN, on, an enrolment window of 24 hours opened by the admin, as ResetSecondStep opens
  * it), each role through GrantRole, audit rows. After commit the invite text (no code, no PIN), the same text by email
  * when an email was given (through the Notifier, R1-L1) and a notice to every admin. The invited person signs in with
@@ -47,7 +39,7 @@ final class InviteStaff
         private readonly AccessGuard $guard,
         private readonly StaffEnrolment $enrolment,
         private readonly GrantRole $grant,
-        private readonly Clock $clock,
+        private readonly NewStaffAccount $accounts,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -59,61 +51,23 @@ final class InviteStaff
     public function handle(User $actor, string $phone, string $displayName, ?string $title, ?string $email, array $roles, string $reason): User
     {
         $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
-        $e164 = BdPhone::tryParse($phone) ?? throw new AccessProblem('phone_invalid', 422, 'phone');
+        $e164 = NewStaffAccount::phone($phone);
         $name = self::name($displayName);
         $title = self::title($title);
-        $email = $email === null || trim($email) === '' ? null : strtolower(trim($email));
+        $email = NewStaffAccount::email($email);
         $codes = array_values(array_unique($roles));
         if ($codes === []) {
             throw ValidationException::withMessages(['roles' => 'Choose at least one role.']);
         }
         $this->checkRoles($codes);
-        $hash = BlindIndex::of(BlindIndex::PHONE, $e164);
-        if ($this->phoneInUse($hash)) {
-            throw new AccessProblem('phone_in_use', 409, 'phone');
-        }
 
-        try {
-            $user = DB::transaction(function () use ($actor, $e164, $hash, $name, $title, $email, $codes, $reason): User {
-                $now = $this->clock->now();
-                $locale = StaffTexts::staffLocale();
-                $user = new User;
-                $user->forceFill([
-                    'account_kind' => 'staff', 'status' => 'active', 'phone_enc' => $e164, 'phone_hash' => $hash,
-                    'email' => $email, 'locale' => $locale, 'two_factor_required' => true,
-                ])->save();
-                StaffProfile::query()->create([
-                    'user_id' => $user->id, 'display_name' => $name, 'title' => $title,
-                    'created_by' => $actor->id, 'updated_by' => $actor->id,
-                ]);
-                UserTwoFactor::query()->create([
-                    'user_id' => $user->id, 'method' => 'pin', 'enabled' => true,
-                    'enrol_until' => $now->addHours(ResetSecondStep::ENROL_WINDOW_HOURS), 'enrol_opened_by' => $actor->id,
-                ]);
-                foreach ($codes as $code) {
-                    $this->grant->handle($user, $code, $actor);
-                }
-                $this->audit->audit('staff.invited', StaffAccount::subject($user->id), [], ['roles' => $codes], $reason);
-
-                $values = ['hours' => ResetSecondStep::ENROL_WINDOW_HOURS, 'link' => StaffTexts::signInLink()];
-                StaffTexts::sendAfterCommit($user, $e164, StaffTexts::INVITE, $values);
-                if ($email !== null) {
-                    // Decision 36: the same text through the Notifier's mail log (verifier round 1, R1-L1).
-                    StaffTexts::mailAfterCommit($user, StaffTexts::INVITE, $values);
-                }
-                SecurityNotices::sendToAdminsAfterCommit('security.staff_invited');
-
-                return $user;
-            }, 2);
-        } catch (QueryException $e) {
-            // The same number invited twice at once: the unique index decides.
-            if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'users_phone_hash_kind_unique')) {
-                throw new AccessProblem('phone_in_use', 409, 'phone');
+        return $this->accounts->make($actor, $e164, $name, $title, $email, ResetSecondStep::ENROL_WINDOW_HOURS, function (User $user) use ($actor, $codes, $reason): void {
+            foreach ($codes as $code) {
+                $this->grant->handle($user, $code, $actor);
             }
-            throw $e;
-        }
-
-        return $user->refresh();
+            $this->audit->audit('staff.invited', StaffAccount::subject($user->id), [], ['roles' => $codes], $reason);
+            SecurityNotices::sendToAdminsAfterCommit('security.staff_invited');
+        });
     }
 
     /** @throws ValidationException */
@@ -156,10 +110,5 @@ final class InviteStaff
                 throw new AccessProblem('role_needs_enrolment', 422, 'roles');
             }
         }
-    }
-
-    private function phoneInUse(string $hash): bool
-    {
-        return DB::table('users')->where('account_kind', 'staff')->where('phone_hash', Bytea::literal($hash))->exists();
     }
 }

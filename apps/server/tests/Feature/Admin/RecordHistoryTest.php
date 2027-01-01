@@ -32,6 +32,7 @@ const RECORD_HISTORY_ACTIONS = [
     'users' => [
         'staff.invited', 'staff.roles_changed', 'staff.phone_changed', 'staff.invite_reopened',
         'account.locked', 'account.frozen_by_link', 'account.unlocked', 'account.last_admin_frozen',
+        'account.first_admin_made', 'account.admin_brought_back',
         'auth.signed_in', 'pin.changed', 'pin.reset', 'pin.set', 'device_session.signed_out_others',
         'user.two_factor_required_changed', 'support.task_queued',
         // WP-08: a patient account, and what a look-up writes on the staff account that made it.
