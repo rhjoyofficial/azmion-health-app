@@ -232,6 +232,56 @@ describe('the form', () => {
     });
 });
 
+describe('a lower pressure that is not below the upper one', () => {
+    const words = 'The lower number is usually smaller. Nothing was saved.';
+    const save = () =>
+        userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const asked = async () => {
+        await userEvent.type(screen.getByLabelText('Pulse (/min)'), '72');
+        await save();
+        signedIn({ errors: { pressure: words } }, `${vault}/values`);
+        act(() => {
+            post.mock.calls[0]![2]!.onError!({ pressure: words });
+            post.mock.calls[0]![2]!.onFinish!({} as never);
+        });
+    };
+
+    it('is a kind question, and the numbers stay as they were typed', async () => {
+        renderKit(<Values {...values} />);
+        await asked();
+        const dialog = screen.getByRole('alertdialog', {
+            name: 'Did you mix the two up?',
+        });
+        expect(dialog).toHaveTextContent(words);
+
+        await userEvent.click(
+            within(dialog).getByRole('button', {
+                name: 'Look at the numbers again',
+            }),
+        );
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByLabelText('Pulse (/min)')).toHaveValue('72');
+        expect(post).toHaveBeenCalledTimes(1);
+        await save();
+        expect(post.mock.calls[1]![1]).not.toHaveProperty('pressure_checked');
+    });
+
+    it('saves the same numbers when the reader says that they are right', async () => {
+        renderKit(<Values {...values} />);
+        await asked();
+        await userEvent.click(
+            screen.getByRole('button', { name: 'The numbers are right, save' }),
+        );
+
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(post.mock.calls[1]![1]).toEqual({
+            ...(post.mock.calls[0]![1] as object),
+            pressure_checked: true,
+        });
+    });
+});
+
 describe('the answer to a save', () => {
     it('says that a doctor was asked, and what to do until then', () => {
         renderKit(

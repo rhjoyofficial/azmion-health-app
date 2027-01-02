@@ -118,7 +118,7 @@ it('ends for a parent when the child leaves their records', function (): void {
 
 it('gives the original PDF to nobody but the own side, also with a link of the own side', function (): void {
     $caregiver = ActingFor::asCaregiver($this->person, ['vault_all']);
-    $original = (string) app(ItemPages::class)->originalLink($this->item, 'app.vault.files.show');
+    $original = (string) app(ItemPages::class)->original($this->item, 'app.vault.files.show')['url'];
 
     flkOpen($caregiver, $original)->assertNotFound();
 });

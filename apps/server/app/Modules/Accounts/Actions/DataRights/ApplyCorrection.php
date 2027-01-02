@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\DataRights;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Http\ETag;
 use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Profile\ComputeCompleteness;
@@ -15,8 +16,6 @@ use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\SwitchedOff;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Operations fix profile fields of a correction request (plan-WP-08 decision 32). Runs inside the transaction of
@@ -46,9 +45,7 @@ final class ApplyCorrection
      */
     public function handle(DataRightsRequest $request, array $fields, ?string $version): array
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a correction is applied inside the transaction that moves its request');
-        }
+        InTransaction::assert('a correction is applied inside the transaction that moves its request');
         if ($request->type !== 'correction' || array_diff(array_keys($fields), self::FIELDS) !== []) {
             throw new AccountsProblem('field_not_allowed');
         }

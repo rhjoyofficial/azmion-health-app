@@ -57,7 +57,7 @@ final class LabReportController
 
     public function open(OpenUploadRequest $request, #[CurrentUser] User $user, OpenUpload $open): JsonResponse
     {
-        $order = $this->toAdd($user, $request);
+        $order = $this->mayAdd($user, $request);
         $upload = $open->handle($user, $order->personId, $request->pageCount(), false, $request->originalBytes(), $order->id);
         $address = self::address($order->id)."/report/uploads/{$upload->id}";
 
@@ -67,7 +67,7 @@ final class LabReportController
 
     public function page(ReportPageRequest $request, #[CurrentUser] User $user, AddUploadPage $add): JsonResponse
     {
-        $order = $this->toAdd($user, $request);
+        $order = $this->mayAdd($user, $request);
         UploadProblem::answer(fn () => $add->handle($user, $order->personId, self::upload($request), $request->pageNo(), $request->picture(), $order->id));
 
         return response()->json(['page' => $request->pageNo()])->header('Cache-Control', 'no-store');
@@ -75,7 +75,7 @@ final class LabReportController
 
     public function giveUp(Request $request, #[CurrentUser] User $user, AbandonUpload $abandon): EmptyResponse
     {
-        $order = $this->toAdd($user, $request);
+        $order = $this->mayAdd($user, $request);
         $abandon->handle($user, $order->personId, self::upload($request), $order->id);
 
         return response()->noContent();
@@ -96,9 +96,10 @@ final class LabReportController
         return self::back(self::order($request), 'report_withdrawn');
     }
 
-    private function toAdd(User $user, Request $request): ReportOrder
+    /** Only whose record it is: each step asks again under its locks, in the transaction that writes. */
+    private function mayAdd(User $user, Request $request): ReportOrder
     {
-        return $this->orders->toAdd($user, self::order($request)) ?? throw new NotFoundHttpException;
+        return $this->orders->mayAdd($user, self::order($request)) ?? throw new NotFoundHttpException;
     }
 
     private static function back(string $orderId, string $toast): RedirectResponse

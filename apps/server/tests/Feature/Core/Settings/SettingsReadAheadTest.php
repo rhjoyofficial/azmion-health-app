@@ -23,6 +23,8 @@ beforeEach(function (): void {
     $this->clock = SettingsFixtures::boot();
     $this->target = SettingsFixtures::targets();
     $this->settings = app(SettingsService::class);
+    // The memory lives in a transaction of the app; the one of the test does not count.
+    DB::beginTransaction();
 });
 
 /** How many statements about settings $work sends. */
@@ -52,6 +54,13 @@ it('asks one statement for all keys that are named, and none when they are read'
             }
         }))->toBe(0)
         ->and($this->settings->int(SettingsFixtures::KEY))->toBe(15);
+});
+
+it('does nothing outside of a transaction, where the shared cache serves', function (): void {
+    DB::rollBack();
+
+    expect(readAheadAsked(fn () => $this->settings->readAhead(READ_AHEAD_KEYS)))->toBe(0)
+        ->and(readAheadAsked(fn () => $this->settings->int(SettingsFixtures::KEY)))->toBe(1);
 });
 
 it('reads a key that was not named as before', function (): void {

@@ -72,12 +72,13 @@ it('weighs the first Bangla patient-web page view', async () => {
  * The script the first page of a patient and of the staff starts, packed, without its words. Measured on the build before the
  * lists of pages and words left the first script of the website (27 Dec 2026): what a visitor saves, nobody else pays.
  *
- * 2 Jan 2027: 248,881 to 249,800 for the staff (249,432 to 249,571 measured, each build a little different). The guard around every page (kit/theme/page-guard.tsx) costs half a kB,
- * and without it one broken part leaves the whole page white. It goes down again with the menus that come later (plan-WP-26, lists).
+ * 2 Jan 2027: down to what is reached, 230,100 for the staff and 217,542 for a patient, each to the next hundred and 200 more, because two
+ * builds of the same tree differ a little. The menus and the names beside a folded menu come later (kit/navigation/later.ts), and the guard
+ * around every page (kit/theme/page-guard.tsx, half a kB) is in it: without it one broken part leaves the whole page white.
  */
 const SIGNED_IN_START = {
-    'patient/home': 248_032,
-    'admin/home': 249_800,
+    'patient/home': 217_800,
+    'admin/home': 230_300,
 };
 
 it('starts no more script on a signed-in page than before', async () => {
@@ -95,6 +96,26 @@ it('starts no more script on a signed-in page than before', async () => {
 
     for (const [name, ceiling] of Object.entries(SIGNED_IN_START)) {
         expect.soft(started[name]!.gzip, name).toBeLessThanOrEqual(ceiling);
+    }
+});
+
+// What places a window beside its button is 10 kB, and nobody needs it before a menu is opened: the menu of an account and the names
+// beside a folded menu come when the page stands (kit/navigation/later.ts). Until 2 Jan 2027 they were in the start: 248,595 for admin/home.
+it.each(Object.keys(SIGNED_IN_START))(
+    'starts %s without what only an open menu needs',
+    async (name) => {
+        const { start } = await kitCommands.pageWeight(name, 'bn', []);
+
+        expect(start.names).not.toContain('floating');
+    },
+);
+
+// The day of a doctor saves nothing, so it starts without the codes of the second step and the toast: 285,236 until 2 Jan 2027.
+it('starts the home of the console without what only a save needs', async () => {
+    const { start } = await kitCommands.pageWeight('console/home', 'bn', []);
+
+    for (const part of ['floating', 'toast', 'code-step', 'step-up-dialog']) {
+        expect.soft(start.names).not.toContain(part);
     }
 });
 

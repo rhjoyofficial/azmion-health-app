@@ -51,7 +51,7 @@ final class FamilyLists
     /** @return list<array<string, mixed>> FamilyGroupView of types/accounts-pages.d.ts, the held group first */
     public function forPage(User $viewer): array
     {
-        $groups = $this->groupsOf($viewer)->orderByRaw("(me.member_role = 'holder') DESC")->orderByDesc('me.joined_at')->orderBy('family_groups.id')
+        $groups = $this->groupsOf($viewer)->orderByRaw("(me.member_role = 'holder') DESC")->orderByDesc('me.joined_at')->orderByDesc('family_groups.id')
             ->limit(self::GROUPS_ON_PAGE)->get();
         $ids = array_values($groups->map(fn (FamilyGroup $group): string => $group->id)->all());
         $members = $this->members($viewer, $ids);

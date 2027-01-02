@@ -72,8 +72,6 @@
     "vault_pages.viewer.gone_open": "স্বাস্থ্য রেকর্ড খুলুন",
     "vault_pages.viewer.download": "এই পাতা ডাউনলোড করুন",
     "vault_pages.original.title": "মূল PDF",
-    "vault_pages.original.unchecked": "এই ফাইলটি ভাইরাসের জন্য পরীক্ষা করা হয়নি",
-    "vault_pages.original.unchecked_hint": "কোথা থেকে এসেছে তা বিশ্বাস করলে তবেই খুলুন।",
     "vault_pages.original.download": "মূল PDF ডাউনলোড করুন",
     "vault_pages.original.not_kept": "মূল PDF রাখা হয়নি। উপরের পাতাগুলো সম্পূর্ণ আছে।",
     "vault_pages.viewer.download_failed": "ডাউনলোড শুরু হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",

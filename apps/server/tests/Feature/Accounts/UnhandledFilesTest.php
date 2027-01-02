@@ -33,7 +33,7 @@ function uhfAccept(Person $person): ?array
 {
     app()->forgetScopedInstances();
     $request = DeletionFixtures::asked($person, test()->user);
-    $stop = app(DeletionChecks::class)->atAccept($request, test()->admin);
+    $stop = DB::transaction(fn () => app(DeletionChecks::class)->atAccept($request, test()->admin));
     $request->forceFill(['status' => 'cancelled'])->save();
 
     return $stop === null ? null : [$stop->refusal, $stop->blockers];

@@ -8,6 +8,7 @@ use App\Modules\Payments\Actions\Refunds\SettleBookingDebts;
 use App\Modules\Payments\Actions\Wallet\AdjustWallet;
 use App\Modules\Payments\Actions\Wallet\AskWalletPayout;
 use App\Modules\Payments\Actions\Wallet\DecideWalletPayout;
+use App\Modules\Payments\Http\Support\WalletPages;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Payments\Support\PayoutAccount;
@@ -361,3 +362,12 @@ it('finds every list by an index, and asks the database as often for one row as 
         }
     }
 })->with(['the dues of a person', 'my dues', 'the open dues of finance', 'the payouts of finance', 'the wallet']);
+
+it('shows the same first dues of one moment each time, in the order of their ids', function (): void {
+    $ids = array_map(static fn (int $n): string => sprintf('01980000-0000-7000-8000-%012d', $n), range(1, 25));
+    foreach (array_reverse($ids) as $id) {
+        PatientDue::factory()->create(['id' => $id, 'person_id' => $this->person->id, 'payer_user_id' => $this->user->id, 'amount_taka' => 10, 'created_at' => '2027-01-01 06:00:00+00']);
+    }
+
+    expect(array_column(app(WalletPages::class)->facts($this->user)['dues'], 'id'))->toBe(array_slice($ids, 0, 20));
+});

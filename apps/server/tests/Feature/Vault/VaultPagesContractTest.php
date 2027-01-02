@@ -56,7 +56,7 @@ const VPC_FIELDS = [
         'personName' => 'string', 'barName' => 'string | null', 'items' => 'VaultList<VaultItemRow>', 'addUrl' => 'string | null', 'timelineUrl' => 'string',
         'valuesUrl' => 'string', 'alertUrl' => 'string | null', 'familyUrl' => 'string | null', 'own?' => 'VaultIndexOwnSide',
     ],
-    'ItemOriginal' => ['url' => 'string | null'],
+    'ItemOriginal' => ['url' => 'string | null', 'check?' => "'waiting' | 'refused' | 'unchecked'"],
     'ItemDuplicate' => ['title' => 'string', 'url' => 'string'],
     'ItemChange' => ['version' => 'string', 'updateUrl' => 'string', 'deleteUrl' => 'string'],
     'ItemHide' => ['itemId' => 'string', 'hideUrl' => 'string | null', 'showAgainUrl' => 'string | null'],
@@ -206,7 +206,7 @@ const VPC_SCHEMAS = [
     'VaultItemOwn' => [
         ...VPC_API_ITEM, 'pages' => 'array of VaultItemPage', 'may_download' => 'boolean',
         'source' => 'string upload/consult/system/partner_lab/ocr', 'uploaded_by' => 'string|null',
-        'original' => 'object|null', 'original.url' => 'string|null',
+        'original' => 'object|null', 'original.url' => 'string|null', 'original.check?' => 'string waiting/refused/unchecked',
         'duplicate_of' => 'object|null', 'duplicate_of.id' => 'string uuid', 'duplicate_of.title' => 'string',
         'hidden_rule_id' => 'string|null uuid',
     ],

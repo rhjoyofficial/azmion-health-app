@@ -85,3 +85,17 @@ export type SharedMenuCounts = Record<string, number>;
  * The key is there only on a signed-in page and while something is unread.
  */
 export type SharedUnreadNotices = number;
+
+/**
+ * The shared prop `dutyAlerts` (App\Modules\Vault\Support\DutyAlertWord): dangerous values that nobody has taken yet, for who sits at the
+ * desk of the alerts now. The key is there only while one waits; a page that asks again gets null when none does any more.
+ */
+export type SharedDutyAlerts = {
+    waiting: number;
+    /** When the newest of them came: a newer one rings at once. */
+    newestAt: string;
+    /** The minutes a doctor has to take one: after them it rings again. */
+    againMinutes: number;
+    /** This doctor talks with a patient now: the word, and no sound. */
+    isInCall: boolean;
+};

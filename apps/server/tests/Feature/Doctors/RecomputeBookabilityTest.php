@@ -20,12 +20,12 @@ beforeEach(function (): void {
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     $this->doctor = CalendarFixtures::doctor();
     CalendarFixtures::everyDay($this->doctor, '09:00', '09:30');
-    app(RecomputeBookability::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(RecomputeBookability::class)->handle($this->doctor));
 });
 
 function wp11cBookability(string $doctorId, ?bool $was = null): array
 {
-    $answer = app(RecomputeBookability::class)->handle($doctorId, $was);
+    $answer = DB::transaction(fn (): array => app(RecomputeBookability::class)->handle($doctorId, $was));
     expect(DB::table('doctors')->where('id', $doctorId)->value('is_bookable'))->toBe($answer['is']);
 
     return [$answer['was'], $answer['is']];
@@ -81,14 +81,14 @@ it('never gives an applicant or a doctor without a primary speciality bookabilit
 it('stays quiet over a renewal: the answer never changed, no free time changed, the calendar grew', function (): void {
     $old = DB::table('doctor_credentials')->where('doctor_id', $this->doctor)->value('id');
     DB::table('doctor_credentials')->where('id', $old)->update(['expires_on' => '2027-01-20']);
-    app(RecomputeBookability::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(RecomputeBookability::class)->handle($this->doctor));
     $before = DB::table('slots')->where('doctor_id', $this->doctor)->where('status', 'open')->orderBy('id')->get()->all();
 
     // Decision 16: the old one is superseded first, and the database takes bookability away in the middle.
     DB::table('doctor_credentials')->where('id', $old)->update(['status' => 'superseded']);
     expect(DB::table('doctors')->where('id', $this->doctor)->value('is_bookable'))->toBeFalse();
     CalendarFixtures::registration($this->doctor, '2027-01-25');
-    $answer = app(RecomputeBookability::class)->handle($this->doctor, was: true);
+    $answer = DB::transaction(fn (): array => app(RecomputeBookability::class)->handle($this->doctor, was: true));
 
     expect([$answer['was'], $answer['is']])->toBe([true, true])
         ->and($answer['slots'])->toBe(['kept' => [], 'made' => 5, 'withdrawn' => 0, 'blocked' => 0, 'reopened' => 0])
@@ -105,14 +105,14 @@ it('withdraws the free times after an earlier end date though the doctor stays b
 it('lists the taken times when it takes bookability away', function (): void {
     CalendarFixtures::hold($slot = CalendarFixtures::slotAt($this->doctor, '2027-01-17 09:00'));
     DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
-    $answer = app(RecomputeBookability::class)->handle($this->doctor, was: true);
+    $answer = DB::transaction(fn (): array => app(RecomputeBookability::class)->handle($this->doctor, was: true));
 
     expect(array_column($answer['slots']['kept'], 'release_to', 'id'))->toBe([$slot => 'blocked']);
 });
 
 it('leaves the version of the doctor alone when the answer is the same', function (): void {
     $before = DB::table('doctors')->where('id', $this->doctor)->value('updated_at');
-    app(RecomputeBookability::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(RecomputeBookability::class)->handle($this->doctor));
 
     expect(DB::table('doctors')->where('id', $this->doctor)->value('updated_at'))->toBe($before);
 });
@@ -132,6 +132,6 @@ it('tells the other modules after the commit, and only when the answer changed',
 });
 
 it('refuses an unknown doctor and a call outside a transaction', function (): void {
-    expect(fn () => app(RecomputeBookability::class)->handle('00000000-0000-7000-8000-000000000000'))->toThrow(ModelNotFoundException::class);
+    expect(fn () => DB::transaction(fn () => app(RecomputeBookability::class)->handle('00000000-0000-7000-8000-000000000000')))->toThrow(ModelNotFoundException::class);
     CalendarFixtures::withoutTransaction(fn () => expect(fn () => app(RecomputeBookability::class)->handle($this->doctor))->toThrow(LogicException::class));
 });

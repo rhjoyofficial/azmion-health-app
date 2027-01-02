@@ -33,7 +33,7 @@ final class VaultPapers
         return app(FileStore::class)->storeGenerated(ObjectPath::vaultPage($personId), $bytes, $mime, null, $personId);
     }
 
-    /** A `files` row under that key without an object, made at $madeAt. @param array<string, mixed> $values */
+    /** A `files` row under that key without an object, made at $madeAt: a page picture as we write it ourselves, so the scanner is not asked. @param array<string, mixed> $values */
     public static function row(string $personId, ?CarbonImmutable $madeAt = null, array $values = []): string
     {
         return self::rows($personId, 1, $madeAt, $values)[0];
@@ -49,6 +49,7 @@ final class VaultPapers
             $rows[] = $values + [
                 'id' => $id, 'bucket' => 'vault', 'object_key' => "persons/{$personId}/pages/2027/01/{$id}", 'mime' => 'image/jpeg', 'size_bytes' => 10,
                 'sha256' => DB::raw("decode(md5('{$id}') || md5('{$id}'), 'hex')"), 'encryption' => 'bucket', 'owner_person_id' => $personId,
+                'scan_state' => 'not_needed', 'scan_next_at' => null,
                 'created_at' => $madeAt->format('Y-m-d H:i:s.uP'), 'updated_at' => $madeAt->format('Y-m-d H:i:s.uP'),
             ];
         }

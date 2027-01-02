@@ -223,10 +223,12 @@ export type VaultIndexPageProps = {
 /** The kept original of a paper that was added as a PDF. */
 export type ItemOriginal = {
     /**
-     * Why: the download, with "this file was not checked for viruses"; null = the page says that the original was not kept.
+     * Why: the download; null = the page says that the original was not kept, or why it waits (`check`).
      * Signed and short-lived. Who: own side. Basis: CR-30, D7, D14.
      */
     url: string | null;
+    /** Why: no link because the scanner stands in the way; ABSENT otherwise. Who: own side. Basis: plan-WP-25 D25. */
+    check?: 'waiting' | 'refused' | 'unchecked';
 };
 
 /** Another paper of this person with the same first page. */
@@ -776,7 +778,7 @@ export type ValuesForm = {
     maxValues: number;
     /** Why: the time in Dhaka, `YYYY-MM-DDTHH:MM`: the first answer to "when", not the clock of the device. Who: own side, caregiver. Basis: D26. */
     now: string;
-    /** Why: POST { source, vault_item_id, values: [{ type_id, number, observed_at, ref_low, ref_high }] }. Who: own side, caregiver. Basis: route POST .../vault/values. */
+    /** Why: POST { source, vault_item_id, values: [{ type_id, number, observed_at, ref_low, ref_high }], pressure_checked? }; the error `pressure` is a question, and nothing is saved yet. Who: own side, caregiver. Basis: route POST .../vault/values. */
     saveUrl: string;
 };
 

@@ -94,6 +94,10 @@ it('walks every row exactly once in ascending order and on a column full of ties
     ['-rank', 'rank desc, id desc'],
 ]);
 
+it('walks no list that somebody has sorted before: its cursor would not hold that order', function (): void {
+    expect(fn () => ListQuery::from(Request::create('/'))->cursor(KitListItem::query()->orderBy('rank')))->toThrow(LogicException::class);
+});
+
 it('keeps filters on every page of the walk', function (): void {
     expect(kitWalk('limit=6&filter[status]=open'))->toBe(kitExpectedOrder('created_at desc, id desc', 'open'));
 });

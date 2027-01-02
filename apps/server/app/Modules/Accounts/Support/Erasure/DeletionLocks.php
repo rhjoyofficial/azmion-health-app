@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support\Erasure;
 
+use App\Core\Database\InTransaction;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
@@ -14,7 +15,6 @@ use App\Modules\Foundation\Support\SecondStepLock;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The locks under which a deletion is warned of, stopped or carried out (plan-WP-08 decision 33, "Lock order"): (1) every
@@ -56,9 +56,7 @@ final class DeletionLocks
      */
     public function take(string $requestId): ?DataRightsRequest
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the locks of a deletion live in the transaction that acts on it');
-        }
+        InTransaction::assert('the locks of a deletion live in the transaction that acts on it');
         $this->around($this->requests->find($requestId)->person_id);
         $request = DataRightsRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 
@@ -72,9 +70,7 @@ final class DeletionLocks
      */
     public function around(string $personId): Person
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the locks of a deletion live in the transaction that acts on it');
-        }
+        InTransaction::assert('the locks of a deletion live in the transaction that acts on it');
         $groups = $this->groupsOf($personId);
         foreach ($groups as $groupId) {
             $this->families->lock($groupId);

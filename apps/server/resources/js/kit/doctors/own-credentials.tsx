@@ -10,6 +10,7 @@ import { StatusBadge } from '@/kit/display/status-badge';
 import type { StatusStyle } from '@/kit/display/status-badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { FileCheckNote } from '@/kit/feedback/file-check-note';
 import { formatBytes } from '@/kit/forms/parse';
 import { formatDate, formatDateTime } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -67,7 +68,17 @@ function OwnFile({ file, index }: { file: OwnDocumentFile; index: number }) {
                 <span className="text-caption-regular text-text-secondary">
                     {facts.join(' · ')}
                 </span>
-                {isPdf ? (
+                {file.check === undefined ? null : (
+                    <FileCheckNote
+                        check={file.check}
+                        onAgain={() =>
+                            new Promise<void>((over) => {
+                                router.reload({ onFinish: () => over() });
+                            })
+                        }
+                    />
+                )}
+                {isPdf && file.check === undefined ? (
                     <span className="text-caption-regular text-text-secondary">
                         {file.link && file.openUntil
                             ? t('doctors.document.open_until', {

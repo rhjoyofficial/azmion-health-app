@@ -138,6 +138,8 @@ export type OwnDocumentFile = {
     openUntil: IsoTime | null;
     /** The signed link; null for a PDF whose time is over ("Only our reviewers can open this file now"). */
     link: string | null;
+    /** No link because the virus scanner stands in the way; ABSENT otherwise (plan-WP-25 decision 25). */
+    check?: 'waiting' | 'refused' | 'unchecked';
 };
 
 /** A credential as its OWNER sees it (DC-02, DC-03, DC-26). */
@@ -756,8 +758,10 @@ export type ReviewFile = {
      * `under_review`, `approved` or `suspended`. Else null (then `askLink`).
      */
     link: string | null;
-    /** POST { reason }: ReviewFileLinkAnswer; null while `link` is given. */
+    /** POST { reason }: ReviewFileLinkAnswer; null while `link` or `check` is given. */
     askLink: string | null;
+    /** No link and no `askLink` because the virus scanner stands in the way; ABSENT otherwise (plan-WP-25 decision 25). */
+    check?: 'waiting' | 'refused' | 'unchecked';
     /** The reader opened it before; a reminder, no wall. Null on the own record. */
     isOpened: boolean | null;
 };

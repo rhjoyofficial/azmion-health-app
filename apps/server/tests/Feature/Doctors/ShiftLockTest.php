@@ -19,6 +19,8 @@ beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     $this->doctor = CalendarFixtures::doctor();
     $this->shift = CalendarFixtures::shift([$this->doctor], '2027-01-17 09:00', '2027-01-17 13:00');
+    // Asked as the Action asks that changes the calendar: inside its transaction. The one of the test does not count.
+    DB::beginTransaction();
 });
 
 /** @return list<string> */

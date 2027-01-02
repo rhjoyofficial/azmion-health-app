@@ -28,6 +28,7 @@ final class SmallAccount
             throw new RuntimeException("{$file} is not there: compose.yaml mounts it for the tests");
         }
         $name = self::NAME.getmypid();
+        self::holdTables();
         $lines = array_filter(file($file) ?: [], static fn (string $line): bool => ! str_starts_with($line, '\\') && ! str_starts_with($line, '--'));
         DB::unprepared(strtr(implode('', $lines), [
             ':"runtime"' => $name,
@@ -39,6 +40,23 @@ final class SmallAccount
         RuntimeAccount::settle();
 
         return $name;
+    }
+
+    /**
+     * Rights stand in the row of the table in pg_class, and the tidying of PostgreSQL (autovacuum) writes its counts into the same row. Without this
+     * it took a table after the rights were given, waited for them, and a test that said ANALYZE waited for the table: a deadlock. Now it lets go
+     * of a table it has and passes the others over until the test is done. Readers and writers of rows notice nothing.
+     */
+    private static function holdTables(): void
+    {
+        DB::unprepared(<<<'SQL'
+            DO $hold$
+            BEGIN
+                EXECUTE (SELECT 'LOCK TABLE '||string_agg(c.oid::regclass::text, ', ' ORDER BY c.oid)||' IN SHARE UPDATE EXCLUSIVE MODE'
+                    FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p'));
+            END
+            $hold$
+            SQL);
     }
 
     /** From here on the connection is this account, as if it had signed in with it. SET ROLE would leave the owner behind it in session_user. */

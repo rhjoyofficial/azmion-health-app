@@ -23,7 +23,7 @@ beforeEach(function (): void {
     $this->doctor = CalendarFixtures::doctor();
     $this->login = ScheduleFixtures::login($this->doctor);
     CalendarFixtures::block($this->doctor, 7, '09:00', '11:00');
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
     $this->token = FlowsFixtures::bareToken($this->login, ['app:doctor']);
 });
 

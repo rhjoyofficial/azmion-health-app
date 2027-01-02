@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Actions\Review;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
@@ -13,7 +14,6 @@ use App\Modules\Doctors\Support\DutyMove;
 use App\Modules\Doctors\Support\EmptySeats;
 use App\Modules\Doctors\Support\ShiftLock;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * What happens whenever a doctor loses the right to work: suspended, a registration that ended, or left (plan-WP-11
@@ -39,9 +39,7 @@ final class TakeWorkAway
      */
     public function handle(string $doctorId, string $cause, bool $was, ?User $actor = null, ?array $lost = null): array
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('TakeWorkAway must run inside the transaction that changed the doctor.');
-        }
+        InTransaction::assert('TakeWorkAway must run inside the transaction that changed the doctor.');
         $changes = $this->recompute->handle($doctorId, $was);
 
         $lost ??= $this->empty->of($doctorId);

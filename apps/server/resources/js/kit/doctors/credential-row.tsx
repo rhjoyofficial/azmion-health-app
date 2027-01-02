@@ -14,6 +14,7 @@ import { PdfViewer } from '@/kit/content/pdf-viewer';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { FileCheckNote } from '@/kit/feedback/file-check-note';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -45,8 +46,8 @@ export function CredentialRow({
     children,
 }: {
     credential: ReviewCredential;
-    /** Asks the server for the page's documents again, once a link has lived its minutes. */
-    onRenew: () => void;
+    /** Asks the server for the page's documents again, once a link has lived its minutes or the scanner has looked; over with the answer. */
+    onRenew: () => void | Promise<void>;
     /** What the reader can do with the document. */
     children?: ReactNode;
 }) {
@@ -55,9 +56,14 @@ export function CredentialRow({
     const name = credential.typeName[locale];
     // What was opened on this page: the server says it only with the next page.
     const [openedHere, setOpenedHere] = useState<number[]>([]);
+    // A file the scanner stands in front of can be opened by nobody: `checks` says that, not the reminder to open it.
     const closed = credential.files.filter(
-        (file, index) => file.isOpened === false && !openedHere.includes(index),
+        (file, index) =>
+            file.isOpened === false &&
+            file.check === undefined &&
+            !openedHere.includes(index),
     ).length;
+    const checks = credential.files.flatMap((file) => file.check ?? []);
     const facts = [
         [t('doctors_admin.credential.number'), credential.number],
         [
@@ -148,6 +154,14 @@ export function CredentialRow({
                     ))}
                 </ul>
             )}
+            {/* The server refuses to accept it too (DecideCredential). */}
+            {children && checks.length > 0 ? (
+                <p className="text-body-strong text-text-primary">
+                    {checks.every((check) => check === 'waiting')
+                        ? t('doctors_admin.file.not_yet_checked')
+                        : t('doctors_admin.file.can_not_accept')}
+                </p>
+            ) : null}
             {/* A reminder beside the choice and no wall: a colleague may have looked at it together with the reader. */}
             {children && closed > 0 ? (
                 <p className="text-body-strong text-text-primary">
@@ -192,7 +206,7 @@ function FileOfDocument({
     file: ReviewFile;
     number: number;
     document: string;
-    onRenew: () => void;
+    onRenew: () => void | Promise<void>;
     onOpened: () => void;
 }) {
     const { t } = useI18n();
@@ -238,7 +252,7 @@ function FileOfDocument({
         }
 
         setWaitsForNew(true);
-        onRenew();
+        void onRenew();
     };
     const askWithReason = async (reason?: string) => {
         setBusy(true);
@@ -297,6 +311,13 @@ function FileOfDocument({
                     </Button>
                 )}
             </div>
+            {file.check === undefined ? null : (
+                <FileCheckNote
+                    reader
+                    check={file.check}
+                    onAgain={async () => onRenew()}
+                />
+            )}
             {refusal === null ? null : (
                 <p role="alert" className="text-body text-text-danger">
                     {refusal}

@@ -6,12 +6,11 @@ namespace App\Modules\Accounts\Actions\Invitations;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\SentInvitations;
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\FamilyMember;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Ends what an account has sent, of every kind, when it is locked or taken back by its owner (review RW8AF, F1), and the
@@ -31,9 +30,7 @@ final class EndSentInvitations implements SentInvitations
 
     public function endAll(string $userId, string $reason): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the invitations of an account end in the transaction that holds its row');
-        }
+        InTransaction::assert('the invitations of an account end in the transaction that holds its row');
         $this->end(AccountInvitation::query()->where('invited_by', $userId), $reason);
     }
 

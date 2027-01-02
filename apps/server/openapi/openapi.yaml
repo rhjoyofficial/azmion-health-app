@@ -5971,7 +5971,7 @@ paths:
         post:
             operationId: recordOwnObservations
             summary: 'Save one to ten measured values, all or none. A dangerous one asks a doctor on duty.'
-            description: 'Problems: values_not_open (409), not_plausible, unit_not_checked, danger_check_not_ready, value_type_unknown, range_wrong, observed_in_future, observed_before_birth (422). Each of them saves nothing, and its words say so and what to do: show them as they are.'
+            description: 'Problems: values_not_open (409), not_plausible, unit_not_checked, danger_check_not_ready, value_type_unknown, range_wrong, observed_in_future, observed_before_birth, pressure_mixed_up (422). The last one is a question: the lower pressure is not below the upper one, and with pressure_checked the same numbers are saved as they are. Each of them saves nothing, and its words say so and what to do: show them as they are.'
             tags: [Vault]
             security:
                 - bearer: []
@@ -6018,6 +6018,9 @@ paths:
                                             ref_high:
                                                 type: [string, 'null']
                                                 maxLength: 20
+                                pressure_checked:
+                                    type: boolean
+                                    description: 'The person was asked about pressure_mixed_up and said that the numbers are right.'
             responses:
                 '201': { $ref: '#/components/responses/ObservationsSaved' }
                 '401': { $ref: '#/components/responses/Problem' }
@@ -6200,7 +6203,7 @@ paths:
         post:
             operationId: recordProfileObservations
             summary: 'Save one to ten measured values, all or none. A dangerous one asks a doctor on duty.'
-            description: 'Problems: values_not_open (409), not_plausible, unit_not_checked, danger_check_not_ready, value_type_unknown, range_wrong, observed_in_future, observed_before_birth (422). Each of them saves nothing, and its words say so and what to do: show them as they are.'
+            description: 'Problems: values_not_open (409), not_plausible, unit_not_checked, danger_check_not_ready, value_type_unknown, range_wrong, observed_in_future, observed_before_birth, pressure_mixed_up (422). The last one is a question: the lower pressure is not below the upper one, and with pressure_checked the same numbers are saved as they are. Each of them saves nothing, and its words say so and what to do: show them as they are.'
             tags: [Vault]
             security:
                 - bearer: []
@@ -6248,6 +6251,9 @@ paths:
                                             ref_high:
                                                 type: [string, 'null']
                                                 maxLength: 20
+                                pressure_checked:
+                                    type: boolean
+                                    description: 'The person was asked about pressure_mixed_up and said that the numbers are right.'
             responses:
                 '201': { $ref: '#/components/responses/ObservationsSaved' }
                 '401': { $ref: '#/components/responses/Problem' }
@@ -8804,6 +8810,10 @@ components:
                 url: { type: string }
                 seconds: { type: integer }
                 recorded_at: { type: string, format: date-time }
+                check:
+                    description: 'Only while the virus scanner stands in the way; `url` answers 409 then. waiting = being checked, ask again in a minute; refused or unchecked (not read to the end) = it can never be played, record it again.'
+                    type: string
+                    enum: [waiting, refused, unchecked]
         Intake:
             type: object
             additionalProperties: false
@@ -10796,8 +10806,12 @@ components:
                     required: [url]
                     properties:
                         url:
-                            description: 'A signed link, null when the original was not kept. Who: the own side. FHIR content.attachment.url.'
+                            description: 'A signed link, null when the original was not kept or `check` is there. Who: the own side. FHIR content.attachment.url.'
                             type: [string, 'null']
+                        check:
+                            description: 'Only while the virus scanner stands in the way: waiting = being checked, ask again in a minute; refused or unchecked (not read to the end) = it can never be opened. Who: the own side. Not in FHIR.'
+                            type: string
+                            enum: [waiting, refused, unchecked]
                 duplicate_of:
                     description: 'Another paper with the same first page, or null. Who: the own side. Not in FHIR.'
                     type: [object, 'null']

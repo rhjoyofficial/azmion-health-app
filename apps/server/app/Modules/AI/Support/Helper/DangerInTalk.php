@@ -54,7 +54,7 @@ final readonly class DangerInTalk
     /** @return list<string> */
     private function before(AiChatSession $talk): array
     {
-        return array_values(AiChatMessage::query()->where('session_id', $talk->id)->where('role', 'user')->orderByDesc('sent_at')->limit(self::LINES_BEFORE)
+        return array_values(AiChatMessage::query()->where('session_id', $talk->id)->where('role', 'user')->orderByDesc('sent_at')->orderByDesc('id')->limit(self::LINES_BEFORE)
             ->get(['id', 'session_id', 'body_enc'])->reverse()->map(static fn (AiChatMessage $line): string => $line->body_enc)->all());
     }
 }

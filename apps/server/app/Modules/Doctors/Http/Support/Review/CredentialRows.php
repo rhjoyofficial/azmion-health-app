@@ -123,14 +123,16 @@ final class CredentialRows
             [$file, $count] = $page;
             $isPicture = CredentialFilePolicy::isPicture($file);
             $link = $this->answer->link($reader, $file);
+            $check = $link === null ? $this->answer->check($file) : null;
 
             return [
                 'kind' => $isPicture ? 'picture' : 'pdf',
                 'sizeBytes' => $file->size_bytes,
                 'pageCount' => $isPicture ? null : ($count === null ? null : (int) $count),
                 'link' => $link,
-                'askLink' => $link === null ? PublicUrl::to("/admin/doctors/credential-files/{$file->id}/link") : null,
+                'askLink' => $link === null && $check === null ? PublicUrl::to("/admin/doctors/credential-files/{$file->id}/link") : null,
                 'isOpened' => $opened === null ? null : in_array(strtolower($file->id), $opened, true),
+                ...($check === null ? [] : ['check' => $check]),
             ];
         }, $pages));
     }

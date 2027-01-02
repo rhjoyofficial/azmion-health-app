@@ -14,7 +14,13 @@ use Carbon\CarbonImmutable;
 interface PartnerOrderRight
 {
     /**
-     * The order, when this login may add a report to it now. It holds the row of the order until the transaction of the caller ends, so
+     * The first look, before any transaction: whose record is it, and is there any sense in going on? It holds nothing, so nothing may be
+     * written on its word: the transaction that writes asks toAdd() under its locks. Null as there.
+     */
+    public function mayAdd(User $user, string $orderId): ?ReportOrder;
+
+    /**
+     * The order, when this login may add a report to it now. Inside a transaction only: it holds the row of the order until that ends, so
      * the record asks it after its lock of the person. Null: not this partner's, not that far, over for too long, or labs send no reports.
      */
     public function toAdd(User $user, string $orderId): ?ReportOrder;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Notify;
 
+use App\Core\Database\InTransaction;
 use Closure;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ final class BesideTheChange
             // Inside another transaction this is a savepoint; on its own it runs again by itself.
             DB::transaction($write, 2);
         } catch (Throwable $fault) {
-            if (DB::transactionLevel() > 0 && app(ConcurrencyErrorDetector::class)->causedByConcurrencyError($fault)) {
+            if (InTransaction::isOpen() && app(ConcurrencyErrorDetector::class)->causedByConcurrencyError($fault)) {
                 throw $fault;
             }
             report($fault);

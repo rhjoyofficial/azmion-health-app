@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Support;
 
+use App\Core\Database\InTransaction;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,6 @@ final class CmsTransaction
      */
     public static function run(Closure $work): mixed
     {
-        return DB::transactionLevel() > 0 ? $work() : DB::transaction($work, 2);
+        return InTransaction::isOpen() ? $work() : DB::transaction($work, 2);
     }
 }

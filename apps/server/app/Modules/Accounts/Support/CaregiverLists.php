@@ -30,10 +30,10 @@ final class CaregiverLists
     {
         $managed = $this->people->managed($viewer, self::ON_PAGE);
         $refs = array_column($managed, null, 'personId');
-        $given = $this->links->live()->whereIn('person_id', array_keys($refs))->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+        $given = $this->links->live()->whereIn('person_id', array_keys($refs))->orderByDesc('accepted_at')->orderByDesc('id')->limit(self::ON_PAGE)->get();
         $caring = $this->links->live()->where('caregiver_user_id', $viewer->id)
             ->whereIn('person_id', Person::query()->open()->select('id'))
-            ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+            ->orderByDesc('accepted_at')->orderByDesc('id')->limit(self::ON_PAGE)->get();
         $links = $given->concat($caring)->pluck('id');
         $scopes = $this->scopes($links);
         $covered = $this->agreement->among($links->all(), CaregiverAgreement::CONSULT_FORM);
@@ -42,7 +42,7 @@ final class CaregiverLists
             ->selectRaw(SwitchedOff::sql('persons.id').' AS is_off')->get()->keyBy('user_id');
         $caredFor = Person::query()->whereIn('id', $caring->pluck('person_id'))->pluck('display_name', 'id');
         $pending = AccountInvitation::query()->where('kind', 'caregiver')->whereIn('person_id', array_keys($refs))->where('status', 'pending')
-            ->where('expires_at', '>', $this->clock->now())->orderByDesc('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+            ->where('expires_at', '>', $this->clock->now())->orderByDesc('created_at')->orderByDesc('id')->limit(self::ON_PAGE)->get();
 
         return [
             'given' => array_values($given->map(fn (CaregiverLink $link): array => [
@@ -91,7 +91,7 @@ final class CaregiverLists
     {
         $off = Person::query()->whereNull('deleted_at')->whereNull('erased_at')->whereRaw(SwitchedOff::sql('persons.id'));
         $links = $this->links->live()->where('caregiver_user_id', $viewer->id)->whereIn('person_id', (clone $off)->select('id'))
-            ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+            ->orderByDesc('accepted_at')->orderByDesc('id')->limit(self::ON_PAGE)->get();
         $names = $off->whereIn('id', $links->pluck('person_id'))->pluck('display_name', 'id');
 
         return array_values($links->map(fn (CaregiverLink $link): array => [
@@ -111,7 +111,7 @@ final class CaregiverLists
     {
         $links = $this->links->live()->where('caregiver_user_id', $viewer->id)
             ->whereIn('person_id', Person::query()->select('id')->whereNotNull('deleted_at')->whereNull('erased_at'))
-            ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+            ->orderByDesc('accepted_at')->orderByDesc('id')->limit(self::ON_PAGE)->get();
         // The last row wins: the newest membership of each person.
         $relations = FamilyMember::query()->whereIn('person_id', $links->pluck('person_id'))->where('member_role', 'dependant')
             ->orderBy('joined_at')->orderBy('id')->pluck('relationship', 'person_id');

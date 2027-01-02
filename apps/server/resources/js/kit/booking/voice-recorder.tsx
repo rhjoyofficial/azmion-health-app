@@ -21,6 +21,7 @@ import { Button } from '@/kit/actions/button';
 import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { FileCheckNote } from '@/kit/feedback/file-check-note';
 import { OtherErrors } from '@/kit/forms/other-errors';
 import { VoicePlayer } from '@/kit/media/voice-player';
 import { formatClock } from '@/kit/booking/clock';
@@ -541,12 +542,20 @@ function StoredNote({
             <p className="text-small text-text-secondary">
                 <DateText value={note.recordedAt} mode="datetime" />
             </p>
-            <VoicePlayer
-                url={note.url}
-                recordedAt={note.recordedAt}
-                label={t('booking_steps.voice.listen_stored')}
-                renew={freshUrl}
-            />
+            {note.url === null ? (
+                <FileCheckNote
+                    recording
+                    check={note.check ?? 'waiting'}
+                    onAgain={freshUrl}
+                />
+            ) : (
+                <VoicePlayer
+                    url={note.url}
+                    recordedAt={note.recordedAt}
+                    label={t('booking_steps.voice.listen_stored')}
+                    renew={freshUrl}
+                />
+            )}
             {removeUrl === null ? null : (
                 <Button
                     variant="ghost"

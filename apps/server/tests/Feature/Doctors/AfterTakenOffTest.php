@@ -34,7 +34,7 @@ beforeEach(function (): void {
     $this->shift = RosterFixtures::live($this->boss, [$this->duty], '2027-01-17 08:00', '2027-01-17 20:00');
     // Runs already, and goes on after the first one.
     $this->second = RosterFixtures::live(RosterFixtures::doctor(['SUP'], 'Second boss'), [RosterFixtures::doctor(['DUT'], 'Third')], '2027-01-17 09:00', '2027-01-17 21:00');
-    app(ReconcileSlots::class)->handle($this->duty->id);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->duty->id));
     $this->add = fn (DutyShift $shift) => app(AddShiftMember::class)->handle($this->ops, $shift, $this->duty->id, MemberRole::DutyDoctor, RosterFixtures::version($shift), 'Plan');
     $this->today = fn (): array => CalendarFixtures::starts($this->duty->id, '2027-01-17');
 
@@ -95,7 +95,7 @@ it('meets the patients who booked meanwhile when a planner opens the seat again,
 
 it('keeps the free times away while the seat is only switched off', function (): void {
     app(SetDutyStatus::class)->handle(RosterFixtures::login($this->duty), DutyAvailability::Off);
-    app(ReconcileSlots::class)->handle($this->duty->id);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->duty->id));
 
     expect(($this->today)())->toBe([])
         ->and(RosterFixtures::refused(fn () => ($this->add)($this->second))[0])->toBe('shift_overlap');

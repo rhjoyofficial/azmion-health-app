@@ -49,7 +49,7 @@ it('puts the new registration in the place of the old one, and nothing is lost o
     $doctor = ReviewFixtures::doctor('2027-01-20');
     CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
     CalendarFixtures::everyDay($doctor->id, '10:00', '11:00');
-    app(ReconcileSlots::class)->handle($doctor->id);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
     $before = DB::table('slots')->where('doctor_id', $doctor->id)->where('status', 'open')->orderBy('starts_at')->pluck('id')->all();
     $old = wp11b_registrationOf($doctor);
     $new = ReviewFixtures::paper($doctor, 'bmdc_registration', 'pending', ['replaces_id' => $old->id, 'expires_on' => '2032-01-20']);
@@ -135,7 +135,7 @@ function wp11b_heldTimes(string $validUntil): array
     $doctor = ReviewFixtures::doctor($validUntil);
     CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
     CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
-    app(ReconcileSlots::class)->handle($doctor->id);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
     CalendarFixtures::hold($soon = CalendarFixtures::slotAt($doctor->id, '2027-01-16 20:00'));
     CalendarFixtures::hold($later = CalendarFixtures::slotAt($doctor->id, '2027-01-18 20:00'));
 

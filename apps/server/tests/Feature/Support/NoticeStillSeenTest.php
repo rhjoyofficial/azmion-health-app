@@ -268,12 +268,21 @@ it('leads the patient to the booking, and the doctor to the writing page, after 
     wp15b_titleOnly($this->user, 'consult.not_signed');
 });
 
+it('tells whoever sent a file that it was stopped and what to do now, and shows no words when the row names a person', function (string $key): void {
+    NoticeFixtures::row($this->user, $key);
+    wp15b_whole($this->user, $key, null);
+
+    // Ours name nobody (TellOfRefusedFileJob). One that does is none of ours.
+    NoticeFixtures::row($this->doctorLogin, $key, ['person' => $this->person->id]);
+    wp15b_titleOnly($this->doctorLogin, $key);
+})->with(['files.refused', 'files.unchecked']);
+
 it('has a branch for the first word of every notice that the app shows', function (): void {
     $areas = DB::table('notification_templates')->where('channel', 'in_app')->distinct()->pluck('key')->map(fn (string $key): string => Str::before($key, '.'))->unique()->values()->all();
 
     // A new word here needs its answer in ReadableNotices and a test like those below, or its notices have a title and nothing else.
     expect($areas)->toEqualCanonicalizing([
-        'accounts', 'assist', 'booking', 'call', 'chat', 'complaint', 'consult', 'doctor', 'money', 'order', 'perks', 'prescription', 'record', 'recording', 'referral',
+        'accounts', 'assist', 'booking', 'call', 'chat', 'complaint', 'consult', 'doctor', 'files', 'money', 'order', 'perks', 'prescription', 'record', 'recording', 'referral',
         'review', 'security', 'staff', 'support', 'system', 'vault',
     ])->and(DB::table('notification_templates')->where('channel', 'in_app')->where('key', 'like', 'vault.%')->distinct()->pluck('key')->all())->toEqualCanonicalizing([
         'vault.share.received', 'vault.share.started', 'vault.report_withdrawn', 'vault.report_withdrawn.doctor',
