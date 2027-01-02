@@ -102,7 +102,7 @@ export default function DutyBoard(props: DutyBoardPage) {
                                 </dl>
                                 <p className="text-body text-text-primary">
                                     {t('duty_desk.board.ends', {
-                                        time: format.time(shift.endsAt),
+                                        time: format.moment(shift.endsAt),
                                     })}
                                 </p>
                                 <div className="flex flex-wrap gap-3">
@@ -249,7 +249,7 @@ function Patient({
                 <p className="text-body text-text-secondary">
                     {t(`duty_desk.patient.mode.${row.mode}`)},{' '}
                     {t('duty_desk.line.since', {
-                        time: format.time(row.enteredAt),
+                        time: format.moment(row.enteredAt),
                     })}
                 </p>
                 {row.doctorName === null ? null : (
@@ -260,7 +260,7 @@ function Patient({
                               })
                             : t('duty_desk.line.with', {
                                   name: row.doctorName,
-                                  time: format.time(row.assignedAt),
+                                  time: format.moment(row.assignedAt),
                               })}
                     </p>
                 )}

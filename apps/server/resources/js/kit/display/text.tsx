@@ -4,6 +4,7 @@
 import {
     formatDate,
     formatDateTime,
+    formatMoment,
     formatMoney,
     formatNumber,
     formatTime,
@@ -48,6 +49,7 @@ const formatters = {
     date: formatDate,
     time: formatTime,
     datetime: formatDateTime,
+    moment: formatMoment,
 } as const;
 
 export function DateText({

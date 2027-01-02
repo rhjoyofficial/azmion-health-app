@@ -258,13 +258,13 @@ function PatientOfLine({
                 </p>
                 <p className="text-body text-text-secondary">
                     {t('duty_desk.line.since', {
-                        time: format.time(row.enteredAt),
+                        time: format.moment(row.enteredAt),
                     })}
                 </p>
                 {row.waitUntil === null ? null : (
                     <p className="text-body text-text-secondary">
                         {t('duty_desk.line.until', {
-                            time: format.time(row.waitUntil),
+                            time: format.moment(row.waitUntil),
                         })}
                     </p>
                 )}
@@ -276,7 +276,7 @@ function PatientOfLine({
                               })
                             : t('duty_desk.line.with', {
                                   name: row.doctorName,
-                                  time: format.time(row.assignedAt),
+                                  time: format.moment(row.assignedAt),
                               })}
                     </p>
                 )}

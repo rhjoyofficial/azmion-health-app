@@ -172,7 +172,7 @@ function Line({ line }: { line: CallMessage }) {
                         ? t('call.you')
                         : (line.name ?? t('call.chat.somebody'))}
                 </span>
-                <DateText value={line.sentAt} mode="time" />
+                <DateText value={line.sentAt} mode="moment" />
             </span>
             <span className="text-body break-words whitespace-pre-wrap text-text-primary">
                 {line.body}

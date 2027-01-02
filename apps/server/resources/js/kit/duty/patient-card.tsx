@@ -57,7 +57,7 @@ export function PatientCard({
                 </p>
                 <p className="text-body text-text-secondary">
                     {t('duty_desk.patient.since', {
-                        time: format.time(patient.assignedAt),
+                        time: format.moment(patient.assignedAt),
                     })}
                 </p>
             </div>
