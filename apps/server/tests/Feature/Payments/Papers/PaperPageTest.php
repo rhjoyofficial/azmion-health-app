@@ -12,7 +12,9 @@ use App\Modules\Payments\Contracts\PurposeFacts;
 use App\Modules\Payments\Support\PaperPage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
+use Illuminate\View\View as ViewOfPaper;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\PaperFixtures as Papers;
@@ -181,4 +183,39 @@ it('names a purpose without a number by its word alone', function (): void {
     Papers::speaks(Papers::payer($basket), 'en');
 
     expect(($this->text)($basket->id))->toContain("For\nHealth consultation\nWhat");
+});
+
+/*
+ * Why this is held so tightly: the PDF stays for the years of finance when somebody is deleted, and it may, because nobody's name is on it
+ * (main, 2 Jan 2027, finding 57). When a name has to come onto it one day (question A6 to the accountant), a deletion needs another answer
+ * first: Payments/DataRights/InvoicePapers.
+ */
+it('holds the name of nobody, whatever kind of paper it is, so it can stay when the person is deleted', function (): void {
+    Pay::set('documents.invoice_purposes', ['booking']);
+    [$payer, $own] = BookingFixtures::patient();
+    [, $patient] = BookingFixtures::patient();
+    $own->forceFill(['display_name' => 'Payer Unwritten'])->save();
+    $patient->forceFill(['display_name' => 'Patient Unwritten'])->save();
+    $basket = Papers::bought(basket: ['payer_user_id' => $payer->id, 'person_id' => $patient->id]);
+    $papers = [...app(IssuePaper::class)->ofBasket($basket->id), app(IssuePaper::class)->ofRefund(Papers::back($basket->id)->id)];
+    expect(array_column($papers, 'kind'))->toBe(['receipt', 'invoice', 'credit_note']);
+    $given = [];
+    View::composer('documents.money-paper', function (ViewOfPaper $view) use (&$given): void {
+        $given[] = $view->getData();
+    });
+
+    foreach (['bn', 'en'] as $locale) {
+        Papers::speaks($payer, $locale);
+        foreach ($papers as $paper) {
+            expect(app(PaperPage::class)->of($paper)->html)->not->toContain('Unwritten', (string) $payer->phone_enc, $patient->id, $own->id);
+        }
+    }
+
+    expect($given)->toHaveCount(6);
+    foreach ($given as $values) {
+        // A new value on the paper is looked at here first: is it somebody's name?
+        expect(array_diff(array_keys($values), ['__env', 'app', 'errors']))->toEqualCanonicalizing(['locale', 'isTest', 'issuer', 'kind', 'number', 'facts', 'lines', 'total', 'inWords', 'paidBy'])
+            ->and(array_diff(array_keys($values['facts']), ['papers.number', 'papers.date', 'papers.of_receipt', 'papers.for']))->toBe([])
+            ->and(array_keys($values['issuer']))->toBe(['name', 'address', 'phone', 'bin']);
+    }
 });
