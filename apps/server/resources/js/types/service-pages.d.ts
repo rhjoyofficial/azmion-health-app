@@ -3,6 +3,7 @@
 import type { UploadRules } from '@/types/vault-pages';
 import type { CursorMeta } from '@/kit/data/list-query';
 import type { AccountConsentText, AreaChoices } from './accounts-pages';
+import type { RefundTrack } from './payment-pages';
 
 export type LabKind = 'lab_home_collection' | 'lab_walk_in';
 
@@ -145,6 +146,8 @@ export type OrderEvent = {
 export type OrderShowPage = {
     barName: string | null;
     order: OrderFacts;
+    /** Where the money is that goes back, as on the page of the payment; only for the login that paid. */
+    refunds: RefundTrack[];
     lines: OrderLine[];
     history: OrderEvent[];
     address: string | null;

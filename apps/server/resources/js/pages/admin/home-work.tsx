@@ -11,7 +11,7 @@ import {
     applyDigits,
     formatDateTime,
     formatNumber,
-    formatResult,
+    formatMoney,
     formatTime,
 } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -126,7 +126,7 @@ function Tile({ tile, isMonth }: { tile: StaffTile; isMonth: boolean }) {
         const options = { digits, grouping };
 
         if (tile.unit === 'taka') {
-            return formatResult(value, options);
+            return formatMoney(value, options);
         }
 
         return tile.unit === 'seconds'

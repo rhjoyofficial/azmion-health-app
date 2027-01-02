@@ -168,6 +168,22 @@ describe('the place that takes the reports', function (): void {
         expect($kept->context)->toBe($this->lines[0]);
     });
 
+    it('hears from a page that broke while it was shown: the kind of the error and the page, nothing else', function (mixed $name, array $line): void {
+        $lines = [];
+        Log::listen(function ($one) use (&$lines): void {
+            $lines[] = [$one->level, $one->message, $one->context];
+        });
+        $body = ['page-error' => ['document-uri' => 'http://localhost/admin/money/payments/0193b6f2-7c1a-7000-8000-000000000001?name=Rahima', 'name' => $name, 'message' => 'Rahima, 01811000001']];
+        ($this->tell)($body)->assertNoContent();
+        ($this->tell)($body)->assertNoContent();
+
+        expect($lines)->toBe([['warning', 'page error: a page broke while a browser showed it', $line]]);
+    })->with([
+        'a kind we know' => ['RangeError', ['check' => 'page-error', 'route' => 'admin/money/payments/{payment}', 'reason' => 'RangeError']],
+        'something else' => ["Rahima\nfake line", ['check' => 'page-error', 'route' => 'admin/money/payments/{payment}', 'reason' => 'Error']],
+        'no word at all' => [['x'], ['check' => 'page-error', 'route' => 'admin/money/payments/{payment}', 'reason' => 'Error']],
+    ]);
+
     it('says the same thing once an hour', function (): void {
         foreach (range(1, 5) as $ignored) {
             ($this->tell)(($this->report)())->assertNoContent();

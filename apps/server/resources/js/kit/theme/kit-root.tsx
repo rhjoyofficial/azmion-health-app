@@ -16,6 +16,7 @@ import '@/lib/back-button';
 import { forgetHistoryWhenTheSessionIsOver } from '@/lib/forget-history';
 import { noteWhoAsked } from '@/lib/who-asked';
 import { BrandThemeProvider } from './brand-theme';
+import { PageGuard } from './page-guard';
 
 // Once, with the module: app.tsx loads it before the first page, and no page is shown without it.
 forgetHistoryWhenTheSessionIsOver();
@@ -186,7 +187,7 @@ export function KitRoot({ children }: { children: ReactNode }) {
                 {wordsFailed ? (
                     <WordsFailedNotice locale={prefs.locale} />
                 ) : null}
-                {children}
+                <PageGuard>{children}</PageGuard>
                 <ToastRegion atOnce={surface !== 'site'} />
             </I18nProvider>
         </BrandThemeProvider>

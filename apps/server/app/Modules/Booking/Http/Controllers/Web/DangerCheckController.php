@@ -15,6 +15,7 @@ use App\Modules\Booking\Http\Support\BookPages;
 use App\Modules\Foundation\Http\AuthPages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /** The danger check and the emergency page of the website (plan-WP-12 decisions 7 to 11). */
@@ -34,6 +35,8 @@ final class DangerCheckController
 
             return redirect($way->next($personId, $way->doctorId($request->input('doctor')), $to), 303);
         }
+        // The back key must not show "you have answered the questions, go on" from before the yes: the browser asks the server anew.
+        Inertia::clearHistory();
         $answer = redirect($parts->emergencyUrl($personId), 303);
 
         return $verdict->checkId === null ? $answer : $answer->with(self::JUST_ANSWERED, $verdict->checkId);

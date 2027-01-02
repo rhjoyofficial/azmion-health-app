@@ -79,17 +79,19 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                         />
                     }
                 />
-                <p
-                    data-first-dose=""
-                    className="rounded-md border-[1.5px] border-border-strong p-4 text-body-strong text-text-primary"
-                >
-                    {t(
-                        person.hasLogin
-                            ? 'rx_my.first_dose.own'
-                            : 'rx_my.first_dose.for',
-                        { person: person.name },
-                    )}
-                </p>
+                {props.isOwn ? null : (
+                    <p
+                        data-first-dose=""
+                        className="rounded-md border-[1.5px] border-border-strong p-4 text-body-strong text-text-primary"
+                    >
+                        {t(
+                            person.hasLogin
+                                ? 'rx_my.first_dose.own'
+                                : 'rx_my.first_dose.for',
+                            { person: person.name },
+                        )}
+                    </p>
+                )}
 
                 {props.state !== 'valid' ? null : (
                     <Section title={t('rx_my.today.title')}>

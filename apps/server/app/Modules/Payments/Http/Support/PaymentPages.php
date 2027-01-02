@@ -21,6 +21,7 @@ use App\Modules\Payments\Support\PaperLinks;
 use App\Modules\Payments\Support\PayAddress;
 use App\Modules\Payments\Support\PaymentEnd;
 use App\Modules\Payments\Support\Purposes;
+use App\Modules\Payments\Support\RefundTracks;
 use Carbon\CarbonImmutable;
 
 /** The props of the patient's pages of money (types/payment-pages.d.ts, "Patient"). Every sum comes from the server, every address too. */
@@ -186,14 +187,7 @@ final class PaymentPages
         $tracks = [];
         foreach ($payment->refunds as $one) {
             $tracks[] = [
-                'id' => $one->id,
-                'status' => $one->status,
-                'reason' => $one->reason_code,
-                'backTaka' => $one->amount_taka,
-                'walletTaka' => $one->wallet_taka,
-                'nettedTaka' => $netted[$one->id] ?? 0,
-                'decidedAt' => self::moment($one->created_at),
-                'doneAt' => $one->status === 'succeeded' ? self::moment($one->completed_at) : null,
+                ...RefundTracks::row($one, $netted[$one->id] ?? 0),
                 ...$this->intoWallet($payer, $one),
             ];
         }

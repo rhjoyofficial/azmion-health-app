@@ -490,6 +490,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/message-log',
                 permissions: ['support.message_log.read'],
             },
+            // WP-26: our services and the backups (AD-59).
+            {
+                key: 'system',
+                labelKey: 'admin_nav.system',
+                href: '/admin/system',
+                permissions: ['foundation.service_status.read'],
+            },
             // WP-25: what was deleted after its time (AD-58).
             {
                 key: 'deletions',

@@ -12,7 +12,10 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Payments\Models\WalletAdjustment;
+use App\Modules\Payments\Models\WalletPayout;
 use App\Modules\Services\Models\ServiceOrder;
+use App\Modules\Support\Models\Complaint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -20,7 +23,9 @@ use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\ComplaintFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\MyBookingFixtures;
 use Tests\Support\NoticeFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
@@ -225,6 +230,8 @@ it('shows money only to the login that paid, whoever else may see the person', f
     'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/ID', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
     // The wallet shows the dues of its owner, all on one page (WP-13b).
     'a sum still to pay' => ['payment', 'patient_due', '/app/wallet', fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a change of the wallet' => ['money', 'wallet_adjustment', '/app/wallet', fn (string $person, string $payer) => WalletAdjustment::factory()->create(['user_id' => $payer])],
+    'wallet money that goes out' => ['money', 'wallet_payout', '/app/wallet', fn (string $person, string $payer) => WalletPayout::factory()->create(['user_id' => $payer])],
 ]);
 
 it('shows finance a notice about money only while the role may open the page', function (string $type, string $page, string $right): void {
@@ -244,6 +251,7 @@ it('shows finance a notice about money only while the role may open the page', f
     'a request' => ['refund_request', '/admin/money/refunds?request=ID', 'payments.refunds.issue'],
     'what the night found' => ['money_difference', '/admin/money/differences', 'payments.reconciliation.run'],
     'a doctor who wants to withdraw' => ['withdrawal_request', '/admin/money/withdrawals', 'payments.withdrawals.decide'],
+    'a patient who wants wallet money on an account' => ['wallet_payout', '/admin/money/wallet-payouts', 'payments.balances.adjust'],
 ]);
 
 it('leads the patient to the booking, and the doctor to the writing page, after a consult', function (): void {
@@ -258,6 +266,77 @@ it('leads the patient to the booking, and the doctor to the writing page, after 
     wp15b_whole($this->doctorLogin, 'consult.not_signed', "/console/consults/{$consult->id}/prescription");
     wp15b_titleOnly($other, 'consult.not_signed');
     wp15b_titleOnly($this->user, 'consult.not_signed');
+});
+
+it('has a branch for the first word of every notice that the app shows', function (): void {
+    $areas = DB::table('notification_templates')->where('channel', 'in_app')->distinct()->pluck('key')->map(fn (string $key): string => Str::before($key, '.'))->unique()->values()->all();
+
+    // A new word here needs its answer in ReadableNotices and a test like those below, or its notices have a title and nothing else.
+    expect($areas)->toEqualCanonicalizing([
+        'accounts', 'assist', 'booking', 'call', 'chat', 'complaint', 'consult', 'doctor', 'money', 'order', 'perks', 'prescription', 'record', 'recording', 'referral',
+        'review', 'security', 'staff', 'support', 'system', 'vault',
+    ])->and(DB::table('notification_templates')->where('channel', 'in_app')->where('key', 'like', 'vault.%')->distinct()->pluck('key')->all())->toEqualCanonicalizing([
+        'vault.share.received', 'vault.share.started', 'vault.report_withdrawn', 'vault.report_withdrawn.doctor',
+        // AlertNoticesSeenTest.
+        'vault.critical_alert.raised', 'vault.critical_alert.escalated', 'vault.critical_alert.doctor_acted',
+    ]);
+});
+
+it('leads to the room of the call whoever may come in today, and nobody from whom the consult is hidden', function (string $key): void {
+    $consult = Consult::query()->where('booking_id', $this->booking->id)->sole();
+    $helper = BookingFixtures::caregiver($this->person, ['consults', 'consult_on_behalf']);
+    $papers = BookingFixtures::caregiver($this->person, ['prescriptions']);
+    foreach ([$this->user, $helper, $papers] as $each) {
+        NoticeFixtures::row($each, $key, ['type' => 'consult', 'id' => $consult->id, 'person' => $this->person->id]);
+    }
+    $room = "/app/people/{$this->person->id}/consults/{$consult->id}/call";
+
+    wp15b_whole($this->user, $key, $room);
+    wp15b_whole($helper, $key, $room);
+    wp15b_titleOnly($papers, $key);
+
+    MyBookingFixtures::hide($this->booking, $helper);
+    wp15b_titleOnly($helper, $key);
+    wp15b_whole($this->user, $key, $room);
+})->with(['the ring' => ['call.ringing'], 'the doctor is gone for a moment' => ['call.doctor_gone']]);
+
+it('leads whoever was invited into a call to the page for the code', function (): void {
+    NoticeFixtures::row($this->user, 'call.invited', ['type' => 'call_invite', 'id' => (string) Str::uuid7()]);
+
+    wp15b_whole($this->user, 'call.invited', '/app/calls/code');
+});
+
+it('leads to "who saw my data" after a record was opened in an emergency, but no caregiver', function (): void {
+    $helper = BookingFixtures::caregiver($this->person, ['bookings', 'vault_all']);
+    foreach ([$this->user, $helper] as $each) {
+        NoticeFixtures::row($each, 'record.emergency_opened', ['type' => 'record_access', 'id' => (string) Str::uuid7(), 'person' => $this->person->id]);
+    }
+
+    wp15b_whole($this->user, 'record.emergency_opened', "/app/account/access-log?filter[person]={$this->person->id}");
+    wp15b_titleOnly($helper, 'record.emergency_opened');
+});
+
+it('tells that tokens have arrived', function (): void {
+    NoticeFixtures::row($this->user, 'perks.tokens_arrived');
+
+    wp15b_whole($this->user, 'perks.tokens_arrived', null);
+});
+
+it('leads to the answer of a complaint, while the login may read the answers', function (): void {
+    $mine = ComplaintFixtures::filed($this->user);
+    $son = BookingFixtures::caregiver($this->person, ['bookings', 'consults']);
+    $theirs = Complaint::factory()->create(['person_id' => $this->person->id, 'raised_by' => $son->id]);
+    [$stranger] = PeopleFixtures::patient('Salma Khatun');
+    foreach ([[$this->user, $mine], [$son, $theirs], [$stranger, $mine]] as [$reader, $complaint]) {
+        NoticeFixtures::row($reader, 'complaint.answered', ['type' => 'complaint', 'id' => $complaint->id]);
+    }
+
+    wp15b_whole($this->user, 'complaint.answered', "/app/complaints/{$mine->id}");
+    wp15b_whole($son, 'complaint.answered', "/app/complaints/{$theirs->id}");
+    wp15b_titleOnly($stranger, 'complaint.answered');
+
+    app(EndCaregiverLink::class)->handle($this->user, (string) DB::table('caregiver_links')->where('caregiver_user_id', $son->id)->value('id'));
+    wp15b_titleOnly($son, 'complaint.answered');
 });
 
 it('opens no notice for finance to a patient, though the money is theirs', function (): void {

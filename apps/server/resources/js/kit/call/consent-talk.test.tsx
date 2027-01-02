@@ -168,6 +168,15 @@ describe('the patient', () => {
         expect(screen.queryByText(w('en', 'call.recording.say'))).toBeNull();
     });
 
+    it('reads that the AI is listening only when the server says so, beside "this call is recorded"', () => {
+        const { unmount } = show(patientPage, { recording: 'runs' });
+        expect(screen.queryByText(w('en', 'call.ai_listens'))).toBeNull();
+        unmount();
+        show(patientPage, { recording: 'runs', aiListens: true });
+        expect(screen.getByText(w('en', 'call.ai_listens'))).toBeVisible();
+        expect(screen.getByText(w('en', 'call.recording.runs'))).toBeVisible();
+    });
+
     it('takes the consent back while the call runs, after one question', async () => {
         show(patientPage, talkingState);
         await userEvent.click(

@@ -54,8 +54,9 @@ final class BesideTheCall
             return true;
         }
 
-        // Somebody booked for the patient, and the yes is given by voice in the call: nobody was passed on, so they may write before it.
-        return $this->bookings->facts($consult->booking_id)->actingFor && ! $this->consent->mustBeAskedAgain($consult->booking_id, $consult->consent_record_id);
+        // Somebody of the family booked for the patient, and the yes is given by voice in the call: they may write before it. Not after a
+        // pass, and not beside a health worker (ConsentHolds).
+        return $this->bookings->facts($consult->booking_id)->actingFor && $this->consent->forId($consult->booking_id);
     }
 
     public function isOpen(Consult $consult, CallRole $role): bool

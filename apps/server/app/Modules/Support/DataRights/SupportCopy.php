@@ -43,12 +43,12 @@ final class SupportCopy
         $threads = SupportThread::query()->where(fn (Builder $any) => $any->where('person_id', $personId)->when($login !== null, fn (Builder $also) => $also->orWhere('user_id', $login?->id)))
             ->with(['messages' => fn ($lines) => $lines->orderBy('sent_at')->orderBy('id')])->orderBy('created_at')->orderBy('id')->get();
         foreach ($threads as $thread) {
-            $part->line('support_thread', SectionPart::word("support_kind.{$thread->kind}"), SectionPart::moment($thread->created_at));
+            $part->line('support_thread', SectionPart::word("support_kind.{$thread->kind}"), SectionPart::time($thread->created_at));
             if ($thread->user_id !== $login?->id) {
                 continue;
             }
             foreach ($thread->messages as $line) {
-                $part->line($line->sender_side === 'user' ? 'support_own_words' : 'support_our_words', SectionPart::moment($line->sent_at), $line->body_enc);
+                $part->line($line->sender_side === 'user' ? 'support_own_words' : 'support_our_words', SectionPart::time($line->sent_at), $line->body_enc);
             }
         }
     }
@@ -60,7 +60,7 @@ final class SupportCopy
             ->where(fn (Builder $any) => $any->whereIn('consult_id', DB::table('consults')->select('id')->where('person_id', $personId))->when($login !== null, fn (Builder $also) => $also->orWhere('author_user_id', $login?->id)))
             ->orderBy('created_at')->orderBy('id')->get();
         foreach ($reviews as $one) {
-            $part->line('review', SectionPart::moment($one->created_at), "{$one->rating} / 5", SectionPart::word('review_state.'.OwnReview::state($one)));
+            $part->line('review', SectionPart::time($one->created_at), "{$one->rating} / 5", SectionPart::word('review_state.'.OwnReview::state($one)));
             if ($one->comment_enc !== null && $one->author_user_id === $login?->id) {
                 $part->line('support_own_words', $one->comment_enc);
             }
@@ -74,7 +74,7 @@ final class SupportCopy
             ->with(['events' => fn ($lines) => $lines->where('visible_to_patient', true)->whereNotNull('note_enc')->with('byUser')->orderBy('seq')])
             ->orderBy('created_at')->orderBy('id')->get();
         foreach ($complaints as $one) {
-            $part->line('complaint', $one->number, SectionPart::word("complaint_topic.{$one->category}"), SectionPart::moment($one->created_at), SectionPart::word("complaint_state.{$one->status}"));
+            $part->line('complaint', $one->number, SectionPart::word("complaint_topic.{$one->category}"), SectionPart::time($one->created_at), SectionPart::word("complaint_state.{$one->status}"));
             if ($login !== null && OwnComplaint::wrote($login, $one)) {
                 $part->line('support_own_words', $one->description_enc);
             }
@@ -90,9 +90,9 @@ final class SupportCopy
     {
         $isTheirs = $line->by_user_id === $one->raised_by || $line->byUser?->account_kind === 'patient';
         if ($isTheirs && $login !== null && $line->by_user_id === $login->id) {
-            $part->line('support_own_words', SectionPart::moment($line->at), $line->note_enc);
+            $part->line('support_own_words', SectionPart::time($line->at), $line->note_enc);
         } elseif (! $isTheirs && $readsAnswers) {
-            $part->line('support_our_words', SectionPart::moment($line->at), $line->note_enc);
+            $part->line('support_our_words', SectionPart::time($line->at), $line->note_enc);
         }
     }
 }

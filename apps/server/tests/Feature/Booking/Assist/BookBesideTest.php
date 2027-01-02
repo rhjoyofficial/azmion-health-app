@@ -50,7 +50,9 @@ it('stops at a danger sign, and the check is the word of the patient', function 
     $this->beside->send('danger-checks', ['version' => RuleSetFixtures::currentActiveSet(RuleSetKind::DangerSigns), 'signs' => [RuleSetFixtures::activeEntryId(RuleSetKind::DangerSigns)]])
         ->assertStatus(303)->assertRedirect($this->beside->url('emergency'));
 
-    expect(DangerSignCheck::query()->sole())->checked_by_user_id->toBe($this->beside->patient->id)->outcome->toBe('emergency_shown');
+    expect(DangerSignCheck::query()->sole())->checked_by_user_id->toBe($this->beside->patient->id)->outcome->toBe('emergency_shown')
+        // The back key asks the server, it does not show "the questions are answered" from before.
+        ->and($this->beside->visit('emergency')->json('clearHistory'))->toBeTrue();
     $this->beside->send('bookings', $this->beside->order(['danger_check_id' => null]))->assertSessionHasErrors();
     expect(Booking::query()->count())->toBe(0);
 });

@@ -35,6 +35,7 @@ const PARTS = [
     'waitUntil',
     'doctor',
     'callUrl',
+    'callClosed',
     'leave',
 ];
 
@@ -208,7 +209,8 @@ export default function InstantWait(page: InstantWaitPage) {
                             )}
                             {page.callUrl === null ? (
                                 <p className="text-body text-text-primary">
-                                    {t('queue.wait.assigned_body')}
+                                    {page.callClosed ??
+                                        t('queue.wait.assigned_body')}
                                 </p>
                             ) : (
                                 <Button asChild block className={wrapButton}>
