@@ -573,7 +573,6 @@ GET practice-bank/{payment} | PAT FAD CG | payments.checkout.pay | limit:api
 GET robots.txt | everybody | - | limit:site
 GET sanctum/csrf-cookie | everybody | - | -
 GET sitemap.xml | everybody | - | limit:site
-GET storage/{path} | everybody | - | -
 GET up | everybody | - | -
 GET {locale} | everybody | - | limit:site
 GET {locale}/blog | everybody | - | limit:site
@@ -1357,4 +1356,3 @@ PUT console/templates/{template} | DOC DUT | doctor_portal.templates.manage_own 
 PUT console/videos/{video}/public-allowed | DOC DUT SUP | education.videos.manage_own | limit:api
 PUT console/videos/{video}/upload/{number} | DOC DUT SUP | education.videos.manage_own | limit:video_upload
 PUT hw/sessions/{session}/bookings/{booking}/intake | HW | accounts.assist.lookup_phone + booking.intake.fill | limit:api, open session
-PUT storage/{path} | everybody | - | -
