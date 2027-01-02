@@ -69,7 +69,7 @@ return new class extends Migration
             if ($text === $function->text) {
                 throw new RuntimeException("{$function->name} asks for its door in other words than the others: change it by hand");
             }
-            DB::unprepared($text);
+            DB::connection()->getPdo()->exec($text);
         }
     }
 };
