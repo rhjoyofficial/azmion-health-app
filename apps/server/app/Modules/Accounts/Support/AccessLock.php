@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Http\StaleWrite;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
@@ -30,9 +30,7 @@ final class AccessLock
     /** @throws StaleWrite when the families changed at every start: the caller's page is old */
     public function person(string $personId): Person
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('an access lock lives in a transaction');
-        }
+        InTransaction::assert('an access lock lives in a transaction');
         for ($start = 1; $start <= self::STARTS; $start++) {
             // A savepoint of its own: rolling back to it lets the locks taken after it go.
             DB::beginTransaction();

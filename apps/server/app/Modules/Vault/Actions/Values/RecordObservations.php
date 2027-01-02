@@ -56,9 +56,10 @@ final class RecordObservations
     /**
      * @param  list<NewValue>  $values
      * @param  string|null  $vaultItemId  the report the numbers stand in; needed for that source, and only for that one
+     * @param  bool  $isPressureRight  asked about a lower pressure that is not below the upper one, the reader said that it is right
      * @return list<SavedValue> in the order they were given
      */
-    public function handle(User $actor, string $personId, ValueSource $source, array $values, ?string $vaultItemId = null): array
+    public function handle(User $actor, string $personId, ValueSource $source, array $values, ?string $vaultItemId = null, bool $isPressureRight = false): array
     {
         if ($values === [] || count($values) > self::MAX || ($source === ValueSource::Report) === ($vaultItemId === null)) {
             throw new LogicException('one to ten values, and a report with its paper');
@@ -67,7 +68,7 @@ final class RecordObservations
             throw new VaultProblem('values_not_open', 409);
         }
         try {
-            return DB::transaction(fn (): array => $this->save($actor, $personId, $source, $values, $vaultItemId, isListNew: false), 3);
+            return DB::transaction(fn (): array => $this->save($actor, $personId, $source, $values, $vaultItemId, $isPressureRight, isListNew: false), 3);
         } catch (QueryException $refused) {
             // The danger list was replaced between the check and the alert: once more, against the new one.
             if (! str_contains($refused->getMessage(), 'critical_alerts_rule_active_guard')) {
@@ -75,14 +76,14 @@ final class RecordObservations
             }
         }
 
-        return DB::transaction(fn (): array => $this->save($actor, $personId, $source, $values, $vaultItemId, isListNew: true), 3);
+        return DB::transaction(fn (): array => $this->save($actor, $personId, $source, $values, $vaultItemId, $isPressureRight, isListNew: true), 3);
     }
 
     /**
      * @param  list<NewValue>  $values
      * @return list<SavedValue>
      */
-    private function save(User $actor, string $personId, ValueSource $source, array $values, ?string $vaultItemId, bool $isListNew): array
+    private function save(User $actor, string $personId, ValueSource $source, array $values, ?string $vaultItemId, bool $isPressureRight, bool $isListNew): array
     {
         $this->people->lock($personId);
         $this->access->authorize($actor, $personId, $source->right());
@@ -100,6 +101,9 @@ final class RecordObservations
                 throw new VaultProblem('value_type_unknown', field: "values.{$index}.type");
             }
             $checked[] = [$type, $this->danger->lineFor($type, $limits, "values.{$index}.number"), $this->number($type, $value, $index), $this->moment($value, $birthDate, $index)];
+        }
+        if (! $isPressureRight) {
+            $this->askAboutPressure($checked);
         }
 
         $saved = [];
@@ -136,6 +140,23 @@ final class RecordObservations
             throw new NotFoundHttpException;
         }
         $this->access->authorizeItem($actor, $paper, VaultRight::ConfirmValue);
+    }
+
+    /**
+     * The two numbers of one measurement typed into each other's box: a question, never a swap. What the reader says is right is saved as
+     * it was typed and held against the danger list like every other number.
+     *
+     * @param  list<array{ObservationType, ?CriticalValueRule, ExactNumber, CarbonImmutable}>  $checked
+     */
+    private function askAboutPressure(array $checked): void
+    {
+        foreach ($checked as [$upper, , $upperNumber, $upperAt]) {
+            foreach ($checked as [$lower, , $lowerNumber, $lowerAt]) {
+                if ($upper->code === 'systolic' && $lower->code === 'diastolic' && $upperAt->equalTo($lowerAt) && ! $upperNumber->isOutside(null, $lowerNumber->text)) {
+                    throw new VaultProblem('pressure_mixed_up', field: 'pressure');
+                }
+            }
+        }
     }
 
     /** The most extreme true numbers are the ones a limit refuses: the words of the refusal say what to do (decision 26). */

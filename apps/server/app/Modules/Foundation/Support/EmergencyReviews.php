@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Support;
 use App\Core\Audit\AccessBasis;
 use App\Core\Audit\AccessLogger;
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Core\Settings\SettingsService;
@@ -16,7 +17,6 @@ use App\Modules\Foundation\Models\EmergencyAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use LogicException;
 
 /**
  * The emergency accesses after they were opened (plan-WP-19 decision 23): which wait for their review, which are late, what was read by one,
@@ -143,8 +143,6 @@ final readonly class EmergencyReviews
 
     private static function inTransaction(): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('Asked in the transaction that writes.');
-        }
+        InTransaction::assert('Asked in the transaction that writes.');
     }
 }

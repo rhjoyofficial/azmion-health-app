@@ -224,6 +224,8 @@ services:
       - joiner_signs:/var/recordings/signs:ro
       # Read by TokenLifeTest: a token of ours must be dead before the call server forgets who was taken out.
       - ./livekit:/var/infra/local/livekit:ro
+      # Read by ScannerLimitsTest.
+      - ./scanner:/var/infra/local/scanner:ro
       # Read by SmallAccount (tests/Support): the account of a server, made by the same lines as there.
       - ../server/postgres:/var/infra/server/postgres:ro
     ports:
@@ -247,8 +249,8 @@ services:
       - joiner_in:/var/recordings/in
       - joiner_out:/var/recordings/out
       - joiner_signs:/var/recordings/signs
-    # Only the workers reach the PDF maker and the AI service, and those two reach nobody else.
-    networks: [default, pdf, ai]
+    # Only the workers reach the PDF maker, the AI service and the scanner, and those three reach nobody else.
+    networks: [default, pdf, ai, scanner]
     healthcheck:
       test: ["CMD", "php", "artisan", "horizon:status"]
       interval: 30s
@@ -371,6 +373,66 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Looks for viruses in what people upload (plan-WP-25 decision 25): nothing is handed out before it said "clean". It reads hostile files in C,
+  # so it has no way out, no secret and a read-only system. Only when asked for (`--profile scanner`), because it takes over 1 GB of memory;
+  # without it uploaded files wait. Then also SCANNER_HOST=scanner in apps/server/.env.
+  scanner:
+    image: clamav/clamav:1.5.5-debian-unprivileged
+    profiles: [scanner]
+    # Without the start script of the image: it would load the signatures twice, and fetch them, which cannot work here.
+    command: ["clamd", "--config-file=/etc/clamav/clamd.conf"]
+    networks: [scanner]
+    volumes:
+      - ./scanner/clamd.conf:/etc/clamav/clamd.conf:ro
+      # Filled from the image the first time; from then on by `scanner-updates`.
+      - scanner_signatures:/var/lib/clamav:ro
+    read_only: true
+    tmpfs:
+      # What it unpacks, in clear: in memory, never on a disk, and gone after each file.
+      - /tmp:size=1g,uid=1000,gid=1000,mode=0700
+      - /run/clamav:size=1m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # ClamAV asks for 3 GB. No swap: a slow scanner is worse than one that starts anew, and no file ever lies on a disk.
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 2
+    cpu_shares: 256
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "clamdscan", "--config-file=/etc/clamav/clamd.conf", "--ping=1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # Reading the signatures takes up to a minute, more on a busy PC.
+      start_period: 5m
+    restart: unless-stopped
+
+  # Fetches the signatures for it. The only one of the two with a way out, and it never sees a file.
+  scanner-updates:
+    image: clamav/clamav:1.5.5-debian-unprivileged
+    profiles: [scanner]
+    command: ["freshclam", "--daemon", "--stdout", "--checks=6", "--config-file=/etc/clamav/freshclam.conf"]
+    networks: [scanner-updates]
+    volumes:
+      - ./scanner/freshclam.conf:/etc/clamav/freshclam.conf:ro
+      - scanner_signatures:/var/lib/clamav
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,uid=1000,gid=1000,mode=0700
+      - /run/clamav:size=1m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Next to nothing, and for the minute in which it tries new ones as much as the scanner itself.
+    mem_limit: 1536m
+    cpus: 1
+    cpu_shares: 128
+    pids_limit: 32
+    healthcheck:
+      # Old signatures are not seen here but on the health page of the app.
+      disable: true
+    restart: unless-stopped
+
   # Our own AI service (plan-WP-20 decision 1, services/ai): one task in, one answer out, nothing kept. It has no password to the
   # database, the store or the call server, and no way out. scripts/check-ai-service.ps1 tries every wall of it.
   ai:
@@ -410,6 +472,11 @@ networks:
     internal: true
   ai:
     internal: true
+  # Of ours only horizon.
+  scanner:
+    internal: true
+  # The way out for the signatures, for nobody else.
+  scanner-updates:
 
 volumes:
   vendor:
@@ -450,6 +517,7 @@ volumes:
       type: tmpfs
       device: tmpfs
       o: "size=1m,nr_inodes=64,uid=0,gid=0,mode=0755,nosuid,nodev,noexec"
+  scanner_signatures:
   pgdata:
   valkeydata:
   garagedata:

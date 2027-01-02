@@ -6,6 +6,7 @@ use App\Modules\Accounts\Support\DeletionChecks;
 use App\Modules\Booking\DataRights\BookingSection;
 use App\Modules\Booking\Models\AssistSession;
 use App\Modules\Booking\Models\Booking;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
@@ -27,7 +28,7 @@ it('stops no deletion, whether or not somebody helped', function (bool $wasHelpe
     if ($wasHelped) {
         Help::session(Help::worker(), $this->person);
     }
-    $stop = app(DeletionChecks::class)->atAccept(DeletionFixtures::asked($this->person, $this->user), $admin);
+    $stop = DB::transaction(fn () => app(DeletionChecks::class)->atAccept(DeletionFixtures::asked($this->person, $this->user), $admin));
 
     expect($stop?->blockers ?? [])->not->toContain('unhandled_assist_sessions');
 })->with(['helped' => true, 'never helped' => false]);

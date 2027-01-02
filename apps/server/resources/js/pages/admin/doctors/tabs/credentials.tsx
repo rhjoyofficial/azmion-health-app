@@ -69,7 +69,12 @@ export default function CredentialsTab({
                             key={credential.id}
                             credential={credential}
                             onRenew={() =>
-                                router.reload({ only: ['credentials'] })
+                                new Promise<void>((over) => {
+                                    router.reload({
+                                        only: ['credentials'],
+                                        onFinish: () => over(),
+                                    });
+                                })
                             }
                         >
                             {credential.decide === null ? null : (

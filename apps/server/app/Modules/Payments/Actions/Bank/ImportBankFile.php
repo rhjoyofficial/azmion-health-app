@@ -73,7 +73,7 @@ final readonly class ImportBankFile
         }
         $this->assertNoKnownLines($file);
         $id = (string) Str::uuid7();
-        $stored = $this->files->storeGenerated(ObjectPath::bankFile(), (string) file_get_contents($order->path), 'application/octet-stream', $order->name, createdBy: $by->id);
+        $stored = $this->files->storeGenerated(ObjectPath::bankFile(), (string) file_get_contents($order->path), 'application/octet-stream', $order->name, createdBy: $by->id, isAsItCame: true);
 
         return DB::transaction(function () use ($by, $order, $file, $hash, $id, $stored): SettlementImport {
             $this->accounts->hold(self::LOCK);

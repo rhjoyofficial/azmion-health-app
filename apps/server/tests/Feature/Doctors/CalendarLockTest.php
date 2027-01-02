@@ -12,6 +12,11 @@ use Tests\Support\CalendarFixtures;
  * two connections in Wp11RaceTest.
  */
 
+beforeEach(function (): void {
+    // Asked as the Action asks that changes the calendar: inside its transaction. The one of the test does not count.
+    DB::beginTransaction();
+});
+
 function wp11cCalendar(string $doctorId): object
 {
     return DB::table('doctor_calendars')->where('doctor_id', $doctorId)->first();

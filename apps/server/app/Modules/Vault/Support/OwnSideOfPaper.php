@@ -10,7 +10,7 @@ use App\Modules\Vault\Models\VaultItem;
 final readonly class OwnSideOfPaper
 {
     /**
-     * @param  array{url: string|null}|null  $original  null: not added as a PDF, or nobody knows any more; a null address: not kept
+     * @param  array{url: string|null, check?: string}|null  $original  null: not added as a PDF, or nobody knows any more; a null address: not kept, or `check` says why
      * @param  VaultItem|null  $duplicate  another paper with the same first page
      * @param  array{ruleId: string, unhideUrl: string}|null  $hidden  the rule that hides it from everyone else
      */

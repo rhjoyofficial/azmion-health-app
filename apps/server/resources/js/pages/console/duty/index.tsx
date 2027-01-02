@@ -1,7 +1,7 @@
 // The duty desk (plan-WP-12, route table 12b, decisions 38 to 40). No frame of it is drawn, so it is built from the kit. A duty doctor
 // keeps it open for a whole shift: it asks the server every ten seconds, rings for an offer, and moves the focus to it. It holds the
 // own offer and the own patient, and of everybody else a number.
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CalendarClock, Volume2 } from 'lucide-react';
 import { Suspense, lazy, useState } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -12,8 +12,9 @@ import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
 import { OfferCard } from '@/kit/duty/offer-card';
 import { PatientCard } from '@/kit/duty/patient-card';
 import { StaleNote } from '@/kit/duty/stale-note';
-import { useFresh } from '@/kit/duty/use-fresh';
+import { ALERT_PARTS, useFresh } from '@/kit/duty/use-fresh';
 import { useRing } from '@/kit/duty/use-ring';
+import { WaitingAlerts } from '@/kit/duty/waiting-alerts';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -36,6 +37,7 @@ const FRESH = [
     'patient',
     'boardUrl',
     'lineUrl',
+    ...ALERT_PARTS,
 ];
 
 type Answer = 'accept' | 'decline' | 'finish';
@@ -66,7 +68,14 @@ function Desk(props: DutyDeskPage) {
     const [taken, setTaken] = useState<string>();
     // Also while the page is hidden: the doctor reads something else and still has to hear a patient.
     const fresh = useFresh(FRESH, true);
-    const ring = useRing(offer !== null && answering === null);
+    const { dutyAlerts } = usePage().props;
+    // No sound into a call, and none for a supervisor who has no shift now: for both the word stands there.
+    const isQuiet =
+        offer !== null || props.shiftEndsAt === null || dutyAlerts?.isInCall;
+    const ring = useRing(
+        offer !== null && answering === null,
+        isQuiet ? null : dutyAlerts,
+    );
 
     const send = (answer: Answer, url: string) => {
         if (answering !== null) {
@@ -104,6 +113,7 @@ function Desk(props: DutyDeskPage) {
                 <Alert tone="danger" title={refusal} announce />
             )}
             {fresh.isStale ? <StaleNote onAsk={fresh.ask} /> : null}
+            <WaitingAlerts />
             {offer === null ? null : (
                 <OfferCard
                     // The same patient may be offered again: a new clock then.

@@ -49,7 +49,7 @@ describe('the night job', function (): void {
         $doctor = ReviewFixtures::doctor('2027-01-15');
         CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
         CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
-        app(ReconcileSlots::class)->handle($doctor->id);
+        DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
         $held = CalendarFixtures::slotAt($doctor->id, '2027-01-15 20:00');
         CalendarFixtures::hold($held);
         // One that is over at midnight and one that is still to come: a patient loses neither.
@@ -82,7 +82,7 @@ describe('the night job', function (): void {
         $doctor = ReviewFixtures::doctor('2027-01-20');
         CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
         CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
-        app(ReconcileSlots::class)->handle($doctor->id);
+        DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
         $held = CalendarFixtures::slotAt($doctor->id, '2027-01-18 20:00');
         CalendarFixtures::hold($held);
         // The date was corrected backwards by hand; the job finds it over.

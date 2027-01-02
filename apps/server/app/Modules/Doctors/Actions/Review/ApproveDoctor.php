@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Actions\Review;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
@@ -15,7 +16,6 @@ use App\Modules\Doctors\Support\RegistrationNumber;
 use App\Modules\Foundation\Actions\GrantRole;
 use App\Modules\Foundation\Support\SecurityNotices;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * What an approval does (plan-WP-11 decision 22): the documents, the status, the role DOC, the calendar and the
@@ -39,9 +39,7 @@ final class ApproveDoctor
     /** @param  array<string, CredentialChoice>  $choices  credential id => what the reviewer chose */
     public function handle(Doctor $doctor, User $reviewer, array $choices): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('ApproveDoctor must run inside the transaction of DecideApplication.');
-        }
+        InTransaction::assert('ApproveDoctor must run inside the transaction of DecideApplication.');
         foreach ($choices as $credentialId => $choice) {
             $this->credentials->apply($doctor, $credentialId, $choice, $reviewer);
         }

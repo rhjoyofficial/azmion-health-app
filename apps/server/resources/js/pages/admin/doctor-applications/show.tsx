@@ -319,7 +319,12 @@ function Review({
                             key={row.id}
                             credential={row}
                             onRenew={() =>
-                                router.reload({ only: ['credentials'] })
+                                new Promise<void>((over) => {
+                                    router.reload({
+                                        only: ['credentials'],
+                                        onFinish: () => over(),
+                                    });
+                                })
                             }
                         >
                             {canDecide && row.status === 'pending' ? (

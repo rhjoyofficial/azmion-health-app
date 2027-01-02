@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Actions\Texts;
 
+use App\Core\Database\InTransaction;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\TemplateStatus;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * One text (key, channel, language) as it stands: the published version, the draft beside it, and one number of the screen for
@@ -50,9 +50,7 @@ final readonly class TextVersions
      */
     public static function lock(NotificationTemplate $any, ?string $sent): self
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('A message text is locked inside the transaction that changes it.');
-        }
+        InTransaction::assert('A message text is locked inside the transaction that changes it.');
         NotificationTemplate::query()->where(self::of($any))->where('status', '<>', TemplateStatus::Retired->value)
             ->toBase()->update(['updated_at' => DB::raw('updated_at')]);
         $now = self::read($any);

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
-use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
@@ -21,9 +21,7 @@ final class SwitchOn
 
     public function openLogin(Person $person): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a login is switched on inside the transaction that ends its deletion');
-        }
+        InTransaction::assert('a login is switched on inside the transaction that ends its deletion');
         if ($person->user_id === null) {
             return;
         }

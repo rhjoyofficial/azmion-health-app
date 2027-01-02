@@ -41,6 +41,7 @@
     "admin_system.service.cache": "The quick memory (Valkey)",
     "admin_system.service.queue": "The workers of the queue",
     "admin_system.service.storage": "The file store",
+    "admin_system.service.scanner": "The virus check of uploaded files",
     "admin_system.service.mail": "The mail service",
     "admin_system.service.realtime": "The live connection of the pages",
     "admin_system.service.calls": "The call server",

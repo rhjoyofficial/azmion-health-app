@@ -50,7 +50,7 @@ function wp11b_datedAtWork(string $validUntil): Doctor
     $doctor = ReviewFixtures::doctor($validUntil);
     CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
     CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
-    app(ReconcileSlots::class)->handle($doctor->id);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor->id));
 
     return $doctor;
 }

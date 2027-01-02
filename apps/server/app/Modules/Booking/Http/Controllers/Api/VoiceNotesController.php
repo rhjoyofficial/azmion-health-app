@@ -61,7 +61,7 @@ final class VoiceNotesController
     private static function answer(Booking $booking, VoiceNote $note, int $status = 200): JsonResponse
     {
         return new JsonResponse(['data' => IntakeAnswer::voice($booking, [
-            'id' => $note->id, 'seconds' => $note->duration_s, 'recordedAt' => $note->created_at->toIso8601ZuluString(),
+            'id' => $note->id, 'fileId' => (string) $note->file_id, 'seconds' => $note->duration_s, 'recordedAt' => $note->created_at->toIso8601ZuluString(),
         ])], $status, ['Cache-Control' => 'no-store, private']);
     }
 }

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use App\Core\Database\InTransaction;
 use App\Modules\Calls\Support\ConsultState;
 use App\Modules\Calls\Support\ConsultStates;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The one order of the locks of this module (plan-WP-17 "Lock order"): person, booking, consult, prescription, its versions by number. Each one is
@@ -51,9 +51,7 @@ final class RxLocks
 
     private function hold(string $table, string $id): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a lock holds only inside a transaction');
-        }
+        InTransaction::assert('a lock holds only inside a transaction');
         DB::update("UPDATE {$table} SET updated_at = updated_at WHERE id = ?", [$id]);
     }
 }

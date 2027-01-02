@@ -137,6 +137,8 @@
     "partner_desk.report.send": "Send the report",
     "partner_desk.report.failed": "The report was not sent",
     "partner_desk.report.again": "Look at your internet and press again. Nothing is sent twice.",
+    "partner_desk.report.our_side": "Something went wrong on our side, not with your internet. Press again in a minute: nothing is sent twice. If it stays like this, call the office.",
+    "partner_desk.report.closed": "This order takes no report any more. Go back to the order and look.",
     "partner_desk.report.too_many": "A report has at most {max} pages.",
     "partner_desk.report.one_pdf": "Choose one PDF, or only photos.",
     "partner_desk.report.signed_out": "You are signed out. Sign in and start again."

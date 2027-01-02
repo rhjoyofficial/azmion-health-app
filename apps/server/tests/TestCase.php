@@ -2,16 +2,20 @@
 
 namespace Tests;
 
+use App\Core\Files\Scan\Scanner;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use PDO;
 use Tests\Support\AsksInUtc;
 use Tests\Support\ReleasesSavepoints;
+use Tests\Support\StandsInATransaction;
+use Tests\Support\TestScanner;
 
 abstract class TestCase extends BaseTestCase
 {
     use AsksInUtc;
     use ReleasesSavepoints;
+    use StandsInATransaction;
 
     /**
      * Symfony keeps the trusted host patterns in a static. The framework's TrustHosts middleware sets them only outside
@@ -25,7 +29,10 @@ abstract class TestCase extends BaseTestCase
 
         parent::setUp();
 
+        // No test talks to a real scanner. The ones about scanning put FakeClamd here, or switch this one off.
+        $this->app->instance(Scanner::class, new TestScanner);
         $this->releaseSavepoints();
+        $this->standInATransaction();
         $this->watchZones();
     }
 

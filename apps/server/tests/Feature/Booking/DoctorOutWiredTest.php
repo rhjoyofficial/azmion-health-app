@@ -29,7 +29,7 @@ it('tells the patient in the moment the doctor takes a leave over a paid time', 
     [$user, $person] = BookingFixtures::signedUp();
     $doctorId = CalendarFixtures::doctor();
     CalendarFixtures::everyDay($doctorId, '09:00', '12:00');
-    app(ReconcileSlots::class)->handle($doctorId);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctorId));
     $booking = MyBookingFixtures::paid($user, $person->id, CalendarFixtures::slotAt($doctorId, '2027-01-18 10:00'));
     $login = User::query()->findOrFail(DB::table('doctors')->where('id', $doctorId)->value('user_id'));
 

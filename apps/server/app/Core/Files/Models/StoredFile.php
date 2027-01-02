@@ -9,6 +9,7 @@ use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Files\Bucket;
 use App\Core\Files\Encryption;
+use App\Core\Files\Scan\ScanState;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -32,6 +33,13 @@ use InvalidArgumentException;
  * @property string|null $original_name_enc
  * @property string|null $owner_person_id
  * @property string|null $uploaded_by
+ * @property ScanState $scan_state plan-WP-25 decision 25; ask FileStore::stateOf(), which knows when a look is too old
+ * @property CarbonImmutable|null $scan_next_at while it waits: when it is looked at next
+ * @property int $scan_tries how often it could not be read
+ * @property CarbonImmutable|null $scanned_at
+ * @property string|null $scan_signatures version and number of the signatures that judged it
+ * @property CarbonImmutable|null $scan_signatures_at when those were made
+ * @property string|null $scan_found what was found, only when refused; for the office, never for the person
  * @property CarbonImmutable|null $deleted_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -57,10 +65,18 @@ final class StoredFile extends Model implements DeclaresAuditFields
             'mime' => AuditField::Clear,
             'size_bytes' => AuditField::Clear,
             'encryption' => AuditField::Clear,
+            'scan_state' => AuditField::Clear,
+            'scan_found' => AuditField::Clear,
             // A content hash of a health document confirms that document: keyed hash only.
             'sha256' => AuditField::Personal,
             'original_name' => AuditField::Personal,
         ];
+    }
+
+    /** Ours, or clean at its last scan, however long ago: enough to know of it, not to hand it out (FileStore::stateOf()). */
+    public function wasFoundClean(): bool
+    {
+        return $this->scan_state === ScanState::NotNeeded || (! $this->scan_state->isStopped() && $this->scanned_at !== null);
     }
 
     public function isDeleted(): bool
@@ -97,6 +113,11 @@ final class StoredFile extends Model implements DeclaresAuditFields
             'width_px' => 'integer',
             'height_px' => 'integer',
             'original_name_enc' => 'encrypted',
+            'scan_state' => ScanState::class,
+            'scan_next_at' => 'immutable_datetime',
+            'scan_tries' => 'integer',
+            'scanned_at' => 'immutable_datetime',
+            'scan_signatures_at' => 'immutable_datetime',
             'deleted_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

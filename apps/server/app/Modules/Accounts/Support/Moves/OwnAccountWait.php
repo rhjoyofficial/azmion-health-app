@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support\Moves;
 
+use App\Core\Database\InTransaction;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Settings\SettingsService;
@@ -15,7 +16,6 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The days between the start of an own-account move and its accept, when the child has another manager who could object
@@ -54,9 +54,7 @@ final class OwnAccountWait
      */
     public function settle(AccountInvitation $move): ?CarbonImmutable
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the wait of a move is settled in the transaction that holds the family');
-        }
+        InTransaction::assert('the wait of a move is settled in the transaction that holds the family');
         $others = $this->objectors((string) $move->family_group_id, $move->invited_by);
         $day = $this->day($move, $others);
         if ($day === null) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Modules\Doctors\Contracts\SlotOffer;
 use App\Modules\Doctors\Enums\SlotStatus;
@@ -113,8 +114,6 @@ final class SlotDesk
 
     private static function insideTransaction(): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a slot is written inside the transaction of its booking');
-        }
+        InTransaction::assert('a slot is written inside the transaction of its booking');
     }
 }

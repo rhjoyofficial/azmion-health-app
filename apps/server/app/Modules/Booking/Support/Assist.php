@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Support;
 
+use App\Core\Database\InTransaction;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonGuard;
@@ -11,7 +12,6 @@ use App\Modules\Accounts\Support\Scope;
 use App\Modules\Booking\Models\AssistSession;
 use Illuminate\Container\Container;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -41,9 +41,7 @@ final readonly class Assist
      */
     public function hold(): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a session is held in a transaction');
-        }
+        InTransaction::assert('a session is held in a transaction');
         if (DB::update("UPDATE assist_sessions SET updated_at = updated_at WHERE id = ? AND status = 'open'", [$this->sessionId]) === 0) {
             throw new NotFoundHttpException;
         }

@@ -9,7 +9,8 @@ import { unlessExpired } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
 import { EmergencyLead } from '@/kit/duty/emergency-lead';
 import { StaleNote } from '@/kit/duty/stale-note';
-import { useFresh } from '@/kit/duty/use-fresh';
+import { ALERT_PARTS, useFresh } from '@/kit/duty/use-fresh';
+import { WaitingAlerts } from '@/kit/duty/waiting-alerts';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -20,7 +21,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import type { DutyLinePage, LineRow } from '@/types/queue-pages';
 
 const LINE = '/console/duty/queue';
-const FRESH = ['rows', 'nextUrl', 'doctors'];
+const FRESH = ['rows', 'nextUrl', 'doctors', ...ALERT_PARTS];
 const REASON = { minLength: 10, maxLength: 500 };
 const STATE_TONES = {
     waiting: 'neutral',
@@ -124,6 +125,7 @@ export default function DutyLine({
                     <Alert tone="danger" title={refusal} announce />
                 )}
                 {fresh.isStale ? <StaleNote onAsk={fresh.ask} /> : null}
+                <WaitingAlerts />
                 {rows.length === 0 ? (
                     <StateBlock
                         kind="empty"

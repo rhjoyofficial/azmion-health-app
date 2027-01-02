@@ -908,5 +908,11 @@
     "settings_catalogue.desk.late_hours.label": "কাজ দেরি ধরা হবে",
     "settings_catalogue.desk.late_hours.description": "কাজের তালিকায় যে কাজের নিজের তারিখ নেই, সেটি কত ঘণ্টা পর দেরি হিসেবে ধরা হবে।",
     "settings_catalogue.incidents.tell_at_once.label": "যে ঘটনা সঙ্গে সঙ্গে জানানো হয়",
-    "settings_catalogue.incidents.tell_at_once.description": "কতটা খারাপ হলে অ্যাডমিন ও মেডিকেল লিডকে সঙ্গে সঙ্গে অ্যাপে ও এসএমএসে জানানো হয়।"
+    "settings_catalogue.incidents.tell_at_once.description": "কতটা খারাপ হলে অ্যাডমিন ও মেডিকেল লিডকে সঙ্গে সঙ্গে অ্যাপে ও এসএমএসে জানানো হয়।",
+    "settings_catalogue.uploads.scan_again_days.label": "নিরাপদ ফাইল আবার পরীক্ষা",
+    "settings_catalogue.uploads.scan_again_days.description": "নিরাপদ পাওয়া ফাইল কত দিন পর খোলার আগে আবার ভাইরাসের জন্য পরীক্ষা করা হবে।",
+    "settings_catalogue.uploads.scan_signatures_days.label": "ভাইরাস তালিকার বয়স",
+    "settings_catalogue.uploads.scan_signatures_days.description": "চেনা ভাইরাসের তালিকা কত দিনের পুরোনো হতে পারে। এর চেয়ে পুরোনো হলে কিছু পরীক্ষা হয় না, ফাইল অপেক্ষা করে।",
+    "settings_catalogue.uploads.refused_keep_days.label": "বাতিল ফাইল রাখার দিন",
+    "settings_catalogue.uploads.refused_keep_days.description": "ভাইরাস পরীক্ষায় বাতিল হওয়া ফাইল মুছে ফেলার আগে কত দিন আলাদা রাখা হবে। এ সময় কেউ তা খুলতে পারেন না।"
 }

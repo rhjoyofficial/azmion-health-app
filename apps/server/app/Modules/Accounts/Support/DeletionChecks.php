@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Notify\Sms\SmsSender;
@@ -111,9 +112,7 @@ final class DeletionChecks
         if ($request->type !== 'deletion') {
             throw new LogicException('only a deletion request is checked for a deletion');
         }
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the reasons against a deletion are asked under the locks of the transaction that acts on them');
-        }
+        InTransaction::assert('the reasons against a deletion are asked under the locks of the transaction that acts on them');
         $person = Person::query()->findOrFail($request->person_id);
         $login = $person->user_id === null ? null : User::query()->findOrFail($person->user_id);
         // After a restore nobody may keep the record, so nobody has to be there who could.

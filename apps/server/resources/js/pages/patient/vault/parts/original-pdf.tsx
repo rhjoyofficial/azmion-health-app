@@ -1,9 +1,10 @@
-// The original PDF of a paper, for the own side only (plan-WP-18 decision 7, CR-30). Nobody checked
-// it for viruses, and that is said before the button, not after.
+// The original PDF of a paper, for the own side only (plan-WP-18 decision 7, CR-30). The button comes
+// when the virus scanner has found the file clean (plan-WP-25 decision 25).
 import { FileDown } from 'lucide-react';
 import { wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { Alert } from '@/kit/feedback/alert';
+import { FileCheckNote } from '@/kit/feedback/file-check-note';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { VaultItemOwnSide, VaultItemPageProps } from '@/types/vault-pages';
 import { download, useFreshLinks } from './fresh-links';
@@ -25,7 +26,20 @@ export function OriginalPdf({
         return null;
     }
 
-    const { url } = original;
+    const { url, check } = original;
+
+    if (check !== undefined) {
+        return (
+            <FileCheckNote
+                check={check}
+                onAgain={() =>
+                    new Promise<void>((over) => {
+                        links.refresh('own', undefined, over);
+                    })
+                }
+            />
+        );
+    }
 
     if (url === null) {
         return (
@@ -54,13 +68,6 @@ export function OriginalPdf({
 
     return (
         <div className="flex flex-col items-start gap-3">
-            <Alert
-                tone="warning"
-                title={t('vault_pages.original.unchecked')}
-                className="w-full"
-            >
-                {t('vault_pages.original.unchecked_hint')}
-            </Alert>
             {links.failed ? (
                 <Alert
                     tone="danger"
