@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Support\Actions\Notices;
 
+use App\Core\Ui\AskedAgain;
 use App\Core\Ui\RecoveryCodeNotice;
 use App\Models\User;
 use App\Modules\Support\Support\SupportPermissions;
 use Inertia\Inertia;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
-use Inertia\Support\Header;
 
 /**
  * The shared prop `unreadNotices`: the number on the bell of a signed-in page (plan-WP-15 decision 16). It is there only while
@@ -39,15 +39,14 @@ final class BellCount implements ProvidesInertiaProperties
     public function toInertiaProperties(RenderContext $context): array
     {
         $reader = $context->request->user();
-        $asked = $context->request->header(Header::PARTIAL_COMPONENT) === $context->component
-            ? array_filter(explode(',', (string) $context->request->header(Header::PARTIAL_ONLY))) : [];
+        $isNamed = AskedAgain::names($context, self::PROP);
         // The pages with the frame of a signed-in page are the ones that draw a bell.
-        if (! $reader instanceof User || ! in_array($context->component, RecoveryCodeNotice::PAGES, true) || ($asked !== [] && ! in_array(self::PROP, $asked, true))) {
+        if (! $reader instanceof User || ! in_array($context->component, RecoveryCodeNotice::PAGES, true) || $isNamed === false) {
             return [];
         }
 
         $count = rescue(fn (): int => $reader->can(SupportPermissions::NOTICES) ? app(UnreadNotices::class)->count($reader) : 0, 0);
 
-        return $count === 0 && $asked === [] ? [] : [self::PROP => $count];
+        return $count === 0 && $isNamed === null ? [] : [self::PROP => $count];
     }
 }

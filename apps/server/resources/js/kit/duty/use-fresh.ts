@@ -4,6 +4,9 @@
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+/** What the console shows of the dangerous values. A page that asks again names these too, or they stay as they were. */
+export const ALERT_PARTS = ['dutyAlerts', 'menuCounts'];
+
 const EVERY_MS = 10_000;
 const HANGS_MS = 8_000;
 const BURST_MS = 200;

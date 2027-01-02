@@ -8,7 +8,8 @@ import { requestJson } from '@/kit/admin/request-json';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Badge } from '@/kit/display/badge';
 import { StaleNote } from '@/kit/duty/stale-note';
-import { useFresh } from '@/kit/duty/use-fresh';
+import { ALERT_PARTS, useFresh } from '@/kit/duty/use-fresh';
+import { WaitingAlerts } from '@/kit/duty/waiting-alerts';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -17,9 +18,11 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard } from '@/kit/layouts/admin-page';
 import type { WorkChatsPage, WorkInbox } from '@/types/work-pages';
 
+const FRESH = ['inbox', ...ALERT_PARTS];
+
 export default function Chats({ inbox, reasonMinChars }: WorkChatsPage) {
     const { t } = useI18n();
-    const fresh = useFresh(['inbox'], false);
+    const fresh = useFresh(FRESH, false);
     const [busy, setBusy] = useState<string | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [taking, setTaking] = useState<WorkInbox['ofShift'][number] | null>(
@@ -66,6 +69,7 @@ export default function Chats({ inbox, reasonMinChars }: WorkChatsPage) {
             <Head title={t('work_chats.title')} />
             <div className="mx-auto flex w-full max-w-[900px] min-w-0 flex-col gap-6">
                 {fresh.isStale ? <StaleNote onAsk={fresh.ask} /> : null}
+                <WaitingAlerts />
                 {failure === null ? null : (
                     <Alert tone="danger" announce title={failure} />
                 )}

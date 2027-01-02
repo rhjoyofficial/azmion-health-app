@@ -35,7 +35,7 @@ final class ObservationsController
 
     public function store(RecordValuesRequest $request, RecordObservations $record): JsonResponse
     {
-        $saved = $record->handle(VaultPages::user($request), BindPerson::person($request)->id, $request->source(), $request->values(), $request->vaultItemId());
+        $saved = $record->handle(VaultPages::user($request), BindPerson::person($request)->id, $request->source(), $request->values(), $request->vaultItemId(), $request->isPressureRight());
         $shown = ShownValue::of(array_map(fn (SavedValue $one) => $one->value, $saved));
 
         return response()->json(['data' => array_map(fn (ShownValue $value, SavedValue $one): array => [

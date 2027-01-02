@@ -10,7 +10,7 @@ import { w } from '@/kit/test/lang-words';
 import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import DutyDesk from './index';
 import DutyLine from './queue';
-import { desk, line, offer, patient, waits } from './samples';
+import { desk, line, offer, patient, waitingValue, waits } from './samples';
 
 vi.mock('@/lib/echo', () => ({ useEcho: () => undefined }));
 
@@ -58,6 +58,28 @@ const pages: [string, ReactElement][] = [
         <DutyLine key="empty" {...line} rows={[]} nextUrl={null} />,
     ],
 ];
+
+describe('a dangerous value waits, and a patient is offered', () => {
+    it.each(
+        combinations.flatMap((mode) =>
+            [360, 1440].map((width) => ({ ...mode, width })),
+        ),
+    )(
+        'fits, reads and can be pressed: $width $locale $theme',
+        async ({ width, locale, theme }) => {
+            await page.viewport(width, 900);
+            await renderKitPage(<DutyDesk {...desk} offer={offer} />, {
+                locale,
+                theme,
+                largeText: width === 360,
+                props: { dutyAlerts: { ...waitingValue, waiting: 12 } },
+            });
+            await expectNoAxeViolationsAll(document.body);
+            expectFits(width);
+            expect(tooSmall()).toEqual([]);
+        },
+    );
+});
 
 describe.each(pages)('%s', (_name, element) => {
     it.each(
