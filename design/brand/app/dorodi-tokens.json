@@ -1,0 +1,30 @@
+{
+  "color": {
+    "marigold": "#FFB81C",
+    "green": "#0F4A3C",
+    "white": "#FFFFFF",
+    "ivory": "#FFF8EA",
+    "ink": "#16241F",
+    "slate": "#5C6B65",
+    "line": "#DDE5E0",
+    "leaf": "#E7F3EC",
+    "petal": "#FFE9B3",
+    "success": "#1A7F50",
+    "caution": "#B35C00",
+    "danger": "#C62828"
+  },
+  "font": {
+    "display": "Anek Bangla",
+    "body": "Hind Siliguri",
+    "fallback": "Noto Sans Bengali, sans-serif"
+  },
+  "radius": {
+    "card": 16,
+    "button": 12,
+    "chip": 999
+  },
+  "minTextPx": {
+    "body": 16,
+    "small": 14
+  }
+}

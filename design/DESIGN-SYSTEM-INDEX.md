@@ -325,15 +325,7 @@ Notes: the doctor photo formerly named "nusrat" is `doc-sadia-*`. `doctor-desk-l
 
 ## 8. Exported logo files
 
-`design/brand/svg/`: dorodi-mark-{full-colour, mono-teal, mono-ink, reversed, white}.svg (vector, 64 x 64 viewBox).
-`design/brand/png/`:
-- marks: dorodi-mark-{tone}@1x (64), @2x (128), @8x (512)
-- lockups: dorodi-lockup-{horizontal|stacked}-{en|bn}-{light|dark}@1x and @2x (transparent; dark = white text, for dark backgrounds)
-- wordmarks: dorodi-wordmark-{en|bn}-ink@1x and @2x
-- app icons: dorodi-app-icon-{patient|doctor}-1024.png
-- splash: dorodi-splash-{patient|doctor}@1x (390 x 844) and @2x (780 x 1688)
-
-Not exported as files: SVG of wordmarks, lockups and app icons (text outlines are large); export them from Figma (select the variant, Export, SVG, "Outline text" on) when a developer needs them.
+See `design/brand/README.md`: the files of the brand kit, version 1.0 (31 December 2026). The older logo files (leaf mark, lockups, wordmarks, app icons, splash) are cancelled and removed.
 
 ## 9. Changes in v0.3 (5 Dec 2026, agent A4b, from the doctor-app builder's report)
 

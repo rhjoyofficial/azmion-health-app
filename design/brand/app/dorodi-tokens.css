@@ -1,0 +1,16 @@
+:root{
+  --dorodi-marigold: #FFB81C;
+  --dorodi-green: #0F4A3C;
+  --dorodi-white: #FFFFFF;
+  --dorodi-ivory: #FFF8EA;
+  --dorodi-ink: #16241F;
+  --dorodi-slate: #5C6B65;
+  --dorodi-line: #DDE5E0;
+  --dorodi-leaf: #E7F3EC;
+  --dorodi-petal: #FFE9B3;
+  --dorodi-success: #1A7F50;
+  --dorodi-caution: #B35C00;
+  --dorodi-danger: #C62828;
+  --dorodi-font-display: 'Anek Bangla', 'Noto Sans Bengali', sans-serif;
+  --dorodi-font-body: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+}
