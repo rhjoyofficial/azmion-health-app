@@ -28,6 +28,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\IndexPlan;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\SmallAccount;
 use Tests\Support\SslCommerzFake as Bank;
 
 /*
@@ -70,9 +71,11 @@ beforeEach(function (): void {
     };
     $this->past = function (Closure $write): void {
         Pay::commitChecks();
-        DB::statement('SET session_replication_role = replica');
-        $write();
-        DB::statement('SET session_replication_role = origin');
+        SmallAccount::aside(function () use ($write): void {
+            DB::statement('SET session_replication_role = replica');
+            $write();
+            DB::statement('SET session_replication_role = origin');
+        });
     };
     $this->run = function (object $job): void {
         app()->forgetScopedInstances();
@@ -149,12 +152,12 @@ it('takes a row off only when both checks have found the account right in the sa
     ($this->night)();
     ($this->past)(static fn () => DB::table('ledger_balances')->where('account_id', $id)->decrement('balance', 7));
 
-    DB::statement('ALTER TABLE doctor_earnings RENAME COLUMN clawed_back_taka TO nobody_knows');
+    SmallAccount::aside(fn () => DB::statement('ALTER TABLE doctor_earnings RENAME COLUMN clawed_back_taka TO nobody_knows'));
     ($this->night)('2027-01-17');
     Exceptions::assertReportedCount(1);
     expect(array_column(($this->list)(), 3))->toBe(['open'])->and(($this->done)('2027-01-17'))->toBeFalse();
 
-    DB::statement('ALTER TABLE doctor_earnings RENAME COLUMN nobody_knows TO clawed_back_taka');
+    SmallAccount::aside(fn () => DB::statement('ALTER TABLE doctor_earnings RENAME COLUMN nobody_knows TO clawed_back_taka'));
     $this->clock->advance('61 minutes');
     Queue::fake();
     ($this->run)(new SweepMoneyJob);

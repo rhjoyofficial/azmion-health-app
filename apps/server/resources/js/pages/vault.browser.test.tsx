@@ -773,7 +773,9 @@ describe('adding a paper', () => {
 
     /** Somebody new for every test: the page remembers a save without an answer. */
     let person = 0;
-    beforeEach(() => void person++);
+    beforeEach(() => {
+        person++;
+    });
 
     async function open(locale: 'bn' | 'en' = 'en', largeText = false) {
         return await renderKitPage(

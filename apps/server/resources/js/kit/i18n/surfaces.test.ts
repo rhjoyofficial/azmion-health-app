@@ -18,6 +18,7 @@ const namespaces = readdirSync(langRoot).filter(
 const AREAS = [
     'site',
     'patient',
+    'patient_home',
     'patient_money',
     'patient_call',
     'patient_now',
@@ -61,6 +62,7 @@ const MENUS = 'kit/auth/session-timeout-dialog.tsx';
 const ACCOUNT_PAGE = 'kit/accounts/account-page.tsx';
 const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient: 'patient_web',
+    patient_home: 'patient_web',
     patient_money: 'patient_web',
     patient_call: 'patient_web',
     patient_now: 'patient_web',
@@ -210,7 +212,7 @@ describe('the area of a page', () => {
         // Opened from a text message, in the frame of the website, with the words of an account.
         ['website/freeze', 'patient'],
         ['website/number-move-object', 'patient'],
-        ['patient/home', 'patient'],
+        ['patient/home', 'patient_home'],
         ['patient/auth/sign-in', 'patient'],
         ['patient/booking/steps', 'patient'],
         // The pages about money have the words of a patient and their own.
@@ -309,6 +311,7 @@ describe('what the reading rests on', () => {
         const wrong = (
             [
                 'patient',
+                'patient_home',
                 'patient_money',
                 'patient_call',
                 'patient_now',
@@ -368,6 +371,7 @@ const SAME_FILE: Record<string, string[]> = {
     'pages/admin/history.tsx': ['key'],
     'pages/admin/settings/show.tsx': ['own'],
     'pages/patient/auth/keep-account.tsx': ['key'],
+    'pages/patient/home.tsx': ['word'],
     'pages/website/doctors.tsx': ['word'],
     'pages/website/number-move-object.tsx': [
         'asks.title',
@@ -583,6 +587,8 @@ describe('words that stay with the staff', () => {
     it('the pages about money and about a doctor now have words of their own, and the other pages of a patient do not carry them', () => {
         expect(loadedBy('patient_money')).toContain('payments');
         expect(loadedBy('patient')).not.toContain('payments');
+        expect(loadedBy('patient_home')).toContain('home');
+        expect(loadedBy('patient')).not.toContain('home');
         expect(loadedBy('patient_now')).toContain('queue');
         expect(loadedBy('patient_videos')).toContain('site_videos');
         expect(loadedBy('patient')).not.toContain('queue');
@@ -601,6 +607,7 @@ describe('words that stay with the staff', () => {
     it.each([
         'site',
         'patient',
+        'patient_home',
         'patient_money',
         'patient_call',
         'patient_now',

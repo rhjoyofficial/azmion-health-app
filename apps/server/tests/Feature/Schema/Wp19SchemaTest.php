@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\DatabaseHardening;
 use Tests\Support\IndexPlan;
 
 /*
@@ -210,6 +211,7 @@ describe('the way back', function (): void {
             return $body[1];
         }, [['2026_12_14_001310_create_booking_intervention_table', 'booking_interventions_guard'], ['2026_12_24_012000_extend_bookings', 'booking_history_guard']]);
 
+        DatabaseHardening::off();
         wp19b_migration(WP19B_MOVES)->down();
         wp19b_migration(WP19B_INTERVENTIONS)->down();
 
@@ -220,6 +222,7 @@ describe('the way back', function (): void {
 
         wp19b_migration(WP19B_INTERVENTIONS)->up();
         wp19b_migration(WP19B_MOVES)->up();
+        DatabaseHardening::on();
 
         expect($guards())->toBe($new)->and(Schema::hasColumns('booking_interventions', ['acted_by_user_id', 'once_key', 'old_start', 'new_start']))->toBeTrue();
     });

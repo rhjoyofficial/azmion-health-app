@@ -24,7 +24,8 @@ final class SampleRunner
      * The sample reset's door through the frozen tables (plan-WP-11 decision 49): a transaction-local flag that their
      * guards read. While it is on, the evidence rows and fee offers of a SAMPLE doctor, fee rows, the history and moves of a
      * booking of a SAMPLE person, that person's consent to a consult and their money of the practice bank may be deleted, and
-     * their orders at partners. This class is the only writer; the readers are the guards in the migrations (git grep the name).
+     * their orders at partners. This class is the only writer; the readers are the guards in the migrations (git grep the name),
+     * and they believe it only from an account that owns the table (owner_door_open, 2026_12_31_025051).
      */
     private const string RESET_DOOR = 'dorodi.sample_reset';
 

@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\CommittedChild;
+use Tests\Support\DatabaseHardening;
 
 /*
  * Health videos of doctors (plan-WP-23 "Database first"), migrations 2026_12_25_023000, 023010 and 023020:
@@ -892,6 +893,7 @@ describe('the way there and back, with rows in the tables', function (): void {
 
     it('goes back step by step to what stood before, and forward again to the same', function (): void {
         $with = wp23World();
+        DatabaseHardening::off();
         foreach ([2, 1, 0] as $number) {
             wp23Migration($number)->down();
         }
@@ -899,7 +901,9 @@ describe('the way there and back, with rows in the tables', function (): void {
         foreach ([0, 1, 2] as $number) {
             wp23Migration($number)->up();
         }
+        DatabaseHardening::on();
         expect(wp23World())->toBe($with);
+        DatabaseHardening::off();
         foreach ([2, 1, 0] as $number) {
             wp23Migration($number)->down();
         }

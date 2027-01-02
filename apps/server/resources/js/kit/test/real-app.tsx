@@ -7,6 +7,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { createRoot } from 'react-dom/client';
 import { expect, vi } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { wordSurfaceOf } from '@/kit/i18n/area-of-page';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import type { Locale } from '@/types/ui-kit';
 import { areaOfThisTest } from './area-words';
@@ -69,7 +70,15 @@ export async function startApp(
     window.history.replaceState(null, '', first.url);
     await createInertiaApp({
         page: first as never,
-        resolve: (name) => pages[name] as never,
+        // As in app.tsx: a page of another area comes with its words, never before them.
+        resolve: async (name, page) => {
+            await preloadMessages(
+                page?.props.prefs.locale ?? 'en',
+                wordSurfaceOf(name),
+            );
+
+            return pages[name] as never;
+        },
         layout: () => KitRoot,
         progress: false,
         setup: ({ App, props }) => {

@@ -9,6 +9,7 @@ export { wordSurfaceOf } from './area-of-page';
 export type WordSurface =
     | 'site'
     | 'patient'
+    | 'patient_home'
     | 'patient_money'
     | 'patient_call'
     | 'patient_now'
@@ -57,7 +58,20 @@ const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
         // Measured values and their marks.
         'vault_values',
     ],
-    // The pages about money. In the list above, their words would make every page of a patient heavier.
+    // The first page after the sign-in, the one that is opened most: only what it shows itself.
+    patient_home: [
+        'accounts',
+        'auth',
+        'booking_find',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'home',
+        'nav',
+        'notices',
+    ],
+    // The pages about money. In the list of a patient, their words would make every page of a patient heavier.
     patient_money: [
         'accounts',
         'auth',

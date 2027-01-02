@@ -93,7 +93,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
 // plan-WP-26 part 26h: a call reads ai.indicator and low_data.video_off_by_default: two less. What nothing reads is off the page
 // (SettingsWithoutEffect, SettingsOnThePageTest).
-const SETTINGS_NOT_READ_YET_MAX = 86;
+// plan-WP-25, 25h: the lists of seals are locked as long as the audit log is kept: one less.
+const SETTINGS_NOT_READ_YET_MAX = 85;
 
 const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
@@ -114,7 +115,6 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.webhooks',
     'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years',
-    'retention.audit_logs.years',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years',
     'retention.doctors.years_after_leave', 'retention.finance.years',

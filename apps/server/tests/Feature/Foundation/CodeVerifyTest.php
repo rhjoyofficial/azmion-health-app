@@ -21,6 +21,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Tests\Support\SmallAccount;
 
 // plan-WP-07 decisions 5 and 7, R3, R5: checking a phone code.
 
@@ -126,7 +127,7 @@ it('voids the code at otp.max_attempts: the right code fails after that (decisio
 });
 
 it('reads otp.max_attempts at each check', function (): void {
-    DB::table('setting_definitions')->where('key', 'otp.max_attempts')->update(['default_value' => json_encode(3)]);
+    SmallAccount::aside(fn () => DB::table('setting_definitions')->where('key', 'otp.max_attempts')->update(['default_value' => json_encode(3)]));
     app(SettingsService::class)->forget(['otp.max_attempts']);
     $code = codesVerifyAsk($this->phone, 'sign_in', Surface::PatientWeb);
 
@@ -268,12 +269,12 @@ it('adds the audience by a reversible migration that voids the codes issued with
     $migration = require database_path('migrations/2026_12_15_002050_add_otp_codes_audience.php');
     $hasColumn = fn (): bool => Schema::hasColumn('otp_codes', 'audience');
 
-    $migration->down();
+    SmallAccount::aside(fn () => $migration->down());
     expect($hasColumn())->toBeFalse();
     DB::table('otp_codes')->insert(['id' => $id = (string) Str::uuid7(), 'phone_hash' => Bytea::literal($this->hash),
         'purpose' => 'sign_in', 'code_hash' => str_repeat('a', 64), 'expires_at' => $this->clock->now()->addMinutes(5)]);
 
-    $migration->up();
+    SmallAccount::aside(fn () => $migration->up());
     $old = DB::table('otp_codes')->where('id', $id)->first();
     expect($hasColumn())->toBeTrue()
         ->and($old->audience)->toBe('patient')

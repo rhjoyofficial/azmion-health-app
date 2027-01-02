@@ -57,7 +57,11 @@ The **very first** release: do part B before part A.
    ```
 
    The public part goes into `apps/server/database/data/rx-seal-keys.php` as `'rx-2027-1' => '<public>'`, by a normal change of the code. Without that line the app takes the key for no key. No line there is ever taken out.
-5. **`RX_SEAL_LIST_DISK`**: a bucket of its own in which nothing can be changed or deleted (object lock), not on the machine of the database. Ask the company of the store whether it can do that. Our own Garage probably cannot.
+5. **The store for the lists of seals** (`SEAL_LISTS_...`). Every night the app writes down what was signed, in a place where nobody can change or delete it, not even we. Our own Garage cannot do that: it takes the day of the lock and forgets it.
+   - At a company that offers **object lock** (not on our server): a bucket of its own, made **with object lock switched on**. Not every company can switch it on later.
+   - A key for this one bucket that may: write, read and list objects, **set and read the retention of an object**, read the object lock of the bucket. Not: delete, or change the bucket.
+   - The app gives each list its day by itself: as long as the audit log is kept (setting `retention.audit_logs.years`, 7 years). Before that day nobody gets rid of it, and the company is paid for it. It is a few kilobytes a night.
+   - You should see: the line `seal_lists` of the health page green. It asks the store, not our settings. After the first night with a signed prescription, `art prescriptions:verify` ends with `verified`. `ListNotLocked` there: the store took the list and would have let it go again. Another bucket, or another company.
 6. The AI service and the PDF service have no way out and no way in but from our app. On a Linux server a container may still reach programs of the machine itself: **set a rule in the firewall and try it** (`dc exec ai` asks the address of the machine, and must get no answer). The AI service on another machine: only with TLS and a checked certificate.
 7. Migration `025005` stops when a change of a retention time is planned for later. Settle that change first. `024016` blocks the audit log while it runs, so the app stays shut.
 8. **The sample mode is on by default.** Switch it off: setting `system.sample_mode`. On a real server there are no sample people.

@@ -17,6 +17,7 @@ use App\Core\Notify\NothingToAsk;
 use App\Core\Notify\ReminderSources;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\HomePart;
 use App\Modules\Prescriptions\Console\DropDrafts;
 use App\Modules\Prescriptions\Console\ImportMedicines;
 use App\Modules\Prescriptions\Console\ImportPairs;
@@ -36,6 +37,7 @@ use App\Modules\Prescriptions\RuleData\MedicineRuleEntries;
 use App\Modules\Prescriptions\Settings\RxNumbers;
 use App\Modules\Prescriptions\Support\CourseReminders;
 use App\Modules\Prescriptions\Support\MedicineTimes;
+use App\Modules\Prescriptions\Support\PapersHome;
 use App\Modules\Prescriptions\Support\PaperStillSays;
 use App\Modules\Prescriptions\Support\PrescriptionNotices;
 use App\Modules\Prescriptions\Support\UnsignedDesk;
@@ -56,6 +58,8 @@ final class PrescriptionsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(PapersHome::class, HomePart::TAG);
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag(UnsignedDesk::class, DeskWork::TAG);
 
