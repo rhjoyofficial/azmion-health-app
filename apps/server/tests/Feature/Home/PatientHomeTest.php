@@ -344,10 +344,11 @@ it('hides a consult that the person hid from this caregiver', function (): void 
 
 it('has a way into the call for a caregiver only with the right to join calls, and never says that they can', function (): void {
     $scene = CallScene::booked();
+    // The scene ends when the door opens; the right of a caregiver counts from the moment it is given.
+    app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:30'));
     $joins = BookingFixtures::caregiver($scene->person, ['profile', 'bookings', 'consults']);
     $books = BookingFixtures::caregiver($scene->person, ['profile', 'bookings']);
     $row = fn (User $carer): array => w26hHome($carer, $scene->person)['next']['data']['coming'][0];
-    app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:30'));
     $before = [$row($joins)['opensAt'], $row($books)['opensAt']];
     app(Clock::class)->set(CalendarFixtures::at('2027-01-15 12:50'));
 
