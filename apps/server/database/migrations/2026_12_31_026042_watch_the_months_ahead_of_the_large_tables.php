@@ -16,7 +16,7 @@ return new class extends Migration
     private const string BEFORE = "'web','api','reverb','livekit','egress','ai','postgres','redis','storage','queue','backup_database','backup_files',"
         ."'backup_restore','backup_deletions','database','database_log','cache','mail','realtime','calls','file_references',"
         ."'critical_alerts','film_room','film_cutter','money_night','danger_words','late_complaints','calls_look','recordings',"
-        ."'instant_queue','retention','scheduler','watch','seal_lists'";
+        ."'instant_queue','retention','scheduler','watch','seal_lists','scanner'";
 
     public function up(): void
     {
