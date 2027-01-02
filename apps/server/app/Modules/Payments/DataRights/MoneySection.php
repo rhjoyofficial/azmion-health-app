@@ -70,6 +70,11 @@ final class MoneySection implements PersonDataSection
             'patient_dues' => $ofThem(DB::table('patient_dues')),
             'invoices' => DB::table('invoices')->whereIn('checkout_id', $baskets()),
         ];
+        // Several sections speak about files, so this one only does when it keeps some.
+        $papers = DB::table('files')->where('owner_person_id', $personId)->whereNull('deleted_at')->whereRaw(InvoicePapers::CONDITION)->count();
+        if ($papers > 0) {
+            $report->kept('files', $papers, self::RECORD);
+        }
         if ($login !== null) {
             $report->kept(OwnerBalances::TABLE, count($this->balances->accounts('user', $login)), self::RECORD);
             $kept['money_approvals'] = DB::table('money_approvals')->where('beneficiary_user_id', $login);
