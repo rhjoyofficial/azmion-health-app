@@ -19,6 +19,11 @@ use Illuminate\Support\Str;
  * The rows are areas (a uuid key and updated_at, like every record): a country needs no parent.
  */
 
+beforeEach(function (): void {
+    // Asked as an Action asks: inside the transaction that saves. The one of the test does not count.
+    DB::beginTransaction();
+});
+
 function etagRow(string $updatedAt = '2027-01-15 06:00:00.123456+00'): string
 {
     $id = (string) Str::uuid7();
