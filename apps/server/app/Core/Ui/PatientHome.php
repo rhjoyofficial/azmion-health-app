@@ -88,8 +88,9 @@ final class PatientHome
         }
         if ($this->parts === null) {
             $this->parts = [];
-            foreach ($this->app->tagged(HomePart::TAG) as $module) {
-                /** @var HomePart $module */
+            /** @var iterable<HomePart> $modules */
+            $modules = $this->app->tagged(HomePart::TAG);
+            foreach ($modules as $module) {
                 foreach ($module->for($ask) as $key => $part) {
                     $this->parts[$key][] = $part;
                 }
