@@ -29,6 +29,9 @@ $steps = @(
     # The AI service (plan-WP-20): its contract is the one the PHP tests hold, then ruff, mypy and pytest in its own image.
     @{ Name = 'AI service: one contract';    Py = @('scripts/ai-contract.py', '--check') }
     @{ Name = 'Settings of a server: none forgotten'; Py = @('scripts/check-server-env.py') }
+    # Known holes in the packages of PHP, JavaScript and Python (plan-WP-26 part 26a). It needs the net; no answer is red, never "clean".
+    @{ Name = 'Rules of the audit of our packages'; Py = @('scripts/audit/check-packages-test.py') }
+    @{ Name = 'Packages without a known hole'; Py = @('scripts/check-packages.py') }
     @{ Name = 'AI service: Python checks and tests'; Script = 'scripts/check-ai-service.ps1' ; Only = 'Tests' }
     # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
     # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12

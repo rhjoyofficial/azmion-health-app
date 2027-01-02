@@ -190,6 +190,10 @@ jobs:
       - name: AI service, tests, image, health and walls
         run: pwsh -NoProfile -File scripts/check-ai-service.ps1 -Name ai-ci
 
+  # No package with a known hole (plan-WP-26 part 26a); the same runs once a week by itself.
+  packages:
+    uses: ./.github/workflows/packages.yml
+
   # The browser tests, split over two machines by test file (Vitest --shard); every file runs on exactly one of them.
   browser:
     name: browser ${{ matrix.shard }}/2
