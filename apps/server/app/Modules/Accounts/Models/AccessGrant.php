@@ -27,10 +27,7 @@ final class AccessGrant extends Model
     /** @use HasFactory<AccessGrantFactory> */
     use HasFactory, ModuleRecord;
 
-    /** For code outside Accounts that has to name the table and never asks it (AccessGrantsTest). */
-    public const string TABLE = 'access_grants';
-
-    protected $table = self::TABLE;
+    protected $table = 'access_grants';
 
     protected $guarded = [];
 

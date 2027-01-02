@@ -27,6 +27,9 @@ use Illuminate\Support\Str;
  */
 final class DoctorShares
 {
+    /** For code outside Accounts that has to name the table of the grants and never asks it (AccessGrantsTest). */
+    public const string TABLE = 'access_grants';
+
     /** "My shares" shows a share for this long after its end (plan-WP-18 decision 41). */
     public const int ENDED_DAYS = 30;
 
