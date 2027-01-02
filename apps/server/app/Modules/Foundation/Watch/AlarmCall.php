@@ -15,7 +15,8 @@ use App\Core\Phone\BdPhone;
 use App\Core\Settings\AlarmPhoneNumbers;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Core\Time\DhakaTime;
+use App\Core\Time\DateFormat;
+use App\Core\Time\DigitStyle;
 use App\Models\User;
 use App\Modules\Foundation\Models\ServiceAlarm;
 use App\Modules\Foundation\Support\SecurityNotices;
@@ -64,16 +65,17 @@ final readonly class AlarmCall
     }
 
     /** @return array{service: string, time: string} the name of the service in this language, and since when it is red */
-    public static function values(string $service, CarbonInterface $since, string $locale): array
+    public static function values(string $service, CarbonInterface $since, string $locale, DigitStyle $digits): array
     {
-        return ['service' => (string) __("admin_system.service.{$service}", [], $locale), 'time' => DhakaTime::toDhaka($since)->format('d/m H:i')];
+        return ['service' => (string) __("admin_system.service.{$service}", [], $locale), 'time' => DateFormat::dateTime($since, $digits)];
     }
 
     private function admin(ServiceAlarm $alarm, AlarmNews $news, User $admin, string $once): bool
     {
         $locale = in_array($admin->locale, Notifier::LOCALES, true) ? $admin->locale : $this->settings->enum('lang.staff_default');
+        $digits = DigitStyle::tryFrom($admin->digits) ?? DigitStyle::from($this->settings->enum('lang.digits'));
         $channels = $admin->email === null ? [NotifyChannel::InApp] : [NotifyChannel::InApp, NotifyChannel::Email];
-        $notice = $this->notifier->notify($admin, $news->words(), self::values($alarm->service, $alarm->started_at, $locale), locale: $locale, channels: $channels, once: $once);
+        $notice = $this->notifier->notify($admin, $news->words(), self::values($alarm->service, $alarm->started_at, $locale, $digits), locale: $locale, channels: $channels, once: $once);
         if ($notice === null) {
             return true;
         }
@@ -89,7 +91,7 @@ final readonly class AlarmCall
     private function phone(ServiceAlarm $alarm, AlarmNews $news, string $phone, string $once): bool
     {
         $locale = $this->settings->enum('lang.staff_default');
-        $text = $this->texts->of($news->words(), $locale, self::values($alarm->service, $alarm->started_at, $locale));
+        $text = $this->texts->of($news->words(), $locale, self::values($alarm->service, $alarm->started_at, $locale, DigitStyle::from($this->settings->enum('lang.digits'))));
         if ($text === null) {
             return false;
         }
