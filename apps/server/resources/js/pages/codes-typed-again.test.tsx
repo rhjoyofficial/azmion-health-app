@@ -60,7 +60,11 @@ type Case = {
     sent: Record<string, unknown>;
 };
 
-const codes = { codeLength: 6, resendAfterSeconds: 0, devMessagesUrl: null };
+const codes = {
+    codeLength: 6,
+    resendAfterSeconds: 0,
+    devMessagesUrl: null,
+} as const;
 
 const security = (
     twoStep: Partial<TwoStepStatus> = {},
@@ -264,7 +268,7 @@ const cases: Case[] = [
             <SignUpStart
                 isOpen
                 step="code"
-                papers={[]}
+                documentsNeeded={[]}
                 phoneMasked={phoneMasked}
                 {...codes}
                 problem={problem}
