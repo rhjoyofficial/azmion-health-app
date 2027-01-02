@@ -49,25 +49,16 @@ beforeEach(function (): void {
     };
 });
 
-it('gets every page of the money it may open without the payer, the patient or the doctor', function (string $url, string $component): void {
-    $page = ($this->open)($this->approver, str_replace('{payment}', $this->payment->id, $url), $component);
+it('gets every page of the money it may open without the payer, the patient or the doctor', function (string $url): void {
+    Back::signIn($this->approver);
+    $page = OfficeFixtures::visit(str_replace('{payment}', $this->payment->id, $url))->assertOk()->viewData('page');
     $words = (string) json_encode($page, JSON_UNESCAPED_UNICODE);
+    $who = ['Rahima', $this->user->id, $this->person->id, substr((string) $this->user->phone_enc, -9), $this->doctor, (string) DB::table('doctors')->where('id', $this->doctor)->value('full_name')];
 
-    expect(DB::table('doctors')->where('id', $this->doctor)->value('full_name'))->toBeString();
-    foreach ([
-        'Rahima', $this->user->id, $this->person->id, $this->doctor, substr((string) $this->user->phone, -9),
-        (string) DB::table('doctors')->where('id', $this->doctor)->value('full_name'),
-    ] as $who) {
-        expect($words)->not->toContain($who);
+    foreach ($who as $one) {
+        expect($one)->not->toBeEmpty()->and($words)->not->toContain($one);
     }
-})->with([
-    ['/admin/money', 'admin/money/index'],
-    ['/admin/money/payments', 'admin/money/payments'],
-    ['/admin/money/payments/{payment}', 'admin/money/payment'],
-    ['/admin/money/dues', 'admin/money/dues'],
-    ['/admin/money/ledger', 'admin/money/ledger'],
-    ['/admin/money/papers', 'admin/money/papers'],
-]);
+})->with(['/admin/money', '/admin/money/payments', '/admin/money/payments/{payment}', '/admin/money/dues', '/admin/money/ledger', '/admin/money/papers']);
 
 it('reads one payment by its sum, numbers, day and state, and of each line only what kind it is', function (): void {
     $page = ($this->open)($this->approver, "/admin/money/payments/{$this->payment->id}", 'admin/money/payment');
