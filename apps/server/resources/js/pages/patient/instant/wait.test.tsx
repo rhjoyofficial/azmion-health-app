@@ -144,6 +144,14 @@ describe('waiting for a doctor', () => {
         ).toBe(true);
     });
 
+    it('says to a helper who may not join the call that somebody else has to, and not that the doctor is getting ready', () => {
+        show({ state: 'assigned', callClosed: 'You may not join this call.' });
+
+        expect(screen.getByText('You may not join this call.')).toBeVisible();
+        expect(screen.queryByText(t('wait.assigned_body'))).toBeNull();
+        expect(screen.queryByRole('link', { name: t('wait.call') })).toBeNull();
+    });
+
     it('stops asking when it is over, and leads to the consult', async () => {
         show({ state: 'ended', leave: null, waitUntil: null });
         await pass(60_000);

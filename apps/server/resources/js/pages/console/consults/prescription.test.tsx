@@ -261,6 +261,68 @@ describe('writing', () => {
         ]);
     }, 15_000);
 
+    it('says at once in the field which numbers are taken, in the unit that is counted', async () => {
+        const user = userEvent.setup();
+        open();
+        await user.click(button(en('lines.edit', { name: 'PARATEST' })));
+        const long = screen.getByLabelText(en('line.how_long'));
+        await user.clear(long);
+        await user.type(long, '400');
+        expect(screen.getByText('Write a number from 1 to 365.')).toBeVisible();
+        expect(long).toHaveAccessibleDescription(
+            /Write a number from 1 to 365/,
+        );
+        await user.click(button(en('line.done')));
+        expect(sentTo('/console/consults/c1/prescription')).toHaveLength(0);
+
+        await user.selectOptions(
+            screen.getByLabelText(en('line.span')),
+            'weeks',
+        );
+        expect(screen.getByText('Write a number from 1 to 52.')).toBeVisible();
+        await user.clear(long);
+        await user.type(long, '5');
+        expect(screen.queryByText(/Write a number from/)).toBeNull();
+    });
+
+    it('empties the length when "until the next visit" is ticked, and takes the same number again', async () => {
+        const user = userEvent.setup();
+        open();
+        await user.click(button(en('lines.edit', { name: 'PARATEST' })));
+        const long = () => screen.getByLabelText(en('line.how_long'));
+        await user.clear(long());
+        await user.type(long(), '5');
+        const until = screen.getByRole('checkbox', {
+            name: new RegExp(`^${en('line.until_visit')}`),
+        });
+        await user.click(until);
+        await user.click(until);
+        expect(long()).toHaveValue('');
+        await user.type(long(), '5');
+        await user.click(button(en('line.done')));
+        await waitFor(
+            () =>
+                expect(
+                    sentTo('/console/consults/c1/prescription')[0]?.body.lines,
+                ).toMatchObject([{ days: 5, untilNextVisit: false }]),
+            { timeout: 4_000 },
+        );
+    });
+
+    it('never forgets silently what it could not read when the kind changes', async () => {
+        const user = userEvent.setup();
+        open();
+        await user.click(button(en('lines.edit', { name: 'PARATEST' })));
+        const noon = () => screen.getByLabelText(en('line.noon'));
+        await user.clear(noon());
+        await user.type(noon(), 'half');
+        await user.selectOptions(
+            screen.getByLabelText(new RegExp(`^${en('line.kind')}`)),
+            'weekly',
+        );
+        expect(noon()).toHaveValue('');
+    });
+
     it('counts a weekly medicine in weeks', async () => {
         const user = userEvent.setup();
         open();
@@ -448,8 +510,18 @@ describe('signing', () => {
 
     it('asks why when a point of the consult is open', async () => {
         say('POST /console/prescriptions/p1/sign', { body: {} });
-        open({ consult: { ...emptyPage.consult, openPoints: ['identity'] } });
+        open({
+            consult: {
+                ...emptyPage.consult,
+                openPoints: ['confirmed_age_identity'],
+            },
+        });
         await lookAtIt();
+        expect(
+            screen.getByText(
+                'You have not ticked that you checked who the patient is and their age.',
+            ),
+        ).toBeVisible();
         expect(button(en('sign.sign'))).toBeDisabled();
         await userEvent.type(
             screen.getByLabelText(/Some points of the consult are open/),

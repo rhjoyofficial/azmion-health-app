@@ -9,6 +9,8 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionItem;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Models\PrescriptionWarning;
+use App\Modules\Prescriptions\Support\DraftInput;
+use App\Modules\Prescriptions\Support\RxText;
 use Database\Factories\Prescriptions\IngredientFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,6 +26,34 @@ beforeEach(function (): void {
     RxFixtures::rules(['paracetamol', 'amoxicillin']);
     IngredientFactory::named('paracetamol, amoxicillin');
     [$this->consult, $this->doctor] = RxFixtures::writing();
+});
+
+it('says in words which field of a line is wrong, never its name in the code', function (string $locale, string $field, mixed $value, string $name): void {
+    $this->withUnencryptedCookie('locale', $locale);
+    $words = RxFixtures::save($this->consult, [RxFixtures::lineInput(over: [$field => $value])])->assertStatus(422)->json('errors')["lines.0.{$field}"][0];
+
+    expect($words)->toContain(RxText::in($locale, $name))->not->toContain('lines');
+})->with(['en', 'bn'])->with([
+    ['days', 400, 'rx_page.line.how_long'],
+    ['everyHours', 99, 'rx_page.line.hours'],
+    ['foodMinutes', 999, 'rx_page.line.minutes'],
+]);
+
+it('has the same limits in the form as at the server', function (): void {
+    preg_match_all('/^    (\\w+): \\[(\\d+), (\\d+)\\],$/m', (string) file_get_contents(resource_path('js/kit/rx/new-line.ts')), $found, PREG_SET_ORDER);
+    $form = array_column(array_map(static fn (array $one): array => [$one[1], "between:{$one[2]},{$one[3]}"], $found), 1, 0);
+    $server = [];
+    foreach (DraftInput::lineRules() as $field => $rules) {
+        foreach ((array) $rules as $rule) {
+            if (is_string($rule) && str_starts_with($rule, 'between:') && ! str_ends_with($field, '.*')) {
+                $server[substr($field, strlen('lines.*.'))] = $rule;
+            }
+        }
+    }
+    ksort($form);
+    ksort($server);
+
+    expect($server)->not->toBeEmpty()->and($form)->toBe($server);
 });
 
 it('makes one prescription with its number at the first save and keeps it at the next', function (): void {

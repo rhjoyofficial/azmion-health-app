@@ -75,7 +75,8 @@ const WP12A_FIELDS = [
         'helpedBy?' => 'string',
     ],
     'RefundLine' => ['state' => 'RefundState', 'taka' => 'number | null', 'walletTaka' => 'number', 'nettedTaka' => 'number', 'reason' => 'RefundReason | null', 'decidedAt' => 'string'],
-    'CancelRules' => ['fullRefundHours' => 'number', 'lateRefundBp' => 'number', 'lastHours' => 'number', 'maxMoves' => 'number'],
+    'CancelRules' => ['fullRefundHours' => 'number', 'lateRefundBp' => 'number', 'lastHours' => 'number', 'maxMoves' => 'number', 'line' => 'LineRules | null'],
+    'LineRules' => ['beforeDoctorBp' => 'number', 'afterDoctorBp' => 'number', 'noDoctorBp' => 'number'],
     'IntakeOption' => ['id' => 'string', 'labelBn' => 'string', 'labelEn' => 'string'],
     'IntakeQuestion' => [
         'id' => 'string',
@@ -210,6 +211,7 @@ const WP12A_FIELDS = [
         'consent' => 'ConsentStep | null',
         'bookAgainUrl' => 'string | null',
         'callUrl' => 'string | null',
+        'callClosed' => 'string | null',
         'recordingUrl' => 'string | null',
         'reviewUrl' => 'string | null',
     ],
@@ -501,7 +503,7 @@ const WP12A_FIELDS = [
 const WP12A_WORDS = ['BookingStatus' => BookingStatus::class, 'RefundReason' => RefundReason::class, 'PhoneOf' => PhoneOf::class];
 
 /** Money that goes back, and who helps: never on a page of somebody the bookings were only shared with. */
-const WP12A_SIDE_ONLY = ['RefundLine', 'CancelRules', 'ActedBy', 'OtherReaders', 'BookingRowOwn', 'MoveOffer', 'CancelOffer', 'PayStep'];
+const WP12A_SIDE_ONLY = ['RefundLine', 'CancelRules', 'LineRules', 'ActedBy', 'OtherReaders', 'BookingRowOwn', 'MoveOffer', 'CancelOffer', 'PayStep'];
 
 /** The types that hold what the patient wrote or said, or lead to it. */
 const WP12A_HEALTH = ['IntakeAnswer', 'EarlierWords', 'IntakeStep', 'VoiceNote', 'VoiceStep', 'BookingOwnPart', 'VisitAiLine', 'VisitAi', 'ConsoleBookingPage', 'DangerList', 'ReferralReason', 'ReferralPage'];

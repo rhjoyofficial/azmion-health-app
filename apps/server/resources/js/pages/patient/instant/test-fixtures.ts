@@ -50,6 +50,7 @@ export const waitPage: InstantWaitPage = {
     waitUntil: '2027-01-15T06:20:00Z',
     doctor: null,
     callUrl: null,
+    callClosed: null,
     feeTaka: 300,
     leave: {
         url: '/app/people/p1/bookings/b1/queue',

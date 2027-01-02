@@ -217,6 +217,20 @@ describe('ConsentRow', () => {
     });
 });
 
+describe('the name of a consent', () => {
+    it.each([
+        ['consult_consent', 'Consent to a consult'],
+        ['referral_share', 'Consent to go to another doctor'],
+        ['pharmacy_send', 'Sending a prescription to a pharmacy'],
+        ['invitee_call', 'Joining the call of somebody else'],
+    ])('%s has words and is never shown as its key', (documentKey, name) => {
+        renderKit(<ConsentRow row={{ ...given, documentKey }} />);
+
+        expect(screen.getByRole('heading', { name })).toBeVisible();
+        expect(screen.queryByText(documentKey)).toBeNull();
+    });
+});
+
 describe('ConsentTextDialog', () => {
     it('is closed without a URL and asks for nothing', () => {
         const fetchMock = answer({ title: 'Terms', body: ['One.'] });
