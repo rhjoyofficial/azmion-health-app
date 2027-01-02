@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\RxFixtures;
+use Tests\Support\SmallAccount;
 
 /*
  * `prescriptions:verify` (plan-WP-17 decision 23): it finds what somebody changed in the database behind our back, with every guard of the
@@ -30,10 +31,12 @@ beforeEach(function (): void {
 /** @param  array<string, mixed>|null  $values  null deletes the row */
 function behindOurBack(string $id, ?array $values, string $table = 'prescription_versions'): void
 {
-    DB::statement('SET LOCAL session_replication_role = replica');
-    $row = DB::table($table)->where('id', $id);
-    expect($values === null ? $row->delete() : $row->update($values))->toBe(1);
-    DB::statement('SET LOCAL session_replication_role = origin');
+    SmallAccount::aside(function () use ($id, $values, $table): void {
+        DB::statement('SET LOCAL session_replication_role = replica');
+        $row = DB::table($table)->where('id', $id);
+        expect($values === null ? $row->delete() : $row->update($values))->toBe(1);
+        DB::statement('SET LOCAL session_replication_role = origin');
+    });
 }
 
 /** A disk that does not do as it is told: `put` gives this answer, or throws it. */

@@ -15,6 +15,8 @@ use LogicException;
  * The place is read first, then nobody else of this database may be in the middle of writing, then the view of the counts is taken. When
  * the log has not moved until then, whatever was written before the place is in the view and nothing that came after. A few milliseconds
  * of silence are enough; the counting itself runs in that view while the others write on.
+ *
+ * The account of the app may not see what the others do. The database counts them for it (writers_now, migration 2026_12_31_025052).
  */
 final readonly class QuietMoment implements MomentOfTheSource
 {
@@ -30,7 +32,7 @@ final readonly class QuietMoment implements MomentOfTheSource
         }
         for ($try = 0; $try < self::TRIES; $try++) {
             $lsn = (string) $db->scalar('SELECT pg_current_wal_insert_lsn()');
-            if ((int) $db->scalar('SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND backend_xid IS NOT NULL') === 0) {
+            if ((int) $db->scalar('SELECT writers_now()') === 0) {
                 $tables = $this->countAt($db, $lsn);
                 if ($tables !== null) {
                     return ['lsn' => $lsn, 'tables' => $tables];

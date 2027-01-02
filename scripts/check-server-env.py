@@ -35,7 +35,8 @@ LEFT_OUT = {
 }
 
 # What has to stand in the example, word for word.
-FIXED = {"APP_ENV": "production", "APP_DEBUG": "false", "DEV_MESSAGES": "false", "PAGE_POLICY": "report", "LIVEKIT_RECORDER": "true"}
+FIXED = {"APP_ENV": "production", "APP_DEBUG": "false", "DEV_MESSAGES": "false", "PAGE_POLICY": "report", "LIVEKIT_RECORDER": "true",
+         "RX_SEAL_LIST_DISK": "seal_lists"}
 SECRET = re.compile(r"(SECRET|PASSWORD|TOKEN|_KEYS?$|KEY_ID$)")
 # They look like a secret by their name and are none.
 NO_SECRET = {"REVERB_APP_KEY"}

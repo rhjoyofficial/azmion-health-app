@@ -12,6 +12,7 @@ use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\HomePart;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
 use App\Modules\Payments\Contracts\PartnerShares;
 use App\Modules\Payments\Contracts\SaleDebts;
@@ -33,6 +34,7 @@ use App\Modules\Services\Support\OrderDebts;
 use App\Modules\Services\Support\OrderNotices;
 use App\Modules\Services\Support\OrderPurpose;
 use App\Modules\Services\Support\OrdersDesk;
+use App\Modules\Services\Support\OrdersHome;
 use App\Modules\Services\Support\OrderStillSays;
 use App\Modules\Services\Support\PartnerBook;
 use App\Modules\Vault\Contracts\PartnerOrderRight;
@@ -46,6 +48,8 @@ final class ServicesServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(OrdersHome::class, HomePart::TAG);
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag(OrdersDesk::class, DeskWork::TAG);
 

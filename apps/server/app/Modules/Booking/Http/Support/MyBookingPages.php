@@ -173,7 +173,7 @@ final class MyBookingPages
         return $booking->status !== BookingStatus::InCall->value && $endsAt !== null && $this->clock->now()->greaterThanOrEqualTo(CarbonImmutable::parse($endsAt));
     }
 
-    private static function listUrl(string $personId): string
+    public static function listUrl(string $personId): string
     {
         return "/app/people/{$personId}/bookings";
     }

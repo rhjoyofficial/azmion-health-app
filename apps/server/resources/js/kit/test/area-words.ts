@@ -6,16 +6,16 @@ import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 
 /**
  * The page a test file stands for, by the folder of the file: `pages/console/shifts/swaps.test.tsx` is a page of
- * the console. Any other test, also one at the root of `pages/` that goes through more than one area, has
+ * the console, and `pages/patient/home.picker.test.tsx` is the page `patient/home`. Any other test, also one at the root of `pages/` that goes through more than one area, has
  * every word.
  */
 export function pageOfThisTest(): string {
     const file = expect.getState().testPath?.replaceAll('\\', '/') ?? '';
 
     return (
-        /\/resources\/js\/pages\/((?:patient|console|admin)\/.+|error)\.test\.tsx?$/.exec(
-            file,
-        )?.[1] ?? 'test'
+        /\/resources\/js\/pages\/((?:patient|console|admin)\/.+|error)\.test\.tsx?$/
+            .exec(file)?.[1]
+            ?.replace(/\..*$/, '') ?? 'test'
     );
 }
 

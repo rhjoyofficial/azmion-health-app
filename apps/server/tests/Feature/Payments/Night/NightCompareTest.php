@@ -22,6 +22,7 @@ use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\SmallAccount;
 use Tests\Support\SslCommerzFake as Bank;
 
 /*
@@ -122,14 +123,14 @@ it('lists money of the bank that is still not settled here a day later, and take
     [$stuck, $other] = [($this->start)('2027-01-19 09:00'), ($this->start)('2027-01-20 09:00')];
     ($this->knows)($stuck, '500.00');
     ($this->knows)($other, '500.00');
-    DB::unprepared("CREATE FUNCTION pg_temp.stuck() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''stuck''; END';
-        CREATE TRIGGER stuck BEFORE UPDATE OF status ON payments FOR EACH ROW WHEN (NEW.id = '{$stuck->id}') EXECUTE FUNCTION pg_temp.stuck()");
+    SmallAccount::aside(fn () => DB::unprepared("CREATE FUNCTION pg_temp.stuck() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''stuck''; END';
+        CREATE TRIGGER stuck BEFORE UPDATE OF status ON payments FOR EACH ROW WHEN (NEW.id = '{$stuck->id}') EXECUTE FUNCTION pg_temp.stuck()"));
     expect(($this->compare)())->toBe([$stuck->id, $other->id])->and(($this->list)())->toBe([]);
     ($this->check)($other);
     expect(fn () => ($this->check)($stuck))->toThrow(QueryException::class);
     expect(($this->compare)('2027-01-17'))->toBe([$stuck->id])->and(($this->list)())->toBe([['bank_only', $stuck->id, 0, 50000, 'open']]);
 
-    DB::statement('DROP TRIGGER stuck ON payments');
+    SmallAccount::aside(fn () => DB::statement('DROP TRIGGER stuck ON payments'));
     ($this->check)($stuck);
     ($this->night)('2027-01-18');
     expect(($this->list)())->toBe([['bank_only', $stuck->id, 0, 50000, 'gone']])->and($stuck->refresh()->status)->toBe('paid');
@@ -252,12 +253,12 @@ it('goes on with the others when one cannot be written down, says so, and takes 
         ($this->check)($payment);
     }
     $this->bank->tries = [];
-    DB::unprepared("CREATE FUNCTION pg_temp.stuck() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''stuck''; END';
-        CREATE TRIGGER stuck BEFORE INSERT ON money_differences FOR EACH ROW WHEN (NEW.payment_id = '{$payments[0]->id}') EXECUTE FUNCTION pg_temp.stuck()");
+    SmallAccount::aside(fn () => DB::unprepared("CREATE FUNCTION pg_temp.stuck() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''stuck''; END';
+        CREATE TRIGGER stuck BEFORE INSERT ON money_differences FOR EACH ROW WHEN (NEW.payment_id = '{$payments[0]->id}') EXECUTE FUNCTION pg_temp.stuck()"));
     ($this->night)();
     Exceptions::assertReportedCount(1);
     expect(array_column(($this->list)(), 1))->toBe([$payments[1]->id]);
-    DB::statement('DROP TRIGGER stuck ON money_differences');
+    SmallAccount::aside(fn () => DB::statement('DROP TRIGGER stuck ON money_differences'));
     ($this->night)('2027-01-17');
     expect(($this->list)())->toHaveCount(2);
 });

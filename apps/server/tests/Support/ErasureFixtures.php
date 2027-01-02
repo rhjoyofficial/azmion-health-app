@@ -53,7 +53,7 @@ final class ErasureFixtures
         $request->forceFill(['last_notice_at' => $clock->now(), 'last_notice_to' => $to ?? [(string) ($person->user_id ?? $askedBy?->id)]])->save();
         $clock->advance('8 days');
         // The monthly schedule makes them (core:partitions); a test that moves its clock does it here.
-        app(Partitions::class)->ensureAll();
+        SmallAccount::aside(fn () => app(Partitions::class)->ensureAll());
 
         return $request->refresh();
     }

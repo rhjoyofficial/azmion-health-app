@@ -27,6 +27,7 @@ use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingChanged;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\HomePart;
 use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\DataRights\EraseAgain;
@@ -45,6 +46,7 @@ use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
+use App\Modules\Accounts\Support\AccountHome;
 use App\Modules\Accounts\Support\AccountsDesk;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\AccountWayBack;
@@ -86,6 +88,8 @@ final class AccountsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(AccountHome::class, HomePart::TAG);
         // plan-WP-24: what this module gives to the first page of the admin panel.
         $this->app->tag(AccountsDesk::class, DeskWork::TAG);
 
