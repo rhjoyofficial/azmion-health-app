@@ -59,7 +59,7 @@ The **very first** release: do part B before part A.
    - `AI_REQUEST_SECRET` and `AI_ANSWER_SECRET`: two **different** values of 32 characters or more, else the AI service does not start.
    - `LIVEKIT_RECORDER=true`, `PAYMENTS_GATEWAY=sslcommerz`, `SMS_GATEWAY` the name of the company.
    - `PAGE_POLICY=report`, see part C.
-   - `SCANNER_HOST=scanner`. Empty, and no uploaded PDF or voice note is ever handed out ([scanner.md](scanner.md)).
+   - `SCANNER_HOST=scanner`. Empty, and no uploaded PDF or voice note is ever handed out ([scanner.md](scanner.md)). Is its version still supported? The page says where to look.
 2. **All containers share one folder `storage/framework`**, or `art down` shuts only one of them.
 3. **The database:** the image with the program for the copies, started with `init: true` (else dead little processes pile up), then the list "For the owner" in `infra/local/backup/README.md`, every point of it. `setup.sh` comes after `dc up -d postgres`. The file `/root/dorodi-backup/app.env` is for the weekly look at a restored copy and holds no key of the owner account: `grep -E '^[A-Z]' /etc/dorodi/server.env | grep -vE '^(DB_OWNER|GARAGE|RECORDER|S3|LIVEKIT)' > /root/dorodi-backup/app.env; chmod 600 /root/dorodi-backup/app.env`. The buckets: `dc up -d garage`, then `sh infra/server/buckets.sh`. Also the second machine and the watcher outside. The watcher asks for `/bn` **and** `/up`, because `/up` answers also while the app is shut.
 4. **The seal of prescriptions.** The secret goes into the file, the public part onto the screen:

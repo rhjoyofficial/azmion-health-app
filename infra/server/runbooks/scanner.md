@@ -23,6 +23,14 @@
 
 **A file was stopped**, and the admins got a notice: `/admin/audit`, action `file.refused` (something was found) or `file.unchecked` (too large or too many layers inside), shows who sent it and what the scanner called it. The sender was told what to do. Nobody opens it, not to look either. It is deleted after `uploads.refused_keep_days`. Several from a doctor or the bank in a short time: tell the person that their computer may have a virus.
 
+## How long this version is supported
+
+Look at this before every release of ours, and once in three months: https://docs.clamav.net/faq/faq-eol.html (read on 2 January 2027).
+
+- We run **1.5.5**, the version we tried. 1.5 gets repairs until four months after 1.6 comes out, or until 1.7 does; new signatures until four months after 1.7. There was no 1.6 on that day.
+- **1.4** is the one with long support: repairs until 15 August 2027, signatures until 15 August 2028. We did not try it.
+- Another version: `image:` of `scanner` and of `scanner-updates`, both in `infra/local/compose.yaml`; the server takes them from there. Then `tests/Feature/Core/Files/ScannerContainerTest.php` against the new container: a new version may have other limits or other words for them. A scanner too old for new signatures shows itself as in step 4.
+
 ## Tried
 
 On 2 January 2027 with the real ClamAV 1.5.5 on a machine of GitHub, with the two containers as `compose.yaml` has them and through our own client: ready after 12 seconds; the harmless test text found as it is, in a zip and in a PDF; files past a limit reported; without `AlertExceedsMax` the scanner is not believed; no way out (the same program that fetches in the other container fails here) and no place to write; new signatures fetched in seconds and taken by the running scanner in 8 to 12. Full use: 1.4 GB. Steps 2 to 5 of this page, a full memory, and the health page on a server were not walked.
