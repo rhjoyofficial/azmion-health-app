@@ -14,6 +14,7 @@ use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\HomePart;
 use App\Core\Ui\WaitingWork;
 use App\Modules\Accounts\Events\ItemHidden;
 use App\Modules\Booking\Contracts\AlertDoor;
@@ -37,6 +38,7 @@ use App\Modules\Vault\Settings\ValuesOpenNeedsSms;
 use App\Modules\Vault\Support\AlertReceivers;
 use App\Modules\Vault\Support\AlertsWaiting;
 use App\Modules\Vault\Support\FilesPointedAt;
+use App\Modules\Vault\Support\VaultHome;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -48,6 +50,8 @@ final class VaultServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // WP-26: what this module has to say on the home page of a patient.
+        $this->app->tag(VaultHome::class, HomePart::TAG);
         $this->app->singleton(CriticalValueEntries::class);
         $this->app->tag([CriticalValueEntries::class], RuleSetService::ENTRY_HANDLERS);
 

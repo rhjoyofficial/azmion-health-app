@@ -39,15 +39,24 @@ final class ListBookings
     public function handle(User $viewer, string $personId, string $tab, ListQuery $list): Paginated
     {
         $basis = $this->access->reader($viewer, $personId);
-        $bookings = $this->access->visible($viewer, $personId)->whereNotNull('bookings.scheduled_start');
         $page = $tab === self::PAST
-            ? $list->defaultSort('-scheduled_start')->cursor($bookings->whereNot($this->isComing(...)))
-            : $list->defaultSort('scheduled_start')->cursor($bookings->where($this->isComing(...)));
+            ? $list->defaultSort('-scheduled_start')->cursor($this->access->visible($viewer, $personId)->whereNotNull('bookings.scheduled_start')->whereNot($this->isComing(...)))
+            : $list->defaultSort('scheduled_start')->cursor($this->coming($viewer, $personId));
         if ($basis !== PersonBasis::Own) {
             $this->accessLog->logMany(array_map(fn (Booking $one): array => ['person' => $personId, 'subject' => $one], $page->data), PersonAccess::accessBasis($basis));
         }
 
         return $page;
+    }
+
+    /**
+     * The coming ones as this viewer may see them, in no order yet. Whoever calls it has asked reader() and writes the access log.
+     *
+     * @return Builder<Booking>
+     */
+    public function coming(User $viewer, string $personId): Builder
+    {
+        return $this->access->visible($viewer, $personId)->whereNotNull('bookings.scheduled_start')->where($this->isComing(...));
     }
 
     /** @param  Builder<Booking>  $bookings */

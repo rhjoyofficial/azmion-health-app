@@ -9,6 +9,7 @@
 // recovery codes panel (shown once); both pages are history-encrypted and sent with no-store (R20).
 
 import type { Relationship } from './accounts-pages';
+import type { BookingMode } from './booking-pages';
 import type { WorkDay } from './work-pages';
 
 /** Where the page is: patient website, doctor console, admin panel. */
@@ -353,11 +354,98 @@ export type HomePicker = {
     addUrl: string | null;
 };
 
-/** Patient home placeholder until WP-08 / WP-10 (component `patient/home`). */
+/** One part of the home of a patient. `isRead: false`: it could not be read (all of it), and the page says so. */
+export type HomePart<T> = { isRead: boolean; data: T };
+
+/** The instant consult of this person that runs, or that waits for its payment. */
+export type HomeRunning = {
+    bookingId: string;
+    state: 'unpaid' | 'checked' | 'waiting' | 'assigned' | 'in_call';
+    /** ISO 8601 UTC. `unpaid`: pay until then. `checked`: until then we say what became of the payment. */
+    until: string | null;
+    /** While waiting: how many stand before. */
+    ahead: number | null;
+    /** While waiting: null when no doctor is there who could take this patient. */
+    waitMinutes: number | null;
+    url: string;
+    /** A page of its own, so a plain link: only its own answer allows the camera. */
+    callUrl: string | null;
+};
+
+/** One of the next consults. */
+export type HomeConsult = {
+    id: string;
+    /** Title and name; null: the doctor is not with us any more. */
+    doctor: string | null;
+    /** ISO 8601 UTC, shown in Dhaka time. */
+    startsAt: string;
+    endsAt: string | null;
+    /** The Dhaka day, when it has a word. */
+    day: 'today' | 'tomorrow' | null;
+    mode: BookingMode;
+    state: 'unpaid' | 'checked' | 'coming' | 'open' | 'in_call' | 'doctor_out';
+    until: string | null;
+    /** From when the call can be joined; null when that is now, or never. */
+    opensAt: string | null;
+    /** The doctor was told nothing yet, and this login may write it. */
+    needsForm: boolean;
+    url: string;
+    callUrl: string | null;
+};
+
+export type HomeNext = {
+    running: HomeRunning | null;
+    /** Soonest first, three at most. */
+    coming: HomeConsult[];
+    hasMore: boolean;
+    listUrl: string;
+    /** How the open page asks again: `now` somebody waits or may come in, `day` a consult is today, null not at all. */
+    watch: 'now' | 'day' | null;
+};
+
+export type HomeDoctor = {
+    /** Null: a doctor now is not sold, or one runs for this person. */
+    now: {
+        state: 'open' | 'busy' | 'no_doctor' | 'closed';
+        waitMinutes: number | null;
+        opensAt: string | null;
+        url: string;
+    } | null;
+    bookUrl: string;
+    /** This person never had a consult here. */
+    isNew: boolean;
+};
+
+/** One line of what waits for the person. */
+export type HomeWait = {
+    key: 'dues' | 'referrals' | 'follow_up' | 'notice' | 'profile';
+    count: number | null;
+    taka: number | null;
+    /** A day, or a moment in UTC. */
+    at: string | null;
+    title: string | null;
+    url: string;
+};
+
+export type HomeWayKey =
+    | 'records'
+    | 'prescriptions'
+    | 'family'
+    | 'videos'
+    | 'helper'
+    | 'orders'
+    | 'support';
+
+/** The home of a patient (component `patient/home`, PA-15). */
 export type PatientHomePageProps = {
-    comingIn: string;
     /** Null for an account without a person of its own. */
     picker?: HomePicker | null;
+    /** The help page of this person, or the one of the website. */
+    emergencyUrl: string;
+    next: HomePart<HomeNext | null>;
+    doctor: HomePart<HomeDoctor | null>;
+    waits: HomePart<HomeWait[] | null>;
+    ways: HomePart<Partial<Record<HomeWayKey, string>> | null>;
 };
 
 /** AD-61 message log, developer PC only (component `dev/messages`). */

@@ -50,6 +50,13 @@ final class PersonPicker implements PickedPerson
         ];
     }
 
+    public function currentId(Request $request, User $viewer): ?string
+    {
+        $id = $this->for($request)['personId'] ?? Person::query()->where('user_id', $viewer->id)->value('id');
+
+        return is_string($id) ? $id : null;
+    }
+
     public function picker(Request $request, User $viewer): ?array
     {
         $rows = $this->people->pickable($viewer);
