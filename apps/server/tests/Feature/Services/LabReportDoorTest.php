@@ -218,11 +218,12 @@ it('writes nothing for a lab that loses the order between the look and the write
     $before = [UploadSession::query()->count(), DB::table('vault_item_pages')->count(), VaultItem::query()->count()];
     rep22_listen(fn () => DB::table('partner_users')->where('user_id', $this->desk->id)->update(['revoked_at' => $this->clock->now()->utc()]));
 
-    match ($step) {
+    $answer = match ($step) {
         'open' => rep22_json('uploads', ['page_count' => 1, 'from_pdf' => false, 'original_bytes' => 5000]),
         'page' => rep22_json("uploads/{$id}/pages", ['page_no' => 1, 'file' => UploadPictures::upload(UploadPictures::plainJpeg(900, 1200))]),
         'give up' => rep22_json("uploads/{$id}", [], 'DELETE'),
-    }->assertNotFound();
+    };
+    $answer->assertNotFound();
 
     expect([UploadSession::query()->count(), DB::table('vault_item_pages')->count(), VaultItem::query()->count()])->toBe($before)
         ->and($id === null ? 'received' : UploadSession::query()->findOrFail($id)->status)->toBe('received');
