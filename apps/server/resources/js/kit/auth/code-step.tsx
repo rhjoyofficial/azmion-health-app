@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
+import { wrapButton } from '@/kit/actions/wrap-button';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { EmergencyLine } from '@/kit/feedback/emergency';
@@ -617,6 +618,7 @@ export function CodeStep({
                 <Button
                     variant="ghost"
                     size="sm"
+                    className={wrapButton}
                     disabled={countdown.left > 0 || busy}
                     onClick={() => {
                         countdown.restart();
