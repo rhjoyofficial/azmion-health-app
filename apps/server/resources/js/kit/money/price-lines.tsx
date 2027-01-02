@@ -27,8 +27,7 @@ export function PriceLines({
                         {t(`payments.line.${kind}`)}
                     </dt>
                     <dd className="whitespace-nowrap tabular-nums">
-                        {taka < 0 ? '-' : null}
-                        {formatMoney(Math.abs(taka), { digits, grouping })}
+                        {formatMoney(taka, { digits, grouping })}
                     </dd>
                 </div>
             ))}

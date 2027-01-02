@@ -263,6 +263,7 @@
     "money_office.left.ask_body": "এখন যা পাঠানো যাবে, সবটা যাবে, আর শুধু দেওয়া অ্যাকাউন্টে। অন্য একজনকে রাজি হতে হবে।",
     "money_office.left.note": "দ্বিতীয় জনের জন্য কিছু লিখুন",
     "money_office.left.note_hint": "১০ থেকে ৫০০ অক্ষর। যেমন: ডাক্তার কবে চলে গেছেন।",
+    "money_office.owes_us": "আমাদের কাছে দেনা {taka}",
     "money_office.payout_problem.last_payout_open": "একটি টাকা তোলার অনুরোধ এখনো চলছে।",
     "money_office.payout_problem.last_payout_too_small": "সবচেয়ে ছোট পেআউটের চেয়ে কম বাকি আছে। হিসাবরক্ষকের সঙ্গে কথা বলুন।",
     "money_office.batch.show_number_of": "{name}: পুরো হিসাব নম্বর দেখুন",

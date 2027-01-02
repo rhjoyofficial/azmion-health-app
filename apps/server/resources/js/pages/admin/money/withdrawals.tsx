@@ -131,7 +131,11 @@ function WhoAndWhat({ row }: { row: OfficeWithdrawalRow }) {
                     {format.dateTime(row.askedAt)}
                 </Fact>
                 <Fact label={t('money_office.withdrawals.ready')}>
-                    {format.money(row.readyTaka)}
+                    {row.readyTaka < 0
+                        ? t('money_office.owes_us', {
+                              taka: format.money(-row.readyTaka),
+                          })
+                        : format.money(row.readyTaka)}
                 </Fact>
                 <Fact label={t('money_office.withdrawals.account')}>
                     <AccountLines account={row.account} />

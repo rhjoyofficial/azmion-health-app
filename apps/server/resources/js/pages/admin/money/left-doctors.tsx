@@ -44,7 +44,13 @@ export function LeftDoctors({
                             </h3>
                             <dl className="grid gap-3 sm:grid-cols-3">
                                 <Fact label={t('money_office.left.ready')}>
-                                    {format.money(row.readyTaka)}
+                                    {row.readyTaka < 0
+                                        ? t('money_office.owes_us', {
+                                              taka: format.money(
+                                                  -row.readyTaka,
+                                              ),
+                                          })
+                                        : format.money(row.readyTaka)}
                                 </Fact>
                                 <Fact label={t('money_office.left.waiting')}>
                                     {format.money(row.waitingTaka)}

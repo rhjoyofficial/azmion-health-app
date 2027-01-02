@@ -263,6 +263,7 @@
     "money_office.left.ask_body": "All that is ready is sent, and only to the account on file. Another person has to agree.",
     "money_office.left.note": "A word for the second person",
     "money_office.left.note_hint": "10 to 500 letters. For example when the doctor left.",
+    "money_office.owes_us": "Owes us {taka}",
     "money_office.payout_problem.last_payout_open": "A withdrawal is still open.",
     "money_office.payout_problem.last_payout_too_small": "Less is left than the smallest payout. Please speak to the accountant.",
     "money_office.batch.show_number_of": "{name}: show the whole number",
