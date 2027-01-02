@@ -133,10 +133,8 @@ final class BookingCopy
                 $this->form($part, $personId, $booking, $form, $templates->get($form->template_id), $locale);
             }
             if ($recording !== null) {
-                // The sound itself comes in here with ONE line, once ExportBundle carries stored files (wp/18a-rights):
-                //     $bundle->addFile($key, $recording['fileId'], $recording['name']);
-                // The sentence `booking_recording_on_page` and this comment go then. See verify-WP-12.md, "Open before real patients".
-                $part->line('booking_recording', self::time($recording['recordedAt']), (string) $recording['seconds'], SectionPart::word('booking_seconds'), SectionPart::word('booking_recording_on_page'));
+                $bundle->addFile($key, $recording['fileId'], $recording['name']);
+                $part->line('booking_recording', self::time($recording['recordedAt']), (string) $recording['seconds'], SectionPart::word('booking_seconds'), $recording['name']);
             }
         }
         $this->referrals($part, $personId, $locale);
@@ -178,7 +176,7 @@ final class BookingCopy
             $extensions[] = ['url' => 'urn:dorodi:waited-seconds', 'valueInteger' => $waited];
         }
         if ($recording !== null) {
-            $extensions[] = ['url' => 'urn:dorodi:recording', 'valueAttachment' => ['contentType' => $recording['mime'], 'creation' => SectionPart::moment($recording['recordedAt'])]];
+            $extensions[] = ['url' => 'urn:dorodi:recording', 'valueAttachment' => ['contentType' => $recording['mime'], 'url' => $recording['name'], 'creation' => SectionPart::moment($recording['recordedAt'])]];
             $extensions[] = ['url' => 'urn:dorodi:recording-seconds', 'valueInteger' => $recording['seconds']];
         }
 

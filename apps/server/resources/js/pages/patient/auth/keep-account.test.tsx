@@ -101,10 +101,10 @@ describe('keep your account: what the person reads', () => {
             'Press "Keep my account" and you have everything back, except what somebody else changed or what has run out. Signing in or closing this page changes nothing.',
         );
         expect(part('Gone for good after 20/02/2027')).toHaveTextContent(
-            'Your profile and your health data. After that day nobody can bring them back, and neither can we.',
+            'Your profile and the health data you gave us. After that day nobody can bring them back, and neither can we.',
         );
         expect(part('Gone for good after 20/02/2027')).toHaveTextContent(
-            'Payment and consent records the law needs are kept, without your name or phone.',
+            'What a doctor or a lab wrote, such as consults and signed prescriptions, and your receipts, payments and consents stay locked for the years they have to be kept. The account behind them then has no name and no phone; only the paper of a signed prescription still shows the name.',
         );
     });
 

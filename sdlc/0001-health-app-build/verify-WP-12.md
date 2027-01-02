@@ -12,7 +12,7 @@
 
 | What | Why it is open | Who closes it, and how one sees that it is closed |
 |---|---|---|
-| The voice recording in "my data" (decision 48) | On this branch `ExportBundle::addFile()` makes the whole export fail; the way that carries files is built in WP-18a (`addFile(section, fileId, name)` and `CarriedFiles`, branch `wp/18a-rights`). Until then the copy holds date and length of the recording and one sentence that says where it can be heard. | Whichever of WP-12a and WP-18a reaches `main` second. In one commit: the file goes in under a plain name without the name of a person; a test shows that the zip holds the recording, and that a recording removed by the patient, or after the years of the health record, is not in it; the interim sentence goes away. |
+| The voice recording in "my data" (decision 48) | **Closed on 2 Jan 2027** (branch `wp/26-copy-and-erasure`): the sound is in the copy as `recordings/1.m4a`, and the interim sentence is gone. | `BookingExportTest`: the zip holds the recording byte for byte, and one that is gone is not in it. |
 | `voice_notes.file_id` in the list of files in use | The clean-up of WP-18's vault deletes files that `Vault\Support\FilesPointedAt` does not name; without this row it could delete a recording. The class is on WP-18's branch only. | The same package as above, in the same pull request, with a test that the clean-up leaves the recording. |
 | Words that were typed and not saved, when an idle session ends | The window warns two minutes before the end. After it "Sign in again" leaves the page, and what was typed is gone. Typing does not count as activity today, only a visit does. It is the window all pages share, so this package changes nothing. | The lead, in a small package of its own after WP-12a and WP-23a are both on `main` (WP-23a brings `lib/page-activity.ts`, which knows when somebody typed): typing counts as activity, and the end of a session clears the history everywhere. A browser test types, waits and still has its words. |
 | Words that were typed and not saved, when the cookies of the session are gone | A save is then refused with 419, and `app/Http/Errors/ErrorPages.php` turns that into a way back to the page. Nobody is signed in there, so the browser ends on the sign-in page, which takes the place of the form. The earlier pages are forgotten as they must be, but the words are gone. `steps-back.browser.test.tsx` does not show this: it plays a bare 419, which the browser gets only from an answer that is no page. | The same small package. A browser test sends the form, gets the way back and the sign-in page as the real server answers them, and still has its words. |
@@ -436,7 +436,7 @@ After the repairs, on cfbb2049: every file about booking, access, consent, the s
 ## Where 12a departs from its plan
 
 - **Missed at first, since the speed package held in eight of nine runs on this PC:** "the slowest 5 % stay under 300 ms" (order of work, step 1). See above.
-- **Open:** the voice recording in "my data" and the other rows of "Open before real patients".
+- **Open:** the other rows of "Open before real patients".
 - **More than the plan says:** row versions on bookings and forms; the rule "money is given back only after somebody decided" as a CHECK; guards in the database for the history of a booking, the consent records and a published form; the danger list keeps the same answer for 60 seconds when it is sent twice; the change of the texts of errors in the log (Core).
 
 ## The threat model, and what proves each line of 12a
