@@ -135,7 +135,9 @@ describe('asking for the deletion of a dependant', () => {
         expect(dialog).toHaveTextContent(
             'Ask to delete the account and data of Nusrat Jahan?',
         );
-        expect(dialog).toHaveTextContent('health data of Nusrat Jahan;');
+        expect(dialog).toHaveTextContent(
+            'We delete or anonymise the profile of Nusrat Jahan',
+        );
         expect(dialog).not.toHaveTextContent('your profile');
     });
 });
