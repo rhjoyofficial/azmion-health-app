@@ -41,21 +41,16 @@ final class ReceivedInvitations
         return Str::isUuid($id) ? $this->to($user)->whereKey($id)->first() ?? throw new NotFoundHttpException : throw new NotFoundHttpException;
     }
 
-    /**
-     * The open ones of a sender whose account is active: the accept refuses the others (AcceptInvitation), so they are not
-     * offered either; one is offered again when a locked account is opened again. The same for an invitation to care for
-     * somebody who is removed or switched off now.
-     *
-     * @return list<array<string, mixed>> ReceivedInvitationRow of types/accounts-pages.d.ts, the oldest first
-     */
+    /** How many the page of the invitations would offer now, for the home page. */
+    public function waiting(User $user): int
+    {
+        return min($this->open($user)->count(), self::ON_PAGE);
+    }
+
+    /** @return list<array<string, mixed>> ReceivedInvitationRow of types/accounts-pages.d.ts, the oldest first */
     public function forPage(User $user): array
     {
-        $now = $this->clock->now();
-        $rows = $this->to($user)->where('status', 'pending')->where('expires_at', '>', $now)
-            ->whereIn('invited_by', User::query()->select('id')->where('status', 'active'))
-            ->where(fn (Builder $q) => $q->whereNull('person_id')->orWhereIn('person_id', Person::query()->open()->select('id')))
-            ->where(fn (Builder $q) => $q->whereNull('link_valid_until')->orWhere('link_valid_until', '>', $now))
-            ->orderBy('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+        $rows = $this->open($user)->orderBy('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
         $documents = [
             'family_adult' => $rows->contains('kind', 'family_adult') ? ConsentPages::documents($this->consent->current('family_membership')) : [],
             'own_account' => $rows->contains('kind', 'own_account') ? ConsentPages::documents($this->consent->current(...AcceptOwnAccountMove::TEXTS)) : [],
@@ -73,6 +68,23 @@ final class ReceivedInvitations
             'acceptUrl' => "/app/invitations/{$row->id}/accept",
             'declineUrl' => "/app/invitations/{$row->id}/decline",
         ])->all());
+    }
+
+    /**
+     * The open ones of a sender whose account is active: the accept refuses the others (AcceptInvitation), so they are not
+     * offered either; one is offered again when a locked account is opened again. The same for an invitation to care for
+     * somebody who is removed or switched off now.
+     *
+     * @return Builder<AccountInvitation>
+     */
+    private function open(User $user): Builder
+    {
+        $now = $this->clock->now();
+
+        return $this->to($user)->where('status', 'pending')->where('expires_at', '>', $now)
+            ->whereIn('invited_by', User::query()->select('id')->where('status', 'active'))
+            ->where(fn (Builder $q) => $q->whereNull('person_id')->orWhereIn('person_id', Person::query()->open()->select('id')))
+            ->where(fn (Builder $q) => $q->whereNull('link_valid_until')->orWhere('link_valid_until', '>', $now));
     }
 
     /** @return Builder<AccountInvitation> */

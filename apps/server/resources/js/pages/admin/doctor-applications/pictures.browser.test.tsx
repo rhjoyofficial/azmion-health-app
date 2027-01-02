@@ -2,10 +2,11 @@
 // picture of each at 1440 and 390, in Bangla and English, Light and Night. There is no Figma frame to compare with yet. The
 // pictures go to node_modules/.cache/dorodi-evidence (the folder of WP-11 is not in kit/test/browser-commands.ts).
 import type { ReactElement } from 'react';
-import { describe, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 import {
     sampleCredential,
+    sampleFile,
     sampleIdentity,
     sampleReview,
 } from '@/kit/doctors/review-fixtures';
@@ -13,6 +14,7 @@ import { adminShared, pageOf } from '@/kit/test/admin-fixtures';
 import { combinations, renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
+import { w } from '@/kit/test/lang-words';
 import { expectFitsNarrow, renderNarrow } from '@/kit/test/narrow';
 import type {
     DoctorApplicationPageProps,
@@ -378,6 +380,34 @@ const screens: Record<string, ReactElement> = {
     'AD-13-document-types': <DoctorDocumentTypes {...documentTypes} />,
 };
 
+/** A document with a file nobody can open (plan-WP-25 decision 25): beside the choice stands why it can not be accepted. */
+function scanned(check: 'waiting' | 'refused' | 'unchecked') {
+    const paper = sampleCredential({
+        files: [
+            sampleFile(),
+            sampleFile({ link: null, isOpened: false, check }),
+        ],
+    });
+    const [renewal] = credentials.credentials;
+
+    return {
+        application: (
+            <DoctorApplicationShow {...application({ credentials: [paper] })} />
+        ),
+        doctor: (
+            <DoctorShow
+                {...doctor({
+                    tab: 'credentials',
+                    credentials: {
+                        ...credentials,
+                        credentials: [{ ...renewal!, files: paper.files }],
+                    },
+                })}
+            />
+        ),
+    };
+}
+
 describe.each([1440, 390])('at %i wide', (width) => {
     describe.each(combinations)('$theme, $locale', ({ theme, locale }) => {
         it.each(Object.keys(screens))('%s', async (name) => {
@@ -411,5 +441,36 @@ describe.each(['bn', 'en'] as const)(
             });
             await expectFitsNarrow();
         });
+
+        it.each([
+            ['waiting', 'application', 'not_yet_checked'],
+            ['refused', 'application', 'can_not_accept'],
+            ['waiting', 'doctor', 'not_yet_checked'],
+            ['refused', 'doctor', 'can_not_accept'],
+            ['unchecked', 'doctor', 'can_not_accept'],
+        ] as const)(
+            'says why a document can not be accepted: %s, %s',
+            async (check, where, words) => {
+                await renderNarrow(scanned(check)[where], {
+                    locale,
+                    url: '/admin/doctors',
+                    props: adminShared('ADM'),
+                });
+
+                await expect
+                    .element(
+                        page.getByText(
+                            w(locale, `doctors_admin.file.${words}`),
+                        ),
+                    )
+                    .toBeVisible();
+                await expectFitsNarrow();
+                await shoot(
+                    `W26-scanner-${where}-${check}-360-${locale}.png`,
+                    360,
+                    'wp-09',
+                );
+            },
+        );
     },
 );

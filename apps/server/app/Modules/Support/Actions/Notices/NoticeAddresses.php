@@ -59,7 +59,10 @@ final class NoticeAddresses
         // An order at a lab or a pharmacy: for the patient's side, and for the partner that has it.
         'service_order' => ['app' => '/app/people/{person}/orders/{id}'],
         'partner_order' => ['admin' => '/admin/partner/orders/{id}'],
-        'phone_move' => ['admin' => '/admin/phone-moves/{id}'],
+        // The owner stops it on the page of the security. By its second address, which opens also while a new text waits for a yes: the
+        // move does not wait for that.
+        'phone_move' => ['app' => '/app/settings/devices', 'admin' => '/admin/phone-moves/{id}'],
+        'account_invitation' => ['app' => '/app/invitations'],
         'doctor_document_type' => ['console' => '/console/credentials'],
         'doctor_fee_offer' => [
             'console' => '/console/fee-offers',

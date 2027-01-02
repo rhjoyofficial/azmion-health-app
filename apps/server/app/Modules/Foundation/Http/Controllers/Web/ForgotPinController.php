@@ -52,6 +52,7 @@ final class ForgotPinController
                 'verifyCode' => '/app/pin/forgot/verify',
                 'setPin' => '/app/pin/forgot/pin',
                 'signIn' => '/app/sign-in',
+                'lostNumber' => '/app/lost-number',
             ],
         ]);
     }

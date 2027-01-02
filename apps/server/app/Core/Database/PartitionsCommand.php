@@ -15,13 +15,19 @@ final class PartitionsCommand extends Command
     public function handle(Partitions $partitions): int
     {
         $months = $this->option('months');
-        $created = $partitions->ensureAll(is_numeric($months) ? (int) $months : null);
+        $months = is_numeric($months) ? (int) $months : config()->integer('core.partitions.months_ahead');
+        $created = $partitions->ensureAll($months);
+        $missing = $partitions->firstMissing($months);
 
-        if ($created === []) {
-            $this->info('All partitions already exist.');
-        }
         foreach ($created as $name) {
             $this->info("Created {$name}");
+        }
+        if ($missing !== []) {
+            // No failure: nobody can act on one each month, and the health page is red long before a month is needed (TablePartsCheck).
+            $this->warn('Not there: '.implode(', ', $missing));
+            $this->warn('This account may not make them. On the server: dc run --rm owner php artisan core:partitions --months=24');
+        } elseif ($created === []) {
+            $this->info('All partitions already exist.');
         }
 
         return self::SUCCESS;

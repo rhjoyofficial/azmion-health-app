@@ -23,7 +23,7 @@ final class DeletionRefused extends RuntimeException implements ShouldntReport
 
     public readonly string $problem;
 
-    public function __construct(private readonly DeletionStop $stop)
+    public function __construct(private readonly DeletionStop $stop, private readonly string $personId)
     {
         $this->problem = $stop->refusal;
         parent::__construct($stop->refusal);
@@ -36,7 +36,7 @@ final class DeletionRefused extends RuntimeException implements ShouldntReport
             ? StopReasons::sentence((string) $this->stop->stoppedBy)
             : Words::get("accounts_errors.{$this->problem}", $this->stop->until === null ? [] : ['date' => DateFormat::date($this->stop->until)]);
 
-        return implode(' ', [$message, ...StopReasons::sentences($this->stop->blockers)]);
+        return implode(' ', [$message, ...StopReasons::sentences($this->stop->blockers, $this->personId)]);
     }
 
     public function render(Request $request): Response

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Http\Controllers\Web;
 
+use App\Core\Auth\Contracts\OpenNumberMove;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
@@ -76,6 +77,8 @@ final class SecurityController
                 'problem' => null,
                 'actions' => ['confirm' => "{$base}/settings/phone/{$move['id']}/confirm", 'cancel' => "{$base}/settings/phone/cancel"],
             ] : null,
+            // Bound by Accounts, which this module may not name. Of the signed-in login alone, whoever it cares for.
+            'numberMove' => $at->isPatientSide() && app()->bound(OpenNumberMove::class) ? app(OpenNumberMove::class)->of($user) : null,
             'problem' => AuthPages::problem($request),
             'actions' => [
                 'disableTwoStep' => $full ? "{$base}/settings/two-step/disable" : null,

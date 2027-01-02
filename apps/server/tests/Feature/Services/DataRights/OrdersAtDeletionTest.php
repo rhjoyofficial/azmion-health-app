@@ -7,8 +7,10 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\UserDataSection;
+use App\Core\Time\DateFormat;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\StopReasons;
 use App\Modules\Payments\Support\SumLists;
 use App\Modules\Services\Models\PartnerUser;
 use App\Modules\Services\Models\ServiceOrder;
@@ -105,9 +107,13 @@ describe('before the deletion', function (): void {
     it('waits while a partner still works on an order of theirs, and for nobody else', function (): void {
         [, $other] = BookingFixtures::signedUp();
         $registry = app(PersonDataRegistry::class);
+        app()->setLocale('en');
 
         expect(gone22_blockers($this->person))->toBe(['live_order'])->and($registry->liveItemsFor($this->person->id))->toBe(['live_order'])
-            ->and(gone22_blockers($other))->toBe([])->and($registry->liveItemsFor($other->id))->toBe([]);
+            ->and(gone22_blockers($other))->toBe([])->and($registry->liveItemsFor($other->id))->toBe([])
+            // The office reads the day it was made, and not what it is about.
+            ->and(StopReasons::sentence('live_order', $this->person->id))->toBe('An order of '.DateFormat::date($this->order->created_at).' is still open. It must end or be cancelled first.')
+            ->and(StopReasons::sentence('live_order', $other->id))->toBe('An order is still open. It must end or be cancelled first.');
 
         gone22_complete($this->order);
 

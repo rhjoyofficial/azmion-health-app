@@ -152,10 +152,10 @@ describe('accepting a deletion', () => {
             'Rafi Ahmed is switched off at once: no sign-in, and nobody the record was shared with can open it.',
         );
         expect(card).toHaveTextContent(
-            'Nothing is deleted today. The person, or a parent of a child, can keep the account until the last day, and is told that day. After it the profile and the health data are deleted for good.',
+            'Nothing is deleted today. The person, or a parent of a child, can keep the account until the last day, and is told that day. After it the profile and the health data the person gave us are deleted for good.',
         );
         expect(card).toHaveTextContent(
-            'Payment and consent records the law needs are kept under an anonymous id, never with a name or a phone.',
+            'What a doctor or a lab wrote, such as consults and signed prescriptions, and receipts, payments and consents stay locked for the years they have to be kept. The account behind them then has no name and no phone; only the paper of a signed prescription still shows the name.',
         );
         expect(screen.queryByText(/cannot be undone/)).toBeNull();
         expect(screen.queryByText(/Run the deletion/)).toBeNull();

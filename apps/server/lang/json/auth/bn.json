@@ -16,6 +16,7 @@
     "auth.pin_mismatch": "দুটি পিন মেলেনি",
     "auth.pin_too_easy": "এই পিন সহজে অনুমান করা যায়। অন্য পিন দিন",
     "auth.forgot_pin": "পিন ভুলে গেছেন?",
+    "auth.lost_number": "আমার পুরনো নম্বর হারিয়ে গেছে",
     "auth.account_locked_minutes": "অ্যাকাউন্ট {m} মিনিটের জন্য লক করা হয়েছে",
     "auth.totp_code": "অথেনটিকেটর অ্যাপের কোড",
     "auth.use_recovery_code": "রিকভারি কোড ব্যবহার করুন",

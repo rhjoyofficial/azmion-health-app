@@ -6,6 +6,7 @@ namespace App\Modules\Accounts;
 
 use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\DisplayNamesForKind;
+use App\Core\Auth\Contracts\OpenNumberMove;
 use App\Core\Auth\Contracts\PickedPerson;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
@@ -54,6 +55,7 @@ use App\Modules\Accounts\Support\Erasure\DeletionText;
 use App\Modules\Accounts\Support\Erasure\UnhandledFiles;
 use App\Modules\Accounts\Support\FamilyHouseholds;
 use App\Modules\Accounts\Support\LegallyHeld;
+use App\Modules\Accounts\Support\Moves\OwnNumberMove;
 use App\Modules\Accounts\Support\OpenInvitationText;
 use App\Modules\Accounts\Support\OpenMoveText;
 use App\Modules\Accounts\Support\PatientDisplayNames;
@@ -121,6 +123,7 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->scoped(PersonFacts::class);
         // plan-WP-08 decision 2: the picked person of the patient website, for the bar and the home picker only.
         $this->app->bind(PickedPerson::class, PersonPicker::class);
+        $this->app->bind(OpenNumberMove::class, OwnNumberMove::class);
         // Review RW8AF, F1: the lock of an account ends the invitations it has sent.
         $this->app->bind(SentInvitations::class, EndSentInvitations::class);
         // plan-WP-08 decision 47: an export link never outlives its file; decision 51: the security log covers a deletion's wait.

@@ -58,6 +58,7 @@
     "admin_system.service.instant_queue": "The line for an instant doctor",
     "admin_system.service.retention": "The nightly deletion",
     "admin_system.service.seal_lists": "The store of the signed lists",
+    "admin_system.service.table_parts": "The months ahead in the large tables",
     "admin_system.service.web": "The website",
     "admin_system.service.scheduler": "The clock of the jobs",
     "admin_system.service.watch": "The watch over the services",
@@ -65,6 +66,7 @@
     "admin_system.service.backup_files": "The backup of the files",
     "admin_system.service.backup_restore": "The weekly test of a backup",
     "admin_system.service.backup_deletions": "The list of deletions outside",
+    "admin_system.todo.table_parts": "When the months run out, nothing can be saved in these tables any more. The person who looks after the server runs this line there: {command}",
     "admin_system.database_red.sms": "{brand}: the database does not answer. Nobody can use the app. Call the person who looks after the server now.",
     "admin_system.database_red.subject": "The database does not answer",
     "admin_system.database_red.body": "The database of {brand} has not answered for two minutes. Nobody can sign in, book or begin a consult. Call the person who looks after the server now. This message comes straight from the watch; the app itself cannot show it."

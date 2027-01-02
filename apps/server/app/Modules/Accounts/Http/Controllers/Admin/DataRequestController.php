@@ -236,7 +236,7 @@ final class DataRequestController
             'eraseAfter' => PeopleLists::iso($row->erase_after),
             'lastNoticeAt' => $row->last_notice_at === null ? null : PeopleLists::iso($row->last_notice_at),
             'stopped' => $row->stopped_at === null || $row->stopped_by === null ? null
-                : ['at' => PeopleLists::iso($row->stopped_at), 'reason' => StopReasons::sentence(SendLastNoticeAgain::isOpenFor($row) ? 'notice_failed_restore' : $row->stopped_by)],
+                : ['at' => PeopleLists::iso($row->stopped_at), 'reason' => StopReasons::sentence(SendLastNoticeAgain::isOpenFor($row) ? 'notice_failed_restore' : $row->stopped_by, $row->person_id)],
         ];
     }
 
