@@ -70,6 +70,15 @@ export default function PrescriptionOfPatient(props: RxPatientPaper) {
                         )}
                     </Alert>
                 )}
+                {props.changeReason === null ? null : (
+                    <Section title={t('rx_my.change.title')}>
+                        <p className="text-body wrap-anywhere whitespace-pre-line text-text-primary">
+                            {t('rx_my.change.reason', {
+                                reason: props.changeReason,
+                            })}
+                        </p>
+                    </Section>
+                )}
                 <PrivateNotes
                     notes={props.notes}
                     phone={

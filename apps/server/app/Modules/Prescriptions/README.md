@@ -7,6 +7,7 @@ Prescriptions, their versions, items, tests, warnings, pharmacy shares, follow-u
 - A prescription names its consult's patient and doctor (composite FKs); consult, person, doctor, number and QR token never change.
 - A version is created as a draft. Signing is an UPDATE that sets status `signed` and all five signature columns, by the prescription's own doctor, against the rule set that is the active `medicine_rules` set at that moment.
 - A signed version is frozen: only signed -> superseded, signed -> cancelled (with its reason in the same update) and `pdf_file_id` set once. It is never deleted; TRUNCATE is refused.
+- The reason of a change is written for the patient, as the reason of a cancel is: it stands on the page of the new version, the old page leads there, and the copy of the data holds it. The message says only that there is a new version, and the signed paper does not hold the reason.
 - Items, tests and warnings can be written only while their version (old and new) is a draft; the trigger makes a no-op UPDATE of the version row, so a write racing the signature waits for it.
 - Shares, follow-up plans and reminders need a `signed` version; a reminder belongs to the prescription's patient; a share uses the patient's own consent record.
 - `medicine_rules` rows are frozen once their rule set leaves draft (shared `core_rule_entry_guard`).
