@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Core\Database\RuntimeAccount;
-use Closure;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -48,17 +47,5 @@ final class SmallAccount
     public static function stepOut(): void
     {
         DB::unprepared('RESET SESSION AUTHORIZATION');
-    }
-
-    /** @param  Closure(): mixed  $work */
-    public static function asOwner(Closure $work): mixed
-    {
-        $name = (string) DB::scalar('SELECT session_user');
-        self::stepOut();
-        try {
-            return $work();
-        } finally {
-            self::stepIn($name);
-        }
     }
 }

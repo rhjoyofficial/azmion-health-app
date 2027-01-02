@@ -344,8 +344,9 @@ arch('the Admin module never uses the entry modules Prescriptions, Support or Va
     ->expect('App\\Modules\\Admin')
     ->not->toUse(['App\\Modules\\Prescriptions', 'App\\Modules\\Support', 'App\\Modules\\Vault']);
 
-test('the seed flag dorodi.permission_seed appears only in the permission seeder and its migration (decision 29)', function (): void {
-    $allowed = ['database/migrations/2026_12_16_009020_add_role_guards.php', 'database/seeders/Foundation/PermissionCatalogueSeeder.php'];
+test('the seed flag dorodi.permission_seed appears only in the permission seeder and its two migrations (decision 29)', function (): void {
+    $allowed = ['database/migrations/2026_12_16_009020_add_role_guards.php', 'database/migrations/2026_12_31_025051_open_sample_doors_only_for_the_owner.php',
+        'database/seeders/Foundation/PermissionCatalogueSeeder.php'];
     $root = dirname(__DIR__, 2);
     $named = [];
     foreach (SourceScan::serverFiles(['app', 'database', 'routes', 'config']) as $path) {
