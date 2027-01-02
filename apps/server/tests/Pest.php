@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\AsSmallAccount;
 use Tests\TestCase;
 
 /*
@@ -22,6 +23,25 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// The work of every day with the account that the app has on a server: it owns no table, and no door of the owner opens for it (plan-WP-25, 25h).
+// Sign in, book, pay in practice, sign a prescription, the rules of the night, and who may do what.
+pest()->use(AsSmallAccount::class)->in(
+    'Feature/Foundation/CodeVerifyTest.php',
+    'Feature/Foundation/PinTest.php',
+    'Feature/Foundation/TwoStepTest.php',
+    'Feature/Foundation/RolePermissionsTest.php',
+    'Feature/Foundation/DuplicateRoleTest.php',
+    'Feature/Booking/BookConsultTest.php',
+    'Feature/Booking/ConfirmBookingTest.php',
+    'Feature/Payments/Checkout/StartPaymentTest.php',
+    'Feature/Payments/PracticeBankTest.php',
+    'Feature/Payments/Night',
+    'Feature/Prescriptions/SignPrescriptionTest.php',
+    'Feature/Prescriptions/NightlyCheckTest.php',
+    'Feature/Core/DataRights/Retention/RetentionNightTest.php',
+    'Feature/Accounts/DeletionDueTest.php',
+);
 
 // No payment test reaches a bank: a call that nobody faked is an error (plan-WP-13, 13a group A).
 uses()->beforeEach(fn () => Http::preventStrayRequests())->in('Feature/Payments');
