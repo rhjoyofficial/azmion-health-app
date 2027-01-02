@@ -54,6 +54,10 @@ it('names tables that are there, each once, and a clinical one is never open', f
         ->and(array_intersect(AuditThings::kinds(true), AuditThings::OPEN))->toBe([]);
 });
 
+it('knows the things that the office and the system write lines about, so that none stands there as another thing', function (string $table): void {
+    expect(AuditThings::kinds(false))->toContain($table);
+})->with(['access_grants', 'assist_sessions', 'call_messages', 'consent_records', 'export_jobs', 'fraud_signals', 'invite_redemptions', 'perk_credits', 'perk_returns', 'privacy_rules']);
+
 it('has a word for each kind in both languages', function (string $locale): void {
     $words = json_decode((string) file_get_contents(lang_path("json/admin_audit/{$locale}.json")), true);
     foreach (AuditThings::kinds(false) as $kind) {

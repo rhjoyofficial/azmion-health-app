@@ -60,12 +60,12 @@ const props: ConsentTextsPageProps = {
 async function openDraft(user: ReturnType<typeof userEvent.setup>) {
     await user.click(
         screen.getByRole('button', {
-            name: 'New draft version of signup_required',
+            name: 'New draft version of Terms and privacy',
         }),
     );
 
     return screen.getByRole('dialog', {
-        name: 'New draft version of signup_required',
+        name: 'New draft version of Terms and privacy',
     });
 }
 
@@ -95,7 +95,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             expect(
                 screen.getByRole('heading', {
                     level: 2,
-                    name: 'signup_required',
+                    name: en ? 'Terms and privacy' : 'শর্তাবলি ও গোপনীয়তা',
                 }),
             ).toBeInTheDocument();
             expect(
@@ -110,7 +110,9 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             renderKit(<ConsentTexts {...props} />, { locale: look.locale });
 
             await user.click(
-                screen.getByRole('button', { name: /signup_required/ }),
+                screen.getByRole('button', {
+                    name: /Terms and privacy|শর্তাবলি ও গোপনীয়তা/,
+                }),
             );
 
             await expectNoAxeViolations(screen.getByRole('dialog'));
@@ -138,10 +140,10 @@ describe('consent texts', () => {
         renderKit(<ConsentTexts {...props} />);
 
         expect(
-            screen.getByRole('link', { name: 'signup_required, version 2' }),
+            screen.getByRole('link', { name: 'Terms and privacy, version 2' }),
         ).toHaveAttribute('href', '/admin/consent-texts/signup_required/2');
         expect(
-            screen.getByRole('link', { name: 'signup_required, version 1' }),
+            screen.getByRole('link', { name: 'Terms and privacy, version 1' }),
         ).toHaveAttribute('href', '/admin/consent-texts/signup_required/1');
         expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull();
     });

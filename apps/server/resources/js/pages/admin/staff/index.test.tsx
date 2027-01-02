@@ -145,6 +145,18 @@ describe('staff list', () => {
         expect(screen.getByText('Nadia Rahman')).toBeInTheDocument();
     });
 
+    it('names the role of the desk of a partner, which nobody gives here', () => {
+        renderKit(
+            <StaffIndex
+                {...props}
+                staff={pageOf([{ ...staff[0]!, roles: ['PU'] }])}
+            />,
+        );
+
+        expect(screen.getByText('Partner user')).toBeVisible();
+        expect(screen.queryByText('PU')).toBeNull();
+    });
+
     it('locks a row with a reason', async () => {
         const user = userEvent.setup();
         renderKit(<StaffIndex {...props} />);

@@ -341,6 +341,8 @@ function dacCase(string $case): DataRightsRequest
 
 const DAC_OTHER = 'Another part of the system still needs this data.';
 
+const DAC_LIVE = 'A consult, a call or an order has no end yet. It must take place or be cancelled first.';
+
 const DAC_CRITICAL = 'An open matter with a doctor must be finished first.';
 
 const DAC_BLOCKED = 'This account cannot be deleted yet. Some of its data still has to be kept.';
@@ -370,7 +372,7 @@ it('refuses with a sentence under the button and writes nothing', function (stri
     ['last adult, who may not manage', 'This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.', 'last_adult_with_dependants'],
     ['family_without_holder', 'This person holds a family, and no other adult in it can take it over now. The person must first make another adult the holder, or the other adults must leave the family.', 'family_without_holder'],
     ['open_critical_alert', DAC_BLOCKED.' '.DAC_CRITICAL, 'erasure_blocked'],
-    ['two words nobody knows', DAC_BLOCKED.' '.DAC_OTHER.' '.DAC_CRITICAL, 'erasure_blocked'],
+    ['two words nobody knows', DAC_BLOCKED.' '.DAC_OTHER.' '.DAC_LIVE.' '.DAC_CRITICAL, 'erasure_blocked'],
     ['the map of today', DAC_BLOCKED.' '.DAC_OTHER, 'erasure_blocked'],
     ['dependant_restorable', 'The family can still restore this person until 09/02/2027. Accept it after that day.', 'dependant_restorable'],
     ['export_open', 'A copy of the data is still being made or can still be downloaded. Accept it after that.', 'export_open'],
@@ -639,7 +641,9 @@ it('says why the end is held up as a sentence', function (string $word, string $
 })->with([
     ['legal_hold', 'A legal hold is on this person.'],
     ['open_critical_alert', DAC_CRITICAL],
-    ['live_booking', DAC_OTHER],
+    ['live_booking', DAC_LIVE],
+    ['live_order', DAC_LIVE],
+    ['open_call', DAC_LIVE],
     ['unhandled_wallets', DAC_OTHER],
 ]);
 
@@ -665,7 +669,7 @@ it('asks for what the request says, not for what the form chose: a request of a 
 
 it('has words in both languages for every reason of the list', function (): void {
     foreach (['legal_hold', 'last_adult', 'consent_given', 'dependant_restorable', 'export_open', 'account_locked', 'number_move_open', 'no_manager',
-        'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed', 'other'] as $word) {
+        'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed', 'something_live', 'other'] as $word) {
         foreach (['en', 'bn'] as $locale) {
             expect(__("accounts_deletion.stop.{$word}", [], $locale))->not->toStartWith('accounts_deletion.');
         }

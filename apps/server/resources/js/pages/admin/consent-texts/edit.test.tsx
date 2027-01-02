@@ -123,8 +123,8 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 screen.getByRole('heading', {
                     level: 1,
                     name: en
-                        ? 'signup_required, version 3'
-                        : 'signup_required, সংস্করণ 3',
+                        ? 'Terms and privacy, version 3'
+                        : 'শর্তাবলি ও গোপনীয়তা, সংস্করণ 3',
                 }),
             ).toBeInTheDocument();
             expect(
@@ -214,7 +214,7 @@ describe('one consent text', () => {
             screen.getByRole('button', { name: 'Publish version 3' }),
         );
         const dialog = screen.getByRole('alertdialog', {
-            name: 'Publish version 3 of signup_required?',
+            name: 'Publish version 3 of Terms and privacy?',
         });
 
         expect(

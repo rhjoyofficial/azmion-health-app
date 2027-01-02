@@ -136,6 +136,10 @@ it('takes who, the action and the thing of a row into the form', async () => {
     );
     expect(post).not.toHaveBeenCalled();
     expect(go()).toHaveFocus();
+    // The list below is still the old one: the page says so.
+    expect(
+        screen.getByText('Filled in above. Press Search to see only that.'),
+    ).toBeVisible();
 });
 
 it('asks the medical lead for a reason, and keeps none of it', async () => {
