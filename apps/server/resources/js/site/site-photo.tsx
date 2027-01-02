@@ -1,6 +1,6 @@
 // A picture in a frame of a fixed shape (plan-WP-10 decisions 31 and 32): the small copies to choose from, and
 // room kept for it, so that the page does not jump when it comes.
-import { srcSetOf } from '@/kit/content/content-blocks';
+import { srcSetOf } from '@/kit/content/src-set';
 import { cn } from '@/lib/utils';
 import type { SitePicture } from '@/types/site-pages';
 

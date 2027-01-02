@@ -1,4 +1,4 @@
-// The props of the WP-18a pages in every state the plan names (plan-WP-18 decision 60), for the page
+// The props of the WP-18a pages (those of 18b stand in vault-value-pages.ts) in every state the plan names (plan-WP-18 decision 60), for the page
 // builders and their tests. The person is Rahima (p1); every name and paper is made up. Test files
 // only: no page imports this.
 //
@@ -102,6 +102,8 @@ const readerIndex: VaultPageComponents['patient/vault/index'] = {
     ),
     addUrl: null,
     timelineUrl: `${vault}/timeline`,
+    valuesUrl: `${vault}/values`,
+    alertUrl: null,
     familyUrl: null,
 };
 
@@ -111,6 +113,7 @@ const index: VaultPageComponents['patient/vault/index'] = {
     own: {
         shareLine: { doctorsNow: 2, lastSharedAt: '2026-12-20T04:00:00Z' },
         sharesUrl: `${vault}/shares`,
+        withdrawn: [],
     },
 };
 
@@ -123,6 +126,7 @@ const readerItem: VaultItemPageProps = {
     pages: pictures('app', 3),
     linkMinutes: 5,
     mayDownload: false,
+    values: [],
     backUrl: vault,
 };
 
@@ -142,6 +146,7 @@ const itemOwnSide: VaultItemOwnSide = {
         hideUrl: '/app/people/p1/hidden-items',
         showAgainUrl: null,
     },
+    valuesUrl: `${vault}/values?item=i1`,
     shareUrl: `${vault}/shares/new?item=i1`,
     stepUp,
     problem: null,
@@ -313,6 +318,7 @@ const people: VaultPageComponents['console/shared-records/index'] = {
         },
     ]),
     mayRead: true,
+    withdrawn: [],
 };
 
 const sharedPerson: VaultPageComponents['console/shared-records/person'] = {
@@ -328,6 +334,7 @@ const sharedItem: VaultPageComponents['console/shared-records/item'] = {
     personName,
     ...bloodTest,
     pages: pictures('console', 3),
+    values: [],
     linkMinutes: 5,
     secondsLeft: 24 * 3600,
     backUrl: `${shared}/p1`,
@@ -335,13 +342,25 @@ const sharedItem: VaultPageComponents['console/shared-records/item'] = {
 
 // ---------------------------------------------------------------- Every page, every state
 
+/** Their examples stand in vault-value-pages.ts. */
+type PageOf18b =
+    | 'patient/vault/values'
+    | 'patient/vault/value-history'
+    | 'patient/vault/alert'
+    | 'console/critical-alerts/index'
+    | 'console/critical-alerts/show';
+
 export const vaultPageStates = {
     'patient/vault/index': {
         full: done(index),
         empty: done({
             ...index,
             items: list(vault, []),
-            own: { shareLine: null, sharesUrl: `${vault}/shares` },
+            own: {
+                shareLine: null,
+                sharesUrl: `${vault}/shares`,
+                withdrawn: [],
+            },
         }),
         loading: loading(index),
         error: failed(index),
@@ -355,6 +374,7 @@ export const vaultPageStates = {
                     lastSharedAt: '2026-12-20T04:00:00Z',
                 },
                 sharesUrl: `${vault}/shares`,
+                withdrawn: [],
             },
         }),
         caregiver: done({ ...readerIndex, addUrl: `${vault}/add` }),
@@ -457,9 +477,13 @@ export const vaultPageStates = {
     },
     'console/shared-records/index': {
         full: done(people),
-        empty: done({ people: list(shared, []), mayRead: true }),
+        empty: done({ people: list(shared, []), mayRead: true, withdrawn: [] }),
         // The doctor is not approved now: nothing says who shares, or whether anybody does.
-        mayNotRead: done({ people: list(shared, []), mayRead: false }),
+        mayNotRead: done({
+            people: list(shared, []),
+            mayRead: false,
+            withdrawn: [],
+        }),
         loading: loading(people),
         error: failed(people),
         noRight: notFound,
@@ -467,6 +491,7 @@ export const vaultPageStates = {
         expired: done({
             people: list(shared, people.people.data.slice(1)),
             mayRead: true,
+            withdrawn: [],
         }),
     },
     'console/shared-records/person': {
@@ -485,7 +510,7 @@ export const vaultPageStates = {
         expired: notFound,
     },
 } satisfies {
-    [Page in keyof VaultPageComponents]: Record<
+    [Page in Exclude<keyof VaultPageComponents, PageOf18b>]: Record<
         string,
         PageExample<VaultPageComponents[Page]>
     >;

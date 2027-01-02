@@ -13,6 +13,13 @@ import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { BeingChecked } from '@/kit/booking/being-checked';
+import { NotHeld } from '@/kit/booking/call-not-held';
+import {
+    CancelDialog,
+    CancelWords,
+    isPaidByViewer,
+} from '@/kit/booking/cancel-dialog';
 import { ConsentSection } from '@/kit/booking/consent-section';
 import { IntakeSection } from '@/kit/booking/intake-section';
 import { LeaveGuard } from '@/kit/booking/leave-guard';
@@ -24,13 +31,7 @@ import { keepUnlessStale } from '@/kit/data/stale-write';
 import { DateText, MoneyText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
-import { RadioGroup } from '@/kit/forms/radio-group';
-import {
-    formatDateTime,
-    formatMoney,
-    formatNumber,
-    formatShare,
-} from '@/kit/i18n/format';
+import { formatDateTime, formatNumber, formatShare } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type { Lost } from '@/kit/booking/use-send';
@@ -41,12 +42,12 @@ import type {
     ActedBy,
     BookingOwnPart,
     BookingShowPage,
-    CancelOffer,
     CancelRules,
+    DoctorActed,
     EarlierTime,
     MoveOffer,
-    RefundTo,
 } from '@/types/booking-pages';
+
 import { BookingBadge, DoctorLine, ModeText, When } from './parts';
 
 const MOVE_ID = 'another-time';
@@ -117,7 +118,13 @@ function useWrite() {
         /** Only a part is asked for: when that fails too, no other page comes, and nothing typed on this one is lost. */
         look: () =>
             router.reload({
-                only: ['booking', 'doctorCannotCome', 'earlier', 'own'],
+                only: [
+                    'booking',
+                    'doctorCannotCome',
+                    'callNotHeld',
+                    'earlier',
+                    'own',
+                ],
                 onSuccess: (page) => {
                     setLost(null);
                     otherAtTop(page);
@@ -218,7 +225,30 @@ export default function BookingShow(props: BookingShowPage) {
                         )}
                         <LimitLine sending={busy} />
                     </div>
-                    {props.doctorCannotCome ? (
+                    {own?.waitUrl ? (
+                        <Alert tone="info" title={t('booking_mine.wait.title')}>
+                            <Button asChild className={wrapButton}>
+                                <Link href={own.waitUrl}>
+                                    {t('booking_mine.wait.open')}
+                                </Link>
+                            </Button>
+                        </Alert>
+                    ) : null}
+                    {props.callNotHeld ? (
+                        <NotHeld
+                            call={props.callNotHeld}
+                            doctorUrl={own?.bookAgainUrl ?? null}
+                        />
+                    ) : null}
+                    {own?.checkedUntil ? (
+                        <BeingChecked until={own.checkedUntil} />
+                    ) : null}
+                    {own?.doctorActed ? (
+                        <Acted acted={own.doctorActed} />
+                    ) : null}
+                    {/* An offer is one question; the other ways on follow when it is answered. */}
+                    {props.doctorCannotCome &&
+                    own?.doctorActed?.kind !== 'offer' ? (
                         <DoctorOut
                             own={own}
                             feeTaka={booking.feeTaka}
@@ -230,6 +260,7 @@ export default function BookingShow(props: BookingShowPage) {
                             <BookingBadge
                                 status={booking.status}
                                 isOver={(own?.bookAgainUrl ?? null) !== null}
+                                isNotHeld={props.callNotHeld !== null}
                             />
                         </div>
                         <DoctorLine booking={booking} headingLevel={2} />
@@ -254,7 +285,44 @@ export default function BookingShow(props: BookingShowPage) {
                             <Fact label={t('booking_mine.show.number')}>
                                 {booking.number}
                             </Fact>
+                            {booking.helpedBy === undefined ? null : (
+                                <Fact label={t('booking_mine.show.helped_by')}>
+                                    {booking.helpedBy}
+                                </Fact>
+                            )}
                         </dl>
+                        {own?.callUrl ? (
+                            <Button
+                                asChild
+                                className={`${wrapButton} self-start`}
+                            >
+                                <a href={own.callUrl}>
+                                    {t('booking_mine.show.call')}
+                                </a>
+                            </Button>
+                        ) : null}
+                        {own?.recordingUrl ? (
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={`${wrapButton} self-start`}
+                            >
+                                <a href={own.recordingUrl}>
+                                    {t('booking_mine.show.recording')}
+                                </a>
+                            </Button>
+                        ) : null}
+                        {own?.reviewUrl ? (
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={`${wrapButton} self-start`}
+                            >
+                                <Link href={own.reviewUrl}>
+                                    {t('booking_mine.show.review')}
+                                </Link>
+                            </Button>
+                        ) : null}
                         {own === undefined ? null : <WhoDid own={own} />}
                     </AccountCard>
                     {own?.refund ? (
@@ -308,7 +376,7 @@ export default function BookingShow(props: BookingShowPage) {
                     {props.earlier.length > 0 ? (
                         <Earlier times={props.earlier} />
                     ) : null}
-                    {own?.bookAgainUrl ? (
+                    {own?.bookAgainUrl && !props.callNotHeld?.body ? (
                         <Button asChild className={`${wrapButton} self-start`}>
                             <Link href={own.bookAgainUrl}>
                                 {t('booking_mine.show.book_again')}
@@ -355,6 +423,30 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
+/** What the doctor's side did, in one fixed sentence (plan-WP-19 decision 19): never why. */
+function Acted({ acted }: { acted: DoctorActed }) {
+    const { t } = useI18n();
+    const { kind, url } = acted;
+
+    return (
+        <Alert
+            tone={kind === 'cancelled' ? 'info' : 'warning'}
+            title={t(`booking_mine.acted.${kind}`)}
+        >
+            <div className="flex flex-col items-start gap-3">
+                <p>{t(`booking_mine.acted.${kind}_body`)}</p>
+                {url === null ? null : (
+                    <Button asChild className={wrapButton}>
+                        <Link href={url}>
+                            {t(`booking_mine.acted.${kind}_open`)}
+                        </Link>
+                    </Button>
+                )}
+            </div>
+        </Alert>
+    );
+}
+
 /** "Your doctor cannot come" (decision 31): two ways on for the side, the plain fact for a reader. */
 function DoctorOut({
     own,
@@ -368,6 +460,9 @@ function DoctorOut({
     const { t } = useI18n();
     const canMove = (own?.move?.url ?? null) !== null;
     const canCancel = (own?.cancel ?? null) !== null;
+    const feeWords = isPaidByViewer(own?.cancel?.paidBy ?? null)
+        ? t('booking_mine.doctor_out.money')
+        : t('booking_mine.doctor_out.money_other');
 
     return (
         <Alert tone="warning" title={t('booking_mine.doctor_out.title')}>
@@ -375,9 +470,7 @@ function DoctorOut({
                 <div className="flex flex-col gap-3">
                     <p>
                         {t('booking_mine.doctor_out.choose')}
-                        {feeTaka > 0
-                            ? ` ${t('booking_mine.doctor_out.money')}`
-                            : null}
+                        {feeTaka > 0 ? ` ${feeWords}` : null}
                     </p>
                     <div className="flex flex-wrap gap-3">
                         {canMove ? (
@@ -534,98 +627,6 @@ function MoveCard({
                 )}
             </AccountCard>
         </div>
-    );
-}
-
-/**
- * What comes back, said before the button. An unpaid booking owes nothing, and whether it is still unpaid only the server knows: it
- * compares the share that was shown.
- */
-function CancelWords({
-    offer,
-    feeTaka,
-}: {
-    offer: CancelOffer;
-    feeTaka: number;
-}) {
-    const { t, digits, grouping } = useI18n();
-    const money = (taka: number) => formatMoney(taka, { digits, grouping });
-
-    if (offer.shareTaka === null) {
-        return t('booking_mine.cancel.unpaid');
-    }
-    if (feeTaka === 0) {
-        return t('booking_mine.cancel.no_fee');
-    }
-    // An open amount of before is taken off first, so the sum alone would not add up with the fee.
-    const due =
-        offer.dueTaka > 0
-            ? ` ${t('booking_mine.cancel.due', { taka: money(offer.dueTaka) })}`
-            : '';
-    if (offer.shareTaka === 0) {
-        return t('booking_mine.cancel.none') + due;
-    }
-
-    return (
-        (offer.shareTaka >= feeTaka
-            ? t('booking_mine.cancel.all', { taka: money(offer.shareTaka) })
-            : t('booking_mine.cancel.part', {
-                  taka: money(offer.shareTaka),
-                  fee: money(feeTaka),
-              })) + due
-    );
-}
-
-function CancelDialog({
-    offer,
-    feeTaka,
-    open,
-    onOpenChange,
-    busy,
-    onConfirm,
-}: {
-    offer: CancelOffer;
-    feeTaka: number;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    busy: boolean;
-    onConfirm: (refundTo: RefundTo | null) => void;
-}) {
-    const { t } = useI18n();
-    const [refundTo, setRefundTo] = useState<RefundTo>('original_method');
-
-    return (
-        <ConfirmDialog
-            tone="danger"
-            open={open}
-            onOpenChange={onOpenChange}
-            title={t('booking_mine.cancel.ask')}
-            description={
-                <>
-                    <CancelWords offer={offer} feeTaka={feeTaka} />{' '}
-                    {t('booking_mine.cancel.final')}
-                </>
-            }
-            confirmLabel={t('booking_mine.cancel.confirm')}
-            cancelLabel={t('booking_mine.cancel.keep')}
-            busy={busy}
-            onConfirm={() => onConfirm(offer.asksRefundTo ? refundTo : null)}
-        >
-            {offer.asksRefundTo ? (
-                <RadioGroup
-                    label={t('booking_mine.cancel.refund_to')}
-                    options={(['original_method', 'wallet'] as const).map(
-                        (way) => ({
-                            value: way,
-                            label: t(`booking_mine.cancel.to.${way}`),
-                        }),
-                    )}
-                    value={refundTo}
-                    onChange={setRefundTo}
-                    disabled={busy}
-                />
-            ) : null}
-        </ConfirmDialog>
     );
 }
 

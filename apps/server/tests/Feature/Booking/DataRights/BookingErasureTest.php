@@ -11,8 +11,12 @@ use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
+use App\Modules\Booking\Models\NoShowRecord;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\CancelBy;
+use App\Modules\DoctorPortal\Models\BookingIntervention;
+use App\Modules\Support\Models\Complaint;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
@@ -43,6 +47,8 @@ beforeEach(function (): void {
 afterEach(fn () => RightsFixtures::cleanFiles());
 
 it('keeps the booking, the form and the recording at a deletion, and says why and until when', function (int $years, string $until): void {
+    // Who looked is kept at least as long as the record (LooksKeptAsLongAsTheRecord).
+    SignUpFixtures::setting('retention.access_logs.years', max(7, $years));
     SignUpFixtures::setting('retention.health_records.years_after_last_activity', $years);
 
     $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
@@ -74,4 +80,48 @@ it('empties the words the office typed when it cancelled, and no trace of them i
         ->and((string) DB::table('audit_logs')->selectRaw("string_agg(row_to_json(audit_logs)::text, ' ') AS line")->value('line'))->not->toContain('Jamal')
         ->and((string) DB::table('booking_status_history')->selectRaw("string_agg(coalesce(reason, ''), ' ') AS line")->value('line'))->not->toContain('Jamal')
         ->and(Notification::query()->where('person_id', $this->person->id)->orWhere('user_id', $this->user->id)->count())->toBe(0);
+});
+
+it('empties what was typed when a doctor could not come, and keeps what happened, when and by whom', function (): void {
+    $act = BookingIntervention::factory()->create(['booking_id' => $this->booking->id, 'reason' => 'Her neighbour Jamal rang me twice']);
+    $other = BookingIntervention::factory()->create(['reason' => 'Words about another patient']);
+    $before = (array) DB::table('booking_interventions')->where('id', $act->id)->sole();
+
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
+
+    $outcome = ErasureFixtures::outcome($request);
+    expect((array) DB::table('booking_interventions')->where('id', $act->id)->sole())->toBe([...$before, 'reason' => '(erased text)'])
+        ->and($other->refresh()->reason)->toBe('Words about another patient')
+        ->and($outcome['booking_interventions'][0])->toBe('1 anonymised (reason)')
+        ->and($outcome['booking_interventions'][1])->toStartWith('1 kept (part of the health record')
+        ->and(ErasureFixtures::log($this->person)['booking_interventions anonymised'])->toBe(1)
+        // The door is shut again in the same transaction.
+        ->and((string) DB::scalar("SELECT current_setting('dorodi.person_erase', true)"))->toBe('');
+});
+
+it('waits with those words as long as the deletion waits for a complaint', function (): void {
+    DeletionFixtures::everythingIsBuilt('complaints.person_id', 'complaints.raised_by');
+    $act = BookingIntervention::factory()->create(['booking_id' => $this->booking->id, 'reason' => 'The patient was angry with me']);
+    Complaint::factory()->create(['person_id' => $this->person->id]);
+
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
+
+    expect($act->refresh()->reason)->toBe('The patient was angry with me')->and($this->person->refresh()->erased_at)->toBeNull();
+});
+
+it('empties the words the office typed about a missed consult, and keeps the fact with the health record', function (): void {
+    $staff = User::factory()->kind('staff')->create();
+    $record = NoShowRecord::factory()->create(['booking_id' => $this->booking->id, 'overridden_at' => now(), 'overridden_by' => $staff->id, 'override_reason' => 'Her neighbour Jamal says the power was out']);
+    $other = NoShowRecord::factory()->create(['overridden_at' => now(), 'overridden_by' => $staff->id, 'override_reason' => 'Words about another patient']);
+    QueueEntry::factory()->create(['booking_id' => $this->booking->id]);
+
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $this->person));
+
+    $outcome = ErasureFixtures::outcome($request);
+    expect($record->refresh()->override_reason)->toBe('(erased text)')->and($record->overridden_by)->toBe($staff->id)
+        ->and($other->refresh()->override_reason)->toBe('Words about another patient')
+        ->and($outcome['no_show_records'][0])->toBe('1 anonymised (override_reason)')
+        ->and($outcome['no_show_records'][1])->toStartWith('1 kept (part of the health record')
+        ->and($outcome['queue_entries'][0])->toStartWith('1 kept (part of the health record')
+        ->and(ErasureFixtures::log($this->person)['no_show_records anonymised'])->toBe(1);
 });

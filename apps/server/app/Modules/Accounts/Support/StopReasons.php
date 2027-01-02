@@ -15,7 +15,7 @@ final class StopReasons
 {
     private const array KNOWN = [
         'legal_hold', 'last_adult', 'consent_given', 'dependant_restorable', 'export_open', 'account_locked', 'number_move_open',
-        'no_manager', 'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed',
+        'no_manager', 'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed', 'notice_failed_restore',
         // Of the money: how to get to zero. They say nothing about anybody's health.
         'wallet_balance', 'open_due', 'money_under_way',
     ];

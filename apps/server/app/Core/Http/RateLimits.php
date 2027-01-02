@@ -86,7 +86,7 @@ final class RateLimits
                 ($phone = self::phoneKey($request)) === null ? null : self::pair(self::part($value, 'per_phone'), 'phone:'.$phone),
                 self::pair(self::perIp($value), 'ip:'.self::ip($request)),
             ],
-            'pin_verify', 'second_step', 'two_factor' => self::accountLimits($value, $request),
+            'pin_verify', 'second_step', 'two_factor', 'call_code' => self::accountLimits($value, $request),
             'ai_helper' => [
                 self::count($value['hour'] ?? null, 60, 'hour:'.self::callerKey($request)),
                 self::count($value['day'] ?? null, 1440, 'day:'.self::callerKey($request)),
@@ -94,8 +94,9 @@ final class RateLimits
             'hw_lookup' => [self::pair($value['per_user'] ?? null, self::callerKey($request))],
             // By IP only (plan-WP-09 decision 28, plan-WP-10 decisions 10 and 24a): the key never asks for the user, which would wake
             // the session guard and its remember-me cookie on a picture or website route that has no session. The doctor sign-up is
-            // the same (plan-WP-11 decision 5): somebody signed in elsewhere must not get a second count of their own.
-            'media', 'site_video', 'doctor_registration' => [self::pair($value, 'ip:'.self::ip($request))],
+            // the same (plan-WP-11 decision 5), and so is the contact page: somebody signed in elsewhere must not get a second count of their own.
+            // The call server has no login (plan-WP-16).
+            'media', 'site_video', 'doctor_registration', 'contact', 'webhook_calls' => [self::pair($value, 'ip:'.self::ip($request))],
             'site' => [self::sitePair($value, $request)],
             'site_search' => self::hasSearchText($request) ? [self::sitePair($value, $request)] : [],
             default => [self::pair($value, self::callerKey($request))],
@@ -113,12 +114,28 @@ final class RateLimits
      */
     public static function hitPhone(string $limiter, string $part, string $phoneHash, ?string $own = null): ?int
     {
+        return self::hitPart($limiter, $part, bin2hex($phoneHash).($own === null ? '' : ":{$own}"));
+    }
+
+    /** One part of a limiter for a key of the caller, who knows more than the address: null, and it was counted, else the seconds to wait. */
+    public static function hitPart(string $limiter, string $part, string $of): ?int
+    {
         $value = self::setting($limiter);
         [$count, $minutes] = self::countAndMinutes($value[$part] ?? null);
-        $key = "{$limiter}:{$part}:".bin2hex($phoneHash).($own === null ? '' : ":{$own}");
+        $key = "{$limiter}:{$part}:{$of}";
 
         // Count first, then compare: of two requests of the same moment only one can be the last that is allowed.
         return RateLimiter::hit($key, $minutes * 60) > $count ? max(1, RateLimiter::availableIn($key)) : null;
+    }
+
+    /** Takes the last hitPart() back, for a limit that counts wrong tries only. */
+    public static function giveBack(string $limiter, string $part, string $of): void
+    {
+        $key = "{$limiter}:{$part}:{$of}";
+        if (RateLimiter::attempts($key) > 0) {
+            $value = self::setting($limiter);
+            RateLimiter::decrement($key, self::countAndMinutes($value[$part] ?? null)[1] * 60);
+        }
     }
 
     /**
@@ -232,7 +249,7 @@ final class RateLimits
      * The visitor's address as a count sees it. One phone or home gets a whole IPv6 network (/64), so its addresses count as
      * one; an IPv4 address written in the IPv6 form is that IPv4 address.
      */
-    private static function ip(Request $request): string
+    public static function ip(Request $request): string
     {
         $ip = (string) $request->ip();
         $bytes = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false ? false : inet_pton($ip);

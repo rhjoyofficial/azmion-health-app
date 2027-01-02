@@ -24,12 +24,16 @@ x-server: &server
 services:
   postgres:
     image: postgres:18.7
+    # As process 1 Postgres took a stray `docker exec` process that ended badly for a crash of its own: eight minutes without a database
+    # (30 Dec). `init` puts a small starter in front that takes such strays.
+    init: true
     # 147 tables + 600 indexes after WP-04: `migrate:fresh` drops them all in one transaction, one lock each.
     # 12 parallel test processes at the default 64 x 100 lock slots ran out ("out of shared memory", 13 Dec).
     # The three log settings: by itself the server adds the whole row to every write that fails ("DETAIL: Failing row contains ..."),
     # a name or a word about health in plain text (plan-WP-12, T11). `terse` leaves DETAIL, HINT, QUERY and CONTEXT out; the two others
     # keep bound values out. The database of the real website needs the same: the health page asks for it (DatabaseLogCheck).
-    command: ["postgres", "-c", "max_locks_per_transaction=256", "-c", "log_error_verbosity=terse",
+    # recovery_init_sync_method: for this PC only. After a crash the disk is written once, not each file of all the test databases.
+    command: ["postgres", "-c", "max_locks_per_transaction=256", "-c", "recovery_init_sync_method=syncfs", "-c", "log_error_verbosity=terse",
       "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0"]
     environment:
       POSTGRES_USER: ${DB_USERNAME:-dorodi}
@@ -79,6 +83,7 @@ services:
     volumes:
       - ./garage/garage.toml:/etc/garage.toml:ro
       - garagedata:/var/lib/garage
+    networks: [default, calls]
     healthcheck:
       test: ["CMD", "/garage", "status"]
       interval: 5s
@@ -94,7 +99,7 @@ services:
     restart: unless-stopped
 
   livekit:
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.14.1
     command: ["--config", "/etc/livekit.yaml"]
     environment:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?run scripts/setup-local.ps1 first}: ${LIVEKIT_API_SECRET:?run scripts/setup-local.ps1 first}"
@@ -104,9 +109,105 @@ services:
       - "127.0.0.1:57882:57882/udp"
     volumes:
       - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    networks: [default, calls]
     depends_on:
-      valkey:
+      livekit-valkey:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Where the call server and the recorder talk to each other. An own one: the recorder must never reach our sessions and queues.
+  livekit-valkey:
+    image: valkey/valkey:9.2.1
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    networks: [calls]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # The recorder (plan-WP-16 decisions 22 to 25). It takes the memory of a small PC, so it starts only when asked:
+  #   docker compose -f infra/local/compose.yaml --profile recorder up -d
+  # A program that reads what strangers send: it stands in a network without a way out, where only the call server, its Valkey and the
+  # file store are, and its key for the store can write into `intake` and read nothing.
+  recorder:
+    image: livekit/egress:v1.16.0
+    profiles: [recorder]
+    # The first recordings of a fresh recorder had their sound up to a second wrong. Reading the list of its media parts once makes them
+    # right (measured, plan-WP-16 decision 23), and it reports for work only afterwards.
+    entrypoint: ["/tini", "--", "sh", "-c", "gst-inspect-1.0 > /dev/null 2>&1; exec /entrypoint.sh"]
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: "${LIVEKIT_API_KEY:?run scripts/setup-local.ps1 first}"
+        api_secret: "${LIVEKIT_API_SECRET:?run scripts/setup-local.ps1 first}"
+        ws_url: ws://livekit:7880
+        insecure: true
+        redis: {address: "livekit-valkey:6379"}
+        health_port: 9090
+        # What a track costs, measured: without these numbers it refuses half of a full hour (decision 25).
+        cpu_cost: {track_cpu_cost: 0.07, sdk_audio_room_composite_cpu_cost: 0.07, audio_room_composite_cpu_cost: 0.07, track_memory_cost: 0.05, sdk_audio_room_composite_memory_cost: 0.05}
+        storage:
+          s3: {access_key: "${RECORDER_S3_KEY:-}", secret: "${RECORDER_S3_SECRET:-}", region: garage, endpoint: "http://garage:3900", bucket: "${RECORDER_BUCKET:-dorodi-intake}", force_path_style: true}
+        backup:
+          prefix: /backup
+    networks: [calls]
+    volumes:
+      - recorder_backup:/backup
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 3
+    mem_limit: 2500m
+    # Asked to stop, it finishes what it records: a piece has five minutes at most, then the upload.
+    stop_grace_period: 7m
+    depends_on:
+      livekit:
+        condition: service_started
+      garage:
+        condition: service_healthy
+      recorder-sender:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9090/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  # Brings into the store what the recorder could not (infra/recorder/send-backup.sh). The image is the recorder's: it has all it needs.
+  recorder-sender:
+    image: livekit/egress:v1.16.0
+    profiles: [recorder]
+    entrypoint: ["/tini", "--", "sh", "/send-backup.sh"]
+    user: "0:0"
+    environment:
+      STORE_URL: http://garage:3900
+      STORE_BUCKET: ${RECORDER_BUCKET:-dorodi-intake}
+      STORE_REGION: garage
+      STORE_KEY: ${RECORDER_S3_KEY:-}
+      STORE_SECRET: ${RECORDER_S3_SECRET:-}
+    networks: [calls]
+    volumes:
+      - ../recorder/send-backup.sh:/send-backup.sh:ro
+      - recorder_backup:/backup
+    read_only: true
+    tmpfs: ["/tmp:size=1m"]
+    cap_drop: [ALL]
+    # Takes away the files of the recorder's user once they are in the store, nothing more.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.5
+    pids_limit: 32
+    healthcheck:
+      # Alive: a round in the last ten minutes (one file may take five).
+      test: ["CMD", "sh", "-c", "[ $$(($$(date +%s) - $$(cat /tmp/last-round))) -lt 600 ]"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
 
   # The Laravel server (apps/server). These four need the app to exist (WP-01 step 3 onward).
@@ -120,6 +221,9 @@ services:
       - films_in:/var/films/in:ro
       - films_out:/var/films/out:ro
       - films_signs:/var/films/signs:ro
+      - joiner_signs:/var/recordings/signs:ro
+      # Read by TokenLifeTest: a token of ours must be dead before the call server forgets who was taken out.
+      - ./livekit:/var/infra/local/livekit:ro
     ports:
       - "127.0.0.1:${APP_PORT:-58000}:8000"
     healthcheck:
@@ -138,8 +242,11 @@ services:
       - films_in:/var/films/in
       - films_out:/var/films/out
       - films_signs:/var/films/signs
-    # Only the workers reach the PDF maker, and it reaches nobody else.
-    networks: [default, pdf]
+      - joiner_in:/var/recordings/in
+      - joiner_out:/var/recordings/out
+      - joiner_signs:/var/recordings/signs
+    # Only the workers reach the PDF maker and the AI service, and those two reach nobody else.
+    networks: [default, pdf, ai]
     healthcheck:
       test: ["CMD", "php", "artisan", "horizon:status"]
       interval: 30s
@@ -184,6 +291,31 @@ services:
       - films_in:/in:ro
       - films_out:/out
       - films_signs:/signs
+    restart: unless-stopped
+
+  # Puts the pieces of a recorded call together for watching (plan-WP-16 decisions 30 to 32): a stranger's browser made the pictures, so
+  # it is locked up like the film cutter. An own one, so that a long health film never holds up a patient.
+  film-joiner:
+    image: dorodi-film-joiner:7.1.6
+    build:
+      context: ./film-joiner
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    # The films in joiner_out lie in memory and count here.
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    cpus: 2
+    cpu_shares: 128
+    pids_limit: 64
+    volumes:
+      - joiner_in:/in:ro
+      - joiner_out:/out
+      - joiner_signs:/signs
     restart: unless-stopped
 
   # Makes a page of ours into a PDF (plan-WP-13 decision 36): a Chromium that can open no address and no file and runs no script. MIT
@@ -232,8 +364,44 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Our own AI service (plan-WP-20 decision 1, services/ai): one task in, one answer out, nothing kept. It has no password to the
+  # database, the store or the call server, and no way out. scripts/check-ai-service.ps1 tries every wall of it.
+  ai:
+    image: dorodi-ai:1
+    build:
+      context: ../../services/ai
+      target: run
+    environment:
+      # One secret for each direction. Without them it does not start and the doctor works by hand; no `:?` here, which would stop
+      # every command of an older .env. scripts/setup-local.ps1 adds them.
+      AI_REQUEST_SECRET: ${AI_REQUEST_SECRET:-}
+      AI_ANSWER_SECRET: ${AI_ANSWER_SECRET:-}
+    # A network without a way out and without our database: only horizon stands in it too.
+    networks: [ai]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # 96 MB of sounds at most wait in memory; the rest is Python. No swap, so no sound ever lies on a disk.
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
+    cpu_shares: 128
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
 networks:
   pdf:
+    internal: true
+  # The recorder's: no way out, and of ours only the call server and the file store (scripts/check-recorder-reach.ps1).
+  calls:
+    internal: true
+  ai:
     internal: true
 
 volumes:
@@ -249,6 +417,27 @@ volumes:
       o: "size=1g,nr_inodes=1200,uid=1000,gid=1000,mode=0755,nosuid,nodev,noexec"
   # The signs: only the script of the cutter writes here, never ffmpeg's user.
   films_signs:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=1m,nr_inodes=64,uid=0,gid=0,mode=0755,nosuid,nodev,noexec"
+  # Pieces the store did not take: they must outlive a new start of the recorder.
+  recorder_backup:
+  # The recorded pieces in clear, for the seconds in which they are put together: in memory, never on a disk.
+  joiner_in:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=2g,nr_inodes=4000,uid=0,gid=0,mode=0755,nosuid,nodev,noexec"
+  joiner_out:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=2g,nr_inodes=1200,uid=1000,gid=1000,mode=0755,nosuid,nodev,noexec"
+  joiner_signs:
     driver: local
     driver_opts:
       type: tmpfs

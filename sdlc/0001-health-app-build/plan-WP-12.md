@@ -140,7 +140,7 @@ Your two answers stand near the end under "Questions for Joy". Under them stands
 
 **`012040_extend_no_show_records.php` (12b):** `overridden_at`, `overridden_by` FK users, `override_reason` (10 to 500 characters), set together or not at all. Index (`party`, `detected_at`).
 
-**With 12c, dated when it is built:** `extend_referrals`: `expires_at NOT NULL`, `decided_at NULL`; index (`expires_at`) `WHERE status IN ('proposed','patient_consented')`; partial UNIQUE (`from_consult_id`, `kind`) `WHERE status IN ('proposed','patient_consented')`, so a double click makes one referral.
+**With 12c, dated when it is built:** `extend_referrals`: `expires_at NOT NULL`, `decided_at NULL`; index (`expires_at`) `WHERE status IN ('proposed','patient_consented')`; partial UNIQUE (`from_consult_id`, `kind`) `WHERE status IN ('proposed','patient_consented')`, so a double click makes one referral. Built as `2026_12_30_012050`, with a CHECK that no agreed or booked referral stands without its consent, and with a small partial index on `users` for the daily look at staff logins without a phone number (main, 30 Dec).
 
 **Rows that exist already.** No code writes these tables today, and no file of `database/sample` or `database/seeders` names `bookings`, `queue_entries` or `referrals`. A developer's own database may still hold rows.
 
@@ -342,6 +342,7 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
 35. **Expected wait** = (people before me + 1) x typical minutes / doctors who are `available` or `busy`, rounded up to a minute. A doctor who is `away` does not count. Zero doctors = `no_doctor`, nothing is divided. Typical minutes: the middle value of the last 50 ended consults of this queue; until there are 50, NEW setting `queue.instant.typical_minutes` (8). Shown as "about N minutes".
 36. **Which speciality.** The first active speciality with `is_gp`, by its sort number. None = closed. Shifts of kind `instant_gp` only.
 37. **Which price.** The patient pays before a doctor is known, so it is the speciality's instant price. NEW `FeeLookup::forSpeciality(specialityId, kind, mode, at)`, which reads only rows without a doctor. An instant price that belongs to one doctor is never used here (told to Joy, T5).
+    - **Added 30 Dec (when it is offered):** the button of the website, the entry in the patient's menu, the one on the emergency page and the address itself ask one place, `DoctorNowOffer`: a price of the speciality counts now, and consults can be paid. Without that there is no button anywhere and the address leads to the usual booking. Whoever stands in the line already keeps their pages. A missing shift does not take the button away: the page says when the next one begins.
 38. **One runner, every 5 seconds, on the queue `critical`** (`TickInstantQueueJob`, unique), and again at once when somebody joins or a doctor becomes free. It replaces three jobs of spec/01 (l.280 and the two beside it). In this order: offers that ran out; waits that are over; if no shift runs any more, everybody still waiting is told at once with everything owed back; then offers.
     - An offer: read the first in line (`priority DESC, entered_at`); take the first free seat with `DoctorsOnDuty::query(InstantGp)` and `FOR UPDATE OF m SKIP LOCKED`, without doctors who said no to this patient and without doctors who hold an offer or a patient; then `UPDATE queue_entries SET status = 'offered' ... WHERE id = ? AND status = 'waiting'`; `last_assigned_at` on the seat.
     - No answer in `queue.instant.accept_seconds`: the doctor's seat goes to "away" (`markAway`), so the next patient does not lose 30 seconds too. The doctor switches back on with one tap.
@@ -355,6 +356,8 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - **One door ends a patient and frees the seat:** `Booking\Support\PatientLine` with `end()` and `backInLine()`, written by the lead in step 1 of 12b. `end()` makes the seat `available`; `backInLine()` makes it `away`, also when the supervisor taps it, or the runner would offer the same patient to the same absent doctor again. It reads the seat without a lock, then takes seat, booking, entry, consult in this order and reads again. Leaving, cancelling, no-show, the end of the consult, the end of a shift and the supervisor all go through it. Nobody else calls `markFree`.
     - **The supervisor sends an offer, not a patient** (FL-06 step 6b): `OfferByHand` offers this patient to a chosen doctor who is available and holds nothing. The doctor has the same 30 seconds and says yes or no. `offered_by` remembers who sent it, and after a yes `assigned_how` is `supervisor`.
 
+    - **Added 29 Dec (own side):** "a doctor now" is never offered to a doctor who is the patient, the payer or whoever booked, or on their side; also not by hand, and it is asked again at the yes. On their side is: the same login or the same phone number (a doctor has a second login as a patient); one family, today or once; an access of a private person that is not revoked. A paper that was shared with somebody AS A DOCTOR excludes nobody: that is ordinary care. It names too many rather than too few, because whoever is named gets no offer and the next doctor does. Limit: a doctor who uses another number as a patient and is linked to nobody is not found.
+
 ### No-show (12b)
 
 41. **The rule judges only when we know who was there.** `NoShowCheckJob`, every minute, has two questions: confirmed bookings past their start plus the grace minutes stored on the booking, and assigned instant patients past `assigned_at` plus the same minutes. An instant booking has no start (`BookingFactory.php` l.58), so without the second question a doctor who said yes and closed the laptop would hold the patient until the shift ends. It asks `Booking\Contracts\CallPresence` who was there.
@@ -362,6 +365,7 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - **We know** (WP-16). The doctor is judged first, whatever the two numbers are: doctor not there after 5 minutes = `no_show_doctor`, owed back `refunds.doctor_no_show_bp` (all). Patient not there after 10 minutes while the doctor was = `no_show_patient`, the kept share is `noshow.patient_fee_kept_bp` (all kept). Nobody there = the doctor was not there, everything back (told to Joy, T4).
     - For an instant patient whose doctor does not come: not a no-show at first. The seat goes `away`, the patient goes back to the first place (`PatientLine::backInLine`). Only when nobody else takes them is everything owed back.
     - A booking whose doctor cannot come (decision 31) is skipped, so one consult never gets two reasons.
+    - **Added 30 Dec (the call before runs late):** a doctor who is still in the call with the previous patient is not missing. WP-16 says so inside its `CallPresence`: `unknown` for up to 15 more minutes. Nothing changes here: `unknown` ends nothing and counts nothing, and the next look after the answer changes judges.
     - `no_show_records` keeps the rule values that were used.
 42. **A person may overrule it** (`OverrideNoShow`, office or finance, with a reason): it writes who and why, and a new `refund_bp`. It is refused once WP-13 has settled the money; then it is a normal refund there. A doctor with 3 no-shows in 30 days (`noshow.doctor_flag_after_count`) is shown to the office once.
 
@@ -372,6 +376,15 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - After the yes the patient books as usual, kind `referral`, scheduled price. The second doctor reads the reason only after the booking is confirmed.
     - No answer in 30 days (NEW `referral.valid_days`): `expired` (`ExpireReferralsJob`).
     - 12c brings with it, so nothing is lost: the notice "a referral waits for your answer", that job, the setting, the rows of `referrals` in the person-data map and in "my data" (the map has none today, so no test would ask), and the papers the patient shares with the second doctor (FL-42 step 2, FR-VLT-04, through WP-18's `ShareItemsWithDoctor`).
+
+    - **Built 30 Dec, and changed while building:**
+        - Seen and answered by the person and a manager of the family only. A caregiver, also with every scope of a consult, does not see that there is one: it says why another doctor should look. They can book that doctor as a normal consult.
+        - Asked by whoever serves the consult now (`Calls\Contracts\ServesConsult`, answered by the class behind `ConsultAccessResolver`: after a pass only the new doctor), once the call is over. Refused: to themselves, to a doctor nobody can book, to a doctor on the patient's own side (one neutral sentence), and by a doctor who stands on that side themselves. A speciality is checked again at the booking: `BookConsult` refuses the own side, and `BookReferral` refuses the doctor who asked.
+        - The server knows the referral, the browser never names a kind: the page of the times posts to `/referrals/{referral}/bookings` when an agreed one leads to this doctor. The price is that of a normal consult.
+        - The second doctor reads the reason on the page of the booking, only when it is confirmed, only when the yes was for them, and only while they serve it.
+        - A no may follow a yes as long as nothing is booked; then the consent is withdrawn. A booking that ended without a consult counts as none, so the patient may book again within the days.
+        - **Not built, on purpose:** sharing single papers with the second doctor through `ShareItemsWithDoctor`. A confirmed booking already opens the record to its doctor (`access.consult_window_days`), so a share would add nothing and would outlive the consult.
+        - **Left to others:** the form DC-28 and DA-31 (WP-19); the tab "referrals" of the queue (DA-11); reading a referral and booking it in the app, for which spec/05 has no address.
 
 ### Shared pieces
 
@@ -387,6 +400,12 @@ A patient who is told 45 minutes and gets their money back after 20 was sold not
     - No sale and no notice for a person on the way to deletion (`SwitchedOffPeople`).
 49. **Notices.** In-app only here, each with a Bangla and an English text. Without a health word, without the speciality, without a reason. Patient's side: confirmed, paid too late (with a link to book again; for `too_late` and `cancelled_before`), moved, cancelled, doctor cannot come, doctor found, nobody found, back in line, no-show. Doctor: new booking, moved, cancelled. Office: bookings without a doctor, a doctor with many no-shows, a danger patient nobody can take. Supervisor and office: patients wait and no doctor is there; a doctor said yes and nothing happened. **Corrected 25 Dec (H1):** nobody gets a notice about a consult that is hidden from them, asked when it leaves; `time_clash` tells everybody but the person one neutral sentence.
     - **Who "the patient's side" is, is asked at the moment of sending**, never read from `booked_by_user_id`: NEW door `Accounts\Support\PersonSide::userIds(personId, scope)`: the person's own login, the managers of the family, the caregivers with the scope `bookings`, each asked through `PersonAccess::basis()` (corrected 24 Dec 2026: `allows()` binds the request to one person and throws for a second one). Only the answers own login, manager and caregiver count; `Shared` is a no, so a parent with whom a grown child shares some papers gets no notices. A caregiver whose access ended, or a parent whose child has an own account now, hears nothing. Today `PersonAccess` answers for one login at a time and `Families::managersOfId()` (l.175) knows only managers, so this list is new.
+50. **A doctor is never on both sides of a booked consult** (added 30 Dec; decided by the lead of the build, not yet by the owner or the medical lead). One login cannot sit on both sides of a call.
+    - **Refused:** the doctor themselves, and everybody whose patient side the doctor holds: a child in the family they manage, a person they are the caregiver of, whatever the link opens, also when it opens nothing (no scope ticked; decided by main on 30 Dec: the rule asks for closeness, not for access). The doctor is every login with the phone number of the doctor, because a doctor is a patient with a second login.
+    - **Allowed:** other adults of the family. They choose their doctor knowingly. A paper that was shared changes nothing. For "a doctor now" the stricter rule of decision 40 stays.
+    - **Asked** (`DoctorOfOwnSide`): when the times are shown, at the booking, at a move, before money leaves, and again when the money arrives, because the care may have been given while the time was held. Then everything is owed back and the time is free. The question comes after the lock of the person, and the accept of a care link writes the same row, so whoever comes second reads what the first one did.
+    - **Words:** the doctor reads the reason. Everybody else reads one neutral sentence, so nobody learns from it who acts for whom. The API answers 409 `own_doctor`.
+    - **After the payment:** when the doctor is given the care of the patient only then, the booking stands. It can be cancelled, a move to another time of that doctor is refused, and the call asks again when it opens (WP-16).
 
 ## Threat model
 
@@ -472,7 +491,7 @@ No write of this package ever takes a slot and a seat together: a scheduled book
 | R17 | a late payment against the accept of "delete my account", and against "remove this child" | the consult stops the deletion, or `too_late` with everything owed back |
 | R18 | two bookings of one person moved to overlapping times | one move, one 409 `time_clash` |
 
-(12c brings its own: two clicks on "yes" of a referral; yes against expiry. One consent row, one end.)
+(12c brings its own, `Wp12ReferralRaceTest`: two clicks on "yes" of a referral, one consent row; yes against the end of its days, one end; two clicks of the doctor, one referral.)
 
 ## Routes: who may call each one (deny by default)
 
@@ -712,6 +731,7 @@ Nothing clinical is live before these are signed. Until then the pages use the s
 9. How should the page ask about a visit in person before, so that "BMDC follow-up" is right (decision 20)?
 10. For which specialities is audio alone not enough for a first consult?
 11. How long may the doctor before the call and after it read the form and hear the note? We take 14 days after.
+12. May a doctor treat close family at all? Today a doctor cannot be booked by themselves, nor for a child or a person in their care (decision 50); a husband, a wife, a parent or a grown-up child may book them for a normal time. In "a doctor now" nobody of the family is offered to them. Should the same hold for booked times?
 
 ## Questions for Joy
 
@@ -755,7 +775,7 @@ Two. Each has an answer we use if you say "default". Everything else was already
 Before real patients (not before the build):
 
 - [ ] Medical lead: the eleven points
-- [ ] A lawyer has read `consult_consent` (and `referral_share` before 12c)
+- [ ] A lawyer has read `consult_consent` and `referral_share`. For `referral_share` this box stood before 12c; moved to "before real patients" on 30 Dec 2026, decided by main: the text says in itself that it is a draft, and nobody real sees it before that
 - [ ] WP-13, WP-15 (reminders, SMS) and WP-16 are live
 - [ ] Two real duty doctors have worked one practice shift with the queue
 

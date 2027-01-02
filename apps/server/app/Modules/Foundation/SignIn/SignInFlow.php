@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\People\Contracts\WayBack;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -90,6 +91,7 @@ final class SignInFlow
         private readonly SecondStepLock $lock,
         private readonly AuditLogger $audit,
         private readonly AuthFactory $auth,
+        private readonly WayBack $wayBack,
     ) {}
 
     /** The purpose a sign-in code has on this surface (decision 6). */
@@ -216,7 +218,7 @@ final class SignInFlow
             throw CodeProblem::ticketInvalid();
         }
         $user = User::query()->findOrFail((string) $row->getAttribute('user_id'));
-        if ($user->status !== 'active' && ! self::isSwitchedOff($user)) {
+        if ($user->status !== 'active' && ! $this->isSwitchedOff($user)) {
             throw new AuthProblem('account_locked', 423);
         }
         // A sign-in begun with a code to a number the account no longer holds (a phone move finished since) acts on the
@@ -352,7 +354,7 @@ final class SignInFlow
             // A lock spends the account's open tickets (LockAccount); one stored in the instant after a lock committed
             // is not spent by it, so the status is read here, under the lock, too (round 5 follow-up).
             // A switched-off patient may set a new PIN (plan-WP-08 decision 51): it signs nobody in, and the way back asks it.
-            if ($user->status !== 'active' && ! self::isSwitchedOff($user)) {
+            if ($user->status !== 'active' && ! $this->isSwitchedOff($user)) {
                 throw new AuthProblem('account_locked', 423);
             }
             if (! $this->tickets->numberStillHeld($row, $user)) {
@@ -422,7 +424,7 @@ final class SignInFlow
     public function nextGate(Surface $surface, User $user, bool $secondStepPassed): ?SignInStep
     {
         $user = $user->refresh();
-        if (self::isSwitchedOff($user)) {
+        if ($this->isSwitchedOff($user)) {
             return $secondStepPassed && $surface->isPatientSide() ? SignInStep::GateSwitchedOff : throw CodeProblem::ticketInvalid();
         }
         if ($user->status !== 'active') {
@@ -455,7 +457,7 @@ final class SignInFlow
      */
     private function openAccount(Surface $surface, User $user, string $phoneHash, SignInStep $from): SignInResult|IssuedTicket
     {
-        $off = self::isSwitchedOff($user);
+        $off = $this->isSwitchedOff($user);
         if (($user->status === 'closed' && ! $off) || $user->status === 'erased') {
             throw new AuthProblem('number_had_account', 409);
         }
@@ -547,7 +549,7 @@ final class SignInFlow
         $result = DB::transaction(function () use ($surface, $user, $ticket, $row, $device, $secondStepPassed, $viaKnownDevice): SignInResult {
             $this->lock->lockUser($user->id);
             $now = User::query()->findOrFail($user->id);
-            if (self::isSwitchedOff($now)) {
+            if ($this->isSwitchedOff($now)) {
                 // Switched off while this sign-in waited: it starts again and meets the way back.
                 throw CodeProblem::ticketInvalid();
             }
@@ -609,10 +611,13 @@ final class SignInFlow
         return is_array($state) && ($state['enrol_pending'] ?? false) === true;
     }
 
-    /** A patient whose deletion was accepted and waits for its date (CR-28): `closed`, while the number and the PIN still work. */
-    private static function isSwitchedOff(User $user): bool
+    /**
+     * A patient whose deletion was accepted and waits for its date (CR-28): `closed`, while the number and the PIN still work. Without a way back it is
+     * somebody who was erased already and is here from a copy again: they are told what everybody hears whose account is gone.
+     */
+    private function isSwitchedOff(User $user): bool
     {
-        return $user->status === 'closed' && $user->account_kind === 'patient';
+        return $user->status === 'closed' && $user->account_kind === 'patient' && $this->wayBack->of($user->id) !== null;
     }
 
     /** The PIN (or authenticator) was really given in this sign-in, not skipped for a known device. */

@@ -21,11 +21,33 @@ The bell takes its number from the shared prop `unreadNotices` (`BellCount`): on
 
 `Reminders\BookingReminders` tells the side of a person of a consult that begins, at the marks of `reminders.before_consult_minutes`. Which bookings, how they stand under a lock, who is told and who gets the one SMS comes from `Booking\Support\BookingsToRemind`. Why nobody hears it twice: one key in `notice_keys` for the booking, its time and the mark, and one for each login, in the same commit as the notice. A worker that dies leaves neither, and the next minute hands the booking out again, up to 15 minutes late.
 
+## Support, complaints and the contact page (WP-15b)
+
+- **The conversation** (`Actions/Chat`) belongs to a login, not to a patient. A login has one open chat and one open wish to be called. The page says above every field that this is not an emergency service.
+- **A danger word** (`Urgent`) marks the case, opens the task `danger_message` and starts the alarm at night (`NightAlarm`). Only somebody who has opened the words may say "seen", and a case with an unseen danger word is not closed by any door, also not by the job that ends quiet conversations.
+- **Their own side** (`OwnSide`): nobody of the office reads or answers a conversation, or works the call-back, of themselves or of anybody the family module knows near them. The refusal leaves the audit line `support.own_side_refused`. A danger word nobody has seen may still be opened, with the number to call (`support.own_side_danger_opened`). When everybody who works today and holds the right to call is near that person, the own side may do the call-back (`support.own_side_called_alone`), never the conversation.
+- **A task** (`Actions/Tasks`) is one call to make. The list shows a masked number; the whole number is a request of its own and leaves a line in the access log. A must-arrive message that did not arrive opens the task `undelivered`.
+- **A complaint** (`Actions/Complaints`): who may read which one is asked in `ComplaintReaders` alone, and every no is a 404. The doctor gets a question of ours, never the complaint (`Actions/Complaints` and `QuestionController`). Its history is only added to.
+- **The contact page** (`Actions/Contact`) has no login and no cookie; its form carries a sealed token. A message about a complaint, or one that was handed over, leaves only through `SupportRetentionDoor`.
+- **The emergency page** and `GET /api/v1/emergency-info` may be kept by the phone, so that the numbers open without us.
+- **Data rights**: `DataRights/SupportSection` gives the copy and does the ending of an account; `EndContactMessagesJob` ends old contact messages.
+- **Links in our texts** go only to our own addresses; `Support/WebAddresses` is the one place that decides what an address is.
+
+## Reviews (WP-15c)
+
+- **Who gives one** is asked in `ReviewSide` alone: the person's own login or a manager of the family, for a consult that was held to its end, for 30 days. For everybody else the page is not there. The database asks again (`reviews_guard`), and never takes one from the doctor, also not from another login on the same number.
+- **Nobody changes a word.** What was written stands sealed in `comment_enc`; `PublishReview` copies it into `comment`, and no form sends any. A fault of the words keeps the stars (`ReviewReasons::WORDS_LEFT_OUT`), and few stars is no reason to refuse.
+- **`ReviewDesk`** hides a review from its author and from its doctor. What each of our people decided stands in `ReviewNumbers`, for the admins alone.
+- **The public number** is written by `CountReviewsJob` and nobody else, on the first of the month and only when `reviews.group_size` reviews have come or gone. `RatingOf` and `PublicReviews` read it: nothing while `reviews.ratings_enabled` is off, nothing below `reviews.min_to_show`.
+- **Taken back** is for good: the words are deleted in the same moment, the stars leave with the next monthly step.
+- **The doctor's own words** about a consult (`GiveFeedback`) are the same table with `author_side = 'doctor'`. They are never public; operations and the medical lead read them at `/admin/consult-notes` after somebody let them through.
+- The page of a booking asks `Booking\Contracts\ReviewDoor`, bound here by `WayToReview`.
+
 ## What the database already refuses
 
 - `complaint_events` and `support_messages` are append-only (UPDATE, DELETE, TRUNCATE refused). A complaint or thread that has history cannot be deleted.
 - `helplines`, `hospitals`, `danger_signs` are rule data: a row may be written, changed or removed only while its rule set is a `draft` of the matching kind (`core_rule_entry_guard()`); TRUNCATE is refused.
-- `reviews`: one per side per consult; a rating (1 to 5) only from the patient side.
+- `reviews`: one per side per consult, for a consult that was held to its end; stars (1 to 5) from the patient's side only; what was given never changes, public words come only with an approval by one of our people who is no party; a row leaves only by retention.
 
 ## For the feature work packages
 

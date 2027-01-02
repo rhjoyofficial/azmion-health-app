@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Web\Support;
 
+use App\Core\Directory\DoctorNow;
 use App\Modules\Admin\Actions\ReadLiveCms;
 use App\Modules\Education\Actions\ReadPublicVideos;
 
@@ -30,9 +31,12 @@ final class SiteLinks
     /** WP-23: the videos of a signed-in patient. */
     public const string VIDEOS_ROUTE = 'app.videos.index';
 
-    /** Website pages of other work packages. ASSUMPTION: their plans do not exist yet, so the names are proposals. */
+    /** plan-WP-15 decisions 32 and 33. */
     public const string CONTACT_ROUTE = 'site.contact';
 
+    public const string EMERGENCY_ROUTE = 'site.emergency';
+
+    /** Website pages of other work packages. ASSUMPTION: their plans do not exist yet, so the names are proposals. */
     public const string PARTNERS_ROUTE = 'site.partners';
 
     public const string VERIFY_ROUTE = 'site.verify';
@@ -70,6 +74,7 @@ final class SiteLinks
             'nav.website.faq' => ['route', 'site.faq'],
             'nav.website.blog' => ['route', 'site.blog'],
             'nav.footer.contact' => ['route', self::CONTACT_ROUTE],
+            'nav.footer.hospitals' => ['route', self::EMERGENCY_ROUTE],
             'nav.footer.verify_rx' => ['route', self::VERIFY_ROUTE],
             self::VIDEOS_WORD => ['videos', 'site.videos'],
         ],
@@ -108,10 +113,10 @@ final class SiteLinks
         return self::build($locale, ['page' => [], 'legal' => [], 'videos' => []]);
     }
 
-    /** "See a doctor now", or null until the instant queue exists: no promise the product cannot keep (lead decision K6). */
+    /** "See a doctor now", or null while it is not sold: no promise the product cannot keep (lead decision K6). */
     public static function seeDoctorNow(): ?string
     {
-        return SiteUrl::other(self::INSTANT_ROUTE);
+        return app(DoctorNow::class)->isOffered() ? SiteUrl::other(self::INSTANT_ROUTE) : null;
     }
 
     /** "Book" on a doctor: the booking of that doctor, until it exists the patient home, where a guest meets sign-in. */

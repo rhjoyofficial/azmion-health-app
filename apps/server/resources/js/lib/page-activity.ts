@@ -9,7 +9,7 @@
  */
 const UNTOUCHED_MS = 60 * 60_000;
 
-/** The clock of the page starts again. Only workWithoutVisit() says it. */
+/** The clock of the page starts again. Only workWithoutVisit() and talksInACall() say it. */
 export const ACTIVITY_EVENT = 'dorodi:activity';
 
 /** The session is over: work that goes on without a visit stops. */
@@ -114,7 +114,10 @@ export function keepMyself(): () => void {
 export function signInAddress(): string {
     const [, area = ''] = window.location.pathname.split('/');
 
-    return `/${['console', 'admin'].includes(area) ? area : 'app'}/sign-in`;
+    // The page of a health worker stands on the surface of our people.
+    const surface = area === 'hw' ? 'admin' : area;
+
+    return `/${['console', 'admin'].includes(surface) ? surface : 'app'}/sign-in`;
 }
 
 /**
@@ -135,4 +138,12 @@ export function workWithoutVisit(): {
             }
         },
     };
+}
+
+/**
+ * Whoever talks in a call uses the page, also when nobody touches it for an hour (plan-WP-16 decision 18). The server says that they are
+ * in the room; the question it answered carried no `X-Dorodi-Poll`, so both clocks start again together.
+ */
+export function talksInACall(): void {
+    window.dispatchEvent(new Event(ACTIVITY_EVENT));
 }

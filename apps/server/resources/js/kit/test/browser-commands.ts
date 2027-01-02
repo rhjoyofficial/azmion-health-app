@@ -177,9 +177,17 @@ const pageWeight: BrowserCommand<
 
     visit('resources/js/app.tsx');
     visit(pageKey);
-    // The page of another area needs their list of pages and words as well (views/app.blade.php names it).
+    // The page of another area needs the list of the pages and words of its area as well (views/app.blade.php names both files).
     if (wordSurfaceOf(wordsOf) !== 'site') {
         visit('resources/js/work-areas.ts');
+        const [area] = wordSurfaceOf(wordsOf).split('_');
+        const list = `resources/js/areas/${area === 'all' ? 'dev' : area}.ts`;
+
+        if (!manifest[list]) {
+            throw new Error(`The gallery build has no list ${list}`);
+        }
+
+        visit(list);
     }
     // What starts with the page, before its words: the script a phone reads before anything shows (NFR-03).
     const started = [...js];

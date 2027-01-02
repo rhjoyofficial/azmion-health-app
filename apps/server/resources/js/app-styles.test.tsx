@@ -5,6 +5,7 @@ import { http, router } from '@inertiajs/react';
 import { screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vite-plus/test';
 import { loadMessages } from '@/kit/i18n/messages';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
@@ -97,4 +98,6 @@ it('the whole stylesheet comes before the first page of another area, once, and 
     window.history.forward();
     await waitFor(() => expect(account()).not.toEqual([]), wait);
     expect(sheets()).toHaveLength(1);
+
+    await appIsAtRest();
 }, 60_000);

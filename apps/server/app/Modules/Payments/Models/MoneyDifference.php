@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $settlement_row_id
  * @property string|null $ledger_account_id
  * @property string|null $invoice_id
+ * @property string|null $wallet_payout_id
  * @property int|null $expected_paisa
  * @property int|null $found_paisa
  * @property CarbonImmutable $found_at

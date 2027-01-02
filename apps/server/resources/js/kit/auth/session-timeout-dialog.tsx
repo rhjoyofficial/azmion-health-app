@@ -12,20 +12,37 @@ import type { PendingVisit } from '@inertiajs/core';
 import {
     BadgeCheck,
     Banknote,
+    BellRing,
     CalendarDays,
     CalendarClock,
+    ChartColumn,
+    CircleHelp,
     Clapperboard,
+    ClipboardList,
+    ClipboardX,
+    FilePen,
     FileText,
+    FlaskConical,
     FolderHeart,
     House,
+    MessageCircle,
+    MessageSquareWarning,
+    MessagesSquare,
+    Pill,
+    ShieldAlert,
     ShieldCheck,
+    Sparkles,
+    Star,
+    TriangleAlert,
     Stethoscope,
     TimerReset,
     UserRound,
     Wallet,
+    Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useBesidePatient } from '@/kit/auth/beside-patient';
 import { usePickedPerson } from '@/kit/accounts/acting-for-bar';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import { Dialog } from '@/kit/feedback/dialog';
@@ -393,7 +410,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/app',
         },
-        // WP-12: both addresses send on to the person who is picked.
+        // WP-12: the three addresses send on to the person who is picked. This one is there only while it is sold (patientMenu below).
+        {
+            key: 'now',
+            labelKey: 'nav.patient.now',
+            icon: Zap,
+            href: '/app/instant',
+            permission: 'booking.queue.join',
+        },
         {
             key: 'book',
             labelKey: 'nav.patient.book',
@@ -406,6 +430,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: CalendarDays,
             href: '/app/bookings',
         },
+        // WP-22: tests ordered at a partner, of the person who is picked.
+        {
+            key: 'orders',
+            labelKey: 'nav.patient.orders',
+            icon: FlaskConical,
+            href: '/app/orders',
+            permission: 'services.orders.place',
+        },
         // WP-13: what this login paid; it stands alone and names no person.
         {
             key: 'payments',
@@ -417,10 +449,34 @@ const menus: Record<AuthSurface, NavNode[]> = {
         // WP-18: the own records; of the picked person once there is one (patientMenu below).
         {
             key: 'vault',
-            labelKey: 'vault_pages.title',
+            labelKey: 'nav.patient.health_records',
             icon: FolderHeart,
             href: '/app/vault',
             permission: 'vault.records.read',
+        },
+        // WP-17: sends on to the person who is picked, like the consults.
+        {
+            key: 'prescriptions',
+            labelKey: 'nav.patient.prescriptions',
+            icon: Pill,
+            href: '/app/prescriptions',
+            permission: 'prescriptions.prescriptions.read',
+        },
+        // WP-21: the helper, about the person who is picked.
+        {
+            key: 'helper',
+            labelKey: 'nav.patient.helper',
+            icon: Sparkles,
+            href: '/app/helper',
+            permission: 'ai.helper.use',
+        },
+        // WP-23b: the health videos, for the login itself.
+        {
+            key: 'videos',
+            labelKey: 'nav.patient.videos',
+            icon: Clapperboard,
+            href: '/app/videos',
+            permission: 'education.videos.watch',
         },
         // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
         {
@@ -428,6 +484,21 @@ const menus: Record<AuthSurface, NavNode[]> = {
             labelKey: 'nav.patient.account',
             icon: UserRound,
             href: '/app/account',
+        },
+        // WP-15b: writing to us, as the login itself.
+        {
+            key: 'support',
+            labelKey: 'nav.support',
+            icon: MessageCircle,
+            href: '/app/support',
+            permission: 'support.chat.use',
+        },
+        {
+            key: 'complaints',
+            labelKey: 'nav.complaints',
+            icon: MessageSquareWarning,
+            href: '/app/complaints',
+            permission: 'support.complaints.file',
         },
         {
             key: 'security',
@@ -451,6 +522,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/shifts',
             permission: 'doctors.duty_status.set_own',
         },
+        // WP-12b: the page a duty doctor works on.
+        {
+            key: 'duty',
+            labelKey: 'duty_desk.menu',
+            icon: BellRing,
+            href: '/console/duty',
+            permission: 'doctors.duty_status.set_own',
+        },
         // WP-12: the own booked consults of a doctor.
         {
             key: 'bookings',
@@ -458,6 +537,45 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Stethoscope,
             href: '/console/bookings',
             permission: 'booking.intake.read',
+        },
+        // WP-19: the questions of patients that wait for an answer in writing.
+        {
+            key: 'chats',
+            labelKey: 'nav.console.inbox',
+            icon: MessagesSquare,
+            href: '/console/chats',
+            permission: 'doctor_portal.chats.answer',
+        },
+        // WP-19: a supervisor ends what a doctor left open.
+        {
+            key: 'unfinished',
+            labelKey: 'nav.console.unfinished',
+            icon: ClipboardX,
+            href: '/console/office/unfinished',
+            permission: 'prescriptions.consults.close_for_doctor',
+        },
+        // WP-19: what a doctor writes often.
+        {
+            key: 'templates',
+            labelKey: 'nav.console.templates',
+            icon: ClipboardList,
+            href: '/console/templates',
+            permission: 'doctor_portal.templates.manage_own',
+        },
+        {
+            key: 'performance',
+            labelKey: 'nav.console.performance',
+            icon: ChartColumn,
+            href: '/console/performance',
+            permission: 'doctor_portal.performance.read',
+        },
+        // WP-17: reports that patients sent after a consult.
+        {
+            key: 'reports',
+            labelKey: 'nav.console.reports',
+            icon: FileText,
+            href: '/console/reports',
+            permission: 'doctor_portal.chats.answer',
         },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
@@ -473,7 +591,39 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/schedule',
             permission: 'doctors.schedule.edit_own',
         },
+        // WP-16b: what was said about the own calls, without a name.
+        {
+            key: 'quality',
+            labelKey: 'nav.console.quality',
+            icon: Star,
+            href: '/console/quality',
+            permission: 'calls.recordings.watch',
+        },
+        // WP-19: requests about papers this doctor signed.
+        {
+            key: 'corrections',
+            labelKey: 'nav.console.corrections',
+            icon: FilePen,
+            href: '/console/corrections',
+            permission: 'accounts.data_rights.process',
+        },
+        // WP-19: "something went wrong", for the medical lead.
+        {
+            key: 'incident',
+            labelKey: 'nav.console.incident',
+            icon: TriangleAlert,
+            href: '/console/incidents/new',
+            permission: 'admin.incidents.report',
+        },
         // WP-18: the key the page asks for (plan-WP-18 decision 42); an applicant has none.
+        // WP-18b: the doctors on duty; the number of the waiting ones stands beside it.
+        {
+            key: 'critical-alerts',
+            labelKey: 'console_vault.alerts.title',
+            icon: BellRing,
+            href: '/console/critical-alerts',
+            permission: 'vault.critical_alerts.acknowledge',
+        },
         {
             key: 'shared-records',
             labelKey: 'console_vault.people.title',
@@ -510,6 +660,51 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: Banknote,
             href: '/console/fee-offers',
         },
+        // WP-13: the own money of a doctor.
+        {
+            key: 'earnings',
+            labelKey: 'nav.console.earnings',
+            icon: Wallet,
+            href: '/console/earnings',
+            permission: 'payments.withdrawals.request',
+        },
+        {
+            key: 'support',
+            labelKey: 'nav.support',
+            icon: MessageCircle,
+            href: '/console/support',
+            permission: 'support.chat.use',
+        },
+        {
+            key: 'complaints',
+            labelKey: 'nav.complaints',
+            icon: MessageSquareWarning,
+            href: '/console/complaints',
+            permission: 'support.complaints.file',
+        },
+        // Our questions to the doctor, and for a supervisor the complaints of their shifts.
+        {
+            key: 'questions',
+            labelKey: 'nav.console.questions',
+            icon: CircleHelp,
+            href: '/console/questions',
+            permission: 'support.complaints.answer_own',
+        },
+        {
+            key: 'shift-complaints',
+            labelKey: 'nav.console.shift_complaints',
+            icon: ClipboardList,
+            href: '/console/shift-complaints',
+            permission: 'support.complaints.handle',
+        },
+        // WP-24: the incidents of the shifts of a supervisor.
+        {
+            key: 'incidents',
+            labelKey: 'nav.console.incidents',
+            icon: ShieldAlert,
+            href: '/console/incidents',
+            permission: 'admin.incidents.investigate',
+        },
         {
             key: 'security',
             labelKey: 'auth.security.title',
@@ -524,8 +719,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
  * "Health records" opens the records of the person picked on the home page, so a paper never lands with
  * somebody else. Without the right there is no entry: it would end on "not found".
  */
-function patientMenu(picked: SharedPickedPerson): NavNode[] {
+function patientMenu(
+    picked: SharedPickedPerson,
+    isDoctorNowSold: boolean,
+): NavNode[] {
     return menus.patient_web.flatMap((item) => {
+        if (item.key === 'now' && !isDoctorNowSold) {
+            return [];
+        }
         if (item.key !== 'vault' || !picked) {
             return [item];
         }
@@ -547,7 +748,7 @@ type SharedSignedIn = {
  * the person, and the session timeout dialog when the server shares `sessionTimeout`.
  */
 export function AuthWorkArea({
-    surface,
+    surface: ownSurface,
     title,
     activeKey,
     actingFor,
@@ -560,18 +761,37 @@ export function AuthWorkArea({
         | 'home'
         | 'book'
         | 'bookings'
+        | 'orders'
+        | 'chats'
+        | 'templates'
+        | 'performance'
+        | 'unfinished'
         | 'payments'
         | 'vault'
         | 'account'
         | 'shifts'
+        | 'duty'
         | 'application'
         | 'schedule'
+        | 'quality'
+        | 'prescriptions'
+        | 'helper'
+        | 'reports'
+        | 'critical-alerts'
         | 'shared-records'
         | 'credentials'
         | 'profile'
         | 'fee-offers'
+        | 'earnings'
         | 'videos'
         | 'notices'
+        | 'support'
+        | 'complaints'
+        | 'questions'
+        | 'corrections'
+        | 'incident'
+        | 'incidents'
+        | 'shift-complaints'
         | 'security';
     /**
      * Patient web only, the bar above the page: left out = the person picked on the home page,
@@ -587,6 +807,9 @@ export function AuthWorkArea({
     children: ReactNode;
 }) {
     const { t } = useI18n();
+    // The pages of a booking, read by a health worker beside the patient: the same page in the frame of the staff.
+    const isBeside = useBesidePatient();
+    const surface = isBeside ? 'admin' : ownSurface;
     const { props } = usePage();
     const picked = usePickedPerson();
     const shared = props as unknown as SharedSignedIn;
@@ -609,8 +832,11 @@ export function AuthWorkArea({
     };
     const common = {
         title,
-        nav: surface === 'patient_web' ? patientMenu(picked) : menus[surface],
-        activeKey,
+        nav:
+            surface === 'patient_web'
+                ? patientMenu(picked, props.doctorNow === true)
+                : menus[surface],
+        activeKey: isBeside ? 'help-patients' : activeKey,
         user,
         signOutHref: session?.signOutUrl,
     };
@@ -619,6 +845,9 @@ export function AuthWorkArea({
     const body = (
         <>
             <RecoveryCodeBanner securityHref={securityHref} className="mb-4" />
+            {isBeside && actingFor ? (
+                <div className="mb-4">{actingFor}</div>
+            ) : null}
             {children}
             {session && sessionWindow !== false ? (
                 <SessionTimeoutDialog {...session}>

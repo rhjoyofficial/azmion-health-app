@@ -8,6 +8,7 @@ use App\Modules\Booking\Models\Referral;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -32,6 +33,7 @@ final class ReferralFactory extends Factory
             'consent_record_id' => null,
             'status' => 'proposed',
             'booking_id' => null,
+            'expires_at' => CarbonImmutable::now()->addDays(30),
         ];
     }
 }

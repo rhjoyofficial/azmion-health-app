@@ -56,7 +56,7 @@ it('seeds again without a second row, and leaves the two sign-up documents as th
 
     expect(DB::table('consent_documents')->orderBy('key')->orderBy('locale')->get(['id', 'key', 'locale'])->all())->toEqual($before)
         ->and(DB::table('consent_documents')->whereNotNull('signup_tick')->distinct()->pluck('key')->sort()->values()->all())->toBe(['signup_optional', 'signup_required'])
-        ->and(DB::table('consent_documents')->count())->toBe(16); // seven texts in two languages, and the second version of the one of a caregiver
+        ->and(DB::table('consent_documents')->count())->toBe(22); // ten texts in two languages, and the second version of the one of a caregiver
 });
 
 /** @return TestResponse<Response> a form of the admin pages as Inertia sends it, from $from */
@@ -199,7 +199,7 @@ it('lists every key of every audience with its versions, newest first', function
     $props = ctpPage($this, '/admin/consent-texts', 'admin/consent-texts/index');
     $keys = array_column($props['keys'], null, 'key');
 
-    expect(array_keys($keys))->toEqualCanonicalizing(['signup_required', 'signup_optional', 'family_membership', 'caregiver_link', 'consult_consent', 'dependant_permission', 'doctor_onboarding'])
+    expect(array_keys($keys))->toEqualCanonicalizing(['signup_required', 'signup_optional', 'family_membership', 'caregiver_link', 'consult_consent', 'dependant_permission', 'doctor_onboarding', 'invitee_call', 'pharmacy_send', 'referral_share'])
         ->and($keys['doctor_onboarding']['audience'])->toBe('doctor')
         ->and($keys['signup_required'])->toMatchArray(['audience' => 'patient', 'signupTick' => 1, 'required' => true, 'purposes' => CTP_REQUIRED])
         ->and(array_map(fn (array $row): array => [$row['version'], $row['status']], $keys['signup_required']['versions']))->toBe([[2, 'draft'], [1, 'published']])

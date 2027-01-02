@@ -36,4 +36,21 @@ final class BookBalances
         /** @var object{total: int|string} $total */
         return (int) $total->total;
     }
+
+    /**
+     * What stands on accounts of the money book now, all owners of a code together, each on its normal side.
+     *
+     * @param  list<string>  $codes
+     * @return array<string, int> code => whole taka; 0 for an account nobody has yet
+     */
+    public function ofCodes(array $codes): array
+    {
+        $taka = array_fill_keys($codes, 0);
+        foreach (DB::table('ledger_accounts as a')->join('ledger_balances as b', 'b.account_id', '=', 'a.id')->where('a.book', Book::MoneyBdt->value)
+            ->whereIn('a.code', $codes)->groupBy('a.code')->selectRaw('a.code, sum(b.balance)::bigint AS taka')->get() as $row) {
+            $taka[$row->code] = (int) $row->taka;
+        }
+
+        return $taka;
+    }
 }

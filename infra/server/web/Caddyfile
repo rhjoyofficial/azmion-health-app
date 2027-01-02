@@ -1,0 +1,144 @@
+# The web server in front. All names come from the environment (compose.yaml, service `web`).
+
+# What no log may hold: the code on a prescription and the secret of a link (whoever has the address, has the paper), what stands behind the
+# question mark (a search word can name an illness, and a call sends its key there), and every header (the cookie, the page before).
+(without_secrets) {
+	request>uri regexp "(?i)^(/(?:[a-z]{2}/)?(?:rx|freeze|phone-move)/|/app/phone-move/)[^ ]*|[?].*$" "${1}"
+	request>headers delete
+	request>tls delete
+	resp_headers delete
+	# The words of a failure can hold an address as well.
+	err_trace delete
+	wrap json
+}
+
+{
+	admin off
+	grace_period 10s
+	email {$CERT_MAIL}
+	{$WEB_OPTION}
+
+	# Everything this program says of itself, a failure of the app too: with the same things left out as in the log of the visits.
+	log default {
+		output stderr
+		format filter {
+			import without_secrets
+		}
+	}
+
+	servers :443 {
+		# No HTTP/3: one port less, and port 443 stays with TCP.
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+		max_header_size 32KB
+		listener_wrappers {
+			# What asks for the second name of the call server is a call in the clothes of https: opened here and handed on, with the address of
+			# the caller in front. Everything else is the website.
+			layer4 {
+				@turn tls sni {$TURN_NAME}
+				route @turn {
+					tls
+					proxy {
+						proxy_protocol v2
+						upstream tcp/livekit:5349
+					}
+				}
+			}
+			tls
+		}
+	}
+	servers :80 {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			idle 30s
+		}
+	}
+}
+
+(log_of_visits) {
+	log {
+		output file /var/log/dorodi/{args[0]}.log {
+			roll_size 50MiB
+			roll_keep 20
+			roll_keep_for 720h
+			mode 0600
+		}
+		format filter {
+			import without_secrets
+		}
+	}
+}
+
+# The website and the app. http goes to https by itself.
+{$SITE_ADDRESSES} {
+	import log_of_visits web
+	# Papers are not in the log at all, not even that somebody looked.
+	@papers path_regexp (?i)^/([a-z]{2}/)?rx(/|$)
+	log_skip @papers
+
+	# PHP takes 64 MB and then says in our own words what is too large. This is the wall behind it.
+	request_body {
+		max_size 70MB
+	}
+	encode zstd gzip
+	header -Server
+	header -Via
+
+	# The live line: only as a socket and only with our key. Its other addresses are for our own servers and stay shut.
+	@live {
+		path /app/{$REVERB_APP_KEY}
+		header Connection *Upgrade*
+		header Upgrade websocket
+	}
+	handle @live {
+		reverse_proxy reverb:8080
+	}
+
+	handle {
+		# X-Forwarded-For, -Proto and -Host are written here; what a visitor sent under these names is thrown away.
+		reverse_proxy app:8000 {
+			# Small forms are collected here, so that a slow phone holds no PHP worker.
+			request_buffers 1MB
+			transport http {
+				dial_timeout 3s
+			}
+		}
+	}
+
+	# The app does not answer at all (a new start, a restore). Its own pages for 503 and the like never come here.
+	handle_errors 502 503 504 {
+		root * /srv
+		rewrite * /down.html
+		header Retry-After 60
+		header Cache-Control no-store
+		file_server {
+			status 503
+		}
+	}
+}
+
+# The call server: the line for the signs of a call. Its address for orders (/twirp) is for our own app only.
+https://{$CALLS_NAME} {
+	import log_of_visits calls
+	handle /rtc* {
+		reverse_proxy livekit:7880
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Only here so that there is a certificate for this name; calls are taken out above.
+https://{$TURN_NAME} {
+	respond 404
+}
+
+# Asked by Docker inside the container: does it still answer?
+:8080 {
+	log_skip
+	respond 200
+}

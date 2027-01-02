@@ -223,7 +223,9 @@ export type AccountConsentText = {
         | 'signup_optional'
         | 'family_membership'
         | 'caregiver_link'
-        | 'dependant_permission';
+        | 'dependant_permission'
+        /** For one order at a pharmacy (WP-22b). */
+        | 'pharmacy_send';
     version: number;
     /** The language of this text (as ConsentDocument). */
     locale: 'bn' | 'en';
@@ -936,7 +938,7 @@ export type DataRequestRow = {
     person: PersonRef;
     type: DataRequestType;
     status: DataRequestStatus;
-    origin: 'request' | 'consent_withdrawal' | 'operations';
+    origin: 'request' | 'consent_withdrawal' | 'operations' | 'restore';
     createdAt: string;
     dueAt: string;
     closedAt: string | null;
@@ -983,9 +985,13 @@ export type DataRightsPageProps = {
         soleManagerOf?: string[];
         /** On the own person only: they hold a family whose other adults cannot take it over, so it must be handed over first. */
         handOverFirst?: boolean;
+        /** What they should know before asking; it stops nothing. The words are `accounts.data_rights.warning.<word>`. */
+        deletionWarnings?: 'open_complaint'[];
     })[];
     /** `data_rights.deletion_wait_days`, for the {days} sentences. Optional until F1 sends it. */
     deletionWaitDays?: number;
+    /** `retention.backups.days`: so long what was deleted lives on in sealed copies. */
+    copyDays?: number;
     /** `?person={uuid}` when that person is in `people`, else null; the page starts on this person. `people[0]` is the own person. */
     selectedPersonId: string | null;
     /**
@@ -1098,4 +1104,22 @@ export type AccountsPageComponents = {
     'patient/auth/lost-number': LostNumberPageProps;
     'patient/auth/keep-account': KeepAccountPageProps;
     'website/number-move-object': NumberMoveObjectPageProps;
+};
+
+/** A request about a paper this doctor signed (plan-WP-19 decision 27). `details` is HEALTH DATA, in the patient's own words. */
+export type CorrectionRow = {
+    requestId: string;
+    patient: string;
+    details: string;
+    askedAt: string;
+    dueAt: string;
+    /** The consults with this patient in which this doctor signed something; the paper is corrected there. */
+    papers: { at: string; url: string }[];
+    /** POST { answer: 'corrected' | 'refused', words }; null while the patient has switched the account off. */
+    answerUrl: string | null;
+};
+
+/** component `console/corrections/index` */
+export type CorrectionsPage = {
+    requests: Paginated<CorrectionRow>;
 };

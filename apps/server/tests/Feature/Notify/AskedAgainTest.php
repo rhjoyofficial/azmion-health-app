@@ -165,7 +165,6 @@ it('sends nothing when nobody bound an answer, and says so in the log', function
     Log::shouldHaveReceived('error')->once()->withArgs(fn (string $event, array $what): bool => $event === 'message.nobody_to_ask' && $what['message'] === $id
         && $what['asked'] === ($about ?? $circle->value) && ! str_contains((string) json_encode($what), $this->user->id));
 })->with([
-    'a dangerous value, until its package binds the circle' => [Circle::Critical, null],
     'a thing that no module answers for' => [Circle::Login, 'something_new'],
 ]);
 
@@ -236,8 +235,10 @@ it('knows the texts that may name no thing, one by one', function (): void {
         'accounts.account_deleted', 'accounts.deletion_accept_undone', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.dependant_deletion_requested',
         'accounts.invitation_stopped', 'accounts.phone_move_decided', 'accounts.phone_move_old_number', 'accounts.phone_move_refused', 'accounts.phone_return_old_number',
         'accounts.removed_deletion_in_progress',
-        'security.new_sign_in', 'security.own_second_step_reset', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
-        'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
+        'doctor.last_payout_agreed', 'doctor.last_payout_failed', 'doctor.last_payout_paid',
+        'security.new_sign_in', 'security.own_second_step_reset', 'security.payout_account_changed', 'security.phone_change_not_me', 'security.phone_changed', 'security.pin_locked',
+        'security.wallet_payout_asked',
+        'staff.danger_words', 'staff.incident_waits', 'staff.invite', 'staff.phone_changed_new', 'staff.phone_changed_old',
     ]);
 });
 
@@ -247,7 +248,8 @@ it('has an answer for everything that a sender writes a message about', function
         if ($file->getExtension() !== 'php') {
             continue;
         }
-        $code = (string) file_get_contents($file->getPathname());
+        // What a task of the office comes from is no message: nothing is sent about it (plan-WP-15 decision 23).
+        $code = (string) preg_replace('/TaskKind::\w+, new MessageAbout\(/', '', (string) file_get_contents($file->getPathname()));
         // The word stands in the code, so this test can read it; the places that build one from a row are Core's own.
         preg_match_all('/new MessageAbout\(\s*(?:\'([a-z_]+)\'|([^,]+)),/', $code, $found, PREG_SET_ORDER);
         foreach ($found as $one) {
@@ -282,10 +284,10 @@ it('has an answer for every word that a package plans reminders with', function 
     expect(againPlannedWithoutAnswer())->toBe([]);
 });
 
-it('has an answer for every circle but the one of a dangerous value', function (): void {
+it('has an answer for every circle', function (): void {
     $without = array_filter(Circle::cases(), fn (Circle $circle): bool => ! app(AskAgain::class)->answersFor($circle));
 
-    expect(array_values($without))->toBe([Circle::Critical]);
+    expect(array_values($without))->toBe([]);
 });
 
 it('asks again before every try and only about the row it holds', function (): void {

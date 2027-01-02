@@ -103,6 +103,14 @@ export function formatMoney(
     );
 }
 
+/** "-1,250৳": a result of the books, which falls below zero when more was given back than came in. A price never does: formatMoney. */
+export function formatResult(
+    taka: number,
+    options: FormatOptions = {},
+): string {
+    return (taka < 0 ? '-' : '') + formatMoney(Math.abs(taka), options);
+}
+
 /**
  * Basis points as the percent a person reads, two decimals, in the digit style of money:
  * 1850 -> "18.50", or "১৮.৫০" with Bangla digits (WP-09 step 5, the owner's decision D4). Web only:

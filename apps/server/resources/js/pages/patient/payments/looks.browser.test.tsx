@@ -4,19 +4,25 @@ import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser/context';
 import {
+    dueAlone,
+    duesPage,
     payPage,
     paymentPage,
     paymentRow,
+    payoutRow,
     refundTrack,
     waitPage,
+    walletPage,
 } from '@/kit/money/test-fixtures';
 import { renderKitPage } from '@/kit/test/browser-pages';
 import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
+import Dues from './dues';
 import MyPayments from './index';
 import Pay from './pay';
 import MyPayment from './show';
 import Wait from './wait';
+import Wallet from './wallet';
 
 const signedInProps = {
     auth: { user: { id: 'u1', name: 'Rahima' }, permissions: [] },
@@ -33,6 +39,52 @@ const cases: [string, ReactElement][] = [
     [
         'pay, an open amount is elsewhere',
         <Pay key="3" {...payPage} running="due" runningUrl="/x" stopUrl="/x" />,
+    ],
+    [
+        'pay, with a code and tokens',
+        <Pay
+            key="d1"
+            {...payPage}
+            withWallet={null}
+            withoutWallet={{
+                lines: [
+                    ...payPage.withoutWallet.lines,
+                    { kind: 'coupon_discount', taka: -50 },
+                    { kind: 'token_discount', taka: -100 },
+                ],
+                to_pay_taka: 400,
+            }}
+            discount={{
+                url: '/x',
+                takesCodes: true,
+                code: 'OPENINGOFFERWINTER2027',
+                codeTaka: 50,
+                usesTokens: true,
+                mostTokenTaka: 100,
+                mostTokens: 12000,
+                freeTokens: 13300,
+                firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
+            }}
+        />,
+    ],
+    [
+        'pay, a code can be typed',
+        <Pay
+            key="d2"
+            {...payPage}
+            withWallet={null}
+            discount={{
+                url: '/x',
+                takesCodes: true,
+                code: null,
+                codeTaka: 0,
+                usesTokens: false,
+                mostTokenTaka: 100,
+                mostTokens: 12000,
+                freeTokens: 13300,
+                firstEnd: { at: '2027-02-28T17:59:59Z', tokens: 300 },
+            }}
+        />,
     ],
     ['pay, somebody else pays', <Pay key="4" {...payPage} isPaidByAnother />],
     ['pay, paused', <Pay key="5" {...payPage} payUrl={null} />],
@@ -56,6 +108,15 @@ const cases: [string, ReactElement][] = [
             key="9"
             {...waitPage}
             state={{ status: 'on_hold', ends: 'held' }}
+        />,
+    ],
+    [
+        'wait, another sum',
+        <Wait
+            key="9b"
+            {...waitPage}
+            state={{ status: 'on_hold', ends: 'wrong_sum' }}
+            payAgainUrl="/x"
         />,
     ],
     [
@@ -101,6 +162,43 @@ const cases: [string, ReactElement][] = [
             ]}
             isPaperBeingMade
             refundAnswer={'পরামর্শটি হয়েছে, তাই টাকা ফেরত হবে না।'.repeat(3)}
+        />,
+    ],
+    ['an open amount', <Pay key="12" {...dueAlone} />],
+    [
+        'an open amount that is looked at',
+        <Pay key="16" {...dueAlone} checkedUntil="2027-01-16T06:00:00Z" />,
+    ],
+    ['what is still to pay', <Dues key="13" {...duesPage} barName={NAME} />],
+    [
+        'the wallet',
+        <Wallet
+            key="14"
+            {...walletPage}
+            freeTaka={1_234_567}
+            heldTaka={1_000_000}
+            dues={duesPage.dues.data}
+            out={{ ...walletPage.out, dueTaka: 290 }}
+            payouts={[
+                { ...payoutRow, taka: 1_234_567 },
+                {
+                    ...payoutRow,
+                    id: 'w2',
+                    state: 'refused',
+                    lastFour: null,
+                    paidAfter: null,
+                    stopUrl: null,
+                },
+            ]}
+        />,
+    ],
+    [
+        'the wallet, nothing can leave',
+        <Wallet
+            key="15"
+            {...walletPage}
+            out={{ ...walletPage.out, whyNot: 'dues_first', askUrl: null }}
+            moves={{ ...walletPage.moves, data: [] }}
         />,
     ],
 ];

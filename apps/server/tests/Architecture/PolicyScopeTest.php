@@ -58,9 +58,9 @@ const POLICY_SCOPE_NO_RECORDS = [
 ];
 
 /**
- * Policy class => [its key, the roles it has a rule for, its methods and what each gets].
+ * Policy class => [its key, the roles it has a rule for, its methods and what each gets, and what another role may by a key of its own].
  *
- * @return array<class-string, array{0: string, 1: list<string>, 2: array<string, Closure(User): list<mixed>>}>
+ * @return array<class-string, array{0: string, 1: list<string>, 2: array<string, Closure(User): list<mixed>>, 3?: list<string>}>
  */
 function policyScopeRows(): array
 {
@@ -72,9 +72,9 @@ function policyScopeRows(): array
     $user = static fn (User $user): array => [$user];
 
     return [
-        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
-        // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's.
-        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking]],
+        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request, 'noticeAgain' => $request]],
+        // `view`, `change` and `readAsDoctor` ask whose booking it is: here it is a stranger's. `actForDoctor` asks for a key of its own (test below), the two of the form for `booking.intake.read` (BoardTest).
+        BookingPolicy::class => [BookingPermissions::READ_OFFICE, ['OPS', 'FIN'], ['view' => $booking, 'change' => $booking, 'readAsDoctor' => $booking, 'actForDoctor' => $booking, 'readFormOfShift' => $booking, 'readFormAsLead' => $booking, 'readOffice' => $user, 'changeAsOffice' => $booking], ['ML readFormAsLead']],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
         // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
         PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],
@@ -86,6 +86,7 @@ function policyScopeRows(): array
 it('denies every role without a scope rule, whatever key it holds', function (string $policy): void {
     AccessFixtures::boot();
     [$key, $ruled, $methods] = policyScopeRows()[$policy];
+    $byAnotherKey = policyScopeRows()[$policy][3] ?? [];
     /** @var list<string> $others */
     $others = DB::table('roles')->where('has_login', true)->whereNotIn('code', $ruled)->orderBy('code')->pluck('code')->all();
     // The guards of the role editor would refuse most of these grants: that is the first wall, this test is the second.
@@ -106,7 +107,7 @@ it('denies every role without a scope rule, whatever key it holds', function (st
         }
     }
 
-    expect($others)->not->toBe([])->and($wrong)->toBe([]);
+    expect($others)->not->toBe([])->and($wrong)->toBe($byAnotherKey);
 })->with(array_keys(policyScopeRows()));
 
 it('lets an admin with the key accept a deletion or undo it, and no other role, whatever keys it holds (CR-28)', function (): void {
@@ -121,14 +122,14 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
         $user = FactorsFixtures::user([(string) $role]);
         $request = DataRightsRequest::factory()->create(['type' => 'deletion', 'assigned_to' => $user->id]);
-        foreach (['accept', 'undoAccept'] as $method) {
+        foreach (['accept', 'noticeAgain', 'undoAccept'] as $method) {
             if (app(DataRightsRequestPolicy::class)->{$method}($user, $request)->allowed()) {
                 $allowed[] = "{$role} {$method}";
             }
         }
     }
 
-    expect($allowed)->toBe(['ADM accept', 'ADM undoAccept']);
+    expect($allowed)->toBe(['ADM accept', 'ADM noticeAgain', 'ADM undoAccept']);
 
     DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
     DB::delete("DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE key = 'accounts.deletion.accept')");
@@ -137,7 +138,27 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     $admin = FactorsFixtures::user(['ADM']);
     $request = DataRightsRequest::factory()->create(['type' => 'deletion']);
     expect(app(DataRightsRequestPolicy::class)->accept($admin, $request)->allowed())->toBeFalse()
+        ->and(app(DataRightsRequestPolicy::class)->noticeAgain($admin, $request)->allowed())->toBeFalse()
         ->and(app(DataRightsRequestPolicy::class)->undoAccept($admin, $request)->allowed())->toBeFalse();
+});
+
+it('lets only operations act for a doctor who cannot come, whatever role was given the key (plan-WP-19 decision 14)', function (): void {
+    AccessFixtures::boot();
+    DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
+    DB::insert('INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.has_login AND p.key = ? ON CONFLICT DO NOTHING', [BookingPermissions::DOCTOR_OUT]);
+    DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER USER');
+    app(PermissionSet::class)->flush();
+    $booking = Booking::factory()->create();
+    $may = [];
+
+    foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
+        if (app(BookingPolicy::class)->actForDoctor(FactorsFixtures::user([(string) $role]), $booking)->allowed()) {
+            $may[] = $role;
+        }
+    }
+
+    // A doctor passes as the doctor of this booking or as the supervisor of a running shift, never by the role: DoctorOut tests.
+    expect($may)->toBe(['OPS']);
 });
 
 it('names only operations and admin as deciders of a number move, whatever role was given the key (decision 37)', function (): void {

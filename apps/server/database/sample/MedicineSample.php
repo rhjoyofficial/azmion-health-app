@@ -15,7 +15,10 @@ use RuntimeException;
  * database/sample/data/medicines.csv (real generic names, made-up brands "Sample ...", a made-up maker), and 20
  * interaction pairs. Placeholders only: the licensed medicine list replaces them before real use.
  *
- * Reset (R8): a medicine that a published rule set pins (`medicine_rules.medicine_id`, RESTRICT) and its batch stay.
+ * Every sample medicine holds one content, the one its generic name says (plan-WP-17 decision 4). A content of the law's list is
+ * there already (migration 017000); the others are sample contents.
+ *
+ * Reset (R8): a medicine that a published rule set pins (`medicine_rules.medicine_id`, RESTRICT), its content and its batch stay.
  */
 final class MedicineSample extends SamplePart
 {
@@ -54,10 +57,15 @@ final class MedicineSample extends SamplePart
         ]);
 
         foreach ($rows as $row) {
-            $this->ensure($tally, 'medicines', ['brand_name' => $row['brand_name'], 'strength' => $row['strength'], 'is_sample' => true], [
+            $medicine = $this->ensure($tally, 'medicines', ['brand_name' => $row['brand_name'], 'strength' => $row['strength'], 'is_sample' => true], [
                 'generic_name' => $row['generic_name'], 'form' => $row['form'], 'manufacturer' => $row['manufacturer'],
                 'import_batch_id' => $batch, 'is_active' => true,
             ]);
+            if (DB::table('medicines')->where('id', $medicine)->whereNull('contents_closed_at')->exists()) {
+                $this->ensureKeyed($tally, 'medicine_ingredients', ['medicine_id' => $medicine, 'ingredient_id' => $this->content($tally, $row['generic_name'])], ['strength' => $row['strength']]);
+                DB::table('medicines')->where('id', $medicine)->update(['contents_closed_at' => $this->clock->now()]);
+            }
+            $this->ensureKeyed($tally, 'medicine_batch_members', ['batch_id' => $batch, 'medicine_id' => $medicine]);
         }
 
         foreach (self::INTERACTIONS as [$a, $b, $severity, $text]) {
@@ -68,11 +76,24 @@ final class MedicineSample extends SamplePart
         }
     }
 
+    /** The content with this name, itself or by another name; else a new sample content. */
+    private function content(SampleTally $tally, string $name): string
+    {
+        $other = DB::table('ingredient_names')->where('name', $name)->value('ingredient_id');
+
+        return is_string($other) ? $other : $this->ensure($tally, 'ingredients', ['name' => $name], ['is_sample' => true]);
+    }
+
     protected function remove(SampleTally $tally): void
     {
         $this->delete($tally, 'medicine_interactions', fn (Builder $q) => $q->where('is_sample', true));
         $this->delete($tally, 'medicines', fn (Builder $q) => $q->where('is_sample', true)
             ->whereNotExists(fn (Builder $r) => $r->from('medicine_rules')->whereColumn('medicine_rules.medicine_id', 'medicines.id')));
+        $this->delete($tally, 'ingredients', fn (Builder $q) => $q->where('is_sample', true)
+            ->whereNotExists(fn (Builder $m) => $m->from('medicine_ingredients')->whereColumn('medicine_ingredients.ingredient_id', 'ingredients.id'))
+            ->whereNotExists(fn (Builder $l) => $l->from('prescription_item_ingredients')->whereColumn('prescription_item_ingredients.ingredient_id', 'ingredients.id'))
+            // A version of the explanations that was published is never deleted.
+            ->whereNotExists(fn (Builder $e) => $e->from('medicine_explanations')->whereColumn('medicine_explanations.ingredient_id', 'ingredients.id')));
         $this->delete($tally, 'medicine_import_batches', fn (Builder $q) => $q->where('source', 'sample')
             ->whereNotExists(fn (Builder $m) => $m->from('medicines')->whereColumn('medicines.import_batch_id', 'medicine_import_batches.id')));
     }

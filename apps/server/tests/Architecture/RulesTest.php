@@ -180,9 +180,11 @@ foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models') ?: [] as $modelsDir) 
 
 // spec/02 M14 data direction (FR-BNC-03, plan-WP-05 decision 28): perks read only what they are given; the Perks
 // module never reaches into a patient's account, bookings, calls, prescriptions or vault. Proven by a planted violation.
+// SectionPart is the paper form of the export of one's own data; it holds nothing of an account (WP-14a).
 arch('the Perks module never uses the Accounts, Booking, Calls, Prescriptions or Vault modules')
     ->expect('App\\Modules\\Perks')
-    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault']);
+    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault'])
+    ->ignoring('App\\Modules\\Accounts\\Support\\Sections\\SectionPart');
 
 test('only Core\Crypto and Core\Audit compute HMACs (blind indexes and audit hashes have their own keys)', function (): void {
     $files = SourceScan::appFiles(skipDirs: ['Core/Crypto', 'Core/Audit']);
@@ -518,7 +520,13 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
     'app/Core/Notify/EndMessagesOf.php' => 'was the person of this message erased while it was written? It looks for erased people on purpose, and shows nobody',
     'app/Core/Notify/LateRows.php' => 'the rows that still name an erased person: it looks for erased people on purpose, and shows nobody',
+    'app/Modules/Foundation/Support/EmergencyWindows.php' => 'doctors.erased_at, no person: an erased doctor has no open emergency access; Foundation may not ask Doctors',
+    'app/Modules/Support/Support/LoginNames.php' => 'doctors.erased_at, the name of a doctor for our people; the name of a person is empty once they are erased',
+    'app/Modules/Admin/Support/StaffNames.php' => 'doctors.erased_at, who reported an incident or has it: no person is read; Admin may not ask Support',
     'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
+    'app/Modules/Foundation/Backups/Replay.php' => 'who was erased and stands here again after a restore: it looks at the record itself, and shows ids only',
+    'app/Core/Reports/Names.php' => 'doctors.erased_at, the names of the doctors in a report: no person is read',
+    'app/Modules/Vault/Support/DutyRoster.php' => 'doctors.erased_at, the doctors on duty now: no person is read',
 ];
 
 /** @return list<string> */
@@ -558,10 +566,16 @@ test('no file filters persons by erased_at itself except the named ones: the res
 });
 
 /*
- * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its two methods names
- * the files that may call it. Both lists are empty until WP-18 adds its classes.
+ * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its methods names
+ * the files that may call it. The danger check counts the age, the desk of the alerts shows whose value it is and whom to call (WP-18b, decision 32); the page of a call (WP-16) shows a doctor age and sex,
+ * the page of a partner (WP-22) shows a lab name, age and sex for an order that was sent to it,
+ * the pages of an open session (WP-24c) show the health worker name, age and sex, after HelpSessions has proved the session.
  */
-const ARCH_FACTS_CALLERS = ['forDuty' => [], 'birthDate' => []];
+const ARCH_FACTS_CALLERS = [
+    'forDuty' => ['app/Modules/Vault/Actions/Alerts/ShowAlertPhone.php', 'app/Modules/Vault/Actions/Alerts/ShowDutyAlert.php'],
+    'birthDate' => ['app/Modules/Vault/Actions/Values/RecordObservations.php'],
+    'forCall' => ['app/Modules/Booking/Http/Support/HelpPages.php', 'app/Modules/Calls/Http/Support/CallPage.php', 'app/Modules/Services/Support/PatientOfOrder.php'],
+];
 
 test('PersonFacts is called only by the files named for each method', function (string $method, string $mark): void {
     $fixture = dirname(__DIR__).'/Fixtures/Architecture/PersonFactsCalls.php';
@@ -572,7 +586,7 @@ test('PersonFacts is called only by the files named for each method', function (
         ->and($lines)->toBe($planted)
         ->and(method_exists('App\Modules\Accounts\Support\PersonFacts', $method))->toBeTrue()
         ->and(array_values(array_diff(archHitFiles(SourceScan::methodCalls(SourceScan::appFiles(), [strtolower($method)])), ARCH_FACTS_CALLERS[$method])))->toBe([]);
-})->with([['forDuty', 'DUTY'], ['birthDate', 'BIRTH']]);
+})->with([['forDuty', 'DUTY'], ['birthDate', 'BIRTH'], ['forCall', 'CONSULT']]);
 
 // plan-WP-08 decision 33: a run that names a person may tombstone that person's login, so only EraseAccount makes one.
 /** @return list<string> "path:line person" for each `new ErasureRun(...)` with its fifth argument, written by place or by name */
@@ -614,5 +628,7 @@ test('only EraseAccount builds an erasure run that names a person', function ():
 
     expect($planted)->toHaveCount(3)
         ->and(array_map(fn (string $hit): int => (int) preg_replace('/^.*:(\d+) .*$/', '$1', $hit) - 1, archRunsNamingAPerson([$fixture])))->toBe($planted)
-        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php'])))->toBe([]);
+        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php',
+            // The same erasure once more, after a restore from a copy (plan-WP-25 decision 14).
+            'app/Modules/Accounts/Actions/DataRights/EraseAgain.php'])))->toBe([]);
 });

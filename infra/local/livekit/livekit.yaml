@@ -1,12 +1,33 @@
-# LiveKit 1.13 for local work. API key and secret come from LIVEKIT_KEYS in infra/local/.env.
-# WP-01 only proves it starts on Valkey; calls, TURN and Egress are set up in WP-16.
+# LiveKit 1.14.1 for local work (plan-WP-16). API key and secret come from LIVEKIT_KEYS in infra/local/.env.
+# Below 1.14.0 a stranger could choose an identity and one packet could stop the server: never go back (CR-16-01).
 port: 7880
 rtc:
   # Same port inside and outside the container, so the addresses it announces are right.
   tcp_port: 57881
   udp_port: 57882
   use_external_ip: false
+  congestion_control:
+    # A weak line keeps the sound: the pictures pause first (decision 15).
+    allow_pause: true
 redis:
-  address: valkey:6379
+  address: livekit-valkey:6379
+room:
+  # Only our server makes a room: a token never brings a deleted one back (decision 2).
+  auto_create: false
+  # Our server names both for each room, from the setting calls.room_empty_seconds.
+  empty_timeout: 300
+  departure_timeout: 300
+# Taken out means out (decision 5): the tokens of a removed person die. Longer than the largest calls.token_minutes (20).
+token_revocation:
+  enabled: true
+  ttl: 30m
+# Notices are a doorbell: our server asks back (decision 9). The key is LIVEKIT_API_KEY of infra/local/.env.
+webhook:
+  api_key: devkey
+  urls:
+    - http://app:8000/webhooks/livekit
+# Read by our server only: when this process was started (decision 10). No port outside Docker.
+prometheus:
+  port: 6789
 logging:
   level: info

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Education\Support;
 
 use App\Modules\Education\Models\HealthVideo;
+use App\Modules\Education\Models\HealthVideoStatement;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -74,6 +75,33 @@ final class KnownFilm
         WHERE is_same AND NOT (is_last_shown AND coalesce(
             (SELECT last.is_same FROM promised last WHERE last.accepted_at <= last.unpublished_at ORDER BY last.accepted_at DESC, last.id DESC LIMIT 1), false))
         SQL;
+
+    /**
+     * Staff judged against these films of this video: written at the promise, once, where no later approval empties it. Every way of
+     * taking a film off comes here, so that needsPerson() of SubmitVideo finds it.
+     *
+     * @param  array<array-key, string|null>  $filmIds
+     */
+    public static function remember(HealthVideo $video, array $filmIds, CarbonImmutable $at): void
+    {
+        HealthVideoStatement::query()->where('video_id', $video->id)->whereIn('source_file_id', array_values(array_unique(array_filter($filmIds))))
+            ->whereNull('taken_off_at')->update(['taken_off_at' => $at]);
+    }
+
+    /**
+     * The films that open reports are about. A video can be reported only while people can watch it, so it is the film that was promised
+     * last before the report, also when the doctor has put another one in since.
+     *
+     * @return list<string>
+     */
+    public static function reported(HealthVideo $video): array
+    {
+        return array_values(array_filter(array_column(DB::select(<<<'SQL'
+            SELECT DISTINCT (SELECT s.source_file_id FROM health_video_statements s
+                              WHERE s.video_id = r.video_id AND s.accepted_at <= r.created_at ORDER BY s.accepted_at DESC, s.id DESC LIMIT 1) AS film
+              FROM health_video_reports r WHERE r.video_id = ?::uuid AND r.status = 'open'
+            SQL, [$video->id]), 'film')));
+    }
 
     public static function is(HealthVideo $video): bool
     {

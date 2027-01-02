@@ -291,6 +291,7 @@ All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` 
 | FinalizeRecordingJob | `egress_ended` webhook | marks track ready, stores file ref, size, duration; sets `patient_replay_until`, `retention_until` | 5 / [30,60,300,900,1800] |
 | ComposeReplayJob | first patient replay or approved recording request | builds a viewable HLS composite from the tracks into the `replay-cache` bucket (expires with the replay window) | 3 / [60,300,900] (media queue) |
 | NoShowCheckJob | slot start + grace (setting) | marks patient or doctor no-show, applies fee/refund rule (FR-BKG-12) | 3 / [30,60,300], unique per booking |
+| ExpireReferralsJob | every hour | ends referrals nobody answered or booked in `referral.valid_days` (FR-BKG-09) | 1 (the next hour looks again; maintenance queue) |
 | RenderPrescriptionPdfJob | prescription version signed | renders A4 PDF (Bangla fonts embedded, only filled sections, FR-RX-14), stores file, adds vault item | 5 / [10,30,60,300,600] |
 | ValidatePaymentJob | SSLCommerz IPN received / return URL | calls the validation API, posts the balanced entry, confirms the purpose. If the slot hold expired first: re-take the slot when still open (column `payments.late_after_hold` = true; a column, not a setting), else queue a full refund with reason `hold_expired_paid` and notify with a one-tap rebook (RT-09) | 6 / [5,15,60,300,900,3600] |
 | PaymentTimeoutJob | 30 min after initiation | queries transaction status; expires stale | 3 / [60,300,900] |
@@ -317,6 +318,7 @@ All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` 
 | PassOfferLapseJob | every minute | a pending pass to a dearer doctor past `decision_due_at` becomes 'lapsed'; the booking goes to the original doctor's cancel / reschedule path and the patient is told (FR-PAY-11, ASSUMPTION) | 3 / [10,30,60], unique per intervention |
 | TranscodeHealthVideoJob | health video uploaded | probes length and type, refuses over `videos.max_minutes`, makes the standard and low-data HLS renditions in the `health-videos` bucket, then sets status in_review or published (FR-EDU-06, CR-11) | 3 / [60,300,900] (media queue) |
 | TwoStepRoleGuardJob | `two_step.roles_may_disable` changed | turns two-step back on for every user who had it off but now holds a role not on the list (FR-FND-04, CR-05) | 3 / [60,300,900] |
+| StaffWithoutNumberJob | daily 08:10 Dhaka | tells every admin of each active staff login that holds a staff role and has no phone number, with a link to its page: where two people are needed, one human with two logins is known by the number alone (added 30 Dec 2026) | 3 / [60,300,900] |
 | InviteRewardJob | invitee's first paid purchase | credits the inviter, refused when the device already earned a reward within `fraud.rewards_per_device_days` (FR-BNC-05, RT-16, RT-49) | 3 / [60,300,900], unique per invitee |
 | DailyStatsJob | nightly 01:30 Dhaka | fills `daily_metrics` and `doctor_daily_stats` (FR-ADM-01, FR-DPT-06) | 2 / [600,1800] |
 | QualitySampleJob | weekly | picks consults for quality review (FR-ADM-06) | 2 / [600,1800] |

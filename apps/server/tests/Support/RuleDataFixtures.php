@@ -20,6 +20,7 @@ use Database\Seeders\Admin\AreaSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Fixtures of the WP-09 rule data tests (group C, decisions 12 to 21). A class, not Pest helper functions, so every
@@ -36,6 +37,8 @@ final class RuleDataFixtures
         'critical_values' => 'critical-values',
         'helplines' => 'helplines',
         'hospitals' => 'hospitals',
+        'helper_topics' => 'helper-topics',
+        'medicine_explanations' => 'medicine-explanations',
     ];
 
     /** The clock, the settings catalogue (sample mode on), the permission catalogue and the Barguna areas. */
@@ -155,9 +158,41 @@ final class RuleDataFixtures
                 'name_bn' => 'আমতলী উপজেলা স্বাস্থ্য কমপ্লেক্স', 'kind' => 'upazila_health_complex', 'phone' => '01300000501',
                 'address' => 'Amtali', 'has_emergency' => 'yes', 'lat' => '22.139000', 'lng' => '90.229000',
             ],
+            RuleSetKind::HelperTopics => [
+                'code' => 'fever', 'title_bn' => 'নমুনা: জ্বর', 'title_en' => 'Sample: fever', 'body_bn' => 'নমুনা লেখা।', 'body_en' => 'Sample text.',
+                'phrases_bn' => 'জ্বর | গা গরম', 'phrases_en' => 'fever | jor', 'speciality' => null, 'source' => 'Test',
+            ],
+            RuleSetKind::MedicineExplanations => [
+                'content' => 'paracetamol', 'used_for_bn' => 'নমুনা: কিসের ওষুধ।', 'used_for_en' => 'Sample: what it is for.',
+                'cautions_bn' => 'নমুনা: সতর্কতা।', 'cautions_en' => 'Sample: be careful.', 'source' => 'Test',
+            ],
         };
 
         return [...$entry, ...$values];
+    }
+
+    /**
+     * One line for every value that needs danger limits (plan-WP-18 decision 25 b): without them a danger list is not published. The limits
+     * are the widest the form takes and mean nothing.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function everyDangerEntry(): array
+    {
+        return DB::table('observation_types')->where('is_active', true)->where('danger_limits', 'required')->orderBy('sort_order')->get()
+            ->map(fn (stdClass $type): array => ['code' => $type->code, 'unit' => $type->unit, 'low_critical' => $type->plausible_min, 'high_critical' => $type->plausible_max])->all();
+    }
+
+    /** The danger list needs a line for every kind of value that must have one (plan-WP-18 decision 27): writes those $setId lacks. No other kind asks for more. */
+    public static function restOfTheList(RuleSetKind $kind, string $setId): void
+    {
+        if ($kind !== RuleSetKind::CriticalValues) {
+            return;
+        }
+        $there = DB::table('critical_value_rules')->where('rule_set_id', $setId)->pluck('code')->all();
+        foreach (self::everyDangerEntry() as $entry) {
+            in_array($entry['code'], $there, true) || RuleSetFixtures::entry($kind, $setId, $entry);
+        }
     }
 
     /** Turns sample mode off as the system (no active rule set may be a sample version then, check 11). */

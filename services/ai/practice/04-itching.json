@@ -1,0 +1,272 @@
+{
+ "id": "04-itching",
+ "warning": "practice, not medical advice",
+ "title": "Itching at night, a medicine that is on no list",
+ "voice": {
+  "lines": [
+   {
+    "speaker": "patient",
+    "start_ms": 800,
+    "end_ms": 3610,
+    "text": "রাতে সারা শরীর চুলকায়।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 4010,
+    "end_ms": 7450,
+    "text": "আঙুলের ফাঁকে ছোট ছোট দানা উঠেছে।",
+    "confidence_bp": 9100
+   },
+   {
+    "speaker": "patient",
+    "start_ms": 7850,
+    "end_ms": 11010,
+    "text": "বাসার আরও দুজনের একই অবস্থা।",
+    "confidence_bp": 9100
+   }
+  ],
+  "summary": [
+   {
+    "text": {
+     "bn": "রাতে সারা শরীরে চুলকানি",
+     "en": "Itching all over at night"
+    },
+    "line": 1
+   },
+   {
+    "text": {
+     "bn": "আঙুলের ফাঁকে দানা",
+     "en": "Small spots between the fingers"
+    },
+    "line": 2
+   },
+   {
+    "text": {
+     "bn": "বাসার আরও দুজনের একই সমস্যা",
+     "en": "Two more at home have the same"
+    },
+    "line": 3
+   }
+  ]
+ },
+ "talk": [
+  {
+   "speaker": "doctor",
+   "start_ms": 800,
+   "end_ms": 3050,
+   "text": "চুলকানি কত দিন?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 5800,
+   "end_ms": 8680,
+   "text": "দশ দিনের মতো, রাতে বেশি।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 10800,
+   "end_ms": 13330,
+   "text": "বাসায় আর কারও আছে?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 15800,
+   "end_ms": 18680,
+   "text": "আমার দুই মেয়েরও হয়েছে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 20800,
+   "end_ms": 23260,
+   "text": "আগে কী লাগিয়েছেন?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 25800,
+   "end_ms": 30500,
+   "text": "দোকান থেকে Sample Nokhoj নামে একটা মলম নিয়েছিলাম।",
+   "confidence_bp": 5200
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 30900,
+   "end_ms": 34060,
+   "text": "Sample Nokhoj আর লাগাবেন না।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 35900,
+   "end_ms": 42070,
+   "text": "Sample Perquin ক্রিম, গলা থেকে পা পর্যন্ত, রাতে একবার, সাত দিন পর আবার।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 42470,
+   "end_ms": 46260,
+   "text": "আর চুলকানির জন্য Sample Cetace, রাতে।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 47470,
+   "end_ms": 49440,
+   "text": "কত দিন খাব?",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 52470,
+   "end_ms": 55210,
+   "text": "সেটা চুলকানি দেখে বলব।",
+   "confidence_bp": 6900
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 57470,
+   "end_ms": 62730,
+   "text": "বাসার সবাই একসাথে লাগাবেন, কাপড় আর চাদর গরম পানিতে ধোবেন।",
+   "confidence_bp": 9100
+  },
+  {
+   "speaker": "patient",
+   "start_ms": 63130,
+   "end_ms": 67130,
+   "text": "আমি এখন গর্ভবতী না, জিজ্ঞেস করলেন না তো।",
+   "confidence_bp": 8800
+  },
+  {
+   "speaker": "doctor",
+   "start_ms": 68130,
+   "end_ms": 72060,
+   "text": "ভালো করেছেন বলে। দুই সপ্তাহ পর দেখাবেন।",
+   "confidence_bp": 9100
+  }
+ ],
+ "drafts": [
+  {
+   "section": "subjective",
+   "text": {
+    "bn": "দশ দিন ধরে চুলকানি, রাতে বেশি। দুই মেয়েরও আছে।",
+    "en": "Itching for ten days, worse at night. Two daughters have it too."
+   },
+   "medicine": null,
+   "lines": [
+    2,
+    4
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "assessment",
+   "text": {
+    "bn": "স্ক্যাবিস হতে পারে।",
+    "en": "Could be scabies."
+   },
+   "medicine": null,
+   "lines": [],
+   "confidence_bp": 4800
+  },
+  {
+   "section": "plan",
+   "text": {
+    "bn": "পরিবারের সবার একসাথে চিকিৎসা।",
+    "en": "The whole family is treated together."
+   },
+   "medicine": null,
+   "lines": [
+    12
+   ],
+   "confidence_bp": 8800
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "Sample Perquin ক্রিম, রাতে একবার, সাত দিন পর আবার",
+    "en": "Sample Perquin cream, once at night, again after seven days"
+   },
+   "medicine": {
+    "heard_name": "Sample Perquin",
+    "strength": null,
+    "dose": "neck to feet",
+    "times": "once at night, again after 7 days",
+    "days": null
+   },
+   "lines": [
+    8
+   ],
+   "confidence_bp": 8700
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "Sample Cetace, রাতে",
+    "en": "Sample Cetace, at night"
+   },
+   "medicine": {
+    "heard_name": "Sample Cetace",
+    "strength": null,
+    "dose": null,
+    "times": "night",
+    "days": null
+   },
+   "lines": [
+    9
+   ],
+   "confidence_bp": 7800
+  },
+  {
+   "section": "rx_item",
+   "text": {
+    "bn": "শোনা গেছে: Sample Nokhoj",
+    "en": "Heard: Sample Nokhoj"
+   },
+   "medicine": {
+    "heard_name": "Sample Nokhoj",
+    "strength": null,
+    "dose": null,
+    "times": null,
+    "days": null
+   },
+   "lines": [
+    6,
+    7
+   ],
+   "confidence_bp": 4900
+  },
+  {
+   "section": "advice",
+   "text": {
+    "bn": "কাপড় ও বিছানার চাদর গরম পানিতে ধুয়ে রোদে দিন।",
+    "en": "Wash clothes and sheets in hot water and dry them in the sun."
+   },
+   "medicine": null,
+   "lines": [
+    12
+   ],
+   "confidence_bp": 9000
+  },
+  {
+   "section": "follow_up",
+   "text": {
+    "bn": "দুই সপ্তাহ পর দেখাবেন।",
+    "en": "Come back in two weeks."
+   },
+   "medicine": null,
+   "lines": [
+    14
+   ],
+   "confidence_bp": 9100
+  }
+ ],
+ "not_heard": [
+  "allergies"
+ ]
+}

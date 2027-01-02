@@ -1,7 +1,7 @@
 // AD-15, one booking on the page of the office (plan-WP-12 decisions 28 to 31 and 46): who and when,
 // whom to call, what happened, what is owed back, and the cancel for a patient. No form, no recording
 // and no ticked sign ever comes here.
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Timeline, TimelineItem } from '@/kit/display/timeline';
@@ -12,12 +12,14 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type {
+    DoctorOutLine,
     EarlierTime,
     OfficeBookingPage,
     OfficeCancel,
     RefundLine,
 } from '@/types/booking-pages';
 import { ASK_FIELD, AskRefund } from './ask-refund';
+import { NoShow } from './no-show';
 import {
     BookingMarks,
     CallNote,
@@ -38,7 +40,10 @@ export default function OfficeBooking({
     earlier,
     refund,
     cancelReason,
+    doctorOut,
+    cannotComeUrl,
     cancel,
+    noShow,
     askRefundUrl,
     listUrl,
 }: OfficeBookingPage) {
@@ -97,6 +102,15 @@ export default function OfficeBooking({
                 <WhoToCall row={booking} />
                 <CallNote row={booking} />
             </AdminCard>
+            {noShow === null ? null : (
+                <NoShow
+                    noShow={noShow}
+                    feeTaka={booking.feeTaka}
+                    problem={problem}
+                    run={run}
+                    askRefund={<AskRefund url={askRefundUrl} />}
+                />
+            )}
             {refund === null ? null : <Refund refund={refund} />}
             {cancelReason === null ? null : (
                 <AdminCard title={t('booking_office.one.cancel_reason')}>
@@ -105,6 +119,7 @@ export default function OfficeBooking({
                     </p>
                 </AdminCard>
             )}
+            {doctorOut === null ? null : <DoctorOut line={doctorOut} />}
             <AdminCard title={t('booking_office.one.steps')}>
                 <Timeline label={t('booking_office.one.steps')}>
                     {steps.map((step, index) => {
@@ -131,7 +146,18 @@ export default function OfficeBooking({
                 </Timeline>
             </AdminCard>
             {earlier.length === 0 ? null : <Earlier times={earlier} />}
-            <AskRefund url={askRefundUrl} />
+            {noShow?.isSettled ? null : <AskRefund url={askRefundUrl} />}
+            {cannotComeUrl === null ? null : (
+                <Button
+                    asChild
+                    variant="secondary"
+                    className="self-start max-sm:self-stretch"
+                >
+                    <Link href={cannotComeUrl}>
+                        {t('booking_doctor_out.office.open')}
+                    </Link>
+                </Button>
+            )}
             {cancel === null ? null : (
                 <>
                     <Button
@@ -270,6 +296,43 @@ function CancelDialog({
                 </p>
             )}
         </ConfirmDialog>
+    );
+}
+
+/** What was done when the doctor could not come. The reason stands only here (plan-WP-19 decision 19). */
+function DoctorOut({ line }: { line: DoctorOutLine }) {
+    const { t } = useI18n();
+    const format = useFormat();
+    const at = format.dateTime(line.at);
+
+    return (
+        <AdminCard title={t('booking_doctor_out.office.title')}>
+            <p className="text-body-strong text-text-primary">
+                {t(
+                    line.action === 'pass'
+                        ? `booking_doctor_out.office.pass.${line.decision}`
+                        : `booking_doctor_out.office.${line.action}`,
+                )}
+            </p>
+            <p className="text-body text-text-secondary">
+                {line.byStaffName === null
+                    ? t('booking_doctor_out.office.at', { at })
+                    : t('booking_doctor_out.office.at_by', {
+                          at,
+                          name: line.byStaffName,
+                      })}
+            </p>
+            {line.reason === null ? null : (
+                <dl className="flex flex-col gap-1">
+                    <dt className="text-caption-regular text-text-secondary">
+                        {t('booking_doctor_out.office.reason')}
+                    </dt>
+                    <dd className="text-body wrap-anywhere whitespace-pre-line text-text-primary">
+                        {line.reason}
+                    </dd>
+                </dl>
+            )}
+        </AdminCard>
     );
 }
 

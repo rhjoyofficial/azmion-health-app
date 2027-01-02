@@ -112,6 +112,7 @@ const start: BookingStartPage = {
     checkUrl: '/check',
     nextUrl: '/next',
     doctorId: null,
+    to: null,
     emergencyUrl: '/emergency',
     help,
 };
@@ -121,6 +122,7 @@ const emergency: BookingEmergencyPage = {
     place: { id: 'u1', nameBn: 'বরগুনা সদর', nameEn: 'Barguna Sadar' },
     areasUrl: '/areas',
     leftUrl: '/left',
+    doctorNowUrl: null,
     homeUrl: '/app',
 };
 const doctors: BookingDoctorsPage = {
@@ -158,6 +160,8 @@ const times: BookingTimesPage = {
         prices: { video: 1500, audio: 1200 },
     })),
     holdMinutes: 10,
+    ownDoctor: null,
+    referral: null,
     bookUrl: '/book',
     dangerCheckId: 'c1',
     bookingsUrl: '/app/people/p2/bookings',

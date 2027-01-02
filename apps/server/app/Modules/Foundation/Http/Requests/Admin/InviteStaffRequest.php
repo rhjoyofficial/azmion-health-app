@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Http\Requests\Admin;
 
 use App\Core\Http\ProblemValidation;
+use App\Modules\Foundation\Support\NewStaffAccount;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** POST /admin/staff (plan-WP-09 decision 36): phone typed twice, work name, title, contact email, roles, a reason. */
@@ -20,7 +21,7 @@ final class InviteStaffRequest extends FormRequest
             'phoneAgain' => ['required', 'string', 'max:20'],
             'displayName' => ['required', 'string', 'min:2', 'max:80'],
             'title' => ['nullable', 'string', 'max:80'],
-            'email' => ['nullable', 'email:rfc', 'max:120'],
+            'email' => NewStaffAccount::EMAIL_RULES,
             'roles' => ['required', 'array', 'min:1', 'max:30'],
             'roles.*' => ['string', 'max:16'],
             'reason' => ['required', 'string', 'max:500'],

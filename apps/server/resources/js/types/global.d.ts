@@ -27,6 +27,8 @@ declare module '@inertiajs/core' {
             pickedPerson: SharedPickedPerson;
             menuCounts?: SharedMenuCounts;
             unreadNotices?: SharedUnreadNotices;
+            /** "A doctor now" is sold (App\Modules\Booking\Http\Support\DoctorNowMenu): only on the pages of a signed-in patient. */
+            doctorNow?: true;
         };
     }
 }

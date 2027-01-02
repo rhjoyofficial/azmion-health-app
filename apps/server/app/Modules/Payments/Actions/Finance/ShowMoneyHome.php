@@ -7,12 +7,11 @@ namespace App\Modules\Payments\Actions\Finance;
 use App\Core\Ledger\SharedBalances;
 use App\Models\User;
 use App\Modules\Payments\Enums\DifferenceKind;
-use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Http\Support\MoneyAddress;
 use App\Modules\Payments\Http\Support\WaitingRows;
 use App\Modules\Payments\Models\MoneyDifference;
-use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
+use App\Modules\Payments\Support\HeldMoneyWaits;
 use App\Modules\Payments\Support\MoneyRights;
 use App\Modules\Payments\Support\NightLine;
 use App\Modules\Payments\Support\Postings;
@@ -33,7 +32,7 @@ final readonly class ShowMoneyHome
 
         return [
             'owedTaka' => $this->balances->of(Postings::OWED_BACK),
-            'heldCount' => Payment::query()->where('status', PaymentStatus::OnHold->value)->count(),
+            'heldCount' => HeldMoneyWaits::query()->count(),
             'waitingCount' => $this->waiting->count($viewer),
             'stuckCount' => $this->queue->stuck()->count(),
             'requestCount' => RefundRequest::query()->where('status', 'open')->count(),
@@ -42,6 +41,7 @@ final readonly class ShowMoneyHome
             ...$this->night->handle(),
             'waiting' => $this->waiting->list($viewer),
             'urls' => ['payments' => MoneyAddress::PAYMENTS, 'held' => MoneyAddress::HELD, 'papers' => MoneyAddress::PAPERS,
+                'differences' => Gate::forUser($viewer)->allows('payments.reconciliation.run') ? MoneyAddress::DIFFERENCES : null,
                 'refunds' => Gate::forUser($viewer)->allows(MoneyRights::HAND_REFUND) ? MoneyAddress::REFUNDS : null],
         ];
     }

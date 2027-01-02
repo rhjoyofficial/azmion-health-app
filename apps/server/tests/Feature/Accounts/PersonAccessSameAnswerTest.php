@@ -8,6 +8,7 @@ use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\PatientIds;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\PersonSide;
@@ -19,6 +20,7 @@ use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\HelperFixtures;
 use Tests\Support\PersonAccessBefore;
 
 /*
@@ -189,6 +191,21 @@ function pasRemovedQuestions(Closure $ask): array
 
     return array_values(array_filter($asked, fn (string $sql): bool => str_contains($sql, 'then_in')));
 }
+
+it('leaves out nobody whom a viewer stands by when it lists their side', function (): void {
+    [$viewers, $people] = pasWorld();
+    $yes = 0;
+    foreach ($viewers as $name => $viewer) {
+        app()->forgetScopedInstances();
+        $side = app(PatientIds::class)->sideOf($viewer)['persons'];
+        foreach ($people as $who => $person) {
+            $stands = app(PersonAccess::class)->standsBy($viewer, $person->id);
+            expect(in_array($person->id, $side, true))->toBe($stands, "{$name} and {$who}");
+            $yes += $stands ? 1 : 0;
+        }
+    }
+    expect($yes)->toBeGreaterThan(40);
+});
 
 it('gives every viewer the answer of before about every person, in every scope and at four moments', function (): void {
     [$viewers, $people] = pasWorld();
@@ -416,4 +433,20 @@ it('says "on their side" alike with and without reading ahead, and wherever ther
     }
 
     expect($said['yes'])->toBeGreaterThan(200)->and($said['no'])->toBeGreaterThan(100)->and($said['yes without any right'])->toBeGreaterThan(20);
+});
+
+it('reads the open session of a health worker ahead too: the same answer, and a question of its own only for whom they help', function (): void {
+    [, $helped] = pasPatient();
+    [, $another] = pasPatient();
+    $worker = HelperFixtures::worker();
+    HelperFixtures::session($worker, $helped);
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+    $access->readAhead([[$worker->id, $helped->id], [$worker->id, $another->id]]);
+
+    expect(pasStatements(fn () => $access->basis($worker, $another->id, Scope::Bookings)))->toBe(0)
+        ->and($access->basis($worker, $another->id, Scope::Bookings))->toBeNull()
+        ->and($access->standsBy($worker, $another->id))->toBeFalse()
+        ->and($access->basis($worker, $helped->id, Scope::Bookings))->toBe(PersonBasis::Assisted)
+        ->and($access->standsBy($worker, $helped->id))->toBeTrue();
 });

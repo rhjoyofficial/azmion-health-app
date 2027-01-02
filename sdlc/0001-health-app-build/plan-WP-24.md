@@ -270,6 +270,50 @@ No test ran. On an own scratch database (schema with the tables of 13b, empty, r
 | B20 | Session of a consult next week: the worker expects to join and is locked out | LOW | 24: new code that day, said on the page |
 | B21 | A report over midnight or in the wrong time zone | MED | 2: Dhaka day by `DhakaTime`, tests at 23:59 and 00:01 |
 
+## Departures while building (24a)
+
+| # | What the plan said | What was built, and why |
+|---|---|---|
+| D1 | 024005 makes an index on `consults (ended_at)` | It stands since 2026_12_30 (`consults_ended_index`). The complaints got none either: the planner took it for their lists, which are read newest first, and those became slower. 024005 makes the other two. Files are `2026_12_31_024005` and `_024010` |
+| D2 | The shapes live in `Admin/Metrics` and `Admin/Reports` | `App\Core\Reports`: the build forbids Admin to use Support, Vault and Prescriptions, and each module must be able to give a report of its own (decision 12) |
+| D3 | Money has four numbers | Two more, because the books know them by now: the part of the **partners** (WP-22), and what patients **newly owe**. "Paid" is only money that was really paid; a difference kept as a due is not. For every day: paid + owed = back + doctors + partners + ours. Beside them, in no sum: the fee of the payment company and what the bank paid to doctors |
+| D4 | `MoneyFigures` reads ledger lines | The build lets only `Core/Ledger` name its tables: new reader `MovesInTime` there, one query for any time. A correction counts as the entry it takes back, with the other sign |
+| D5 | (brief) money as integer paisa | Whole taka as integers, as the books, the prices and every page hold it (owner, 27 Dec). Paisa exist only in the files of the bank |
+| D6 | "under 5" stands in a small cell, the next smallest is hidden too | All hidden cells carry the same mark. Two marks would tell which one is small. More go when needed: two cells of 1 each, or five of 1 each, still tell themselves; when no second cell exists the sum is hidden too. Over several months a cell is hidden when it is hidden in one of them. Doctors are hidden together with their field, and the second one is taken from the same field |
+| D7 | Whole months for the approver | Whole months that are **over**: a running month asked today and tomorrow would tell the one consult between |
+| D8 | `admin.reports.run` opens page and file | NEW right `admin.reports.export` for the file, with the same roles; it needs `admin.reports.run` too. Main's word of 31 Dec: an export is a right of its own |
+| D9 | 024010: a CHECK for person, format and hash | Also: `failed_reason` is a short code and only stands on a failed one; who asked and what was asked never change (trigger) |
+| D10 | Five new settings | Three here: `reports.max_rows`, `reports.max_days`, `desk.late_hours`. The other two belong to 24b and 24c |
+| D11 | `daily_metrics` holds numbers by role and part | Only the total of each day. The reports ask the real tables, so a report and its list can never say two things, and a mistake in the night count changes no report |
+| D12 | The medical lead sees reports with small cells hidden | The same sight as the approver: sums of whole months that are over. A day with six consults and a day with seven tell one person. On the first page the medical lead still sees today, without small numbers |
+| D13 | Sums can be narrowed like rows | By speciality (complaints: by topic) only. The same table once for all and once for video would tell what is hidden for audio |
+| D14 | Four reports | Seven pages: refunds by reason is one of its own (`refunds`), and the doctors stand twice, with money (`doctors`) and without (`doctors_work`, medical lead). Each says on its own who sees it |
+| D15 | Money open now (dues, wallets, tokens) in the money report | On the page as "open at this moment", in no file: it belongs to no days, so a file of January would hold the number of today |
+| D16 | Payout report from the ledger | The batches hold what finance agreed to, by the day of the batch. What the bank paid, on the day it paid, stands in the money report from the books |
+| D17 | Work desk: about 15 lines | 22 kinds, each from the module that owns the work, each with its way to the list. Consults a doctor has not finished have no page in the admin panel: the line says to phone the doctor |
+| D18 | The file is made on a normal queue and opened by one address | Queue `report-files` with a worker of its own, so a year of money never stands before the own data of a patient. The button asks again whether the right still holds and leads to a signed address of some minutes; that address asks too |
+| D19 | A tile opens the list or the report behind it | The complaints tile opens none: that report shows only what the own list shows, and the number counts all. The approver gets no way to a day |
+| D20 | A plan day reminds of what is agreed to | The desk line also stands after the day, until the batch is made, and then only for withdrawals agreed to by the end of that day. Every second week is counted from the week of the first batch that was not cancelled |
+| D21 | GET for the list for the bank | POST: each time writes an audit row, and an address with whole account numbers behind it should not stand in the history of a browser. The file is in the answer itself (JSON) and is kept nowhere. It holds the lines that are still to be paid, not the paid ones: whoever sends the list twice pays nobody twice. The rights are those of one account number today (mark as paid, read bank details): who only approves compares the name and the last four digits, as WP-13c decided |
+| D22 | Charts on the first page, an export button on other lists | Not in 24a: the plan names both among the things that may come later. The numbers stand as tiles with the day before beside them |
+| D23 | (nothing) A process that is killed while it writes a table | Main's word, 31 Dec. The CSV for the bank is written in memory alone; an XLSX and the files of the reports need a folder. All of them stand in one, `framework/cache/sheets`, and what is older than an hour goes: every hour, and before each list for the bank |
+| D24 | (nothing) A call after an alert that was not held | Main's word, 1 Jan. Its booking ends as cancelled by the doctor, but it is no cancellation: a column of its own in the report of the consults, and in no number about a doctor. The patient's side reads on its pages and in the copy of the data that the doctor tried to reach them and nobody is to blame, with the ways that exist: book a consult, emergency help. Only for whoever may read the value (`AlertDoor`, bound by Vault): a caregiver with the bookings alone, one from whom the value is hidden, and whoever was only shown the bookings read "The call did not take place" |
+
+## Departures while building (24b, incidents)
+
+- **I1** A supervisor works at `/console/incidents`: their login is the one of a doctor, and the admin panel takes staff only. The same pages in the other frame, as the complaints do it.
+- **I2** An own case is not in the list and answers 404, as with the complaints. Nobody learns there that something was reported about them.
+- **I3** Whoever hands a complaint over chooses the kind and how bad it was and writes at least 20 letters. The plan named no value, and a program should not guess how bad something was. The words of the complaint are not copied: not everybody who looks into incidents may read complaints.
+- **I4** The incident of a complaint is written in the transaction of the hand-over, no longer after it: both or none.
+- **I5** `incident_events.seq`: the order of the lines, since two can have one time.
+- **I6** The line of a finding keeps cause and action too, so the first finding is still there when an incident is opened again.
+- **I7** Only the person who has it writes the finding. From a colleague only the medical lead or an admin takes it; a supervisor sees the name.
+- **I8** The recording opens for the one who has it, no longer for each medical lead and admin while it is open.
+- **I9** Free words have no rows of their own in the personal data map, as with the complaints: they stay with their row, and `ErasureTest` names each of them.
+- **I10** How bad it was may turn out worse, never less bad (main's word, 1 Jan): a patient can die days later, and nobody would be told. Whoever has it or a lead says so with 20 letters or more. The line keeps the word before, the alarm rings the first time only, a closed one is opened again first, and of a patient whose data is deleted nothing is raised. The reporter goes on reading the word they gave.
+- **I11** The medical lead comes from an open quality review to the form of that booking, with a reason, as WP-19 decision 20 asks. Not from an incident.
+- **I12** What is asked of the doctor of the consult has no page: whoever looks into it asks them in person (main's word, 1 Jan).
+
 ## Gate
 
 - [x] The owner's word: accepted in advance with the defaults, 29 Dec 2026

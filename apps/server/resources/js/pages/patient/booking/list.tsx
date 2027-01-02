@@ -12,7 +12,7 @@ import { MoneyText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Tabs } from '@/kit/forms/tabs';
-import { formatTime } from '@/kit/i18n/format';
+import { formatDateTime, formatTime } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useNextPage } from '@/lib/next-page';
 import type {
@@ -81,6 +81,7 @@ export default function BookingList(props: BookingListViewPage) {
                         </Link>
                     </Button>
                 )}
+                <ReferralsWait referrals={props.referrals} />
                 <Tabs
                     label={title}
                     value={props.tab}
@@ -97,16 +98,55 @@ export default function BookingList(props: BookingListViewPage) {
     );
 }
 
+/** A doctor asked for another doctor. Once nothing waits any more, a plain way to the old ones stays. */
+function ReferralsWait({
+    referrals,
+}: {
+    referrals: BookingListViewPage['referrals'];
+}) {
+    const { t } = useI18n();
+
+    if (referrals === null) {
+        return null;
+    }
+
+    const way = (
+        <Button
+            asChild
+            variant="secondary"
+            className={`${wrapButton} self-start`}
+        >
+            <Link href={referrals.url}>{t('referrals.title')}</Link>
+        </Button>
+    );
+
+    return referrals.waiting === 0 ? (
+        way
+    ) : (
+        <Alert tone="info" title={t('referrals.waits_title')}>
+            <div className="flex flex-col items-start gap-3">
+                <p>{t('referrals.waits_body')}</p>
+                {way}
+            </div>
+        </Alert>
+    );
+}
+
 function ConsultCard({ row, isOver }: { row: BookingRow; isOver: boolean }) {
     const { t, digits } = useI18n();
     const { booking } = row;
     const whenId = useId();
     const payBy = row.own?.payBy ?? null;
+    const checkedUntil = row.own?.checkedUntil ?? null;
 
     return (
         <AccountCard>
             <div className="flex flex-wrap items-center gap-2">
-                <BookingBadge status={booking.status} isOver={isOver} />
+                <BookingBadge
+                    status={booking.status}
+                    isOver={isOver}
+                    isNotHeld={row.callNotHeld}
+                />
                 <Badge tone="neutral">
                     {t(`booking.label.${booking.label}`)}
                 </Badge>
@@ -132,6 +172,13 @@ function ConsultCard({ row, isOver }: { row: BookingRow; isOver: boolean }) {
                     <p className="text-body-strong">
                         {t('booking_mine.list.pay_by', {
                             time: formatTime(payBy, { digits }),
+                        })}
+                    </p>
+                )}
+                {checkedUntil === null ? null : (
+                    <p className="text-body-strong">
+                        {t('booking_mine.list.checked', {
+                            time: formatDateTime(checkedUntil, { digits }),
                         })}
                     </p>
                 )}

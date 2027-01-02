@@ -4,11 +4,15 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { forgetPayments } from '@/kit/booking/pay-desk';
 import {
+    dueAlone,
+    duesPage,
     payPage,
     paymentPage,
     paymentRow,
+    payoutRow,
     refundTrack,
     waitPage,
+    walletPage,
 } from '@/kit/money/test-fixtures';
 import { signedIn } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
@@ -18,11 +22,16 @@ import type {
     PaymentStateAnswer,
     PriceLineKind,
     RefundStatus,
+    WalletMoveKind,
+    WalletOutFacts,
+    WalletPayoutState,
 } from '@/types/payment-pages';
+import Dues from './dues';
 import MyPayments from './index';
 import Pay from './pay';
 import MyPayment from './show';
 import Wait from './wait';
+import Wallet from './wallet';
 
 const files = [
     ...new Set(
@@ -53,6 +62,7 @@ const ends = allOf<PaymentStateAnswer['ends']>({
     paid: true,
     failed: true,
     held: true,
+    wrong_sum: true,
     unused: true,
     over: true,
 });
@@ -76,7 +86,13 @@ const statuses = allOf<RefundStatus>({
 });
 const kinds = allOf<PriceLineKind>({
     doctor_service: true,
+    service_item: true,
     platform_fee: true,
+    fee_difference: true,
+    perk_discount: true,
+    loyalty_discount: true,
+    coupon_discount: true,
+    token_discount: true,
     due: true,
     wallet: true,
 });
@@ -84,6 +100,35 @@ const papers = allOf<PaperLink['kind']>({
     receipt: true,
     invoice: true,
     credit_note: true,
+});
+const moves = allOf<WalletMoveKind>({
+    set_aside: true,
+    came_back: true,
+    paid: true,
+    due_paid: true,
+    difference_paid: true,
+    difference_back: true,
+    refund: true,
+    gift: true,
+    corrected: true,
+    sent_out: true,
+    out_came_back: true,
+    other: true,
+});
+const outStates = allOf<WalletPayoutState>({
+    requested: true,
+    approved: true,
+    initiated: true,
+    paid: true,
+    failed: true,
+    refused: true,
+    returned: true,
+});
+const whyNots = allOf<NonNullable<WalletOutFacts['whyNot']>>({
+    empty: true,
+    payout_runs: true,
+    due_in_basket: true,
+    dues_first: true,
 });
 const lines = kinds.map((kind) => ({ kind, taka: 100 }));
 const over = '2027-01-15T06:10:00.000Z';
@@ -177,6 +222,47 @@ const cases: [string, ReactElement][] = [
             askRefundUrl={null}
         />,
     ],
+    ['an open amount', <Pay key="12" {...dueAlone} />],
+    ['an open amount, over', <Pay key="13" {...dueAlone} serverNow={over} />],
+    ['what is still to pay', <Dues key="14" {...duesPage} />],
+    [
+        'nothing to pay',
+        <Dues key="15" {...duesPage} dues={{ ...duesPage.dues, data: [] }} />,
+    ],
+    [
+        'the wallet',
+        <Wallet
+            key="16"
+            {...walletPage}
+            heldTaka={100}
+            dues={duesPage.dues.data}
+            out={{ ...walletPage.out, dueTaka: 290 }}
+            payouts={outStates.map((state) => ({
+                ...payoutRow,
+                id: state,
+                state,
+                lastFour: state === 'initiated' ? null : '0123',
+            }))}
+            moves={{
+                ...walletPage.moves,
+                data: moves.map((what) => ({
+                    id: what,
+                    what,
+                    taka: 10,
+                    at: payoutRow.at,
+                })),
+            }}
+        />,
+    ],
+    ...whyNots.map((whyNot): [string, ReactElement] => [
+        `the wallet, ${whyNot}`,
+        <Wallet
+            key={whyNot}
+            {...walletPage}
+            out={{ ...walletPage.out, whyNot, askUrl: null }}
+            moves={{ ...walletPage.moves, data: [] }}
+        />,
+    ]),
 ];
 
 beforeEach(() => signedIn({}, '/app/payments'));

@@ -41,6 +41,7 @@
 // - A NAME is the name somebody gave, or null: never a masked phone in its place.
 import type { DoctorCardData } from '@/kit/display/doctor-card';
 import type { CursorMeta } from '@/kit/data/list-query';
+import type { NoShowBlock } from './queue-pages';
 
 // ---------------------------------------------------------------- Shared words
 
@@ -95,7 +96,28 @@ export type PayKind = 'redirect';
 
 export type BookingTab = 'upcoming' | 'past';
 
-export type ActedByWhom = 'viewer' | 'patient' | 'helper' | 'office' | 'system';
+export type ActedByWhom =
+    | 'viewer'
+    | 'patient'
+    | 'helper'
+    | 'office'
+    | 'doctor'
+    | 'system';
+
+/** What the doctor's side did when the doctor could not come, as the patient's side meets it. */
+export type DoctorActedKind = 'offer' | 'new_doctor' | 'new_time' | 'cancelled';
+
+/** Why nothing can be done any more on the page "the doctor cannot come". */
+export type CannotComeClosed = 'by_the_hour' | 'not_open' | 'too_late';
+
+export type DoctorOutAction = 'cancel' | 'pass' | 'reschedule';
+
+export type PatientDecision =
+    | 'pending'
+    | 'accepted'
+    | 'declined'
+    | 'lapsed'
+    | 'not_needed';
 
 /**
  * App\Modules\Accounts\Enums\PhoneOf: the person's own login, else a manager of the family, else who booked while that right
@@ -239,6 +261,8 @@ export type BookingFacts = {
     status: BookingStatus;
     /** Why: the price agreed, kept whatever a fee does later. Who: side; reader; office. Basis: D18, CR-26. */
     feeTaka: number;
+    /** Why: which health worker made it with the patient; absent when nobody helped. Who: all. Basis: WP-24 D24. */
+    helpedBy?: string;
 };
 
 /** Where the money that goes back is: how much is not worked out yet, a second person has to agree, on its way, arrived, or none goes back. */
@@ -406,7 +430,7 @@ export type PayStep = {
 // ---------------------------------------------------------------- Move and cancel (group B)
 
 /**
- * POST `url` with { slot_id, version }; goes back (303). Refusals: errors.slot (`slot_taken`, `time_clash`), errors.form
+ * POST `url` with { slot_id, version }; goes back (303). Refusals: errors.slot (`slot_taken`, `time_clash`, `own_doctor`), errors.form
  * (`too_late_to_move`, `no_moves_left`, `not_open_any_more`, `stale_write`). Another day is a partial visit of the same
  * page with ?day=YYYY-MM-DD.
  */
@@ -441,6 +465,8 @@ export type CancelOffer = {
     dueTaka: number;
     /** Why: "card or bKash" or "wallet" is asked in the same dialog. Who: side. Basis: D29 (`refunds.destination`). */
     asksRefundTo: boolean;
+    /** Why: the money goes back to the login that paid, whoever cancels: "into your wallet" is said to nobody else. Without a name: nameless, or two logins paid. Null for an unpaid booking. Who: side. Basis: WP-13 T12. */
+    paidBy: ActedBy | null;
 };
 
 /** Who did something with the booking (FR-ACC-04: acting for somebody can be seen). */
@@ -510,6 +536,8 @@ export type BookingStartPage = {
     nextUrl: string | null;
     /** Why: the doctor picked on the website goes with the answer; null without one. Who: side. Basis: route table. */
     doctorId: string | null;
+    /** Why: goes with the answer when "a doctor now" sent the person here, and leads back there; else null. Who: side. Basis: D40. */
+    to: 'instant' | null;
     /** Why: the emergency page, always one tap away. Who: side. Basis: BR-10. */
     emergencyUrl: string;
     /** Why: 999 and the helplines, whatever fails. A caregiver without `act_for` gets no hospitals: they would tell where the person lives. Who: side. Basis: D9, D11. */
@@ -541,6 +569,8 @@ export type BookingEmergencyPage = {
      * say which of the two it is. Who: side. Basis: D9.
      */
     place: HelpPlace | null;
+    /** Why: this login ticked the sign and a duty doctor is there: "talk to a duty doctor", under 999 and the hospitals; else null. Who: the login that ticked. Basis: D40, FL-07. */
+    doctorNowUrl: string | null;
     /** Why: the names for the picker of another place (the public area list). Who: side. Basis: FR-NTF-08. */
     areasUrl: string;
     /** Why: "I am safe" writes that they left. Only on the visit right after the own tick, never from an older check; else null. Who: side. Basis: FL-07 step 6. */
@@ -615,7 +645,7 @@ export type PricedTime = {
 /**
  * patient/booking/times: one doctor, one day. POST `bookUrl` with { slot_id, mode, fee_shown_taka, danger_check_id }; goes to
  * the page of the new booking (303). Built by the lead. Another day is a partial visit with ?day=YYYY-MM-DD.
- * Refusals: errors.slot (`slot_taken`, `time_clash`; the partial visit after it brings the times of today again), errors.fee
+ * Refusals: errors.slot (`slot_taken`, `time_clash`, `own_doctor`; the partial visit after it brings the times of today again), errors.fee
  * (`price_changed`), errors.dangerCheck (`danger_check_due`), errors.area (`outside_coverage`), errors.form (`consent_due`,
  * `payments_not_open`), errors.unpaid (`too_many_unpaid`, both reasons: the way on is `bookingsUrl`).
  */
@@ -632,7 +662,11 @@ export type BookingTimesPage = {
     times: PricedTime[];
     /** Why: "we keep the time for 10 minutes". Who: side. Basis: D16. */
     holdMinutes: number;
-    /** Why: books; null while booking is not open, the area is not covered or the check is due. Who: side. Basis: D13. */
+    /** Why: why this person has no time with this doctor at all (the doctor is the patient or acts for them), in words; then no time is sent. Only the doctor reads the reason, everybody else a neutral sentence. Who: side. Basis: D50. */
+    ownDoctor: string | null;
+    /** Why: "Dr. Haque asked you to see this doctor": the referral this booking will belong to; null without one the person agreed to. Who: the person and a manager of the family. Basis: D43. */
+    referral: ReferralNote | null;
+    /** Why: books; null while booking is not open, the area is not covered, the check is due or `ownDoctor` speaks. Who: side. Basis: D13. */
     bookUrl: string | null;
     /** Why: the clear check of THIS login that counts now (DangerGate::clearCheck()), sent with the booking; null without one, whatever the reason. Who: side. Basis: D8. */
     dangerCheckId: string | null;
@@ -656,6 +690,8 @@ export type BookingStepsPage = {
     booking: BookingFacts;
     /** Why: the clock runs to this moment. Who: side. Basis: D16. */
     payBy: string;
+    /** Why: money for it is looked at, until then at the latest; no clock and nothing to pay meanwhile. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: the clock counts by the time of the server, not of the phone. Who: side. Basis: D16. */
     serverNow: string;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
@@ -686,6 +722,8 @@ export type BookingStepsPage = {
 export type BookingRowOwn = {
     /** Why: "pay before 10:12"; null unless it waits for a payment. Who: side. Basis: D16. */
     payBy: string | null;
+    /** Why: money for it is looked at, until then at the latest; meanwhile nobody is asked to pay. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
 };
 
 /** One consult of the list. */
@@ -694,6 +732,8 @@ export type BookingRow = {
     booking: BookingFacts;
     /** Why: "your doctor cannot come" stands on the row. Who: side; reader. Basis: D31. */
     doctorCannotCome: boolean;
+    /** Why: "did not take place" in place of "cancelled". Never why: that stands on the page, for whoever may know it. Who: side; reader. Basis: WP-24 D24. */
+    callNotHeld: boolean;
     /** Why: opens it. Who: side; reader. Basis: route table. */
     url: string;
     /** Why: what only the side may know. ABSENT for a reader. Who: side. Basis: D2. */
@@ -710,6 +750,8 @@ export type BookingListViewPage = {
     bookings: BookingListPage<BookingRow>;
     /** Why: "book a consult"; null for a reader. Who: side. Basis: D2. */
     bookUrl: string | null;
+    /** Why: the way to the referrals and how many wait; null when there is none. Who: the person and a manager of the family. Basis: D43. */
+    referrals: ReferralCount | null;
 };
 
 /** What only the side may know and do. ABSENT for a reader. */
@@ -722,12 +764,18 @@ export type BookingOwnPart = {
     movedBy: ActedBy | null;
     /** Why: "cancelled by Karim"; null when it is not cancelled. Who: side. Basis: FR-ACC-04. */
     cancelledBy: ActedBy | null;
+    /** Why: money for it is still looked at, until then at the latest, also after the kept time is over; null for a consult that is paid. Who: side. Basis: WP-13 D15. */
+    checkedUntil: string | null;
     /** Why: what is owed back; null when nothing was decided. Who: side. Basis: D29. */
     refund: RefundLine | null;
     /** Why: another time; null when the state allows none. Who: side. Basis: D28. */
     move: MoveOffer | null;
     /** Why: cancel, with the result before the button; null from the start of the consult on. Who: side. Basis: D30. */
     cancel: CancelOffer | null;
+    /** Why: the waiting page of "a doctor now", while the patient stands in the line or has a doctor; else null. Who: side. Basis: D38. */
+    waitUrl: string | null;
+    /** Why: what the doctor's side did and the patient has not answered. Who: side. Basis: WP-19 D16 to D18. */
+    doctorActed: DoctorActed | null;
     /** Why: the rules it was sold with, beside move and cancel. Somebody who only reads cannot cancel and needs none. Who: side. Basis: D29. */
     rules: CancelRules;
     /** Why: one line above form and recorder when somebody else can read them; null when nobody can or the viewer is a caregiver. Who: side. Basis: D6. */
@@ -742,6 +790,103 @@ export type BookingOwnPart = {
     consent: ConsentStep | null;
     /** Why: "book again" after a cancel, a lost time or an old consult; null while this one is to come. Who: side. Basis: D22. */
     bookAgainUrl: string | null;
+    /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A page of its own with its own headers: a plain link. Who: side. Basis: WP-16 D8. */
+    callUrl: string | null;
+    /** Why: the page of the recording, also when its time is over, for there they may ask for it; null: there is none. Who: side. Basis: WP-16 29. */
+    recordingUrl: string | null;
+    /** Why: "how was it?" while a review can be given, and the review that is there; null otherwise. Who: side, no caregiver. Basis: WP-15 D35. */
+    reviewUrl: string | null;
+};
+
+/** One line on the page of the booking. It says that the doctor could not come, never why. */
+export type DoctorActed = {
+    /** Why: another doctor is offered, has it already, another time, or a cancel. Who: side. Basis: WP-19 D19. */
+    kind: DoctorActedKind;
+    /** Why: opens patient/booking/new-doctor; null for a cancel, where nothing is left to answer. Who: side. Basis: WP-19 D17. */
+    url: string | null;
+};
+
+/** What a dearer doctor costs more, and how it can be paid. The wallet pays first. */
+export type PassOffer = {
+    /** Why: goes back with the answer: a yes is to this offer and to no other. Who: side. Basis: WP-19 D17. */
+    id: string;
+    /** Why: until when. Who: side. Basis: WP-19 D16 (`pass.decision_minutes`). */
+    until: string;
+    /** Why: the clock counts by the server. Who: side. Basis: WP-19 D17. */
+    serverNow: string;
+    /** Why: what it costs more. Who: side. Basis: CR-26. */
+    differenceTaka: number;
+    /** Why: what the wallet pays of it. 0 for whoever may not pay. Who: side. Basis: WP-13 D32. */
+    walletTaka: number;
+    /** Why: what is left after the wallet: paid now, or owed. Who: side. Basis: WP-13 D32. */
+    leftTaka: number;
+    /** Why: "pay later" is offered only where a due is allowed. Who: side. Basis: FR-PAY-11. */
+    dueAllowed: boolean;
+    /** Why: a payment for it is being looked at, until then at the latest: nobody is asked for money twice. null for whoever may not pay. Who: side with `payments`. Basis: WP-13 D15, D32. */
+    checkedUntil: string | null;
+    /** Why: says yes; null for whoever may not pay for this person, and while a payment is looked at. Who: side with `payments`. Basis: route table. */
+    acceptUrl: string | null;
+    /** Why: says no; it costs nothing. Who: side. Basis: WP-19 D17. */
+    declineUrl: string;
+};
+
+/** The text of the consent to the new doctor. Beside an offer it goes with the yes, after a pass it is given alone. */
+export type NewDoctorConsent = {
+    /** Why: goes back with the yes. Who: side. Basis: D25. */
+    version: number;
+    /** Why: the language shown, stored with the yes. Who: side. Basis: D25. */
+    locale: string;
+    /** Why: its title. Who: side. Basis: D25. */
+    title: string;
+    /** Why: the words the yes is to. Who: side. Basis: D25. */
+    body: string;
+    /** Why: gives it alone; null beside an offer. Who: side. Basis: WP-19 D16. */
+    giveUrl: string | null;
+};
+
+/**
+ * patient/booking/new-doctor (PA-37, WB-32): the doctor could not come, and what the patient's side can say to it. Never the reason: it
+ * may be an illness of the doctor. Answered or over, the address leads to the page of the booking.
+ */
+export type NewDoctorPage = {
+    /** Why: the bar "acting for"; null for the own person. Who: side. Basis: FR-ACC-04. */
+    barName: string | null;
+    /** Why: which of the three pages. Never `cancelled`. Who: side. Basis: WP-19 D16 to D18. */
+    kind: DoctorActedKind;
+    /** Why: goes back with a cancel. Who: side. Basis: D28. */
+    version: string;
+    /** Why: the consult as it stands now. Who: side. Basis: FR-BKG-02. */
+    booking: BookingFacts;
+    /** Why: who could not come. Who: side. Basis: WP-19 D19. */
+    firstDoctor: DoctorOnList | null;
+    /** Why: "it was on Sunday 9:00". Who: side. Basis: WP-19 D18. */
+    oldStart: string;
+    /** Why: who would come or comes now, with the registration number; null for another time. Who: side. Basis: WP-19 D17. */
+    newDoctor: DoctorOnList | null;
+    /** Why: the price agreed before. Who: side. Basis: WP-19 D17. */
+    oldTaka: number | null;
+    /** Why: the price of the new doctor. Who: side. Basis: WP-19 D17. */
+    newTaka: number | null;
+    /** Why: the question; null when there is none. Who: side. Basis: WP-19 D17. */
+    offer: PassOffer | null;
+    /** Why: the yes to the new doctor; null when it is given, or this viewer cannot give it. Who: side. Basis: WP-19 D16. */
+    consent: NewDoctorConsent | null;
+    /** Why: "this time fits me"; null unless the time changed. Who: side. Basis: WP-19 D18. */
+    agreeUrl: string | null;
+    /** Why: all the money back until the start. Who: side. Basis: WP-19 D18. */
+    cancel: CancelOffer | null;
+    /** Why: another time is chosen on the page of the booking. Who: side. Basis: D28. */
+    bookingUrl: string;
+};
+
+/** A call that did not take place, in the words of the server: they say no more than the viewer may know. */
+export type CallNotHeld = {
+    /** Why: what happened, in one sentence. Who: side; reader. Basis: WP-24 D24. */
+    title: string;
+    /** Why: the sentence below it; null when the title is all. Who: side. Basis: WP-24 D24. */
+    body: string | null;
+    /** Why: the emergency page of the person, for whoever still feels unwell; null when the body is null. Who: side. Basis: WP-24 D24, BR-10. */
+    emergencyUrl: string | null;
 };
 
 /** patient/booking/show. */
@@ -752,6 +897,8 @@ export type BookingShowPage = {
     booking: BookingFacts;
     /** Why: "your doctor cannot come": two buttons, or the plain fact for a reader. Asked now, not read from the mark. Who: side; reader. Basis: D31. */
     doctorCannotCome: boolean;
+    /** Why: the call did not take place, and nobody is said to have cancelled it. Who: side; reader. Basis: WP-24 D24. */
+    callNotHeld: CallNotHeld | null;
     /** Why: "moved from 17 Jan". Oldest first. Who: side; reader. Basis: D28. */
     earlier: EarlierTime[];
     /** Why: back to the list. Who: side; reader. Basis: route table. */
@@ -784,8 +931,12 @@ export type ConsoleBookingRow = {
     hasForm: boolean;
     /** Why: "has a recording". Who: doctor. Basis: D24. */
     hasVoice: boolean;
-    /** Why: opens it. Who: doctor. Basis: route table. */
-    url: string;
+    /** Why: came from a colleague and has not agreed to this doctor yet: no form, no recording, no page. Who: doctor. Basis: WP-19 D16. */
+    waitsForYes: boolean;
+    /** Why: opens it; null as long as it waits for that yes. Who: doctor. Basis: route table; WP-19 D16. */
+    url: string | null;
+    /** Why: "I cannot come"; null from the start on, and for a consult without a time. Who: doctor. Basis: WP-19 D12. */
+    cannotComeUrl: string | null;
 };
 
 /** console/bookings/index: one day of the own bookings, soonest first; the day is ?day= of the page. */
@@ -800,6 +951,42 @@ export type ConsoleBookingsPage = {
     bookings: BookingListPage<ConsoleBookingRow>;
 };
 
+/** Where a line of the AI comes from: a question of the form by its id, or the recording. */
+export type VisitAiSource = {
+    /** Why: names the source beside the line. Who: doctor. Basis: WP-20 D12. */
+    type: 'form_field' | 'voice_note';
+    /** Why: which question of the form; null for the recording. Who: doctor. Basis: WP-20 D12. */
+    question: string | null;
+};
+
+/** One line the AI wrote. HEALTH DATA. */
+export type VisitAiLine = {
+    /** Why: its heading; there is none for a diagnosis. Who: doctor. Basis: WP-20 D11. */
+    section: string;
+    /** Why: what it says. HEALTH DATA. Who: doctor. Basis: WP-20 D11. */
+    text: string;
+    /** Why: how sure the AI is, as a word. Who: doctor. Basis: WP-20 D12. */
+    sure: 'high' | 'medium' | 'low';
+    /** Why: to look it up; empty: the AI named none. Who: doctor. Basis: WP-20 D12. */
+    sources: VisitAiSource[];
+};
+
+/** What the AI made of the form and the recording, for the doctor of the booking alone. */
+export type VisitAi = {
+    /** Why: is it there, on its way, off, or not to be had. Who: doctor. Basis: WP-20 D12. */
+    state: 'ready' | 'making' | 'later' | 'off' | 'unavailable' | 'nothing';
+    /** Why: the patient has written something else since. Who: doctor. Basis: WP-20 D12. */
+    changed: boolean;
+    /** Why: "practice text" over lines that are made up. Who: doctor. Basis: WP-20 D5. */
+    practice: boolean;
+    /** Why: the brief. HEALTH DATA. Who: doctor. Basis: WP-20 D11. */
+    lines: VisitAiLine[];
+    /** Why: what was said, in three lines at most. HEALTH DATA. Who: doctor. Basis: WP-20 D11. */
+    voice: VisitAiLine[];
+    /** Why: when it comes; only with "later". Who: doctor. Basis: WP-20 D11. */
+    minutesBefore: number | null;
+};
+
 /** console/bookings/show: opening it writes the access log. No phone, no price, no refund, no ticked sign. */
 export type ConsoleBookingPage = {
     /** Why: who, when, type, state. Who: doctor. Basis: D6. */
@@ -810,10 +997,119 @@ export type ConsoleBookingPage = {
     answers: IntakeAnswer[];
     /** Why: what the patient said; null without a recording. Who: doctor. Basis: D24. */
     voice: VoiceNote | null;
+    /** Why: the brief of the AI; null for a login that may not see it. HEALTH DATA. Who: doctor. Basis: WP-20 D12. */
+    ai: VisitAi | null;
+    /** Why: who sent this patient and why; null without a referral that the patient agreed to and booked. HEALTH DATA. Who: doctor of the booking. Basis: D43. */
+    referral: ReferralReason | null;
     /** Why: "nothing written yet" is said only while the patient can still write. Who: doctor. Basis: D27. */
     patientCanWrite: boolean;
     /** Why: back to the day. Who: doctor. Basis: route table. */
     listUrl: string;
+    /** Why: the way into the call; null while it is not paid, when it is over and while calls are switched off. A plain link, as for the patient. Who: doctor. Basis: WP-16 D8. */
+    callUrl: string | null;
+    /** Why: the page of the recording; null: there is none. Who: doctor. Basis: WP-16 29. */
+    recordingUrl: string | null;
+    /** Why: the doctor's own words about a consult they gave, once; null before its end and 30 days after it. Who: doctor. Basis: WP-15 D37. */
+    note: { isSent: boolean; url: string } | null;
+    /** Why: which health worker sits beside the patient; absent when nobody helped. Who: doctor. Basis: WP-24 D24. */
+    helpedBy?: string;
+};
+
+// ---------------------------------------------------------------- The doctor cannot come (WP-19b)
+
+/** A doctor as a list shows them: without the field, which is the same for all of them. */
+export type DoctorOnList = {
+    /** Why: who it is; null for an erased doctor. Who: side; doctor; office. Basis: FR-BKG-02. */
+    name: string | null;
+    /** Why: the title before the name. Who: side; doctor; office. Basis: FR-BKG-02. */
+    title: string | null;
+    /** Why: the small photo; null when there is none. Who: side; doctor; office. Basis: FR-DOC-07. */
+    photoSmallUrl: string | null;
+    /** Why: the registration number stands wherever a doctor is shown. Who: side; doctor; office. Basis: FR-DOC-07. */
+    bmdcNumber: string | null;
+};
+
+/** One doctor who is free at the same time. */
+export type PassDoctor = {
+    /** Why: the order names the time of that doctor. Who: doctor; office. Basis: WP-19 D16. */
+    slotId: string;
+    /** Why: who. Who: doctor; office. Basis: WP-19 D16. */
+    doctor: DoctorOnList | null;
+    /** Why: the price of today; goes back as shown. Who: doctor; office. Basis: WP-19 D16. */
+    feeTaka: number;
+    /** Why: above 0 the patient is asked first. Who: doctor; office. Basis: WP-19 D16. */
+    differenceTaka: number;
+};
+
+/** The doctors to choose from. */
+export type PassChoice = {
+    /** Why: false as long as nobody works out a fee difference. Who: doctor; office. Basis: WP-13 D32. */
+    isOpen: boolean;
+    /** Why: at most twenty at once, by name. Who: doctor; office. Basis: WP-19 D16. */
+    doctors: PassDoctor[];
+    /** Why: the next ones; null when these are all. Who: doctor; office. Basis: WP-19 D16. */
+    nextUrl: string | null;
+};
+
+/** Another free time of the same doctor. */
+export type OwnTimes = {
+    /** Why: the day that is shown. Who: doctor; office. Basis: WP-19 D18. */
+    day: string;
+    /** Why: the days of the picker. Who: doctor; office. Basis: WP-19 D18. */
+    days: FreeDay[];
+    /** Why: the free times of that day, of the same type. Who: doctor; office. Basis: WP-19 D18. */
+    times: FreeTime[];
+};
+
+/** A dearer doctor was offered, and the patient has not answered yet. */
+export type WaitsForPatient = {
+    /** Why: whom they were offered. Who: doctor; office. Basis: WP-19 D16. */
+    doctor: DoctorOnList | null;
+    /** Why: what it costs more. Who: doctor; office. Basis: WP-19 D16. */
+    differenceTaka: number;
+    /** Why: "waits for the patient until 14:10". Who: doctor; office. Basis: DC-21. */
+    until: string;
+};
+
+/** The consult in question. No form, no recording, no phone. */
+export type CannotComeBooking = {
+    /** Why: when. Who: doctor; office. Basis: WP-19 D12. */
+    startsAt: string | null;
+    /** Why: until when. Who: doctor; office. Basis: WP-19 D12. */
+    endsAt: string | null;
+    /** Why: video or audio. Who: doctor; office. Basis: WP-19 D16. */
+    mode: BookingMode;
+    /** Why: what the office says on the phone; null for a doctor. Who: office. Basis: D46. */
+    number: string | null;
+    /** Why: the doctor's own patient; null for anybody else, also for a supervisor. Who: the doctor of the booking. Basis: D6. */
+    patientName: string | null;
+};
+
+/**
+ * console/bookings/cannot-come and admin/bookings/cannot-come (DC-21). POST `actUrl` with { action, slot_id (pass, reschedule), fee_taka
+ * (pass, as shown), reason (5 to 500 characters), once_key, version }. Refusals: errors.reason, errors.slot (`slot_taken`), errors.form.
+ */
+export type CannotComePage = {
+    /** Why: which consult. Who: doctor; office. Basis: WP-19 D12. */
+    booking: CannotComeBooking;
+    /** Why: whose consult it is; null for the doctor of it. Who: a supervisor; office. Basis: WP-19 D14. */
+    doctor: DoctorOnList | null;
+    /** Why: goes back with the order. Who: doctor; office. Basis: spec/05 1.7. */
+    version: string | null;
+    /** Why: a second tap does nothing twice. Who: doctor; office. Basis: WP-19 D12. */
+    onceKey: string;
+    /** Why: does it; null when `closed` says why not. Who: doctor; office. Basis: WP-19 D14. */
+    actUrl: string | null;
+    /** Why: back to where they came from. Who: doctor; office. Basis: route table. */
+    backUrl: string;
+    /** Why: the sentence in place of the choices. Who: doctor; office. Basis: WP-19 D12. */
+    closed: CannotComeClosed | null;
+    /** Why: the offer that waits; a new order ends it. Who: doctor; office. Basis: WP-19 D16. */
+    offer: WaitsForPatient | null;
+    /** Why: another doctor at the same time; null when closed. Who: doctor; office. Basis: WP-19 D16. */
+    pass: PassChoice | null;
+    /** Why: another time of the same doctor; null when closed. Who: doctor; office. Basis: WP-19 D18. */
+    times: OwnTimes | null;
 };
 
 // ---------------------------------------------------------------- Group D: the office
@@ -897,6 +1193,20 @@ export type OfficeCancel = {
     ruleTaka: number | null;
 };
 
+/** What was done when the doctor could not come. */
+export type DoctorOutLine = {
+    /** Why: cancelled, another doctor, or another time. Who: office. Basis: WP-19 D12. */
+    action: DoctorOutAction;
+    /** Why: what the patient said to a dearer doctor. Who: office. Basis: WP-19 D17. */
+    decision: PatientDecision;
+    /** Why: when. Who: office. Basis: WP-19 D19. */
+    at: string;
+    /** Why: who of the staff did it for the doctor; null when the doctor did. Who: office. Basis: WP-19 D14. */
+    byStaffName: string | null;
+    /** Why: the words of the reason; null for whoever may not act for a doctor. No patient ever reads them. Who: office with `booking.doctor_emergency.act`. Basis: WP-19 D19. */
+    reason: string | null;
+};
+
 /** admin/bookings/show: opening it writes the access log. */
 export type OfficeBookingPage = {
     /** Why: the row, with the phone in full. Who: office. Basis: D46. */
@@ -911,8 +1221,14 @@ export type OfficeBookingPage = {
     refund: RefundLine | null;
     /** Why: why the office cancelled it; the words of a member of staff. No health word belongs in it, and the field where it is typed says so. Who: office. Basis: D29. */
     cancelReason: string | null;
+    /** Why: what the doctor's side did last; null when nothing. Who: office. Basis: WP-19 D19. */
+    doctorOut: DoctorOutLine | null;
+    /** Why: acts for a doctor on the phone; null without the right, from the start on, and for the own side. Who: office with `booking.doctor_emergency.act`. Basis: WP-19 D14. */
+    cannotComeUrl: string | null;
     /** Why: cancel; null when it is over or the viewer may not. Who: office with `booking.bookings.change`. Basis: D29. */
     cancel: OfficeCancel | null;
+    /** Why: who did not come, and where that is put right; null for every other booking. Who: office. Basis: D42. */
+    noShow: NoShowBlock | null;
     /** Why: where "the patient wants money back" is written down; null without the right, without money that could go back, with an open request, and for the own side. Who: office with `payments.refunds.request`. Basis: WP-13 D26. */
     askRefundUrl: string | null;
     /** Why: back to the list. Who: office. Basis: route table. */
@@ -1184,6 +1500,102 @@ export type ApiVoiceNote = {
     recorded_at: string;
 };
 
+// ---------------------------------------------------------------- 12c: a doctor sends the patient to another doctor
+
+export type ReferralKind = 'referral' | 'second_opinion';
+
+/** Where it stands now. `booked` also while the booking waits for its payment. */
+export type ReferralState =
+    | 'waiting'
+    | 'agreed'
+    | 'booked'
+    | 'declined'
+    | 'expired';
+
+export type ReferralNote = {
+    /** Why: another doctor or a second opinion. Who: the person and a manager of the family. Basis: D43. */
+    kind: ReferralKind;
+    /** Why: who asked for it; null when that account was erased. Who: the person and a manager of the family. Basis: D43. */
+    from: string | null;
+};
+
+export type ReferralCount = {
+    /** Why: "a doctor waits for your answer". Who: the person and a manager of the family. Basis: D43. */
+    waiting: number;
+    /** Why: the list. Who: the person and a manager of the family. Basis: D43. */
+    url: string;
+};
+
+/** HEALTH DATA. For the doctor of the booking that came of it. */
+export type ReferralReason = {
+    /** Why: another doctor or a second opinion. Who: doctor of the booking. Basis: D43. */
+    kind: ReferralKind;
+    /** Why: who asked; null when that account was erased. Who: doctor of the booking. Basis: D43. */
+    from: string | null;
+    /** Why: why the patient comes. Who: doctor of the booking. Basis: D43, FL-42. */
+    reason: string;
+    /** Why: how old the question is. Who: doctor of the booking. Basis: D43. */
+    askedAt: string;
+};
+
+export type ReferralFacts = {
+    /** Why: another doctor or a second opinion. Who: the person and a manager of the family. Basis: D43. */
+    kind: ReferralKind;
+    /** Why: who asks; null when that account was erased. Who: the person and a manager of the family. Basis: D43. */
+    from: string | null;
+    /** Why: whom to see; null for any doctor of a speciality, or when that account was erased. Who: the person and a manager of the family. Basis: D43. */
+    toDoctor: string | null;
+    /** Why: the field, when no doctor is named. Who: the person and a manager of the family. Basis: D43. */
+    toSpeciality: string | null;
+    /** Why: when it was asked. Who: the person and a manager of the family. Basis: D43. */
+    askedAt: string;
+    /** Why: until when it can be answered and booked. Who: the person and a manager of the family. Basis: D43. */
+    until: string;
+    /** Why: where it stands. Who: the person and a manager of the family. Basis: D43. */
+    state: ReferralState;
+};
+
+export type ReferralRow = {
+    /** Why: one line of the list, without the reason. Who: the person and a manager of the family. Basis: D43. */
+    referral: ReferralFacts;
+    /** Why: opens it. Who: the person and a manager of the family. Basis: D43. */
+    url: string;
+};
+
+/** patient/referrals/index: GET P/referrals. */
+export type ReferralListPage = {
+    /** Why: the bar "acting for"; null for the own person. Who: the person and a manager of the family. Basis: D43. */
+    barName: string | null;
+    /** Why: the referrals, newest first. Who: the person and a manager of the family. Basis: D43. */
+    referrals: BookingListPage<ReferralRow>;
+    /** Why: back to the consults. Who: the person and a manager of the family. Basis: D43. */
+    bookingsUrl: string;
+};
+
+/** patient/referrals/show: GET P/referrals/{referral}. HEALTH DATA (the reason). */
+export type ReferralPage = {
+    /** Why: the bar "acting for"; null for the own person. Who: the person and a manager of the family. Basis: D43. */
+    barName: string | null;
+    /** Why: who, whom, until when. Who: the person and a manager of the family. Basis: D43. */
+    referral: ReferralFacts;
+    /** Why: what the doctor wrote, before anybody says yes. Who: the person and a manager of the family. Basis: D43. */
+    reason: string;
+    /** Why: the text the yes is to; null once it is answered. Who: the person and a manager of the family. Basis: D43. */
+    text: ConsentText | null;
+    /** Why: POST with { consent: true, version, shown_locale }; null when it cannot be answered. Refusals: errors.version (`consent_text_changed`), errors.form (`referral_closed`). Who: the person and a manager of the family. Basis: D43. */
+    acceptUrl: string | null;
+    /** Why: POST without a body, also after a yes while nothing is booked; else null. Who: the person and a manager of the family. Basis: D43. */
+    declineUrl: string | null;
+    /** Why: after the yes: the doctor, or the doctors; null while it cannot be booked. Who: the person and a manager of the family. Basis: D43. */
+    bookUrl: string | null;
+    /** Why: says that this doctor or field cannot be booked now. Who: the person and a manager of the family. Basis: D43. */
+    toGone: boolean;
+    /** Why: the consult that was booked for it. Who: the person and a manager of the family. Basis: D43. */
+    bookingUrl: string | null;
+    /** Why: back to the list. Who: the person and a manager of the family. Basis: D43. */
+    listUrl: string;
+};
+
 // ---------------------------------------------------------------- Component names
 
 export type BookingPageComponents = {
@@ -1194,8 +1606,13 @@ export type BookingPageComponents = {
     'patient/booking/steps': BookingStepsPage;
     'patient/booking/list': BookingListViewPage;
     'patient/booking/show': BookingShowPage;
+    'patient/booking/new-doctor': NewDoctorPage;
+    'patient/referrals/index': ReferralListPage;
+    'patient/referrals/show': ReferralPage;
     'console/bookings/index': ConsoleBookingsPage;
     'console/bookings/show': ConsoleBookingPage;
+    'console/bookings/cannot-come': CannotComePage;
     'admin/bookings/index': OfficeBookingsPage;
     'admin/bookings/show': OfficeBookingPage;
+    'admin/bookings/cannot-come': CannotComePage;
 };

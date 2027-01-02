@@ -20,6 +20,7 @@ use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\EmergencyAccess;
 use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
@@ -357,7 +358,7 @@ describe('consent_records', function (): void {
     ]);
 
     it('accepts a spoken consent in a consult and a patient-code consent with proof (RT-03, RT-40)', function (): void {
-        schemaAccepts(fn () => ConsentRecord::factory()->create(['method' => 'doctor_verbal', 'context' => 'consult', 'recording_offset_ms' => 61_000]));
+        schemaAccepts(fn () => ConsentRecord::factory()->create(['method' => 'doctor_verbal', 'context' => 'consult', 'recording_offset_ms' => 61_000, 'heard_by_doctor_id' => Doctor::factory()]));
         schemaAccepts(fn () => ConsentRecord::factory()->create(['method' => 'patient_otp', 'context' => 'consult', 'proof_ref' => 'sha256:ab12']));
     });
 
@@ -1219,8 +1220,10 @@ describe('WP-08 phone move support (decision 37)', function (): void {
     });
 
     it('keeps the ten code purposes of main and adds phone_move_new', function (string $purpose): void {
-        schemaAccepts(fn () => DB::insert("INSERT INTO otp_codes (phone_hash, purpose, code_hash, expires_at, audience)
-            VALUES (decode(?, 'hex'), ?, 'x', now() + interval '5 minutes', 'patient')", [wp08SchemaHex(), $purpose]));
+        // The code of a health worker names who asked (plan-WP-24 decision 22).
+        $asker = in_array($purpose, ['assist_session', 'consent_proof'], true) ? User::factory()->kind('staff')->create()->id : null;
+        schemaAccepts(fn () => DB::insert("INSERT INTO otp_codes (phone_hash, purpose, code_hash, expires_at, audience, asked_by_user_id)
+            VALUES (decode(?, 'hex'), ?, 'x', now() + interval '5 minutes', 'patient', ?)", [wp08SchemaHex(), $purpose, $asker]));
     })->with(['sign_up', 'sign_in', 'staff_sign_in', 'new_device', 'pin_reset', 'phone_change_old', 'phone_change_new',
         'caregiver_invite', 'consent_proof', 'assist_session', 'phone_move_new']);
 });

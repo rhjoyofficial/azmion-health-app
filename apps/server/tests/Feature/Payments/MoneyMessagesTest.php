@@ -33,14 +33,24 @@ use Tests\Support\PeopleFixtures;
 /** Paid, decided, given back, needs you: the row of the plan. */
 const MONEY_NEWS = [
     MoneyNotices::PAID, MoneyNotices::CHECKING, MoneyNotices::REFUND_ON_ITS_WAY, MoneyNotices::REFUND_ARRIVED, MoneyNotices::REFUND_IN_WALLET,
-    MoneyNotices::REFUND_DELAYED, MoneyNotices::REQUEST_ANSWERED,
+    MoneyNotices::REFUND_DELAYED, MoneyNotices::REQUEST_ANSWERED, MoneyNotices::WRONG_SUM,
 ];
 
 /** In the app alone, whatever the setting says: a second SMS for one payment, and news for the desk of finance. */
 const MONEY_IN_THE_APP = [
     MoneyNotices::RECEIPT_READY,
-    MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK,
+    MoneyNotices::PAYOUT_SENT, MoneyNotices::PAYOUT_PAID, MoneyNotices::PAYOUT_REFUSED, MoneyNotices::PAYOUT_BACK, MoneyNotices::WALLET_CHANGED,
+    MoneyNotices::DUE_ADDED, MoneyNotices::DUE_PAID, MoneyNotices::DUE_WAIVED,
+    MoneyNotices::FOR_FINANCE_HELD, MoneyNotices::FOR_FINANCE_DIFFERENCE, MoneyNotices::FOR_FINANCE_REQUEST, MoneyNotices::FOR_FINANCE_REFUND_STUCK, MoneyNotices::FOR_FINANCE_BATCH_DUE,
 ];
+
+/** To a doctor, in the app alone: the page of their earnings has the rest (plan-WP-13 decision 49). */
+const MONEY_OF_A_DOCTOR = [
+    MoneyNotices::EARNINGS_READY, MoneyNotices::WITHDRAWAL_APPROVED, MoneyNotices::WITHDRAWAL_REFUSED, MoneyNotices::WITHDRAWAL_PAID, MoneyNotices::WITHDRAWAL_FAILED,
+];
+
+/** By SMS in any case, whatever the setting says: a doctor who has left opens no page any more. */
+const MONEY_AFTER_LEAVING = [MoneyNotices::LAST_PAYOUT_AGREED, MoneyNotices::LAST_PAYOUT_PAID, MoneyNotices::LAST_PAYOUT_FAILED];
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
@@ -64,12 +74,15 @@ function moneyRows(): array
 }
 
 it('has a decision about the SMS for every notice there is', function (): void {
-    expect(array_values((new ReflectionClass(MoneyNotices::class))->getConstants()))->toEqualCanonicalizing([...MONEY_NEWS, ...MONEY_IN_THE_APP]);
+    expect(array_values((new ReflectionClass(MoneyNotices::class))->getConstants()))->toEqualCanonicalizing([...MONEY_NEWS, ...MONEY_IN_THE_APP, ...MONEY_OF_A_DOCTOR, ...MONEY_AFTER_LEAVING]);
     foreach (MONEY_NEWS as $key) {
         expect(NoticeRules::of($key))->switch->toBe('payment')->words->toBe(NoticeRules::PAYMENT_WORDS);
     }
-    foreach (MONEY_IN_THE_APP as $key) {
+    foreach ([...MONEY_IN_THE_APP, ...MONEY_OF_A_DOCTOR] as $key) {
         expect(NoticeRules::of($key))->toBeNull($key);
+    }
+    foreach (MONEY_AFTER_LEAVING as $key) {
+        expect(NoticeRules::of($key))->not->toBeNull($key)->switch->toBeNull($key);
     }
 });
 
@@ -91,15 +104,18 @@ it('texts the login that paid, and says only that there is news', function (stri
         ->and($this->sms->handed[0]->body)->toMatch('/there is news about a payment|একটি পেমেন্টের খবর আছে/u')->not->toMatch('/[0-9০-৯]/u');
 })->with(MONEY_NEWS);
 
-it('writes no SMS for the receipt and for finance, also when it is switched on', function (): void {
+it('writes no SMS for the receipt, for the wallet and for finance, also when it is switched on', function (): void {
     ($this->switchOn)();
     $finance = OfficeFixtures::office(['FIN'], 'Ann Office');
     moneyTold($this->basket, MoneyNotices::RECEIPT_READY);
+    $forFinance = array_filter(MONEY_IN_THE_APP, static fn (string $key): bool => str_starts_with($key, 'money.finance_'));
     foreach (array_slice(MONEY_IN_THE_APP, 1) as $key) {
-        app(MoneyNotices::class)->finance('payments.ledger.read', $key, new NotificationLink('payment', (string) Str::uuid7()));
+        in_array($key, $forFinance, true) ? app(MoneyNotices::class)->finance('payments.ledger.read', $key, new NotificationLink('payment', (string) Str::uuid7()))
+            : app(MoneyNotices::class)->wallet($this->payer->id, $key, (string) Str::uuid7());
     }
 
-    expect(Notification::query()->where('user_id', $finance->id)->count())->toBe(4)->and(moneyRows())->toBe([]);
+    expect(Notification::query()->where('user_id', $finance->id)->count())->toBe(count($forFinance))
+        ->and(Notification::query()->where('user_id', $this->payer->id)->count())->toBe(count(MONEY_IN_THE_APP) - count($forFinance))->and(moneyRows())->toBe([]);
 });
 
 it('tells one event once, however often it is told, and the next event again', function (): void {
@@ -127,6 +143,7 @@ it('does not say that we are checking a payment that is paid when the SMS leaves
     Queue::fakeFor(function () use ($basket): void {
         moneyTold($basket, MoneyNotices::CHECKING);
         moneyTold($basket, MoneyNotices::PAID);
+        moneyTold($basket, MoneyNotices::WRONG_SUM);
     });
     Pay::press((string) $started->paymentId);
     Queue::fakeFor(fn () => Pay::check((string) $started->paymentId));
@@ -137,7 +154,9 @@ it('does not say that we are checking a payment that is paid when the SMS leaves
 
         return trim(MessageFixtures::row($id)->status.' '.MessageFixtures::row($id)->reason);
     };
-    expect($end(MoneyNotices::CHECKING))->toBe('skipped not_true_any_more')->and($end(MoneyNotices::PAID))->toBe('sent');
+    expect($end(MoneyNotices::CHECKING))->toBe('skipped not_true_any_more')->and($end(MoneyNotices::PAID))->toBe('sent')
+        // That money still goes back, whatever was paid since.
+        ->and($end(MoneyNotices::WRONG_SUM))->toBe('sent');
 });
 
 it('stays with the payer when the person it was paid for is deleted, and goes with the payer', function (): void {

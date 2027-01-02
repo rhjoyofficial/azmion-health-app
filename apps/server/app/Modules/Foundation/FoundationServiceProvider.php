@@ -9,12 +9,29 @@ use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Auth\Contracts\StillSignedIn;
+use App\Core\DataRights\PersonDataRegistry;
+use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
 use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
+use App\Modules\Foundation\Backups\MomentOfTheSource;
+use App\Modules\Foundation\Backups\QuietMoment;
+use App\Modules\Foundation\Console\AdminBack;
+use App\Modules\Foundation\Console\AdminFirst;
+use App\Modules\Foundation\Console\BackupBegin;
+use App\Modules\Foundation\Console\BackupEnd;
+use App\Modules\Foundation\Console\BackupFiles;
+use App\Modules\Foundation\Console\RestoreCheckCommand;
+use App\Modules\Foundation\Console\RestoreDoorCommand;
+use App\Modules\Foundation\Console\RestoreReplay;
+use App\Modules\Foundation\DataRights\StaffDataSection;
+use App\Modules\Foundation\Fraud\DeviceLogins;
+use App\Modules\Foundation\Fraud\FraudRule;
+use App\Modules\Foundation\Fraud\ManyAccountsOnOneDevice;
+use App\Modules\Foundation\Fraud\MarkedDevices;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
 use App\Modules\Foundation\Http\Middleware\EnsureSurface;
 use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
@@ -25,6 +42,11 @@ use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Retention\FormerLogins;
+use App\Modules\Foundation\Retention\OldBackupRuns;
+use App\Modules\Foundation\Retention\OldDevices;
+use App\Modules\Foundation\Retention\OldFraudSignals;
+use App\Modules\Foundation\Retention\OldServiceChecks;
 use App\Modules\Foundation\Support\AccessToken;
 use App\Modules\Foundation\Support\AdminPrompts;
 use App\Modules\Foundation\Support\IdleLimits;
@@ -58,6 +80,7 @@ final class FoundationServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(MomentOfTheSource::class, QuietMoment::class);
         // Decision 34, R21: the real permission sets replace Core's fail-closed NoPermissions (one instance per request).
         $this->app->scoped(PermissionSet::class);
         $this->app->scoped(PermissionLookup::class, fn ($app): PermissionSet => $app->make(PermissionSet::class));
@@ -78,6 +101,12 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->singleton(StaffDisplayNames::class);
         $this->app->singleton(PartnerDisplayNames::class);
         $this->app->tag([StaffDisplayNames::class, PartnerDisplayNames::class], DisplayNamesForKind::TAG);
+        $this->app->tag([StaffDataSection::class], PersonDataRegistry::USER_SECTIONS);
+        // plan-WP-25 decision 7: what goes after its days or years.
+        $this->app->tag([OldDevices::class, OldBackupRuns::class, OldServiceChecks::class, OldFraudSignals::class, FormerLogins::class], RetentionRule::TAG);
+        // plan-WP-25 decision 21: what the night looks for. Perks adds its own.
+        $this->app->tag([ManyAccountsOnOneDevice::class], FraudRule::TAG);
+        $this->app->tag([MarkedDevices::class], DeviceLogins::TAG);
     }
 
     public function boot(): void
@@ -93,6 +122,9 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->registerSessionMiddleware();
         $this->renderRefusedTokens();
         $this->loadRoutes();
+        if ($this->app->runningInConsole()) {
+            $this->commands([AdminBack::class, AdminFirst::class, BackupBegin::class, BackupEnd::class, BackupFiles::class, RestoreCheckCommand::class, RestoreDoorCommand::class, RestoreReplay::class]);
+        }
     }
 
     /**

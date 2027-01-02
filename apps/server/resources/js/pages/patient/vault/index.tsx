@@ -3,7 +3,14 @@
 // sends it as a header and keeps it in memory. What only the own side may know (the shares) comes
 // in `own`, which is absent for a caregiver and a family adult.
 import { Link } from '@inertiajs/react';
-import { FilePlus2, FolderHeart, History, SearchX, Share2 } from 'lucide-react';
+import {
+    Activity,
+    FilePlus2,
+    FolderHeart,
+    History,
+    SearchX,
+    Share2,
+} from 'lucide-react';
 import { wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { FilterBar } from '@/kit/data/filter-bar';
@@ -15,11 +22,13 @@ import { formatDate } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { VaultFrame } from '@/kit/vault/vault-frame';
+import { WithdrawnPapers } from '@/kit/vault/withdrawn';
 import type {
     VaultIndexOwnSide,
     VaultIndexPageProps,
     VaultItemRow,
 } from '@/types/vault-pages';
+import { AlertBanner } from './parts/alert-banner';
 import { PaperIcon, uploadKinds, usePaperLine } from './parts/paper';
 
 const ALLOWED = { filters: ['kind', 'from', 'to'], sorts: [] };
@@ -68,7 +77,7 @@ function ShareLine({ shareLine, sharesUrl }: VaultIndexOwnSide) {
 }
 
 export default function VaultIndex(props: VaultIndexPageProps) {
-    const { t } = useI18n();
+    const { t, digits } = useI18n();
     const paperLine = usePaperLine();
     const list = useListVisit('items', ALLOWED, props.items, { search: true });
     const papers = useCursorList<VaultItemRow>('items', props.items, ALLOWED, {
@@ -217,6 +226,7 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                     : 'vault_pages.list.intro',
             )}
         >
+            <AlertBanner alertUrl={props.alertUrl} />
             <div className="flex flex-wrap items-center gap-3">
                 {props.addUrl ? (
                     <Button asChild className={wrapButton}>
@@ -232,6 +242,12 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                         {t('vault_pages.list.timeline')}
                     </Link>
                 </Button>
+                <Button asChild variant="secondary" className={wrapButton}>
+                    <Link href={props.valuesUrl}>
+                        <Icon icon={Activity} />
+                        {t('vault_pages.values.title')}
+                    </Link>
+                </Button>
                 {props.own ? (
                     <Button asChild variant="secondary" className={wrapButton}>
                         <Link href={props.own.sharesUrl}>
@@ -242,6 +258,24 @@ export default function VaultIndex(props: VaultIndexPageProps) {
                 ) : null}
             </div>
             {props.own ? <ShareLine {...props.own} /> : null}
+            <WithdrawnPapers
+                title={t('vault_pages.withdrawn.title')}
+                why={t('vault_pages.withdrawn.why')}
+                lines={(props.own?.withdrawn ?? []).map((paper) =>
+                    t('vault_pages.withdrawn.line', {
+                        title: paper.title,
+                        lab: paper.lab ?? t('vault_pages.withdrawn.lab'),
+                        date: formatDate(paper.withdrawnAt, { digits }),
+                    }),
+                )}
+            >
+                <p className="text-body">
+                    {t('vault_pages.withdrawn.values')}{' '}
+                    <Link href={props.valuesUrl} className="underline">
+                        {t('vault_pages.withdrawn.open_values')}
+                    </Link>
+                </p>
+            </WithdrawnPapers>
             <FilterBar
                 filters={bar}
                 values={{ ...filters, search: list.word }}

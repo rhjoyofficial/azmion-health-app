@@ -13,7 +13,14 @@
 // comes back under `acceptDeletion`: the message first, then one line per reason. While it is off
 // the page shows the last day, the last notice and a stop, and an admin can undo the accept.
 import { Link, router, usePage } from '@inertiajs/react';
-import { History, PowerOff, RotateCcw, Undo2, UserCheck } from 'lucide-react';
+import {
+    History,
+    PowerOff,
+    RotateCcw,
+    Send,
+    Undo2,
+    UserCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { PersonId } from '@/kit/accounts/person-id';
@@ -133,23 +140,32 @@ export default function DataRequest({
     // The refusal itself can close the request, and then the form is gone.
     const atForm = startedAt === 'form' && actions.update !== null;
     const accept = actions.acceptDeletion ?? null;
+    // At most one of the two: what can be undone is not sent again.
     const undo = actions.undoAccept ?? null;
+    const again = actions.noticeAgain ?? null;
+    const reasoned = undo ?? again;
+    const reasonedWords = undo ? 'undo' : 'again';
+    const giveUrl = actions.giveToSigner ?? null;
     // The errors that stand somewhere of their own on the page as it is now; OtherErrors says the rest, so
     // a refusal at a field is not lost when its field is gone.
     const shownAtFields = [
         ...(actions.update === null ? [] : FORM_FIELDS),
         ...(accept === null ? [] : ['typed']),
-        ...(undo === null ? [] : ['reason']),
+        ...(reasoned === null ? [] : ['reason']),
+        ...(giveUrl === null ? [] : ['doctor_of']),
         // The refusal of an accept or an undo stands in its own box above the request.
         'acceptDeletion',
         'undoAccept',
+        'noticeAgain',
     ];
     const [busy, setBusy] = useState<
-        'update' | 'assign' | 'retry' | 'accept' | 'undo' | null
+        'update' | 'assign' | 'give' | 'retry' | 'accept' | 'undo' | null
     >(null);
+    const [paperNumber, setPaperNumber] = useState('');
     const refusal = [
         ...linesOf(shared.acceptDeletion),
         ...linesOf(shared.undoAccept),
+        ...linesOf(shared.noticeAgain),
     ];
     const off = request.switchedOff ?? null;
     const stale =
@@ -164,7 +180,7 @@ export default function DataRequest({
     const patch = (
         url: string,
         data: Record<string, string | number | boolean | null>,
-        kind: 'update' | 'assign' | 'retry',
+        kind: 'update' | 'assign' | 'give' | 'retry',
         onSuccess?: (page: { props: unknown }) => void,
     ) => {
         setBusy(kind);
@@ -287,7 +303,7 @@ export default function DataRequest({
         act('accept', url, { typed }, () => setTyped(''));
     };
 
-    const undoAccept = (url: string) => {
+    const sendWithReason = (url: string) => {
         const why = reason.trim();
 
         if (why.length < UNDO_REASON.min) {
@@ -490,6 +506,64 @@ export default function DataRequest({
                     </p>
                 </AdminCard>
             ) : null}
+            {giveUrl === null ? null : (
+                <AdminCard
+                    title={t('accounts.admin.request.signer.title')}
+                    description={t('accounts.admin.request.signer.description')}
+                >
+                    <form
+                        noValidate
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+
+                            if (paperNumber.trim() === '') {
+                                setErrors({
+                                    doctor_of: t(
+                                        'accounts.admin.request.signer.missing',
+                                    ),
+                                });
+
+                                return;
+                            }
+
+                            patch(
+                                giveUrl,
+                                { doctor_of: paperNumber.trim() },
+                                'give',
+                                () => setPaperNumber(''),
+                            );
+                        }}
+                    >
+                        <FormField
+                            label={t('accounts.admin.request.signer.number')}
+                            hint={t('accounts.admin.request.signer.hint')}
+                            error={errors.doctor_of}
+                            required
+                        >
+                            {(control) => (
+                                <TextInput
+                                    {...control}
+                                    autoComplete="off"
+                                    maxLength={40}
+                                    value={paperNumber}
+                                    onChange={(event) =>
+                                        setPaperNumber(event.target.value)
+                                    }
+                                />
+                            )}
+                        </FormField>
+                        <Button
+                            type="submit"
+                            variant="secondary"
+                            className="self-start"
+                            loading={busy === 'give'}
+                        >
+                            {t('accounts.admin.request.signer.give')}
+                        </Button>
+                    </form>
+                </AdminCard>
+            )}
             {actions.update ? (
                 <AdminCard title={t('accounts.admin.request.work.title')}>
                     <form
@@ -818,10 +892,12 @@ export default function DataRequest({
                     </Button>
                 </AdminCard>
             ) : null}
-            {undo ? (
-                <AdminCard title={t('accounts.admin.request.undo.title')}>
+            {reasoned ? (
+                <AdminCard
+                    title={t(`accounts.admin.request.${reasonedWords}.title`)}
+                >
                     <p className="text-body text-text-primary">
-                        {t('accounts.admin.request.undo.body', {
+                        {t(`accounts.admin.request.${reasonedWords}.body`, {
                             name: request.person.name,
                         })}
                     </p>
@@ -845,12 +921,12 @@ export default function DataRequest({
                     </FormField>
                     <Button
                         variant="secondary"
-                        icon={Undo2}
+                        icon={undo ? Undo2 : Send}
                         className="self-start"
                         loading={busy === 'undo'}
-                        onClick={() => undoAccept(undo)}
+                        onClick={() => sendWithReason(reasoned)}
                     >
-                        {t('accounts.admin.request.undo.title')}
+                        {t(`accounts.admin.request.${reasonedWords}.title`)}
                     </Button>
                 </AdminCard>
             ) : null}

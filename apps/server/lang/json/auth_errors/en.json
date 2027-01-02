@@ -46,5 +46,8 @@
     "auth_errors.server_error": "Something went wrong on our side. Please try again in a moment.",
     "auth_errors.use_pin": "Use your PIN.",
     "auth_errors.cannot_lock_self": "You cannot lock your own account.",
-    "auth_errors.validation_failed": "Some details are not right. Check them and try again."
+    "auth_errors.validation_failed": "Some details are not right. Check them and try again.",
+    "auth_errors.look_up_first": "Look the patient up first.",
+    "auth_errors.help_own_family": "You cannot do this for yourself or your own family. Ask another health worker.",
+    "auth_errors.help_new_code": "This number has changed since the code was sent. Send a new code."
 }

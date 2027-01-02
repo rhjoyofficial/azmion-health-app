@@ -212,10 +212,12 @@ return [
             'nice' => 0,
         ],
 
-        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them.
+        // Sign-in codes, a dangerous value, a ring (plan-WP-15 decision 44): workers of their own, so nothing stands before them. They go on
+        // in maintenance mode: the escalation of a dangerous value runs then too, and its SMS must not wait (plan-WP-18 decision 35).
         'supervisor-critical' => [
             'connection' => 'redis',
             'queue' => [QueueName::Critical->value],
+            'force' => true,
             'balance' => false,
             'maxProcesses' => 1,
             'maxTime' => 0,
@@ -270,6 +272,20 @@ return [
             'nice' => 0,
         ],
 
+        // Reports of the staff as files (plan-WP-24 decision 11): the same shape as "my data", and a worker of its own beside it.
+        'supervisor-report-files' => [
+            'connection' => 'redis-reports',
+            'queue' => [QueueName::ReportFiles->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 300,
+            'nice' => 0,
+        ],
+
         // Films: one worker, because there is one film cutter and one folder for it (plan-WP-23 decisions 6 and 7).
         'supervisor-media' => [
             'connection' => 'redis-media',
@@ -298,6 +314,63 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // The AI service (plan-WP-20 decision 3). No worker waits for a long answer: the job goes back and asks again. How many calls
+        // go at once is a matter of the machine the service stands on, so it is a value of the environment.
+        'supervisor-ai' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Ai->value],
+            'balance' => false,
+            'maxProcesses' => max(1, (int) env('AI_WORKERS', 2)),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
+        // A patient waits at the helper (plan-WP-21): the same way of working, with workers of its own.
+        'supervisor-ai-chat' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::AiChat->value],
+            'balance' => false,
+            'maxProcesses' => max(1, (int) env('AI_CHAT_WORKERS', 2)),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
+        // The video call (plan-WP-16): looks at rooms, rings, and ends that nobody decided. One look asks the call server once.
+        'supervisor-calls' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Calls->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 30,
+            'nice' => 0,
+        ],
+
+        // Recordings (plan-WP-16 decision 27). How many workers is a number of each server: one more machine needs only its number.
+        'supervisor-recordings' => [
+            'connection' => 'redis-recordings',
+            'queue' => [QueueName::Recordings->value],
+            'balance' => false,
+            'maxProcesses' => (int) env('RECORDINGS_WORKERS', 2),
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 600,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -312,6 +385,7 @@ return [
             'supervisor-payments' => [
                 'maxProcesses' => 4,
             ],
+            'supervisor-calls' => ['maxProcesses' => 4],
         ],
 
         'local' => [

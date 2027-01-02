@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments\Support;
 
+use App\Modules\Payments\Contracts\DiscountParts;
+
 /** What OpenRefund is told about a refund of a consult: how much, why, who bears it, where it goes. */
 final readonly class ConsultRefund
 {
     /**
-     * @param  'booking'|'refund_by_hand'  $sourceType  of the entry: the debt of the booking, or the id made with a request by hand
+     * @param  'booking'|'refund_by_hand'|'booking_intervention'  $sourceType  of the entry: the debt of the booking, the id made with a request by hand, or the
+     *                                                                         pass
      * @param  string  $causeRef  `refunds.cause_ref`, the same on every row
      * @param  int  $backTaka  what goes back, an open due of the booking included
      * @param  int  $ownBaseTaka  the base of this refund alone; the row shows it
@@ -18,6 +21,7 @@ final readonly class ConsultRefund
      * @param  bool  $toCard  the way it was paid; false: into the wallet
      * @param  string|null  $approvedBy  null: the system, by a rule
      * @param  array<string, mixed>  $snapshot  the rule as it was, for the row
+     * @param  DiscountParts  $discounts  what goes back of our discounts with it (ConsultMoney)
      */
     public function __construct(
         public string $bookingId,
@@ -35,5 +39,6 @@ final readonly class ConsultRefund
         public ?string $approvedBy = null,
         public bool $needsSecond = false,
         public array $snapshot = [],
+        public DiscountParts $discounts = new DiscountParts,
     ) {}
 }

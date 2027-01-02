@@ -60,10 +60,27 @@ final class GiveConsultConsent
      */
     public function handle(User $giver, string $personId, string $consultId, int $version, string $shownLocale): string
     {
-        return DB::transaction(function () use ($giver, $personId, $consultId, $version, $shownLocale): string {
+        return $this->write($giver, $personId, $consultId, $version, $shownLocale, null);
+    }
+
+    /**
+     * The same yes, read out as a code beside a health worker (plan-WP-24 decision 25): from the person or a manager of the family alone, by the
+     * login whose phone got the code. The caller holds the code (HoldUsedCode) and has seen that it stands for this consult and this text.
+     *
+     * @throws AccountsProblem consent_text_changed, consult_already_begun (409)
+     * @throws NotFoundHttpException this login may not say yes for the person, or the consult is not theirs
+     */
+    public function byCode(User $giver, string $personId, string $consultId, int $version, string $shownLocale, string $codeId): string
+    {
+        return $this->write($giver, $personId, $consultId, $version, $shownLocale, $codeId);
+    }
+
+    private function write(User $giver, string $personId, string $consultId, int $version, string $shownLocale, ?string $codeId): string
+    {
+        return DB::transaction(function () use ($giver, $personId, $consultId, $version, $shownLocale, $codeId): string {
             $this->guard->lock($personId);
             $method = $this->methodFor($giver, $personId);
-            if ($method === null || ! Str::isUuid($consultId)) {
+            if ($method === null || ! Str::isUuid($consultId) || ($codeId !== null && $method !== 'in_app_tick')) {
                 throw new NotFoundHttpException;
             }
             if (! $this->nameConsent->canStill($consultId, $personId)) {
@@ -74,7 +91,7 @@ final class GiveConsultConsent
             if ($text === null || $text->version !== $version) {
                 throw new AccountsProblem('consent_text_changed', 409, 'version');
             }
-            $recordId = $this->record->handle($personId, $text, 'given', $method, 'consult', $giver, consultId: $consultId)->id;
+            $recordId = $this->record->handle($personId, $text, 'given', $codeId === null ? $method : 'patient_otp', 'consult', $giver, consultId: $consultId, proofRef: $codeId)->id;
             if (! $this->nameConsent->handle($consultId, $personId, $recordId)) {
                 throw new AccountsProblem('consult_already_begun', 409);
             }

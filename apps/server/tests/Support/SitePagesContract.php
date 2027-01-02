@@ -18,7 +18,7 @@ final class SitePagesContract
     private const array FILES = ['types/site-pages.d.ts', 'types/site-videos.d.ts', 'types/ui-kit.ts', 'kit/display/doctor-card.tsx'];
 
     /** Where the closed lists of words behind the preferences are written. */
-    private const array WORD_FILES = ['types/ui-kit.ts', 'kit/i18n/format.ts'];
+    private const array WORD_FILES = ['types/ui-kit.ts', 'kit/i18n/format.ts', 'types/site-pages.d.ts'];
 
     /** The video pages have a types file of their own, without a list of components. */
     private const array VIDEO_PAGES = ['website/videos' => 'SiteVideosPageProps', 'website/video' => 'SiteVideoPageProps'];
@@ -28,7 +28,7 @@ final class SitePagesContract
 
     private const array DAYS = ['publishedOn', 'availableFrom', 'first', 'last'];
 
-    private const array MOMENTS = ['nextFreeAt', 'expiresAt'];
+    private const array MOMENTS = ['nextFreeAt'];
 
     private static ?PagesContract $reader = null;
 

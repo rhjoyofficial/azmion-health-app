@@ -11,6 +11,7 @@ use App\Core\Http\Paginated;
 use App\Core\Notify\MessageState;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\NotificationTemplate;
+use App\Core\Notify\NoticeRules;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
@@ -28,7 +29,7 @@ final class ListMessages
     /** What we write ourselves; a service adds words of its own after a clear "no", those can be read but not filtered. */
     public const array REASONS = [
         'too_late', 'no_text', 'no_number', 'no_address', 'number_changed', 'address_changed', 'switched_off', 'not_in_circle', 'not_true_any_more',
-        'nobody_to_ask', 'person_limit', 'day_limit', 'number_limit', 'no_service', 'sample', 'erased', 'too_fast', 'finished', 'not_recorded',
+        'nobody_to_ask', 'person_limit', 'day_limit', 'number_limit', 'no_service', 'sample', 'erased', 'too_fast', 'finished', 'not_recorded', 'sms_off',
     ];
 
     /** A number that asked for more codes than a day allows (reason `number_limit`). */
@@ -43,19 +44,19 @@ final class ListMessages
         $page = ListQuery::from($request)->defaultSort('-id')->filters([
             'status' => fn (Builder $query, string $state): Builder => $query->where('status', MessageState::tryFrom($state)->value ?? throw self::unknown('status')),
             'channel' => fn (Builder $query, string $channel): Builder => $query->where('channel', in_array($channel, ['sms', 'email'], true) ? $channel : throw self::unknown('channel')),
-            'template' => fn (Builder $query, string $key): Builder => $query->where('template_key', $key),
+            'template' => fn (Builder $query, string $key): Builder => $query->whereIn('template_key', NoticeRules::keysShownAs($key)),
             'reason' => fn (Builder $query, string $reason): Builder => $query->whereIn('reason', in_array($reason, self::REASONS, true) ? [$reason, "after_unknown_{$reason}"] : throw self::unknown('reason')),
         ])->cursor(self::rows($numberHash));
 
-        $names = $this->names->of(array_values(array_unique(array_map(static fn (MessageLog $row): string => $row->template_key, $page->data))));
+        $names = $this->names->of(array_values(array_unique(array_map(static fn (MessageLog $row): string => NoticeRules::shownAs($row->template_key), $page->data))));
 
         /** @var Paginated<array<string, mixed>> $rows */
         $rows = new Paginated(array_map(static fn (MessageLog $row): array => [
             'id' => $row->id,
             'at' => DhakaTime::toDhaka($row->created_at)->toIso8601String(),
             'channel' => $row->channel,
-            'template' => $row->template_key,
-            'name' => $names[$row->template_key],
+            'template' => NoticeRules::shownAs($row->template_key),
+            'name' => $names[NoticeRules::shownAs($row->template_key)],
             'to' => $row->to_masked,
             // Kept for a patient under a legal hold, whose reader was erased (EndMessagesOf): nobody is named in it any more.
             'is_receiver_erased' => $row->to_masked === null && $row->user_id === null,

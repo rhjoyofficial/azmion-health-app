@@ -8,9 +8,11 @@ declare(strict_types=1);
 use App\Core\Http\Middleware\Idempotency;
 use App\Core\Http\Middleware\SignedPlayAddress;
 use App\Modules\Education\Http\Controllers\Admin\FilmRunController;
+use App\Modules\Education\Http\Controllers\Admin\PublicSwitchController;
 use App\Modules\Education\Http\Controllers\Admin\ShownPersonController;
 use App\Modules\Education\Http\Controllers\Admin\StaffPreviewController;
 use App\Modules\Education\Http\Controllers\Admin\VideoLibraryController;
+use App\Modules\Education\Http\Controllers\Admin\VideoReportsController;
 use App\Modules\Education\Http\Controllers\Admin\VideoReviewController;
 use App\Modules\Education\Http\Controllers\Admin\VideoTopicsController;
 use App\Modules\Education\Http\Controllers\CaptionsController;
@@ -34,6 +36,9 @@ Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUu
         Route::get('review', [VideoReviewController::class, 'index'])->middleware([$decide, 'throttle:api'])->defaults('surface', 'admin')->name('review.index');
         Route::post('{video}/review', [VideoReviewController::class, 'store'])->middleware([$decide, 'throttle:api', Idempotency::class])->defaults('surface', 'admin')->name('review.store');
 
+        Route::get('reports', [VideoReportsController::class, 'index'])->middleware([$read, 'throttle:api'])->defaults('surface', 'admin')->name('reports.index');
+        Route::post('{video}/reports/answer', [VideoReportsController::class, 'answer'])->middleware([$moderate, 'throttle:api', Idempotency::class])->defaults('surface', 'admin')->name('reports.answer');
+
         Route::get('topics', [VideoTopicsController::class, 'index'])->middleware([...$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.index');
         Route::post('topics', [VideoTopicsController::class, 'store'])->middleware([...$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.store');
         Route::patch('topics/{topic}', [VideoTopicsController::class, 'update'])->middleware([...$topics, 'throttle:api'])->defaults('surface', 'admin')->name('topics.update');
@@ -52,6 +57,9 @@ Route::prefix('admin/videos')->name('admin.videos.')->middleware($door)->whereUu
 
         Route::post('{video}/another-film', [VideoLibraryController::class, 'anotherFilm'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('another_film');
         Route::post('{video}/cover', [VideoLibraryController::class, 'cover'])->middleware([$company, 'throttle:upload'])->defaults('surface', 'admin')->name('cover');
+        Route::delete('{video}/cover', [VideoLibraryController::class, 'filmCover'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('cover.reset');
+        Route::delete('{video}/captions', [CaptionsController::class, 'destroy'])->middleware([$company, 'throttle:api'])->defaults('surface', 'admin')->name('captions.destroy');
+        Route::put('{video}/public', PublicSwitchController::class)->middleware(['can:'.VideoKeys::EDIT_WEBSITE, 'throttle:api'])->defaults('surface', 'admin')->name('public');
         Route::post('{video}/captions', [CaptionsController::class, 'store'])->middleware([$company, 'throttle:upload'])->defaults('surface', 'admin')->name('captions');
         Route::post('{video}/play', [StaffPreviewController::class, 'play'])->middleware([$watch, 'throttle:video_play'])->defaults('surface', 'admin')->name('play');
 

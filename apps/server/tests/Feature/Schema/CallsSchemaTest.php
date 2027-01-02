@@ -87,11 +87,16 @@ describe('consults', function (): void {
     })->with(['in_progress', 'interrupted', 'ended']);
 
     it('refuses closing without the checklist, the close kind or the close time', function (): void {
-        $closed = ['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => CarbonImmutable::now(), 'checklist_done_at' => CarbonImmutable::now()];
+        $closed = [
+            'status' => 'closed', 'close_kind' => 'signed', 'closed_at' => CarbonImmutable::now(), 'checklist_done_at' => CarbonImmutable::now(),
+            'closed_by' => User::factory()->create()->id,
+        ];
 
         schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'checklist_done_at' => null]), 'consults_checklist_check');
-        schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'close_kind' => null]), 'consults_closed_check');
+        schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'close_kind' => null, 'close_reason_enc' => 'x']), 'consults_closed_check');
         schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'closed_at' => null]), 'consults_closed_check');
+        // plan-WP-17 decision 24: who closed it.
+        schemaRefuses(fn () => Consult::factory()->inProgress()->create([...$closed, 'closed_by' => null]), 'consults_closed_by_check');
         schemaAccepts(fn () => Consult::factory()->inProgress()->create($closed));
     });
 
@@ -246,7 +251,8 @@ describe('call_sessions', function (): void {
 
         schemaRefuses(fn () => CallSession::factory()->create(['livekit_room' => $session->livekit_room]), 'call_sessions_livekit_room_unique');
         schemaRefuses(fn () => CallSession::factory()->create(['consult_id' => $session->consult_id]), 'call_sessions_consult_attempt_unique');
-        schemaAccepts(fn () => CallSession::factory()->create(['consult_id' => $session->consult_id, 'attempt_no' => 2]));
+        // One open try per consult since plan-WP-16 (Wp16SchemaTest), so the second one here has ended.
+        schemaAccepts(fn () => CallSession::factory()->create(['consult_id' => $session->consult_id, 'attempt_no' => 2, 'ended_at' => CarbonImmutable::now(), 'end_reason' => 'normal']));
         schemaRefuses(fn () => Consult::query()->whereKey($session->consult_id)->delete(), 'call_sessions_consult_id_foreign');
     });
 });
@@ -432,7 +438,7 @@ describe('recording_tracks', function (): void {
 
         schemaRefuses(fn () => RecordingTrack::factory()->create(['egress_id' => $track->egress_id]), 'recording_tracks_egress_id_unique');
         schemaRefuses(fn () => RecordingTrack::factory()->create([
-            'recording_id' => $track->recording_id, 'call_participant_id' => $track->call_participant_id, 'call_session_id' => $otherSession->id,
+            'recording_id' => $track->recording_id, 'call_participant_id' => $track->call_participant_id, 'call_session_id' => $otherSession->id, 'piece_no' => 2,
         ]), 'recording_tracks_participant_session_foreign');
     });
 
@@ -484,13 +490,13 @@ describe('recording_replays', function (): void {
     it('refuses values outside the rules', function (array $values, string $constraint): void {
         schemaRefuses(fn () => RecordingReplay::factory()->create($values), $constraint);
     })->with([
-        'purpose' => [['purpose' => 'fun'], 'recording_replays_purpose_check'],
+        'kind' => [['kind' => 'fun'], 'recording_replays_kind_check'],
         'status' => [['status' => 'paused'], 'recording_replays_status_check'],
-        'ready without its copy' => [['status' => 'ready'], 'recording_replays_ready_check'],
+        'ready without its time' => [['status' => 'ready'], 'recording_replays_ready_check'],
     ]);
 
-    it('accepts a ready copy with its prefix', function (): void {
-        schemaAccepts(fn () => RecordingReplay::factory()->create(['status' => 'ready', 'hls_prefix' => 'replays/abc/']));
+    it('accepts a ready copy with its time', function (): void {
+        schemaAccepts(fn () => RecordingReplay::factory()->create(['status' => 'ready', 'ready_at' => now()]));
     });
 });
 
@@ -517,7 +523,7 @@ describe('verifier round 1 (WP-04): consult status machine', function (): void {
         if ($from === 'closed') {
             $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
             $consult->refresh()->update(['status' => 'ended', 'ended_at' => now()]);
-            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'no_prescription', 'closed_at' => now(), 'checklist_done_at' => now()]);
+            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'no_prescription', 'closed_at' => now(), 'checklist_done_at' => now(), 'closed_by' => User::factory()->create()->id, 'close_reason_enc' => 'Advice was enough.']);
         }
 
         schemaRefuses(fn () => $consult->refresh()->update(['status' => 'waiting']), "may not move from {$from} to waiting");
@@ -530,7 +536,7 @@ describe('verifier round 1 (WP-04): consult status machine', function (): void {
             $consult->refresh()->update(['status' => 'interrupted']);
             $consult->refresh()->update(['status' => 'in_progress']);
             $consult->refresh()->update(['status' => 'ended', 'ended_at' => now()]);
-            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => now(), 'checklist_done_at' => now()]);
+            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => now(), 'checklist_done_at' => now(), 'closed_by' => User::factory()->create()->id]);
         });
     });
 

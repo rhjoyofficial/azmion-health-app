@@ -9,6 +9,7 @@
     "accounts_errors.consent_draft_open": "এই লেখার একটি খসড়া সংস্করণ আগে থেকেই আছে। আগে সেটি সম্পাদনা বা প্রকাশ করুন।",
     "accounts_errors.consent_purpose_dropped": "নতুন সংস্করণে আগের সংস্করণের সব উদ্দেশ্য থাকতে হবে। নতুন যোগ করা যাবে, বাদ দেওয়া যাবে না।",
     "accounts_errors.consent_required_for_person": "এই মানুষটির জন্য আগে নতুন শর্তে সম্মতি দিতে হবে। তাঁর সম্মতির পাতা খুলুন।",
+    "accounts_errors.consent_text_missing": "সম্মতির লেখাটি পাওয়া যাচ্ছে না। অফিসকে জানান।",
     "accounts_errors.consent_text_changed": "লেখাটি বদলেছে। পাতাটি আবার খুলে নতুন লেখা পড়ে টিক দিন।",
     "accounts_errors.list_changed": "এর মধ্যে এটি বদলে গেছে। এখানে এখনকার তালিকা দেখছেন।",
     "accounts_errors.consent_text_frozen": "এই সংস্করণটি প্রকাশিত বা পুরনো, তাই শুধু পড়া যাবে। লেখা বদলাতে নতুন খসড়া সংস্করণ বানান।",
@@ -94,5 +95,8 @@
     "accounts_errors.sms_unavailable": "এখন এসএমএস পাঠানো যাচ্ছে না, তাই ব্যক্তি তারিখটি জানতে পারবেন না। এসএমএস চালু হলে গ্রহণ করুন।",
     "accounts_errors.same_person": "এই অনুরোধটি আপনি খুলেছেন। অন্য একজন অ্যাডমিনকে এটি গ্রহণ করতে হবে।",
     "accounts_errors.own_deletion_request": "এটি আপনার নিজের অ্যাকাউন্ট, অথবা অনুরোধটি আপনি নিজে করেছেন। অন্য একজন অ্যাডমিনকে এটি গ্রহণ করতে হবে।",
-    "accounts_errors.consult_already_begun": "কল শুরু হয়ে গেছে বা পরামর্শ শেষ। কিছু সংরক্ষণ হয়নি।"
+    "accounts_errors.consult_already_begun": "কল শুরু হয়ে গেছে বা পরামর্শ শেষ। কিছু সংরক্ষণ হয়নি।",
+    "accounts_errors.signer_unknown": "এই নম্বরের কোনো সই করা কাগজ এই রোগীর নেই।",
+    "accounts_errors.signer_gone": "যে ডাক্তার সই করেছিলেন তিনি এখন এখানে কাজ করেন না। মেডিকেল লিডকে জিজ্ঞাসা করুন।",
+    "accounts_errors.correction_not_made": "এই রোগীর কোনো কাগজের সংশোধন এখনও সই হয়নি। আগে পরামর্শের পাতায় ঠিক করুন।"
 }

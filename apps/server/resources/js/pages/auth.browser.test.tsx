@@ -519,6 +519,7 @@ const shots: Shot[] = [
                 sexes={['female', 'male', 'other']}
                 languages={['bn', 'en']}
                 pinLength={6}
+                takesInvites
                 problem={null}
                 actions={{
                     submit: '/app/sign-up/details',
@@ -704,7 +705,7 @@ const shots: Shot[] = [
         locales: ['en'],
         url: '/console',
         shared: (locale) => signedIn('console', locale),
-        render: (locale) => <ConsoleHome comingIn={words[locale].comingIn} />,
+        render: () => <ConsoleHome day={null} />,
     },
     // DC-32 session ended (the doctor was away past the idle limit)
     {
@@ -887,6 +888,7 @@ const shots: Shot[] = [
                 roles={[...words[locale].roles]}
                 activeRole="ADM"
                 actions={{ setActiveRole: '/admin/active-role' }}
+                lateEmergencies={null}
             />
         ),
     },

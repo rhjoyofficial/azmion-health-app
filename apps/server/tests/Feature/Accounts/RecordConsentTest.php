@@ -13,6 +13,7 @@ use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\ConsentTarget;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -249,8 +250,13 @@ it('needs the proof for a code consent, and the consult and the place in the rec
     $record->handle($person->id, $document, 'given', 'patient_otp', 'consult', $user, consultId: $consult, proofRef: 'proof-of-the-code-7f3a');
     expect(ConsentFixtures::last($person->id)->proof_ref)->toBe('proof-of-the-code-7f3a');
     $this->clock->advance('1 second');
-    $record->handle($person->id, $document, 'given', 'doctor_verbal', 'consult', $user, consultId: $consult, recordingOffsetMs: 1500);
-    expect(ConsentFixtures::last($person->id)->recording_offset_ms)->toBe(1500);
+    // plan-WP-16 decision 24: a spoken yes also names the doctor who heard it, and no other one does.
+    $doctorId = Doctor::factory()->create()->id;
+    expect(fn () => $record->handle($person->id, $document, 'given', 'doctor_verbal', 'consult', $user, consultId: $consult, recordingOffsetMs: 1500))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $record->handle($person->id, $document, 'given', 'in_app_tick', 'consult', $user, consultId: $consult, heardByDoctorId: $doctorId))->toThrow(InvalidArgumentException::class);
+    $record->handle($person->id, $document, 'given', 'doctor_verbal', 'consult', $user, consultId: $consult, recordingOffsetMs: 1500, heardByDoctorId: $doctorId);
+    expect(ConsentFixtures::last($person->id)->recording_offset_ms)->toBe(1500)
+        ->and(ConsentFixtures::last($person->id)->heard_by_doctor_id)->toBe($doctorId);
 
     // The proof is evidence in the row; it is never copied into the audit trail.
     expect(DB::table('audit_logs')->whereRaw("coalesce(before::text, '') || coalesce(after::text, '') || coalesce(reason, '') LIKE '%proof-of-the-code%'")->count())->toBe(0);

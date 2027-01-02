@@ -16,14 +16,14 @@ final class SiteNotFoundController
      * 404 of its own surface).
      */
     public const array OTHER_AREAS = [
-        'app', 'console', 'admin', 'api', 'dev', 'horizon', 'storage', 'sanctum', 'broadcasting', '_inertia', 'build', 'brand', 'media', 'up',
+        'app', 'console', 'admin', 'hw', 'api', 'dev', 'horizon', 'storage', 'sanctum', 'broadcasting', '_inertia', 'build', 'brand', 'media', 'up',
     ];
 
     /**
      * First path parts that only take a POST: opened in a browser they answer 405, and a GET route over them would
      * turn that into a 404. SiteRoutesTest finds a new one that is missing here.
      */
-    public const array POST_ONLY = ['locale', 'sign-out', 'session', 'step-up', 'webhooks'];
+    public const array POST_ONLY = ['locale', 'sign-out', 'session', 'step-up', 'webhooks', 'policy-reports'];
 
     public function __invoke(): never
     {

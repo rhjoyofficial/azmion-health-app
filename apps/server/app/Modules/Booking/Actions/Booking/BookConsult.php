@@ -25,9 +25,11 @@ use App\Modules\Booking\Support\BookingLabel;
 use App\Modules\Booking\Support\BookingNumber;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\DangerGate;
+use App\Modules\Booking\Support\DoctorOfOwnSide;
 use App\Modules\Booking\Support\PaidBy;
 use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Booking\Support\TimeOrder;
+use App\Modules\Booking\Support\UnpaidLimit;
 use App\Modules\Booking\Support\UpcomingBookings;
 use App\Modules\Calls\Actions\OpenConsult;
 use App\Modules\Doctors\Contracts\SlotOffer;
@@ -53,7 +55,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class BookConsult
 {
     /** Read in one statement once both locks are held; what the slot decides is read after the hold. */
-    private const array SETTINGS = [...DangerGate::SETTINGS, ...SlotDesk::SETTINGS, 'booking.max_unpaid', 'booking.max_lapsed_per_day', 'booking.hold_minutes'];
+    private const array SETTINGS = [...DangerGate::SETTINGS, ...SlotDesk::SETTINGS, ...UnpaidLimit::SETTINGS, 'booking.hold_minutes'];
 
     public function __construct(
         private readonly PersonGuard $guard,
@@ -63,8 +65,10 @@ final class BookConsult
         private readonly ConsentStatus $consent,
         private readonly CheckCoverage $coverage,
         private readonly DangerGate $danger,
+        private readonly UnpaidLimit $unpaid,
         private readonly UpcomingBookings $upcoming,
         private readonly SlotDesk $slots,
+        private readonly DoctorOfOwnSide $ownSide,
         private readonly FeeLookup $fees,
         private readonly PaymentDoor $payments,
         private readonly SettingsService $settings,
@@ -76,7 +80,7 @@ final class BookConsult
     ) {}
 
     /**
-     * @throws BookingProblem payments_not_open, consent_due, too_many_unpaid, time_clash, slot_taken, price_changed (409);
+     * @throws BookingProblem payments_not_open, consent_due, too_many_unpaid, time_clash, slot_taken, own_doctor, price_changed (409);
      *                        outside_coverage, danger_check_due (422)
      * @throws NotFoundHttpException this login does not act for the person
      */
@@ -91,6 +95,8 @@ final class BookConsult
             $person = $this->guard->hold($personId);
             $basis = $this->access->side($booker, $personId);
             $this->signedIn->assert($booker->id);
+            // Asked here too, so that no caller can name a health worker without a session that is held to the end.
+            $order->assist?->hold();
             // Both locks are ours: nothing is waited for between here and the hold.
             $this->settings->readAhead(self::SETTINGS);
             if (! $this->bookable->is($personId)) {
@@ -104,7 +110,7 @@ final class BookConsult
                 throw new BookingProblem('outside_coverage', 422, 'area');
             }
             $danger = $this->danger->pass($personId, $booker->id, $order->dangerCheckId);
-            $this->assertNotTooMany($booker);
+            $this->unpaid->assert($booker);
             // Before the hold: whoever taps twice hears of the clash, not "somebody took it".
             if ($this->upcoming->clashes($personId, $order->slotId)) {
                 throw BookingProblem::timeClash($basis, $person->display_name);
@@ -113,6 +119,7 @@ final class BookConsult
             $now = $this->clock->now();
             $payBy = $now->addMinutes($this->settings->int('booking.hold_minutes'));
             $slot = $this->slots->hold($order->slotId, $order->mode, $payBy, $payBy) ?? throw new BookingProblem('slot_taken', field: 'slot');
+            $this->ownSide->assertNot($slot->doctorId, $personId, $booker);
             // After the hold, which may have waited for somebody else.
             $this->settings->readAhead([...RuleSnapshot::SETTINGS, ...OpenConsult::SETTINGS], SettingScope::lookup(speciality: $slot->specialityId));
             $quote = $this->fees->for($slot->doctorId, $slot->specialityId, BookingKindRule::feeKind($order->kind), $order->mode, $now);
@@ -129,20 +136,6 @@ final class BookConsult
         }, 3);
 
         return Booking::query()->findOrFail($bookingId);
-    }
-
-    /** The count holds to the commit: StillSignedIn has written the row of this login. */
-    private function assertNotTooMany(User $booker): void
-    {
-        $most = $this->settings->int('booking.max_unpaid');
-        if ($this->upcoming->unpaidOf($booker->id) >= $most) {
-            throw new BookingProblem('too_many_unpaid', field: 'unpaid', facts: ['reason' => 'unpaid', 'limit' => $most]);
-        }
-        $most = $this->settings->int('booking.max_lapsed_per_day');
-        $again = $this->upcoming->mayHoldAgainAt($booker->id, $most);
-        if ($again !== null) {
-            throw BookingProblem::tooManyLetGo($most, $again, (string) $this->settings->get('brand.support_phone'));
-        }
     }
 
     private function write(User $booker, PersonBasis $basis, string $personId, string $upazilaId, TimeOrder $order, SlotOffer $slot, FeeQuote $quote, string $danger, CarbonImmutable $payBy): Booking

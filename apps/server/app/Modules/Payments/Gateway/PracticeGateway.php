@@ -25,7 +25,8 @@ use Illuminate\Support\Str;
  */
 final class PracticeGateway implements PaymentGateway
 {
-    private const int DAYS = 40;
+    /** How long it remembers a payment: a consult is booked weeks ahead, and its refund may come long after. */
+    private const int DAYS = 200;
 
     public function __construct(private readonly Repository $memory, private readonly Clock $clock) {}
 
@@ -138,7 +139,7 @@ final class PracticeGateway implements PaymentGateway
         return match ($how) {
             PracticeRefund::Refunded => new BankRefund('done', self::reference($order->refundNo)),
             PracticeRefund::OnItsWay => new BankRefund('processing', self::reference($order->refundNo)),
-            PracticeRefund::Cancelled => throw new GatewayFailed('refund_cancelled'),
+            PracticeRefund::Cancelled => throw new GatewayFailed(GatewayFailed::REFUND_CANCELLED),
             default => throw new GatewayFailed('no answer'),
         };
     }

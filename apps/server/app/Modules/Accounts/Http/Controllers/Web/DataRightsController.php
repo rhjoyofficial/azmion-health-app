@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\DataRights\CancelDataRequest;
@@ -32,7 +33,7 @@ use Symfony\Component\HttpFoundation\Response as Answer;
  */
 final class DataRightsController
 {
-    public function index(Request $request, DataRightsLists $lists, DataRequestRows $rows, SettingsService $settings, FamilySuccessor $successor): Response
+    public function index(Request $request, DataRightsLists $lists, DataRequestRows $rows, SettingsService $settings, FamilySuccessor $successor, PersonDataRegistry $registry): Response
     {
         $viewer = AccountPages::user($request);
         $page = $lists->requests($viewer, ListQuery::from($request));
@@ -47,9 +48,12 @@ final class DataRightsController
         return AccountPages::render('data-rights', [
             'tabs' => AccountPages::tabs(BindDataSubject::person($request)),
             'people' => array_map(fn (array $person): array => [
-                ...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests", ...($person['personId'] === $own ? ['soleManagerOf' => $sole, 'handOverFirst' => $handOver] : []),
+                ...$person, ...($person['removed'] || ($warnings = $registry->warningsFor($person['personId'], $viewer->id)) === [] ? [] : ['deletionWarnings' => $warnings]),
+                'requestUrl' => "/app/people/{$person['personId']}/data-requests", ...($person['personId'] === $own ? ['soleManagerOf' => $sole, 'handOverFirst' => $handOver] : []),
             ], $people),
             'deletionWaitDays' => $settings->int('data_rights.deletion_wait_days'),
+            // What was deleted lives on in sealed copies for so long (plan-WP-25); whoever asks for a deletion is told.
+            'copyDays' => $settings->int('retention.backups.days'),
             'selectedPersonId' => self::selected($request->query('person'), $people),
             'requests' => ['data' => $rows->forPage($page->data, $viewer), 'meta' => $page->meta, 'links' => $page->links],
             'exportLinkHours' => $settings->int('data_rights.export_link_hours'),

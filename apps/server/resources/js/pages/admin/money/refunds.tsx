@@ -27,6 +27,7 @@ import {
     Waiting,
     useDecide,
 } from './parts';
+import { LeftShares } from './left-shares';
 import { OpenRequest } from './request';
 
 const ALLOWED = { filters: ['status'], sorts: [] };
@@ -44,6 +45,7 @@ export default function FinanceRefunds({
     waiting,
     stuck,
     requests,
+    leftShares,
     request,
     refunds,
 }: FinanceRefundsPage) {
@@ -83,6 +85,7 @@ export default function FinanceRefunds({
                 <OpenRequest request={request} decide={decide} />
             )}
             <Waiting list={waiting} decide={decide} />
+            <LeftShares list={leftShares} decide={decide} />
             <section className="flex flex-col gap-3">
                 <h2 className="text-h2 text-text-primary">
                     {t('money_office.stuck.title')}

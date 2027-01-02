@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -24,6 +26,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $reported_by
  * @property string|null $consult_id
  * @property string|null $person_id
+ * @property string|null $duty_shift_id
+ * @property string|null $complaint_id
+ * @property string|null $emergency_access_id
  * @property string $severity
  * @property string $category
  * @property string $description_enc
@@ -36,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(IncidentFactory::class)]
-final class Incident extends Model
+final class Incident extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<IncidentFactory> */
     use HasFactory, ModuleRecord;
@@ -46,6 +51,12 @@ final class Incident extends Model
     protected $guarded = [];
 
     protected $hidden = ['description_enc', 'root_cause_enc', 'actions_enc'];
+
+    /** The number alone. What kind it was and how bad says something about a patient, so it stays hashed. */
+    public function auditFields(): array
+    {
+        return ['number' => AuditField::Clear];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

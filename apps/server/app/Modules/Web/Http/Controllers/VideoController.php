@@ -14,7 +14,6 @@ use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteProps;
 use App\Modules\Web\Support\SiteUrl;
 use App\Modules\Web\Support\VideoCards;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -70,6 +69,7 @@ final class VideoController
             'description' => $shown['description'],
             'picture' => $this->cards->picture($shown['id'], $shown['cover'], $lowData),
             'bytes' => ['standard' => $shown['files']['standard']['bytes'], 'lowData' => $shown['files']['low_data']['bytes']],
+            'captionsUrl' => $shown['captionsId'] === null ? null : SiteUrl::other('public.video.captions', ['video' => $shown['id']]),
             'more' => fn (): array => $this->cards->of(
                 $this->videos->more($shown['id'], $locale, $this->settings->int('site.video_more_count')), $locale, $lowData,
             ),
@@ -78,7 +78,7 @@ final class VideoController
         ]);
     }
 
-    /** @return array{standard: string, lowData: string, expiresAt: string} */
+    /** @return array{standard: string, lowData: string} */
     private function addresses(string $standardId, string $lowDataId, int $seconds): array
     {
         $files = StoredFile::query()->findMany([$standardId, $lowDataId])->keyBy('id');
@@ -86,13 +86,7 @@ final class VideoController
             fn (string $id): string => $this->files->playLink($files->get($id) ?? abort(404), 'public.video.play', $seconds),
             [$standardId, $lowDataId],
         );
-        parse_str((string) parse_url($standard, PHP_URL_QUERY), $query);
-        $expires = is_string($query['expires'] ?? null) ? (int) $query['expires'] : 0;
 
-        return [
-            'standard' => $standard,
-            'lowData' => $lowData,
-            'expiresAt' => CarbonImmutable::createFromTimestampUTC($expires)->toIso8601ZuluString(),
-        ];
+        return ['standard' => $standard, 'lowData' => $lowData];
     }
 }

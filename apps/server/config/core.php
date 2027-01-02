@@ -17,6 +17,9 @@ return [
         'seal_timezone' => 'Asia/Dhaka',
     ],
 
+    // What a browser may do on our pages (Core PagePolicy): `strict` stops what is not allowed, anything else only tells.
+    'page_policy' => env('PAGE_POLICY', 'report'),
+
     // Blind indexes (`*_hash` next to `*_enc`, spec/02 section 1): HMAC-SHA256 with this key, separate from APP_KEY
     // and from the audit key (WP-03). Rotating it means re-hashing every row from its decrypted value.
     'blind_index' => [
@@ -66,8 +69,10 @@ return [
     // wp11-wp18-3: the website, the videos and the papers joined, one value for all of them.
     // wp11-wp12a-wp23-wp18-1: the bookings beside them (plan-WP-12): the consent of a consult, the notices about bookings, the general form.
     // wp11-wp12a-wp23-wp18-1: the videos of the sample doctors in every state (plan-WP-23).
+    // wp11-wp12a-wp13a-wp15b-wp23-wp18-2: something for every desk of support (plan-WP-15): conversations, a call to make, complaints, messages.
+    // wp18-2: the measured values of the sample patient (plan-WP-18, part 18b).
     'sample' => [
-        'seed_version' => 'wp11-wp12a-wp13a-wp23-wp18-1',
+        'seed_version' => 'wp11-wp12a-wp13a-wp15b-wp23-wp18-2',
         // The sample login PIN (plan-WP-05 decision 24, plan-WP-07 decision 41 and R27: no password any more): only from
         // the environment, never in git. scripts/setup-local.ps1 draws one the PIN rules accept into apps/server/.env;
         // phpunit.xml carries a throwaway test value. The seed refuses a missing or too-easy PIN and stores it only as
@@ -75,9 +80,37 @@ return [
         'login_pin' => env('SAMPLE_LOGIN_PIN'),
     ],
 
+    // The seal of a signed prescription (plan-WP-17 decision 23): the number of the key and the 32 secret bytes in base64, only from the
+    // environment. Its public part stands in database/data/rx-seal-keys.php. Without both nobody signs on a real website.
+    'rx_seal' => [
+        'key_id' => env('RX_SEAL_KEY_ID'),
+        'secret' => env('RX_SEAL_SECRET'),
+        // Where the hashes of each day are written down, outside the database (prescriptions:verify).
+        'list_disk' => env('RX_SEAL_LIST_DISK', 'local'),
+    ],
+
+    // Backups (plan-WP-25). Where the deletion log lies outside the database, and the folders of the copies: names of disks and folders only.
+    // The key of the copies is an environment value of the containers that use it and never comes near the app.
+    'backup' => [
+        'outside_disk' => env('BACKUP_OUTSIDE_DISK', 'backup'),
+    ],
+
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
     'files' => [
-        'disk' => 's3',
+        // Which store (config/filesystems.php) each bucket lies in, one line for each. Recordings fill the disk, so they may move to
+        // another store alone (plan-WP-16 decision 27, with the way to move). A bucket without a line stops the start of the app.
+        'disks' => [
+            'vault' => env('FILES_DISK_VAULT', 's3'),
+            'clinical-docs' => env('FILES_DISK_CLINICAL_DOCS', 's3'),
+            'recordings' => env('FILES_DISK_RECORDINGS', 's3'),
+            'replay-cache' => env('FILES_DISK_REPLAY_CACHE', 's3'),
+            'staging' => env('FILES_DISK_STAGING', 's3'),
+            'exports' => env('FILES_DISK_EXPORTS', 's3'),
+            'public-media' => env('FILES_DISK_PUBLIC_MEDIA', 's3'),
+            'backups' => env('FILES_DISK_BACKUPS', 's3'),
+            'health-videos' => env('FILES_DISK_HEALTH_VIDEOS', 's3'),
+            'intake' => env('FILES_DISK_INTAKE', 's3'),
+        ],
         // What anybody may read without signing in (FileStore::play() and servePublic(): at most 1 MB of a video, a picture)
         // waits this long for the storage and is asked for once, so a dead storage cannot hold every worker. Private files
         // have no such limit: a long recording may take its time.
@@ -100,6 +133,8 @@ return [
             'public-media' => env('FILES_BUCKET_PUBLIC_MEDIA', 'dorodi-public-media'),
             'backups' => env('FILES_BUCKET_BACKUPS', 'dorodi-backups'),
             'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'dorodi-health-videos'),
+            // Where the recorder puts its files in clear, with a key that can only write; no row of `files` lies here (Intake).
+            'intake' => env('FILES_BUCKET_INTAKE', 'dorodi-intake'),
         ],
         // Uploads worked on at the same time, all servers together: pictures redrawn (about 36 MiB each) and original PDFs
         // checked (about 19 MiB for a scan of 10 MB, more for a hostile file). Each one holds a PHP worker.
@@ -114,9 +149,26 @@ return [
         'total_seconds' => 20,
     ],
 
+    // The container `ai` (services/ai; plan-WP-20 decisions 1 to 3): it knows nothing and reaches nobody.
+    'ai' => [
+        'url' => env('AI_SERVICE_URL', 'http://ai:8000'),
+        // One secret for each direction, 32 characters or more (scripts/setup-local.ps1 makes them).
+        'request_secret' => env('AI_REQUEST_SECRET'),
+        'answer_secret' => env('AI_ANSWER_SECRET'),
+        'connect_seconds' => 2,
+        // Longer than the service holds a task back before it says "still running" (10), shorter than the job that waits for it.
+        'total_seconds' => 15,
+        'delete_seconds' => 5,
+    ],
+
     // The folder PHP and the film cutter share: `in`, `out` and `signs` (plan-WP-23 decision 6, infra/local/compose.yaml).
     'films' => [
         'folder' => env('FILM_FOLDER', '/var/films'),
+    ],
+
+    // The same for the film joiner, in memory: the pieces of one recording lie there in clear for seconds (plan-WP-16 decision 32).
+    'recordings' => [
+        'folder' => env('RECORDINGS_FOLDER', '/var/recordings'),
     ],
 
 ];

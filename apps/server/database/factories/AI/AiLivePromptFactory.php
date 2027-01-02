@@ -24,7 +24,7 @@ final class AiLivePromptFactory extends Factory
     {
         return [
             'consult_id' => Consult::factory()->inProgress(),
-            'ai_job_id' => fn (array $attributes) => AiJob::factory()->create(['kind' => 'live_transcript', 'consult_id' => $attributes['consult_id']])->id,
+            'ai_job_id' => fn (array $attributes) => AiJob::factory()->create(['kind' => 'live_transcript', 'capability' => 'doctor.live_transcript', 'consult_id' => $attributes['consult_id']])->id,
             'kind' => 'ask_about',
             'text_enc' => 'Sample hint',
             'source_segment_ids' => [],

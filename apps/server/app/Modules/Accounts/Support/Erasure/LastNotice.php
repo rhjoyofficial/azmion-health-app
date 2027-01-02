@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Support\Erasure;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\DeletionChecks;
 use App\Modules\Accounts\Support\FormerFamily;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,8 @@ final class LastNotice
         }
         $keepers = self::ids($this->checks->keepers($person->id));
 
-        return $keepers !== [] && $this->reached($request, $keepers);
+        // After a restore nobody can press Keep, so nobody has to be left who could.
+        return ($keepers !== [] || $request->getAttribute('origin') === DataRequests::RESTORE) && $this->reached($request, $keepers);
     }
 
     /**

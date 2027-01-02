@@ -10,6 +10,7 @@ use App\Core\Ledger\EntryKind;
 use App\Core\Ledger\JournalLine;
 use App\Core\Ledger\LedgerAccounts;
 use App\Core\Ledger\LedgerPoster;
+use App\Modules\Payments\Contracts\DiscountParts;
 use LogicException;
 
 /**
@@ -33,6 +34,11 @@ final class Postings
 
     public const string OUR_CHARGE = '4100-platform-fee-revenue';
 
+    /** What we owe a partner for paid orders, until it is paid out. */
+    public const string PARTNER = '2300-partner-payable';
+
+    private const string COMMISSION = '4140-service-commission';
+
     private const string BANK = '1000-bank';
 
     private const string DUES = '1200-patient-dues-receivable';
@@ -50,6 +56,12 @@ final class Postings
     private const string DUTY_HOURS = '5140-duty-hours';
 
     private const string GOODWILL = '5150-goodwill';
+
+    private const string TIERS = '5100-perk-discount-expense';
+
+    private const string COUPONS = '5105-coupon-promo-expense';
+
+    private const string TOKENS = '5130-token-reward-expense';
 
     public function __construct(private readonly LedgerPoster $ledger, private readonly LedgerAccounts $accounts) {}
 
@@ -70,20 +82,41 @@ final class Postings
      *
      * With `pass_through` the money goes to the doctor and our charge at once, in one entry (decision 18).
      *
+     * @param  int  $listTaka  the price before our discounts
+     * @param  DiscountParts  $ours  what we pay of it (plan-WP-14 decision 3); the purse holds the rest
      * @return string the entry in which the doctor's share stands; without a share, that of the payment
      */
-    public function consultPaid(string $checkoutId, int $priceTaka, Purse $purse, ConsultShare $share): string
+    public function consultPaid(string $checkoutId, int $listTaka, Purse $purse, ConsultShare $share, DiscountParts $ours = new DiscountParts): string
     {
-        $debit = $this->fromPurse($purse, $priceTaka);
+        $debit = [...$this->fromPurse($purse, $listTaka - $ours->total()), ...$this->discounts($ours)];
         if ($share->passThrough) {
             return $this->post(EntryKind::CheckoutSettled, 'checkout', $checkoutId, $debit, [
-                [self::DOCTOR_WAITING, $share->doctorId, $share->taka], [self::OUR_CHARGE, null, $priceTaka - $share->taka],
+                [self::DOCTOR_WAITING, $share->doctorId, $share->taka], [self::OUR_CHARGE, null, $listTaka - $share->taka],
             ]);
         }
-        $paid = $this->post(EntryKind::CheckoutSettled, 'checkout', $checkoutId, $debit, [[self::OUR_REVENUE, null, $priceTaka]]);
+        $paid = $this->post(EntryKind::CheckoutSettled, 'checkout', $checkoutId, $debit, [[self::OUR_REVENUE, null, $listTaka]]);
 
         return $share->taka === 0 ? $paid
             : $this->move(EntryKind::FeeSplit, 'checkout', $checkoutId, [self::OUR_REVENUE, null], [self::DOCTOR_WAITING, $share->doctorId], $share->taka);
+    }
+
+    /** An order at a partner is paid (plan-WP-22 decision 19): the partner's part and ours, in one entry. */
+    public function sale(string $checkoutId, int $priceTaka, Purse $purse, string $partnerId, int $partnerTaka): string
+    {
+        return $this->post(EntryKind::ServiceOrder, 'checkout', $checkoutId, $this->fromPurse($purse, $priceTaka),
+            [[self::PARTNER, $partnerId, $partnerTaka], [self::COMMISSION, null, $priceTaka - $partnerTaka]]);
+    }
+
+    /**
+     * An order at a partner has ended and money goes back (plan-WP-22 decision 23), from both in the shares it came in.
+     *
+     * @param  int  $ofPartnerTaka  the partner's part of what goes back
+     * @param  int  $fromPartnerTaka  what of that part still lies with us; the rest is goodwill
+     */
+    public function saleBack(string $orderId, string $partnerId, int $ofPartnerTaka, int $fromPartnerTaka, MoneyBack $back): string
+    {
+        return $this->post(EntryKind::Refund, 'service_order', $orderId, [[self::PARTNER, $partnerId, $fromPartnerTaka],
+            [self::COMMISSION, null, $back->total() - $ofPartnerTaka], [self::GOODWILL, null, $ofPartnerTaka - $fromPartnerTaka]], $this->goingBack($back));
     }
 
     /** P5: the bank has money of a patient and it buys nothing. We owe it back. */
@@ -95,7 +128,7 @@ final class Postings
     /**
      * P6, P6b, P6c, P6d, P8: it is decided that money goes back for a consult.
      *
-     * @param  'booking'|'refund_by_hand'  $sourceType  the debt of a booking, or the id made with a request by hand
+     * @param  'booking'|'refund_by_hand'|'booking_intervention'  $sourceType  the debt of a booking, the id made with a request by hand, or a pass to a cheaper doctor
      * @param  int  $doctorTaka  what is taken from the doctor (RefundParts)
      * @param  int  $leftToUsTaka  what this booking still leaves to us, read under the locks of this transaction
      * @return string|null null: nothing moves
@@ -235,6 +268,12 @@ final class Postings
         return $this->move(EntryKind::WalletAdjusted, 'wallet_adjustment', $sourceId, [self::GOODWILL, null], [self::WALLET, $userId], $taka, $by);
     }
 
+    /** P19 the other way: what was put into a wallet by mistake goes out of it again. */
+    public function walletCorrected(string $sourceId, string $userId, int $taka, ?string $by = null): string
+    {
+        return $this->move(EntryKind::WalletAdjusted, 'wallet_adjustment', $sourceId, [self::WALLET, $userId], [self::GOODWILL, null], $taka, $by);
+    }
+
     /**
      * "Our line" of P6 to P10: what is missing on the debit side is ours, but only as much as this booking still leaves to us; the rest
      * is goodwill. No booking takes from our revenue what another one left there. Too much on the debit side is revenue.
@@ -263,7 +302,13 @@ final class Postings
             $lines[] = [self::WALLET, $userId, $taka];
         }
 
-        return $lines;
+        return [...$lines, ...$this->discounts($back->discounts)];
+    }
+
+    /** @return list<array{string, string|null, int}> */
+    private function discounts(DiscountParts $parts): array
+    {
+        return [[self::TIERS, null, $parts->tierTaka], [self::COUPONS, null, $parts->couponTaka], [self::TOKENS, null, $parts->tokenTaka]];
     }
 
     /** @return list<array{string, string|null, int}> */

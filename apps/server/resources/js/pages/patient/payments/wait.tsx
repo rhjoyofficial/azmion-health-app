@@ -18,6 +18,7 @@ const icons: Record<PaymentStateAnswer['ends'], typeof Clock> = {
     paid: CircleCheck,
     failed: TriangleAlert,
     held: Clock,
+    wrong_sum: TriangleAlert,
     unused: Clock,
     over: TriangleAlert,
 };
@@ -62,7 +63,13 @@ export default function Wait(props: WaitPage) {
                             </span>
                         </h2>
                         <p className="text-body text-text-primary">
-                            {t(`payments.wait.${says}_body`)}
+                            {t(
+                                says === 'paid' && props.isOrder
+                                    ? 'payments.wait.paid_order_body'
+                                    : says === 'paid' && props.isChat
+                                      ? 'payments.wait.paid_chat_body'
+                                      : `payments.wait.${says}_body`,
+                            )}
                         </p>
                     </div>
                     {isLost ? (
@@ -88,19 +95,27 @@ export default function Wait(props: WaitPage) {
                                 className={wrapButton}
                             >
                                 <Link href={props.bookingUrl}>
-                                    {t('payments.open_booking')}
+                                    {t(
+                                        props.isOrder
+                                            ? 'payments.open_order'
+                                            : props.isChat
+                                              ? 'payments.open_chat'
+                                              : 'payments.open_booking',
+                                    )}
                                 </Link>
                             </Button>
                         )}
-                        <Button
-                            asChild
-                            variant="secondary"
-                            className={wrapButton}
-                        >
-                            <Link href={props.paymentUrl}>
-                                {t('payments.wait.money')}
-                            </Link>
-                        </Button>
+                        {props.paymentUrl === null ? null : (
+                            <Button
+                                asChild
+                                variant="secondary"
+                                className={wrapButton}
+                            >
+                                <Link href={props.paymentUrl}>
+                                    {t('payments.wait.money')}
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 </AccountCard>
             </div>

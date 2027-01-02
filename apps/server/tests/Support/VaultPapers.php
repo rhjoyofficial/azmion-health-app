@@ -109,7 +109,7 @@ final class VaultPapers
     /** Whether the bytes are in the bucket. */
     public static function hasObject(StoredFile $file): bool
     {
-        $base = config('filesystems.disks.'.config('core.files.disk'));
+        $base = config('filesystems.disks.'.config('core.files.disks.vault'));
 
         return Storage::build(['bucket' => $file->bucket->s3Name(), 'throw' => true] + (is_array($base) ? $base : []))->exists($file->object_key);
     }

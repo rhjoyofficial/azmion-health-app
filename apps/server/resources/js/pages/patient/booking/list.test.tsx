@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
+import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import BookingList from './list';
@@ -53,6 +54,38 @@ it('says the state in words, and until when to pay', () => {
     ).toHaveAttribute('href', '/app/people/p1/bookings/b2');
 });
 
+it('sends nobody to pay again while money for it is looked at', () => {
+    const [first, second] = list.bookings.data;
+    renderKit(
+        <BookingList
+            {...list}
+            bookings={{
+                ...list.bookings,
+                data: [
+                    first!,
+                    {
+                        ...second!,
+                        own: {
+                            ...second!.own!,
+                            payBy: null,
+                            checkedUntil: '2027-01-16T06:00:00Z',
+                        },
+                    },
+                ],
+            }}
+        />,
+    );
+    const row = within(
+        screen.getByRole('list', { name: 'My consults' }),
+    ).getAllByRole('listitem')[1]!;
+
+    expect(row).toHaveTextContent(/by 16\/01\/2027 12:00/);
+    expect(row).not.toHaveTextContent(/Pay before/);
+    expect(within(row).getByRole('link')).toHaveAccessibleName(
+        'See this consult',
+    );
+});
+
 it('does not call a consult confirmed whose time is over', () => {
     renderKit(<BookingList {...list} tab="past" />);
 
@@ -70,6 +103,38 @@ it('opens the other tab by its address', async () => {
         { tab: 'past' },
     ]);
 });
+
+it.each(['bn', 'en'] as const)(
+    'says to a reader too that a call did not take place, not that it was cancelled, in %s',
+    (locale) => {
+        const row = list.bookings.data[0]!;
+        renderKit(
+            <BookingList
+                {...list}
+                tab="past"
+                bookings={{
+                    ...list.bookings,
+                    data: [
+                        {
+                            ...row,
+                            booking: { ...row.booking, status: 'cancelled' },
+                            callNotHeld: true,
+                            own: undefined,
+                        },
+                    ],
+                }}
+            />,
+            { locale },
+        );
+
+        expect(
+            screen.getByText(w(locale, 'booking_mine.not_held.state')),
+        ).toBeVisible();
+        expect(
+            screen.queryByText(w(locale, 'booking.status.cancelled')),
+        ).toBeNull();
+    },
+);
 
 it('offers no booking to somebody who only reads', () => {
     renderKit(<BookingList {...nothing} bookUrl={null} />);
@@ -95,4 +160,19 @@ it('says when the doctor of a coming consult cannot come', () => {
     expect(
         screen.getByText('Your doctor cannot come at this time'),
     ).toBeVisible();
+});
+
+it('says that a doctor waits for an answer, and keeps a plain way once none does', () => {
+    const url = '/app/people/p1/referrals';
+    const { rerender } = renderKit(
+        <BookingList {...list} referrals={{ waiting: 1, url }} />,
+    );
+    expect(screen.getByText('A doctor waits for your answer')).toBeVisible();
+    expect(
+        screen.getByRole('link', { name: 'Another doctor' }),
+    ).toHaveAttribute('href', url);
+
+    rerender(<BookingList {...list} referrals={{ waiting: 0, url }} />);
+    expect(screen.queryByText('A doctor waits for your answer')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Another doctor' })).toBeVisible();
 });

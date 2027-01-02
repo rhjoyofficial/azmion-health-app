@@ -42,7 +42,7 @@ Sources: `requirements.md`, `build-readiness.md`, `spec/01` to `spec/06`, the co
 ## What is there already and used again
 
 - **Tables:** `backup_runs`, `service_checks`, `deletion_logs` (append-only), `fraud_signals`, `legal_holds`.
-- **Rights:** `foundation.backups.read_status` (ADM), `foundation.service_status.read` (OPS, ADM), `foundation.fraud.work` (ADM; FIN only refund and coupon signals). No new right.
+- **Rights:** `foundation.backups.read_status` (ADM), `foundation.service_status.read` (OPS, ADM), `foundation.fraud.work` (ADM; FIN only refund and coupon signals). One new right, a departure decided on 31 Dec: `foundation.retention.release` (ADM only, frozen both ways in `ProtectedPermissions`). A right called "read status" must not start a deletion that cannot be undone: whoever gets it later only to look could delete.
 - **Data rights (WP-08):** `PersonDataMap` (every column that points at a person, with its rule), `PersonDataSection`, `UserDataSection`, `ErasureRun`, `LegalHolds`, `EraseAccount`, `HealthRecordYears`, `TombstoneLogin`.
 - **Jobs with a rule of their own:** `PurgeIntakeAfterYearsJob`, `PruneAuthRecords`, `PruneExportsJob`, `PurgeDeletedVaultFilesJob`, `PruneRejectedApplicationsJob`; later `EndOldAiWords` (WP-20) and `EndOldTalks` (WP-21), which delete by themselves and get only a health line here.
 - **Settings:** 35 keys `retention.*`, `fraud.max_accounts_per_device` (8), `refunds.signal_count`.
@@ -158,7 +158,7 @@ Not tried: pgBackRest itself, the scanner, a restore at real size.
 | POST `/admin/system/alarms/{alarm}/acknowledge` | `foundation.service_status.read` | note |
 | POST `/admin/system/backups/{run}/acknowledge` | `foundation.backups.read_status` | failed ones only |
 | GET `/admin/deletions` (AD-58) | `foundation.backups.read_status` | filter by kind, rule, day; ids only, no names; what is due next night |
-| POST `/admin/deletions/runs/{run}/release` | the same, PIN + reason | a braked run |
+| POST `/admin/deletions/runs/{run}/release` | `foundation.retention.release`, PIN + reason (route and Action) | a braked run; the button shows only with this right |
 | GET `/admin/fraud`, `/{signal}`; POST `/{signal}/decide` (page beside AD-59, new id by the lead) | `foundation.fraud.work`; finance sees two kinds, others are 404 | names only on the detail page, opening is audited |
 
 There is **no button** for "back up now", "restore" or "delete now". Those are commands on the server: `backup:run`, `restore:drill`, `restore:replay`, `retention:run --count`. The API gets nothing except `/health` as today.
@@ -281,5 +281,45 @@ All three are settings or environment values and do not stop the build. A second
 | B15 | Backup log says "ok", the file is empty | MEDIUM | counts and checksums from the drill, not from the backup job |
 | B16 | Scanner down, unscanned files pass | MEDIUM | 25: they wait |
 | B17 | A rule for later years is forgotten | MEDIUM | 7: test and red line a year before |
+
+## As built, 25b, the health record, 1 Jan
+
+- **Activity** is an entry in the record, work of a doctor, and a look by the person, the family or a doctor. A look of the office, a job, a copy and a sign-in are none. A record with something open (booking, consult, order, complaint, payment, request, hold) is never due. A chat with the AI helper keeps the record until `EndOldTalksJob` has ended that chat.
+- **A child:** the years count from the 18th birthday at the earliest. An erased child keeps the day it comes of age (`persons.of_age_on`) and no birth date. `PurgeIntakeAfterYearsJob` and the rule for messages of a call are gone: one clock for the whole record.
+- **The looks need the access log**, so `retention.access_logs.years` cannot be set shorter than the years of the record; such a value is refused.
+- **One person, one transaction,** behind the lock of the person. It locks rows, no table. Measured on the PC of the build with 200,001 people: the count 5.6 s; the end of a record with 2,000 values and 300 papers 4.8 s, the search for it included; its 304 files 4.9 s, each in a transaction of its own after the record, behind the lock of the person, with the hold and the names asked once more.
+- **The door in the database** (`health_record_may_end`): the flag of this transaction, five years written there, no hold. One class may set the flag (`DoctorDoorsTest`). Through it a signed row is deleted, or emptied whole; a signed line keeps what was signed.
+- **A paper that an order names** stays as long as the order, emptied; the rule for orders takes both (in the list "not yet").
+- **The check of the seals** (`prescriptions:verify`) excuses a signed paper that is gone or emptied only when the list outside is five years old, less seven days because a paper comes into a list some nights after it was signed; when a night of this rule has a line for it that fits; and when an emptied one still has the hashes of the list. It names how many ended since the last list.
+- **A replay after a restore** is not stopped by the brake as long as no more is due than the log outside names; one more, and a person has to look. `ReplayTest` proves it; in `infra/local/backup/try.sh` the database is new, so every rule only counts there.
+- **Not built:** a notice to the patient before the record ends. The owner is asked (first possible date December 2031).
+
+## As built, 25b, the small rules and the logins without a person, 1 Jan
+
+- **Who left** (staff, partners) goes `retention.operations.years` after the last role or the last place at a partner ended: the name, and with it phone, mail and PIN, in one step. `retention.accounts.years_after_close` does not apply: no account can be closed without a request of deletion (the database refuses it), and that request ends it within days. Doctors who left stay in the list "not yet"; their name on signed papers stays in any case.
+- **The places at a partner** go with their login, or years after they ended when the login still works elsewhere. Not after the login: once its number is gone, nobody could find the hold by that number any more.
+- **One question for every hold:** `HeldPeople`. It is yes for the person, for their login, and for a login with the same number, because a doctor, a staff member or a partner can be the patient under the hold. Who asks locks the people first, in the order of their ids. Asked for: places, devices, sign-ins and tickets, looks at recordings, signs of misuse, reports of videos, payout accounts, the logins themselves.
+- **Not asked for, and why:** codes sent by SMS (a secret of minutes, kept as a hash; that one was asked for stands in the sign-ins), sessions of the web and tokens of the apps (they end with the sign-out and say nothing about the past), service checks and backup runs (no person in them), views of videos (never written with a person).
+- **An incident** goes with its lines its years after it was closed, one at a time through `IncidentRetentionDoor`; one that is open, or was opened again, never. **The session of a health worker** goes the years of operations after it ended. A hold on the patient, on who reported it or on who helped keeps both.
+- **A sign of misuse** goes years after it was last seen or decided, whichever is later. One that nobody has decided stays and is counted in the total (main, 1 Jan).
+- **The replay after a restore** asks who waits again after the others went, as long as somebody went. So a family goes child by child and the last adult at the end, whatever order the log has. Who still waits then keeps the door shut (runbook, step 7).
+- **A last notice that failed three times** for a deletion after a restore: an admin sends it again with a reason and a step-up (`deletion.resumed` in the audit). Nobody can undo such a deletion, so there is no other button.
+
+## As built, 25a-2 (backups and the way back), 31 Dec
+
+Runbook and proof: `infra/local/backup/README.md` and `try.sh` (its own containers on a PC, with the app's schema and sample data). Different from above, and why:
+
+- **Settings:** `retention.backups.days` (35, never below 14) instead of `backup.keep_days`, so the rules for shorter times hold for it too; `backup.full_weekday`, `backup.drill_weekday`.
+- **Commands:** the app never holds the key of the copies. A script on the server makes them and asks the app at both ends: `backup:begin`, `backup:end`, `backup:files`, `restore:check`, `restore:door`, `restore:replay`.
+- **13, the list of deletions goes out every hour,** not every night, and also when nothing was deleted: else a lost file looks like a quiet hour. `deletion_shipments` has `number`, `until`, `rows`, both hashes and `timeline` (the line of the running log).
+- **14, what a replay does with a line.** `tombstoned`: the module that writes such lines does it again (`Core\DataRights\ErasesAgain`: people, applications of doctors; the login is Foundation's own), only for the rules it names. A profile that moved into another account is no deletion: it is reported to be done by hand. Afterwards every buried record is looked at; one that still stands keeps the door shut, and nobody can confirm it away. `anonymised`: done again with its person or by the jobs; what has no new line in the log is counted as `emptied`. `deleted`: the jobs, then a look at every id.
+- **14, `waiting`:** something of theirs is open in the copy, and nobody can close it while the app is shut. They stay switched off as before the erasure (or are switched off again when an admin opens), and the ordinary run erases them later. An admin may confirm this. An acceptance the copy does not know is given anew by that admin: the database wants somebody who said yes and at least 14 days, so the wait begins again, with one text about the new last day. That request has an origin of its own (`restore`, migration 025020): nobody asked for it, so nobody's right to ask can be lost, nobody can press Keep or take it back, a sign-in answers as for a deleted account, and nobody has to be left in the family. A request that was open in the copy is closed for it. One that was accepted in the copy already gets this origin too (audit `deletion.restored`, once) and keeps its days. **An application** goes again whatever its review status: from `applied` and `under_review` it is sent back to the applicant first, in the same transaction, because the database erases none that is with the reviewers.
+- **14, what stays keeps what hangs on it.** The night buries many applications in one run. When one of them is held or breaks, its login, its papers and its files stay with it (`ErasesAgain::hangsOn()`), and all others of that run go. No line that says "gone" is written for anything that still stands. Before any file goes the legal hold is asked.
+- **The files of `deletion-log/` are never removed.** The door wants every one from number 1 on.
+- **Until when is everything known?** Only the list outside answers that. The audit trail does not count: we write in it ourselves, also after the restore. How far the copy reaches is kept by the first replay and never moved.
+- **The door** shuts for a gap, for a last file that is not ours, for a line it does not know, and for a database on a new line of its running log (every restore begins one), also when nothing outside is newer. A place that cannot be reached shuts nothing, is red, and lets no server start.
+- **Who is told:** every active admin by a notice, at once, then once a day, and once when it is well again. Not the alarm phones: they stay for danger to a patient.
+- **Not here, for group B:** `acknowledged_by`, `service_alarms`, the page AD-59, free room, the check that somebody restored by hand every three months.
+- **Known limits:** public pictures and films of the health videos lie open in the copies, as they do on the site. On a PC the health line "backups" is red, because the development database keeps no running log. The door also shuts after a promotion or an upgrade of the database by hand; `restore:replay` settles it.
 
 **Gate:** accepted (status line). Main reads the plan, then 25a can start with the backups at once; FR-FND-07 is proven only when 15b is merged.

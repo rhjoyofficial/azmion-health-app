@@ -13,7 +13,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * spec/08 2.13 `documents.number_prefix`: each prefix 2 to 6 capital letters A to Z, for exactly the document kinds
- * receipt, invoice and credit_note (the definition requires the three keys; others are refused here).
+ * receipt, invoice, credit_note and prescription (the definition requires the four keys; others are refused here). A value saved
+ * before WP-17 has no prescription: then RX counts (PrescriptionNumber), and the next save asks for all four.
  *
  * plan-WP-13 decision 34: a number is unique over all papers and each kind counts for itself. So two kinds never have the same
  * letters, and no kind takes letters that another kind has ever had: its second paper would be refused.
@@ -22,7 +23,7 @@ final class DocumentNumberPrefixes implements CrossSettingCheck
 {
     private const string KEY = 'documents.number_prefix';
 
-    private const array KINDS = ['receipt', 'invoice', 'credit_note'];
+    private const array KINDS = ['receipt', 'invoice', 'credit_note', 'prescription'];
 
     public function keys(): array
     {

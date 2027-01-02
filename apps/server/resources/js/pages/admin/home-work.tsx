@@ -1,0 +1,305 @@
+// The numbers of the own work and the desk (AD-04, AD-05; plan-WP-24 decisions 4, 5 and 9). What stands here is
+// decided on the server: a small number never arrives, and a line without an address is done elsewhere.
+import { Link } from '@inertiajs/react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Badge } from '@/kit/display/badge';
+import { Disclosure } from '@/kit/display/disclosure';
+import { StatTile } from '@/kit/display/stat-tile';
+import { StateBlock } from '@/kit/feedback/state-block';
+import {
+    applyDigits,
+    formatDateTime,
+    formatNumber,
+    formatResult,
+    formatTime,
+} from '@/kit/i18n/format';
+import { useI18n } from '@/kit/i18n/i18n';
+import type {
+    StaffDeskLine,
+    StaffHomeWork,
+    StaffTile,
+} from '@/types/auth-pages';
+import type { CountAgainForm } from './parts/count-again';
+
+export function HomeWork({ work }: { work: StaffHomeWork }) {
+    if (work.tiles.length === 0 && work.desk.length === 0) {
+        return null;
+    }
+
+    return (
+        <>
+            {work.tiles.length > 0 ? <Numbers work={work} /> : null}
+            {/* Whoever sees only months has no work here, so an empty desk says nothing. */}
+            {work.span === 'day' ? <Desk lines={work.desk} /> : null}
+            {work.againUrl ? <CountAgain url={work.againUrl} /> : null}
+        </>
+    );
+}
+
+function Card({
+    title,
+    aside,
+    children,
+}: {
+    title: string;
+    aside?: ReactNode;
+    children: ReactNode;
+}) {
+    const headingId = useId();
+
+    return (
+        <section
+            aria-labelledby={headingId}
+            className="flex flex-col gap-4 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4"
+        >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id={headingId} className="text-h2 text-text-primary">
+                    {title}
+                </h2>
+                {aside}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+function Numbers({ work }: { work: StaffHomeWork }) {
+    const { t, digits, grouping } = useI18n();
+    const isMonth = work.span === 'month';
+    const title = isMonth
+        ? applyDigits((work.month ?? '').split('-').reverse().join('/'), digits)
+        : t('staff_home.numbers.day');
+
+    return (
+        <Card
+            title={title}
+            aside={
+                isMonth ? null : (
+                    <span className="text-caption-regular text-text-secondary">
+                        {t('staff_home.numbers.as_of', {
+                            time: formatTime(work.asOf, { digits, grouping }),
+                        })}
+                    </span>
+                )
+            }
+        >
+            {isMonth ? (
+                <p className="text-body text-text-secondary">
+                    {t('staff_home.numbers.months_only')}
+                </p>
+            ) : null}
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {work.tiles.map((tile) => (
+                    <li key={tile.key}>
+                        <Tile tile={tile} isMonth={isMonth} />
+                    </li>
+                ))}
+            </ul>
+            {work.tiles.some((tile) => tile.state === 'small') ? (
+                <p className="text-caption-regular text-text-secondary">
+                    {t('staff_home.numbers.small_why')}
+                </p>
+            ) : null}
+            <Disclosure title={t('staff_home.numbers.what')}>
+                <dl className="flex flex-col gap-3">
+                    {work.tiles.map((tile) => (
+                        <div key={tile.key}>
+                            <dt className="text-body-strong text-text-primary">
+                                {t(`staff_home.number.${tile.key}.name`)}
+                            </dt>
+                            <dd className="text-body text-text-secondary">
+                                {t(`staff_home.number.${tile.key}.what`)}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            </Disclosure>
+        </Card>
+    );
+}
+
+function Tile({ tile, isMonth }: { tile: StaffTile; isMonth: boolean }) {
+    const { t, digits, grouping } = useI18n();
+    const name = t(`staff_home.number.${tile.key}.name`);
+    const say = (value: number) => {
+        const options = { digits, grouping };
+
+        if (tile.unit === 'taka') {
+            return formatResult(value, options);
+        }
+
+        return tile.unit === 'seconds'
+            ? t('staff_home.numbers.minutes', {
+                  minutes: formatNumber(Math.floor(value / 60), options),
+                  seconds: formatNumber(value % 60, options),
+              })
+            : formatNumber(value, options);
+    };
+    const words = { empty: 'none', small: 'small', unread: 'unread' } as const;
+
+    return (
+        <StatTile
+            className="h-full"
+            trend={null}
+            label={
+                tile.url ? (
+                    <Link
+                        href={tile.url}
+                        className="text-text-link underline underline-offset-2"
+                    >
+                        {name}
+                    </Link>
+                ) : (
+                    name
+                )
+            }
+            value={
+                <>
+                    {tile.state === 'shown' && tile.value !== null ? (
+                        say(tile.value)
+                    ) : (
+                        <span className="text-body text-text-secondary">
+                            {t(
+                                `staff_home.numbers.${words[tile.state as keyof typeof words]}`,
+                            )}
+                        </span>
+                    )}
+                    {tile.before === null ? null : (
+                        <span className="block text-caption-regular text-text-secondary">
+                            {t(
+                                isMonth
+                                    ? 'staff_home.numbers.before_month'
+                                    : 'staff_home.numbers.before_day',
+                                { value: say(tile.before) },
+                            )}
+                        </span>
+                    )}
+                </>
+            }
+        />
+    );
+}
+
+function Desk({ lines }: { lines: StaffDeskLine[] }) {
+    const { t } = useI18n();
+
+    return (
+        <Card title={t('staff_home.desk.title')}>
+            {lines.length === 0 ? (
+                <p className="text-body text-text-secondary">
+                    {t('staff_home.desk.empty')}
+                </p>
+            ) : (
+                <ul className="flex flex-col divide-y divide-border-default">
+                    {lines.map((line) => (
+                        <DeskRow key={line.key} line={line} />
+                    ))}
+                </ul>
+            )}
+        </Card>
+    );
+}
+
+function DeskRow({ line }: { line: StaffDeskLine }) {
+    const { t, digits, grouping } = useI18n();
+    const options = { digits, grouping };
+    const name = t(`staff_home.desk.${line.key}`);
+    const count = formatNumber(line.count ?? 0, options);
+    const about = line.isUnread
+        ? t('staff_home.desk.unread')
+        : line.since
+          ? t(
+                line.isDue
+                    ? 'staff_home.desk.due'
+                    : 'staff_home.desk.waits_since',
+                { time: formatDateTime(line.since, options) },
+            )
+          : null;
+
+    return (
+        <li className="flex min-h-touch flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+            <div className="flex min-w-0 flex-col gap-1">
+                {line.url ? (
+                    <Link
+                        href={line.url}
+                        className="text-body-strong text-text-link underline underline-offset-2"
+                    >
+                        {name}
+                    </Link>
+                ) : (
+                    <span className="text-body-strong text-text-primary">
+                        {name}
+                    </span>
+                )}
+                {about ? (
+                    <span className="text-caption-regular text-text-secondary">
+                        {about}
+                    </span>
+                ) : null}
+                {line.key === 'unsigned' && !line.isUnread ? (
+                    <span className="text-caption-regular text-text-secondary">
+                        {t('staff_home.desk.unsigned_note')}
+                    </span>
+                ) : null}
+            </div>
+            {line.isUnread ? null : (
+                <span className="flex items-center gap-2">
+                    {line.late > 0 ? (
+                        <Badge tone="danger">
+                            {t('staff_home.desk.late', {
+                                count: formatNumber(line.late, options),
+                            })}
+                        </Badge>
+                    ) : null}
+                    <span className="text-h3 text-text-primary tabular-nums">
+                        {line.hasMore
+                            ? t('staff_home.desk.more', { count })
+                            : count}
+                    </span>
+                </span>
+            )}
+        </li>
+    );
+}
+
+type AgainForm = typeof CountAgainForm;
+
+/** The form has a calendar, 9 kB that nearly nobody needs here: it comes when this is opened. */
+function CountAgain({ url }: { url: string }) {
+    const { t } = useI18n();
+    const [loaded, setLoaded] = useState<{ Form: AgainForm } | null>(null);
+    const [tries, setTries] = useState(0);
+    const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+    const load = () => {
+        setState('loading');
+        setTries((before) => before + 1);
+        import('./parts/count-again')
+            .then((file) => setLoaded({ Form: file.CountAgainForm }))
+            .catch(() => setState('failed'));
+    };
+
+    return (
+        <Disclosure
+            title={t('staff_home.again.title')}
+            onOpenChange={(open) => {
+                if (open && state === 'idle') {
+                    load();
+                }
+            }}
+        >
+            {loaded ? (
+                <loaded.Form url={url} takesFocus={tries > 1} />
+            ) : tries > 1 || state === 'failed' ? (
+                // The button that is pressed stays until the form is there: the keyboard is on it.
+                <StateBlock
+                    kind="error"
+                    onRetry={load}
+                    retrying={state === 'loading'}
+                />
+            ) : state === 'loading' ? (
+                <StateBlock kind="loading" rows={1} />
+            ) : null}
+        </Disclosure>
+    );
+}

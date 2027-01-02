@@ -25,7 +25,7 @@ final class HealthVideoRenditionFactory extends Factory
         return [
             'video_id' => HealthVideo::factory(),
             'kind' => 'standard',
-            'file_id' => fn (): string => HealthVideoFactory::sampleFileId('application/vnd.apple.mpegurl'),
+            'file_id' => fn (): string => HealthVideoFactory::sampleFileId(),
             'height' => 720,
             'bitrate_kbps' => 2500,
             'status' => 'processing',

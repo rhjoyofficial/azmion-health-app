@@ -110,7 +110,13 @@ export default function MyPayment(props: MyPaymentPage) {
                             className={wrapButton}
                         >
                             <Link href={props.bookingUrl}>
-                                {t('payments.open_booking')}
+                                {t(
+                                    props.isOrder
+                                        ? 'payments.open_order'
+                                        : props.isChat
+                                          ? 'payments.open_chat'
+                                          : 'payments.open_booking',
+                                )}
                             </Link>
                         </Button>
                     )}

@@ -59,8 +59,22 @@ final class DeletionLocks
         if (DB::transactionLevel() === 0) {
             throw new LogicException('the locks of a deletion live in the transaction that acts on it');
         }
-        $personId = $this->requests->find($requestId)->person_id;
+        $this->around($this->requests->find($requestId)->person_id);
+        $request = DataRightsRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
 
+        return $request->type === 'deletion' && $request->status === 'switched_off' ? $request : null;
+    }
+
+    /**
+     * Every lock but that of the request, for an erasure that has none yet (EraseAgain). The request comes last, as in take().
+     *
+     * @throws ScopeMoved
+     */
+    public function around(string $personId): Person
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('the locks of a deletion live in the transaction that acts on it');
+        }
         $groups = $this->groupsOf($personId);
         foreach ($groups as $groupId) {
             $this->families->lock($groupId);
@@ -82,9 +96,7 @@ final class DeletionLocks
         DB::select('SELECT id FROM access_grants WHERE revoked_at IS NULL AND (person_id = ? OR grantee_id = ?) ORDER BY id FOR UPDATE', [$person->id, $person->user_id ?? $person->id]);
         FamilyMember::query()->where('person_id', $person->id)->orderBy('id')->lockForUpdate()->get(['id']);
 
-        $request = DataRightsRequest::query()->whereKey($requestId)->lockForUpdate()->firstOrFail();
-
-        return $request->type === 'deletion' && $request->status === 'switched_off' ? $request : null;
+        return $person;
     }
 
     /** @return list<string> */

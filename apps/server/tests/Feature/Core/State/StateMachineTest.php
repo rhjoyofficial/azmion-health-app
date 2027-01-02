@@ -22,7 +22,7 @@ function kitHistory(string $ticketId): array
 {
     return DB::table('kit_ticket_status_history')
         ->where('kit_ticket_id', $ticketId)
-        ->orderBy('changed_at')
+        ->orderBy('changed_at')->orderBy('id')
         ->get(['from_status', 'to_status', 'changed_by', 'reason', 'changed_at'])
         ->map(fn ($row) => (array) $row)
         ->all();

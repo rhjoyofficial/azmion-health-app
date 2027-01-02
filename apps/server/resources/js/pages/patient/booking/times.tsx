@@ -33,6 +33,8 @@ export default function BookingTimes({
     days,
     times,
     holdMinutes,
+    ownDoctor,
+    referral,
     bookUrl,
     dangerCheckId,
     bookingsUrl,
@@ -79,7 +81,14 @@ export default function BookingTimes({
             { day: next },
             nextPage(
                 dayVisit.options({
-                    only: ['day', 'days', 'times', 'bookUrl', 'dangerCheckId'],
+                    only: [
+                        'day',
+                        'days',
+                        'times',
+                        'referral',
+                        'bookUrl',
+                        'dangerCheckId',
+                    ],
                     preserveState: true,
                     replace: true,
                     onSuccess: () => setSlotId(null),
@@ -191,7 +200,18 @@ export default function BookingTimes({
                         />
                     )}
                 </div>
-                {bookUrl === null && !refusal ? (
+                {ownDoctor === null ? null : (
+                    <Alert tone="warning" title={ownDoctor} />
+                )}
+                {referral === null ? null : (
+                    <Alert
+                        tone="info"
+                        title={t(`referrals.note.${referral.kind}`, {
+                            doctor: referral.from ?? t('referrals.nameless'),
+                        })}
+                    />
+                )}
+                {bookUrl === null && ownDoctor === null && !refusal ? (
                     <Alert
                         tone="warning"
                         title={t('booking_find.times.not_yet_title')}
@@ -206,71 +226,77 @@ export default function BookingTimes({
                         </div>
                     </Alert>
                 ) : null}
-                <AccountCard>
-                    <SlotPicker
-                        day={day}
-                        days={days}
-                        times={times}
-                        value={slot?.id ?? null}
-                        onDay={showDay}
-                        onPick={setSlotId}
-                        disabled={dayVisit.busy || booking.busy}
-                        error={errors.slot}
-                    />
-                    <p role="status" className="sr-only">
-                        {dayVisit.busy ? t('booking_find.times.loading') : null}
-                    </p>
-                    {dayVisit.failure === null ? null : (
-                        <Alert
-                            tone="danger"
-                            announce
-                            title={t('booking_find.times.day_failed')}
+                {ownDoctor === null ? (
+                    <AccountCard>
+                        <SlotPicker
+                            day={day}
+                            days={days}
+                            times={times}
+                            value={slot?.id ?? null}
+                            onDay={showDay}
+                            onPick={setSlotId}
+                            disabled={dayVisit.busy || booking.busy}
+                            error={errors.slot}
                         />
-                    )}
-                    {slot === null ? null : (
-                        <RadioGroup<BookingMode>
-                            label={t('booking_find.times.mode')}
-                            value={chosenMode}
-                            onChange={setMode}
-                            disabled={booking.busy}
-                            options={slot.modes.map((one) => ({
-                                value: one,
-                                label: t('booking_find.times.mode_price', {
-                                    mode: t(`booking.mode.${one}`),
-                                    price: format.money(slot.prices[one] ?? 0),
-                                }),
-                            }))}
-                        />
-                    )}
-                    {bookUrl === null || times.length === 0 ? null : (
-                        <div className="flex flex-col gap-2">
-                            <p
-                                role="status"
-                                className="text-body text-text-primary"
-                            >
-                                {slot === null
-                                    ? t('booking_find.times.pick_first')
-                                    : chosenMode === null || price === null
-                                      ? t('booking_find.times.pick_mode')
-                                      : `${t('booking_find.times.your_choice')}: ${format.dateTime(slot.startsAt)}, ${t(`booking.mode.${chosenMode}`)}, ${format.money(price)}`}
-                            </p>
-                            <Button
-                                block
-                                className={wrapButton}
-                                disabled={price === null || dayVisit.busy}
-                                loading={booking.busy}
-                                onClick={book}
-                            >
-                                {t('booking_find.times.book')}
-                            </Button>
-                            <p className="text-caption text-text-secondary">
-                                {t('booking_find.times.hold', {
-                                    n: format.number(holdMinutes),
-                                })}
-                            </p>
-                        </div>
-                    )}
-                </AccountCard>
+                        <p role="status" className="sr-only">
+                            {dayVisit.busy
+                                ? t('booking_find.times.loading')
+                                : null}
+                        </p>
+                        {dayVisit.failure === null ? null : (
+                            <Alert
+                                tone="danger"
+                                announce
+                                title={t('booking_find.times.day_failed')}
+                            />
+                        )}
+                        {slot === null ? null : (
+                            <RadioGroup<BookingMode>
+                                label={t('booking_find.times.mode')}
+                                value={chosenMode}
+                                onChange={setMode}
+                                disabled={booking.busy}
+                                options={slot.modes.map((one) => ({
+                                    value: one,
+                                    label: t('booking_find.times.mode_price', {
+                                        mode: t(`booking.mode.${one}`),
+                                        price: format.money(
+                                            slot.prices[one] ?? 0,
+                                        ),
+                                    }),
+                                }))}
+                            />
+                        )}
+                        {bookUrl === null || times.length === 0 ? null : (
+                            <div className="flex flex-col gap-2">
+                                <p
+                                    role="status"
+                                    className="text-body text-text-primary"
+                                >
+                                    {slot === null
+                                        ? t('booking_find.times.pick_first')
+                                        : chosenMode === null || price === null
+                                          ? t('booking_find.times.pick_mode')
+                                          : `${t('booking_find.times.your_choice')}: ${format.dateTime(slot.startsAt)}, ${t(`booking.mode.${chosenMode}`)}, ${format.money(price)}`}
+                                </p>
+                                <Button
+                                    block
+                                    className={wrapButton}
+                                    disabled={price === null || dayVisit.busy}
+                                    loading={booking.busy}
+                                    onClick={book}
+                                >
+                                    {t('booking_find.times.book')}
+                                </Button>
+                                <p className="text-caption text-text-secondary">
+                                    {t('booking_find.times.hold', {
+                                        n: format.number(holdMinutes),
+                                    })}
+                                </p>
+                            </div>
+                        )}
+                    </AccountCard>
+                ) : null}
             </div>
         </AuthWorkArea>
     );

@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * speciality for every booking kind and mode, loyalty tiers, one token earn rule, perk tiers, customer types,
  * packages, plans, a corporate account, health video topics and the four app version rows. Every number is a
  * placeholder; finance and the medical lead set the real ones. Tables without is_sample mark sample rows by the key
- * prefix `sample_` (spec gap, no new column); written by the system actor (no login exists yet).
+ * prefix `sample_` (spec gap, no new column); written by the system actor (no login exists yet). Steps and tiers are off: two people
+ * switch one on (PerksSample, plan-WP-14).
  */
 final class CatalogueSample extends SamplePart
 {
@@ -101,19 +102,20 @@ final class CatalogueSample extends SamplePart
         foreach (self::LOYALTY_TIERS as $key => [$nameEn, $nameBn, $measure, $threshold, $bp, $cap, $appliesTo, $tierSort]) {
             $this->ensure($tally, 'loyalty_tiers', ['key' => $key], [
                 'name_en' => $nameEn, 'name_bn' => $nameBn, 'measure' => $measure, 'threshold' => $threshold, 'discount_bp' => $bp,
-                'max_discount_taka' => $cap, 'applies_to' => self::textArray($appliesTo), 'sort' => $tierSort, 'valid_from' => $now, 'is_active' => true,
+                'max_discount_taka' => $cap, 'applies_to' => self::textArray($appliesTo), 'sort' => $tierSort, 'valid_from' => $now, 'is_active' => false,
             ]);
         }
 
         $this->ensure($tally, 'token_earn_rules', ['name' => self::EARN_RULE], [
-            'transaction_type' => 'consult', 'tokens_per_taka' => 1, 'priority' => 10, 'valid_from' => $now, 'is_active' => true,
+            // Off: only two people switch a rule on. Without one a consult earns by the setting, which gives the same.
+            'transaction_type' => 'consult', 'tokens_per_taka' => 1, 'priority' => 10, 'valid_from' => $now, 'is_active' => false,
             'created_by' => SystemActor::ID,
         ]);
 
         foreach (self::PERK_TIERS as $key => [$nameEn, $nameBn, $bp, $cap, $appliesTo]) {
             $this->ensure($tally, 'perk_tiers', ['key' => $key], [
                 'name_en' => $nameEn, 'name_bn' => $nameBn, 'discount_bp' => $bp, 'max_discount_taka' => $cap,
-                'applies_to' => self::textArray($appliesTo), 'is_active' => true,
+                'applies_to' => self::textArray($appliesTo), 'is_active' => false,
             ]);
         }
 

@@ -213,7 +213,19 @@ final class LoginsSample extends SamplePart
             ->merge(DB::table('rule_set_contributors')->whereIn('user_id', $users)->distinct()->pluck('user_id'))
             // Who asked for another limit of the money and who agreed (plan-WP-13 decision 47); the other requests went with their payer.
             ->merge(DB::table('money_approvals')->whereIn('requested_by', $users)->distinct()->pluck('requested_by'))
-            ->merge(DB::table('money_approvals')->whereIn('decided_by', $users)->distinct()->pluck('decided_by'));
+            ->merge(DB::table('money_approvals')->whereIn('decided_by', $users)->distinct()->pluck('decided_by'))
+            // Who booked an entry (the books are never emptied), and who acted on the wallet or the payout hold of somebody real.
+            ->merge(DB::table('journal_entries')->whereIn('created_by', $users)->distinct()->pluck('created_by'))
+            ->merge(DB::table('wallet_adjustments')->whereIn('made_by', $users)->distinct()->pluck('made_by'))
+            ->merge(DB::table('wallet_adjustments')->whereIn('agreed_by', $users)->distinct()->pluck('agreed_by'))
+            ->merge(DB::table('payout_holds')->whereIn('opened_by', $users)->distinct()->pluck('opened_by'))
+            ->merge(DB::table('payout_holds')->whereIn('lifted_by', $users)->distinct()->pluck('lifted_by'))
+            // Who decided about the withdrawal of a real doctor, made or approved a batch, marked an item, or read a file of the real bank.
+            ->merge(DB::table('withdrawal_requests')->whereIn('decided_by', $users)->distinct()->pluck('decided_by'))
+            ->merge(DB::table('payout_runs')->whereIn('created_by', $users)->distinct()->pluck('created_by'))
+            ->merge(DB::table('payout_runs')->whereIn('approved_by', $users)->distinct()->pluck('approved_by'))
+            ->merge(DB::table('payout_items')->whereIn('marked_by', $users)->distinct()->pluck('marked_by'))
+            ->merge(DB::table('settlement_imports')->whereIn('imported_by', $users)->distinct()->pluck('imported_by'));
         $kept = collect($kept)
             ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
             ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))

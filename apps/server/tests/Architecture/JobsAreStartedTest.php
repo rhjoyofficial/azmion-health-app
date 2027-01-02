@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Notify\DeliverNotification;
 use App\Modules\Education\Jobs\CollectFilmJob;
 use App\Modules\Education\Jobs\FetchFilmJob;
 use Illuminate\Console\Scheduling\Schedule;
@@ -28,7 +27,6 @@ function jobsStartedElsewhere(): array
     return [
         FetchFilmJob::class => 'StartFilmRunsJob keeps the next job in a variable until the folder of the films is free again',
         CollectFilmJob::class => 'the same',
-        DeliverNotification::class => 'an empty shell for one release, for the jobs that still stand on the queue (plan-WP-15); WP-16 takes it away',
     ];
 }
 

@@ -9,6 +9,7 @@
     "accounts_errors.consent_draft_open": "This text already has a draft version. Edit or publish that one first.",
     "accounts_errors.consent_purpose_dropped": "A new version keeps every purpose the version before it has. You can add one, not remove one.",
     "accounts_errors.consent_required_for_person": "This person needs to accept the new terms first. Open their consent page.",
+    "accounts_errors.consent_text_missing": "The text of the consent is missing. Tell the office.",
     "accounts_errors.consent_text_changed": "The text has changed. Open the page again, read the new text and tick it.",
     "accounts_errors.list_changed": "This changed in the meantime. The list here is up to date.",
     "accounts_errors.consent_text_frozen": "This version is published or retired, so it can only be read. Make a new draft version to change the words.",
@@ -94,5 +95,8 @@
     "accounts_errors.sms_unavailable": "Text messages cannot be sent now, so the person would not learn the date. Accept it when they can.",
     "accounts_errors.same_person": "You opened this request. Another admin must accept it.",
     "accounts_errors.own_deletion_request": "This is your own account, or you asked for it yourself. Another admin must accept it.",
-    "accounts_errors.consult_already_begun": "The call has begun or the consult has ended. Nothing was saved."
+    "accounts_errors.consult_already_begun": "The call has begun or the consult has ended. Nothing was saved.",
+    "accounts_errors.signer_unknown": "This patient has no signed paper with this number.",
+    "accounts_errors.signer_gone": "The doctor who signed it does not work here now. Ask the medical lead.",
+    "accounts_errors.correction_not_made": "No correction of a paper of this patient is signed yet. Correct it in the consult first."
 }

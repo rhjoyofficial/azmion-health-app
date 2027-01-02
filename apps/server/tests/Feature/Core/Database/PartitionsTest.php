@@ -217,3 +217,24 @@ it('leaves a table alone that is no month of ours, and refuses one without month
     expect(months('message_logs'))->toContain('message_logs_by_hand')
         ->and(fn () => app(Partitions::class)->dropEmptyBefore('users', CarbonImmutable::now()))->toThrow(InvalidArgumentException::class);
 });
+
+/*
+ * On a server the app works with an account that owns no table (infra/server/postgres/runtime-account.sql), and only an owner may make a month or
+ * take one away. The nightly clean-up must not break on it, and a month that is there needs nobody's leave.
+ */
+it('leaves an empty month standing and does not fail when its account does not own the table', function (): void {
+    TestClock::install('2027-04-15 06:00:00');
+    $partitions = app(Partitions::class);
+    $partitions->ensure('message_logs', CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-05-01'));
+    DB::statement('CREATE ROLE dorodi_runtime_try NOLOGIN');
+    DB::statement('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dorodi_runtime_try');
+
+    DB::statement('SET LOCAL ROLE dorodi_runtime_try');
+    $dropped = $partitions->dropEmptyBefore('message_logs', CarbonImmutable::parse('2027-02-28 23:59:59.999999+00'));
+    $made = $partitions->ensure('message_logs', CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-05-01'));
+    DB::statement('RESET ROLE');
+
+    expect($dropped)->toBe([])
+        ->and($made)->toBe([])
+        ->and(months('message_logs'))->toContain('message_logs_2026_12');
+});

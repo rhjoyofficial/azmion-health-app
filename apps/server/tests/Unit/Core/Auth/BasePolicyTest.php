@@ -13,6 +13,8 @@ use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoShares;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Calls\Support\DoctorOfConsult;
+use App\Modules\Foundation\Support\EmergencyWindows;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Tests\Fixtures\Core\KitNote;
@@ -43,7 +45,7 @@ beforeEach(function (): void {
     app()->instance(EmergencyAccessResolver::class, new NoEmergencyAccess);
 });
 
-it('binds acting for and shares to the PersonAccess of the request (plan-WP-08 decision 3), and deny-all for the resolvers no module plugs in yet', function (): void {
+it('binds acting for and shares to the PersonAccess of the request (plan-WP-08 decision 3)', function (): void {
     // The app's own bindings, not the deny-all instances of beforeEach. Resolving PersonAccess reads nothing.
     foreach ([ActingForResolver::class, ConsultAccessResolver::class, ShareResolver::class, EmergencyAccessResolver::class] as $contract) {
         app()->forgetInstance($contract);
@@ -54,8 +56,8 @@ it('binds acting for and shares to the PersonAccess of the request (plan-WP-08 d
 
     expect(app(ActingForResolver::class))->toBe($access)
         ->and(app(ShareResolver::class))->toBe($access)
-        ->and(app(ConsultAccessResolver::class))->toBeInstanceOf(NoConsultAccess::class)
-        ->and(app(EmergencyAccessResolver::class))->toBeInstanceOf(NoEmergencyAccess::class);
+        ->and(app(ConsultAccessResolver::class))->toBeInstanceOf(DoctorOfConsult::class)
+        ->and(app(EmergencyAccessResolver::class))->toBeInstanceOf(EmergencyWindows::class);
 
     app()->forgetScopedInstances();
 

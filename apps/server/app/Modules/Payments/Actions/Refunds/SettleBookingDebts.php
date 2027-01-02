@@ -29,7 +29,7 @@ use LogicException;
  * share read under that lock, then the money rows, the entry, and the stamp `refund_settled_at`. Called again it finds the stamp.
  *
  * It waits, and says so with false, while a due of the booking lies in a basket at the bank, and while a second person has to agree
- * (the office gave back more than the rule, and with what people of ours gave to the same payer in 24 hours that is above the threshold).
+ * (the office gave back more than the rule, by a cancel or by overruling a no-show, and with what people of ours gave to the same payer in 24 hours that is above the threshold).
  * That person says yes or no with decide(); a no gives the share of the rule, never less. Whoever cancelled for the own side gives the
  * share of the rule too, whatever the sum: CancelBooking refuses it, and here it is asked again, because a family can begin in between.
  *
@@ -119,7 +119,7 @@ final class SettleBookingDebts
                 }
             }
             if ($agrees) {
-                $this->people->assertAskerMayStill((string) $debt->decidedBy, ...MoneyRights::OFFICE_CANCEL);
+                $this->people->assertAskerMayStill((string) $debt->decidedBy, ...(MoneyRights::OF_GIFT[$debt->reason] ?? throw new LogicException("nobody gives more than the rule for {$debt->reason}")));
                 $order = $this->order($debt, $money, $debt->refundBp, $by->id, needsSecond: true);
                 $leaving = $money->leavingTaka($order->backTaka);
                 if ($leaving > $askedTaka) {
@@ -182,13 +182,17 @@ final class SettleBookingDebts
 
     private function order(BookingDebt $debt, ConsultMoney $money, int $bp, ?string $approvedBy = null, bool $needsSecond = false): ConsultRefund
     {
-        $rule = RefundParts::ofRule($money->priceTaka, $bp, $money->paidNetTaka(), $money->owedTaka());
+        $rule = RefundParts::ofRule($money->patientPriceTaka(), $bp, $money->paidNetTaka(), $money->owedTaka());
+
+        // The doctor's part runs on the list price: our discounts are ours, not the doctor's.
+        $base = RefundParts::share($money->priceTaka, $bp, 10000);
 
         return new ConsultRefund(
             bookingId: $debt->bookingId, sourceType: 'booking', sourceId: $debt->bookingId, reason: $debt->reason ?? throw new LogicException('a debt has a reason'),
-            causeRef: $debt->bookingId, backTaka: $rule['back'], ownBaseTaka: $rule['base'], baseTaka: max($rule['base'], $money->earning->base_taka ?? 0),
+            causeRef: $debt->bookingId, backTaka: $rule['back'], ownBaseTaka: $rule['base'], baseTaka: max($base, $money->earning->base_taka ?? 0),
             weAlone: false, bp: $bp, toCard: $this->goesToCard($debt), requestedBy: $needsSecond ? $debt->decidedBy : null, approvedBy: $approvedBy,
             needsSecond: $needsSecond, snapshot: ['refund_bp' => $debt->refundBp, 'rule_bp' => $debt->ruleBp, 'price_taka' => $money->priceTaka],
+            discounts: $money->discountsOfRule($bp),
         );
     }
 

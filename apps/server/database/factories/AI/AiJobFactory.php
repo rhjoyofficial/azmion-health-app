@@ -8,6 +8,7 @@ use App\Modules\AI\Models\AiJob;
 use App\Modules\AI\Models\AiVendor;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
  * Default: a queued SOAP draft job on a new vendor, not tied to a consult. `succeeded()` finishes it.
@@ -22,7 +23,13 @@ final class AiJobFactory extends Factory
     public function definition(): array
     {
         return [
+            // First, so the closure of the subject sees the created consult.
+            'consult_id' => null,
             'kind' => 'soap_draft',
+            'capability' => 'doctor.drafts',
+            // Any uuid: the subject has no foreign key.
+            'subject_type' => 'consult',
+            'subject_id' => fn (array $attributes) => $attributes['consult_id'] ?? (string) Str::uuid7(),
             'vendor_id' => AiVendor::factory(),
             'status' => 'queued',
         ];

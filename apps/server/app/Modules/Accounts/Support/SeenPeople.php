@@ -39,7 +39,7 @@ final class SeenPeople
     }
 
     /**
-     * PrivacyFilter::hiddenIds() for many people at once: the items of this type that were hidden from the viewer. The person and a
+     * PrivacyFilter::hiddenIds() for many people at once, by the rules of this type alone (a prescription is hidden with its consult too: ask PrivacyFilter). The person and a
      * manager of the family see everything. The caller has asked before whether the viewer may see anything of them.
      *
      * @param  list<string>  $personIds
@@ -52,6 +52,12 @@ final class SeenPeople
         return $partly === [] ? [] : array_values(PrivacyRule::query()->where('item_type', $type->value)->whereIn('person_id', $partly)
             ->where(fn (Builder $whom) => $whom->whereNull('hidden_from_user_id')->orWhere('hidden_from_user_id', $viewer->id))
             ->distinct()->pluck('item_id')->map(strval(...))->all());
+    }
+
+    /** The person, or a manager of the family: whoever decides for them. */
+    public function manages(User $viewer, string $personId): bool
+    {
+        return in_array($this->access->basis($viewer, $personId, Scope::Manage), [PersonBasis::Own, PersonBasis::FamilyManager], true);
     }
 
     public function has(User $viewer, string $personId): bool

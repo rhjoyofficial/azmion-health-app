@@ -31,7 +31,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - Let through: only a risky one. Above the sum of one person it needs a second.
  * - Sent back: one person, whatever the sum. Only when a part cannot go back by itself (paisa, another currency) somebody gives it back by
  *   hand in the panel of the bank, and a second person looks at that.
- * - Nobody decides a risky one for `payments.held_hours`: the clock sends it back. The others have no clock.
+ * - Nobody decides a risky one for `payments.held_hours`: the clock sends it back. The others have no clock:
+ *   finance is told once more after the same hours (TellLateHeldMoney).
  */
 final class DecideHeldPayment
 {

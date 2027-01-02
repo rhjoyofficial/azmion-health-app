@@ -58,7 +58,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check and the three of the videos), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 35 limiters (spec/03 8.3, media, the three of the website, the four of WP-08, doctor_registration, the two of the vault, danger_check, the three of the videos, the five of the calls and qr_check_number), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -70,7 +70,8 @@ it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the
     'two_factor (a guest without a ticket: per IP only)' => ['two_factor', [[60, 3600]]],
     'api' => ['api', [[120, 60]]],
     'public' => ['public', [[60, 60]]],
-    'qr_verify' => ['qr_verify', [[30, 60]]],
+    'qr_verify' => ['qr_verify', [[120, 60]]],
+    'qr_check_number (no route carries it, the page counts wrong numbers itself; plan-WP-17 decision 35)' => ['qr_check_number', [[1, 60]]],
     'booking_write' => ['booking_write', [[10, 3600]]],
     'danger_check (plan-WP-12 decision 11: a bucket of its own)' => ['danger_check', [[60, 60]]],
     'upload' => ['upload', [[30, 3600]]],
@@ -89,12 +90,18 @@ it('registers all 29 limiters (spec/03 8.3, media, the three of the website, the
     // plan-WP-18 decision 47: pages sent and pictures opened, per user.
     'upload_pages (per user; plan-WP-18)' => ['upload_pages', [[300, 3600]]],
     'vault_files (per user; plan-WP-18)' => ['vault_files', [[600, 60]]],
+    'vault_values (per user; plan-WP-18)' => ['vault_values', [[60, 3600]]],
     // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
     'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
     'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
     'video_upload (pieces of a film, per person; plan-WP-23 decision 25)' => ['video_upload', [[600, 3600]]],
     'video_play (pieces a signed-in person watches; plan-WP-23 decision 25)' => ['video_play', [[240, 60]]],
     'video_reports (reports of a video, per person; plan-WP-23 decision 25)' => ['video_reports', [[10, 3600]]],
+    'call_token (a place in a call, per person; plan-WP-16)' => ['call_token', [[12, 60]]],
+    'call_write (what a page of a call says, per person; plan-WP-16)' => ['call_write', [[60, 60]]],
+    'call_numbers (the numbers of a call, per person; plan-WP-16)' => ['call_numbers', [[10, 60]]],
+    'call_code (the code of a guest; without a login per IP only; plan-WP-16)' => ['call_code', [[60, 3600]]],
+    'webhook_calls (the notices of the call server, per IP; plan-WP-16)' => ['webhook_calls', [[600, 60]]],
 ]);
 
 it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {
@@ -104,6 +111,22 @@ it('counts invitation SMS per invitee phone through hitPhone, apart from the sig
         ->and(RateLimits::hitPhone('invite_sms', 'per_phone', $hash))->toBeInt()->toBeGreaterThan(3600)->toBeLessThanOrEqual(86400)
         ->and(RateLimits::hitPhone('otp_send', 'per_phone', $hash))->toBeNull()
         ->and(RateLimits::hitPhone('invite_sms', 'per_phone', BlindIndex::of(BlindIndex::PHONE, '+8801812345678')))->toBeNull();
+});
+
+it('counts wrong tries only: one that was right is given back, and the parts do not know each other (plan-WP-17 decision 35)', function (): void {
+    foreach (range(1, 6) as $ignored) {
+        expect(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.7'))->toBeNull();
+        RateLimits::giveBack('qr_check_number', 'per_hour', 'paper-1:203.0.113.7');
+    }
+    foreach (range(1, 5) as $ignored) {
+        expect(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.7'))->toBeNull();
+    }
+
+    expect(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.7'))->toBeInt()->toBeGreaterThan(3000)->toBeLessThanOrEqual(3600)
+        ->and(RateLimits::hitPart('qr_check_number', 'per_hour', 'paper-1:203.0.113.8'))->toBeNull()
+        ->and(RateLimits::hitPart('qr_check_number', 'per_day', 'paper-1:203.0.113.7'))->toBeNull();
+    RateLimits::giveBack('qr_check_number', 'per_day', 'never-counted');
+    expect(RateLimits::hitPart('qr_check_number', 'per_day', 'never-counted'))->toBeNull();
 });
 
 it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
@@ -128,11 +151,13 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 30 limiters of the settings catalogue', function (): void {
+it('names exactly the 44 limiters of the settings catalogue', function (): void {
     // The 15 of main, three of plan-WP-10 (site, site_search, site_video), four of plan-WP-08 decision 41, doctor_registration of
     // plan-WP-11 decision 5, upload_pages and vault_files of plan-WP-18 decision 47, danger_check of plan-WP-12 decision 11
-    // the three of plan-WP-23 decision 25, and otp_number_day of plan-WP-15 decision 6.
-    expect(RateLimits::LIMITERS)->toHaveCount(30)
+    // the three of plan-WP-23 decision 25, otp_number_day, support_write, support_number and contact of plan-WP-15 decisions 6 and 41, the five of the calls (plan-WP-16 step 1), and
+    // qr_check_number of plan-WP-17 decision 35, vault_values of plan-WP-18 decision 47 and coupon_check of plan-WP-14 decision 8, service_orders and partner_actions of plan-WP-22,
+    // and emergency_access of plan-WP-19 decision 22.
+    expect(RateLimits::LIMITERS)->toHaveCount(44)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

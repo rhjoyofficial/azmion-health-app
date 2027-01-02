@@ -20,6 +20,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET /$#' => 'the website redirect to /{locale}',
     '#^GET up$#' => 'liveness for the load balancer (bootstrap/app.php health)',
     '#^GET api/v1/health$#' => 'health checks; EnsureHealthAccess asks for the health token',
+    '#^POST policy-reports$#' => 'a browser says what the policy of a page stopped: no session, small, twenty a minute, nothing of a person kept (plan-WP-25 decision 24)',
     '#^POST locale$#' => 'the language toggle (plan-WP-06 decision 17), CSRF and throttle',
     '#^(GET|POST) broadcasting/auth$#' => 'the broadcaster authorises each private channel itself (routes/channels.php)',
     '#^GET sanctum/csrf-cookie$#' => 'Sanctum sets the CSRF cookie only (no stateful API, R8)',
@@ -37,10 +38,12 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET media/\{file\}/\{width\}$#' => 'a smaller copy of a live CMS original (no session, no cookie; plan-WP-10 decision 32)',
     '#^GET media/videos/\{file\}$#' => 'a piece of a public health video (signed address, no session, no cookie; plan-WP-10 decision 24a)',
+    '#^GET media/video-captions/\{video\}$#' => 'the subtitles of a public health video (no session, no cookie; plan-WP-23b, asked again at every request)',
     '#^GET media/video-covers/\{video\}/\{width\}$#' => 'the cover of a public health video (no session, no cookie; plan-WP-10 decision 24b)',
     // plan-WP-10 route table: the public website, no session, nobody asked who is reading (decision 5).
     '#^GET \{locale\}$#' => 'the website home',
-    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors|videos)$#' => 'website pages from live CMS entries, the public doctor list and the public health videos',
+    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors|videos|emergency)$#' => 'website pages from live CMS entries, the public doctor list and the public health videos',
+    '#^(GET|POST) \{locale\}/contact$#' => 'who we are, and a message to us without a login (throttle contact, a sealed token, nothing is sent; plan-WP-15 decision 32)',
     '#^GET \{locale\}/videos/\{video\}$#' => 'one public health video',
     '#^GET \{locale\}/(blog|legal)/\{slug\}$#' => 'one live post or legal text, else the common 404',
     '#^GET \{locale\}/doctors/\{doctor\}$#' => 'one public doctor, else the common 404',
@@ -59,10 +62,15 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET api/v1/doctors/\{id\}/slots$#' => 'the free times of a bookable doctor (throttle public)',
     '#^GET api/v1/emergency-help$#' => 'who to call and where to go (throttle public; decision 9)',
     '#^GET api/v1/emergency-help/areas$#' => 'the names of the districts and upazilas, to pick a place on the emergency page (throttle public; decision 9)',
+    '#^GET api/v1/doctors/\{id\}/reviews$#' => 'the published words about a doctor, without a name (throttle public; plan-WP-15 decision 38)',
+    '#^GET api/v1/emergency-info$#' => 'the same for the phone to keep (throttle public, cached; plan-WP-15 decision 33)',
     '#^POST api/v1/danger-checks$#' => 'the danger check of a guest: judged, never stored (throttle danger_check; decisions 7 and 11)',
     // plan-WP-13, "Routes": the bank and a browser that comes from it. Nothing that is sent there is believed; it only makes us ask the bank.
     '#^POST webhooks/sslcommerz/ipn$#' => 'the notice of the payment company (throttle webhooks; decision 11)',
+    '#^POST webhooks/livekit$#' => 'the notice of the call server, signed over its own body and believed in nothing (throttle webhook_calls; plan-WP-16 decision 9)',
     '#^(GET|POST) payments/sslcommerz/return/\{result\}$#' => 'the way back from the page of the bank, sent without our cookie (throttle public; decision 10)',
+    // plan-WP-17 decisions 32 to 35: a pharmacy asks whether a paper is ours; no session, nothing about the patient without the number of the paper.
+    '#^(GET|POST) \{locale\}/rx/\{code\}/\{version\}$#' => 'the page behind the QR of a prescription (throttle qr_verify; wrong numbers are counted)',
     '#^(GET|POST) console/sign-up(/.*)?$#' => 'the public doctor sign-up: a number, a code, then the account with the single-use ticket (guest-surface; plan-WP-11 decision 5)',
     '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',
 ];

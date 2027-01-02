@@ -9,8 +9,10 @@ use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +24,7 @@ use Tests\Support\FlowsFixtures;
 use Tests\Support\NoticeFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\ServiceFixtures;
 use Tests\Support\VaultFixtures;
 
 uses(RefreshDatabase::class);
@@ -206,7 +209,7 @@ it('shows the office a booking only while the role reads the list', function (ar
     $reads ? wp15b_whole($staff, 'booking.office_doctor_out', "/admin/bookings/{$this->booking->id}") : wp15b_titleOnly($staff, 'booking.office_doctor_out');
 })->with(['operations' => [['OPS'], true], 'a role without the list' => [['CE'], false]]);
 
-it('shows money only to the login that paid, whoever else may see the person', function (string $area, string $type, ?string $page, Closure $make): void {
+it('shows money only to the login that paid, whoever else may see the person', function (string $area, string $type, string $page, Closure $make): void {
     $thing = $make($this->person->id, $this->user->id)->id;
     $caregiver = BookingFixtures::caregiver($this->person, ['bookings', 'payments']);
     foreach ([$this->user, $caregiver] as $each) {
@@ -214,13 +217,14 @@ it('shows money only to the login that paid, whoever else may see the person', f
     }
     NoticeFixtures::row($this->user, "{$area}.of_nothing", ['type' => $type, 'person' => $this->person->id]);
 
-    wp15b_whole($this->user, "{$area}.news", $page === null ? null : $page.$thing);
+    wp15b_whole($this->user, "{$area}.news", str_replace('ID', $thing, $page));
     wp15b_titleOnly($caregiver, "{$area}.news");
     wp15b_titleOnly($this->user, "{$area}.of_nothing");
 })->with([
-    'a payment' => ['money', 'checkout', '/app/payments/', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
-    'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
-    'a sum still to pay' => ['payment', 'patient_due', null, fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a payment' => ['money', 'checkout', '/app/payments/ID', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    'a payment, by the shared words' => ['payment', 'checkout', '/app/payments/ID', fn (string $person, string $payer) => Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
+    // The wallet shows the dues of its owner, all on one page (WP-13b).
+    'a sum still to pay' => ['payment', 'patient_due', '/app/wallet', fn (string $person, string $payer) => PatientDue::factory()->create(['person_id' => $person, 'payer_user_id' => $payer])],
 ]);
 
 it('shows finance a notice about money only while the role may open the page', function (string $type, string $page, string $right): void {
@@ -238,8 +242,23 @@ it('shows finance a notice about money only while the role may open the page', f
 })->with([
     'a payment' => ['payment', '/admin/money/payments/ID', 'payments.ledger.read'],
     'a request' => ['refund_request', '/admin/money/refunds?request=ID', 'payments.refunds.issue'],
-    'what the night found' => ['money_difference', '/admin/money', 'payments.ledger.read'],
+    'what the night found' => ['money_difference', '/admin/money/differences', 'payments.reconciliation.run'],
+    'a doctor who wants to withdraw' => ['withdrawal_request', '/admin/money/withdrawals', 'payments.withdrawals.decide'],
 ]);
+
+it('leads the patient to the booking, and the doctor to the writing page, after a consult', function (): void {
+    $consult = Consult::query()->where('booking_id', $this->booking->id)->sole();
+    wp15b_booking($this->user, $this->booking, 'consult.closed_for_doctor');
+    NoticeFixtures::row($this->doctorLogin, 'consult.not_signed', ['type' => 'consult_prescription', 'id' => $consult->id]);
+    [$other] = VaultFixtures::doctor();
+    NoticeFixtures::row($other, 'consult.not_signed', ['type' => 'consult_prescription', 'id' => $consult->id]);
+    NoticeFixtures::row($this->user, 'consult.not_signed', ['type' => 'consult_prescription', 'id' => $consult->id]);
+
+    wp15b_whole($this->user, 'consult.closed_for_doctor', "/app/people/{$this->person->id}/bookings/{$this->booking->id}");
+    wp15b_whole($this->doctorLogin, 'consult.not_signed', "/console/consults/{$consult->id}/prescription");
+    wp15b_titleOnly($other, 'consult.not_signed');
+    wp15b_titleOnly($this->user, 'consult.not_signed');
+});
 
 it('opens no notice for finance to a patient, though the money is theirs', function (): void {
     $basket = Checkout::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->user->id]);
@@ -310,6 +329,41 @@ it('is closed for everything nobody has thought of', function (string $key, arra
     'another word about papers' => ['vault.item_is_ready', ['type' => 'vault_shares']],
     'a word of the account about a booking' => ['accounts.export_ready', ['type' => 'booking']],
 ]);
+
+it('tells of a report that was taken back who answers for the person, and the doctor while they may read records', function (): void {
+    $caregiver = BookingFixtures::caregiver($this->person, ['vault_all', 'bookings']);
+    $row = fn (User $to, string $key) => NoticeFixtures::row($to, $key, ['type' => 'withdrawn_report', 'id' => (string) Str::uuid7(), 'person' => $this->person->id]);
+    $row($this->user, 'vault.report_withdrawn');
+    $row($caregiver, 'vault.report_withdrawn');
+    $row($this->doctorLogin, 'vault.report_withdrawn.doctor');
+
+    wp15b_whole($this->user, 'vault.report_withdrawn', "/app/people/{$this->person->id}/vault/values");
+    wp15b_titleOnly($caregiver, 'vault.report_withdrawn');
+    wp15b_whole($this->doctorLogin, 'vault.report_withdrawn.doctor', '/console/shared-records');
+
+    DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
+    app()->forgetScopedInstances();
+    wp15b_titleOnly($this->doctorLogin, 'vault.report_withdrawn.doctor');
+});
+
+it('tells of an order whoever may open it: the side of the patient, and the partner while the login works there', function (): void {
+    $lab = ServiceFixtures::lab();
+    $order = ServiceFixtures::unpaid($this->user, $this->person->id, 500, $lab);
+    ServiceOrder::query()->whereKey($order->id)->update(['status' => 'cancelled']);
+    $desk = ServiceFixtures::partnerLogin($lab);
+    $caregiver = BookingFixtures::caregiver($this->person, ['bookings']);
+    $payer = BookingFixtures::caregiver($this->person, ['payments']);
+    foreach ([$this->user, $caregiver, $payer] as $one) {
+        NoticeFixtures::row($one, 'order.ended', ['type' => 'service_order', 'id' => $order->id, 'person' => $this->person->id]);
+    }
+    NoticeFixtures::row($desk, 'order.stopped', ['type' => 'partner_order', 'id' => $order->id]);
+
+    wp15b_whole($this->user, 'order.ended', "/app/people/{$this->person->id}/orders/{$order->id}");
+    wp15b_whole($caregiver, 'order.ended', "/app/people/{$this->person->id}/orders/{$order->id}");
+    wp15b_titleOnly($payer, 'order.ended');
+    // It was never sent to the lab, so the lab knows nothing of it.
+    wp15b_titleOnly($desk, 'order.stopped');
+});
 
 it('shows the receiver what names no person', function (): void {
     $staff = AccessFixtures::staff(['OPS']);

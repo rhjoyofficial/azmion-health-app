@@ -37,6 +37,27 @@ final class IndexPlan
     }
 
     /**
+     * First thing in a test that fills a table and asks for a partial index: dead entries of rolled back tests stay in an index until a
+     * vacuum, and 93 pages for 20 rows made the right index dearer than the primary key. PostgreSQL refuses it once the test has written.
+     */
+    public static function clean(string $table): void
+    {
+        DB::statement('REINDEX TABLE '.$table);
+    }
+
+    /**
+     * How each index of a table stood when a plan surprised us: its pages, its rows in the statistics, and the two marks that make
+     * PostgreSQL leave an index out. For the message of a test that is red now and then.
+     */
+    public static function indexesOf(string $table): string
+    {
+        return implode("\n", array_column(DB::select(<<<'SQL'
+            SELECT format('%s: %s pages, %s rows, valid %s, waits for old snapshots %s', c.relname, pg_relation_size(c.oid) / 8192, c.reltuples, i.indisvalid, i.indcheckxmin) AS line
+              FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE i.indrelid = to_regclass(?) ORDER BY c.relname
+            SQL, [$table]), 'line'));
+    }
+
+    /**
      * The tables a name stands for: itself, or what a view reads, also through another view. ANALYZE passes over a view with a
      * warning only, so the tables behind it kept the statistics of whatever ran before. None for a name of the query itself.
      *

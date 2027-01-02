@@ -21,6 +21,7 @@
     "admin_access.problem.cannot_change_own_bmdc": "You cannot change your own BMDC number. Ask another admin.",
     "admin_access.problem.cannot_change_own_phone": "You cannot change your own phone number here. Ask another admin.",
     "admin_access.problem.second_step_not_enrolled": "This person has not set the second step yet, so this role cannot be given now.",
+    "admin_access.problem.staff_without_number": "This login has no phone number, so it cannot hold a staff role. Add the number first.",
     "admin_access.problem.not_an_open_invite": "This account has no open invite: the second step is set, or it is an admin account (then reset the second step).",
     "admin_access.problem.approver_required": "An admin account needs a second admin to approve.",
     "admin_access.problem.bmdc_invalid": "The BMDC number is 3 to 20 characters: letters, digits or a hyphen.",
@@ -55,5 +56,11 @@
     "admin_access.toast.approval_cancelled": "Request cancelled.",
     "admin_access.forbidden.phone_change_needs_active_admin": "Only an active admin can change a staff phone number. The person who asked for this is locked or is not an admin. Nothing was changed.",
     "admin_access.forbidden.reset_needs_active_admin": "Only an active admin can reset a second step. The person who asked for this is locked or is not an admin. Nothing was changed.",
-    "admin_access.forbidden.admin_grant_needs_active_admin": "Only an active admin can give admin power. The admin who asked for this is locked or is no longer an admin. Nothing was changed."
+    "admin_access.forbidden.admin_grant_needs_active_admin": "Only an active admin can give admin power. The admin who asked for this is locked or is no longer an admin. Nothing was changed.",
+    "admin_access.problem.own_number": "This is your own number. Somebody at the partner needs a login of their own.",
+    "admin_access.problem.partner_login_closed": "The login with this number is locked. Unlock it on the staff page first.",
+    "admin_access.problem.run_not_stopped": "Nothing is stopped here: it was released already.",
+    "admin_access.problem.fraud_decided": "Somebody decided this line already.",
+    "admin_access.problem.fraud_own_side": "This is about you or somebody in your family. A colleague decides it.",
+    "admin_access.problem.fraud_admin_only": "We found no login for this line, so only an admin decides it."
 }

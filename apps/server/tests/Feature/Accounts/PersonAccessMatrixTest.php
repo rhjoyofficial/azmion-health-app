@@ -26,6 +26,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\HelperFixtures;
 
 /*
  * plan-WP-08 decision 3, 19, 48 and 49, Risks 1: who may touch whose data. One class decides (PersonAccess); the two
@@ -619,9 +620,67 @@ it('answers every scope for one viewer and person with one query (decision 3)', 
     expect($queries)->toBe(1);
 });
 
-it('has exactly the 13 scopes and 4 bases of decision 3, each scope one plain lower-case word', function (): void {
+/** A health worker with an open session for this person (plan-WP-24 decision 23). */
+function pamHelper(Person $person): User
+{
+    $worker = HelperFixtures::worker();
+    HelperFixtures::session($worker, $person);
+
+    return $worker;
+}
+
+it('answers assisted to a health worker with an open session for exactly profile, bookings and payments, and nothing about anybody else', function (string $whom): void {
+    $w = pamWorld();
+    $helper = pamHelper($w[$whom]);
+
+    expect(pamAnswers($helper, $w[$whom]))->toBe(pamExpect('assisted', ['profile', 'bookings', 'payments']))
+        ->and(app(PersonAccess::class)->anyBasis($helper, $w[$whom]->id)?->value)->toBe('assisted');
+    foreach (array_diff(['holderP', 'managerP', 'dep', 'moved', 'otherP'], [$whom]) as $another) {
+        expect(pamAnswers($helper, $w[$another]))->toBe(pamExpect(null, []), $another);
+    }
+    foreach (['stranger', 'staff', 'doctor'] as $viewer) {
+        expect(pamAnswers($viewer === 'doctor' ? $w['doctor']->user : $w[$viewer], $w[$whom]))->toBe(pamExpect(null, []), $viewer);
+    }
+})->with(['an adult' => 'managerP', 'the holder' => 'holderP', 'a child' => 'dep', 'a child with an own account' => 'moved']);
+
+it('answers null for every scope to a health worker once the person is removed, switched off or erased, or the session is over', function (): void {
+    $w = pamWorld();
+    $ends = [
+        'removed' => fn (Person $person) => pamRemove($person, 5),
+        'removed long ago' => fn (Person $person) => pamRemove($person, 40),
+        'switched off' => fn (Person $person) => DeletionFixtures::off($person, $w['holder']),
+        'erased' => fn (Person $person) => DB::table('persons')->where('id', $person->id)->update(['erased_at' => CarbonImmutable::now()]),
+        'the session is ended' => fn (Person $person) => DB::table('assist_sessions')->where('person_id', $person->id)
+            ->update(['status' => 'closed', 'closed_by' => 'patient', 'closed_at' => CarbonImmutable::now()]),
+    ];
+    foreach ($ends as $why => $end) {
+        $child = pamDependant($w['g'], $w['holder']);
+        $helper = pamHelper($child);
+        expect(pamAnswers($helper, $child)['bookings'])->toBe('assisted', $why);
+        $end($child);
+        expect(pamAnswers($helper, $child))->toBe(pamExpect(null, []), $why)
+            ->and(app(PersonAccess::class)->anyBasis($helper, $child->id))->toBeNull()
+            ->and(app(PersonAccess::class)->readableFields($helper, $child->id))->toBe([]);
+    }
+});
+
+it('gives a health worker the display fields to read and none to edit, and neither resolver says yes to them', function (): void {
+    $w = pamWorld();
+    $helper = pamHelper($w['dep']);
+    app()->forgetScopedInstances();
+    $access = app(PersonAccess::class);
+
+    expect($access->readableFields($helper, $w['dep']->id))->toBe(['display_name', 'age', 'sex'])
+        ->and($access->editableFields($helper, $w['dep']->id))->toBe([]);
+    foreach (PAM_SCOPES as $scope) {
+        expect($access->actsFor($helper, $w['dep']->id, $scope))->toBeFalse($scope)
+            ->and($access->hasShare($helper, $w['dep']->id, $scope))->toBeFalse($scope);
+    }
+});
+
+it('has exactly the 13 scopes and 4 bases of decision 3 and the health worker as the fifth, each scope one plain lower-case word', function (): void {
     expect(array_map(fn (Scope $s): string => $s->value, Scope::cases()))->toBe(PAM_SCOPES)
-        ->and(array_map(fn (PersonBasis $b): string => $b->value, PersonBasis::cases()))->toBe(['own', 'family_manager', 'caregiver', 'shared']);
+        ->and(array_map(fn (PersonBasis $b): string => $b->value, PersonBasis::cases()))->toBe(['own', 'family_manager', 'caregiver', 'shared', 'assisted']);
     foreach (Scope::cases() as $scope) {
         expect(preg_match('/\A[a-z][a-z0-9_]*\z/', $scope->value))->toBe(1);
     }

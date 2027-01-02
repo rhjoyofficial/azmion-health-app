@@ -201,13 +201,83 @@ describe('ops tables', function (): void {
         schemaRefuses(fn () => DB::table($table)->insert($row), $constraint);
     })->with([
         'backup kind' => ['backup_runs', ['kind' => 'tape', 'started_at' => now(), 'status' => 'ok', 'target' => 't'], 'backup_runs_kind_check'],
-        'backup status' => ['backup_runs', ['kind' => 'db_dump', 'started_at' => now(), 'status' => 'done', 'target' => 't'], 'backup_runs_status_check'],
-        'service' => ['service_checks', ['service' => 'mysql', 'checked_at' => now(), 'ok' => true], 'service_checks_service_check'],
+        'backup status' => ['backup_runs', ['kind' => 'db_full', 'started_at' => now(), 'status' => 'done', 'target' => 't'], 'backup_runs_status_check'],
+        'a proof of something that restored nothing' => ['backup_runs', ['kind' => 'db_full', 'started_at' => now(), 'status' => 'ok', 'target' => 't', 'proof' => '{}'], 'backup_runs_proof_check'],
+        'a first file that names one before it' => ['deletion_shipments', ['number' => 1, 'until' => now(), 'rows' => 0, 'sha256' => str_repeat('a', 64), 'previous_sha256' => str_repeat('b', 64)], 'deletion_shipments_number_check'],
+        'a later file that names none' => ['deletion_shipments', ['number' => 2, 'until' => now(), 'rows' => 0, 'sha256' => str_repeat('a', 64)], 'deletion_shipments_number_check'],
+        'a hash that is none' => ['deletion_shipments', ['number' => 1, 'until' => now(), 'rows' => 0, 'sha256' => 'abc'], 'deletion_shipments_sha256_check'],
+        'service' => ['service_checks', ['service' => 'My SQL', 'checked_at' => now(), 'ok' => true], 'service_checks_service_check'],
         'fraud score' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
             'score' => 101, 'details' => '{}', 'status' => 'open'], 'fraud_signals_score_check'],
         'fraud status' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
-            'score' => 10, 'details' => '{}', 'status' => 'closed'], 'fraud_signals_status_check'],
+            'score' => 10, 'details' => '{}', 'status' => 'closed', 'reviewed_at' => now(), 'decided_note' => 'I looked at it', 'quiet_until' => now()], 'fraud_signals_status_check'],
+        'fraud, decided without a word' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
+            'score' => 10, 'details' => '{}', 'status' => 'confirmed', 'reviewed_at' => now(), 'quiet_until' => now()], 'fraud_signals_decided_check'],
+        'fraud, a note of two letters' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
+            'score' => 10, 'details' => '{}', 'status' => 'dismissed', 'reviewed_at' => now(), 'decided_note' => 'ok', 'quiet_until' => now()], 'fraud_signals_note_check'],
+        'fraud, nothing counted' => ['fraud_signals', ['signal' => 'other', 'subject_type' => 'users', 'subject_id' => SystemActor::ID,
+            'score' => 10, 'details' => '{}', 'status' => 'open', 'amount' => 0], 'fraud_signals_amount_check'],
     ]);
+
+    it('has one open line of misuse for a subject, and puts the many old ones together (WP-25d)', function (): void {
+        $step = require database_path('migrations/2026_12_31_025030_one_open_line_of_misuse.php');
+        $step->down();
+        $line = fn (string $status, string $at): string => DB::selectOne("INSERT INTO fraud_signals (signal, subject_type, subject_id, score, details, status, created_at, updated_at) VALUES ('other','users',?,10,'{}',?,?,?) RETURNING id",
+            [SystemActor::ID, $status, $at, $at])->id;
+        $line('open', '2026-12-01 06:00+00');
+        $line('open', '2026-12-02 06:00+00');
+        $newest = $line('open', '2026-12-03 06:00+00');
+        $done = $line('confirmed', '2026-11-01 06:00+00');
+        $step->up();
+
+        $rows = DB::table('fraud_signals')->orderBy('created_at')->get()->keyBy('id');
+        expect($rows)->toHaveCount(2)->and($rows[$newest]->times)->toBe(3)->and($rows[$newest]->quiet_until)->toBeNull()
+            ->and($rows[$done]->times)->toBe(1)->and($rows[$done]->decided_note)->not->toBeNull()->and($rows[$done]->reviewed_at)->not->toBeNull();
+        schemaRefuses(fn () => $line('open', '2026-12-04 06:00+00'), 'fraud_signals_one_open_unique');
+    });
+});
+
+it('lets one copy of a kind run at a time', function (): void {
+    $run = ['kind' => 'db_full', 'started_at' => now(), 'status' => 'running', 'target' => 't'];
+    DB::table('backup_runs')->insert([$run, ['kind' => 'files_copy'] + $run, ['status' => 'ok'] + $run]);
+
+    schemaRefuses(fn () => DB::table('backup_runs')->insert($run), 'backup_runs_one_running_unique');
+});
+
+// plan-WP-25 decisions 7 to 9: one row for each run of a rule that deletes after its time.
+describe('retention_runs', function (): void {
+    beforeEach(function (): void {
+        $this->run = fn (array $row = []): array => $row + ['rule' => 'test.rule', 'setting' => 'retention.test.days', 'rule_value' => '30', 'status' => 'counted',
+            'started_at' => now(), 'seen_at' => now(), 'finished_at' => now(), 'due' => 2, 'total' => 9];
+        $this->released = ['released_by' => SystemActor::ID, 'released_at' => now(), 'release_reason' => 'Looked at the list'];
+    });
+
+    it('refuses what a run can never be', function (array $row, string $constraint): void {
+        schemaRefuses(fn () => DB::table('retention_runs')->insert(($this->run)($row)), $constraint);
+    })->with([
+        'an unknown state' => [['status' => 'maybe'], 'retention_runs_status_check'],
+        'finished and still running' => [['status' => 'running'], 'retention_runs_finished_check'],
+        'done without an end' => [['status' => 'done', 'finished_at' => null], 'retention_runs_finished_check'],
+        'more deleted than counted' => [['status' => 'done', 'deleted' => 3], 'retention_runs_counts_check'],
+        'deleted by a run that only counted' => [['deleted' => 1], 'retention_runs_only_counted_check'],
+        'deleted by a run the brake stopped' => [['status' => 'stopped', 'reason' => 'brake_rows', 'deleted' => 1], 'retention_runs_only_counted_check'],
+        'stopped without a reason' => [['status' => 'stopped'], 'retention_runs_reason_check'],
+        'released by nobody' => [['status' => 'stopped', 'reason' => 'brake_rows', 'released_at' => now()], 'retention_runs_release_check'],
+        'words where one word belongs' => [['reason' => 'Name of a patient'], 'retention_runs_reason_check'],
+    ]);
+
+    it('refuses the release of a run that was never stopped', function (): void {
+        schemaRefuses(fn () => DB::table('retention_runs')->insert(($this->run)($this->released)), 'retention_runs_release_check');
+        DB::table('retention_runs')->insert(($this->run)([...$this->released, 'status' => 'stopped', 'reason' => 'brake_rows']));
+        expect(DB::table('retention_runs')->count())->toBe(1);
+    });
+
+    it('holds one running row for each rule', function (): void {
+        $running = ($this->run)(['status' => 'running', 'finished_at' => null]);
+        DB::table('retention_runs')->insert($running);
+        DB::table('retention_runs')->insert(['rule' => 'test.other'] + $running);
+        schemaRefuses(fn () => DB::table('retention_runs')->insert($running), 'retention_runs_one_running_unique');
+    });
 });
 
 describe('roles held by users (verifier round 1)', function (): void {

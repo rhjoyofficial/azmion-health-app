@@ -132,6 +132,7 @@ export function siteVideoProps(
             href: `/${locale}/videos?topic=diabetes`,
         },
         publishedOn,
+        captionsUrl: null,
         seconds,
         healthNote: siteVideosProps(locale).healthNote,
         description: say(

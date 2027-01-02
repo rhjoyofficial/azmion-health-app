@@ -24,10 +24,25 @@ final class BookingWay
         private readonly SettingsService $settings,
     ) {}
 
-    /** The first page: area, terms, danger questions. */
-    public static function start(string $personId, ?string $doctorId = null): string
+    /** ?to= of the first page: a clear answer leads to "a doctor now". */
+    public const string TO_INSTANT = 'instant';
+
+    /**
+     * The first page: area, terms, danger questions.
+     *
+     * @param  self::TO_INSTANT|null  $to
+     */
+    public static function start(string $personId, ?string $doctorId = null, ?string $to = null): string
     {
-        return "/app/people/{$personId}/book".($doctorId === null ? '' : "?doctor={$doctorId}");
+        $query = http_build_query(array_filter(['doctor' => $doctorId, 'to' => $to]));
+
+        return "/app/people/{$personId}/book".($query === '' ? '' : "?{$query}");
+    }
+
+    /** "A doctor now" (12b). */
+    public static function instant(string $personId): string
+    {
+        return "/app/people/{$personId}/instant";
     }
 
     public static function doctors(string $personId): string
@@ -40,9 +55,13 @@ final class BookingWay
         return self::doctors($personId)."/{$doctorId}";
     }
 
-    /** Where a clear answer leads: the times of the doctor who was picked on the website, else the list. */
-    public function next(string $personId, ?string $doctorId): string
+    /** Where a clear answer leads: to "a doctor now" for whoever came from there, to the times of the doctor who was picked on the website, else to the list. */
+    public function next(string $personId, ?string $doctorId, mixed $to = null): string
     {
+        if ($to === self::TO_INSTANT) {
+            return self::instant($personId);
+        }
+
         return $doctorId === null ? self::doctors($personId) : self::times($personId, $doctorId);
     }
 
@@ -82,7 +101,7 @@ final class BookingWay
             PersonBasis::Own => '/app/account',
             PersonBasis::FamilyManager => "/app/people/{$personId}",
             PersonBasis::Caregiver => $holds(Scope::Profile) && $holds(Scope::ActFor) ? "/app/people/{$personId}" : null,
-            PersonBasis::Shared => null,
+            PersonBasis::Shared, PersonBasis::Assisted => null,
         };
     }
 }

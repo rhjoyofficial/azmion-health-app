@@ -9,6 +9,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\Calls\ConsultFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $label
  * @property string|null $assisted_by_user_id
  * @property string|null $duty_shift_id
+ * @property CarbonImmutable|null $doctor_changed_at
  * @property string|null $consent_record_id
  * @property string $status
  * @property int $video_seconds
@@ -37,6 +39,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $ended_at
  * @property CarbonImmutable|null $closed_at
  * @property string|null $close_kind
+ * @property string|null $close_reason_enc
+ * @property string|null $closed_by
+ * @property bool $closed_for_doctor
  * @property CarbonImmutable|null $checklist_done_at
  * @property string|null $service_outcome
  * @property string|null $service_outcome_note
@@ -58,6 +63,8 @@ final class Consult extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['close_reason_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -65,14 +72,28 @@ final class Consult extends Model
             'video_seconds' => 'integer',
             'ai_listening_allowed' => 'boolean',
             'quality_summary' => 'array',
+            'doctor_changed_at' => 'immutable_datetime',
             'started_at' => 'immutable_datetime',
             'ended_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            'close_reason_enc' => 'encrypted',
+            'closed_for_doctor' => 'boolean',
             'checklist_done_at' => 'immutable_datetime',
             'followup_window_until' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * The call is over and nobody has said yet whether it gave care: the money waits, and the office has to answer. Closing the consult
+     * answers nothing, so the status is not asked (plan-WP-17 decision 24). The one question for the list, its count and its alarm.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWaitsForAnswer(Builder $query): void
+    {
+        $query->whereNotNull('ended_at')->whereNull('service_outcome');
     }
 
     /** @return BelongsTo<User, $this> */

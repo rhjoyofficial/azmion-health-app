@@ -14,19 +14,21 @@ use App\Modules\Doctors\Enums\SwapCloseReason;
 use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Payments\Contracts\DoctorPayouts;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
 
 /**
  * Removes what a doctor needed to work here, once the doctor has left (plan-WP-11 decision 19 class (b), decision 23):
- * documents, photo, bio, contact phone, payout account, weekly plan, fee offers, and what was typed in swap requests. Who
+ * documents, photo, bio, contact phone, payout account, weekly plan, fee offers, templates, and what was typed in swap requests. Who
  * signed the prescriptions stays: name, title, number, degrees, specialities, reviews, consent, and the fees.
  *
  * "Mark as left" calls it as its last step, inside its transaction, after the status moved and the free times went. While a
  * patient with the same number is on hold nothing is removed (ErasureHold) and the doctor has left all the same; the night
- * job asks again. WP-13 adds the second thing that has to wait: a withdrawal of money that is still open.
+ * job asks again. The same while we owe the doctor money (WP-13): the account to pay to would be gone.
  */
 final class LeftDoctorData
 {
@@ -38,6 +40,7 @@ final class LeftDoctorData
     public function __construct(
         private readonly SecondStepLock $lock,
         private readonly ErasureHold $hold,
+        private readonly DoctorPayouts $payouts,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -45,11 +48,19 @@ final class LeftDoctorData
     /** @return list<string> doctors who left and whose working data is still here */
     public static function waiting(): array
     {
-        $ids = DB::table('doctors as d')->where('d.status', DoctorStatus::Left->value)
-            ->whereNotExists(fn ($log) => $log->selectRaw('1')->from('deletion_logs as g')->where('g.data_type', 'doctors')->whereColumn('g.record_id', 'd.id'))
-            ->orderBy('d.id')->pluck('d.id');
+        return array_values(self::kept()->orderBy('d.id')->pluck('d.id')->map(fn (mixed $id): string => (string) $id)->all());
+    }
 
-        return array_values($ids->map(fn (mixed $id): string => (string) $id)->all());
+    /** Has this one left, and is the working data still here? Whoever writes something back asks it under the lock of the doctor. */
+    public static function isHere(string $doctorId): bool
+    {
+        return self::kept()->where('d.id', $doctorId)->exists();
+    }
+
+    private static function kept(): Builder
+    {
+        return DB::table('doctors as d')->where('d.status', DoctorStatus::Left->value)
+            ->whereNotExists(fn ($log) => $log->selectRaw('1')->from('deletion_logs as g')->where('g.data_type', 'doctors')->whereColumn('g.record_id', 'd.id'));
     }
 
     /**
@@ -71,7 +82,7 @@ final class LeftDoctorData
             if (! in_array($doctorId, self::waiting(), true)) {
                 return ErasureOutcome::NotDue;
             }
-            if ($this->hold->blocks($userId)) {
+            if ($this->hold->blocks($userId) || $this->payouts->isOwedMoney($doctorId)) {
                 return ErasureOutcome::Kept;
             }
             $now = $this->clock->now();
@@ -91,6 +102,7 @@ final class LeftDoctorData
             'pending_bio_en' => null, 'pending_bio_bn' => null, 'pending_photo_file_id' => null, 'pending_submitted_at' => null,
             'payout_account_enc' => null,
         ]);
+        $this->payouts->forgetAskedAccount($doctor->id);
         $log->write('doctors', [$doctor->id], 'anonymised');
         $this->deleteOffers($doctor->id, $log);
         $log->run('doctor_credential_files', 'DELETE FROM doctor_credential_files p USING doctor_credentials c WHERE c.id = p.credential_id AND c.doctor_id = ? RETURNING p.id', [$doctor->id]);
@@ -98,6 +110,9 @@ final class LeftDoctorData
         // The plan of the future is gone already, with its free times. What is left are days off of the past, with their notes.
         $log->run('schedule_templates', 'DELETE FROM schedule_templates WHERE doctor_id = ? RETURNING id', [$doctor->id]);
         $log->run('schedule_exceptions', 'DELETE FROM schedule_exceptions WHERE doctor_id = ? RETURNING id', [$doctor->id]);
+        // What the doctor kept for writing (WP-19): nobody else ever reads it.
+        $log->run('doctor_templates', 'DELETE FROM doctor_templates WHERE doctor_id = ? RETURNING id', [$doctor->id]);
+        $log->run('doctor_favourites', 'DELETE FROM doctor_favourites WHERE doctor_id = ? RETURNING id', [$doctor->id]);
         $this->emptySwapTexts($doctor->user_id, $log);
         $this->audit->audit('doctor.working_data_removed', $doctor, after: ['rule_key' => $run->ruleKey, 'rule_value' => $run->ruleValue]);
 

@@ -34,6 +34,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   they never see the form, the voice note or the ticked signs;
  * - a consult the person hid from a viewer (plan-WP-08 decision 18) does not exist for them: not in a list, and its page, form,
  *   recording and every write are the 404 of an unknown id, also for the caregiver who booked it;
+ * - a health worker with an open session (PersonBasis::Assisted) is none of these: nothing here opens to them by itself;
  * - a reader sees only what was confirmed at least once, never a time that was held and not paid;
  * - the doctor of the booking, only while approved (Doctors\Support\ApprovedDoctor, asked by BookingPolicy::readAsDoctor() and the
  *   list) and only in the states of doctorMayRead(), asked again at every read, also behind a signed link.
@@ -46,6 +47,7 @@ final class BookingAccess
         private readonly PrivacyFilter $hidden,
         private readonly CaregiverAgreement $agreement,
         private readonly ConsultFacts $consults,
+        private readonly ConsentHolds $consentHolds,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
     ) {}
@@ -106,7 +108,7 @@ final class BookingAccess
     {
         $basis = $this->people->basis($viewer, $booking->person_id, Scope::Bookings);
 
-        return $basis !== null && ! $this->isHiddenFrom($viewer, $booking)
+        return $basis !== null && $basis !== PersonBasis::Assisted && ! $this->isHiddenFrom($viewer, $booking)
             && ($basis !== PersonBasis::Shared || self::onceConfirmed(Booking::query()->whereKey($booking->id))->exists());
     }
 
@@ -120,7 +122,10 @@ final class BookingAccess
         $bookings = Booking::query()->where('person_id', $personId);
         $hidden = $this->consults->bookingIdsOf($this->hidden->hiddenIds($viewer, $personId, HiddenItemType::Consult->value));
 
-        return ($this->people->basis($viewer, $personId, Scope::Bookings) === PersonBasis::Shared ? self::onceConfirmed($bookings) : $bookings)
+        $basis = $this->people->basis($viewer, $personId, Scope::Bookings);
+
+        return ($basis === PersonBasis::Shared ? self::onceConfirmed($bookings) : $bookings)
+            ->when($basis === PersonBasis::Assisted, fn (Builder $query): Builder => $query->whereRaw('false'))
             ->when($hidden !== [], fn (Builder $query): Builder => $query->whereNotIn('id', $hidden));
     }
 
@@ -129,6 +134,12 @@ final class BookingAccess
         $consult = $this->consults->of($booking->id);
 
         return $consult !== null && $this->hidden->hides($viewer, $booking->person_id, HiddenItemType::Consult->value, $consult['id']);
+    }
+
+    /** The same question from the side of the consult, for a module that has no booking in its hands (plan-WP-17). */
+    public function isConsultHiddenFrom(User $viewer, string $personId, string $consultId): bool
+    {
+        return $this->hidden->hides($viewer, $personId, HiddenItemType::Consult->value, $consultId);
     }
 
     /**
@@ -209,7 +220,8 @@ final class BookingAccess
     }
 
     /**
-     * What was confirmed at least once. Only a booking that ended without a consult needs its history read.
+     * What was confirmed at least once; an instant consult never is, it stood in the line. Only a booking that ended without a
+     * consult needs its history read.
      *
      * @param  Builder<Booking>  $bookings
      * @return Builder<Booking>
@@ -218,7 +230,7 @@ final class BookingAccess
     {
         return $bookings->where(fn (Builder $either) => $either->whereNotIn('bookings.status', ['pending_payment', 'expired', 'cancelled'])
             ->orWhereExists(fn ($step) => $step->selectRaw('1')->from('booking_status_history as step')
-                ->whereColumn('step.booking_id', 'bookings.id')->where('step.to_status', BookingStatus::Confirmed->value)));
+                ->whereColumn('step.booking_id', 'bookings.id')->whereIn('step.to_status', [BookingStatus::Confirmed->value, BookingStatus::InQueue->value])));
     }
 
     private function byId(string $bookingId): Booking
@@ -235,16 +247,48 @@ final class BookingAccess
      */
     public function doctorMayRead(string $doctorId, Booking $booking): bool
     {
-        if ($booking->doctor_id !== $doctorId) {
-            return false;
-        }
+        // Given to this doctor by another one, and the patient has not said yes to them: they see that somebody comes, and read nothing
+        // (plan-WP-19 decision 16).
+        return $this->isWorkOf($doctorId, $booking) && $this->consentHolds->for($booking);
+    }
 
-        return match (BookingStatus::from($booking->status)) {
+    /** The question of doctorMayRead() without the yes of the patient to this doctor. */
+    private function isWorkOf(string $doctorId, Booking $booking): bool
+    {
+        return $booking->doctor_id === $doctorId && match (BookingStatus::from($booking->status)) {
             BookingStatus::InCall => true,
             BookingStatus::Confirmed, BookingStatus::Assigned => $this->insideWindow($booking->scheduled_start ?? $booking->created_at),
             BookingStatus::Completed => $this->insideWindow($this->consults->of($booking->id)['closedAt'] ?? $booking->scheduled_start ?? $booking->created_at),
             default => false,
         };
+    }
+
+    /**
+     * Has this doctor a consult with this person that opens the record now (RL-01 a)? The same rule for every booking of the two, the
+     * newest first. After a pass the new doctor waits for the consent like everybody else (ConsentHolds).
+     */
+    public function doctorReadsPerson(string $doctorId, string $personId): bool
+    {
+        return Booking::query()->where('person_id', $personId)->where('doctor_id', $doctorId)
+            ->whereIn('status', [BookingStatus::InCall->value, BookingStatus::Confirmed->value, BookingStatus::Assigned->value, BookingStatus::Completed->value])
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->contains(fn (Booking $booking): bool => $this->doctorMayRead($doctorId, $booking));
+    }
+
+    /** Is this consult the work of this doctor now? By the id of the booking, for a module that holds only that. */
+    public function doctorServesId(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->doctorMayRead($doctorId, $booking);
+    }
+
+    /** Is the consult of this booking this doctor's now, with or without the consent that is asked anew after a pass? Enough for the call. */
+    public function isTheirs(string $doctorId, string $bookingId): bool
+    {
+        $booking = Booking::query()->find($bookingId);
+
+        return $booking !== null && $this->isWorkOf($doctorId, $booking);
     }
 
     /** A start that is still to come passes too. */

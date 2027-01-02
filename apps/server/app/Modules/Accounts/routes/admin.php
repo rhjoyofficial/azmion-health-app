@@ -8,6 +8,7 @@ use App\Modules\Accounts\Http\Controllers\Admin\ConsentTextController;
 use App\Modules\Accounts\Http\Controllers\Admin\DataRequestController;
 use App\Modules\Accounts\Http\Controllers\Admin\LegalHoldController;
 use App\Modules\Accounts\Http\Controllers\Admin\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Console\CorrectionController;
 use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Support\ConsentPermissions;
 use App\Modules\Accounts\Support\DataRequests;
@@ -57,7 +58,15 @@ Route::prefix('admin/data-requests')->middleware(['auth', 'device-session', 'sur
         // Group F (decision 33): admins only, a fresh step-up.
         $accept = ['can:'.DataRequests::ACCEPT_DELETION, 'throttle:api', 'step_up'];
         Route::post('{req}/accept-deletion', [DataRequestController::class, 'acceptDeletion'])->middleware($accept)->defaults('surface', 'admin')->name('accept-deletion');
+        Route::post('{req}/notice-again', [DataRequestController::class, 'noticeAgain'])->middleware($accept)->defaults('surface', 'admin')->name('notice-again');
         Route::post('{req}/undo-accept', [DataRequestController::class, 'undoAccept'])->middleware($accept)->defaults('surface', 'admin')->name('undo-accept');
+    });
+
+// plan-WP-19 decision 27: the requests about papers this doctor signed. A second answer gets 409 `data_request_closed` from the locked row.
+Route::prefix('console/corrections')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page', 'can:'.DataRequests::PROCESS, 'throttle:api'])->name('console.corrections.')
+    ->whereUuid(['req'])->group(function (): void {
+        Route::get('/', [CorrectionController::class, 'index'])->name('index');
+        Route::post('{req}', [CorrectionController::class, 'answer'])->middleware('throttle:work_write')->name('answer');
     });
 
 // WP-08 group D1 (rights): legal holds (decision 34), admins only (LegalHoldPolicy). Both writes ask a fresh step-up.

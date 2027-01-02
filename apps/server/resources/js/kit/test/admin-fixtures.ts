@@ -220,6 +220,7 @@ export function homeProps(login: Login, locale: Locale): AdminHomePageProps {
         roles: [{ code: login, name: who.role[locale] }],
         activeRole: login,
         actions: { setActiveRole: '/admin/active-role' },
+        lateEmergencies: null,
     };
 }
 
@@ -828,6 +829,8 @@ const KIND_URL: Record<RuleSetKindProp, string> = {
     critical_values: '/admin/rule-data/critical-values',
     helplines: '/admin/rule-data/helplines',
     hospitals: '/admin/rule-data/hospitals',
+    helper_topics: '/admin/rule-data/helper-topics',
+    medicine_explanations: '/admin/rule-data/medicine-explanations',
 };
 
 export const ruleKindUrl = (kind: RuleSetKindProp) => KIND_URL[kind];
@@ -895,6 +898,25 @@ const COLUMNS: Record<
         ['has_emergency', 'bool', null],
         ['lat', 'number', null],
         ['lng', 'number', null],
+    ],
+    helper_topics: [
+        ['code', 'text', null],
+        ['title_bn', 'text', null],
+        ['title_en', 'text', null],
+        ['body_bn', 'text', null],
+        ['body_en', 'text', null],
+        ['phrases_bn', 'text', null],
+        ['phrases_en', 'text', null],
+        ['speciality', 'text', null],
+        ['source', 'text', null],
+    ],
+    medicine_explanations: [
+        ['content', 'text', null],
+        ['used_for_bn', 'text', null],
+        ['used_for_en', 'text', null],
+        ['cautions_bn', 'text', null],
+        ['cautions_en', 'text', null],
+        ['source', 'text', null],
     ],
 };
 
@@ -1063,6 +1085,29 @@ const ENTRIES: Record<RuleSetKindProp, EntryValues[]> = {
             has_emergency: true,
             lat: 22.137,
             lng: 90.229,
+        },
+    ],
+    helper_topics: [
+        {
+            code: 'fever',
+            title_bn: 'নমুনা: জ্বর',
+            title_en: 'Sample: fever',
+            body_bn: 'এটি একটি নমুনা লেখা।',
+            body_en: 'This is a sample text.',
+            phrases_bn: 'জ্বর | গা গরম',
+            phrases_en: 'fever | jor',
+            speciality: 'general-practice',
+            source: 'Sample data',
+        },
+    ],
+    medicine_explanations: [
+        {
+            content: 'paracetamol',
+            used_for_bn: 'নমুনা: এই ওষুধ কিসের জন্য।',
+            used_for_en: 'Sample: what this medicine is for.',
+            cautions_bn: 'নমুনা: কী খেয়াল রাখতে হবে।',
+            cautions_en: 'Sample: what to be careful about.',
+            source: 'Sample data',
         },
     ],
 };

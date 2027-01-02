@@ -92,6 +92,20 @@ final class AcceptDeletion
             return $stop;
         }
 
+        return $this->switchOff($admin, $person, $request);
+    }
+
+    /**
+     * Somebody who was erased and is here again from a copy that knows nothing of their acceptance, with something open (EraseAgain, which holds the locks).
+     * The admin who opens the app says yes, with a reason in the audit log; the checks of an accept were passed the first time.
+     */
+    public function again(User $admin, Person $person, DataRightsRequest $request): void
+    {
+        $this->switchOff($admin, $person, $request);
+    }
+
+    private function switchOff(User $admin, Person $person, DataRightsRequest $request): DataRightsRequest
+    {
         $before = $request->status;
         $now = $this->clock->now();
         $request->forceFill(['status' => 'switched_off', 'accepted_by' => $admin->id, 'switched_off_at' => $now, 'erase_after' => $this->dates->eraseAfter($now)])->save();
@@ -136,12 +150,13 @@ final class AcceptDeletion
         }
     }
 
-    /** Only from `active`: DeletionChecks refused every other login, under the lock that is still held. */
+    /** From `active`. An accept never meets another login, DeletionChecks refused it under the lock that is still held; after a restore one may be locked, and stays so. */
     private function close(string $userId, User $admin, CarbonImmutable $now): void
     {
         $at = $now->format('Y-m-d H:i:s.uP');
-        if (User::query()->whereKey($userId)->where('status', 'active')->update(['status' => 'closed', 'closed_at' => $at, 'updated_at' => $at]) !== 1) {
-            throw new LogicException('a deletion was accepted for a login that is not active');
+        if (User::query()->whereKey($userId)->where('status', 'active')->update(['status' => 'closed', 'closed_at' => $at, 'updated_at' => $at]) !== 1
+            && User::query()->whereKey($userId)->where('status', 'locked')->update(['closed_at' => $at, 'updated_at' => $at]) !== 1) {
+            throw new LogicException('a deletion was accepted for a login that is neither active nor locked');
         }
         $this->tickets->voidAll($userId);
         $this->devices->revokeAll($userId, null, $admin->id);

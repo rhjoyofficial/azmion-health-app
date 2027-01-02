@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Auth\Contracts\ConsultAccessResolver;
+use App\Core\Auth\Contracts\EmergencyAccessResolver;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
+use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -17,6 +22,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * question: the person and the family managers see everything (markedIds() names what is hidden from somebody), anybody
  * else misses what is hidden from everyone or from them.
  *
+ * A hidden consult hides its prescriptions and their papers in the records too, and every other paper that was sent in the call, in every one of
+ * these answers (PaperOfPrescription).
+ *
  * It fails closed: an unknown item type or table, a person who is not there (erased, removed) or a viewer PersonAccess
  * knows no basis for gets nothing. It takes items away and never gives access: which scope the viewer needs is asked
  * by the item's own Policy, as before.
@@ -24,9 +32,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Call the scope LAST among the conditions: it holds against every OR before it, but an orWhere() written after it on the
  * same query stands beside the filter and lets rows past it. Put such a choice before it, or in a where() of its own.
  *
- * A doctor in a consult has no basis here yet, so every list is empty for them. That is not "no reports", and the way out
- * is never to leave the filter out: WP-16 adds the consult basis to PersonAccess::anyBasis(), and the filter then shows the
- * doctor everything but the hidden items.
+ * The doctor of a consult (RL-01 a) has no basis in PersonAccess: Core's ConsultAccessResolver answers for them, and they see everything
+ * but the hidden items. It is asked only when PersonAccess says no. The doctor with an open emergency
+ * access is answered the same way by EmergencyAccessResolver (plan-WP-19 decision 22): what is hidden stays hidden in an emergency too.
  *
  *   Prescription::query()->withoutHiddenFor($viewer, $personId)->orderByDesc('issued_at')
  */
@@ -58,13 +66,23 @@ final class PrivacyFilter
     public function hiddenIds(User $viewer, string $personId, string $itemType): array
     {
         $type = HiddenItemType::tryFrom($itemType);
-        $basis = $this->access->anyBasis($viewer, $personId);
-        if ($type === null || $basis === null) {
+        $seesAll = $this->seesAll($viewer, $personId);
+        if ($type === null || $seesAll === null) {
             throw new NotFoundHttpException;
         }
 
-        return self::seesAll($basis) ? [] : self::ids(self::rules($type)->where('person_id', $personId)
-            ->where(fn (Builder $rule) => $rule->whereNull('hidden_from_user_id')->orWhere('hidden_from_user_id', $viewer->id)));
+        return $seesAll ? [] : self::ids($type, $personId, $viewer->id);
+    }
+
+    /**
+     * What the person hides from the doctor of a consult, who has no basis here: the caller has asked first whether this doctor may read
+     * the person at all (ConsultAccessResolver, or the consult itself).
+     *
+     * @return list<string>
+     */
+    public function hiddenFromDoctor(string $doctorUserId, string $personId, HiddenItemType $type): array
+    {
+        return self::ids($type, $personId, $doctorUserId);
     }
 
     /** Whether one item must be left out for this viewer; yes when it cannot be told. */
@@ -88,19 +106,22 @@ final class PrivacyFilter
         $type = HiddenItemType::tryFrom($itemType);
         $this->access->readAhead(array_map(fn (array $one): array => [$one[0]->id, $one[1]], $asked));
         $hidden = [];
-        if ($type !== null && $asked !== []) {
-            foreach (self::rules($type)->whereIn('person_id', array_unique(array_column($asked, 1)))->whereIn('item_id', array_unique(array_column($asked, 2)))
-                ->toBase()->get(['person_id', 'item_id', 'hidden_from_user_id']) as $rule) {
-                $hidden[$rule->person_id.'|'.$rule->item_id.'|'.($rule->hidden_from_user_id ?? 'everybody')] = true;
-            }
+        $ids = array_values(array_unique(array_map(strtolower(...), array_column($asked, 2))));
+        $with = $type === null ? [] : PaperOfPrescription::hiddenWith($type, $ids);
+        $kinds = $type === null ? [] : [$type->value, ...($with === [] ? [] : [HiddenItemType::Prescription->value, HiddenItemType::Consult->value])];
+        foreach ($kinds === [] || $ids === [] ? [] : PrivacyRule::query()->whereIn('item_type', $kinds)->whereIn('person_id', array_unique(array_column($asked, 1)))
+            ->whereIn('item_id', array_values(array_unique([...$ids, ...array_merge(...array_map(array_values(...), array_values($with)))])))->toBase()->get(['person_id', 'item_type', 'item_id', 'hidden_from_user_id']) as $rule) {
+            $hidden[$rule->person_id.'|'.$rule->item_type.'|'.$rule->item_id.'|'.($rule->hidden_from_user_id ?? 'everybody')] = true;
         }
 
-        return array_map(function (array $one) use ($type, $hidden): bool {
+        return array_map(function (array $one) use ($type, $hidden, $with): bool {
             [$viewer, $personId, $itemId] = $one;
-            $basis = $this->access->anyBasis($viewer, $personId);
-            $item = strtolower("{$personId}|{$itemId}");
+            $seesAll = $this->seesAll($viewer, $personId);
+            $person = strtolower($personId);
+            $rules = $type === null ? [] : [$type->value => strtolower($itemId), ...$with[strtolower($itemId)] ?? []];
+            $isHidden = array_any($rules, static fn (string $id, string $kind): bool => isset($hidden["{$person}|{$kind}|{$id}|everybody"]) || isset($hidden["{$person}|{$kind}|{$id}|{$viewer->id}"]));
 
-            return $type === null || $basis === null || (! self::seesAll($basis) && (isset($hidden["{$item}|everybody"]) || isset($hidden["{$item}|{$viewer->id}"])));
+            return $type === null || $seesAll === null || (! $seesAll && $isHidden);
         }, $asked);
     }
 
@@ -112,9 +133,8 @@ final class PrivacyFilter
     public function markedIds(User $viewer, string $personId, string $itemType): array
     {
         $type = HiddenItemType::tryFrom($itemType);
-        $basis = $this->access->anyBasis($viewer, $personId);
 
-        return $type === null || $basis === null || ! self::seesAll($basis) ? [] : self::ids(self::rules($type)->where('person_id', $personId));
+        return $type === null || $this->seesAll($viewer, $personId) !== true ? [] : self::ids($type, $personId);
     }
 
     /**
@@ -130,21 +150,43 @@ final class PrivacyFilter
     {
         $table = $items->getModel()->getTable();
         $type = HiddenItemType::ofTable($table);
-        $basis = $this->access->anyBasis($viewer, $personId);
-        if ($type === null || $basis === null) {
+        $seesAll = $this->seesAll($viewer, $personId);
+        if ($type === null || $seesAll === null) {
             return $items->whereRaw('false');
         }
         $items->where("{$table}.person_id", $personId);
 
-        return self::seesAll($basis) ? $items : $items->whereNotExists(fn (QueryBuilder $rule) => $rule->selectRaw('1')->from('privacy_rules')
+        if ($seesAll) {
+            return $items;
+        }
+        if ($type === HiddenItemType::VaultItem || $type === HiddenItemType::Prescription) {
+            $items->whereNotExists(fn (QueryBuilder $rule) => ($type === HiddenItemType::VaultItem ? PaperOfPrescription::rulesOfRow($rule) : PaperOfPrescription::rulesOfConsult($rule))
+                ->where(fn (QueryBuilder $whom) => $whom->whereNull('rule.hidden_from_user_id')->orWhere('rule.hidden_from_user_id', $viewer->id)));
+        }
+
+        return $items->whereNotExists(fn (QueryBuilder $rule) => $rule->selectRaw('1')->from('privacy_rules')
             ->whereColumn('privacy_rules.person_id', "{$table}.person_id")->where('privacy_rules.item_type', $type->value)
             ->whereColumn('privacy_rules.item_id', "{$table}.id")
             ->where(fn (QueryBuilder $whom) => $whom->whereNull('privacy_rules.hidden_from_user_id')->orWhere('privacy_rules.hidden_from_user_id', $viewer->id)));
     }
 
-    private static function seesAll(PersonBasis $basis): bool
+    /**
+     * True: also what is hidden (the person and the family managers). False: all but the hidden items. Null: nothing at all.
+     *
+     * The question about the consult goes through the container, not the constructor: whoever answers it uses this filter itself.
+     */
+    private function seesAll(User $viewer, string $personId): ?bool
     {
-        return $basis === PersonBasis::Own || $basis === PersonBasis::FamilyManager;
+        $basis = $this->access->anyBasis($viewer, $personId);
+        if ($basis !== null) {
+            return $basis === PersonBasis::Own || $basis === PersonBasis::FamilyManager;
+        }
+
+        $container = Container::getInstance();
+
+        return Str::isUuid($personId)
+            && ($container->make(ConsultAccessResolver::class)->hasConsultWith($viewer, $personId) || $container->make(EmergencyAccessResolver::class)->hasOpenWindow($viewer, $personId))
+            && Person::query()->open()->whereKey($personId)->exists() ? false : null;
     }
 
     /** @return Builder<PrivacyRule> */
@@ -154,11 +196,20 @@ final class PrivacyFilter
     }
 
     /**
-     * @param  Builder<PrivacyRule>  $rules
+     * @param  string|null  $fromUserId  hidden from everyone or from this one; null: from anybody
      * @return list<string>
      */
-    private static function ids(Builder $rules): array
+    private static function ids(HiddenItemType $type, string $personId, ?string $fromUserId = null): array
     {
-        return array_values($rules->distinct()->orderBy('item_id')->pluck('item_id')->map(strval(...))->all());
+        $whom = static fn (string $column) => static fn ($rule) => $fromUserId === null ? $rule : $rule->whereNull($column)->orWhere($column, $fromUserId);
+        $ids = self::rules($type)->where('person_id', $personId)->where($whom('hidden_from_user_id'))->distinct()->orderBy('item_id')->pluck('item_id')->map(strval(...))->all();
+        if ($type === HiddenItemType::Prescription) {
+            $ids = [...$ids, ...PaperOfPrescription::ofHiddenConsults($personId)->where($whom('rule.hidden_from_user_id'))->pluck('rx.id')->map(strval(...))->all()];
+        }
+        if ($type === HiddenItemType::VaultItem) {
+            $ids = [...$ids, ...PaperOfPrescription::withRule($personId)->where($whom('rule.hidden_from_user_id'))->pluck('paper.id')->map(strval(...))->all()];
+        }
+
+        return array_values(array_unique($ids));
     }
 }

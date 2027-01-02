@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use Carbon\CarbonImmutable;
 use Database\Factories\Prescriptions\PrescriptionVersionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One version of a prescription (spec/02 prescription_versions, FHIR Composition + Provenance, BR-13). Created as a
@@ -45,20 +49,47 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $amend_reason
  * @property string|null $cancel_reason
  * @property string|null $ai_draft_id
+ * @property string|null $safety_facts_enc
+ * @property string|null $patient_words_enc
+ * @property string|null $record_words_enc
+ * @property string|null $record_hash
+ * @property string|null $check_number_enc
+ * @property string|null $seal
+ * @property string|null $seal_key_id
+ * @property CarbonImmutable|null $cancelled_at
+ * @property string|null $cancelled_by
+ * @property CarbonImmutable|null $emptied_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
 #[UseFactory(PrescriptionVersionFactory::class)]
-final class PrescriptionVersion extends Model
+final class PrescriptionVersion extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<PrescriptionVersionFactory> */
     use HasFactory, ModuleRecord;
 
     protected $table = 'prescription_versions';
 
+    /** One that ended with its health record and stays only for an order is on no page and in no list any more. */
+    protected static function booted(): void
+    {
+        self::addGlobalScope('not_emptied', static fn (Builder $papers) => $papers->whereNull('prescription_versions.emptied_at'));
+    }
+
+    /**
+     * What stands in the log as it is: the name and the hash of a list of seals (SealLists), which the nightly check compares, that a
+     * reason was given, and that a medical lead cancelled for the own side.
+     *
+     * @return array<string, AuditField>
+     */
+    public function auditFields(): array
+    {
+        return array_fill_keys(['list_file', 'list_sha256', 'reason_given', 'own_side'], AuditField::Clear);
+    }
+
     protected $guarded = [];
 
-    protected $hidden = ['diagnosis_enc', 'chief_complaint_enc', 'findings_enc'];
+    protected $hidden = ['diagnosis_enc', 'chief_complaint_enc', 'findings_enc', 'safety_facts_enc', 'patient_words_enc', 'record_words_enc', 'check_number_enc'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -67,6 +98,14 @@ final class PrescriptionVersion extends Model
             'diagnosis_enc' => 'encrypted',
             'chief_complaint_enc' => 'encrypted',
             'findings_enc' => 'encrypted',
+            'safety_facts_enc' => 'encrypted',
+            'patient_words_enc' => 'encrypted',
+            'record_words_enc' => 'encrypted',
+            'check_number_enc' => 'encrypted',
+            'record_hash' => Bytea::class,
+            'seal' => Bytea::class,
+            'cancelled_at' => 'immutable_datetime',
+            'emptied_at' => 'immutable_datetime',
             'version_no' => 'integer',
             'follow_up_after_days' => 'integer',
             'video_seconds_at_sign' => 'integer',
@@ -105,6 +144,23 @@ final class PrescriptionVersion extends Model
     public function shares(): HasMany
     {
         return $this->hasMany(PrescriptionShare::class, 'version_id');
+    }
+
+    /** @return HasOne<PrescriptionStart, $this> "I have the medicine" */
+    public function start(): HasOne
+    {
+        return $this->hasOne(PrescriptionStart::class, 'version_id');
+    }
+
+    /** Since when this one does not count any more: cancelled, or replaced by the signature of the next one. Null: it counts. */
+    public function endedAt(): ?CarbonImmutable
+    {
+        return match ($this->status) {
+            'cancelled' => $this->cancelled_at,
+            'superseded' => self::query()->where('prescription_id', $this->prescription_id)->where('version_no', '>', $this->version_no)
+                ->whereNotNull('signed_at')->orderBy('version_no')->first()?->signed_at,
+            default => null,
+        };
     }
 
     /** @return HasMany<FollowUpPlan, $this> */

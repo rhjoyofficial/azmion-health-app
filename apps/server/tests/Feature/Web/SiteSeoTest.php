@@ -109,7 +109,8 @@ it('names the other language only where the same address is live there', functio
 it('describes the consent page in words of its own, not with its title', function (): void {
     $html = siteSeoHtml('/en/legal/consent');
 
-    expect(siteSeoOne($html, '//meta[@name="description"]', 'content'))->toBe('Patients are asked to agree to each text when it is needed: when they open an account, book a consult, join a family, add a caregiver or look after an adult dependant.');
+    expect(siteSeoOne($html, '//meta[@name="description"]', 'content'))->toBe('Patients are asked to agree to each text when it is needed: when they open an account, book a consult, join the call of somebody else, go to another doctor, send a prescription to a pharmacy, join a family, add a caregiver or look after an adult dependant.')
+        ->and(siteSeoOne(siteSeoHtml('/bn/legal/consent'), '//meta[@name="description"]', 'content'))->toBe('প্রতিটি লেখায় রোগীর সম্মতি চাওয়া হয় যখন সেটি দরকার: অ্যাকাউন্ট খোলা, পরামর্শ বুক করা, অন্যের কলে যোগ দেওয়া, আরেকজন ডাক্তারের কাছে যাওয়া, ফার্মেসিতে প্রেসক্রিপশন পাঠানো, পরিবারে যোগ দেওয়া, দেখাশোনাকারী যুক্ত করা বা প্রাপ্তবয়স্ক নির্ভরশীলের দায়িত্ব নেওয়ার সময়।');
 });
 
 it('shows a link preview a PNG of 1200 by 630 where a page has no picture', function (): void {

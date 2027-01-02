@@ -26,9 +26,27 @@ enum QueueName: string
     /** "My data" exports: up to 5 minutes each, read through the connection `redis-reports` (its longer retry_after). */
     case Reports = 'reports';
 
+    /** Reports of the staff as files (plan-WP-24 decision 11): a worker of its own, so a year of money never stands before the own data of a patient. */
+    case ReportFiles = 'report-files';
+
     /** Films of the health videos: up to 15 minutes a job, one at a time, through the connection `redis-media`. */
     case Media = 'media';
 
     /** Everything that talks to the payment company (plan-WP-13 decision 12): it may keep a job waiting for 15 seconds, so it has workers of its own. */
     case Payments = 'payments';
+
+    /** The talk with the AI service (plan-WP-20): a call may keep a job waiting for 15 seconds, so it has workers of its own. */
+    case Ai = 'ai';
+
+    /** Questions of patients who wait at the helper (plan-WP-21): never behind a recording of five minutes. */
+    case AiChat = 'ai-chat';
+
+    /** Everything that asks the call server (plan-WP-16): 15 seconds between two looks, so nothing of another kind may stand before it. */
+    case Calls = 'calls';
+
+    /**
+     * Sealing the pieces of recordings and putting copies together (plan-WP-16 decision 27): never behind a film of 15 minutes, because a
+     * piece lies in clear until it is sealed. Through the connection `redis-recordings`.
+     */
+    case Recordings = 'recordings';
 }

@@ -13,11 +13,14 @@ use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Payments\Enums\RefundStatus;
 use App\Modules\Payments\Models\MoneyApproval;
+use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Models\WalletAdjustment;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use SensitiveParameter;
 
 /**
  * The second pair of eyes, one rule for all money (plan-WP-13 decisions 26 and 44): who asks, who agrees and who gets the money are three
@@ -54,7 +57,8 @@ final class TwoPeople
 
     /**
      * Is this sum, together with what people of ours gave to the same payer in the last 24 hours, above the threshold? Ten times 1,900 is.
-     * Counted are refunds by hand and what the office gave above the rule when it cancelled, both for both; what a rule gave is not.
+     * Counted are refunds by hand, what the office gave above the rule when it cancelled or overruled a no-show, wallets changed by hand (up
+     * and down) and dues that were let go: all in one sum, for each of them. What a rule gave is not counted.
      * A sum of 0 never needs a second person, whatever went before: no money leaves, and no row could wait for the answer.
      * Row 2 of the lock order: the caller has called lockPayers(), so that two at once do not both read the sum of before.
      */
@@ -63,12 +67,17 @@ final class TwoPeople
         if ($taka <= 0) {
             return false;
         }
+        $since = $this->clock->now()->subDay();
         $before = (int) Refund::query()->join('checkouts', 'checkouts.id', '=', 'refunds.checkout_id')->where('checkouts.payer_user_id', $payerId)
-            ->whereIn('refunds.status', RefundStatus::LIVE)->where('refunds.created_at', '>', $this->clock->now()->subDay())
+            ->whereIn('refunds.status', RefundStatus::LIVE)->where('refunds.created_at', '>', $since)
             ->where(static fn ($query) => $query->whereIn('refunds.reason_code', ['complaint', 'admin'])
                 // A no leaves a refund by the rule: its share is the one of the rule.
-                ->orWhereRaw("refunds.reason_code = 'office_cancel' AND refunds.fraction_bp > (refunds.rule_snapshot->>'rule_bp')::int"))
-            ->sum('refunds.amount_taka');
+                ->orWhere(static fn ($gift) => $gift->whereIn('refunds.reason_code', array_keys(MoneyRights::OF_GIFT))
+                    ->whereRaw("refunds.fraction_bp > (refunds.rule_snapshot->>'rule_bp')::int")))
+            ->sum('refunds.amount_taka')
+            + (int) WalletAdjustment::query()->where('user_id', $payerId)->where('created_at', '>', $since)->sum('amount_taka')
+            // Nothing writes a waived due any more, so its last change is that moment.
+            + (int) PatientDue::query()->where('payer_user_id', $payerId)->where('status', 'waived')->where('updated_at', '>', $since)->sum('owed_taka');
 
         return $before + $taka > $this->threshold();
     }
@@ -158,24 +167,25 @@ final class TwoPeople
      *
      * @param  string  $kind  a word of `money_approvals.kind`
      * @param  array<string, mixed>|null  $payload  what exactly is asked for; the agreement counts for this and nothing else
+     * @param  string|null  $account  the new account of a doctor who has left (LeftAccount): encrypted, and gone with the answer
      *
      * @throws PaymentProblem own_money, waits_already (409)
      * @throws AuthorizationException the asker does not hold the right of this kind
      */
-    public function ask(string $kind, string $subjectId, int $taka, User $by, string $reason, ?string $beneficiaryId = null, ?string $personId = null, ?array $payload = null): MoneyApproval
+    public function ask(string $kind, string $subjectId, int $taka, User $by, string $reason, ?string $beneficiaryId = null, ?string $personId = null, ?array $payload = null, #[SensitiveParameter] ?string $account = null): MoneyApproval
     {
         if ($beneficiaryId !== null) {
             $this->assertNotOwn($by, $beneficiaryId, $personId);
         }
-        $this->assertHolds($by, $kind);
+        $this->assertHolds($by, $kind, MoneyRights::OF_KIND[$kind] ?? null);
 
         $now = $this->clock->now();
         try {
-            return DB::transaction(function () use ($kind, $subjectId, $taka, $by, $reason, $beneficiaryId, $payload, $now): MoneyApproval {
-                MoneyApproval::query()->where('kind', $kind)->where('subject_id', $subjectId)->where('status', 'pending')->where('expires_at', '<=', $now)->update(['status' => 'expired']);
+            return DB::transaction(function () use ($kind, $subjectId, $taka, $by, $reason, $beneficiaryId, $payload, $account, $now): MoneyApproval {
+                MoneyApproval::query()->where('kind', $kind)->where('subject_id', $subjectId)->where('status', 'pending')->where('expires_at', '<=', $now)->update(['status' => 'expired', 'account_enc' => null]);
                 $row = MoneyApproval::query()->create([
                     'kind' => $kind, 'subject_id' => $subjectId, 'amount_taka' => $taka, 'beneficiary_user_id' => $beneficiaryId, 'reason' => $reason,
-                    'payload' => $payload, 'payload_hash' => Bytea::literal(self::hash($payload)), 'requested_by' => $by->id, 'status' => 'pending',
+                    'payload' => $payload, 'payload_hash' => Bytea::literal(self::hash($payload)), 'account_enc' => $account, 'requested_by' => $by->id, 'status' => 'pending',
                     'expires_at' => $now->addDays(self::DAYS),
                 ]);
                 // Words about a payer stand in the row and nowhere else: from there they can go with the account.
@@ -205,22 +215,44 @@ final class TwoPeople
         } elseif ($this->isSamePerson($row->requested_by, $by->id)) {
             throw new PaymentProblem('second_person_same');
         }
-        $this->assertHolds($by, $row->kind);
+        $this->assertHolds($by, $row->kind, MoneyRights::toAgree($row->kind));
         if ($agrees) {
             if ($row->beneficiary_user_id !== null) {
                 $this->assertAskerIsNotOwn($row->requested_by, $row->beneficiary_user_id, $personId);
             }
             $this->assertAskerMayStill($row->requested_by, MoneyRights::OF_KIND[$row->kind]);
         }
-        $row->forceFill(['status' => $agrees ? 'approved' : 'refused', 'decided_by' => $by->id, 'decided_at' => $this->clock->now()])->save();
+        $row->forceFill(['status' => $agrees ? 'approved' : 'refused', 'decided_by' => $by->id, 'decided_at' => $this->clock->now(), 'account_enc' => null])->save();
         $this->audit->audit('money_approval.'.$row->status, $row, ['status' => 'pending'], ['status' => $row->status, 'kind' => $row->kind, 'subject_id' => $row->subject_id]);
 
         return $row;
     }
 
+    /**
+     * @param  list<string>  $subjectIds
+     * @return array<string, true> which of these wait for an answer
+     */
+    public function waiting(string $kind, array $subjectIds): array
+    {
+        return array_fill_keys(MoneyApproval::query()->where('kind', $kind)->where('status', 'pending')->where('expires_at', '>', $this->clock->now())
+            ->whereIn('subject_id', $subjectIds)->pluck('subject_id')->all(), true);
+    }
+
+    /** Has a second person agreed to this sum, or to a larger one? */
+    public function hasAgreed(string $kind, string $subjectId, int $taka): bool
+    {
+        return MoneyApproval::query()->where('kind', $kind)->where('subject_id', $subjectId)->where('status', 'approved')->where('amount_taka', '>=', $taka)->exists();
+    }
+
     public function isSamePerson(string $one, string $other): bool
     {
         return (bool) DB::scalar('SELECT users_same_person(?::uuid, ?::uuid)', [$one, $other]);
+    }
+
+    /** @return list<string> every login of this person, for a question about many rows */
+    public function loginIdsOf(string $userId): array
+    {
+        return array_values(array_map(strval(...), $this->loginsOf($userId)->modelKeys()));
     }
 
     /** @return Collection<int, User> every login with the phone number of this one, and this one: locked and closed ones too */
@@ -231,9 +263,8 @@ final class TwoPeople
             ->orderBy('id')->get();
     }
 
-    private function assertHolds(User $user, string $kind): void
+    private function assertHolds(User $user, string $kind, ?string $key): void
     {
-        $key = MoneyRights::OF_KIND[$kind] ?? null;
         if ($key === null || ! MoneyRights::holds($user->id, $key)) {
             throw new AuthorizationException("{$kind} needs the permission ".($key ?? 'of nobody').'.');
         }

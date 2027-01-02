@@ -15,7 +15,22 @@ const langRoot = resolve('lang/json');
 const namespaces = readdirSync(langRoot).filter(
     (name) => name !== 'accounts_deletion',
 );
-const AREAS = ['site', 'patient', 'patient_money', 'console', 'admin'] as const;
+const AREAS = [
+    'site',
+    'patient',
+    'patient_money',
+    'patient_call',
+    'patient_now',
+    'patient_videos',
+    'patient_orders',
+    'patient_review',
+    'patient_assist',
+    'patient_helper',
+    'console',
+    'console_call',
+    'console_work',
+    'admin',
+] as const;
 
 const loadedBy = (surface: WordSurface) =>
     namespaces.filter((name) => surfaceLoads(surface, name));
@@ -28,11 +43,13 @@ const IMPORT =
 const WORD = new RegExp(`['"\`](${namespaces.join('|')})\\.[a-z0-9_$]`, 'g');
 // The key of a permission in a menu looks like a word (`vault.records.read`) and is none. An item of the staff has a list of them.
 const PERMISSION = /\bpermission: '[^']+'|\bpermissions: \[[^\]]*\]/g;
+// The name of a live line looks like a word too: useEcho(`doctors.${doctorId}`, ...).
+const CHANNEL = /\buseEcho\(\s*(['"`])[^'"`]*\1/g;
 const wordsIn = (text: string) => [
     ...new Set(
-        [...text.replace(PERMISSION, '').matchAll(WORD)].map(
-            (match) => match[1]!,
-        ),
+        [
+            ...text.replace(PERMISSION, '').replace(CHANNEL, '').matchAll(WORD),
+        ].map((match) => match[1]!),
     ),
 ];
 
@@ -45,8 +62,18 @@ const ACCOUNT_PAGE = 'kit/accounts/account-page.tsx';
 const MENU_OF: Partial<Record<WordSurface, string>> = {
     patient: 'patient_web',
     patient_money: 'patient_web',
+    patient_call: 'patient_web',
+    patient_now: 'patient_web',
+    patient_videos: 'patient_web',
+    patient_orders: 'patient_web',
+    patient_review: 'patient_web',
+    patient_assist: 'patient_web',
+    patient_helper: 'patient_web',
     console: 'console',
+    console_call: 'console',
+    console_work: 'console',
     admin: 'admin',
+    admin_help: 'admin',
 };
 
 const parse = (file: string, text: string) =>
@@ -189,10 +216,25 @@ describe('the area of a page', () => {
         // The pages about money have the words of a patient and their own.
         ['patient/payments/pay', 'patient_money'],
         ['patient/payments/index', 'patient_money'],
+        // So have the pages of a call.
+        ['patient/calls/call', 'patient_call'],
+        ['console/calls/call', 'console_call'],
+        ['patient/instant/start', 'patient_now'],
+        ['patient/instant/wait', 'patient_now'],
+        ['patient/videos/index', 'patient_videos'],
+        ['patient/videos/show', 'patient_videos'],
+        ['patient/services/lab', 'patient_orders'],
+        ['patient/orders/show', 'patient_orders'],
+        ['patient/reviews/one', 'patient_review'],
+        ['patient/assist/show', 'patient_assist'],
+        ['patient/helper/index', 'patient_helper'],
+        ['patient/doctor-chats/show', 'patient_helper'],
         ['console/home', 'console'],
         ['console/auth/sign-in', 'console'],
         ['admin/home', 'admin'],
         ['admin/auth/enrol', 'admin'],
+        ['admin/hw/index', 'admin_help'],
+        ['admin/hw/call', 'admin_help'],
         // The error page of every area has two word files, and the smallest list holds both.
         ['error', 'site'],
         ['dev/ui-kit', 'all'],
@@ -265,7 +307,20 @@ describe('what the reading rests on', () => {
                 ),
             ].map((match) => match[1] ?? '"patient_web"');
         const wrong = (
-            ['patient', 'patient_money', 'console', 'admin'] as const
+            [
+                'patient',
+                'patient_money',
+                'patient_call',
+                'patient_now',
+                'patient_videos',
+                'patient_orders',
+                'patient_review',
+                'patient_assist',
+                'patient_helper',
+                'console',
+                'console_call',
+                'admin',
+            ] as const
         ).flatMap((area) =>
             pagesOf(area).flatMap((page) =>
                 reachedBy(page)
@@ -295,6 +350,7 @@ const SAME_FILE: Record<string, string[]> = {
     'kit/accounts/consent-row.tsx': ['word'],
     'kit/accounts/scope-picker.tsx': ['scopeKey(scope, shared)'],
     'kit/admin/staff-invite-form.tsx': ['pair'],
+    'kit/ai/proposals.tsx': ['key'],
     'kit/auth/code-step.tsx': [
         'key',
         'areaKey[surface]',
@@ -324,6 +380,10 @@ const SAME_FILE: Record<string, string[]> = {
         'asks.movedBody',
     ],
     'pages/website/videos.tsx': ['word'],
+    'pages/admin/money/ledger.tsx': [
+        'accountWord(code)',
+        'accountWord(account)',
+    ],
 };
 // The only keys the server sends: the menu and the footer of the website. All other words of the server are text.
 const SITE_LINKS = 'app/Modules/Web/Support/SiteLinks.php';
@@ -520,23 +580,41 @@ describe.each(['bn', 'en'] as const)('what is loaded, %s', (locale) => {
 });
 
 describe('words that stay with the staff', () => {
-    it('the pages about money have words of their own, and the other pages of a patient do not carry them', () => {
+    it('the pages about money and about a doctor now have words of their own, and the other pages of a patient do not carry them', () => {
         expect(loadedBy('patient_money')).toContain('payments');
         expect(loadedBy('patient')).not.toContain('payments');
+        expect(loadedBy('patient_now')).toContain('queue');
+        expect(loadedBy('patient_videos')).toContain('site_videos');
+        expect(loadedBy('patient')).not.toContain('queue');
+        expect(loadedBy('patient_orders')).toContain('services');
+        expect(loadedBy('patient')).not.toContain('services');
     });
 
-    it.each(['site', 'patient', 'patient_money'] as const)(
-        '%s: no word of the staff',
-        (area) => {
-            expect(
-                loadedBy(area).filter((name) =>
-                    /^(admin_|settings_catalogue$|permissions$|dev$)/.test(
-                        name,
-                    ),
-                ),
-            ).toEqual([]);
-        },
-    );
+    it('the pages of a call have words of their own, and no other page carries them', () => {
+        expect(loadedBy('patient_call')).toContain('call');
+        expect(loadedBy('console_call')).toContain('call');
+        expect(AREAS.filter((area) => loadedBy(area).includes('call'))).toEqual(
+            ['patient_call', 'console_call', 'console_work'],
+        );
+    });
+
+    it.each([
+        'site',
+        'patient',
+        'patient_money',
+        'patient_call',
+        'patient_now',
+        'patient_orders',
+        'patient_review',
+        'patient_assist',
+        'patient_helper',
+    ] as const)('%s: no word of the staff', (area) => {
+        expect(
+            loadedBy(area).filter((name) =>
+                /^(admin_|settings_catalogue$|permissions$|dev$)/.test(name),
+            ),
+        ).toEqual([]);
+    });
 
     // The server sends the names of settings and permissions as text, also to the admin panel.
     it.each(AREAS)('%s: no catalogue', (area) => {

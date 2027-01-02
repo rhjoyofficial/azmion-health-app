@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
@@ -20,6 +21,9 @@ use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonInterval;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\AccessFixtures;
+use Tests\Support\ApplicationErasureFixtures;
 
 // plan-WP-07 decision 9, R12, R13: the state between sign-in steps.
 
@@ -204,7 +208,7 @@ it('prunes codes 24 hours after expiry, and tickets and events by retention.auth
     $oldEvent = $event('90 days 1 second');
     $recentEvent = $event('89 days');
 
-    (new PruneAuthRecords)->handle(app(Clock::class), app(SettingsService::class));
+    app()->call((new PruneAuthRecords)->handle(...));
 
     expect(DB::table('otp_codes')->pluck('id')->all())->toBe([$recentCode])
         ->and(DB::table('auth_tickets')->pluck('id')->all())->toBe([$recentTicket->id])
@@ -213,8 +217,38 @@ it('prunes codes 24 hours after expiry, and tickets and events by retention.auth
         ->and(DB::table('auth_events')->where('id', $oldEvent)->exists())->toBeFalse();
 
     // A second run finds nothing more.
-    (new PruneAuthRecords)->handle(app(Clock::class), app(SettingsService::class));
+    app()->call((new PruneAuthRecords)->handle(...));
     expect(DB::table('auth_events')->count())->toBe(1);
+});
+
+it('keeps the sign-ins and the tickets of somebody under a legal hold, also of a staff login with their number, and a try without a login', function (): void {
+    [$held, $free] = [AccessFixtures::staff(['OPS'], 'Rahima Khatun'), AccessFixtures::staff(['OPS'], 'Karim Ali')];
+    $patient = ApplicationErasureFixtures::patientWithTheNumberOf($held);
+    LegalHold::factory()->create(['person_id' => Person::query()->where('user_id', $patient->id)->sole()->id]);
+    $old = $this->clock->now()->subYears(2);
+    $event = fn (array $of): string => (string) AuthEvent::query()->create(['event' => 'pin_failed', 'factor' => 'pin', 'occurred_at' => $old, ...$of])->id;
+    $ticket = function (User $of) use ($old): string {
+        $id = (string) $this->issue->handle(TicketKind::SecondStep, Surface::Admin, BlindIndex::of(BlindIndex::PHONE, (string) $of->phone_enc), 'staff', $of->id)->model->id;
+        DB::table('auth_tickets')->where('id', $id)->update(['expires_at' => $old->format('Y-m-d H:i:s.uP')]);
+
+        return $id;
+    };
+    $try = function (User $of) use ($old): string {
+        $id = (string) Str::uuid7();
+        DB::insert("INSERT INTO auth_events (id, phone_hash, event, factor, occurred_at) SELECT ?, phone_hash, 'pin_failed', 'pin', ? FROM users WHERE id = ?", [$id, $old->format('Y-m-d H:i:s.uP'), $of->id]);
+
+        return $id;
+    };
+    $stays = [$event(['user_id' => $held->id]), $event(['user_id' => $patient->id]), $try($held)];
+    $event(['user_id' => $free->id]);
+    $try($free);
+    $kept = $ticket($held);
+    $ticket($free);
+
+    app()->call((new PruneAuthRecords)->handle(...));
+
+    expect(DB::table('auth_events')->where('occurred_at', '<', $old->addDay())->pluck('id')->all())->toEqualCanonicalizing($stays)
+        ->and(DB::table('auth_tickets')->where('expires_at', '<', $old->addDay())->pluck('id')->all())->toBe([$kept]);
 });
 
 it('runs the prune job on the maintenance queue, once per try', function (): void {

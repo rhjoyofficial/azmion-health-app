@@ -6,6 +6,7 @@ namespace App\Modules\Perks\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Perks\TokenEarnRuleFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * priority, valid_to and is_active do; a new term is a new rule. doctor_id, speciality_id and partner_service_id
  * point at other modules: uuid attributes.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property string $name
+ * @property string|null $booking_kind
+ * @property string|null $mode
+ * @property string|null $doctor_id
+ * @property string|null $speciality_id
+ * @property int|null $min_amount_taka
+ * @property int|null $max_amount_taka
+ * @property int|null $tokens_per_taka
+ * @property int|null $fixed_tokens
+ * @property int $priority
+ * @property CarbonImmutable $valid_from
+ * @property CarbonImmutable|null $valid_to
+ * @property bool $is_active
  */
 #[UseFactory(TokenEarnRuleFactory::class)]
 final class TokenEarnRule extends Model

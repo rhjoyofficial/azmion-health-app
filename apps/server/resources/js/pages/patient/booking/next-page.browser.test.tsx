@@ -62,6 +62,7 @@ const start: BookingStartPage = {
     checkUrl: `${PERSON}/danger-checks`,
     nextUrl: null,
     doctorId: null,
+    to: null,
     emergencyUrl: EMERGENCY,
     help,
 };
@@ -71,6 +72,7 @@ const emergency: BookingEmergencyPage = {
     place: null,
     areasUrl: '/areas',
     leftUrl: `${PERSON}/danger-checks/c1/left`,
+    doctorNowUrl: null,
     homeUrl: '/app',
 };
 const times: BookingTimesPage = {
@@ -102,6 +104,8 @@ const times: BookingTimesPage = {
         prices: { video: 1500, audio: null },
     })),
     holdMinutes: 10,
+    ownDoctor: null,
+    referral: null,
     bookUrl: `${PERSON}/bookings`,
     dangerCheckId: 'c1',
     bookingsUrl: '/app/people/p2/bookings',

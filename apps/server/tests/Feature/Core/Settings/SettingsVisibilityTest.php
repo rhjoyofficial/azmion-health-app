@@ -17,23 +17,26 @@ use Tests\Support\FlowsFixtures;
  * plan-WP-09 decision 7: who sees and edits which setting. Every definition of the catalogue is walked for each of the
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
- * matrix: ML edits exactly its 28 clinical keys (19 settings.edit_clinical + 9 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 26; CE edits exactly coverage.outside_text; FIN reads the 58 money keys,
+ * matrix: ML edits exactly its 40 clinical keys (27 settings.edit_clinical + 13 settings.edit_medical_lead), two of
+ * them sensitive, so ML opens the history of 38; CE edits exactly coverage.outside_text; FIN reads the 72 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
  */
 
 const VISIBILITY_ML_KEYS = [
-    // settings.edit_clinical (19; plan-WP-10 decision 36 adds site.health_note_text)
+    // settings.edit_clinical (27; plan-WP-18 decision 48 adds six alerts.* and vault.values_open; plan-WP-17 decision 41 adds rx.signing_enabled; plan-WP-10 decision 36 adds site.health_note_text)
+    'alerts.critical_outcome_minutes', 'alerts.critical_fold_minutes', 'alerts.false_alarm_cooling_minutes', 'alerts.adult_limits_min_age_years',
+    'alerts.value_max_age_days', 'alerts.wellness_values_alert', 'vault.values_open',
     'alerts.critical_ack_minutes', 'recordings.default_mode', 'rx.sign_session_max_hours', 'access.emergency_review_days',
     'doctors.approval_checklist', 'helper.general_info', 'helper.doctor_finder', 'helper.own_condition_to_duty_doctor',
     'doctor.brief', 'doctor.live_transcript', 'doctor.drafts', 'doctor.voice_note_summary', 'rx.amend_reason_min_chars',
     'quality.sample_bp', 'retention.health_records.years_after_last_activity', 'retention.ai_chat_danger.years',
-    'videos.doctor_needs_approval', 'videos.disclaimer_text', 'site.health_note_text',
-    // settings.edit_medical_lead (9)
-    'helper.report_reader', 'helper.medicine_explainer', 'helper.triage', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds',
+    'videos.doctor_needs_approval', 'videos.disclaimer_text', 'site.health_note_text', 'rx.signing_enabled',
+    // settings.edit_medical_lead (14; plan-WP-17 decision 41 adds four, plan-WP-21 point 19 helper.rewording)
+    'helper.report_reader', 'helper.rewording', 'helper.medicine_explainer', 'helper.triage', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds',
     'ai.confidence_bands', 'ai.helper.rule_text', 'rx.list_a_min_video_seconds', 'quality.review_criteria',
+    'rx.weight_below_age', 'rx.pregnancy_from_age', 'rx.pregnancy_to_age', 'rx.ask_above_units',
 ];
 
 /** The two sensitive keys ML edits: ML sees and edits them, but does not open their history. */
@@ -43,11 +46,14 @@ const VISIBILITY_CE_KEYS = ['coverage.outside_text'];
 
 /** spec/08 section 0 money settings (step_up_class money): FIN reads them (spec/05 M11 "FIN (read money keys)"). */
 const VISIBILITY_MONEY_KEYS = [
-    'payments.money_model', 'payments.platform_fee_bp', 'doctor_chat.fee_taka', 'money.two_person_threshold_taka',
+    'payments.money_model', 'payments.platform_fee_bp', 'services.commission_bp', 'services.free_cancel_until', 'doctor_chat.fee_taka', 'money.two_person_threshold_taka',
     'payments.sslcommerz_ipn_ips', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
     'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
-    'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.destination',
-    'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp', 'booking.reschedule_min_hours',
+    'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.queue_leave_bp', 'refunds.queue_leave_after_doctor_bp', 'refunds.destination',
+    'calls.enough_minutes',
+    'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.doctor_busy_extra_minutes', 'noshow.patient_fee_kept_bp', 'booking.reschedule_min_hours',
+    // plan-WP-19 decision 18.
+    'noshow.free_after_doctor_move',
     'queue.instant.max_wait_minutes', 'followup.report_window_days', 'fraud.rewards_per_device_days',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'shifts.rate.chat_review_hour_taka',
     'payouts.schedule', 'payouts.run_weekday', 'payouts.min_withdrawal_taka', 'payouts.earnings_hold_days',
@@ -63,6 +69,9 @@ const VISIBILITY_MONEY_KEYS = [
     'payments.enabled', 'payments.min_minutes_left', 'payments.check_plan', 'payments.unknown_after_minutes', 'payments.held_hours',
     'payments.nightly_check_limit', 'refunds.retry_count', 'refunds.signal_count', 'refunds.send_after_minutes', 'refunds.on_its_way_days', 'documents.issuer',
     'reconciliation.red_after_days',
+    // plan-WP-14: what we give away, and when finance looks at it.
+    'invite.enabled', 'invite.max_rewards', 'invite.reward_window_days',
+    'coupons.enabled', 'tokens.max_earn_bp', 'tokens.returned_min_days', 'perks.doctor_signal',
 ];
 
 /** The 14 sample logins: roles held (ADM also holds ML, CR-02) and the surface each signs in on. */
@@ -117,10 +126,10 @@ function visibilityExpected(string $login, string $key): array
 it('holds the hand-written lists to the counts of decision 7 and to the catalogue file', function (): void {
     $catalogue = array_column(require database_path('data/settings-catalogue.php'), 'key');
 
-    expect(VISIBILITY_ML_KEYS)->toHaveCount(28)
-        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(28)
-        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(58)
-        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(58)
+    expect(VISIBILITY_ML_KEYS)->toHaveCount(41)
+        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(41)
+        ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(72)
+        ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(72)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
         ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video')
@@ -132,7 +141,7 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
             'accounts.own_account_wait_days')
         // plan-WP-18 decision 48: the six settings of the vault.
         ->and($catalogue)->toContain('vault.item_max_pages', 'vault.pdf_original_max_mb', 'vault.share_max_items',
-            'vault.share_custom_max_hours', 'rate_limits.upload_pages', 'rate_limits.vault_files')
+            'vault.share_custom_max_hours', 'rate_limits.upload_pages', 'rate_limits.vault_files', 'rate_limits.vault_values')
         // Review of the uploads, finding 2: the two ceilings of a vault.
         ->and($catalogue)->toContain('vault.max_open_uploads', 'vault.max_stored_mb');
 });
@@ -166,9 +175,9 @@ it('answers every definition for every sample login exactly as the hand-written 
     $all = SettingDefinition::query()->count();
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 28, 'edit' => 28, 'history' => 26, 'listed' => 28],
+        'ML' => ['value' => 41, 'edit' => 41, 'history' => 39, 'listed' => 41],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
-        'FIN' => ['value' => 58, 'edit' => 0, 'history' => 0, 'listed' => 58],
+        'FIN' => ['value' => 72, 'edit' => 0, 'history' => 0, 'listed' => 72],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
         default => ['value' => 0, 'edit' => 0, 'history' => 0, 'listed' => 0],
     };

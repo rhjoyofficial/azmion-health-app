@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A warning raised while writing a prescription version (spec/02 prescription_warnings, FHIR DetectedIssue,
@@ -20,11 +21,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $id
  * @property string $version_id
  * @property string $kind
+ * @property string $code
  * @property string|null $item_id
- * @property string $detail
+ * @property string $detail_enc
  * @property string $severity
  * @property bool $acknowledged_by_doctor
- * @property string|null $override_reason
+ * @property string|null $override_reason_enc
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -38,10 +40,14 @@ final class PrescriptionWarning extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['detail_enc', 'override_reason_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'detail_enc' => 'encrypted',
+            'override_reason_enc' => 'encrypted',
             'acknowledged_by_doctor' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
@@ -52,6 +58,12 @@ final class PrescriptionWarning extends Model
     public function version(): BelongsTo
     {
         return $this->belongsTo(PrescriptionVersion::class, 'version_id');
+    }
+
+    /** @return HasOne<PrescriptionPrivateWarning, $this> only WarningRows reads it, for the doctor who writes */
+    public function privateWarning(): HasOne
+    {
+        return $this->hasOne(PrescriptionPrivateWarning::class, 'warning_id');
     }
 
     /** @return BelongsTo<PrescriptionItem, $this> */

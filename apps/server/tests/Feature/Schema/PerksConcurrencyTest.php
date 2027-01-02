@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
-use App\Modules\Payments\Models\Refund;
 use App\Modules\Perks\Models\Coupon;
 use App\Modules\Perks\Models\CouponRedemption;
 use App\Modules\Perks\Models\TokenLot;
@@ -178,13 +177,14 @@ function perksRaceOneWins(array $outcome, array $loserErrors): void
 
 /**
  * A committed user with a full lot of $amount tokens, and $checkouts open booking checkouts of that user, each with a
- * $taka token discount at 120 tokens per taka (subtotal = discount, so the checkout settles free).
+ * $taka token discount at 120 tokens per taka (subtotal = discount, so the checkout settles free). $held: they are at
+ * the bank and their tokens are put aside already (WP-14a).
  *
  * @return array{user: string, lot: string, t2000: string, t3000: string, t3100: string, checkouts: list<string>}
  */
-function perksRaceTokenUser(int $amount, int $checkouts, int $taka, bool $expired = false, ?string $expiresIn = null): array
+function perksRaceTokenUser(int $amount, int $checkouts, int $taka, bool $expired = false, ?string $expiresIn = null, bool $held = false): array
 {
-    return perksRaceCommitted(function () use ($amount, $checkouts, $taka, $expired, $expiresIn): array {
+    return perksRaceCommitted(function () use ($amount, $checkouts, $taka, $expired, $expiresIn, $held): array {
         $expiresAt = match (true) {
             $expiresIn !== null => (string) DB::scalar('SELECT clock_timestamp() + ?::interval', [$expiresIn]),
             $expired => CarbonImmutable::now()->subMinute(),
@@ -195,9 +195,12 @@ function perksRaceTokenUser(int $amount, int $checkouts, int $taka, bool $expire
         $person = (string) Person::factory()->create(['user_id' => $user])->getKey();
         $ids = [];
         for ($i = 0; $i < $checkouts; $i++) {
-            $ids[] = (string) Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $user,
+            $ids[] = $id = (string) Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $user, 'status' => $held ? 'awaiting_payment' : 'open',
                 'subtotal_taka' => $taka, 'token_discount_taka' => $taka, 'tokens_per_taka_snapshot' => 120,
                 'tokens_spent' => $taka * 120, 'total_taka' => 0])->getKey();
+            if ($held) {
+                DB::table('token_holds')->insert(['checkout_id' => $id, 'lot_id' => $lot->id, 'tokens' => $taka * 120]);
+            }
         }
 
         return ['user' => $user, 'lot' => (string) $lot->id, 'checkouts' => $ids,
@@ -216,12 +219,15 @@ function perksRaceEntrySql(string $kind, string $sourceType, string $sourceId, s
             (VALUES ('{$debitAccount}'::uuid, {$tokens}::bigint, 0::bigint), ('{$creditAccount}'::uuid, 0::bigint, {$tokens}::bigint)) AS v(account_id, debit, credit);";
 }
 
-/** A redeem of a free checkout: the lot cut (relative or to an absolute value), the redeem entry, the checkout settled. */
+/** A redeem of a free checkout: the tokens put aside (or they are already) and spent, the lot cut (relative or to an absolute value), the redeem entry, the checkout settled. */
 function perksRaceSpendSql(array $ids, string $checkout, int $tokens, ?int $absoluteRemaining = null): string
 {
     $cut = $absoluteRemaining === null ? "remaining - {$tokens}" : (string) $absoluteRemaining;
 
-    return "UPDATE token_lots SET remaining = {$cut} WHERE id = '{$ids['lot']}';"
+    $aside = $absoluteRemaining === null ? "INSERT INTO token_holds (checkout_id, lot_id, tokens) VALUES ('{$checkout}', '{$ids['lot']}', {$tokens});" : '';
+
+    return $aside."UPDATE token_holds SET closed_as = 'spent' WHERE checkout_id = '{$checkout}';"
+        ."UPDATE token_lots SET remaining = {$cut} WHERE id = '{$ids['lot']}';"
         .perksRaceEntrySql('checkout_settled', 'checkout', $checkout, $ids['t2000'], $ids['t3000'], $tokens)
         ."UPDATE checkouts SET status = 'free' WHERE id = '{$checkout}';";
 }
@@ -229,6 +235,8 @@ function perksRaceSpendSql(array $ids, string $checkout, int $tokens, ?int $abso
 beforeEach(function (): void {
     $this->pdo = perksRacePdo();
     $this->marker = (string) Str::uuid7();
+    // The coupon factory seeds the setting definitions when there are none, and in here that is committed.
+    $this->hadDefinitions = (bool) perksRaceValue($this->pdo, 'SELECT EXISTS (SELECT 1 FROM setting_definitions)');
 });
 
 afterEach(function (): void {
@@ -236,6 +244,10 @@ afterEach(function (): void {
         $this->pdo->rollBack();
     }
     perksRaceCleanupSince($this->pdo, $this->marker);
+    if (! $this->hadDefinitions) {
+        // They have a key and no id, so the cleanup by id does not find them; SharedPropsTest needs the table empty.
+        $this->pdo->exec('DELETE FROM setting_definitions');
+    }
 });
 
 it('spends the tokens of one lot once (relative update): no double spend', function (string $isolation): void {
@@ -245,22 +257,22 @@ it('spends the tokens of one lot once (relative update): no double spend', funct
         perksRaceSpendSql($ids, $ids['checkouts'][0], 600),
         perksRaceSpendSql($ids, $ids['checkouts'][1], 600), $isolation);
 
-    perksRaceOneWins($outcome, ['token_lots_remaining_check', 'could not serialize']);
+    perksRaceOneWins($outcome, ['600 more do not fit', 'could not serialize']);
     expect($outcome['waited'])->toBeTrue()
         ->and((int) perksRaceValue($this->pdo, 'SELECT remaining FROM token_lots WHERE id = ?', [$ids['lot']]))->toBe(400)
         ->and((int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]))->toBe(400);
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
 
 it('spends the tokens of one lot once (stale absolute update): the totals refuse the lost update', function (string $isolation): void {
-    $ids = perksRaceTokenUser(1000, 2, 5);
+    $ids = perksRaceTokenUser(1200, 2, 5, held: true);
 
-    // Both writers read 1,000 and write 400: at READ COMMITTED the second update lands on the first one's 400.
+    // Both writers read 1,200 and write 600: at READ COMMITTED the second update lands on the first one's 600.
     $outcome = perksRaceTwoWriters($this->pdo,
-        perksRaceSpendSql($ids, $ids['checkouts'][0], 600, 400),
-        perksRaceSpendSql($ids, $ids['checkouts'][1], 600, 400), $isolation);
+        perksRaceSpendSql($ids, $ids['checkouts'][0], 600, 600),
+        perksRaceSpendSql($ids, $ids['checkouts'][1], 600, 600), $isolation);
 
-    perksRaceOneWins($outcome, ['the lots hold 400 tokens but the T2000 account holds -200', 'could not serialize']);
-    expect((int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]))->toBe(400);
+    perksRaceOneWins($outcome, ['the lots hold 600 tokens but the T2000 account holds 0', 'could not serialize']);
+    expect((int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]))->toBe(600);
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
 
 it('never spends a lot past its expiry, so the expiry takes all of it (both orders, verifier round 1 LOW 3)', function (string $isolation, string $order): void {
@@ -275,7 +287,7 @@ it('never spends a lot past its expiry, so the expiry takes all of it (both orde
         : perksRaceTwoWriters($this->pdo, $expire, $spend, $isolation);
 
     // The spend is always the loser: refused past expiry, or (REPEATABLE READ, expiry first) a serialization failure.
-    perksRaceOneWins($outcome, ['is past its expiry', 'expired: it is final', 'could not serialize']);
+    perksRaceOneWins($outcome, ['has ended', 'expired: it is final', 'could not serialize']);
     expect($order === 'spend first' ? $outcome['first'] : $outcome['second'])->not->toBeNull();
     $lots = (int) perksRaceValue($this->pdo, 'SELECT remaining FROM token_lots WHERE id = ?', [$ids['lot']]);
     $book = (int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]);
@@ -342,7 +354,7 @@ it('never lets a coupon pass max_uses', function (string $isolation): void {
 
         return [(string) $coupon->id, (string) $first->id, (string) $second->id, [(string) $first->payer_user_id, (string) $second->payer_user_id]];
     });
-    $redeem = fn (string $checkout, string $user): string => "UPDATE checkouts SET coupon_discount_taka = 50, total_taka = 450 WHERE id = '{$checkout}';
+    $redeem = fn (string $checkout, string $user): string => "UPDATE checkouts SET coupon_discount_taka = 50, total_taka = 450, status = 'awaiting_payment' WHERE id = '{$checkout}';
         INSERT INTO coupon_redemptions (coupon_id, user_id, checkout_id, discount_taka, redeemed_at)
         VALUES ('{$coupon}', '{$user}', '{$checkout}', 50, now());";
 
@@ -356,22 +368,21 @@ it('never lets a coupon pass max_uses', function (string $isolation): void {
 it('never both reverses a coupon use and settles its checkout (both orders, verifier round 2 LOW B)', function (string $isolation, string $order): void {
     [$redemption, $checkout] = perksRaceCommitted(function (): array {
         $coupon = Coupon::factory()->create(['value_taka' => 50, 'max_uses_per_user' => 5]);
-        $checkout = Checkout::factory()->create(['subtotal_taka' => 50, 'coupon_discount_taka' => 50, 'total_taka' => 0]);
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 50, 'coupon_discount_taka' => 50, 'total_taka' => 0, 'status' => 'awaiting_payment']);
         $redemption = CouponRedemption::factory()->create(['coupon_id' => $coupon->id, 'checkout_id' => $checkout->id,
             'user_id' => $checkout->payer_user_id, 'discount_taka' => 50]);
-        $checkout->update(['status' => 'expired']);
 
         return [(string) $redemption->id, (string) $checkout->id];
     });
-    // The expiry job gives the coupon back; a late settle of the same (free) checkout races it.
-    $reverse = "UPDATE coupon_redemptions SET reversed_at = now() WHERE id = '{$redemption}';";
+    // The end of the kept time gives the coupon back; a settle of the same (free) checkout races it.
+    $reverse = "UPDATE coupon_redemptions SET reversed_at = now(), reversed_as = 'let_go' WHERE id = '{$redemption}'; UPDATE checkouts SET status = 'expired' WHERE id = '{$checkout}';";
     $settle = "UPDATE checkouts SET status = 'free' WHERE id = '{$checkout}';";
 
     $outcome = $order === 'reverse first'
         ? perksRaceTwoWriters($this->pdo, $reverse, $settle, $isolation)
         : perksRaceTwoWriters($this->pdo, $settle, $reverse, $isolation);
 
-    perksRaceOneWins($outcome, ['gave back its coupon use', 'is reversed only once its checkout is cancelled or expired', 'could not serialize']);
+    perksRaceOneWins($outcome, ['but its coupon uses sum to 0', 'it comes back only when everything is given back', 'could not serialize']);
     $reversed = (int) perksRaceValue($this->pdo, 'SELECT count(*) FROM coupon_redemptions WHERE id = ? AND reversed_at IS NOT NULL', [$redemption]);
     $status = perksRaceValue($this->pdo, 'SELECT status FROM checkouts WHERE id = ?', [$checkout]);
     expect([$reversed, $status])->toBe($order === 'reverse first' ? [1, 'expired'] : [0, 'free']);
@@ -379,7 +390,7 @@ it('never both reverses a coupon use and settles its checkout (both orders, veri
 
 it('never lets one payer pass max_uses_per_user', function (string $isolation): void {
     [$coupon, $first, $second, $user] = perksRaceCommitted(function (): array {
-        $coupon = Coupon::factory()->create(['max_uses' => null, 'max_uses_per_user' => 1]);
+        $coupon = Coupon::factory()->create(['max_uses_per_user' => 1]);
         $user = (string) User::factory()->create()->id;
         $person = (string) Person::factory()->create(['user_id' => $user])->getKey();
         $first = Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $user]);
@@ -387,7 +398,7 @@ it('never lets one payer pass max_uses_per_user', function (string $isolation): 
 
         return [(string) $coupon->id, (string) $first->id, (string) $second->id, $user];
     });
-    $redeem = fn (string $checkout): string => "UPDATE checkouts SET coupon_discount_taka = 50, total_taka = 450 WHERE id = '{$checkout}';
+    $redeem = fn (string $checkout): string => "UPDATE checkouts SET coupon_discount_taka = 50, total_taka = 450, status = 'awaiting_payment' WHERE id = '{$checkout}';
         INSERT INTO coupon_redemptions (coupon_id, user_id, checkout_id, discount_taka, redeemed_at)
         VALUES ('{$coupon}', '{$user}', '{$checkout}', 50, now());";
 
@@ -398,14 +409,14 @@ it('never lets one payer pass max_uses_per_user', function (string $isolation): 
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
 
 /*
- * Security review of 13 Dec 2026 (plan-WP-05 departure 51): the token release of a checkout's refunds and the
- * re-issue lots of those refunds are capped per checkout, serialised on the checkout row.
+ * Security review of 13 Dec 2026 (plan-WP-05 departure 51): what comes back of the discounts of a checkout is capped per
+ * checkout, serialised on the checkout row. Since WP-14a one `perk_returns` row says it, with its lot beside it.
  */
 
 /**
  * A committed paid checkout of a user that spent 2,400 tokens (20 taka at 120), redeemed from a lot of 2,400.
  *
- * @return array{user: string, checkout: string, payment: string, t1000: string, t2000: string}
+ * @return array{user: string, checkout: string, t1000: string, t2000: string}
  */
 function perksRaceRedeemedCheckout(): array
 {
@@ -413,36 +424,35 @@ function perksRaceRedeemedCheckout(): array
         $lot = TokenLot::factory()->create(['amount' => 2400]);
         $user = (string) $lot->user_id;
         $person = (string) Person::factory()->create(['user_id' => $user])->getKey();
-        $checkout = Checkout::factory()->paid()->create(['person_id' => $person, 'payer_user_id' => $user,
+        $checkout = Checkout::factory()->create(['person_id' => $person, 'payer_user_id' => $user, 'status' => 'awaiting_payment',
             'subtotal_taka' => 500, 'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120, 'tokens_spent' => 2400,
             'total_taka' => 480]);
-        $payment = Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 480]);
+        DB::table('token_holds')->insert(['checkout_id' => $checkout->id, 'lot_id' => $lot->id, 'tokens' => 2400]);
+        Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 480]);
+        $checkout->update(['status' => 'paid', 'money_paid_taka' => 480]);
         $t2000 = TokenLotFactory::account('T2000-user-tokens', $user);
         app(LedgerPoster::class)->post(Book::RewardTokens, EntryKind::CheckoutSettled, 'checkout', (string) $checkout->id, [
             JournalLine::debit($t2000, 2400),
             JournalLine::credit(TokenLotFactory::account('T3000-tokens-redeemed'), 2400),
         ]);
+        DB::table('token_holds')->where('checkout_id', $checkout->id)->update(['closed_as' => 'spent']);
         $lot->update(['remaining' => 0]);
 
-        return ['user' => $user, 'checkout' => (string) $checkout->id, 'payment' => (string) $payment->id,
+        return ['user' => $user, 'checkout' => (string) $checkout->id,
             't1000' => TokenLotFactory::account('T1000-tokens-issued'), 't2000' => $t2000];
     });
 }
 
-/** A requested refund of 100 taka cash that releases $tokenTaka of the checkout's token discount. */
-function perksRaceTokenRefundSql(array $ids, int $tokenTaka): string
+/** $taka of the token discount come back (row 6t): the row, its 'refund' entry (T1000 Dr / T2000 Cr) and the lot. */
+function perksRaceReturnSql(array $ids, int $taka): string
 {
-    return "INSERT INTO refunds (checkout_id, payment_id, amount_taka, cash_taka, wallet_taka, fraction_bp,
-        coupon_released_taka, token_released_taka, doctor_clawback_taka, platform_part_taka, destination, reason_code,
-        rule_snapshot, status, from_payment_taka, base_taka, to_send_taka, second_person_needed) VALUES ('{$ids['checkout']}', '{$ids['payment']}', 100, 100, 0, 2000, 0, {$tokenTaka}, 0, 0,
-        'original_method', 'admin', '{}', 'requested', 100, 100, 0, false);";
-}
+    $id = (string) Str::uuid7();
+    $cause = (string) Str::uuid7();
+    $tokens = $taka * 120;
 
-/** The re-issue of a refund (row 6t): its 'refund' entry (T1000 Dr / T2000 Cr) and the lot, in one statement. */
-function perksRaceReissueSql(array $ids, string $refund, int $tokens): string
-{
-    return "WITH e AS (INSERT INTO journal_entries (book, kind, source_type, source_id, occurred_at)
-            VALUES ('reward_tokens', 'refund', 'refund', '{$refund}', now()) RETURNING id),
+    return "INSERT INTO perk_returns (id, checkout_id, kind, cause_ref, token_taka, tokens) VALUES ('{$id}', '{$ids['checkout']}', 'hand', '{$cause}', {$taka}, {$tokens});
+        WITH e AS (INSERT INTO journal_entries (book, kind, source_type, source_id, occurred_at)
+            VALUES ('reward_tokens', 'refund', 'perk_return', '{$id}', now()) RETURNING id),
         l AS (INSERT INTO journal_lines (entry_id, account_id, debit_amount, credit_amount)
             SELECT e.id, v.account_id, v.debit, v.credit FROM e,
                 (VALUES ('{$ids['t1000']}'::uuid, {$tokens}::bigint, 0::bigint), ('{$ids['t2000']}'::uuid, 0::bigint, {$tokens}::bigint))
@@ -451,34 +461,12 @@ function perksRaceReissueSql(array $ids, string $refund, int $tokens): string
         SELECT '{$ids['user']}', e.id, 'refund_reissue', {$tokens}, {$tokens}, now() + interval '1 year' FROM e;";
 }
 
-it('never lets the refunds of one checkout release more token discount than it had', function (string $isolation): void {
+it('never gives back more tokens of one checkout than it spent', function (string $isolation): void {
     $ids = perksRaceRedeemedCheckout();
 
-    $outcome = perksRaceTwoWriters($this->pdo, perksRaceTokenRefundSql($ids, 20), perksRaceTokenRefundSql($ids, 20), $isolation);
+    $outcome = perksRaceTwoWriters($this->pdo, perksRaceReturnSql($ids, 15), perksRaceReturnSql($ids, 15), $isolation);
 
-    perksRaceOneWins($outcome, ['would release 40 taka of token discount, more than the 20 taka', 'could not serialize']);
+    perksRaceOneWins($outcome, ['would give back more than its discounts', 'could not serialize']);
     expect($outcome['waited'])->toBeTrue()
-        ->and((int) perksRaceValue($this->pdo, 'SELECT sum(token_released_taka) FROM refunds WHERE checkout_id = ?', [$ids['checkout']]))->toBe(20);
-})->with(['READ COMMITTED', 'REPEATABLE READ']);
-
-it('never lets two refunds of one checkout re-issue more tokens than it spent', function (string $isolation): void {
-    $ids = perksRaceRedeemedCheckout();
-    // Two succeeded refunds that each released the whole 20 taka: written with the triggers off (the release cap
-    // above refuses this state), so the re-issue cap is raced on its own.
-    [$first, $second] = perksRaceCommitted(function () use ($ids): array {
-        DB::connection('perks_race_a')->statement('SET session_replication_role = replica');
-        try {
-            $make = fn (): string => (string) Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $ids['checkout'],
-                'payment_id' => $ids['payment'], 'token_released_taka' => 20, 'completed_at' => CarbonImmutable::now()])->getKey();
-
-            return [$make(), $make()];
-        } finally {
-            DB::connection('perks_race_a')->statement('SET session_replication_role = DEFAULT');
-        }
-    });
-
-    $outcome = perksRaceTwoWriters($this->pdo, perksRaceReissueSql($ids, $first, 2400), perksRaceReissueSql($ids, $second, 2400), $isolation);
-
-    perksRaceOneWins($outcome, ['would re-issue 4800 tokens, more than the 2400 tokens it spent', 'could not serialize']);
-    expect((int) perksRaceValue($this->pdo, "SELECT sum(amount) FROM token_lots WHERE user_id = ? AND source = 'refund_reissue'", [$ids['user']]))->toBe(2400);
+        ->and((int) perksRaceValue($this->pdo, "SELECT sum(amount) FROM token_lots WHERE user_id = ? AND source = 'refund_reissue'", [$ids['user']]))->toBe(1800);
 })->with(['READ COMMITTED', 'REPEATABLE READ']);

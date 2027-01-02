@@ -31,9 +31,6 @@ use Throwable;
  */
 final class SslCommerzGateway implements PaymentGateway
 {
-    /** A word of its own: finance must look into the panel of the bank (SendRefund). */
-    public const string REFUND_CANCELLED = 'refund_cancelled';
-
     private const string PAGE = '/gwprocess/v4/api.php';
 
     private const string VALIDATION = '/validator/api/validationserverAPI.php';
@@ -137,7 +134,7 @@ final class SslCommerzGateway implements PaymentGateway
             'refunded' => new BankRefund('done', $ref),
             'processing' => new BankRefund('processing', $ref),
             // The bank's page explains it with the sentence of "refunded". Called refused, the money could go back twice.
-            'cancelled' => throw new GatewayFailed(self::REFUND_CANCELLED),
+            'cancelled' => throw new GatewayFailed(GatewayFailed::REFUND_CANCELLED),
             default => throw new GatewayFailed('a refund with a new word'),
         };
     }

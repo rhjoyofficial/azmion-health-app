@@ -6,9 +6,11 @@ namespace App\Modules\Payments\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use App\Modules\Payments\Contracts\PurposeFacts;
 use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PatientDueFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -75,5 +77,16 @@ final class PatientDue extends Model
     public function waivedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'waived_by');
+    }
+
+    /**
+     * The open dues that are paid together with this: every one of the person, or the ones it names.
+     *
+     * @return Builder<self>
+     */
+    public static function openWith(PurposeFacts $facts): Builder
+    {
+        return self::query()->where('person_id', $facts->personId)->where('status', 'open')
+            ->when($facts->onlyDues !== null, static fn (Builder $query) => $query->whereKey($facts->onlyDues));
     }
 }

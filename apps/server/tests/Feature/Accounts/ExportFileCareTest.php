@@ -160,7 +160,7 @@ it('leaves an export of another kind alone, whatever its age', function (): void
     $admin = AccessFixtures::staff(['ADM'], 'Admin One');
     $jobId = (string) Str::uuid7();
     $file = app(FileStore::class)->storeGenerated(ObjectPath::export($jobId), 'a report', 'application/zip', 'report.zip', null, $admin->id);
-    $report = ExportJob::factory()->create(['id' => $jobId, 'kind' => 'admin_report', 'person_id' => null, 'requested_by' => $admin->id, 'status' => 'ready', 'file_id' => $file->id, 'expires_at' => $this->clock->now()]);
+    $report = ExportJob::factory()->report()->create(['id' => $jobId, 'requested_by' => $admin->id, 'status' => 'ready', 'file_id' => $file->id, 'expires_at' => $this->clock->now()]);
     $this->clock->advance('60 days');
 
     app()->call([new PruneExportsJob, 'handle']);

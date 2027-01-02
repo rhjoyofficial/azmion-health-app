@@ -11,7 +11,7 @@ namespace Tests\Support;
 final class PaymentPagesContract
 {
     /** @var list<string> the page types first, then what they import */
-    public const array FILES = ['types/payment-pages.d.ts', 'kit/data/list-query.ts'];
+    public const array FILES = ['types/payment-pages.d.ts', 'types/payout-pages.d.ts', 'types/accounts-pages.d.ts', 'types/auth-pages.d.ts', 'kit/data/list-query.ts'];
 
     private static ?PagesContract $reader = null;
 
@@ -19,6 +19,14 @@ final class PaymentPagesContract
     public static function components(): array
     {
         return array_map(static fn (array $member): string => $member[1], self::reader()->membersOf('PaymentPageComponents'));
+    }
+
+    /** Whether the page type of $component names $key itself (so a shared prop of that name is the page's own). A page of another part is not listed here: no. */
+    public static function declares(string $component, string $key): bool
+    {
+        $type = self::components()[$component] ?? null;
+
+        return $type !== null && self::reader()->declares($type, $key);
     }
 
     /**

@@ -297,7 +297,9 @@ export type RuleSetKindProp =
     | 'danger_signs'
     | 'critical_values'
     | 'helplines'
-    | 'hospitals';
+    | 'hospitals'
+    | 'helper_topics'
+    | 'medicine_explanations';
 
 export type RuleSetStatusProp = 'draft' | 'in_review' | 'active' | 'retired';
 
@@ -1102,7 +1104,8 @@ export type DataRequestStatusCode =
 export type DataRequestOriginCode =
     | 'request'
     | 'consent_withdrawal'
-    | 'operations';
+    | 'operations'
+    | 'restore';
 
 /** One row of the AD-23 queue (decision 35), sorted by `due_at`. */
 export type AdminDataRequestRow = {
@@ -1200,8 +1203,12 @@ export type DataRequestPageProps = {
         acceptDeletion?: string | null;
         /** POST { reason } (10 to 300; "no name or number"): admins, fresh step-up, while switched off; null otherwise. Optional until F1. */
         undoAccept?: string | null;
+        /** POST { reason } (10 to 300): one more try of a last notice that failed three times, for a deletion after a restore, which nobody can undo; null otherwise. */
+        noticeAgain?: string | null;
         /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): an export that failed or ended without a file, while the one who asked still may; null otherwise. */
         retryExport: string | null;
+        /** PATCH { doctor_of }: the booking or prescription number of a signed paper (plan-WP-19 decision 27). Operations and admins, an open correction; null otherwise. Refusals under `doctor_of`. */
+        giveToSigner?: string | null;
         /** GET the record history page (type `data_request`). */
         history: string;
         back: string;

@@ -9,15 +9,35 @@ use App\Core\Sample\SampleRunner;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Payments\Actions\Checkout\DecideHeldPayment;
+use App\Modules\Payments\Actions\Payouts\PayItem;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
+use App\Modules\Payments\Models\SettlementImport;
+use App\Modules\Payments\Models\SettlementRow;
+use App\Modules\Payments\Models\WalletAdjustment;
+use App\Modules\Payments\Models\WalletPayout;
+use App\Modules\Payments\Support\Postings;
+use App\Modules\Payments\Support\WalletBalance;
+use App\Modules\Perks\Models\InviteRedemption;
+use App\Modules\Perks\Models\LoyaltyStatus;
+use App\Modules\Perks\Models\TokenHold;
+use App\Modules\Perks\Models\TokenLot;
+use App\Modules\Perks\Support\InviteCodes;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\Support\DoctorMoneyFixtures as Earn;
+use Tests\Support\OfficeFixtures;
 use Tests\Support\PayFixtures as Pay;
+use Tests\Support\PerkFixtures as Perks;
 use Tests\Support\ReviewPages;
 use Tests\Support\SslCommerzFake as Bank;
 use Tests\Support\SumsFixtures as Sums;
@@ -43,11 +63,11 @@ beforeEach(function (): void {
     $this->rows = fn (): array => array_filter(array_map(fn (string $table): int => DB::table($table)->count(), array_combine(MSAMPLE_TABLES, MSAMPLE_TABLES)));
 });
 
-const MSAMPLE_TABLES = ['checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'patient_dues', 'invoices', 'money_approvals', 'money_differences', 'doctor_earnings'];
+const MSAMPLE_TABLES = ['checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'patient_dues', 'invoices', 'money_approvals', 'money_differences', 'doctor_earnings', 'wallet_adjustments', 'wallet_payouts'];
 
 afterEach(fn () => ReviewPages::sweep());
 
-it('gives the pages what somebody wants to try: paid, given back, held, a wrong sum, one that came twice, and a request', function (): void {
+it('gives the pages what somebody wants to try: paid, given back, held, a wrong sum, one that came twice, a request, and a wallet', function (): void {
     ($this->run)(SampleAction::Seed);
     $of = fn (string $code): array => Payment::query()->whereHas('checkout', fn ($basket) => $basket->where('payer_user_id', ($this->login)($code)->id))->orderBy('status')->pluck('status')->all();
 
@@ -58,6 +78,10 @@ it('gives the pages what somebody wants to try: paid, given back, held, a wrong 
         ->and(Refund::query()->count())->toBeGreaterThanOrEqual(3)
         ->and(DB::table('refund_requests')->where('status', 'open')->count())->toBe(1)
         ->and(DB::table('money_differences')->where('kind', 'amount')->where('status', 'open')->count())->toBe(1)
+        // The patient has something in the wallet and wants a part of it on an account.
+        ->and(DB::table('wallet_payouts')->where('user_id', ($this->login)('PAT')->id)->get(['payment_id', 'status', 'amount_taka'])->map(fn (object $row): array => (array) $row)->all())
+        ->toBe([['payment_id' => null, 'status' => 'requested', 'amount_taka' => 200]])
+        ->and(app(WalletBalance::class)->free(($this->login)('PAT')->id))->toBeGreaterThanOrEqual(100)
         // Every paid consult has a basket behind it, and the books agree with themselves.
         ->and(DB::table('bookings as b')->join('persons as p', 'p.id', '=', 'b.person_id')->where('b.status', 'confirmed')->whereNotNull('b.checkout_id')->count())->toBeGreaterThanOrEqual(4)
         ->and(app(BalanceAudit::class)->differences())->toBe([])->and(Sums::found())->toBe(Sums::nothing());
@@ -98,6 +122,60 @@ it('goes away after the pages were used, every balance is what it was, and it co
     foreach ($seeded as $table => $count) {
         expect(($this->rows)()[$table])->toBe($count, $table);
     }
+});
+
+it('takes wallet money out, a wallet corrected by hand and a hold on a sample doctor with it, and leaves those of real people', function (): void {
+    ($this->run)(SampleAction::Seed);
+    $before = ($this->balances)();
+    $made = function (string $userId, string $doctorId): void {
+        Pay::wallet($userId, 500);
+        app(Postings::class)->walletPayoutAgreed(WalletPayout::factory()->create(['user_id' => $userId])->id, $userId, 300);
+        $entryId = app(Postings::class)->goodwill($id = (string) Str::uuid7(), $userId, 200, ($this->login)('FIN')->id);
+        WalletAdjustment::factory()->create(['id' => $id, 'user_id' => $userId, 'entry_id' => $entryId]);
+        DB::table('payout_holds')->insert(['doctor_id' => $doctorId, 'reason' => 'recovery_paired', 'opened_at' => $this->clock->now()]);
+    };
+    $real = User::factory()->create(['is_sample' => false]);
+    // The doctor of the factory is a sample one.
+    $made($real->id, Doctor::factory()->create(['user_id' => User::factory()->kind('doctor')->create(['is_sample' => false])->id])->id);
+    $kept = ($this->balances)();
+    // The caregiver: the patient has a wallet of the samples already.
+    $made(($this->login)('CG')->id, (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id'));
+
+    ($this->run)(SampleAction::Reset);
+    expect(DB::table('wallet_payouts')->pluck('user_id')->all())->toBe([$real->id])->and(DB::table('wallet_adjustments')->pluck('user_id')->all())->toBe([$real->id])
+        ->and(DB::table('payout_holds')->count())->toBe(1)
+        ->and(($this->balances)()["2200-patient-wallet {$real->id}"])->toBe($kept["2200-patient-wallet {$real->id}"])
+        ->and(app(BalanceAudit::class)->differences())->toBe([])->and($before)->not->toBe($kept);
+});
+
+it('takes the hours, the payouts of sample doctors and the files of the practice bank with it, and leaves those of real doctors and of the real bank', function (): void {
+    ($this->run)(SampleAction::Seed);
+    $made = function (string $doctorId, string $gateway, User $one, User $two): void {
+        $books = app(Postings::class);
+        $id = (string) Str::uuid7();
+        DoctorEarning::query()->forceCreate(['id' => $id, 'doctor_id' => $doctorId, 'kind' => 'shift', 'duty_shift_id' => DutyShift::factory()->create()->id, 'share_taka' => 1500,
+            'earned_at' => $this->clock->now(), 'posted_entry_id' => $books->shiftPay($id, $doctorId, 1500), 'released_at' => $this->clock->now(), 'released_entry_id' => $books->earningsReleased($id, $doctorId, 1500)]);
+        Earn::account($doctorId);
+        $item = Earn::sent($one, $two, Earn::approved($one, $doctorId, 1200));
+        app(PayItem::class)->handle($one, $item->id, 'BANK-1');
+        $file = SettlementImport::factory()->create(['gateway' => $gateway, 'imported_by' => $one->id, 'net_paisa' => 9_800]);
+        SettlementRow::factory()->create(['import_id' => $file->id]);
+        $file->update(['journal_entry_id' => $books->bankPaidUs($file->id, '1100-gateway-clearing', 98, 2)]);
+    };
+    // The doctor of the factory is a sample one.
+    $real = Doctor::factory()->create(['user_id' => User::factory()->kind('doctor')->create(['is_sample' => false])->id])->id;
+    $made($real, 'sslcommerz', OfficeFixtures::office(['FIN'], 'Ann Office'), OfficeFixtures::office(['ADM'], 'Ben Office'));
+    $sample = (string) DB::table('doctors as d')->join('users as u', 'u.id', '=', 'd.user_id')->where('u.is_sample', true)->orderBy('d.id')->value('d.id');
+    $made($sample, 'practice', ($this->login)('FIN'), ($this->login)('ADM'));
+
+    ($this->run)(SampleAction::Reset);
+
+    foreach (['withdrawal_requests', 'payout_items', 'doctor_earnings'] as $table) {
+        expect(DB::table($table)->pluck('doctor_id')->all())->toBe([$real], $table);
+    }
+    expect(DB::table('payout_runs')->pluck('status')->all())->toBe(['paid'])->and(DB::table('settlement_imports')->pluck('gateway')->all())->toBe(['sslcommerz'])->and(DB::table('settlement_rows')->count())->toBe(1)
+        ->and(array_filter(($this->balances)(), static fn (string $account): bool => str_contains($account, 'doctor'), ARRAY_FILTER_USE_KEY))->toBe(["2110-doctor-payable-available {$real}" => 300])
+        ->and(app(BalanceAudit::class)->differences())->toBe([]);
 });
 
 it('keeps the login of whoever asked for another limit, and of whoever agreed: that proof is never deleted', function (): void {
@@ -141,6 +219,33 @@ it('stands without money where the test system of the real bank is used, and ask
     $bank = Bank::boot();
     ($this->run)(SampleAction::Seed);
 
-    expect(($this->rows)())->toBe([])->and(DB::table('bookings')->where('status', 'confirmed')->count())->toBeGreaterThan(20);
+    // The one request is no money: a step of the samples that a second person has agreed to (plan-WP-14).
+    expect(($this->rows)())->toBe(['money_approvals' => 1])->and(DB::table('money_approvals')->value('kind'))->toBe('step_terms')->and(DB::table('bookings')->where('status', 'confirmed')->count())->toBeGreaterThan(20);
     expect($bank->calls)->toBe([]);
+});
+
+it('takes the tokens, steps and invites of sample people with it, and leaves those of real ones', function (): void {
+    $real = User::factory()->create(['is_sample' => false]);
+    $kept = Perks::tokens($real->id, 700);
+    ($this->run)(SampleAction::Seed);
+    [$pat, $friend] = [($this->login)('PAT'), ($this->login)('CG')];
+    Perks::tokens($pat->id, 1000);
+    $lot = Perks::tokens($pat->id, 2400);
+    $basket = Checkout::factory()->create(['person_id' => Person::query()->where('user_id', $pat->id)->sole()->id, 'payer_user_id' => $pat->id, 'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120,
+        'tokens_spent' => 2400, 'total_taka' => 480, 'status' => 'awaiting_payment']);
+    TokenHold::query()->create(['checkout_id' => $basket->id, 'lot_id' => $lot->id, 'tokens' => 2400]);
+    LoyaltyStatus::factory()->create(['user_id' => $pat->id, 'tier_id' => null]);
+    InviteRedemption::factory()->create(['invite_code_id' => InviteCodes::of($pat->id)->id, 'invitee_user_id' => $friend->id]);
+    Pay::commitChecks();
+
+    ($this->run)(SampleAction::Reset);
+    expect(TokenLot::query()->pluck('id')->all())->toBe([$kept->id])->and(Perks::tokenBook())->toBe(['T1000' => 700, 'T2000' => 700])
+        ->and(array_map(static fn (string $table): int => DB::table($table)->count(), ['token_holds', 'loyalty_status', 'invite_redemptions', 'invite_codes']))->toBe([0, 0, 0, 0])
+        ->and(app(BalanceAudit::class)->differences())->toBe([]);
+
+    // Without the door the tokens of anybody stay, also of a sample login.
+    ($this->run)(SampleAction::Seed);
+    $again = Perks::tokens(($this->login)('PAT')->id, 100);
+    Pay::commitChecks();
+    expect(static fn () => DB::transaction(static fn () => $again->delete()))->toThrow(QueryException::class, 'table token_lots: DELETE refused');
 });

@@ -21,6 +21,8 @@ final class PersonDataRegistry
 
     public const string REMOVAL_CHECKS = 'core.data_rights.removal_checks';
 
+    public const string WARNINGS = 'core.data_rights.warnings';
+
     public function __construct(private readonly Container $app) {}
 
     /** @return list<PersonDataSection> in key order; two sections with one key are a bug */
@@ -73,6 +75,18 @@ final class PersonDataRegistry
         }
 
         return $words;
+    }
+
+    /** @return list<string> what this login should know before it asks for the deletion of the person; nothing of it stops one */
+    public function warningsFor(string $personId, string $loginId): array
+    {
+        $words = [];
+        foreach ($this->app->tagged(self::WARNINGS) as $warning) {
+            /** @var ErasureWarning $warning */
+            $words[] = $warning->warns($personId, $loginId);
+        }
+
+        return array_values(array_filter($words));
     }
 
     /** @return list<string> the live items that stop removing the dependant now */

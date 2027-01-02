@@ -1,7 +1,9 @@
 <?php
 
 use App\Core\Http\ApiProblems;
+use App\Core\Http\Middleware\DevicePolicy;
 use App\Core\Http\Middleware\MarkHttpRequest;
+use App\Core\Http\Middleware\PageHeaders;
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Core\Http\SiteRequest;
 use App\Core\Http\TrustedHosts;
@@ -16,7 +18,6 @@ use App\Modules\Foundation\Support\LostStep;
 use App\Modules\Vault\Support\UploadTooLarge;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
 use App\Modules\Web\Http\Middleware\SiteLocale;
-use App\Modules\Web\Http\Middleware\SiteSecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -67,6 +68,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // can refuse; only the mark below, which refuses nothing, runs earlier.
         $middleware->prepend(SayWhatFailed::class);
 
+        // What a browser may do with an answer (plan-WP-25 decision 24): around everything that answers, a refusal and a failure too.
+        $middleware->prepend(PageHeaders::class);
+
         // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
         $middleware->prepend(MarkHttpRequest::class);
 
@@ -77,6 +81,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetActiveRole::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            DevicePolicy::class,
         ]);
 
         // The public website (plan-WP-10 decision 5): no session, no cookie read or set beyond the plain preference
@@ -84,7 +89,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // error page carry it too; the limiter is last, so its 429 page already has the language and the shared props.
         $middleware->group(SiteRequest::PAGES, [
             SiteRobotsHeader::class,
-            SiteSecurityHeaders::class,
             'cache.headers:private;no_cache;etag',
             SiteLocale::class,
             HandleAppearance::class,
@@ -110,8 +114,16 @@ return Application::configure(basePath: dirname(__DIR__))
             'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
             // The fields of a paper in the vault, and a search word, which can name an illness (props reviews 18a: L5, N2).
             'title', 'occurred_on', 'kind', 'search',
+            // The measured numbers, and the report they stand in (privacy reading 18b, L1).
+            'values', 'vault_item_id',
             // The form before a consult and the ticked danger signs (plan-WP-12, privacy reading L8).
             'answers', 'signs',
+            // What people write to support, and what is written about it (plan-WP-15, 15b).
+            'body', 'question', 'answer',
+            // Where the earnings of a doctor go (plan-WP-13 decision 39).
+            'holder', 'provider', 'branch', 'number',
+            // The bank account that money of a wallet goes to (plan-WP-13 decision 29): the name, the bank, the branch and the number.
+            'account',
         ]);
 
         $exceptions->shouldRenderJsonWhen(

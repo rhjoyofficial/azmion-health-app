@@ -24,9 +24,11 @@ use App\Modules\Support\Models\SupportTask;
 use App\Modules\Support\Models\SupportThread;
 use Carbon\CarbonImmutable;
 use Database\Factories\Support\SupportRuleSets;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\AccessFixtures;
 
 /*
  * M09 Notifications, trust and support (spec/02 section 10, plan-WP-04 group D): what the database itself refuses.
@@ -161,8 +163,8 @@ describe('complaints', function (): void {
         schemaRefuses(fn () => Complaint::factory()->create($values), $constraint);
     })->with([
         'category' => [['category' => 'rudeness'], 'complaints_category_check'],
-        'status' => [['status' => 'reopened'], 'complaints_status_check'],
-        'closed without a time' => [['status' => 'closed'], 'complaints_closed_check'],
+        'status' => [['status' => 'reopened'], 'a new one starts as open'],
+        'closed at once' => [['status' => 'closed'], 'a new one starts as open'],
         'missing person' => [['person_id' => supportMissingId()], 'complaints_person_id_foreign'],
         'missing raiser' => [['raised_by' => supportMissingId()], 'complaints_raised_by_foreign'],
         'missing booking' => [['booking_id' => supportMissingId()], 'complaints_booking_id_foreign'],
@@ -181,7 +183,7 @@ describe('complaints', function (): void {
     });
 
     it('keeps the description and resolution encrypted', function (): void {
-        $complaint = Complaint::factory()->closed()->create(['description_enc' => 'Doctor never joined', 'resolution_enc' => 'Refund issued']);
+        $complaint = Complaint::factory()->closed('Refund issued')->create(['description_enc' => 'Doctor never joined']);
         $raw = DB::table('complaints')->where('id', $complaint->id)->first();
 
         expect($raw->description_enc)->not->toContain('Doctor never joined')
@@ -231,13 +233,15 @@ describe('complaint_events', function (): void {
 
         schemaRefuses(fn () => DB::table('complaint_events')->where('id', $row->id)->update(['to_status' => 'closed']), 'append-only table complaint_events');
         schemaRefuses(fn () => DB::table('complaint_events')->where('id', $row->id)->delete(), 'append-only table complaint_events');
+        // The question at the commit, now: nothing may wait on the table when it is emptied at once.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         schemaRefuses(fn () => DB::statement('TRUNCATE complaint_events'), 'append-only table complaint_events');
     });
 
-    it('makes a complaint with history undeletable: the CASCADE meets the append-only trigger', function (): void {
+    it('lets a complaint with its history leave only by retention', function (): void {
         $row = ComplaintEvent::factory()->create();
 
-        schemaRefuses(fn () => Complaint::query()->whereKey($row->complaint_id)->delete(), 'append-only table complaint_events');
+        schemaRefuses(fn () => Complaint::query()->whereKey($row->complaint_id)->delete(), 'complaints: rows leave only by retention');
     });
 
     it('keeps the user who wrote an event (RESTRICT)', function (): void {
@@ -312,10 +316,10 @@ describe('support_messages', function (): void {
         schemaRefuses(fn () => DB::statement('TRUNCATE support_messages'), 'append-only table support_messages');
     });
 
-    it('makes a thread with messages undeletable: the CASCADE meets the append-only trigger', function (): void {
+    it('lets a thread with its messages leave only by retention', function (): void {
         $row = SupportMessage::factory()->create();
 
-        schemaRefuses(fn () => SupportThread::query()->whereKey($row->thread_id)->delete(), 'append-only table support_messages');
+        schemaRefuses(fn () => SupportThread::query()->whereKey($row->thread_id)->delete(), 'support_threads: rows leave only by retention');
     });
 });
 
@@ -331,9 +335,8 @@ describe('support_tasks', function (): void {
     ]);
 
     it('accepts a call-back about a real booking, any consult uuid until 001100, and an encrypted outcome', function (): void {
-        $task = SupportTask::factory()->create([
-            'kind' => 'call_back', 'booking_id' => Booking::factory(), 'consult_id' => Consult::factory(),
-            'status' => 'done', 'assigned_to' => User::factory()->kind('staff'), 'outcome_note_enc' => 'Patient rebooked',
+        $task = SupportTask::factory()->done('Patient rebooked')->create([
+            'kind' => 'call_back', 'booking_id' => Booking::factory(), 'consult_id' => Consult::factory(), 'assigned_to' => User::factory()->kind('staff'),
         ]);
 
         expect(DB::table('support_tasks')->where('id', $task->id)->value('outcome_note_enc'))->not->toContain('rebooked')
@@ -351,26 +354,34 @@ describe('support_tasks', function (): void {
     });
 });
 
+// What the guard of 015030 adds (a consult held to its end, who decides, what never changes): ReviewGuardTest.
 describe('reviews', function (): void {
-    it('refuses values outside the spec rules', function (array $values, string $constraint): void {
+    it('refuses a new one outside the spec rules', function (array $values, string $constraint): void {
         schemaRefuses(fn () => Review::factory()->create($values), $constraint);
     })->with([
         'author_side' => [['author_side' => 'staff'], 'reviews_author_side_check'],
         'rating 0' => [['rating' => 0], 'reviews_rating_check'],
         'rating 6' => [['rating' => 6], 'reviews_rating_check'],
-        'status' => [['status' => 'hidden', 'moderated_at' => CarbonImmutable::now()], 'reviews_status_check'],
-        'rejected without a reason' => [['status' => 'rejected', 'moderated_at' => CarbonImmutable::now()], 'reviews_rejected_check'],
-        'approved without a moderation time' => [['status' => 'approved'], 'reviews_moderated_check'],
         'missing author' => [['author_user_id' => supportMissingId()], 'reviews_author_user_id_foreign'],
-        'missing moderator' => [['moderated_by' => supportMissingId()], 'reviews_moderated_by_foreign'],
     ]);
 
-    it('lets only the patient side rate', function (): void {
+    it('refuses a decision outside the spec rules', function (array $values, string $constraint): void {
+        $review = Review::factory()->create();
+        $this->seed(PermissionCatalogueSeeder::class);
+        $by = AccessFixtures::staff(['OPS'])->id;
+        schemaRefuses(fn () => $review->forceFill(['moderated_by' => $by, ...$values])->save(), $constraint);
+    })->with([
+        'rejected without a reason' => [['status' => 'rejected', 'moderated_at' => CarbonImmutable::now()], 'reviews_rejected_check'],
+        'approved without a moderation time' => [['status' => 'approved', 'words_left_out' => 'insult'], 'reviews_moderated_check'],
+        'approved without its words, and without saying why' => [['status' => 'approved', 'moderated_at' => CarbonImmutable::now()], 'reviews_words_left_out_check'],
+    ]);
+
+    it('takes stars from the patient side, and only from there', function (): void {
         schemaRefuses(fn () => Review::factory()->byDoctor()->create(['rating' => 4]), 'reviews_rating_side_check');
         schemaAccepts(fn () => Review::factory()->byDoctor()->create());
         schemaAccepts(fn () => Review::factory()->create(['rating' => 1]));
-        schemaAccepts(fn () => Review::factory()->create(['rating' => 5]));
-        schemaAccepts(fn () => Review::factory()->create(['rating' => null]));
+        schemaAccepts(fn () => Review::factory()->create(['rating' => 5, 'comment_enc' => null]));
+        schemaRefuses(fn () => Review::factory()->create(['rating' => null]), 'reviews_stars_check');
     });
 
     it('takes one review per side per consult', function (): void {
@@ -380,13 +391,11 @@ describe('reviews', function (): void {
         schemaAccepts(fn () => Review::factory()->byDoctor()->create(['consult_id' => $first->consult_id]));
     });
 
-    it('accepts a moderated review and forgets a removed moderator (SET NULL)', function (): void {
-        $moderator = User::factory()->kind('staff')->create();
-        $approved = Review::factory()->create(['status' => 'approved', 'moderated_by' => $moderator->id, 'moderated_at' => CarbonImmutable::now()]);
-        schemaAccepts(fn () => Review::factory()->create([
-            'status' => 'rejected', 'moderated_by' => $moderator->id, 'moderated_at' => CarbonImmutable::now(), 'reject_reason' => 'Names a third person',
-        ]));
-
+    it('forgets a removed moderator (SET NULL)', function (): void {
+        $this->seed(PermissionCatalogueSeeder::class);
+        $moderator = AccessFixtures::staff(['OPS'], null);
+        $approved = Review::factory()->approvedBy($moderator)->create();
+        DB::table('user_roles')->where('user_id', $moderator->id)->delete();
         $moderator->delete();
 
         expect($approved->fresh()?->moderated_by)->toBeNull();

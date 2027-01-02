@@ -69,6 +69,11 @@ final class DataRightsRequestPolicy extends BasePolicy
         return $this->accept($user, $request);
     }
 
+    public function noticeAgain(User $user, DataRightsRequest $request): Response
+    {
+        return $this->accept($user, $request);
+    }
+
     /**
      * The requests on the reader's list, as SQL: the same rule as view().
      *

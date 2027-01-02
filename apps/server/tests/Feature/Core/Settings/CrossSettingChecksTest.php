@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Settings\Checks\AlarmPhones;
 use App\Core\Settings\Checks\BilingualTextFilled;
 use App\Core\Settings\Checks\BrandColoursPassContrast;
 use App\Core\Settings\Checks\BrandColourTokenFormat;
@@ -11,15 +12,19 @@ use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
 use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
 use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DoctorSignalNumbers;
 use App\Core\Settings\Checks\DocumentIssuer;
 use App\Core\Settings\Checks\DocumentNumberPrefixes;
 use App\Core\Settings\Checks\IpOrCidrList;
+use App\Core\Settings\Checks\LooksKeptAsLongAsTheRecord;
 use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
 use App\Core\Settings\Checks\PaymentCheckPlan;
 use App\Core\Settings\Checks\PhoneFormat;
 use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
 use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\RecordingFloorBelowVideoFloor;
 use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
+use App\Core\Settings\Checks\RxCheckAddress;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\SemanticVersions;
 use App\Core\Settings\Checks\SmsAmounts;
@@ -35,14 +40,22 @@ use App\Models\User;
 use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
+use App\Modules\AI\Settings\VendorModeIsTheCeiling;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Education\Settings\LowDataBelowStandard;
 use App\Modules\Education\Settings\VersionsFitTheFolder;
+use App\Modules\Prescriptions\Enums\DoseUnit;
+use App\Modules\Prescriptions\Settings\RxNumbers;
+use App\Modules\Services\Settings\AnswerHoursInOrder;
+use App\Modules\Services\Settings\ReportsWaitForAlarms;
+use App\Modules\Services\Settings\VisitWindows;
+use App\Modules\Vault\Settings\FoldWithinAcknowledge;
 use App\Modules\Vault\Settings\ShareCustomMaxCoversPresets;
 use App\Modules\Vault\Settings\UploadTargetReadable;
+use App\Modules\Vault\Settings\ValuesOpenNeedsSms;
 use App\Modules\Web\Settings\StoreAddress;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
@@ -80,6 +93,12 @@ function crossCheckSave(string $key, mixed $value, ?SettingScope $scope = null, 
     app(SettingsService::class)->set($key, $value, $scope ?? SettingScope::global(), 'test', $from === null ? null : CarbonImmutable::parse($from));
 }
 
+/** A shorter retention needs a second person (plan-WP-25, RetentionSecondPersonTest); here the other checks are under test, so the system saves it. */
+function crossCheckShorter(string $key, int $value): void
+{
+    app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'test');
+}
+
 function crossCheckRefused(string $key, mixed $value, string $message, ?SettingScope $scope = null, ?string $from = null): void
 {
     expect(fn () => crossCheckSave($key, $value, $scope, $from))->toThrow(InvalidSettingValue::class, $message);
@@ -89,25 +108,33 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
     $registered = array_map(fn (object $check): string => $check::class, iterator_to_array(app()->tagged(SettingsService::CROSS_CHECKS)));
 
     expect($registered)->toBe([
-        ReplayBelowRecordingRetention::class, VideoRetentionWithinRecordings::class, ConsultWindowCoversFollowUp::class,
+        ReplayBelowRecordingRetention::class, VideoRetentionWithinRecordings::class,
+        // plan-WP-25 decision 7: who looked is known as long as the record needs it.
+        LooksKeptAsLongAsTheRecord::class,
+        // plan-WP-16 decision 25: recordings stop later than films.
+        RecordingFloorBelowVideoFloor::class, ConsultWindowCoversFollowUp::class,
         QueueWaitAllowsThreeOffers::class, UploadTargetBelowOriginal::class, MobileIdleWithinMaxDays::class,
         DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
-        BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
-        DocumentNumberPrefixes::class, DocumentIssuer::class, PaymentCheckPlan::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+        BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, AlarmPhones::class, SemanticVersions::class,
+        DocumentNumberPrefixes::class, RxCheckAddress::class, DocumentIssuer::class, PaymentCheckPlan::class, DoctorSignalNumbers::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // plan-WP-15 decision 41: which notices go as SMS, and how many parts and messages.
         SmsByNotice::class, SmsAmounts::class,
         // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
         // the Core provider (bootstrap/providers.php).
-        ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class, AdapterIsActiveVendor::class, VendorModeIsTheCeiling::class, LowDataBelowStandard::class,
         VersionsFitTheFolder::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
         // DoctorsServiceProvider: the fee range, the days free times are made ahead (plan-WP-11 decision 53) and the wait
         // after a rejection (R7 (5)).
         FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class,
-        // VaultServiceProvider (plan-WP-18 decision 48).
-        ShareCustomMaxCoversPresets::class, UploadTargetReadable::class,
+        // PrescriptionsServiceProvider (plan-WP-17 decision 41).
+        RxNumbers::class,
+        // ServicesServiceProvider (plan-WP-22): the parts of the day of a visit, and reports only when an alarm is heard.
+        VisitWindows::class, ReportsWaitForAlarms::class, AnswerHoursInOrder::class,
+        // VaultServiceProvider (plan-WP-18 decisions 28 and 48).
+        ShareCustomMaxCoversPresets::class, UploadTargetReadable::class, FoldWithinAcknowledge::class, ValuesOpenNeedsSms::class,
         // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
         StoreAddress::class,
     ]);
@@ -134,10 +161,10 @@ it('keeps the key lists of the checks equal to the catalogue (a new helper, limi
 // login locked), and the wait of 60 days is longer than the shortest log an admin may choose (30 days).
 it('keeps the security log at least as long as an accepted deletion waits, from either side', function (): void {
     crossCheckRefused('retention.auth_events.days', 59, 'would delete the security log (59 days) before an accepted deletion ends (60 days)');
-    crossCheckSave('retention.auth_events.days', 60);
+    crossCheckShorter('retention.auth_events.days', 60);
     crossCheckRefused('data_rights.deletion_wait_days', 61, 'would delete the security log (60 days) before an accepted deletion ends (61 days)');
     crossCheckSave('data_rights.deletion_wait_days', 30);
-    crossCheckSave('retention.auth_events.days', 30);
+    crossCheckShorter('retention.auth_events.days', 30);
 
     expect($this->settings->int('retention.auth_events.days'))->toBe(30);
 });
@@ -153,8 +180,8 @@ it('refuses replay days not shorter than the recording retention (check 1)', fun
         ->and($check->problem('recordings.patient_replay_days', 1824, SettingScope::global(), $now, $this->settings))->toBeNull();
 
     // Through a save: the shortest retention (1 year) still leaves the longest replay (30 days) below it.
-    crossCheckSave('retention.recordings_video.years', 1);
-    crossCheckSave('retention.recordings.years', 1);
+    crossCheckShorter('retention.recordings_video.years', 1);
+    crossCheckShorter('retention.recordings.years', 1);
     crossCheckSave('recordings.patient_replay_days', 30);
 
     expect($this->settings->int('recordings.patient_replay_days'))->toBe(30);
@@ -244,6 +271,7 @@ it('keeps triage on while any other helper is on, now or scheduled (check 8)', f
     crossCheckSave('helper.triage', false, from: '2027-03-02 00:00:00');
     crossCheckRefused('helper.report_reader', true, 'cannot be on while helper.triage is off (against helper.triage at global, from 2027-03-02T00:00:00Z)');
     crossCheckSave('helper.report_reader', false);
+    crossCheckRefused('helper.rewording', true, 'cannot be on while helper.triage is off');
 
     expect($this->settings->bool('helper.triage'))->toBeTrue();
 });
@@ -317,7 +345,9 @@ it('checks HH:MM times in the reminder list and the quiet hours pair', function 
     crossCheckRefused('reminders.medicine_default_times', ['8:00'], 'must be a time as HH:MM');
     crossCheckRefused('notifications.quiet_hours', ['from' => '23:00', 'to' => '7:00'], 'to must be a time as HH:MM');
     crossCheckRefused('notifications.quiet_hours', ['from' => '23:00', 'to' => '07:00', 'days' => 'all'], 'may hold only from and to');
-    crossCheckSave('reminders.medicine_default_times', ['07:30', '21:59']);
+    crossCheckRefused('reminders.medicine_default_times', ['07:30', '21:59'], 'must hold at least three times: morning, noon and night');
+    crossCheckRefused('reminders.medicine_default_times', ['07:30', '07:30', '21:59'], 'must not repeat an item');
+    crossCheckSave('reminders.medicine_default_times', ['07:30', '13:00', '21:59']);
     crossCheckSave('notifications.quiet_hours', ['from' => '22:00', 'to' => '06:30']);
 
     expect($this->settings->json('notifications.quiet_hours'))->toEqual(['from' => '22:00', 'to' => '06:30']);
@@ -341,7 +371,8 @@ it('allows good minimum app versions', function (): void {
 });
 
 it('checks document number prefixes are 2 to 6 capital letters', function (): void {
-    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'];
+    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN', 'prescription' => 'RX'];
+    crossCheckRefused('documents.number_prefix', [...$good, 'prescription' => 'rx'], 'prescription must be 2 to 6 capital letters');
     crossCheckRefused('documents.number_prefix', [...$good, 'receipt' => 'R'], 'receipt must be 2 to 6 capital letters');
     crossCheckRefused('documents.number_prefix', [...$good, 'invoice' => 'inv'], 'invoice must be 2 to 6 capital letters');
     crossCheckRefused('documents.number_prefix', [...$good, 'credit_note' => 'CREDITN'], 'credit_note must be 2 to 6 capital letters');
@@ -353,14 +384,48 @@ it('checks document number prefixes are 2 to 6 capital letters', function (): vo
 
 // plan-WP-13 decision 34: every number of a paper is unique, and each kind counts for itself.
 it('gives no two kinds of paper the same letters, now or later', function (): void {
-    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'];
+    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN', 'prescription' => 'RX'];
     crossCheckRefused('documents.number_prefix', [...$good, 'invoice' => 'RCT'], 'two kinds of paper must not have the same letters');
 
     crossCheckSave('documents.number_prefix', [...$good, 'receipt' => 'DRC']);
-    crossCheckRefused('documents.number_prefix', ['receipt' => 'DRC', 'invoice' => 'RCT', 'credit_note' => 'CRN'], 'RCT was used for receipt before, so invoice cannot take it');
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'DRC', 'invoice' => 'RCT', 'credit_note' => 'CRN', 'prescription' => 'RX'], 'RCT was used for receipt before, so invoice cannot take it');
     $this->clock->advance('1 minute');
     crossCheckSave('documents.number_prefix', $good);
-    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'DRC'], 'DRC was used for receipt before, so credit_note cannot take it');
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'DRC', 'prescription' => 'RX'], 'DRC was used for receipt before, so credit_note cannot take it');
+});
+
+// plan-WP-17 decision 1: a value saved before WP-17 has no letters for prescriptions; the next save asks for all four.
+it('asks for the letters of prescriptions too', function (): void {
+    crossCheckRefused('documents.number_prefix', ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'], 'prescription');
+});
+
+// plan-WP-17 decision 31: a typing error here would send every pharmacy to a stranger.
+it('takes only an address of our own for the check of a prescription', function (): void {
+    config(['app.trusted_hosts' => ['check.dorodi.test'], 'app.url' => 'https://dorodi.test']);
+    foreach (['http://check.dorodi.test', 'https://check.dorodi.test/', 'https://check.dorodi.test/rx', 'https://check.dorodi.test:8443', 'https://Check.dorodi.test', 'https://a@check.dorodi.test', 'check.dorodi.test'] as $wrong) {
+        crossCheckRefused('rx.check_address', $wrong, 'must look like https://check.example.com');
+    }
+    crossCheckRefused('rx.check_address', "https://check.dorodi.test\n", 'must not hold control characters');
+    crossCheckRefused('rx.check_address', 'https://check.dorodl.test', 'does not answer to that name');
+    foreach (['https://check.dorodi.test', 'https://dorodi.test', ''] as $good) {
+        $this->clock->advance('1 minute');
+        crossCheckSave('rx.check_address', $good);
+        expect($this->settings->fresh('rx.check_address'))->toBe($good);
+    }
+});
+
+// plan-WP-17 decision 41.
+it('keeps the numbers of prescriptions in order', function (): void {
+    crossCheckRefused('rx.pregnancy_from_age', 56, 'rx.pregnancy_from_age (56) must not be above rx.pregnancy_to_age (55)');
+    crossCheckRefused('rx.unsigned_office_minutes', 29, 'rx.unsigned_remind_minutes (30) must not be above rx.unsigned_office_minutes (29)');
+    crossCheckSave('rx.unsigned_office_minutes', 30);
+
+    $units = $this->settings->json('rx.ask_above_units');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'spoon' => 2], 'may not have the key spoon');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'tablet' => 0.5], 'must hold whole numbers only');
+    crossCheckRefused('rx.ask_above_units', [...$units, 'tablet' => 0], 'each number must be at least 1');
+    crossCheckSave('rx.ask_above_units', [...$units, 'tablet' => 6]);
+    expect(array_diff(array_column(DoseUnit::cases(), 'value'), array_keys($units)))->toBe([]);
 });
 
 // plan-WP-13 decision 35.
@@ -436,7 +501,7 @@ it('refuses a low-data video bitrate not below the standard rendition (check 15,
 });
 
 it('refuses an export link that outlives its file (plan-WP-08 decision 47, Accounts module)', function (): void {
-    crossCheckSave('retention.exports.days', 2);
+    crossCheckShorter('retention.exports.days', 2);
     crossCheckRefused('data_rights.export_link_hours', 49, 'would let an export link (49 hours) outlive its file (2 days = 48 hours)');
     crossCheckSave('data_rights.export_link_hours', 48);
     crossCheckRefused('retention.exports.days', 1, 'would let an export link (48 hours) outlive its file (1 days = 24 hours)');
@@ -453,6 +518,18 @@ it('refuses an AI adapter that names an inactive or unknown vendor (registered b
 
     expect($this->settings->enum('ai.adapter.llm'))->toBe('fake')
         ->and((new AdapterIsActiveVendor)->problem('ai.adapter.ocr', 'fake', SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
+});
+
+it('refuses an AI vendor above the ceiling, and a ceiling below a vendor that is chosen (plan-WP-20)', function (): void {
+    $this->seed(CROSS_CHECK_AI_VENDOR_SEEDER);
+    DB::table('ai_vendors')->where('key', 'test_vendor')->update(['terms_ref' => 'contract of a test', 'is_active' => true]);
+    DB::table('ai_vendors')->where('key', 'self_hosted_stt')->update(['is_active' => true]);
+
+    crossCheckRefused('ai.adapter.stt_batch', 'self_hosted_stt', 'names self_hosted_stt, which ai.vendor_mode (fake) does not allow');
+    crossCheckSave('ai.vendor_mode', 'self_hosted');
+    crossCheckSave('ai.adapter.stt_batch', 'self_hosted_stt');
+    crossCheckRefused('ai.adapter.llm', 'test_vendor', 'names test_vendor, which ai.vendor_mode (self_hosted) does not allow');
+    crossCheckRefused('ai.vendor_mode', 'fake', 'would be below ai.adapter.stt_batch (self_hosted_stt)');
 });
 
 it('refuses brand colours whose text pairs fail WCAG AA, missing tokens taking design values (check 14)', function (): void {
@@ -485,6 +562,13 @@ it('holds a new length against a height that is only planned', function (): void
     crossCheckSave('videos.max_minutes', 20);
 });
 
+it('reminds a partner before its order ends (plan-WP-22 decision 14)', function (): void {
+    crossCheckRefused('services.answer_hours', 24, 'must be below services.answer_max_hours');
+    crossCheckRefused('services.answer_max_hours', 4, 'must be below services.answer_max_hours');
+    crossCheckSave('services.answer_max_hours', 48);
+    crossCheckSave('services.answer_hours', 24);
+});
+
 describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
     it('says yes or no for each notice, and takes only names it knows', function (): void {
         $default = app(SettingsService::class)->fresh(SmsByNotice::KEY);
@@ -492,6 +576,7 @@ describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
         expect($default)->toEqual([
             'booking_confirmed' => true, 'booking_changed' => true, 'reminder_minutes' => [60], 'payment' => false, 'complaint_answer' => true,
             'support' => false, 'doctor_booking' => true, 'consult_without_prescription' => true,
+            'order_ended' => true, 'partner_waiting' => true, 'order_priced' => true,
         ]);
         crossCheckSave(SmsByNotice::KEY, ['payment' => true] + $default);
         // A name that is missing counts as its default, so a later package can add one.
@@ -524,4 +609,11 @@ describe('SMS (plan-WP-15 decisions 6, 10 and 41)', function (): void {
         crossCheckRefused(SmsAmounts::PER_PERSON, ['normal_day' => 4] + $each, 'normal_day (4) must not be below normal_hour (5)');
         crossCheckRefused(SmsAmounts::PER_PERSON, $each + ['critical_hour' => 1], 'may not have the key critical_hour');
     });
+});
+
+it('keeps who looked into a record at least as long as the record, whichever of the two is changed', function (): void {
+    crossCheckRefused('retention.health_records.years_after_last_activity', 8, 'who looked');
+    crossCheckSave('retention.access_logs.years', 9);
+    crossCheckSave('retention.health_records.years_after_last_activity', 8);
+    expect(fn () => crossCheckShorter('retention.access_logs.years', 7))->toThrow(InvalidSettingValue::class, 'who looked');
 });

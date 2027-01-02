@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Modules\Admin\Actions\CmsImageCopies;
 use App\Modules\Education\Actions\ReadPublicVideos;
 use App\Modules\Education\Models\HealthVideo;
+use App\Modules\Education\Support\VideoCovers;
+use App\Modules\Education\Support\VideoSide;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesVideos as Videos;
@@ -103,7 +105,7 @@ it('finds one video, one file and one cover by their own indexes', function (): 
 
     $find = videoPlans(fn (ReadPublicVideos $videos) => $videos->find($this->video->id, 'bn'));
     $play = videoPlans(fn (ReadPublicVideos $videos) => $videos->playable($file));
-    $cover = videoPlans(fn (ReadPublicVideos $videos) => $videos->coverIsPublic($this->video->id));
+    $cover = videoPlans(fn (ReadPublicVideos $videos) => $videos->isShown($this->video->id));
 
     expect([count($find), count($play), count($cover)])->toBe([1, 1, 1])
         ->and($find[0])->toContain('health_videos_pkey')
@@ -116,19 +118,31 @@ it('finds one video, one file and one cover by their own indexes', function (): 
 });
 
 it('finds the small copies of a picture by the start of their keys, not by reading every public file', function (Closure $read): void {
-    Videos::cover($this->video);
-    DB::statement(<<<'SQL'
+    $covered = [$this->video];
+    for ($number = 1; $number <= 11; $number++) {
+        $covered[] = Videos::public(['published_at' => '2027-01-'.(10 + $number).' 05:00:00+00']);
+    }
+    foreach ($covered as $video) {
+        Videos::cover($video);
+    }
+    $others = fn (int $times): bool => DB::statement(<<<'SQL'
         INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption)
         SELECT uuidv4(), 'public-media', folder || '/' || uuidv4() || '/w' || width, 'image/webp', 4096, sha256('x'), 'none'
-          FROM generate_series(1, 500) n CROSS JOIN (VALUES ('cms-variants'), ('video-cover-variants')) folders (folder) CROSS JOIN (VALUES (480), (960)) widths (width)
-        SQL);
+          FROM generate_series(1, ?::int) n CROSS JOIN (VALUES ('cms-variants'), ('video-cover-variants')) folders (folder) CROSS JOIN (VALUES (480), (960)) widths (width)
+        SQL, [$times]);
+    // What earlier tests rolled back lies in the table and its index until it is cleaned up, and makes the index dearer. It is made here,
+    // so that the plan does not depend on which tests ran before.
+    DB::beginTransaction();
+    $others(1000);
+    DB::rollBack();
+    $others(500);
     $sent = [];
     DB::listen(function ($query) use (&$sent): void {
         if (str_contains($query->sql, '-variants/')) {
             $sent[] = [$query->sql, $query->bindings];
         }
     });
-    $read($this->video->id);
+    $read($this->video->id, $covered);
     $reads = $sent;
     DB::statement('ANALYZE files');
 
@@ -139,4 +153,6 @@ it('finds the small copies of a picture by the start of their keys, not by readi
     'the covers of a list' => [fn (string $id) => app(ReadPublicVideos::class)->list('bn', null, null, null, 12)],
     'the cover of one video' => [fn (string $id) => app(ReadPublicVideos::class)->find($id, 'bn')],
     'the pictures of a page' => [fn (string $id) => app(CmsImageCopies::class)->pictures([$id])],
+    'the twelve pictures of a page' => [fn (string $id, array $videos) => app(CmsImageCopies::class)->pictures(array_column($videos, 'id'))],
+    'the covers of the list of the office' => [fn (string $id, array $videos) => VideoCovers::addresses(VideoSide::Company, array_map(fn (HealthVideo $video): HealthVideo => $video->refresh(), $videos))],
 ]);

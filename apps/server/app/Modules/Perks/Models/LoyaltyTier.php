@@ -6,6 +6,7 @@ namespace App\Modules\Perks\Models;
 
 use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Perks\LoyaltyTierFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * change after insert (plan-WP-05 R13): only the names, sort, valid_to and is_active do. Never on fee differences,
  * wallet top-ups or dues.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $id
+ * @property list<string> $applies_to
+ * @property int $discount_bp
+ * @property bool $is_active
+ * @property string $key
+ * @property int|null $max_discount_taka
+ * @property string $measure
+ * @property string $name_bn
+ * @property string $name_en
+ * @property int $sort
+ * @property int $threshold
+ * @property CarbonImmutable $valid_from
+ * @property CarbonImmutable|null $valid_to
  */
 #[UseFactory(LoyaltyTierFactory::class)]
 final class LoyaltyTier extends Model

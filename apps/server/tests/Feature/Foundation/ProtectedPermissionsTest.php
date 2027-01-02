@@ -9,7 +9,7 @@ use Tests\Support\AccessFixtures;
 
 /*
  * Protected keys per role (plan-WP-09 decision 31): 422 `protected_permission`, nothing written.
- * (a) the four sign-in keys and foundation.roles.manage are frozen both ways (never removed, never added) on system roles,
+ * (a) the four sign-in keys, foundation.roles.manage and foundation.retention.release are frozen both ways (never removed, never added) on system roles,
  *     and a custom role keeps exactly the sign-in keys it was copied with;
  * (b) foundation.menus.read_own is never removed from any role;
  * (c) the patients' statutory rights: accounts.consent.manage_own and accounts.data_rights.request_own never removed from
@@ -57,6 +57,8 @@ it('refuses every protected change and writes nothing, also beside a legitimate 
     'a copy of OPS loses the admin panel' => ['copy:OPS', 'web.sign_in.admin', 'remove'],
     'a copy of OPS gets the console' => ['copy:OPS', 'web.sign_in.console', 'add'],
     'a copy of FIN gets the role editor' => ['copy:FIN', 'foundation.roles.manage', 'add'],
+    'OPS gets the release of a stopped deletion' => ['OPS', 'foundation.retention.release', 'add'],
+    'a copy of OPS gets the release of a stopped deletion' => ['copy:OPS', 'foundation.retention.release', 'add'],
     'OPS loses its own menus' => ['OPS', 'foundation.menus.read_own', 'remove'],
     'PAT loses its own menus' => ['PAT', 'foundation.menus.read_own', 'remove'],
     'a copy of CE loses its own menus' => ['copy:CE', 'foundation.menus.read_own', 'remove'],

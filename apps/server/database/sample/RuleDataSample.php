@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Sample;
 
+use App\Core\Database\Casts\PgArray;
 use App\Core\RuleSets\RuleSetKind;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleTally;
@@ -24,14 +25,15 @@ use RuntimeException;
  * versions this part left behind; the published versions, their author (the sample ADM, kept locked by
  * LoginsSample) and the medicine they pin (MedicineSample) stay.
  *
- * spec/08 3.4 gives list B-2 two rows for one medicine, but medicine_rules is UNIQUE per (set, generic, medicine,
- * tag): the sample puts the second B-2 rule (prior prescription within 180 days) on a second B-2 generic.
+ * The medicine rules name every sample content once (plan-WP-17 decision 13: a set is not published while a content has no rule).
+ * Which list a medicine stands on here is practice and says nothing about the lists of BMDC. What the law forbids by telemedicine
+ * needs no rule (`ingredients.never_remote`); three of them have one all the same, because the old samples had.
  */
 final class RuleDataSample extends SamplePart
 {
     public const string FINGERPRINT_PREFIX = 'Sample data fingerprint ';
 
-    private const array ENTRY_TABLES = ['medicine_rules', 'danger_signs', 'helplines', 'hospitals', 'critical_value_rules'];
+    private const array ENTRY_TABLES = ['medicine_rules', 'danger_signs', 'helplines', 'hospitals', 'critical_value_rules', 'helper_topics', 'medicine_explanations'];
 
     protected function write(SampleTally $tally): void
     {
@@ -91,6 +93,8 @@ final class RuleDataSample extends SamplePart
             RuleSetKind::CriticalValues => self::criticalValues(),
             RuleSetKind::Helplines => self::helplines(),
             RuleSetKind::Hospitals => self::hospitals(),
+            RuleSetKind::HelperTopics => self::helperTopics(),
+            RuleSetKind::MedicineExplanations => self::medicineExplanations(),
         };
     }
 
@@ -99,14 +103,22 @@ final class RuleDataSample extends SamplePart
     {
         $b1 = 'List B-1: usually only in a follow-up. Confirm you have enough history.';
         $b2 = 'List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside Dorodi.';
+        $never = 'Not allowed by telemedicine.';
         $generic = [
             ['paracetamol', 'O', [], 'allow', null],
             ['azithromycin', 'A', ['video_seconds_below' => 'setting'], 'refuse', 'List A medicine: needs a video consult.'],
             ['amitriptyline', 'B1', ['label_not' => 'follow_up'], 'warn', $b1],
-            ['clonazepam', 'B2', ['label_not' => 'follow_up'], 'refuse', $b2],
-            ['alprazolam', 'B2', ['requires_prior_rx_days' => 180], 'refuse', $b2],
-            ['morphine', 'blocked', [], 'refuse', 'Not allowed by telemedicine.'],
+            ['sertraline', 'B2', ['requires_prior_rx_days' => 180], 'refuse', $b2],
+            ['clonazepam', 'blocked', [], 'refuse', $never],
+            ['alprazolam', 'blocked', [], 'refuse', $never],
+            ['morphine', 'blocked', [], 'refuse', $never],
         ];
+        $others = DB::table('ingredients')->where('is_sample', true)->where('never_remote', false)
+            ->whereIn('id', fn (Builder $q) => $q->from('medicine_ingredients')->select('ingredient_id'))
+            ->whereNotIn('name', array_column($generic, 0))->orderBy('name')->pluck('name');
+        foreach ($others as $name) {
+            $generic[] = [(string) $name, 'O', [], 'allow', null];
+        }
         $rows = [];
         foreach ($generic as [$name, $tag, $when, $outcome, $reason]) {
             $rows[] = [
@@ -123,7 +135,7 @@ final class RuleDataSample extends SamplePart
         }
         $rows[] = [
             'match_type' => 'medicine', 'generic_name' => null, 'medicine_id' => $pinned->id, 'list_tag' => 'blocked',
-            'applies_when' => '{}', 'on_violation' => 'refuse', 'reason_en' => 'Not allowed by telemedicine.', 'note' => 'Sample rule on one medicine',
+            'applies_when' => '{}', 'on_violation' => 'refuse', 'reason_en' => $never, 'note' => 'Sample rule on one medicine',
         ];
 
         return ['table' => 'medicine_rules', 'rows' => $rows, 'fingerprint' => [$generic, [$pinned->brand_name, $pinned->strength]]];
@@ -164,6 +176,14 @@ final class RuleDataSample extends SamplePart
             ['glucose', 'mmol/L', '3.0', '25.0', 'নমুনা: রক্তে সুগার বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: blood sugar is at a dangerous level. See a doctor now.'],
             ['haemoglobin', 'g/dL', '7.0', null, 'নমুনা: হিমোগ্লোবিন খুব কম। এখনই ডাক্তার দেখান।', 'Sample: haemoglobin is very low. See a doctor now.'],
             ['potassium', 'mmol/L', '2.8', '6.0', 'নমুনা: পটাশিয়াম বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: potassium is at a dangerous level. See a doctor now.'],
+            // One line for every value that needs limits, else the list is not published (plan-WP-18 decision 25 b). Practice numbers.
+            ['sodium', 'mmol/L', '120', '160', 'নমুনা: সোডিয়াম বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: sodium is at a dangerous level. See a doctor now.'],
+            ['creatinine', 'mg/dL', null, '10', 'নমুনা: ক্রিয়েটিনিন বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: creatinine is at a dangerous level. See a doctor now.'],
+            ['systolic', 'mmHg', '80', '200', 'নমুনা: রক্তচাপ বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: blood pressure is at a dangerous level. See a doctor now.'],
+            ['diastolic', 'mmHg', '40', '120', 'নমুনা: রক্তচাপ বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: blood pressure is at a dangerous level. See a doctor now.'],
+            ['pulse', '/min', '40', '140', 'নমুনা: নাড়ির গতি বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: the pulse is at a dangerous level. See a doctor now.'],
+            ['temperature', '°F', '95', '104', 'নমুনা: শরীরের তাপমাত্রা বিপজ্জনক মাত্রায়। এখনই ডাক্তার দেখান।', 'Sample: body temperature is at a dangerous level. See a doctor now.'],
+            ['oxygen', '%', '90', null, 'নমুনা: রক্তে অক্সিজেন খুব কম। এখনই ডাক্তার দেখান।', 'Sample: oxygen in the blood is very low. See a doctor now.'],
         ];
         $rows = [];
         foreach ($values as [$code, $unit, $low, $high, $bn, $en]) {
@@ -216,5 +236,56 @@ final class RuleDataSample extends SamplePart
         }
 
         return ['table' => 'hospitals', 'rows' => $rows, 'fingerprint' => $rows];
+    }
+
+    /**
+     * The topics of the patient helper. No sentence here is medical advice: the texts say that they are samples, the medical lead writes the real ones.
+     * None names a kind of doctor: a published version stays after a reset, and the sample kinds of doctor could not go then.
+     *
+     * @return array{table: string, rows: list<array<string, mixed>>, fingerprint: array<mixed>}
+     */
+    private static function helperTopics(): array
+    {
+        $topics = [
+            ['fever', 'জ্বর', 'Fever', 'জ্বর|গা গরম', 'fever|jor|temperature'],
+            ['cough_cold', 'কাশি ও সর্দি', 'Cough and cold', 'কাশি|সর্দি', 'cough|cold|kashi|sordi'],
+            ['stomach', 'পেটের সমস্যা', 'Stomach trouble', 'পেট ব্যথা|গ্যাস', 'stomach|gastric|pet betha'],
+            ['skin', 'চামড়ার সমস্যা', 'Skin trouble', 'চুলকানি|চামড়া', 'itching|skin|chulkani'],
+            ['blood_pressure', 'রক্তচাপ', 'Blood pressure', 'প্রেশার|রক্তচাপ', 'blood pressure|pressure'],
+            ['child_food', 'শিশুর খাবার', 'Food for a child', 'শিশুর খাবার|বাচ্চার খাবার', 'child food|baby food|bacchar khabar'],
+        ];
+        $rows = [];
+        foreach ($topics as $index => [$code, $bn, $en, $phrasesBn, $phrasesEn]) {
+            $rows[] = [
+                'code' => $code, 'title_bn' => "নমুনা: {$bn}", 'title_en' => "Sample: {$en}",
+                'body_bn' => 'এটি একটি নমুনা লেখা, চিকিৎসার পরামর্শ নয়। আসল লেখা প্রধান চিকিৎসক লিখবেন।', 'body_en' => 'This is a sample text and no medical advice. The medical lead writes the real one.',
+                'phrases_bn' => PgArray::literal(explode('|', $phrasesBn)), 'phrases_en' => PgArray::literal(explode('|', $phrasesEn)),
+                'source' => 'Sample data', 'sort' => $index + 1,
+            ];
+        }
+
+        return ['table' => 'helper_topics', 'rows' => $rows, 'fingerprint' => $topics];
+    }
+
+    /**
+     * One line for the contents of the sample medicines but the last one by name, so that the page shows both: a text, and that there is none.
+     *
+     * @return array{table: string, rows: list<array<string, mixed>>, fingerprint: array<mixed>}
+     */
+    private static function medicineExplanations(): array
+    {
+        $contents = DB::table('ingredients')->whereIn('id', fn (Builder $q) => $q->from('medicine_ingredients')->select('ingredient_id'))->orderBy('name')->pluck('name', 'id')->all();
+        array_pop($contents);
+        $rows = [];
+        foreach (array_keys($contents) as $id) {
+            $rows[] = [
+                'ingredient_id' => $id,
+                'used_for_bn' => 'নমুনা: এই ওষুধ কিসের জন্য, তা এখানে লেখা থাকবে।', 'used_for_en' => 'Sample: here stands what this medicine is for.',
+                'cautions_bn' => 'নমুনা: কী খেয়াল রাখতে হবে, তা এখানে লেখা থাকবে।', 'cautions_en' => 'Sample: here stands what to be careful about.',
+                'source' => 'Sample data',
+            ];
+        }
+
+        return ['table' => 'medicine_explanations', 'rows' => $rows, 'fingerprint' => array_values($contents)];
     }
 }

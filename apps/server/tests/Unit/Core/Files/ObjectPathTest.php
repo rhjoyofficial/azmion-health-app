@@ -37,7 +37,7 @@ it('builds the object keys of spec/01 section 9.1 from ids and the UTC date only
     'recording track' => [
         fn () => ObjectPath::recordingTrack(PATH_PERSON, PATH_OTHER, PATH_THIRD, 'audio', 'EG_abc-123', 'ogg'),
         Bucket::Recordings,
-        'consults/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_THIRD.'/audio-EG_abc-123.ogg',
+        'consults/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_THIRD.'/audio-EG_abc-123-'.PATH_FILE.'.ogg',
     ],
 ]);
 
@@ -66,14 +66,15 @@ it('encrypts the health buckets per file and leaves only public media plain', fu
     expect($byBucket->all())->toBe([
         'vault' => Encryption::Envelope,
         'clinical-docs' => Encryption::Envelope,
-        'recordings' => Encryption::Bucket,
-        'replay-cache' => Encryption::Bucket,
+        'recordings' => Encryption::Pieces,
+        'replay-cache' => Encryption::Pieces,
         'staging' => Encryption::Bucket,
         'exports' => Encryption::Envelope,
         'public-media' => Encryption::None,
         'backups' => Encryption::Bucket,
         'health-videos' => Encryption::Bucket,
     ])->and(Bucket::Recordings->isStreamOnly())->toBeTrue()
+        ->and(Bucket::ReplayCache->isStreamOnly())->toBeTrue()
         ->and(Bucket::HealthVideos->isStreamOnly())->toBeTrue()
         ->and(Bucket::Vault->isStreamOnly())->toBeFalse();
 });

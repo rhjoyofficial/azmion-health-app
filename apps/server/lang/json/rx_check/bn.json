@@ -1,0 +1,21 @@
+{
+    "rx_check.unsorted": "{content}: এই উপাদানের জন্য এখনো কোনো নিয়ম নেই।",
+    "rx_check.rule": "{content}: {reason}",
+    "rx_check.no_contents": "{name}: উপাদান জানা নেই। তালিকা থেকে উপাদান বেছে নিন।",
+    "rx_check.never": "{content}: টেলিমেডিসিনে কখনো দেওয়া যায় না। লাইনটি বাদ দিন।",
+    "rx_check.left_list": "{name}: ওষুধের তালিকায় আর নেই।",
+    "rx_check.allergy": "{content}: রোগীর অ্যালার্জি লেখা আছে: {words}।",
+    "rx_check.allergy_unknown": "রোগী লিখেছেন: \"{words}\"। অ্যাপ এটি মিলিয়ে দেখতে পারে না।",
+    "rx_check.double": "{content} আছে {other}-এও। রোগী একই ওষুধ দুবার খাবেন।",
+    "rx_check.double_running": "{content} আছে {other}-এও, যা এখনো চলছে (প্রেসক্রিপশন {number})।",
+    "rx_check.double_shown": "{content} আছে {other}-এও, যা এখনো চলছে। রোগী নিজে এই ওষুধের কথা জানিয়েছেন।",
+    "rx_check.pair": "{a} ও {b} ({other}-এ আছে): {text}",
+    "rx_check.pair_running": "{a} ও {b} ({other}-এ আছে, এখনো চলছে, প্রেসক্রিপশন {number}): {text}",
+    "rx_check.pair_shown": "{a} ও {b} ({other}-এ আছে, এখনো চলছে, রোগী নিজে জানিয়েছেন): {text}",
+    "rx_check.really": "{name}: সত্যিই একবারে {amount}?",
+    "rx_check.other_content": "{name} নামে অন্য কিছু আছে: {word}। তালিকা থেকে ওষুধ নিন, অথবা অন্য নাম লিখুন।",
+    "rx_check.on_list": "{name} ওষুধের তালিকায় আছে। সেখান থেকে নিন।",
+    "rx_check.forbidden_words": "আপনার লেখায় {content} আছে। টেলিমেডিসিনে এটি কখনো দেওয়া যায় না।",
+    "rx_check.shown_record": "এই ওষুধ এমন একটি ওষুধের সঙ্গে না-ও চলতে পারে, যা রোগী ডাক্তারকে দেখিয়েছেন।",
+    "rx_check.shown_answer": "ডাক্তার উত্তর দিয়েছেন। কথাগুলো আলাদা রাখা আছে, কারণ তাতে ওষুধটির নাম থাকতে পারে।"
+}

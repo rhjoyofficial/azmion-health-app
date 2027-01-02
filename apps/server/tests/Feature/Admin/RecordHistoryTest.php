@@ -32,6 +32,7 @@ const RECORD_HISTORY_ACTIONS = [
     'users' => [
         'staff.invited', 'staff.roles_changed', 'staff.phone_changed', 'staff.invite_reopened',
         'account.locked', 'account.frozen_by_link', 'account.unlocked', 'account.last_admin_frozen',
+        'account.first_admin_made', 'account.admin_brought_back',
         'auth.signed_in', 'pin.changed', 'pin.reset', 'pin.set', 'device_session.signed_out_others',
         'user.two_factor_required_changed', 'support.task_queued',
         // WP-08: a patient account, and what a look-up writes on the staff account that made it.
@@ -42,7 +43,7 @@ const RECORD_HISTORY_ACTIONS = [
         'data_request.created', 'data_request.assigned', 'data_request.updated', 'data_request.cancelled',
         'export.retried', 'export.failed', 'export.downloaded', 'export.ended',
         'deletion.accepted', 'deletion.accept_undone', 'deletion.kept', 'deletion.confirmed_by_person',
-        'deletion.last_notice_sent', 'deletion.last_notice_void', 'deletion.stopped', 'deletion.resumed', 'deletion.erased',
+        'deletion.last_notice_sent', 'deletion.last_notice_void', 'deletion.stopped', 'deletion.resumed', 'deletion.restored', 'deletion.erased',
     ],
     'staff_profiles' => ['staff.profile_changed', 'staff.bmdc_changed'],
     'rule_sets' => [
@@ -62,7 +63,8 @@ const RECORD_HISTORY_ACTIONS = [
         'video.film_removed', 'video.film_tried_again', 'video.film_given_up', 'video.cover_changed', 'video.captions_changed',
         'video.website_allowed', 'video.website_refused', 'video.submitted', 'video.taken_back', 'video.approved',
         'video.sent_back', 'video.published', 'video.withdrawn', 'video.unpublished', 'video.deleted',
-        'video.person_shown', 'video.files_removed',
+        'video.person_shown', 'video.files_removed', 'video.website_on', 'video.website_off', 'video.reports_answered',
+        'video.source_removed', 'video.taken_off_left', 'video.captions_removed', 'video.cover_reset',
     ],
     // Topics of videos have no history page either; the same reason as the next line.
     'health_video_topics' => ['video_topic.created', 'video_topic.changed'],
@@ -151,8 +153,10 @@ it('has one history route per record type, each behind the read right of its rec
         'admin/roles/{adminRole}/history' => ['foundation.roles.manage'],
         'admin/rule-data/critical-values/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/danger-signs/{set}/history' => ['admin.clinical_rules.read'],
+        'admin/rule-data/helper-topics/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/helplines/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/hospitals/{set}/history' => ['admin.clinical_rules.read'],
+        'admin/rule-data/medicine-explanations/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/medicine-rules/{set}/history' => ['admin.clinical_rules.read'],
         // Settings keep their own history page behind the setting policy (decision 11), not a permission key.
         'admin/settings/{setting}/history' => ['history,setting'],
@@ -230,6 +234,8 @@ it('shows the trail of one rule data version under its own kind', function (stri
     ['critical-values', RuleSetKind::CriticalValues],
     ['helplines', RuleSetKind::Helplines],
     ['hospitals', RuleSetKind::Hospitals],
+    ['helper-topics', RuleSetKind::HelperTopics],
+    ['medicine-explanations', RuleSetKind::MedicineExplanations],
 ]);
 
 it('answers 404 for a rule data version asked under another kind (C-15: the link the version page draws now opens)', function (): void {
@@ -336,7 +342,8 @@ it('lists every action the code writes on these records, so a new one cannot mis
 
 it('has words in both languages for every field the audit of a health video names', function (): void {
     $fields = ['status', 'fail_code', 'public_allowed', 'publisher_type', 'language', 'has_speech', 'topic_id', 'title', 'description', 'duration_seconds',
-        'cover_file_id', 'caption_file_id', 'files_removed_at', 'person_shown_at', 'known_film', 'known_film_video_id'];
+        'cover_file_id', 'caption_file_id', 'files_removed_at', 'person_shown_at', 'known_film', 'known_film_video_id',
+        'is_public', 'reports', 'count', 'source_removed_at'];
     // What stands in the calls themselves; a list of changed columns comes from the form (VideoTextRequest).
     preg_match_all("/'([a-z_]+)' =>/", implode('', array_map(
         function (SplFileInfo $file): string {

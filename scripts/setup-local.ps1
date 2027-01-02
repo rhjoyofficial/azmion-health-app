@@ -49,20 +49,31 @@ function Read-EnvFile([string]$path) {
 $infraExample = Join-Path $root 'infra/local/.env.example'
 $infraEnv = Join-Path $root 'infra/local/.env'
 if (Test-Path $infraEnv) {
-    # Kept as is, except for the token of Garage's page of numbers, which plan-WP-23 added (never printed).
-    if (-not (Read-EnvFile $infraEnv).GARAGE_METRICS_TOKEN) {
-        $lines = [Collections.Generic.List[string]](Get-Content $infraEnv)
-        $at = $lines.FindIndex([Predicate[string]] { param($l) $l -match '^GARAGE_METRICS_TOKEN=' })
-        $line = 'GARAGE_METRICS_TOKEN=' + (New-Hex 24)
+    # Kept as is, except for secrets that came later (never printed): Garage's page of numbers (plan-WP-23), the AI
+    # service (plan-WP-20), the recorder's own key for the store (plan-WP-16 decision 27).
+    $existing = Read-EnvFile $infraEnv
+    $late = [ordered]@{ GARAGE_METRICS_TOKEN = 24; AI_REQUEST_SECRET = 32; AI_ANSWER_SECRET = 32; RECORDER_S3_KEY = 16; RECORDER_S3_SECRET = 32 }
+    $lines = [Collections.Generic.List[string]](Get-Content $infraEnv)
+    $added = @()
+    foreach ($name in $late.Keys) {
+        # A setup of 30 or 31 December gave the recorder the id of the first key.
+        if ($existing[$name] -and -not ($name -eq 'RECORDER_S3_KEY' -and $existing[$name] -eq $existing['S3_ACCESS_KEY'])) { continue }
+        $at = $lines.FindIndex([Predicate[string]] { param($l) $l -match "^$name=" })
+        # Garage takes a key only in its own shape.
+        $line = "$name=" + $(if ($name -eq 'RECORDER_S3_KEY') { 'GK' } else { '' }) + (New-Hex $late[$name])
         if ($at -ge 0) { $lines[$at] = $line } else { $lines.Add($line) }
+        $added += $name
+    }
+    if ($added.Count -gt 0) {
         [IO.File]::WriteAllText($infraEnv, (($lines -join "`n") + "`n"))
-        Write-Host 'infra/local/.env exists, kept; added: GARAGE_METRICS_TOKEN. Next: docker compose -f infra/local/compose.yaml up -d garage'
+        Write-Host "infra/local/.env exists, kept; added: $($added -join ', '). Next: docker compose -f infra/local/compose.yaml up -d --build garage ai"
     } else {
         Write-Host 'infra/local/.env exists, kept as is.'
     }
 } else {
     $text = Get-Content $infraExample -Raw
-    $text = $text -replace '__random_garage_key__', ('GK' + (New-Hex 16))
+    # A new one for each place: with one id for two keys the store refuses the recorder.
+    $text = [regex]::Replace($text, '__random_garage_key__', { param($m) 'GK' + (New-Hex 16) })
     $text = [regex]::Replace($text, '__random_hex32__', { param($m) New-Hex 32 })
     $text = [regex]::Replace($text, '__random__', { param($m) New-Hex 24 })
     [IO.File]::WriteAllText($infraEnv, $text)
@@ -78,7 +89,8 @@ if (-not (Test-Path $serverExample)) {
     # Kept as is, except that a secret added by a later work package is appended when missing (never printed).
     $existing = Read-EnvFile $serverEnv
     $added = @()
-    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); PIN_PEPPER_KEY = (New-Hex 32); GARAGE_METRICS_TOKEN = (Read-EnvFile $infraEnv).GARAGE_METRICS_TOKEN }
+    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); PIN_PEPPER_KEY = (New-Hex 32); GARAGE_METRICS_TOKEN = (Read-EnvFile $infraEnv).GARAGE_METRICS_TOKEN
+        AI_REQUEST_SECRET = (Read-EnvFile $infraEnv).AI_REQUEST_SECRET; AI_ANSWER_SECRET = (Read-EnvFile $infraEnv).AI_ANSWER_SECRET }
     $lines = [Collections.Generic.List[string]](Get-Content $serverEnv)
     foreach ($name in $late.Keys) {
         if ($existing[$name]) { continue }
@@ -105,6 +117,8 @@ if (-not (Test-Path $serverExample)) {
         GARAGE_METRICS_TOKEN = $infra.GARAGE_METRICS_TOKEN
         LIVEKIT_API_KEY    = $infra.LIVEKIT_API_KEY
         LIVEKIT_API_SECRET = $infra.LIVEKIT_API_SECRET
+        AI_REQUEST_SECRET  = $infra.AI_REQUEST_SECRET
+        AI_ANSWER_SECRET   = $infra.AI_ANSWER_SECRET
         REVERB_APP_KEY     = (New-Hex 10)
         REVERB_APP_SECRET  = (New-Hex 20)
         HEALTH_TOKEN       = (New-Hex 32)
@@ -133,7 +147,7 @@ if ($LASTEXITCODE -ne 0) { throw 'garage did not start: see docker compose -f in
 $existing = (docker compose -f $compose exec -T garage /garage bucket list 2>$null) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'garage bucket list failed' }
 foreach ($prefix in 'dorodi-', 'dorodi-test-') {
-    foreach ($bucket in 'vault', 'clinical-docs', 'recordings', 'replay-cache', 'staging', 'exports', 'public-media', 'backups', 'health-videos') {
+    foreach ($bucket in 'vault', 'clinical-docs', 'recordings', 'replay-cache', 'staging', 'exports', 'public-media', 'backups', 'health-videos', 'intake') {
         $name = $prefix + $bucket
         if ($existing -notmatch "(?m)\s$([regex]::Escape($name))(\s|$)") {
             docker compose -f $compose exec -T garage /garage bucket create $name 2>$null | Out-Null
@@ -144,4 +158,15 @@ foreach ($prefix in 'dorodi-', 'dorodi-test-') {
         if ($LASTEXITCODE -ne 0) { throw "garage bucket allow $name failed" }
     }
 }
-Write-Host 'Garage buckets ready (9 dev + 9 test).'
+Write-Host 'Garage buckets ready (10 dev + 10 test).'
+
+# 4. The recorder's own key: it can write into `intake` and read nothing, so a stolen one shows no recording.
+$recorder = Read-EnvFile $infraEnv
+docker compose -f $compose exec -T garage /garage key info $recorder.RECORDER_S3_KEY 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    docker compose -f $compose exec -T garage /garage key import --yes -n recorder $recorder.RECORDER_S3_KEY $recorder.RECORDER_S3_SECRET 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'garage key import (recorder) failed' }
+}
+docker compose -f $compose exec -T garage /garage bucket allow --write dorodi-intake --key $recorder.RECORDER_S3_KEY 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'garage bucket allow dorodi-intake (recorder) failed' }
+Write-Host 'The recorder can write into dorodi-intake.'

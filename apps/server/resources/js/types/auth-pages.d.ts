@@ -9,6 +9,7 @@
 // recovery codes panel (shown once); both pages are history-encrypted and sent with no-store (R20).
 
 import type { Relationship } from './accounts-pages';
+import type { WorkDay } from './work-pages';
 
 /** Where the page is: patient website, doctor console, admin panel. */
 export type AuthSurface = 'patient_web' | 'console' | 'admin';
@@ -98,10 +99,12 @@ export type SignUpDetailsPageProps = {
     sexes: ('female' | 'male' | 'other')[];
     languages: ('bn' | 'en')[];
     pinLength: 6;
+    /** `invite.enabled`: ask for the code of whoever invited them. */
+    takesInvites: boolean;
     problem: AuthProblem | null;
     /**
      * POST { name, birth_date (DD/MM/YYYY as typed), sex, district_id, upazila_id, language, pin,
-     * pin_confirmation }.
+     * pin_confirmation, invite_code? }.
      */
     actions: { submit: string; back: string };
 };
@@ -273,16 +276,56 @@ export type PhoneChangeProps = {
 
 /** AD-03 admin home with the active role picker (component `admin/home`). */
 export type AdminHomePageProps = {
+    /** Emergency accesses nobody looked at in time (plan-WP-19 decision 23); null for who may not, and when there is none. */
+    lateEmergencies: { count: number; url: string } | null;
     roles: { code: string; name: string }[];
     activeRole: string | null;
     /** POST { role } */
     actions: { setActiveRole: string };
+    /** Null where the module that counts is not there. */
+    work?: StaffHomeWork | null;
 };
 
-/** Console home placeholder until WP-19 (component `console/home`). */
+/** The numbers and the desk of the first page (AD-04, AD-05; plan-WP-24 decisions 4, 5 and 9). */
+export type StaffHomeWork = {
+    asOf: string;
+    span: 'day' | 'month';
+    /** YYYY-MM: the month the numbers speak of, for whoever sees only months. */
+    month: string | null;
+    tiles: StaffTile[];
+    desk: StaffDeskLine[];
+    /** For an administrator: POST {url}/{YYYY-MM-DD}/again */
+    againUrl: string | null;
+};
+
+export type StaffTile = {
+    /** Its words: staff_home.number.{key}.name and .what */
+    key: string;
+    unit: 'count' | 'taka' | 'seconds';
+    state: 'shown' | 'empty' | 'small' | 'unread';
+    value: number | null;
+    /** The day or the month before; null when it was not counted or is too small to show. */
+    before: number | null;
+    url: string | null;
+};
+
+export type StaffDeskLine = {
+    /** Its words: staff_home.desk.{key} */
+    key: string;
+    isUnread: boolean;
+    count: number | null;
+    hasMore: boolean;
+    since: string | null;
+    /** `since` is the date it was due, not since when it waits. */
+    isDue: boolean;
+    late: number;
+    url: string | null;
+};
+
+/** The home of the console: the day of the doctor (component `console/home`, plan-WP-19 decision 1). */
 export type ConsoleHomePageProps = {
-    /** Shown on the state block: what comes in a later release. */
-    comingIn: string;
+    /** Null for a login that has no day of patients. */
+    day: WorkDay | null;
 };
 
 /** One person the viewer may pick (PA-17, plan-WP-08 decisions 2 and 50). */

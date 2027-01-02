@@ -301,7 +301,7 @@ Tokens (CR-09): one token ledger for the whole service and the shop (02 M14). Ea
 | `retention.quality.years` | int | 5 | 1 to 20 | ADM | now | yes | quality reviews |
 | `retention.perks.years` | int | 5 | 1 to 20 | ADM | now | yes | Bionic link and perk data |
 | `retention.video_events.days` | int | 365 | 30 to 1825 | ADM | now | yes | health video view events (CR-11); counts stay in daily totals |
-| `retention.operations.years` | int | 5 | 1 to 20 | ADM | now | yes | rosters, shifts, care-call tasks |
+| `retention.operations.years` | int | 5 | 1 to 20 | ADM | now | yes | rosters, shifts, care-call tasks; logins of staff and partners after they left |
 | `retention.doctors.years_after_leave` | int | 5 | 5 to 30 | ADM | now | yes | doctor profile and credentials |
 | `retention.data_rights.years` | int | 5 | 1 to 20 | ADM | now | yes | data rights requests |
 | `retention.fraud_signals.years` | int | 2 | 1 to 10 | ADM | now | yes | fraud signals |

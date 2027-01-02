@@ -260,7 +260,7 @@ describe('assist_sessions', function (): void {
         schemaAccepts(fn () => AssistSession::factory()->closed()->count(2)->create($pair));
         schemaAccepts(fn () => AssistSession::factory()->create(['health_worker_user_id' => $open->health_worker_user_id]));
 
-        $open->update(['status' => 'expired']);
+        $open->update(['status' => 'expired', 'closed_at' => now(), 'closed_by' => 'time']);
         schemaAccepts(fn () => AssistSession::factory()->create($pair));
     });
 });

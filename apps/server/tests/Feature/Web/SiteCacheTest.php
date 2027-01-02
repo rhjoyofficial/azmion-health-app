@@ -38,7 +38,8 @@ it('lets the browser keep a page and ask again, never a shared cache', function 
         ->and($cache)->not->toContain('public')->not->toContain('max-age')->not->toContain('no-store')
         ->and($answer->headers->get('ETag'))->toBe('"'.hash('xxh128', (string) $answer->getContent()).'"')
         ->and((string) $answer->headers->get('Vary'))->toContain('X-Inertia');
-})->with(array_map(fn (array $page): string => $page[0], array_values(SiteFixtures::PAGES)));
+    // The one page that may be kept without asking again: who to call must open with our server away (plan-WP-15; EmergencyPageTest).
+})->with(array_map(fn (array $page): string => $page[0], array_values(array_diff_key(SiteFixtures::PAGES, ['site.emergency' => true]))));
 
 it('answers 304 with no body to a browser that holds this page, also when a proxy weakened the tag', function (string $prefix): void {
     $tag = (string) $this->get('/bn')->headers->get('ETag');

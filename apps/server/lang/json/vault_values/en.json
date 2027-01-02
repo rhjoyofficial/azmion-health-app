@@ -1,0 +1,22 @@
+{
+    "vault_values.danger.age_not_covered": "This value is not checked for a child of this age. If you are worried, call 999 or go to a hospital.",
+    "vault_values.danger.too_old": "This was a dangerous value on {date}. If you have not seen a doctor since, do so now.",
+    "vault_values.danger.not_sent": "No doctor was told about this value. If you have not seen a doctor since, do so now.",
+    "vault_values.form.number_missing": "Write the number.",
+    "vault_values.form.time_missing": "Write the day and the time of the measurement.",
+    "vault_values.form.nothing": "Write at least one number.",
+    "vault_values.form.too_many": "At most {max} numbers can be saved at once.",
+    "vault_values.view.dangerous": "Dangerous value",
+    "vault_values.view.outside": "Outside the range",
+    "vault_values.view.report_withdrawn": "The report for this value was withdrawn",
+    "vault_values.view.range": "Normal range on the report: {low} to {high}",
+    "vault_values.view.range_from": "Normal range on the report: {low} or more",
+    "vault_values.view.range_to": "Normal range on the report: up to {high}",
+    "vault_values.view.measured": "Measured on {date}",
+    "vault_values.view.source.report": "Copied from a report",
+    "vault_values.view.source.wellness": "Measured at home",
+    "vault_values.view.source.partner_lab": "From the lab",
+    "vault_values.view.source.doctor": "Written by a doctor",
+    "vault_values.view.source.ocr": "Read from a paper",
+    "vault_values.view.from_paper": "Values from this paper"
+}

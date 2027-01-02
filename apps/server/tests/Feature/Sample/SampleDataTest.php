@@ -22,6 +22,7 @@ use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
 use Database\Sample\AdminSample;
 use Database\Sample\BookingSample;
+use Database\Sample\CallSample;
 use Database\Sample\CatalogueSample;
 use Database\Sample\DoctorsSample;
 use Database\Sample\LoginsSample;
@@ -29,7 +30,10 @@ use Database\Sample\MedicineSample;
 use Database\Sample\MoneySample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
+use Database\Sample\PerksSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\ServiceSample;
+use Database\Sample\SupportSample;
 use Database\Sample\VaultSample;
 use Database\Sample\VideoSample;
 use Database\Sample\WebsiteSample;
@@ -50,7 +54,7 @@ use Tests\Support\SettingsFixtures;
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
  * (plan-WP-09 decision 51: the staff profiles and the website entries) > Website (plan-WP-10 decision 25; what it adds is
  * proven in WebsiteSampleTest) > Video > Booking (plan-WP-12: BookingSampleTest) > Money
- * (plan-WP-13: MoneySampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
+ * (plan-WP-13: MoneySampleTest) > Support (plan-WP-15: SupportSampleTest) > Vault (plan-WP-18 decision 55: VaultSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -60,15 +64,16 @@ const SAMPLE_DATA_ROLES = ['PAT', 'FAD', 'CG', 'DOC', 'DUT', 'SUP', 'HW', 'PU', 
 const SAMPLE_DATA_TABLES = [
     'users', 'user_roles', 'user_two_factor', 'persons', 'family_groups', 'family_members', 'caregiver_links',
     'doctors', 'doctor_specialities', 'doctor_credentials', 'files', 'duty_shifts', 'duty_shift_members',
-    'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers',
+    'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers', 'coupons', 'money_approvals',
     'customer_types', 'packages', 'plans', 'corporate_accounts', 'health_video_topics', 'app_versions',
     'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
-    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helper_topics', 'medicine_explanations', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
     'health_videos', 'health_video_renditions',
     'bookings', 'booking_status_history', 'booking_moves', 'consults', 'intake_forms', 'danger_sign_checks', 'schedule_exceptions', 'slots',
     'checkouts', 'checkout_lines', 'payments', 'payment_events', 'refunds', 'refund_requests', 'money_differences', 'doctor_earnings',
+    'service_orders', 'service_order_items', 'service_order_events',
     'vault_items', 'vault_item_pages', 'timeline_entries', 'access_grants',
 ];
 
@@ -81,27 +86,44 @@ const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
     // The consent log has a key of its own (accounts.consent_log.read): operations and admins only (plan-WP-08 decision 28). So has
     // the message log (support.message_log.read, plan-WP-15 decision 18). The texts of our messages: content editors and admins.
+    // The contents of medicines: the medical lead and admins (plan-WP-17 decision 10).
+    // The calls of a day: operations and admins (calls.quality.read); what waits for a word of the office: whoever puts a missed
+    // consult right (booking.no_shows.override, plan-WP-16).
     // Money and its papers: finance, admins and approvers (payments.ledger.read, plan-WP-13).
-    'HW' => ['home', 'security'],
-    'PU' => ['home', 'security'],
+    // What we give away: admins, and finance to look (perks.settings.manage, plan-WP-14).
+    // The support desk and its tasks: operations and admins. Complaints and the contact page: the medical lead too. The phones of the alarm at
+    // night: admins only (plan-WP-15b).
+    // How calls are recorded: the medical lead and admins; who asked to see one again: they decide, operations hands it over; the quality
+    // reviews: the medical lead only (plan-WP-16, 16b). The sample admin is medical lead too (LoginsSample).
+    // Whoever works with patients can report an incident; an emergency access is looked at by the medical lead and admins (plan-WP-19, 19c).
+    // The list of misuse: operations and admins, and finance for refunds and coupons (foundation.fraud.work, plan-WP-25).
+    // A health worker helps a patient at their side (plan-WP-24, 24c).
+    'HW' => ['home', 'help-patients', 'incident', 'security'],
+    'PU' => ['home', 'partner-orders', 'incident', 'security'],
     'OPS' => [
-        'home', 'bookings', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
-        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'message-log', 'security',
+        'home', 'partners', 'service-orders', 'bookings', 'consults', 'consults-waiting', 'support', 'complaints', 'reviews', 'consult-notes',
+        'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'recording-requests', 'incident', 'doctors', 'duty-roster',
+        'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'staff', 'areas', 'helplines', 'hospitals',
+        'reports-run', 'report-files', 'consent-log', 'message-log', 'fraud', 'security',
     ],
-    'FIN' => ['home', 'bookings', 'money', 'money-papers', 'settings-all', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'videos', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
+    // The page of the AI: finance (its cost), the medical lead and admins (its switches), plan-WP-20.
+    'FIN' => ['home', 'service-orders', 'bookings', 'consults-waiting', 'money', 'money-papers', 'perks', 'settings-all', 'ai', 'reports-run', 'report-files', 'fraud', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'pages', 'blog', 'blog-topics', 'videos', 'video-reports', 'message-texts', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => [
-        'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
-        'critical-values', 'videos', 'video-reviews', 'settings-all', 'helplines', 'hospitals', 'security',
+        'home', 'complaints', 'consult-notes', 'contact', 'data-requests', 'recording-rules', 'recording-requests', 'quality-reviews',
+        'emergency-access', 'incidents', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-contents', 'medicine-rules',
+        'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'videos', 'video-reviews', 'video-reports', 'settings-all', 'ai',
+        'helplines', 'hospitals', 'reports-run', 'report-files', 'audit-log', 'recording-views', 'security',
     ],
     'ADM' => [
-        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
-        'medicine-rules', 'danger-signs', 'critical-values', 'money', 'money-papers', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'consent-texts',
-        'message-texts', 'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'message-log', 'security',
+        'home', 'partners', 'service-orders', 'consults', 'support', 'complaints', 'reviews', 'consult-notes', 'contact', 'support-tasks', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'recording-rules', 'recording-requests', 'quality-reviews', 'emergency-access', 'incidents', 'incident', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'medicine-contents', 'medicine-rules', 'danger-signs', 'critical-values', 'helper-topics', 'medicine-explanations', 'money', 'money-papers', 'perks', 'pages', 'blog', 'blog-topics', 'videos', 'video-reviews', 'video-reports', 'consent-texts',
+        'message-texts', 'settings-all', 'ai', 'roles', 'staff',
+        'staff-approvals', 'areas', 'alarm-phones', 'helplines', 'hospitals', 'brand', 'reports-run', 'report-files', 'consent-log', 'message-log',
+        'deletions', 'fraud', 'audit-log', 'recording-views', 'security',
     ],
     // The key of the library is held by all four roles of the back office (plan-WP-23); approving stays with ML and ADM.
-    'APR' => ['home', 'money', 'money-papers', 'videos', 'settings-all', 'security'],
+    'APR' => ['home', 'money', 'money-papers', 'videos', 'video-reports', 'settings-all', 'reports-run', 'report-files', 'security'],
 ];
 
 beforeEach(function (): void {
@@ -310,6 +332,10 @@ describe('sample:seed', function (): void {
             ->and(DB::table('caregiver_links')->where('status', 'active')->pluck('caregiver_user_id')->all())->toBe(array_fill(0, 2, sampleDataUserOf('CG')->id))
             ->and(DB::table('fee_schedules')->count())->toBe(8 * 4 * 2 + 1) // and the own price of one doctor
             ->and(DB::table('loyalty_tiers')->where('key', 'like', 'sample_%')->count())->toBe(3)
+            // Two sample people switched Silver on; everything else is off (plan-WP-14).
+            ->and(DB::table('loyalty_tiers')->where('is_active', true)->pluck('key')->all())->toBe(['sample_silver'])
+            ->and(DB::table('perk_tiers')->where('is_active', true)->count())->toBe(0)
+            ->and(DB::table('coupons')->where('is_active', true)->pluck('code')->all())->toBe(['SAMPLE50'])
             ->and(DB::table('token_earn_rules')->where('name', 'like', 'Sample%')->count())->toBe(1)
             ->and(DB::table('perk_tiers')->where('key', 'like', 'sample_%')->count())->toBe(2)
             ->and(DB::table('customer_types')->where('key', 'like', 'sample_%')->count())->toBe(2)
@@ -330,17 +356,18 @@ describe('sample:seed', function (): void {
 
         // One active sample version per rule kind, authored and published by the sample ADM in sample mode (RT-14).
         $sets = DB::table('rule_sets')->where('status', 'active')->get();
-        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helplines', 'hospitals', 'medicine_rules'])
+        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helper_topics', 'helplines', 'hospitals', 'medicine_explanations', 'medicine_rules'])
             ->and($sets->every(fn (object $s): bool => $s->sample_mode && $s->created_by === sampleDataUserOf('ADM')->id && $s->published_by === sampleDataUserOf('ADM')->id))->toBeTrue()
             ->and(DB::table('medicine_rules')->distinct()->pluck('list_tag')->sort()->values()->all())->toBe(['A', 'B1', 'B2', 'O', 'blocked'])
             ->and(DB::table('helplines')->where('number', '999')->where('scope', 'national')->exists())->toBeTrue()
             ->and(DB::table('hospitals')->distinct()->count('upazila_id'))->toBe(6)
-            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())->toBe(['glucose', 'haemoglobin', 'potassium'])
+            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())
+            ->toBe(DB::table('observation_types')->where('danger_limits', 'required')->orderBy('code')->pluck('code')->all())
             ->and(DB::table('danger_signs')->count())->toBe(11);
     });
 
     it('adds the WP-09 part: a staff profile for each staff and partner login, and the sample website (decision 51)', function (): void {
-        $settings = DB::table('settings')->count();
+        $settings = DB::table('settings')->orderBy('id')->get()->all();
         sampleDataSeed();
 
         $profiles = DB::table('staff_profiles')->join('users', 'users.id', '=', 'staff_profiles.user_id')
@@ -375,15 +402,18 @@ describe('sample:seed', function (): void {
             ->and($entries->where('slug', '<>', 'sample-winter-care')->every(fn (object $e): bool => $e->scheduled_for === null))->toBeTrue()
             ->and(DB::table('cms_entry_versions')->whereIn('entry_id', $entries->pluck('id'))->count())->toBe(10)
             ->and(DB::table('cms_entry_versions')->where('title', 'not like', '%Sample%')->count())->toBe(0)
-            // No custom role and no setting override (a clean catalogue for testing).
+            // No custom role, and of the settings one override alone: the door of the video call (plan-WP-16 decision 42). Every other
+            // setting stands as it was, for a clean catalogue.
             ->and(DB::table('roles')->where('is_system', false)->count())->toBe(0)
-            ->and(DB::table('settings')->count())->toBe($settings);
+            ->and(DB::table('settings')->where('key', 'calls.enabled')->get(['scope_type', 'value'])->map(fn (object $row): array => (array) $row)->all())
+            ->toBe([['scope_type' => 'global', 'value' => 'true']])
+            ->and(DB::table('settings')->where('key', '<>', 'calls.enabled')->orderBy('id')->get()->all())->toEqual($settings);
     });
 
-    it('writes the seed version of WP-10, WP-11, WP-12, WP-13 and WP-18 on the run', function (): void {
+    it('writes the seed version of WP-10, WP-11, WP-12, WP-13, WP-15 and WP-18 on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp23-wp18-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-wp12a-wp13a-wp15b-wp23-wp18-2');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -398,11 +428,14 @@ describe('sample:seed', function (): void {
 });
 
 describe('sample:reset', function (): void {
-    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin; and the consent evidence of PAT, FAD and CG with their profiles (locked, no role)', function (): void {
+    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin; the consent evidence of PAT, FAD and CG with their profiles; and FIN, whose name stands in the books (all locked, no role)', function (): void {
         $reference = sampleDataCounts();
         sampleDataSeed();
         $adm = sampleDataUserOf('ADM');
         $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
+        // An entry of the books is never deleted, only reversed: whoever booked it by hand stays with it (WP-13b).
+        $finance = sampleDataUserOf('FIN')->id;
+        expect(DB::table('journal_entries')->where('created_by', $finance)->exists())->toBeTrue();
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
         // The consent to a sample consult goes with its consult, through the door of the reset (plan-WP-12, "Sample data"): of the two that
         // are over, and of the nine that were paid.
@@ -413,7 +446,7 @@ describe('sample:reset', function (): void {
         sampleDataReset();
 
         $kept = sampleDataCounts();
-        $keptIds = [$adm->id, ...$patients];
+        $keptIds = [$adm->id, $finance, ...$patients];
         sort($keptIds);
         expect(DB::table('users')->where('is_sample', true)->orderBy('id')->pluck('id')->all())->toBe($keptIds)
             ->and(DB::table('users')->whereIn('id', $keptIds)->where('status', '<>', 'locked')->count())->toBe(0)
@@ -421,13 +454,14 @@ describe('sample:reset', function (): void {
             // Every other consent is append-only evidence: kept, and so are the profiles it names.
             ->and(DB::table('consent_records')->count())->toBe($consents)
             ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
-            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
+            // With the topics and the medicine texts of the helper (plan-WP-21).
+            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(7)
             ->and($pinned)->toHaveCount(1)
             ->and(DB::table('medicines')->pluck('id')->all())->toBe($pinned)
             ->and(DB::table('medicine_import_batches')->count())->toBe(1);
 
         // Every other table is back to its reference count.
-        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helper_topics', 'medicine_explanations', 'helplines', 'hospitals',
             'critical_value_rules', 'medicines', 'medicine_import_batches',
             // The books are never emptied: an account of a sample patient or doctor stays, and stands at 0 (MoneySampleTest).
             'ledger_accounts'];
@@ -435,7 +469,7 @@ describe('sample:reset', function (): void {
             expect($kept[$table])->toBe($reference[$table], "table {$table}");
         }
         expect(DB::table('ledger_balances')->where('balance', '<>', 0)->count())->toBe(0);
-        expect($kept['users'])->toBe($reference['users'] + 4)
+        expect($kept['users'])->toBe($reference['users'] + 5)
             // PAT, FAD, CG, and the child the parent answered for.
             ->and($kept['persons'])->toBe($reference['persons'] + 4);
     });
@@ -535,7 +569,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -551,8 +585,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the thirteen parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, VaultSample::class];
+    it('registers every part in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PerksSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class, BookingSample::class, MoneySample::class, ServiceSample::class, SupportSample::class, VaultSample::class, CallSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

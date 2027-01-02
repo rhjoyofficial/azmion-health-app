@@ -13,6 +13,7 @@ use App\Core\Files\ObjectPath;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Booking\Events\VisitWordsChanged;
 use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Booking\Support\BookingProblem;
 use App\Modules\Booking\Support\SoundLength;
@@ -72,6 +73,7 @@ final class SaveVoiceNote
                 $note = VoiceNote::query()->create([
                     'booking_id' => $booking->id, 'file_id' => $file->id, 'duration_s' => $seconds, 'created_at' => $this->clock->now(),
                 ]);
+                DB::afterCommit(static fn () => VisitWordsChanged::dispatch($booking->id));
                 $this->audit->audit('voice_note.saved', $note, after: ['file_id' => $file->id, 'duration_s' => $seconds, 'replaces_id' => $before?->id]);
 
                 return [$note, $before === null ? null : StoredFile::query()->find($before->file_id)];

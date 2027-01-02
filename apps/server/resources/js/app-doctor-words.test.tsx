@@ -18,8 +18,10 @@ import {
     ownOffers,
     specialitiesPage,
 } from '@/kit/test/fee-fixtures';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteProps } from '@/kit/test/site-props';
+import { account, earnings } from '@/pages/console/earnings/samples';
 import type { Locale } from '@/types/ui-kit';
 
 // The setup file replaces Inertia; this test is about the real one.
@@ -76,6 +78,14 @@ const PAGES: Record<string, { component: string; props: object }> = {
     '/console/shifts': {
         component: 'console/shifts/index',
         props: shiftsPage,
+    },
+    '/console/earnings': {
+        component: 'console/earnings/index',
+        props: earnings,
+    },
+    '/console/earnings/account': {
+        component: 'console/earnings/account',
+        props: account,
     },
     '/console/gone': { component: 'error', props: { status: 404 } },
     '/admin/roster': { component: 'admin/roster/index', props: rosterPage },
@@ -214,4 +224,5 @@ it('sign-up, application, console, error page and staff, in two languages', asyn
         .toEqual(['en,admin', 'en,site', 'en,console']);
     expect(shown.size).toBe(1 + 2 * rest.length);
     expect([...keys]).toEqual([]);
+    await appIsAtRest();
 }, 120_000);

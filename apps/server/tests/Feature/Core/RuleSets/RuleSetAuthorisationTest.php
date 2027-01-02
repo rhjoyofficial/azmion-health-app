@@ -42,6 +42,7 @@ it('lets the medical lead draft, write entries, submit, send back and publish wi
 
     $draft = $this->rules->createDraft($kind, 'First list', 'Written for the test');
     $entryId = $this->rules->writeEntry($draft, null, RuleDataFixtures::validEntry($kind));
+    RuleDataFixtures::restOfTheList($kind, $draft->id);
     $this->rules->submit($draft);
     $this->rules->sendBack($draft, 'Check the second line');
     $this->rules->submit($draft, 'Second line checked');
@@ -124,6 +125,7 @@ it('skips the permission and the step-up on the console system path (sample:seed
 
     $draft = $system->createDraft($kind, 'Sample list', 'Sample data');
     $system->writeEntry($draft, null, RuleDataFixtures::validEntry($kind));
+    RuleDataFixtures::restOfTheList($kind, $draft->id);
     $published = $system->publish($system->submit($draft));
 
     expect($published->status)->toBe(RuleSetStatus::Active)

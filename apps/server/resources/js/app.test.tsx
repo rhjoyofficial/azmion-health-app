@@ -7,6 +7,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vite-plus/test';
 import { loadMessages } from '@/kit/i18n/messages';
+import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
@@ -133,4 +134,5 @@ it('two visits, a switch and Back; then a page of another surface', async () => 
         .soft(vi.mocked(loadMessages).mock.calls.map(String))
         .toContain('bn,patient');
     expect.soft(document.body.textContent).not.toContain('auth.freeze');
+    await appIsAtRest();
 }, 60_000);

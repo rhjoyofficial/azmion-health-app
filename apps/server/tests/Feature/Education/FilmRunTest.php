@@ -291,6 +291,8 @@ it('does nothing while another worker works in the folder', function (): void {
         expect(FilmFixtures::look())->toBeNull()
             ->and($run->refresh()->status)->toBe('waiting');
     } finally {
+        // Given back by hand: after a connection is closed PostgreSQL lets go of its locks a moment later, which the next look may not see.
+        $other->select("SELECT pg_advisory_unlock(hashtext('education.film_folder'))");
         DB::purge('film_other');
     }
     FilmFixtures::minute();

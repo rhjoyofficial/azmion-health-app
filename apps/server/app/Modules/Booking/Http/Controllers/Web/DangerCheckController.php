@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Http\Controllers\Web;
 
-use App\Core\Areas\AreaTree;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Booking\Actions\Danger\CheckDangerSigns;
@@ -12,9 +11,8 @@ use App\Modules\Booking\Actions\Danger\LeaveEmergency;
 use App\Modules\Booking\Http\Requests\DangerCheckRequest;
 use App\Modules\Booking\Http\Support\BookingParts;
 use App\Modules\Booking\Http\Support\BookingWay;
-use App\Modules\Booking\Support\BookingAccess;
+use App\Modules\Booking\Http\Support\BookPages;
 use App\Modules\Foundation\Http\AuthPages;
-use App\Modules\Support\Actions\EmergencyHelp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -31,35 +29,22 @@ final class DangerCheckController
         $personId = BindPerson::person($request)->id;
         $verdict = $check->handle(AccountPages::user($request), $personId, $request->version(), $request->signs());
         if (! $verdict->isEmergency) {
-            return redirect($way->next($personId, $way->doctorId($request->input('doctor'))), 303);
+            // `to` is only a way on: a wrong one never refuses the answer of somebody in danger.
+            $to = $request->input('to') === BookingWay::TO_INSTANT ? BookingWay::TO_INSTANT : null;
+
+            return redirect($way->next($personId, $way->doctorId($request->input('doctor')), $to), 303);
         }
         $answer = redirect($parts->emergencyUrl($personId), 303);
 
         return $verdict->checkId === null ? $answer : $answer->with(self::JUST_ANSWERED, $verdict->checkId);
     }
 
-    public function emergency(Request $request, BookingAccess $access, BookingParts $parts, EmergencyHelp $help, AreaTree $areas, LeaveEmergency $leave): Response
+    public function emergency(Request $request, BookPages $pages): Response
     {
-        $user = AccountPages::user($request);
-        $personId = BindPerson::person($request)->id;
-        $basis = $access->side($user, $personId);
-
-        $asked = $request->query('upazila');
-        $place = is_string($asked) ? $areas->findUpazila(strtolower($asked)) : null;
-        if ($place === null) {
-            $home = $access->homeArea($user, $personId);
-            $place = $home === null ? null : $areas->findUpazila($home);
-        }
         $checkId = $request->session()->get(self::JUST_ANSWERED);
 
-        return AuthPages::render('patient/booking/emergency', [
-            'barName' => $parts->nameInBar($basis, $personId),
-            'help' => $help->handle($place?->upazila->id),
-            'place' => $place === null ? null : ['id' => $place->upazila->id, 'nameBn' => $place->upazila->nameBn, 'nameEn' => $place->upazila->nameEn],
-            'areasUrl' => '/api/v1/emergency-help/areas',
-            'leftUrl' => is_string($checkId) && $leave->isOpen($user, $personId, $checkId) ? "/app/people/{$personId}/danger-checks/{$checkId}/left" : null,
-            'homeUrl' => '/app',
-        ]);
+        return AuthPages::render('patient/booking/emergency',
+            $pages->emergency($request, AccountPages::user($request), BindPerson::person($request)->id, is_string($checkId) ? $checkId : null));
     }
 
     /** "I am safe": home, and never on into a booking. */

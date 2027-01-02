@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Vault\Support;
 
+use App\Core\Notify\BesideTheChange;
+use App\Core\Notify\Models\Notification;
 use App\Core\Notify\NotificationLink;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
@@ -17,10 +19,33 @@ use Illuminate\Support\Facades\DB;
  */
 final class VaultNotices
 {
+    public const string WITHDRAWN = 'vault.report_withdrawn';
+
+    public const string WITHDRAWN_DOCTOR = 'vault.report_withdrawn.doctor';
+
     public function __construct(
         private readonly Notifier $notifier,
         private readonly Families $families,
     ) {}
+
+    /**
+     * A lab took a report back (plan-WP-22 decision 17): never in silence. Written with the change, to who answers for the person (they see
+     * hidden papers too) and to the doctors who have opened it.
+     *
+     * @param  list<string>  $doctorUserIds  their logins
+     */
+    public function reportWithdrawn(string $itemId, string $personId, array $doctorUserIds): void
+    {
+        $doctors = User::query()->whereIn('id', $doctorUserIds)->orderBy('id')->get()->all();
+        foreach ([self::WITHDRAWN => $this->families->managersOfId($personId), self::WITHDRAWN_DOCTOR => $doctors] as $key => $users) {
+            foreach ($users as $user) {
+                if ($user->status !== 'erased') {
+                    BesideTheChange::write(fn (): ?Notification => $this->notifier->notify($user, $key, link: new NotificationLink('withdrawn_report', $itemId), personId: $personId,
+                        channels: [NotifyChannel::InApp], once: "{$key}:{$itemId}:{$user->id}"));
+                }
+            }
+        }
+    }
 
     /** To the doctor of a new or longer share. */
     public function shareReceived(string $doctorId, string $personId): void

@@ -113,7 +113,7 @@ final class DataRequestRows
         return [
             'eraseAfter' => PeopleLists::iso($request->erase_after),
             'datePassed' => $request->erase_after->lessThan($this->clock->now()),
-            'keepUrl' => $person !== null && $person->user_id === null && $person->deleted_at === null ? "/app/data-requests/{$request->id}/keep" : null,
+            'keepUrl' => $request->getAttribute('origin') !== DataRequests::RESTORE && $person !== null && $person->user_id === null && $person->deleted_at === null ? "/app/data-requests/{$request->id}/keep" : null,
         ];
     }
 

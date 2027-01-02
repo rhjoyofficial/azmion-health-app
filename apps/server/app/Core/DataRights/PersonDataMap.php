@@ -27,9 +27,31 @@ final class PersonDataMap
     private const array FOUND_THROUGH = [
         'payments.hold_note' => ['checkouts.payer_user_id'],
         'refunds.rule_snapshot' => ['checkouts.payer_user_id'],
+        // Whoever was asked into a call: by the consult they were asked into, and by the number of their own login.
+        'call_invites.phone_hash' => ['consults.person_id', 'users.phone_hash'],
+        'call_invites.phone_last3' => ['consults.person_id', 'users.phone_hash'],
         // Through its payment, refund, paper or bank line to the basket, or through the account of a wallet.
         'money_differences.note' => ['checkouts.payer_user_id', OwnerBalances::TABLE.'.owner_id'],
         'money_approvals.reason' => ['money_approvals.beneficiary_user_id'],
+        // A line of the bank: through its payment or its refund to the basket, or through wallet money that went out.
+        'settlement_rows.resolution_note' => ['checkouts.payer_user_id', 'wallet_payouts.user_id'],
+        'booking_interventions.reason' => ['bookings.person_id'],
+        'no_show_records.override_reason' => ['bookings.person_id'],
+        // About the patient of the consult; and the words of a request are of whoever wrote them.
+        'recording_requests.reason_enc' => ['consults.person_id', 'users.phone_hash'],
+        'recording_requests.decision_reason' => ['consults.person_id'],
+        'quality_reviews.comments_enc' => ['consults.person_id'],
+        'service_order_items.name_snapshot' => ['service_orders.person_id'],
+    ];
+
+    /**
+     * What somebody typed on a public page, in a table without a key to whoever it is about: nobody has proved whose it is, so it can
+     * say of no person and of no login that they left something here (AcceptOwnAccountMove asks). PersonDataMapTest holds the table to that.
+     *
+     * @var list<string>
+     */
+    public const array TYPED_BY_HAND = [
+        'contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc',
     ];
 
     /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */

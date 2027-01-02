@@ -10,7 +10,11 @@ use App\Core\Auth\Contracts\PickedPerson;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\DataRights\ErasesAgain;
+use App\Core\DataRights\HealthRecord\HealthRecordPart;
+use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Desk\DeskWork;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Circle;
 use App\Core\Notify\Contracts\MayStillHear;
@@ -18,13 +22,17 @@ use App\Core\Notify\Contracts\NotArrived;
 use App\Core\Notify\Contracts\StillTrue;
 use App\Core\Notify\FollowUps;
 use App\Core\People\Contracts\HeldPeople;
+use App\Core\People\Contracts\Households;
 use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingChanged;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
+use App\Modules\Accounts\Actions\DataRights\EraseAgain;
 use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
+use App\Modules\Accounts\DataRights\AccountUses;
+use App\Modules\Accounts\DataRights\ProfileRecord;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
@@ -37,10 +45,12 @@ use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
+use App\Modules\Accounts\Support\AccountsDesk;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\AccountWayBack;
 use App\Modules\Accounts\Support\Erasure\DeletionText;
 use App\Modules\Accounts\Support\Erasure\UnhandledFiles;
+use App\Modules\Accounts\Support\FamilyHouseholds;
 use App\Modules\Accounts\Support\LegallyHeld;
 use App\Modules\Accounts\Support\OpenInvitationText;
 use App\Modules\Accounts\Support\OpenMoveText;
@@ -76,6 +86,9 @@ final class AccountsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // plan-WP-24: what this module gives to the first page of the admin panel.
+        $this->app->tag(AccountsDesk::class, DeskWork::TAG);
+
         $this->app->scoped(SignInGates::class, AccountsSignInGates::class);
         // plan-WP-08 decision 3: one class decides who may touch whose data, memoised for the request only. scoped(),
         // never singleton(), for PersonAccess and the two Core resolvers it answers, so no answer outlives its request
@@ -87,6 +100,9 @@ final class AccountsServiceProvider extends ServiceProvider
         // plain facts of a person for the modules that may not use our models.
         $this->app->bind(SwitchedOffPeople::class, SwitchedOff::class);
         $this->app->bind(HeldPeople::class, LegallyHeld::class);
+        // plan-WP-25 decision 14: after a restore the erased people are erased again.
+        $this->app->tag([EraseAgain::class], ErasesAgain::TAG);
+        $this->app->bind(Households::class, FamilyHouseholds::class);
         // plan-WP-15 decision 9: who stands on a person's side is asked again when a message leaves.
         $this->app->afterResolving(AskAgain::class, function (AskAgain $ask, Application $app): void {
             $ask->circle(Circle::Side, fn (): MayStillHear => new SideStillHears($app->make(PersonSide::class), Scope::Bookings));
@@ -112,6 +128,8 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->tag([
             CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
         ], PersonDataRegistry::SECTIONS);
+        $this->app->tag([AccountUses::class], UsesHealthRecord::TAG);
+        $this->app->tag([ProfileRecord::class], HealthRecordPart::TAG);
         // plan-WP-18, "Step 0: for the lead", point 2: a file of the person that no built part deletes stops the deletion.
         $this->app->tag([UnhandledFiles::class], PersonDataRegistry::BLOCKERS);
 

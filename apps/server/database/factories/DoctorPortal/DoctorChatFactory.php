@@ -8,14 +8,13 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\DoctorPortal\Models\DoctorChat;
-use App\Modules\Payments\Models\Checkout;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
  * Default: a free chat sent on from the AI helper by a fresh patient, waiting for a doctor, answer due in two hours.
- * The id is made here, so a checkout can name the chat as its purpose before the chat row exists (withFee()).
+ * The id is made here, so that a test can name the chat before the row exists.
  *
  * @extends Factory<DoctorChat>
  */
@@ -39,22 +38,17 @@ final class DoctorChatFactory extends Factory
             'ai_chat_session_id' => null,
             'fee_taka' => 0,
             'checkout_id' => null,
+            'pay_by' => null,
         ];
     }
 
-    /** A chat with a fee: born awaiting payment, with an open checkout of the same person whose purpose is this chat. */
+    /** A chat with a fee: born awaiting payment; the basket comes from the checkout and is written on it when it is paid. */
     public function withFee(int $fee = 100): static
     {
         return $this->state(fn (array $attributes) => [
             'status' => 'awaiting_payment',
             'fee_taka' => $fee,
-            'checkout_id' => fn (array $attributes) => Checkout::factory()->create([
-                'person_id' => $attributes['person_id'],
-                'purpose_type' => 'doctor_chat',
-                'purpose_id' => $attributes['id'],
-                'subtotal_taka' => $fee,
-                'total_taka' => $fee,
-            ])->id,
+            'pay_by' => CarbonImmutable::now()->addMinutes(15),
         ]);
     }
 

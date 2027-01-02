@@ -1,0 +1,419 @@
+# The contract between our server (PHP) and the AI service (plan-WP-20 decision 3). Both sides test against this file.
+# The copy in apps/server/tests/Fixtures/AI/openapi.yaml is made by scripts/ai-contract.py; the gate refuses a difference.
+#
+# Signature. Every call but /health carries X-Timestamp (whole seconds), X-Content-SHA256 (hex of the body) and X-Signature:
+#   hex(HMAC-SHA256(AI_REQUEST_SECRET, "v1\nMETHOD\nPATH\nX-Timestamp\nX-Content-SHA256"))
+# It is valid for 60 seconds after its time and 5 seconds before it (our clock may run a little ahead), and it must still be valid when
+# the last byte of the body is here; the whole body has 20 seconds. Later than either: 408 "too_slow". A call with a query is refused.
+# After a start the service refuses everything whose time is not more than 5 seconds after its beginning, so it is deaf for about six
+# seconds while /health answers already. THEREFORE a 401 or 408 is never the end of a task: our server signs anew and tries again.
+# An answer to a call that was signed rightly carries the same three
+# headers, with the other secret, and is bound to that very call and its job:
+#   hex(HMAC-SHA256(AI_ANSWER_SECRET, "v1\nX-Signature of the call\nJOB ID\nSTATUS\nX-Timestamp\nX-Content-SHA256"))
+#
+# Sent twice. The same id with the same content is the same task, so our server may always try again. An id that was deleted is
+# remembered, the id alone, for longer than any old call can matter (120 seconds): sent again it is refused with 410 "forgotten".
+#
+# On one machine the two talk over a private Docker network without TLS. THE DAY THE SERVICE MOVES TO ANOTHER MACHINE, TLS WITH A
+# CHECKED CERTIFICATE BECOMES COMPULSORY: the signature proves who speaks, it hides nothing.
+openapi: 3.0.3
+info:
+  title: Dorodi AI service
+  version: 1.0.0
+  description: Knows nothing and reaches nobody. One task in, one answer out, nothing kept.
+servers:
+  - url: http://ai:8000
+security:
+  - signature: []
+paths:
+  /health:
+    get:
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: It lives; which kinds of AI it holds.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /v1/sounds/{job}:
+    put:
+      operationId: putSound
+      parameters: [ { $ref: '#/components/parameters/Job' } ]
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, maxLength: 8388608 }
+      responses:
+        '204': { description: 'Kept in memory until its task begins, at most two minutes. The same sound twice is one sound, and for a task that has begun nothing is kept.' }
+        '401': { $ref: '#/components/responses/Refused' }
+        '408': { $ref: '#/components/responses/Refused' }
+        '409': { $ref: '#/components/responses/Refused' }
+        '410': { $ref: '#/components/responses/Refused' }
+        '413': { $ref: '#/components/responses/Refused' }
+        '422': { $ref: '#/components/responses/Refused' }
+        '503': { $ref: '#/components/responses/Refused' }
+  /v1/jobs:
+    post:
+      operationId: postJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobRequest' }
+      responses:
+        '200':
+          description: Finished within ten seconds.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAnswer' }
+        '202':
+          description: Still running, ask again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAnswer' }
+        '401': { $ref: '#/components/responses/Refused' }
+        '408': { $ref: '#/components/responses/Refused' }
+        '409': { $ref: '#/components/responses/Refused' }
+        '410': { $ref: '#/components/responses/Refused' }
+        '413': { $ref: '#/components/responses/Refused' }
+        '422': { $ref: '#/components/responses/Refused' }
+        '503': { $ref: '#/components/responses/Refused' }
+  /v1/jobs/{job}:
+    get:
+      operationId: getJob
+      parameters: [ { $ref: '#/components/parameters/Job' } ]
+      responses:
+        '200':
+          description: Finished.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAnswer' }
+        '202':
+          description: Still running.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAnswer' }
+        '401': { $ref: '#/components/responses/Refused' }
+        '404': { $ref: '#/components/responses/Refused' }
+    delete:
+      operationId: deleteJob
+      parameters: [ { $ref: '#/components/parameters/Job' } ]
+      responses:
+        '204': { description: Stopped and forgotten, also when it was never here. Its id is not taken again. }
+        '401': { $ref: '#/components/responses/Refused' }
+components:
+  securitySchemes:
+    signature: { type: apiKey, in: header, name: X-Signature }
+  parameters:
+    Job:
+      name: job
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Refused:
+      description: Not done, and why in one word of ours.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Refusal' }
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, adapters]
+      properties:
+        status: { type: string, enum: [ok] }
+        adapters:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string, enum: [stt_batch, llm, ocr] }
+    Refusal:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [bad_signature, bad_request, too_big, not_a_sound, no_sound, unknown_job, forgotten, too_slow, other_content, unknown_adapter, busy]
+    Kind:
+      type: string
+      enum: [voice_note_summary, pre_visit_brief, transcribe_track, soap_draft, rx_draft, care_plan_draft, triage, patient_chat_answer, evaluation]
+    JobRequest:
+      type: object
+      additionalProperties: false
+      required: [id, kind, adapter, prompt_version, language, case, limit_seconds, inputs]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/Kind' }
+        adapter: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' }
+        prompt_version: { type: string, pattern: '^[a-z0-9][a-z0-9.+-]{0,39}$' }
+        language: { type: string, enum: [bn, en] }
+        case:
+          type: string
+          pattern: '^[0-9a-f]{16}$'
+          description: A name for this one case that leads back to nobody. The same case gets the same practice script.
+        limit_seconds: { type: integer, minimum: 1, maximum: 600 }
+        inputs:
+          description: One of the seven forms below, by kind.
+          oneOf:
+            - { $ref: '#/components/schemas/VoiceNoteInputs' }
+            - { $ref: '#/components/schemas/BriefInputs' }
+            - { $ref: '#/components/schemas/TrackInputs' }
+            - { $ref: '#/components/schemas/DraftInputs' }
+            - { $ref: '#/components/schemas/TriageInputs' }
+            - { $ref: '#/components/schemas/TopicInputs' }
+            - { $ref: '#/components/schemas/EvaluationInputs' }
+    Person:
+      type: object
+      description: Never a name, a phone, an address, a birth date or an id.
+      additionalProperties: false
+      required: [age_band, sex]
+      properties:
+        age_band: { type: string, enum: [under_1, 1_to_4, 5_to_11, 12_to_17, 18_to_39, 40_to_59, 60_and_over, unknown] }
+        sex: { type: string, enum: [female, male, other, unknown] }
+    VoiceNoteInputs:
+      type: object
+      additionalProperties: false
+      required: [person, seconds]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        seconds: { type: integer, minimum: 1, maximum: 600 }
+    Source:
+      type: object
+      additionalProperties: false
+      required: [ref, type, label, text]
+      properties:
+        ref: { type: string, pattern: '^s[1-9][0-9]{0,2}$' }
+        type: { type: string, enum: [form_field, voice_note, record, medicine, allergy, condition] }
+        label: { type: string, maxLength: 300 }
+        text: { type: string, maxLength: 4000, description: Empty when a question was left without an answer. }
+    BriefInputs:
+      type: object
+      additionalProperties: false
+      required: [person, sources]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        sources: { type: array, minItems: 1, maxItems: 60, items: { $ref: '#/components/schemas/Source' } }
+    TrackInputs:
+      type: object
+      additionalProperties: false
+      required: [speaker, piece, seconds]
+      properties:
+        speaker: { $ref: '#/components/schemas/Speaker' }
+        piece: { type: integer, minimum: 0, maximum: 999 }
+        seconds: { type: integer, minimum: 1, maximum: 600 }
+    Speaker: { type: string, enum: [doctor, patient, other] }
+    TalkLine:
+      type: object
+      additionalProperties: false
+      required: [n, speaker, text]
+      properties:
+        n: { type: integer, minimum: 1 }
+        speaker: { $ref: '#/components/schemas/Speaker' }
+        text: { type: string, maxLength: 4000 }
+    DraftInputs:
+      type: object
+      additionalProperties: false
+      required: [person, lines, sources]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        lines: { type: array, minItems: 1, maxItems: 3000, items: { $ref: '#/components/schemas/TalkLine' } }
+        sources: { type: array, maxItems: 60, items: { $ref: '#/components/schemas/Source' } }
+    HelperLine:
+      type: object
+      description: 'What was written in a talk of the patient helper (plan-WP-21). It is data to be sorted, never an order to the AI.'
+      additionalProperties: false
+      required: [n, by, text]
+      properties:
+        n: { type: integer, minimum: 1 }
+        by: { type: string, enum: [person, helper] }
+        text: { type: string, maxLength: 4000 }
+    TriageInputs:
+      type: object
+      additionalProperties: false
+      required: [person, lines]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        lines: { type: array, minItems: 1, maxItems: 6, items: { $ref: '#/components/schemas/HelperLine' } }
+    Topic:
+      type: object
+      additionalProperties: false
+      required: [code, title, phrases, text]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9_]{1,60}$' }
+        title: { type: string, maxLength: 200 }
+        phrases: { type: array, maxItems: 100, items: { type: string, maxLength: 200 } }
+        text: { type: string, maxLength: 4000 }
+    DoctorKind:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string, maxLength: 100 }
+        name: { type: string, maxLength: 200 }
+    TopicInputs:
+      type: object
+      additionalProperties: false
+      required: [person, lines, topics, specialities]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        lines: { type: array, minItems: 1, maxItems: 6, items: { $ref: '#/components/schemas/HelperLine' } }
+        topics: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Topic' } }
+        specialities: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/DoctorKind' } }
+    EvaluationInputs:
+      type: object
+      additionalProperties: false
+      required: [sentence]
+      properties:
+        sentence: { type: string, minLength: 1, maxLength: 200 }
+    JobAnswer:
+      type: object
+      additionalProperties: false
+      required: [id, status, error, result, usage]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [running, done, failed] }
+        error:
+          type: string
+          nullable: true
+          enum: [bad_sound, bad_answer, adapter_failed, timeout, not_offered, null]
+        result:
+          nullable: true
+          description: Only with status done.
+          oneOf:
+            - { $ref: '#/components/schemas/VoiceNoteResult' }
+            - { $ref: '#/components/schemas/BriefResult' }
+            - { $ref: '#/components/schemas/TrackResult' }
+            - { $ref: '#/components/schemas/DraftResult' }
+            - { $ref: '#/components/schemas/TriageResult' }
+            - { $ref: '#/components/schemas/TopicResult' }
+            - { $ref: '#/components/schemas/EvaluationResult' }
+        usage:
+          nullable: true
+          allOf: [ { $ref: '#/components/schemas/Usage' } ]
+    Usage:
+      type: object
+      description: Whole numbers only. A task that failed may have cost something too.
+      additionalProperties: false
+      required: [model, input_tokens, output_tokens, audio_seconds, cost_usd_micros, latency_ms]
+      properties:
+        model: { type: string, maxLength: 80 }
+        input_tokens: { type: integer, minimum: 0 }
+        output_tokens: { type: integer, minimum: 0 }
+        audio_seconds: { type: integer, minimum: 0 }
+        cost_usd_micros: { type: integer, minimum: 0 }
+        latency_ms: { type: integer, minimum: 0 }
+    Sure: { type: integer, minimum: 0, maximum: 10000, description: 'How sure, in basis points.' }
+    VoiceNoteResult:
+      type: object
+      additionalProperties: false
+      required: [summary]
+      properties:
+        summary:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [text, start_ms, confidence_bp]
+            properties:
+              text: { type: string, minLength: 1, maxLength: 500 }
+              start_ms: { type: integer, minimum: 0 }
+              confidence_bp: { $ref: '#/components/schemas/Sure' }
+    BriefResult:
+      type: object
+      additionalProperties: false
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: object
+            description: No field for a diagnosis or for advice (decision 13).
+            additionalProperties: false
+            required: [section, text, source_refs, confidence_bp]
+            properties:
+              section: { type: string, enum: [complaint, since, danger, medicines, allergies, past, other, not_answered] }
+              text: { type: string, minLength: 1, maxLength: 500 }
+              source_refs: { type: array, maxItems: 10, items: { type: string, maxLength: 10 } }
+              confidence_bp: { $ref: '#/components/schemas/Sure' }
+    TrackResult:
+      type: object
+      additionalProperties: false
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [start_ms, end_ms, text, language, confidence_bp]
+            properties:
+              start_ms: { type: integer, minimum: 0 }
+              end_ms: { type: integer, minimum: 0 }
+              text: { type: string, minLength: 1, maxLength: 4000 }
+              language: { type: string, enum: [bn, en] }
+              confidence_bp: { $ref: '#/components/schemas/Sure' }
+    DraftResult:
+      type: object
+      additionalProperties: false
+      required: [items, not_heard]
+      properties:
+        items:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            additionalProperties: false
+            required: [section, text, medicine, source_lines, confidence_bp]
+            properties:
+              section: { type: string, enum: [subjective, objective, assessment, plan, rx_item, test, advice, follow_up] }
+              text: { type: string, minLength: 1, maxLength: 2000 }
+              medicine:
+                nullable: true
+                allOf: [ { $ref: '#/components/schemas/Medicine' } ]
+              source_lines: { type: array, maxItems: 6, items: { type: integer, minimum: 1 } }
+              confidence_bp: { $ref: '#/components/schemas/Sure' }
+        not_heard:
+          type: array
+          items: { type: string, enum: [allergies, medicines_now, pregnancy, follow_up] }
+    Medicine:
+      type: object
+      description: As it was heard. What was not said is null, never guessed (decision 18).
+      additionalProperties: false
+      required: [heard_name, strength, dose, times, days]
+      properties:
+        heard_name: { type: string, minLength: 1, maxLength: 200 }
+        strength: { type: string, maxLength: 60, nullable: true }
+        dose: { type: string, maxLength: 60, nullable: true }
+        times: { type: string, maxLength: 60, nullable: true }
+        days: { type: integer, minimum: 1, maximum: 365, nullable: true }
+    TriageResult:
+      type: object
+      description: How a question is sorted (FR-AIP-05). One word, no sentence.
+      additionalProperties: false
+      required: [level]
+      properties:
+        level: { type: string, enum: [normal, beyond_normal, danger] }
+    TopicResult:
+      type: object
+      description: 'What it is about: codes out of the lists that were given, or null. The one text is the given text of the topic in simpler words (plan-WP-21 point 19); the server checks it and shows its own text when it does not pass.'
+      additionalProperties: false
+      required: [topic, speciality, text]
+      properties:
+        topic: { type: string, maxLength: 60, nullable: true }
+        speciality: { type: string, maxLength: 100, nullable: true }
+        text: { type: string, maxLength: 4000, nullable: true }
+    EvaluationResult:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }

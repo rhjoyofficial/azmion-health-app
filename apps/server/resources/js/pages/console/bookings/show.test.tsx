@@ -13,6 +13,8 @@ import { onePatient } from './samples';
 
 // oxlint-disable-next-line typescript/unbound-method
 const reload = vi.mocked(router.reload);
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -52,6 +54,58 @@ describe('one patient', () => {
             expect(screen.getByText(none)).toBeInTheDocument();
         },
     );
+
+    it.each(['bn', 'en'] as const)(
+        'leads to the call when there is one, in %s',
+        (locale) => {
+            const link = () =>
+                screen.queryByRole('link', {
+                    name: w(locale, 'booking_office.own.call'),
+                });
+            const { unmount } = renderKit(<ConsoleBooking {...onePatient} />, {
+                locale,
+            });
+            expect(link()).toHaveAttribute('href', '/console/consults/c1/call');
+            unmount();
+
+            renderKit(<ConsoleBooking {...onePatient} callUrl={null} />, {
+                locale,
+            });
+            expect(link()).not.toBeInTheDocument();
+        },
+    );
+
+    it('takes the note of the doctor once, after the consult', async () => {
+        const url = '/console/consults/c1/feedback';
+        const note = () =>
+            screen.queryByRole('textbox', {
+                name: /^Anything to tell us about this consult/,
+            });
+        const { unmount } = renderKit(<ConsoleBooking {...onePatient} />);
+        expect(note()).toBeNull();
+        unmount();
+
+        const { unmount: close } = renderKit(
+            <ConsoleBooking {...onePatient} note={{ isSent: false, url }} />,
+        );
+        const user = userEvent.setup();
+        const send = screen.getByRole('button', { name: 'Send the note' });
+        await user.click(send);
+        expect(post).not.toHaveBeenCalled();
+        await user.type(note()!, 'The line broke.');
+        await user.click(send);
+        expect(post.mock.calls[0]?.slice(0, 2)).toEqual([
+            url,
+            { body: 'The line broke.' },
+        ]);
+        close();
+
+        renderKit(
+            <ConsoleBooking {...onePatient} note={{ isSent: true, url }} />,
+        );
+        expect(note()).toBeNull();
+        expect(screen.getByText('We have your note.')).toBeInTheDocument();
+    });
 
     it('keeps the name of the patient out of the title', () => {
         renderKit(<ConsoleBooking {...onePatient} />);
@@ -111,4 +165,24 @@ describe('one patient', () => {
         expect(screen.getByText(line)).toBeInTheDocument();
         expect(screen.getByText('There is no recording.')).toBeInTheDocument();
     });
+});
+
+it('says who sent the patient and why, and nothing of it without a referral', () => {
+    const { rerender } = renderKit(
+        <ConsoleBooking
+            {...onePatient}
+            referral={{
+                kind: 'second_opinion',
+                from: 'Dr. Farhana Haque',
+                reason: 'Pain in the chest on the stairs.',
+                askedAt: '2027-01-15T06:00:00Z',
+            }}
+        />,
+    );
+    expect(screen.getByText('Comes for a second opinion')).toBeVisible();
+    expect(screen.getByText('Pain in the chest on the stairs.')).toBeVisible();
+    expect(screen.getByText(/Dr\. Farhana Haque/)).toBeVisible();
+
+    rerender(<ConsoleBooking {...onePatient} />);
+    expect(screen.queryByText('Comes for a second opinion')).toBeNull();
 });

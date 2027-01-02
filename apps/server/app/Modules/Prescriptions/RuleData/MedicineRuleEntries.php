@@ -22,10 +22,11 @@ use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /**
- * The medicine rules of a version (plan-WP-09 decisions 18 and 19, spec/08 3.4): a rule names a generic of the active
- * medicine list (trimmed and stored in lower case, the form the prescription checker matches) or one medicine, a list
- * tag, a condition from the closed list with typed values, an outcome and, unless it allows, an English reason. A
- * blocked medicine always refuses. Rules have no order of their own (the table has no sort column).
+ * The medicine rules of a version (plan-WP-09 decisions 18 and 19, spec/08 3.4): a rule names a content of our list
+ * (`ingredients`, trimmed and in lower case, so a content that exists only in mixtures can have one; plan-WP-17 decision 13) or one
+ * medicine, a list tag, a condition from the closed list with typed values, an outcome and, unless it allows, an English reason. A
+ * blocked medicine always refuses. Rules have no order of their own (the table has no sort column). A version is not published while a
+ * content of an active medicine has no rule: no rule means "not sorted", never "allowed".
  */
 final class MedicineRuleEntries implements RuleEntries
 {
@@ -33,7 +34,7 @@ final class MedicineRuleEntries implements RuleEntries
 
     public const array OUTCOMES = ['allow', 'warn', 'refuse'];
 
-    public const array LABELS = ['first', 'follow_up', 'report_follow_up'];
+    public const array LABELS = ['first', 'follow_up', 'bmdc_follow_up'];
 
     private const array COLUMNS = ['generic_name', 'medicine_id', 'list_tag', 'applies_when', 'on_violation', 'reason_en', 'reason_bn', 'note'];
 
@@ -91,28 +92,26 @@ final class MedicineRuleEntries implements RuleEntries
 
     public function rules(): array
     {
-        // The active generics, read once for every entry these rules check (an import checks up to 5,000).
-        $generics = null;
-        $onList = function (string $generic) use (&$generics): bool {
-            $generics ??= array_flip(DB::table('medicines')->where('is_active', true)
-                ->selectRaw('DISTINCT lower(trim(generic_name)) AS generic')->pluck('generic')
-                ->map(fn (mixed $name): string => (string) $name)->all());
+        // The contents, read once for every entry these rules check (an import checks up to 5,000).
+        $contents = null;
+        $onList = function (string $name) use (&$contents): bool {
+            $contents ??= DB::table('ingredients')->pluck('id', 'name')->all();
 
-            return isset($generics[$generic]);
+            return isset($contents[$name]);
         };
 
         return [
             'generic_name' => [
                 new EntryCheck(fn (mixed $value, array $entry): ?string => $value === null && ($entry['medicine_id'] ?? null) === null
-                    ? 'Name a generic of the medicine list or one medicine.' : null),
+                    ? 'Name a content of our list or one medicine.' : null),
                 'nullable', 'string', 'max:200',
                 new EntryCheck(fn (mixed $value): ?string => is_string($value) && ! $onList($value)
-                    ? "\"{$value}\" is not a generic of the active medicine list." : null),
+                    ? "\"{$value}\" is not on the list of contents." : null),
             ],
             'medicine_id' => [
                 'nullable', 'string',
                 new EntryCheck(fn (mixed $value, array $entry): ?string => $value !== null && ($entry['generic_name'] ?? null) !== null
-                    ? 'Name a generic or one medicine, not both.' : null),
+                    ? 'Name a content or one medicine, not both.' : null),
                 new EntryCheck(fn (mixed $value): ?string => is_string($value) && ! (Str::isUuid($value) && DB::table('medicines')->where('id', $value)->exists())
                     ? 'This medicine is not on the medicine list.' : null),
             ],
@@ -210,7 +209,23 @@ final class MedicineRuleEntries implements RuleEntries
 
     public function validateForPublish(RuleSet $set): array
     {
-        return $this->table->problems($this, $this->rows($set));
+        return [...$this->table->problems($this, $this->rows($set)), ...self::unsorted($set)];
+    }
+
+    /**
+     * Contents of active medicines that this version says nothing about. What may never be written needs no rule.
+     *
+     * @return list<string>
+     */
+    private static function unsorted(RuleSet $set): array
+    {
+        $names = DB::table('ingredients as i')->where('i.never_remote', false)
+            ->whereExists(fn (QueryBuilder $used) => $used->selectRaw('1')->from('medicine_ingredients as x')->join('medicines as m', 'm.id', '=', 'x.medicine_id')
+                ->whereColumn('x.ingredient_id', 'i.id')->where('m.is_active', true))
+            ->whereNotExists(fn (QueryBuilder $rule) => $rule->selectRaw('1')->from('medicine_rules as r')->where('r.rule_set_id', $set->id)->whereColumn('r.generic_name', 'i.name'))
+            ->orderBy('i.name')->pluck('i.name')->all();
+
+        return $names === [] ? [] : [count($names).' contents of the medicine list have no rule yet: '.implode(', ', array_slice($names, 0, 20)).(count($names) > 20 ? ' ...' : '').'.'];
     }
 
     /**
@@ -241,11 +256,12 @@ final class MedicineRuleEntries implements RuleEntries
             $problem = match ($key) {
                 'mode' => in_array($value, ['video', 'audio'], true) ? null : 'mode is video or audio',
                 'video_seconds_below' => $value === 'setting' || (is_int($value) && $value >= 1) ? null : 'video_seconds_below is a whole number of seconds or "setting"',
-                'label', 'label_not' => in_array($value, self::LABELS, true) ? null : "{$key} is first, follow_up or report_follow_up",
+                'label', 'label_not' => in_array($value, self::LABELS, true) ? null : "{$key} is first, follow_up or bmdc_follow_up",
                 'requires_prior_rx_days', 'max_days' => is_int($value) && $value >= 1 ? null : "{$key} is a whole number of days, at least 1",
                 'age_below', 'age_at_least' => is_int($value) && $value >= 0 && $value <= 130 ? null : "{$key} is a whole number of years",
                 'pregnancy' => is_bool($value) ? null : 'pregnancy is true or false',
-                default => "\"{$key}\" is not on the list (mode, video_seconds_below, label, label_not, requires_prior_rx_days, age_below, age_at_least, pregnancy, max_days)",
+                'weekly_only' => $value === true ? null : 'weekly_only is true',
+                default => "\"{$key}\" is not on the list (mode, video_seconds_below, label, label_not, requires_prior_rx_days, age_below, age_at_least, pregnancy, max_days, weekly_only)",
             };
             if ($problem !== null) {
                 return "The condition is refused: {$problem}.";

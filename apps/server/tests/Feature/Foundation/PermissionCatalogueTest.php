@@ -160,13 +160,34 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'booking.bookings.read_office',
             // plan-WP-15 decisions 18 and 19: an admin publishes a text; the message log has a key of its own.
             'support.templates.publish', 'support.message_log.read',
+            // plan-WP-15 decision 42: a doctor answers our question; the complaint behind it is never shown.
+            'support.complaints.answer_own',
             // plan-WP-13 decision 46: the own payout account, held payments, the payouts of one doctor.
             'payments.payout_account.change_own', 'payments.held_payments.decide', 'payments.payout_holds.lift',
+            // plan-WP-17 decision 24: the supervisor closes a consult for a doctor who cannot.
+            'prescriptions.consults.close_for_doctor',
+            // plan-WP-13 decision 44: an admin may be the second person of finance, and only that.
+            'payments.payout_items.agree_not_paid',
+            // plan-WP-24, main's word of 31 Dec: to take a report out of the house as a file is a right of its own.
+            'admin.reports.export',
+            // plan-WP-19 decisions 9 and 10: the notes of an own consult, own templates and favourites.
+            'doctor_portal.notes.write', 'doctor_portal.templates.manage_own',
+            // plan-WP-25, departure of 31 Dec: to look at the deletions is not the right to let a stopped one go on.
+            'foundation.retention.release',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
                 ->and($row['reason'] ?? '')->not->toBe('');
         }
+    });
+
+    it('lets nobody take a report away as a file who may not run one (plan-WP-24)', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+        $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
+
+        expect($holders('admin.reports.export'))->toBe(['OPS', 'FIN', 'ML', 'ADM', 'APR'])
+            ->and(array_diff($holders('admin.reports.export'), $holders('admin.reports.run')))->toBe([])
+            ->and($byKey['admin.reports.export']['touches_health_data'])->toBeTrue();
     });
 
     it('grants the four settings edit keys as spec/03 M11 says (plan-WP-05 decision 17)', function (): void {
@@ -179,6 +200,13 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('settings.edit_content'))->toBe(['CE', 'ADM']);
     });
 
+    it('lets only an admin release a deletion the brake stopped (plan-WP-25, departure of 31 Dec)', function (): void {
+        $row = array_column(permsMatrix(), null, 'key')['foundation.retention.release'];
+
+        expect(array_keys(array_filter(permsLetters($row), fn (string $l): bool => $l[0] !== 'N' && $l !== '-')))->toBe(['ADM'])
+            ->and($row['touches_health_data'])->toBeFalse();
+    });
+
     it('lets an admin publish a text and never a content editor, and opens the message log to operations and admins (plan-WP-15)', function (): void {
         $byKey = array_column(permsMatrix(), null, 'key');
         $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
@@ -187,6 +215,15 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('support.templates.publish'))->toBe(['ADM'])
             ->and($holders('support.message_log.read'))->toBe(['OPS', 'ADM'])
             ->and($byKey['support.message_log.read']['touches_health_data'])->toBeFalse();
+    });
+
+    it('lets doctors answer a question of ours, and marks chats and complaints as health data (plan-WP-15 decision 42)', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+
+        expect(array_keys(array_filter(permsLetters($byKey['support.complaints.answer_own']), fn (string $l): bool => $l[0] === 'O')))->toBe(['DOC', 'DUT']);
+        foreach (['support.complaints.file', 'support.complaints.handle', 'support.complaints.answer_own', 'support.chat.use', 'support.chat.answer'] as $key) {
+            expect($byKey[$key]['touches_health_data'])->toBeTrue($key);
+        }
     });
 
     it('grants the three WP-09 read keys as plan-WP-09 decision 34 says, none touching health data', function (): void {

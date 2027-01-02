@@ -81,3 +81,18 @@ export async function shoot(
     const png = await page.screenshot({ base64: true, save: false });
     await kitCommands.writeEvidence(name, png, 'base64', folder);
 }
+
+/** Buttons, links and boxes of the page itself that are smaller than a finger. A box to tick or choose is pressed by its whole line. */
+export function tooSmall(): string[] {
+    const targets = document.querySelectorAll<HTMLElement>(
+        'main button:not([role=radio], [role=checkbox]), main a[href], main select, main input:not([type=radio], [type=checkbox])',
+    );
+
+    return [...targets]
+        .filter((one) => {
+            const { width, height } = one.getBoundingClientRect();
+
+            return width > 1 && height < 43.5;
+        })
+        .map((one) => `${one.tagName} "${one.textContent?.slice(0, 30)}"`);
+}

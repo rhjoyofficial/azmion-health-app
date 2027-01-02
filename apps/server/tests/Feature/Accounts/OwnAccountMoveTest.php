@@ -26,6 +26,7 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\RefundRequest;
+use App\Modules\Support\Models\ContactMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -243,6 +244,18 @@ describe('the consent of the young person', function (): void {
         'the optional text left out' => [['versions' => ['signup_required' => 1]], 'accounts_errors.consent_text_changed'],
     ]);
 
+    it('goes on when somebody wrote to the contact page with the number of the young person, and leaves that message as it is', function (): void {
+        [$holder, , , $child] = OwnMoveFixtures::family();
+        [$young] = OwnMoveFixtures::young();
+        $message = ContactMessage::factory()->create(['phone_enc' => $young->phone_enc]);
+        $row = fn (): string => (string) DB::scalar('SELECT to_jsonb(m)::text FROM contact_messages m WHERE id = ?', [$message->id]);
+        $before = $row();
+
+        OwnMoveFixtures::accept($young, OwnMoveFixtures::started($holder, $child, $young))->assertSessionHasNoErrors();
+
+        expect($child->refresh()->user_id)->toBe($young->id)->and($row())->toBe($before)->toContain($message->id);
+    });
+
     it('carries the own yes to offers when it is ticked', function (): void {
         [$holder, , , $child] = OwnMoveFixtures::family();
         [$young] = OwnMoveFixtures::young();
@@ -374,6 +387,16 @@ describe('the accept is refused, and changes nothing', function (): void {
         'words beside half of a key, which holds nothing while the other half is empty' => [['half_id' => [], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words beside a login that is not asked: WP-08' => [['login_id' => ['owner_wp' => 'WP-08'], 'words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
         'words alone' => [['words' => ['erase' => 'anonymise:words']], false, 'login_used_elsewhere'],
+        // Kept with its row until its years are over: the row is found by whoever it is about.
+        'a kept column beside the person' => [['person_id' => [], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, null],
+        'a kept column beside a login that every row has' => [['login_id' => [], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, null],
+        'a kept column beside their own login' => [['login_id' => [], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], true, 'login_used_elsewhere'],
+        'a kept column alone' => [['words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, 'login_used_elsewhere'],
+        'a kept column beside a booking only' => [['booking_id' => [], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, 'login_used_elsewhere'],
+        'a kept column beside a login that a row may lack' => [['maybe_id' => [], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, 'login_used_elsewhere'],
+        'a kept column beside an id that is no key to a login' => [['loose_id' => [], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, 'login_used_elsewhere'],
+        'a kept column beside a person who is not asked: WP-08' => [['person_id' => ['owner_wp' => 'WP-08'], 'words' => ['erase' => 'keep_until_retention:retention.operations.years']], false, 'login_used_elsewhere'],
+        'a kept column the database does not have' => [['person_id' => [], 'gone' => ['erase' => 'keep_until_retention:retention.operations.years']], false, 'login_used_elsewhere'],
     ]);
 
     it('does not see a login in a column without a row in the map, and the test of the map names that column', function (): void {
@@ -408,14 +431,24 @@ describe('the accept is refused, and changes nothing', function (): void {
 
         expect(OwnMoveFixtures::refusedFor())->toBe($reason);
     })->with([
+        // What somebody typed on the public contact page: no row of it is known to be of anybody.
+        'a message of the contact page' => [array_fill_keys(['contact_messages.name_enc', 'contact_messages.phone_enc', 'contact_messages.phone_hash', 'contact_messages.email_enc', 'contact_messages.body_enc'], []), null],
+        'a message of the contact page beside words alone' => [['contact_messages.body_enc' => [], 'payments.hold_note' => []], 'login_used_elsewhere'],
         'a payment beside its basket' => [['payments.hold_note' => [], 'checkouts.payer_user_id' => []], null],
         'a payment alone' => [['payments.hold_note' => []], 'login_used_elsewhere'],
         'a payment beside its basket, which is not asked' => [['payments.hold_note' => [], 'checkouts.payer_user_id' => ['owner_wp' => 'WP-08']], 'login_used_elsewhere'],
         'a refund beside the one it was for only' => [['refunds.rule_snapshot' => [], 'checkouts.person_id' => []], 'login_used_elsewhere'],
         'a decision beside whom it is about' => [['money_approvals.reason' => [], 'money_approvals.beneficiary_user_id' => []], null],
+        // What the map finds through other tables is passed over only when a deletion empties it, never when it is kept.
+        'a kept note of a payment beside its basket' => [['payments.hold_note' => ['erase' => 'keep_until_retention:retention.operations.years'], 'checkouts.payer_user_id' => []], 'login_used_elsewhere'],
+        'a kept decision beside whom it is about, who may be nobody' => [['money_approvals.reason' => ['erase' => 'keep_until_retention:retention.operations.years'], 'money_approvals.beneficiary_user_id' => []], 'login_used_elsewhere'],
         'a decision alone' => [['money_approvals.reason' => []], 'login_used_elsewhere'],
         'a difference beside the basket and the account of a wallet' => [['money_differences.note' => [], 'checkouts.payer_user_id' => [], 'ledger_accounts.owner_id' => []], null],
+        'a line of the bank beside the basket and the wallet money' => [['settlement_rows.resolution_note' => [], 'checkouts.payer_user_id' => [], 'wallet_payouts.user_id' => []], null],
         'a difference beside the basket only' => [['money_differences.note' => [], 'checkouts.payer_user_id' => []], 'login_used_elsewhere'],
+        // The number stays with the login through the move, and with it what waits for that number.
+        'an invitation into a call beside its consult' => [['call_invites.phone_hash' => [], 'call_invites.phone_last3' => [], 'consults.person_id' => []], null],
+        'an invitation into a call alone' => [['call_invites.phone_hash' => []], 'login_used_elsewhere'],
         'a difference with another rule' => [['money_differences.note' => ['erase' => 'delete'], 'checkouts.payer_user_id' => [], 'ledger_accounts.owner_id' => []], 'login_used_elsewhere'],
     ]);
 

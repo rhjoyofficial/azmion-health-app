@@ -158,16 +158,16 @@ describe('at a deletion', function (): void {
             // What the night finds names the paper or the account alone (CompareSums).
             $ofPaper = MoneyDifference::factory()->create(['kind' => 'paper', 'payment_id' => null, 'invoice_id' => Invoice::factory()->create(['checkout_id' => $payment->checkout_id, 'person_id' => $for->id])->id, ...$solved]);
             $ofWallet = MoneyDifference::factory()->create(['kind' => 'ledger', 'payment_id' => null, 'ledger_account_id' => app(LedgerAccounts::class)->forOwner('2200-patient-wallet', 'user', $payer->id), ...$solved]);
-            $settled = SettlementRow::factory()->create(['payment_id' => $payment->id]);
+            $settled = SettlementRow::factory()->create(['payment_id' => $payment->id, 'resolution_note' => MONEY_WORDS]);
             $ofReport = MoneyDifference::factory()->create(['payment_id' => null, 'settlement_row_id' => $settled->id, ...$solved]);
             $all = [$ofPayment, $ofRefund, $ofPaper, $ofWallet, $ofReport];
 
             return static fn (): array => ['payment' => $payment->refresh()->hold_note, 'refund' => $refund->refresh()->rule_snapshot, 'due' => $due->refresh()->waive_reason,
-                'approval' => $approval->refresh()->reason, 'differences' => array_map(static fn (MoneyDifference $one): ?string => $one->refresh()->note, $all)];
+                'approval' => $approval->refresh()->reason, 'line' => $settled->refresh()->resolution_note, 'differences' => array_map(static fn (MoneyDifference $one): ?string => $one->refresh()->note, $all)];
         };
-        $this->full = ['payment' => MONEY_WORDS, 'refund' => ['rule_bp' => 10000, 'note' => MONEY_WORDS, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => MONEY_WORDS, 'approval' => MONEY_WORDS,
+        $this->full = ['payment' => MONEY_WORDS, 'refund' => ['rule_bp' => 10000, 'note' => MONEY_WORDS, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => MONEY_WORDS, 'approval' => MONEY_WORDS, 'line' => MONEY_WORDS,
             'differences' => array_fill(0, 5, MONEY_WORDS)];
-        $this->empty = ['payment' => null, 'refund' => ['rule_bp' => 10000, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => '(erased)', 'approval' => '(erased text)', 'differences' => array_fill(0, 5, '(erased text)')];
+        $this->empty = ['payment' => null, 'refund' => ['rule_bp' => 10000, 'sent_at' => '2027-01-15T06:00:00Z'], 'due' => '(erased)', 'approval' => '(erased text)', 'line' => '(erased text)', 'differences' => array_fill(0, 5, '(erased text)')];
     });
 
     it('loses every word about the payer, keeps the rows, and says so', function (): void {
@@ -216,6 +216,7 @@ describe('at a deletion', function (): void {
             }
         }
         sort($columns);
-        expect($columns)->toBe(['money_approvals.reason', 'money_differences.note', 'patient_dues.waive_reason', 'payments.hold_note', 'refund_requests.answer', 'refund_requests.reason', 'refunds.rule_snapshot']);
+        expect($columns)->toBe(['money_approvals.reason', 'money_differences.note', 'patient_dues.waive_reason', 'payments.hold_note', 'refund_requests.answer', 'refund_requests.reason', 'refunds.rule_snapshot',
+            'settlement_rows.resolution_note', 'wallet_adjustments.reason', 'wallet_payouts.account_enc', 'wallet_payouts.account_name']);
     });
 });

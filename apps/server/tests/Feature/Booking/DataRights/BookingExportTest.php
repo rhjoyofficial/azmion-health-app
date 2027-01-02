@@ -18,7 +18,10 @@ use App\Modules\Booking\Models\BookingMove;
 use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Booking\Models\IntakeForm;
 use App\Modules\Booking\Models\IntakeFormTemplate;
+use App\Modules\Booking\Models\NoShowRecord;
+use App\Modules\Booking\Models\QueueEntry;
 use App\Modules\Booking\Models\VoiceNote;
+use App\Modules\DoctorPortal\Models\BookingIntervention;
 use Database\Seeders\Booking\IntakeTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -26,7 +29,10 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\BookingFixtures;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\DoctorOutFixtures;
 use Tests\Support\IntakeFixtures;
+use Tests\Support\OfficeFixtures;
+use Tests\Support\PassMoneyStandIn;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 use Tests\Support\RuleSetFixtures;
@@ -214,7 +220,8 @@ it('asks the same number of questions for one booking and for forty', function (
     $one = $asked();
     $book(39);
 
-    expect($asked())->toBe($one)->and($one)->toBeLessThan(25);
+    // 25 different questions: the doctor who could not come and the referrals each brought one of their own.
+    expect($asked())->toBe($one)->and($one)->toBeLessThan(26);
 });
 
 it('has a word in both languages for every state, reason and kind it can meet', function (): void {
@@ -224,7 +231,9 @@ it('has a word in both languages for every state, reason and kind it can meet', 
         ...array_map(fn (string $one): string => "booking_refund_state.{$one}", ['not_yet', 'second_person', 'on_its_way', 'given_back', 'nothing']),
         'booking_refund_to.original_method', 'booking_refund_to.wallet', 'booking_refund_netted', 'booking_mode.video', 'booking_mode.audio',
         'booking_label.first', 'booking_label.follow_up', 'booking_label.bmdc_follow_up', 'booking_danger.clear', 'booking_danger.emergency_shown',
-        'booking_by.office', 'booking_by.system', 'booking_by.helper', 'booking_to', 'booking_seconds', 'booking_recording_on_page',
+        'booking_by.office', 'booking_by.system', 'booking_by.helper', 'booking_by.doctor', 'booking_doctor_out.cancel', 'booking_doctor_out.pass',
+        'booking_doctor_out.reschedule', 'booking_pass.pending', 'booking_pass.accepted', 'booking_pass.declined', 'booking_pass.lapsed', 'booking_pass.not_needed',
+        'booking_to', 'booking_seconds', 'booking_recording_on_page', 'booking_status.call_not_held', 'booking_alert_call',
     ];
     $missing = [];
     foreach (['bn', 'en'] as $locale) {
@@ -236,4 +245,60 @@ it('has a word in both languages for every state, reason and kind it can meet', 
     }
 
     expect($missing)->toBe([]);
+});
+
+it('tells what was done when the doctor could not come, and never why (plan-WP-19 decision 19)', function (): void {
+    PassMoneyStandIn::bind();
+    $login = DoctorOutFixtures::login($this->doctor);
+    DoctorOutFixtures::works($this->doctor);
+    $passed = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-18 09:00');
+    // Both before the first leave: a leave asks the plan again, and the plan makes this time itself.
+    $gone = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor, '2027-01-19 09:00');
+    DoctorOutFixtures::pass($login, $passed, DoctorOutFixtures::colleague($this->doctor, 500, '2027-01-18 09:00'), 500, at: '2027-01-18 09:00');
+    DoctorOutFixtures::cancel($login, $gone);
+    $reason = (string) BookingIntervention::query()->firstOrFail()->reason;
+
+    [$all, $lines] = wp12a_e_copy($this->user, $this->person);
+    $out = array_values(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'The doctor could not come: ')));
+
+    expect($reason)->not->toBe('')
+        ->and($all)->not->toContain($reason)
+        ->and($out)->toHaveCount(2)
+        ->and(implode(' ', $out))->toContain('another doctor at the same time')->toContain('without a higher price')->toContain('cancelled')
+        // The same time with another doctor is no change of the time.
+        ->and(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Time changed: ')))->toBe([])
+        ->and(implode(' ', array_filter($lines, fn (string $line): bool => str_starts_with($line, 'Cancelled: '))))->toContain('the doctor');
+});
+
+it('says how long somebody waited in the line, and that a consult was missed and what the office did about it', function (): void {
+    $staff = User::factory()->kind('staff')->create();
+    $booking = fn (string $status, string $created): Booking => Booking::factory()->instant()->create(['person_id' => $this->person->id, 'status' => $status, 'created_at' => $created]);
+    $taken = $booking('completed', '2027-01-14 03:00:00+00');
+    QueueEntry::factory()->create(['booking_id' => $taken->id, 'entered_at' => '2027-01-14 03:00:00+00', 'status' => 'done', 'assigned_doctor_id' => $this->doctor, 'assigned_at' => '2027-01-14 03:12:40+00',
+        'assigned_how' => 'offer_accepted', 'ended_at' => '2027-01-14 03:40:00+00']);
+    $left = $booking('cancelled', '2027-01-13 03:00:00+00');
+    QueueEntry::factory()->create(['booking_id' => $left->id, 'entered_at' => '2027-01-13 03:00:00+00', 'status' => 'left', 'ended_at' => '2027-01-13 03:05:00+00']);
+    $waiting = $booking('in_queue', '2027-01-15 05:50:00+00');
+    QueueEntry::factory()->create(['booking_id' => $waiting->id, 'entered_at' => '2027-01-15 05:50:00+00', 'status' => 'waiting']);
+    NoShowRecord::factory()->create(['booking_id' => $taken->id, 'party' => 'patient', 'detected_at' => '2027-01-14 03:30:00+00', 'overridden_at' => '2027-01-14 05:00:00+00', 'overridden_by' => $staff->id,
+        'override_reason' => 'Her neighbour Jamal says the power was out']);
+    NoShowRecord::factory()->create(['booking_id' => $left->id, 'party' => 'doctor', 'detected_at' => '2027-01-13 03:30:00+00']);
+    // The line and the missed consult of somebody else.
+    QueueEntry::factory()->create(['entered_at' => '2027-01-12 03:00:00+00']);
+    NoShowRecord::factory()->create(['detected_at' => '2027-01-12 03:00:00+00']);
+
+    [$all, $lines, $resources] = wp12a_e_copy($this->user, $this->person);
+
+    $mine = array_values(array_filter($lines, fn (string $line): bool => preg_match('/^(In the line|Missed consult)/', $line) === 1));
+    $extensions = array_map(fn (array $one): array => array_column($one['extension'], null, 'url'), array_column(wp12a_e_only($resources, 'Appointment'), null, 'id'));
+    expect($mine)->toBe([
+        'In the line: 2027-01-15 11:50 · still waiting',
+        'In the line: 2027-01-14 09:00 · 12 · minutes',
+        'Missed consult: 2027-01-14 09:30 · the patient did not come · changed by our office · 2027-01-14 11:00',
+        'In the line: 2027-01-13 09:00 · 5 · minutes',
+        'Missed consult: 2027-01-13 09:30 · the doctor did not come',
+    ])->and($all)->not->toContain('Jamal')
+        ->and($extensions[$taken->id]['urn:dorodi:waited-seconds']['valueInteger'])->toBe(760)
+        ->and($extensions[$left->id]['urn:dorodi:waited-seconds']['valueInteger'])->toBe(300)
+        ->and($extensions[$waiting->id])->not->toHaveKey('urn:dorodi:waited-seconds');
 });

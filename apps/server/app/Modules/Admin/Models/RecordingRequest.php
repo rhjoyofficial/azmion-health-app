@@ -24,9 +24,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $recording_id
  * @property string $requested_by
  * @property string $requester_kind
- * @property string $reason
+ * @property string|null $reason_enc what the patient wrote; null after a deletion (ForgetWishes)
  * @property string $status
  * @property string|null $approved_by
+ * @property string|null $delivered_by never the one who approved
  * @property string|null $decision_reason
  * @property string|null $delivery_method
  * @property string|null $replay_id
@@ -45,10 +46,13 @@ final class RecordingRequest extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['reason_enc'];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'reason_enc' => 'encrypted',
             'delivered_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Files\Bucket;
 use App\Core\Files\FileStore;
@@ -19,6 +20,7 @@ use App\Modules\Foundation\Models\ExportJob;
 use App\Modules\Vault\DataRights\VaultSection;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -113,12 +115,17 @@ function xfiEntries(ExportJob $job): array
     return $entries;
 }
 
-/** The temp files this process holds open. The folder itself is no measure: the tests of other processes write there too. @return list<string> */
+/**
+ * The temp files this process holds open. The folder itself is no measure: the tests of other processes write there too. In a parallel run
+ * the runner (ParaTest) keeps three files of its own open in the folder paratest_*: they are not ours.
+ *
+ * @return list<string>
+ */
 function xfiTempFiles(): array
 {
     $open = array_map(fn (string $link): string => (string) @readlink($link), glob('/proc/self/fd/*') ?: []);
 
-    return array_values(array_filter($open, fn (string $path): bool => str_starts_with($path, sys_get_temp_dir())));
+    return array_values(array_filter($open, fn (string $path): bool => str_starts_with($path, sys_get_temp_dir()) && ! str_starts_with($path, sys_get_temp_dir().'/paratest_')));
 }
 
 function xfiExportFiles(): int
@@ -164,6 +171,13 @@ it('has the words of the health records in both languages', function (string $lo
         expect(__("accounts_export.value.vault_source.{$word}", [], $locale))->not->toContain('accounts_export');
     }
 })->with([['bn', 'স্বাস্থ্য রেকর্ড', 'কাগজের প্রেসক্রিপশন'], ['en', 'Health records', 'paper prescription']]);
+
+it('has a heading in both languages for every part of the copy, whichever module gives it', function (string $locale): void {
+    $keys = array_map(static fn (PersonDataSection $section): string => 'accounts_export.section.'.str_replace('.', '_', $section->key()), app(PersonDataRegistry::class)->sections());
+
+    // Without its word the page shows a piece of the English key instead.
+    expect(array_values(array_filter($keys, static fn (string $key): bool => ! Lang::has($key, $locale, false))))->toBe([])->and(count($keys))->toBeGreaterThan(7);
+})->with(['en', 'bn']);
 
 it('fails the whole export for a file that may not go in, and leaves none out in silence', function (Closure $file, string $says): void {
     $good = xfiPage($this->person, 'a good page');
@@ -293,7 +307,7 @@ it('makes a copy with 100 pages in less than 64 MB of memory and far below the t
         ->and(StoredFile::query()->findOrFail($job->file_id)->size_bytes)->toBeGreaterThan(70_000_000);
 });
 
-it('knows the shape of a document and of a value', function (array $resource, array $errors): void {
+it('knows the shape of a document, of a value and of a referral', function (array $resource, array $errors): void {
     $patient = ['resourceType' => 'Patient', 'id' => 'p1', 'name' => [['text' => 'Rahima']]];
     $bundle = fn (array $resource): array => ['resourceType' => 'Bundle', 'type' => 'collection', 'entry' => [['resource' => $patient], ['resource' => ['id' => 'x', ...$resource]]]];
 
@@ -306,6 +320,7 @@ it('knows the shape of a document and of a value', function (array $resource, ar
         'content' => [['attachment' => ['contentType' => 'image/jpeg', 'url' => 'files/1-1.jpg']]]];
     $value = ['resourceType' => 'Observation', 'status' => 'final', 'subject' => ['reference' => 'Patient/p1'], 'code' => ['text' => 'Glucose'], 'effectiveDateTime' => '2027-01-15',
         'valueQuantity' => ['value' => 5.4, 'unit' => 'mmol/L']];
+    $asked = ['resourceType' => 'ServiceRequest', 'status' => 'draft', 'intent' => 'proposal', 'subject' => ['reference' => 'Patient/p1']];
 
     return [
         'a document' => [$document, []],
@@ -322,6 +337,10 @@ it('knows the shape of a document and of a value', function (array $resource, ar
         'a value without a code' => [['code' => []] + $value, ['code']],
         'a value that is no number' => [['valueQuantity' => ['value' => '5.4', 'unit' => 'mmol/L']] + $value, ['valueQuantity']],
         'a value without a unit' => [['valueQuantity' => ['value' => 5.4]] + $value, ['valueQuantity']],
+        'a referral' => [$asked, []],
+        'a referral of somebody else' => [['subject' => ['reference' => 'Patient/p2']] + $asked, ['subject.reference']],
+        'a referral with an unknown status' => [['status' => 'proposed'] + $asked, ['status']],
+        'a referral without an intent' => [array_diff_key($asked, ['intent' => 1]), ['intent']],
         'a value with a broken day' => [['effectiveDateTime' => 'yesterday'] + $value, ['effectiveDateTime']],
     ];
 });

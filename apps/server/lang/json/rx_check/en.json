@@ -1,0 +1,21 @@
+{
+    "rx_check.unsorted": "{content}: no rule for this content yet.",
+    "rx_check.rule": "{content}: {reason}",
+    "rx_check.no_contents": "{name}: no known content. Choose the contents from the list.",
+    "rx_check.never": "{content}: never by telemedicine. Take this line out.",
+    "rx_check.left_list": "{name}: no longer on the medicine list.",
+    "rx_check.allergy": "{content}: the patient has an allergy written down: {words}.",
+    "rx_check.allergy_unknown": "The patient wrote: \"{words}\". The app cannot check this.",
+    "rx_check.double": "{content} is in {other} too. The patient would take it twice.",
+    "rx_check.double_running": "{content} is in {other} too, which still runs (prescription {number}).",
+    "rx_check.double_shown": "{content} is in {other} too, which still runs. The patient told you about it.",
+    "rx_check.pair": "{a} and {b} (in {other}): {text}",
+    "rx_check.pair_running": "{a} and {b} (in {other}, which still runs, prescription {number}): {text}",
+    "rx_check.pair_shown": "{a} and {b} (in {other}, which still runs, the patient told you about it): {text}",
+    "rx_check.really": "{name}: really {amount} at one time?",
+    "rx_check.other_content": "{name} names something else: {word}. Take the medicine from the list, or write another name.",
+    "rx_check.on_list": "{name} is on the medicine list. Take it from there.",
+    "rx_check.forbidden_words": "Your words name {content}. That is never prescribed by telemedicine.",
+    "rx_check.shown_record": "This medicine may not go together with a medicine the patient has shown to the doctor.",
+    "rx_check.shown_answer": "The doctor has answered. The words are kept apart, because they may name that medicine."
+}

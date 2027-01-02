@@ -17,10 +17,10 @@ interface MoneyBack
     public function of(array $bookingIds): array;
 
     /**
-     * What a cancel gives back now: an open due of the booking is closed first.
+     * What a cancel gives back now: an open due of the booking is closed first and is not in it. Each login gets back what it paid.
      *
      * @param  array<string, array{feeTaka: int, bp: int}>  $shares  by booking
-     * @return array<string, array{backTaka: int, dueTaka: int}> by booking; the due that is taken off is not in what comes back
+     * @return array<string, array{backTaka: int, dueTaka: int, payerIds: list<string>}> by booking
      */
     public function offered(array $shares): array;
 }

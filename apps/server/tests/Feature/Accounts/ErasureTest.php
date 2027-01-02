@@ -472,15 +472,20 @@ it('writes in the audit that it happened, with ids and times and no name', funct
 /** Tables with a column that looks personal and that hold nothing of a patient, or only through a parent a later part erases. */
 const ERASE_ELSEWHERE = [
     // Rows of a parent that is mapped: while the parent's work package has not built its part, a person with a row there is not erased.
-    'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'consult_notes' => 'consults',
+    'ai_chat_messages' => 'ai_chat_sessions', 'ai_draft_diffs' => 'ai_drafts', 'ai_draft_items' => 'ai_drafts', 'ai_live_prompts' => 'consults', 'complaint_events' => 'complaints', 'complaint_statements' => 'complaints', 'consult_notes' => 'consults',
     'critical_alerts' => 'consults', 'incident_events' => 'incidents', 'intake_forms' => 'bookings', 'payment_events' => 'checkouts', 'payments' => 'checkouts', 'prescription_tests' => 'prescriptions',
-    'prescription_versions' => 'prescriptions', 'quality_reviews' => 'consults', 'referrals' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
+    'prescription_change_watch' => 'prescriptions', 'prescription_private_warnings' => 'prescriptions', 'prescription_starts' => 'prescriptions',
+    'prescription_versions' => 'prescriptions', 'prescription_warnings' => 'prescriptions', 'quality_reviews' => 'consults', 'service_order_events' => 'service_orders', 'transcript_segments' => 'consults',
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
-    'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null, 'job_batches' => null, 'jobs' => null,
+    'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null,
+    // What a medicine holds, its other names and groups, and which of our people decided about it.
+    'ingredient_decisions' => null, 'ingredient_groups' => null, 'ingredient_names' => null, 'ingredients' => null, 'job_batches' => null, 'jobs' => null,
     // failed_jobs: the payloads are encrypted, and `queue:prune-failed` empties it after 30 days (routes/console.php).
     // Who sent a film and who promised for it: a doctor or a member of staff, never a patient (the list of actors in person-data-map.php).
     'health_video_statements' => null, 'health_video_uploads' => null,
+    // The account of a doctor that a payout went to, never one of a patient (WP-13c wipes it).
+    'payout_items' => null,
     'ledger_accounts' => null, 'medicine_rules' => null, 'medicines' => null, 'notification_templates' => null, 'partners' => null, 'rule_set_contributors' => null, 'token_earn_rules' => null,
 ];
 
@@ -547,7 +552,7 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     $kept = array_filter(array_merge(...array_values($outcome)), fn (string $line): bool => str_contains($line, ' kept'));
     expect(count($kept))->toBeGreaterThan(12);
     foreach ($kept as $line) {
-        expect($line)->toMatch('/plan-WP-(08|12|13|18) decisions? \d+/');
+        expect($line)->toMatch('/plan-WP-(08|12|13|14|15|16|17|18|19|21|22|24) decisions? \d+/');
     }
 });
 
@@ -567,7 +572,7 @@ it('counts what it keeps by every column that leads to the person, and says so a
     [$user, $person] = PeopleFixtures::patient();
     // They opened the record of somebody else, passed a limit once, and a hold lay on a consult of theirs.
     DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => $user->id, 'role' => 'PAT', 'person_id' => $child->id, 'subject_type' => 'persons', 'subject_id' => $child->id, 'basis' => 'acting_for']);
-    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries']);
+    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries'], 4);
     $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id, 'status' => 'completed'])->id]);
     $hold = LegalHold::factory()->onConsult($consult->id)->create();
     $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
@@ -584,6 +589,8 @@ it('counts what it keeps by every column that leads to the person, and says so a
  * office typed are emptied and the form stays with the health record; the other two reasons are words of the program.
  */
 const ERASE_TYPED = [
+    // WP-19: what the doctor or the office typed when the doctor could not come. It is emptied; what happened stays with the consult (BookingErasureTest).
+    'booking_interventions' => ['reason'],
     'audit_logs' => ['reason'], 'booking_status_history' => ['reason'], 'bookings' => ['cancel_reason', 'refund_reason'], 'intake_forms' => ['answers_enc'],
     'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
     'message_logs' => ['body_enc', 'reason', 'to_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
@@ -591,10 +598,41 @@ const ERASE_TYPED = [
     'users' => ['email', 'phone_enc'],
     // WP-13: the answer of the office beside it goes too (RefundRequestDataTest); its name is no name this search knows.
     'refund_requests' => ['reason'],
+    // WP-12: why the office changed a missed consult (BookingErasureTest).
+    'no_show_records' => ['override_reason'],
+    // WP-12c: why a doctor sent the patient on; it stays with the health record, like the form (ReferralDataRightsTest).
+    'referrals' => ['reason_enc'],
     // What the office wrote about a payer (MoneyDataTest); the note of a refund lies inside its snapshot.
-    'money_approvals' => ['reason'], 'money_differences' => ['note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
+    'money_approvals' => ['reason'], 'money_differences' => ['note'], 'settlement_rows' => ['resolution_note'], 'patient_dues' => ['waive_reason'], 'payments' => ['hold_note'],
+    // WP-15 decisions 40 and 43: a complaint and a conversation must be provable, so the words stay for their years, under a login without a
+    // name. Of the contact page nobody knows whose the words are; they go after a year (SupportDataTest).
+    'complaints' => ['description_enc', 'resolution_enc'], 'support_messages' => ['body_enc'], 'support_tasks' => ['outcome_note_enc'],
+    'contact_messages' => ['body_enc', 'email_enc', 'name_enc', 'outcome_note_enc', 'phone_enc'],
+    // WP-15c, decision 39: the words of a review are deleted, the stars stay as a number (ReviewDataTest).
+    'reviews' => ['comment', 'comment_enc'],
+    // WP-13b: why staff changed a wallet, and the account that money of it went to; its last four digits stay with the money (MoneyDataTest).
+    // WP-25: what staff noted when they decided about a line of misuse; it stays with the line for its years, and the page asks for no name.
+    'fraud_signals' => ['decided_note'],
+    'wallet_adjustments' => ['reason'], 'wallet_payouts' => ['account_enc'],
+    // WP-19: the words of a chat stay with the health record; why a doctor gave it back is emptied (ChatsTest).
+    'doctor_chat_messages' => ['body_enc'], 'doctor_chats' => ['release_reason'],
     // WP-18: the name of a file is emptied by the section of the vault, whichever module stored it.
     'files' => ['original_name_enc'],
+    // WP-19: why a doctor opened the record in an emergency and what the office said of it stay with the access log, for its years (EmergencyReviewTest).
+    'emergency_accesses' => ['reason', 'review_note_enc'],
+    // WP-24: what was reported, found and done stays with the incident for its years (IncidentsDataTest).
+    'incidents' => ['actions_enc', 'description_enc', 'root_cause_enc'], 'incident_events' => ['note_enc'],
+    // WP-22: where they live and who came to them (OrdersAtDeletionTest).
+    'service_orders' => ['address_enc', 'visitor_name_enc', 'visitor_phone_enc'],
+    // WP-20: what the AI wrote about them (WordsAreErasedTest).
+    'ai_drafts' => ['content_enc'],
+    // WP-16: what was written beside a call, and what the doctor said about how it ended: they stay sealed with the health record, and the
+    // outcome says so (CallRightsTest).
+    // WP-17: so does the reason a doctor gave for closing without a prescription.
+    'call_messages' => ['body_enc'], 'consults' => ['close_reason_enc', 'service_outcome_note'],
+    // WP-16: why somebody asked to see a recording again, what the office answered, and the remarks of a review are emptied. Why staff opened
+    // a recording stays as typed, in a log nobody can change: it is the proof of who saw it and why (CallRightsTest).
+    'recording_requests' => ['reason_enc', 'decision_reason'], 'quality_reviews' => ['comments_enc'], 'recording_access_logs' => ['reason'],
 ];
 
 /** Of the same shape, but a secret or a word of the program; all of them go with the login. */
@@ -607,6 +645,16 @@ const ERASE_SECRETS = [
 // WP-13: words of the program in the records of the money, which stay. The page of the bank is empty when an attempt ends (a CHECK), and an open one blocks the deletion.
 const ERASE_NOBODY_WROTE = [
     'ledger_accounts' => ['name'], 'payments' => ['hold_reason', 'page_address_enc', 'unused_reason'], 'refunds' => ['reason_code'],
+    // The new account of a doctor who has left: empty once the question is answered (a CHECK), and an open question about this login blocks its deletion.
+    'money_approvals' => ['account_enc'],
+    // WP-16: why somebody could not come in or was taken out, each a word of a list in the database.
+    'call_participants' => ['removed_reason', 'tried_reason'],
+    // WP-24: why a report was not made, a word of ours.
+    'export_jobs' => ['failed_reason'],
+    // WP-15c: why a review is not shown, a word of the list of the desk (ReviewReasons).
+    'reviews' => ['reject_reason'],
+    // WP-22: why money goes back, a step of the history and why a lab took a report back, each a word of a list.
+    'service_orders' => ['refund_reason'], 'service_order_events' => ['note'], 'vault_items' => ['withdrawn_reason'],
 ];
 
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {

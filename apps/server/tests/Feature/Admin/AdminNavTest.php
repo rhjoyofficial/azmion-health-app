@@ -29,13 +29,40 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-22: the orders of the own partner (AD-62).
+    'partner-orders' => ['operations > partner-orders', '/admin/partner/orders', ['services.partner_orders.manage']],
+    // WP-22: the partners themselves (AD-47).
+    'partners' => ['operations > partners', '/admin/partners', ['services.partners.manage']],
+    // WP-22b: all orders at the partners (AD-49).
+    'service-orders' => ['operations > service-orders', '/admin/service-orders', ['services.orders.track']],
     // WP-12: the bookings (AD-15).
     'bookings' => ['operations > bookings', '/admin/bookings', ['booking.bookings.read_office']],
+    // WP-24c: a health worker beside a patient (AD-64).
+    'help-patients' => ['operations > help-patients', '/hw', ['accounts.assist.lookup_phone']],
+    // WP-16: the calls of a day, and what waits for the office.
+    'consults' => ['operations > consults', '/admin/consults', ['calls.quality.read']],
+    'consults-waiting' => ['operations > consults-waiting', '/admin/consults/waiting', ['booking.no_shows.override']],
+    // WP-15b: the support desk (AD-17, AD-18).
+    'support' => ['operations > support', '/admin/support', ['support.chat.answer']],
+    'complaints' => ['operations > complaints', '/admin/complaints', ['support.complaints.handle']],
+    // WP-15c: reviews before they are public (AD-19), and the notes of the doctors.
+    'reviews' => ['operations > reviews', '/admin/reviews', ['support.reviews.moderate']],
+    'consult-notes' => ['operations > consult-notes', '/admin/consult-notes', ['support.complaints.handle']],
+    'contact' => ['operations > contact', '/admin/support/contact', ['support.chat.answer', 'support.complaints.handle']],
+    'support-tasks' => ['operations > support-tasks', '/admin/support/tasks', ['support.call_tasks.work']],
     // WP-08 (plan-WP-08, Files, Web): the patient side of operations, the consent texts and the consent log.
     'patient-lookup' => ['operations > patient-lookup', '/admin/accounts', ['accounts.patient_lookup']],
     'phone-moves' => ['operations > phone-moves', '/admin/phone-moves', ['accounts.phone_move.approve']],
     'data-requests' => ['operations > data-requests', '/admin/data-requests', ['accounts.data_rights.process']],
     'legal-holds' => ['operations > legal-holds', '/admin/legal-holds', ['foundation.legal_holds.manage']],
+    // WP-16b: how calls are recorded, who asked to see one again, and the quality reviews.
+    'recording-rules' => ['operations > recording-rules', '/admin/recording-rules', ['calls.recording_mode.change']],
+    'recording-requests' => ['operations > recording-requests', '/admin/recording-requests', ['calls.recording_requests.approve', 'calls.recording_requests.deliver']],
+    'quality-reviews' => ['operations > quality-reviews', '/admin/quality-reviews', ['admin.quality_review.run']],
+    // WP-19 (plan-WP-19 decision 23).
+    'emergency-access' => ['operations > emergency-access', '/admin/emergency-access', ['foundation.emergency_access.review']],
+    'incidents' => ['operations > incidents', '/admin/incidents', ['admin.incidents.investigate']],
+    'incident' => ['operations > incident', '/admin/incidents/new', ['admin.incidents.report']],
     'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
     'doctors' => ['operations > doctors', '/admin/doctors', [
         'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
@@ -44,15 +71,22 @@ const ADMIN_NAV_LEAVES = [
     'specialities' => ['operations > specialities', '/admin/specialities', ['doctors.specialities.manage', 'payments.settings.change']],
     // WP-11: the duty roster.
     'duty-roster' => ['operations > duty-roster', '/admin/roster', ['doctors.roster.manage']],
+    // WP-17: what a medicine holds.
+    'medicine-contents' => ['clinical > medicine-contents', '/admin/contents', ['prescriptions.medicine_rules.edit']],
     // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
     // Settings, so helplines and hospitals sit there).
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
     'danger-signs' => ['clinical > danger-signs', '/admin/rule-data/danger-signs', ['admin.clinical_rules.read']],
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
+    // WP-21: the approved texts of the patient helper.
+    'helper-topics' => ['clinical > helper-topics', '/admin/rule-data/helper-topics', ['admin.clinical_rules.read']],
+    'medicine-explanations' => ['clinical > medicine-explanations', '/admin/rule-data/medicine-explanations', ['admin.clinical_rules.read']],
     // WP-13: money, for finance.
     'money' => ['finance > money', '/admin/money', ['payments.ledger.read']],
     // WP-13a: the receipts, invoices and credit notes.
     'money-papers' => ['finance > money-papers', '/admin/money/papers', ['payments.ledger.read']],
+    // WP-14a: what we give away.
+    'perks' => ['services > perks', '/admin/perks/coupons', ['perks.settings.manage']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
     // WP-10 (decision 22a): the topics of the blog.
@@ -60,6 +94,7 @@ const ADMIN_NAV_LEAVES = [
     // WP-23: the health videos (AD-67) and the approval (AD-69); the topics are reached from the first one.
     'videos' => ['content > videos', '/admin/videos', ['education.reports.read']],
     'video-reviews' => ['content > video-reviews', '/admin/videos/review', ['education.doctor_videos.decide']],
+    'video-reports' => ['content > video-reports', '/admin/videos/reports', ['education.reports.read']],
     'consent-texts' => ['content > consent-texts', '/admin/consent-texts', ['accounts.consent_texts.publish']],
     // WP-15: the texts of our messages, and which message went (below, with the reports).
     'message-texts' => ['content > message-texts', '/admin/message-texts', ['support.templates.edit']],
@@ -67,15 +102,29 @@ const ADMIN_NAV_LEAVES = [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',
     ]],
+    // WP-20a: the AI (AD-31).
+    'ai' => ['settings > ai', '/admin/ai', ['ai.switches.change', 'ai.usage.read']],
     'roles' => ['settings > roles', '/admin/roles', ['foundation.roles.manage']],
     'staff' => ['settings > staff', '/admin/staff', ['foundation.users.lock']],
     'staff-approvals' => ['settings > staff-approvals', '/admin/staff-approvals', ['foundation.roles.manage']],
     'areas' => ['settings > areas', '/admin/areas', ['admin.areas.manage']],
+    // WP-15b: who is woken by a danger word.
+    'alarm-phones' => ['settings > alarm-phones', '/admin/support/alarm-phones', ['settings.edit']],
     'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
     'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
     'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
+    // WP-24: the reports, and each of them as a file.
+    'reports-run' => ['reports > reports-run', '/admin/reports', ['admin.reports.run']],
+    'report-files' => ['reports > report-files', '/admin/exports', ['admin.reports.export']],
     'consent-log' => ['reports > consent-log', '/admin/consent-log', ['accounts.consent_log.read']],
     'message-log' => ['reports > message-log', '/admin/message-log', ['support.message_log.read']],
+    // WP-25: what was deleted after its time (AD-58).
+    'deletions' => ['reports > deletions', '/admin/deletions', ['foundation.backups.read_status']],
+    // WP-25: the list of misuse (AD-24).
+    'fraud' => ['reports > fraud', '/admin/fraud', ['foundation.fraud.work']],
+    // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
+    'audit-log' => ['reports > audit-log', '/admin/audit', ['foundation.audit.read']],
+    'recording-views' => ['reports > recording-views', '/admin/recording-views', ['foundation.audit.read']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 
@@ -213,7 +262,7 @@ it('is a page with a route and keys, or a group with children: never both, never
             expect(array_key_exists('href', $node))->toBeFalse("{$where}: a group opens and folds, it is not a page")
                 ->and(array_key_exists('permissions', $node))->toBeFalse("{$where}: a group shows when one of its items shows");
         } else {
-            expect($node['href'] ?? '')->toMatch('#\A/admin(/[a-z0-9-]+)*\z#', "{$where}: an item opens an admin page")
+            expect($node['href'] ?? '')->toMatch('#\A/(admin(/[a-z0-9-]+)*|hw)\z#', "{$where}: an item opens an admin page")
                 ->and($node['permissions'] ?? [])->not->toBe([], "{$where}: an item with no permission key would show to everyone");
         }
     }

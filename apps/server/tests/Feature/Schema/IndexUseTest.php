@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Calls\Models\RecordingAccessLog;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\DoctorEarning;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Perks\Models\TokenLot;
+use App\Modules\Services\Models\ServiceOrder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
 
@@ -30,6 +34,24 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         // Since plan-WP-13 a second index has the same condition (one open attempt per basket). With rows the right one is cheaper.
         Payment::factory()->count(40)->create();
     }
+    if (is_string($index) && str_starts_with($index, 'recording_access_logs_')) {
+        // Since plan-WP-25 a second index is sorted by the time alone (the end of the years). With rows, all of them ended, the right one is cheaper.
+        RecordingAccessLog::factory()->count(40)->create(['started_at' => '2026-12-01 10:00+00', 'ended_at' => '2026-12-01 10:05+00']);
+    }
+    if ($index === 'service_orders_person_index') {
+        // Since plan-WP-22 a second index is sorted by the time alone. With rows the one of the person is cheaper.
+        ServiceOrder::factory()->count(40)->create();
+    }
+    if ($index === 'token_lots_fifo_index') {
+        // Since plan-WP-14 a second index has the same condition (lots whose last day is over).
+        IndexPlan::clean('token_lots');
+        TokenLot::factory()->count(40)->create();
+    }
+    if ($index === 'doctor_earnings_doctor_index') {
+        // Since plan-WP-19 a second index is sorted by the time alone. With the earnings of other doctors the one of the doctor is cheaper.
+        IndexPlan::clean('doctor_earnings');
+        DoctorEarning::factory()->count(40)->create();
+    }
     $plan = IndexPlan::of($sql, $bindings);
 
     // Where spec/02 builds two indexes that both serve the query, either is right; which one the planner picks
@@ -37,6 +59,67 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     expect(collect((array) $index)->contains(fn (string $name): bool => str_contains($plan, $name)))
         ->toBeTrue("no expected index in the plan:\n{$plan}");
 })->with([
+    // plan-WP-16, "Every real query and its index" (the video call).
+    'WP-16: rooms ended by us that the call server still holds' => [
+        'SELECT id FROM call_sessions WHERE ended_at IS NOT NULL AND closed_at IS NULL ORDER BY ended_at LIMIT 200', [], 'call_sessions_unclosed_index',
+    ],
+    'WP-16: open questions whose clock has run out' => [
+        'SELECT consult_id FROM call_sessions WHERE decide_until <= now() AND decided_at IS NULL ORDER BY decide_until LIMIT 200', [], 'call_sessions_decide_index',
+    ],
+    'WP-16: recordings that are not settled yet' => [
+        "SELECT consult_id FROM recordings WHERE status IN ('recording','processing') AND created_at < now() ORDER BY created_at LIMIT 200", [], 'recordings_unsettled_index',
+    ],
+    'WP-16: pieces whose clear file may still lie somewhere' => [
+        'SELECT id FROM recording_tracks WHERE clear_deleted_at IS NULL AND created_at < now() ORDER BY created_at LIMIT 200', [], 'recording_tracks_unclean_index',
+    ],
+    'WP-16: pictures whose time is over' => [
+        'SELECT id FROM recordings WHERE deleted_at IS NULL AND video_retention_until <= now() ORDER BY video_retention_until LIMIT 100', [], 'recordings_video_retention_index',
+    ],
+    'WP-16: copies whose time is over' => [
+        "SELECT id FROM recording_replays WHERE status <> 'expired' AND expires_at <= now() ORDER BY expires_at LIMIT 100", [], 'recording_replays_expiry_index',
+    ],
+    'WP-16: viewings that nobody ended' => [
+        'SELECT id FROM recording_access_logs WHERE ended_at IS NULL AND started_at <= now() ORDER BY started_at LIMIT 200', [], 'recording_access_logs_open_index',
+    ],
+    'WP-16: the consults of one day, for the sample' => [
+        "SELECT id, doctor_id FROM consults WHERE ended_at >= now() - interval '1 day' AND ended_at < now()", [], 'consults_ended_index',
+    ],
+    'WP-16: consults that wait for the office, the oldest first' => [
+        'SELECT id FROM consults WHERE ended_at IS NOT NULL AND service_outcome IS NULL ORDER BY ended_at LIMIT 51', [], ['consults_no_outcome_index', 'consults_ended_index'],
+    ],
+    'WP-16: a hole in our look inside a judged time' => [
+        'SELECT 1 FROM call_look_gaps WHERE call_session_id = ? AND started_at < now()', [INDEX_USE_ID], 'call_look_gaps_session_started_index',
+    ],
+    'WP-16: the chat of a consult' => [
+        'SELECT id FROM call_messages WHERE consult_id = ? ORDER BY sent_at, id LIMIT 51', [INDEX_USE_ID], 'call_messages_consult_sent_index',
+    ],
+    'WP-16: invitations that wait for a number' => [
+        "SELECT id FROM call_invites WHERE phone_hash = '\\x00'::bytea AND accepted_at IS NULL AND revoked_at IS NULL", [], ['call_invites_phone_open_index', 'call_invites_phone_hash_index'],
+    ],
+    'WP-16: every invitation to a number, taken or not, for the copy of the data and the deletion' => [
+        'SELECT id FROM call_invites WHERE phone_hash = (SELECT u.phone_hash FROM users u WHERE u.id = ?)', [INDEX_USE_ID], 'call_invites_phone_hash_index',
+    ],
+    'WP-16: booked consults of any age that nobody could judge, the oldest first' => [
+        "SELECT id FROM bookings WHERE status IN ('confirmed', 'assigned') AND scheduled_start BETWEEN '1970-01-01 00:00+00' AND now() ORDER BY scheduled_start, id LIMIT 51", [], 'bookings_before_call_index',
+    ],
+    'WP-16: the numbers of the line of a consult' => [
+        'SELECT * FROM call_quality_stats WHERE consult_id = ? ORDER BY minute, id', [INDEX_USE_ID], 'consult_id_minute_idx',
+    ],
+    'WP-16: the calls of "a doctor now" of a day, for the office' => [
+        "SELECT booking_id FROM queue_entries WHERE coalesce(assigned_at, entered_at) >= '2027-01-14 18:00+00' AND coalesce(assigned_at, entered_at) < '2027-01-15 18:00+00'",
+        [], 'queue_entries_moment_index',
+    ],
+    'WP-16: the calls of a day, for the office' => [
+        "SELECT * FROM bookings WHERE scheduled_start IS NOT NULL AND status NOT IN ('pending_payment', 'expired') AND scheduled_start >= '2027-01-14 18:00+00' AND scheduled_start < '2027-01-15 18:00+00' ORDER BY scheduled_start, id LIMIT 21",
+        [], ['bookings_office_index', 'bookings_doctor_queue_index'],
+    ],
+    'WP-16: has this doctor been written down as a reader in this quarter of an hour' => [
+        "SELECT 1 FROM access_logs WHERE person_id = ? AND occurred_at > now() - interval '15 minutes' AND user_id = ? AND basis = 'consult' AND subject_type = 'consults' AND subject_id = ?",
+        [INDEX_USE_ID, INDEX_USE_ID, INDEX_USE_ID], 'person_id_occurred_at_idx',
+    ],
+    'WP-16: the papers of a consult in the record of its person' => [
+        'SELECT * FROM vault_items WHERE consult_id = ? AND person_id = ? AND file_id IN (?)', [INDEX_USE_ID, INDEX_USE_ID, INDEX_USE_ID], ['vault_items_person_index', 'vault_items_file_id'],
+    ],
     // plan-WP-12, "Every real query and its index".
     'WP-12 Q2: my consults, newest first' => [
         'SELECT * FROM bookings WHERE person_id = ? ORDER BY created_at DESC, id DESC LIMIT 21', [INDEX_USE_ID], 'bookings_newest_index',
@@ -55,6 +138,14 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     ],
     'WP-12: what is owed back and not settled' => [
         'SELECT id FROM bookings WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 200', [], 'bookings_refund_due_index',
+    ],
+    'WP-12c: open referrals whose days are over' => [
+        "SELECT id FROM referrals WHERE status IN ('proposed','patient_consented') AND expires_at <= now() ORDER BY expires_at LIMIT 200", [], 'referrals_open_expiry_index',
+    ],
+    'WP-07: staff logins without a phone number, once a day' => [
+        "SELECT u.id FROM users u WHERE u.account_kind = 'staff' AND u.status = 'active' AND u.phone_hash IS NULL
+            AND EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND ur.revoked_at IS NULL AND r.account_kind = 'staff')
+          ORDER BY u.id", [], 'users_staff_without_number_index',
     ],
     // plan-WP-13, "Every real query and its index".
     'WP-13 Q2: payments to ask the bank about' => [
@@ -127,6 +218,10 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'next patient in the instant queue (FR-BKG-03)' => [
         "SELECT * FROM queue_entries WHERE speciality_id = ? AND status = 'waiting' ORDER BY priority DESC, entered_at LIMIT 1",
         [INDEX_USE_ID], 'queue_entries_waiting_index',
+    ],
+    'patients of the instant queue who were given a doctor long ago (plan-WP-12 decision 41)' => [
+        "SELECT * FROM queue_entries WHERE status = 'assigned' AND assigned_at < now() ORDER BY assigned_at LIMIT 50",
+        [], 'queue_entries_assigned_index',
     ],
 
     // WP-04, spec/02 section 6 (M05 Calls).
@@ -257,7 +352,7 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         "SELECT * FROM settlement_rows WHERE match_status <> 'matched'", [], 'settlement_rows_queue_index',
     ],
     'settlement row by tran_id' => [
-        "SELECT * FROM settlement_rows WHERE tran_id = 'BH-0001'", [], 'settlement_rows_tran_id_index',
+        "SELECT * FROM settlement_rows WHERE tran_id = 'BH-0001'", [], ['settlement_rows_tran_id_index', 'settlement_rows_once_unique'],
     ],
 
     // Section 10 (M09 Notifications, trust and support).
@@ -323,6 +418,15 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'incident board' => [
         "SELECT * FROM incidents WHERE status = 'open' ORDER BY severity", [], 'incidents_status_severity_index',
     ],
+    'the list of incidents' => [
+        'SELECT * FROM incidents ORDER BY created_at DESC, id DESC LIMIT 25', [], 'incidents_created_index',
+    ],
+    'the incidents of the shifts of a supervisor' => [
+        'SELECT * FROM incidents WHERE duty_shift_id = ? ORDER BY created_at DESC, id DESC LIMIT 25', [INDEX_USE_ID], 'incidents_duty_shift_index',
+    ],
+    'the last line of an incident' => [
+        'SELECT * FROM incident_events WHERE incident_id = ? ORDER BY seq DESC LIMIT 1', [INDEX_USE_ID], 'incident_events_incident_seq_index',
+    ],
     "an incident's timeline" => [
         'SELECT * FROM incident_events WHERE incident_id = ? ORDER BY at', [INDEX_USE_ID], 'incident_events_incident_at_index',
     ],
@@ -362,15 +466,33 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         'SELECT * FROM partner_services WHERE partner_id = ?', [INDEX_USE_ID], 'partner_services_partner_code_unique',
     ],
     'partner order queue, own orders only' => [
-        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' ORDER BY created_at DESC LIMIT 20", [INDEX_USE_ID],
+        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' AND sent_at IS NOT NULL ORDER BY sent_at DESC, id DESC LIMIT 20", [INDEX_USE_ID],
         'service_orders_partner_queue_index',
+    ],
+    'partner orders nobody has answered (plan-WP-22 decision 14)' => [
+        "SELECT id FROM service_orders WHERE status = 'requested' AND sent_at IS NOT NULL AND sent_at < now() ORDER BY sent_at LIMIT 100", [], 'service_orders_waiting_index',
+    ],
+    'partner orders whose time to pay is over' => [
+        "SELECT id FROM service_orders WHERE status = 'requested' AND checkout_id IS NULL AND pay_by IS NOT NULL AND pay_by < now() ORDER BY pay_by LIMIT 100", [], 'service_orders_pay_by_index',
+    ],
+    'money of partner orders that is decided and not sent' => [
+        'SELECT id FROM service_orders WHERE refund_bp IS NOT NULL AND refund_settled_at IS NULL ORDER BY refund_decided_at LIMIT 100', [], 'service_orders_refund_open_index',
+    ],
+    'partner orders, newest first, for the office' => [
+        'SELECT * FROM service_orders ORDER BY created_at DESC, id DESC LIMIT 20', [], 'service_orders_created_index',
+    ],
+    'parcels our office has to phone about (plan-WP-22 decision 6)' => [
+        'SELECT count(*) FROM service_orders WHERE call_due_at IS NOT NULL', [], 'service_orders_call_index',
+    ],
+    'orders of one version of a prescription (plan-WP-22 decisions 6 and 7)' => [
+        "SELECT id FROM service_orders WHERE prescription_version_id = ? AND status = 'completed'", [INDEX_USE_ID], 'service_orders_paper_index',
     ],
     'my orders' => [
         'SELECT * FROM service_orders WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'service_orders_person_index',
     ],
     // PostgreSQL 18 can also skip-scan the partner queue index on status.
     'admin order tracking' => [
-        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index'],
+        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index', 'service_orders_waiting_index', 'service_orders_pay_by_index'],
     ],
     'my claims' => [
         'SELECT * FROM insurance_claims WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'insurance_claims_person_index',
@@ -391,7 +513,7 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         'SELECT * FROM token_lots WHERE user_id = ? AND remaining > 0 ORDER BY expires_at', [INDEX_USE_ID], 'token_lots_fifo_index',
     ],
     'token expiry job' => [
-        'SELECT * FROM token_lots WHERE remaining > 0 AND expires_at <= now()', [], 'token_lots_fifo_index',
+        'SELECT * FROM token_lots WHERE remaining > 0 AND expires_at <= now()', [], 'token_lots_due_index',
     ],
     'earn rule match (CR-09)' => [
         "SELECT * FROM token_earn_rules WHERE transaction_type = 'consult' AND is_active ORDER BY priority DESC", [],
@@ -465,6 +587,17 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     ],
     'video reports queue' => [
         "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',
+    ],
+    'open reports of the videos on one page (AD-70)' => [
+        "SELECT id, video_id, reason, created_at FROM health_video_reports WHERE video_id = ANY(?::uuid[]) AND status = 'open'", ['{'.INDEX_USE_ID.'}'],
+        ['health_video_reports_video_id_index', 'health_video_reports_status_created_index', 'health_video_reports_one_open_unique'],
+    ],
+    'the films kept long enough after the publication (the night job)' => [
+        "SELECT id FROM health_videos WHERE status = 'published' AND source_removed_at IS NULL AND published_at < now() - interval '90 days' ORDER BY published_at LIMIT 200",
+        [], 'health_videos_source_due_index',
+    ],
+    'the views of one video, a day at a time' => [
+        "SELECT sum(value) FROM daily_metrics WHERE metric = 'video_plays' AND dimension = ?", [INDEX_USE_ID], 'daily_metrics_video_plays_index',
     ],
 
     // plan-WP-11: doctors.
@@ -540,6 +673,7 @@ it('still shows the slot index when the table holds pages and no rows', function
 });
 
 it('finds what a doctor is still owed without reading what was released long ago (plan-WP-13 decision 41)', function (): void {
+    IndexPlan::clean('doctor_earnings');
     // 1,600 earnings of 40 doctors; one in twenty is not released yet.
     Doctor::factory()->count(40)->create();
     DutyShift::factory()->count(40)->create(['created_by' => User::factory()->kind('staff')->create()->id]);
@@ -555,6 +689,7 @@ it('finds what a doctor is still owed without reading what was released long ago
 });
 
 it('finds the paid payments the night has not compared yet without reading the compared ones (plan-WP-13 decision 41)', function (): void {
+    IndexPlan::clean('payments');
     // 2,000 paid payments; one in a hundred is not compared yet.
     DB::statement("INSERT INTO payments (checkout_id, amount_taka, currency, gateway, tran_id, status, paid_at, late_after_hold, unused_reason, session_key, compared_at)
         SELECT ?, 500, 'BDT', 'sslcommerz', 'TRN-NIGHT-' || g, 'paid', now() - make_interval(mins => g), true, 'too_late', 'S' || g, CASE WHEN g % 100 = 0 THEN NULL ELSE now() END
@@ -564,5 +699,22 @@ it('finds the paid payments the night has not compared yet without reading the c
     $plan = IndexPlan::of("SELECT id FROM payments WHERE compared_at IS NULL AND session_key IS NOT NULL
         AND status IN ('paid','partially_refunded','refunded') AND id > ? ORDER BY id LIMIT 200", [INDEX_USE_ID]);
 
-    expect($plan)->toContain('payments_not_compared_index')->not->toContain('Filter');
+    // Red once on GitHub (30 Dec 2026): the primary key was taken although the statistics were right (20 rows). In a trial with up to 20,000
+    // rows left behind the partial index won every time, so the next red one says how the indexes stood.
+    expect(str_contains($plan, 'payments_not_compared_index') && ! str_contains($plan, 'Filter'))->toBeTrue("{$plan}\n".IndexPlan::indexesOf('payments'));
+});
+
+it('cleans an index of what rolled back tests left behind', function (): void {
+    // The rows have to be gone for everybody: a savepoint that is rolled back, as the end of a test is.
+    DB::beginTransaction();
+    $checkoutId = Checkout::factory()->create(['status' => 'expired'])->id;
+    DB::statement("INSERT INTO payments (checkout_id, amount_taka, currency, gateway, tran_id, status, paid_at, late_after_hold, unused_reason, session_key)
+        SELECT ?, 500, 'BDT', 'sslcommerz', 'TRN-GONE-' || g, 'paid', now(), true, 'too_late', 'G' || g FROM generate_series(1, 5000) g", [$checkoutId]);
+    DB::rollBack();
+    $pages = static fn (): int => (int) DB::scalar("SELECT pg_relation_size('payments_not_compared_index') / 8192");
+    expect($pages())->toBeGreaterThan(20);
+
+    IndexPlan::clean('payments');
+
+    expect($pages())->toBeLessThan(5);
 });

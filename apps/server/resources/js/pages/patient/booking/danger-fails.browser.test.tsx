@@ -36,6 +36,7 @@ const start: BookingStartPage = {
     checkUrl: '/app/people/p1/danger-checks',
     nextUrl: null,
     doctorId: null,
+    to: null,
     emergencyUrl: '/app/people/p1/emergency',
     help: {
         number: '999',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Actions;
 
+use App\Core\Audit\AuditContext;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Outbox;
@@ -11,6 +12,7 @@ use App\Core\Notify\Pot;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
+use App\Modules\Foundation\Fraud\CodeFlood;
 use App\Modules\Foundation\Jobs\DeliverCode;
 use App\Modules\Foundation\SignIn\DeviceInfo;
 use App\Modules\Foundation\SignIn\KnownDevice;
@@ -44,6 +46,8 @@ final class RequestCode
     public function __construct(
         private readonly SmsSender $sms,
         private readonly Outbox $outbox,
+        private readonly CodeFlood $flood,
+        private readonly AuditContext $context,
     ) {}
 
     /**
@@ -53,14 +57,17 @@ final class RequestCode
      * @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14): when given it replaces
      *                                           what the request asked for; it is never read from a request
      * @param  DeviceInfo|null  $device  of a guest, with the trust tokens it sent
+     * @param  User|null  $askedBy  the health worker who asks for a code to the number of somebody beside them; it opens only for them
+     * @param  string|null  $asksFor  what a consent_proof is a yes to; it is written with the code
      *
      * @throws CodeProblem
      */
-    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null, ?DeviceInfo $device = null): CodeRequested
+    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null, ?DeviceInfo $device = null, ?User $askedBy = null, ?string $asksFor = null): CodeRequested
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
 
         $asked = $serverPurpose ?? CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
+        $asked->assertAsker($askedBy?->id);
         // The phone move codes belong to the signed-in account; no other purpose carries a user to the job.
         $userId = null;
         if (in_array($asked, [CodePurpose::PhoneChangeOld, CodePurpose::PhoneChangeNew], true)) {
@@ -72,6 +79,9 @@ final class RequestCode
         }
 
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $e164);
+        // For a person to look at, never a refusal: a list that cannot be written stops no code. Most callers tell no device, so the
+        // address of the request counts.
+        rescue(fn () => $this->flood->asked($phoneHash, $device->ip ?? $this->context->ip()));
         $own = self::ownCount($user, $device, $surface, $phoneHash);
         $wait = RateLimits::hitPhone('otp_send', 'per_phone', $phoneHash, $own);
         if ($wait === null) {
@@ -85,7 +95,7 @@ final class RequestCode
             throw CodeProblem::tooManyAttempts($wait);
         }
 
-        DeliverCode::dispatch($e164, $asked, $surface, $locale === 'en' ? 'en' : 'bn', $userId, (string) Str::uuid7(), $own !== null);
+        DeliverCode::dispatch($e164, $asked, $surface, $locale === 'en' ? 'en' : 'bn', $userId, (string) Str::uuid7(), $own !== null, $askedBy?->id, $asksFor);
 
         return new CodeRequested($e164, $phoneHash, $asked, $surface);
     }

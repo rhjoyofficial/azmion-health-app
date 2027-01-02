@@ -3,7 +3,7 @@
     "admin_settings.warning.instant_queue_refund": "Below 100 %: a patient whose instant consult never started gets back only {percent}% of the fee.",
     "admin_settings.warning.token_value": "The {tokens} outstanding tokens are worth {old}৳ now and {new}৳ at the new rate.",
     "admin_settings.warning.sms_by_notice": "The {name} texts: {count} were written in the last 7 days. So many SMS more or fewer a week.",
-    "admin_settings.warning.sms_booking_changed_off": "Switched off, a moved or cancelled consult sends no SMS and opens no task: the person sees it only in the app. When the doctor cannot come, the consult stands on the call list of the office, and somebody must call.",
+    "admin_settings.warning.sms_booking_changed_off": "Switched off, a moved or cancelled consult sends no SMS: the person sees it only in the app. Each consult that the office or a doctor changed stands on the call list of the office, and somebody must call.",
     "admin_settings.warning.brand_sms_parts": "With this name {count} messages need more than one SMS. They cost more: {list}",
     "admin_settings.warning.sign_in_stricter": "Stricter than the default: people may be locked out of sign-in",
     "admin_settings.toast.saved": "Setting saved.",
@@ -68,8 +68,11 @@
     "admin_settings.percent_help.refunds.doctor_no_show_bp": "Refund share when the doctor does not come, as a percent.",
     "admin_settings.percent_help.refunds.not_enough_service_bp": "Refund share when the doctor says the patient did not get enough service, as a percent.",
     "admin_settings.percent_help.refunds.instant_queue_timeout_bp": "Refund share when no doctor takes an instant patient in time, as a percent.",
+    "admin_settings.percent_help.refunds.queue_leave_bp": "Refund share when an instant patient leaves the line before a doctor said yes, as a percent.",
+    "admin_settings.percent_help.refunds.queue_leave_after_doctor_bp": "Refund share when an instant patient leaves after a doctor said yes, as a percent.",
     "admin_settings.percent_help.noshow.patient_fee_kept_bp": "Share of the fee kept when the patient does not join, as a percent.",
     "admin_settings.percent_help.quality.sample_bp": "Share of consults picked for quality review, as a percent.",
+    "admin_settings.percent_help.tokens.max_earn_bp": "Largest share of what a patient paid that tokens may give back, as a percent.",
     "admin_settings.percent_help.tokens.max_redeem_bp": "Largest share of one bill payable in tokens, as a percent.",
     "admin_settings.global.title": "Value for everyone",
     "admin_settings.global.default": "Default: {value}",
@@ -147,5 +150,6 @@
     "admin_settings.history.action.clear": "Override removed",
     "admin_settings.history.action.cancel": "Scheduled change cancelled",
     "admin_settings.history.cancelled_by": "Cancelled by {who}, {when}",
-    "admin_settings.use_again": "Use this value again"
+    "admin_settings.use_again": "Use this value again",
+    "admin_settings.percent_help.services.commission_bp": "Platform share of an order at a partner lab or pharmacy, as a percent, when nothing else was agreed with the partner."
 }

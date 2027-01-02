@@ -10,6 +10,7 @@ use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Models\ScheduleTemplate;
+use App\Modules\Payments\Contracts\PayoutAccount;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ApplicationErasureFixtures as Erasing;
 use Tests\Support\ApplyFixtures;
@@ -42,7 +43,7 @@ it('is the one that handles the rows of this work package in the map', function 
 });
 
 it('gives a doctor everything of the own record, and nobody else in it', function (): void {
-    ['doctor' => $doctor, 'files' => $files] = Erasing::everywhere('approved');
+    ['doctor' => $doctor, 'pages' => $pages] = Erasing::everywhere('approved');
     ScheduleTemplate::factory()->create(['doctor_id' => $doctor->id]);
     $reviewer = FactorsFixtures::user(['ML']);
     DB::table('doctor_approval_reviews')->insert(['doctor_id' => $doctor->id, 'reviewer_id' => $reviewer->id, 'checklist' => '[]', 'decision' => 'request_changes',
@@ -56,7 +57,7 @@ it('gives a doctor everything of the own record, and nobody else in it', functio
     expect(array_keys($data))->toBe(['profile', 'degrees', 'specialities', 'documents', 'decisions', 'consents', 'weekly_plan', 'days_off', 'shifts', 'fee_offers', 'swap_requests'])
         ->and($data['profile'])->toMatchArray(['name' => Erasing::NAME, 'title' => 'Prof.', 'bmdc_number' => $doctor->bmdc_number, 'contact_phone' => '+8801700000123', 'payout_account' => '0123456789', 'bio_en' => 'I treat children.'])
         ->and($data['documents'][0]['type'])->toBe('nid')
-        ->and(array_column($data['documents'][0]['files'], 'id'))->toBe([$files[0]->id, $files[1]->id])
+        ->and(array_column($data['documents'][0]['files'], 'id'))->toBe($pages)
         ->and($data['decisions'])->toBe([['decision' => 'request_changes', 'reason' => 'Send a sharper scan', 'at' => '2027-01-02T06:00:00Z']])
         ->and($data['swap_requests'][0])->toMatchArray(['status' => 'declined', 'note' => 'A family matter', 'answer' => 'Nobody is free']);
     foreach (['degrees', 'specialities', 'consents', 'weekly_plan', 'shifts', 'fee_offers'] as $part) {
@@ -64,6 +65,14 @@ it('gives a doctor everything of the own record, and nobody else in it', functio
     }
     expect(json_encode($data, JSON_THROW_ON_ERROR))->not->toContain($reviewer->id)
         ->not->toContain((string) DB::table('staff_profiles')->where('user_id', $reviewer->id)->value('display_name') ?: 'nobody');
+});
+
+it('writes the account of payouts so that a person can read it', function (): void {
+    $doctor = Erasing::application('approved');
+    $doctor->forceFill(['payout_account_enc' => (new PayoutAccount('bank', 'Shirin Akter', 'City Bank', 'Dhanmondi', '1234567890123'))->toText()])->save();
+
+    expect($this->section->exportForUser($doctor->user_id)['profile']['payout_account'])
+        ->toBe(['method' => 'bank', 'holder' => 'Shirin Akter', 'provider' => 'City Bank', 'branch' => 'Dhanmondi', 'number' => '1234567890123']);
 });
 
 it('keeps a first yes of two to itself until the decision stands', function (): void {

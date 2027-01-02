@@ -40,12 +40,94 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
+            // WP-22: a partner sees the orders that were sent to it (AD-62).
+            {
+                key: 'partner-orders',
+                labelKey: 'admin_nav.partner_orders',
+                href: '/admin/partner/orders',
+                permissions: ['services.partner_orders.manage'],
+            },
+            // WP-22: the partners themselves (AD-47).
+            {
+                key: 'partners',
+                labelKey: 'admin_nav.partners',
+                href: '/admin/partners',
+                permissions: ['services.partners.manage'],
+            },
+            // WP-22b: all orders at the partners (AD-49); finance sees their money.
+            {
+                key: 'service-orders',
+                labelKey: 'admin_nav.service_orders',
+                href: '/admin/service-orders',
+                permissions: ['services.orders.track'],
+            },
             // WP-12: the bookings (AD-15).
             {
                 key: 'bookings',
                 labelKey: 'admin_nav.bookings',
                 href: '/admin/bookings',
                 permissions: ['booking.bookings.read_office'],
+            },
+            // WP-24c: a health worker beside a patient (AD-64).
+            {
+                key: 'help-patients',
+                labelKey: 'admin_nav.help_patients',
+                href: '/hw',
+                permissions: ['accounts.assist.lookup_phone'],
+            },
+            // WP-16: the calls of a day, and the consults that wait for a word of the office.
+            {
+                key: 'consults',
+                labelKey: 'admin_nav.consults',
+                href: '/admin/consults',
+                permissions: ['calls.quality.read'],
+            },
+            {
+                key: 'consults-waiting',
+                labelKey: 'admin_nav.consults_waiting',
+                href: '/admin/consults/waiting',
+                permissions: ['booking.no_shows.override'],
+            },
+            // WP-15b: what people wrote to us (AD-17) and whom to call (AD-18).
+            {
+                key: 'support',
+                labelKey: 'admin_nav.support',
+                href: '/admin/support',
+                permissions: ['support.chat.answer'],
+            },
+            {
+                key: 'complaints',
+                labelKey: 'admin_nav.complaints',
+                href: '/admin/complaints',
+                permissions: ['support.complaints.handle'],
+            },
+            // WP-15c: reviews before they are public, and what doctors told us about consults.
+            {
+                key: 'reviews',
+                labelKey: 'admin_nav.reviews',
+                href: '/admin/reviews',
+                permissions: ['support.reviews.moderate'],
+            },
+            {
+                key: 'consult-notes',
+                labelKey: 'admin_nav.consult_notes',
+                href: '/admin/consult-notes',
+                permissions: ['support.complaints.handle'],
+            },
+            {
+                key: 'contact',
+                labelKey: 'admin_nav.contact',
+                href: '/admin/support/contact',
+                permissions: [
+                    'support.chat.answer',
+                    'support.complaints.handle',
+                ],
+            },
+            {
+                key: 'support-tasks',
+                labelKey: 'admin_nav.support_tasks',
+                href: '/admin/support/tasks',
+                permissions: ['support.call_tasks.work'],
             },
             // WP-08: the patient side of operations (AD-09, the moves of a lost number, AD-23, legal holds).
             {
@@ -71,6 +153,48 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.legal_holds',
                 href: '/admin/legal-holds',
                 permissions: ['foundation.legal_holds.manage'],
+            },
+            // WP-16: what becomes of the recordings of calls.
+            {
+                key: 'recording-rules',
+                labelKey: 'admin_nav.recording_rules',
+                href: '/admin/recording-rules',
+                permissions: ['calls.recording_mode.change'],
+            },
+            {
+                key: 'recording-requests',
+                labelKey: 'admin_nav.recording_requests',
+                href: '/admin/recording-requests',
+                permissions: [
+                    'calls.recording_requests.approve',
+                    'calls.recording_requests.deliver',
+                ],
+            },
+            {
+                key: 'quality-reviews',
+                labelKey: 'admin_nav.quality_reviews',
+                href: '/admin/quality-reviews',
+                permissions: ['admin.quality_review.run'],
+            },
+            // WP-19: what a doctor on duty opened without a yes (AD-30).
+            {
+                key: 'emergency-access',
+                labelKey: 'admin_nav.emergency_access',
+                href: '/admin/emergency-access',
+                permissions: ['foundation.emergency_access.review'],
+            },
+            // WP-24: looking into them (AD-29).
+            {
+                key: 'incidents',
+                labelKey: 'admin_nav.incidents',
+                href: '/admin/incidents',
+                permissions: ['admin.incidents.investigate'],
+            },
+            {
+                key: 'incident',
+                labelKey: 'admin_nav.incident',
+                href: '/admin/incidents/new',
+                permissions: ['admin.incidents.report'],
             },
             // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
             {
@@ -117,6 +241,13 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.clinical',
         icon: Stethoscope,
         children: [
+            // WP-17 (plan-WP-17 decision 10): what a medicine holds, and what is never given by telemedicine.
+            {
+                key: 'medicine-contents',
+                labelKey: 'admin_nav.medicine_contents',
+                href: '/admin/contents',
+                permissions: ['prescriptions.medicine_rules.edit'],
+            },
             // WP-09 (plan-WP-09 decision 46): the clinical rule data, read by OPS, CE, ML and ADM.
             {
                 key: 'medicine-rules',
@@ -134,6 +265,19 @@ export const adminNav: NavNode[] = [
                 key: 'critical-values',
                 labelKey: 'admin_nav.critical_values',
                 href: '/admin/rule-data/critical-values',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            // WP-21: the approved texts of the patient helper.
+            {
+                key: 'helper-topics',
+                labelKey: 'admin_nav.helper_topics',
+                href: '/admin/rule-data/helper-topics',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'medicine-explanations',
+                labelKey: 'admin_nav.medicine_explanations',
+                href: '/admin/rule-data/medicine-explanations',
                 permissions: ['admin.clinical_rules.read'],
             },
         ],
@@ -163,7 +307,15 @@ export const adminNav: NavNode[] = [
         key: 'services',
         labelKey: 'admin_nav.services',
         icon: Gift,
-        children: [],
+        children: [
+            // WP-14a: discount codes, loyalty steps and the tiers of the shop.
+            {
+                key: 'perks',
+                labelKey: 'admin_nav.perks',
+                href: '/admin/perks/coupons',
+                permissions: ['perks.settings.manage'],
+            },
+        ],
     },
     {
         key: 'content',
@@ -204,6 +356,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/videos/review',
                 permissions: ['education.doctor_videos.decide'],
             },
+            // WP-23b: what viewers report, with the number of videos that wait for an answer.
+            {
+                key: 'video-reports',
+                labelKey: 'admin_nav.video_reports',
+                href: '/admin/videos/reports',
+                permissions: ['education.reports.read'],
+            },
             // WP-08: the consent texts and their versions (AD-36).
             {
                 key: 'consent-texts',
@@ -241,6 +400,13 @@ export const adminNav: NavNode[] = [
                     'admin.settings.read_history',
                 ],
             },
+            // WP-20a: the AI (AD-31): is it there, its switches, what it did and cost.
+            {
+                key: 'ai',
+                labelKey: 'admin_nav.ai',
+                href: '/admin/ai',
+                permissions: ['ai.switches.change', 'ai.usage.read'],
+            },
             {
                 key: 'roles',
                 labelKey: 'admin_nav.roles',
@@ -264,6 +430,13 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.areas',
                 href: '/admin/areas',
                 permissions: ['admin.areas.manage'],
+            },
+            // WP-15b: who is woken by a danger word (plan-WP-15 decision 34).
+            {
+                key: 'alarm-phones',
+                labelKey: 'admin_nav.alarm_phones',
+                href: '/admin/support/alarm-phones',
+                permissions: ['settings.edit'],
             },
             {
                 key: 'helplines',
@@ -290,6 +463,19 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.reports',
         icon: ChartColumn,
         children: [
+            // WP-24: the reports (AD-53, AD-55), and each of them as a file.
+            {
+                key: 'reports-run',
+                labelKey: 'admin_nav.reports_run',
+                href: '/admin/reports',
+                permissions: ['admin.reports.run'],
+            },
+            {
+                key: 'report-files',
+                labelKey: 'admin_nav.report_files',
+                href: '/admin/exports',
+                permissions: ['admin.reports.export'],
+            },
             // WP-08: the consent log (AD-57).
             {
                 key: 'consent-log',
@@ -303,6 +489,33 @@ export const adminNav: NavNode[] = [
                 labelKey: 'admin_nav.message_log',
                 href: '/admin/message-log',
                 permissions: ['support.message_log.read'],
+            },
+            // WP-25: what was deleted after its time (AD-58).
+            {
+                key: 'deletions',
+                labelKey: 'admin_nav.deletions',
+                href: '/admin/deletions',
+                permissions: ['foundation.backups.read_status'],
+            },
+            // WP-25: the list of misuse (AD-24).
+            {
+                key: 'fraud',
+                labelKey: 'admin_nav.fraud',
+                href: '/admin/fraud',
+                permissions: ['foundation.fraud.work'],
+            },
+            // WP-24b: the audit log (AD-56), and who of the office looked at recordings.
+            {
+                key: 'audit-log',
+                labelKey: 'admin_nav.audit_log',
+                href: '/admin/audit',
+                permissions: ['foundation.audit.read'],
+            },
+            {
+                key: 'recording-views',
+                labelKey: 'admin_nav.recording_views',
+                href: '/admin/recording-views',
+                permissions: ['foundation.audit.read'],
             },
         ],
     },

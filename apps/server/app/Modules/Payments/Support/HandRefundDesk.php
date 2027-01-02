@@ -82,7 +82,7 @@ final class HandRefundDesk
             $rest[] = new PaidBasket($basket->checkoutId, $basket->payerId, $basket->roomTaka - $room, $basket->paymentId, $basket->cardLeftTaka - $card);
         }
 
-        return [new ConsultMoney($money->priceTaka, $money->passThrough, [...$first, ...$rest], $money->dues, $money->earning), array_sum(array_column($first, 'roomTaka'))];
+        return [$money->withBaskets([...$first, ...$rest]), array_sum(array_column($first, 'roomTaka'))];
     }
 
     /** Which part of the price goes back, in hundredths of a percent. */

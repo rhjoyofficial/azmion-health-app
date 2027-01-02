@@ -538,6 +538,14 @@ return [
         'scope' => 'O: the doctor\'s own templates',
     ],
 
+    [
+        'key' => 'prescriptions.consults.close_for_doctor', 'module' => 'M06', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Close a consult for a doctor who cannot sign (reason)',
+        'letters' => 'N N - N N N R N N N N N R N N',
+        'scope' => 'SUP and ML R: written reason, only a consult that has ended and that the doctor does not close',
+        'reason' => 'plan-WP-17 decision 24: a doctor who cannot sign leaves a patient without an answer; nobody signs for another doctor',
+    ],
+
     // M07 Health record vault
     [
         'key' => 'vault.items.upload', 'module' => 'M07', 'touches_health_data' => true,
@@ -706,25 +714,25 @@ return [
         'scope' => null,
     ],
     [
-        'key' => 'support.complaints.file', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.complaints.file', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'File a complaint',
         'letters' => 'O O - O O O O O O N N N N N N',
         'scope' => 'O: the user\'s own complaints',
     ],
     [
-        'key' => 'support.complaints.handle', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.complaints.handle', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Handle a complaint',
         'letters' => 'N N - N N N S N N A N N S* A N',
         'scope' => 'SUP S: the own shift; ML S*: complaints tagged clinical',
     ],
     [
-        'key' => 'support.chat.use', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.chat.use', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Use support chat, ask for a call-back',
         'letters' => 'O O - O O O O O O N N N N N N',
         'scope' => 'O: the user\'s own chats',
     ],
     [
-        'key' => 'support.chat.answer', 'module' => 'M09', 'touches_health_data' => false,
+        'key' => 'support.chat.answer', 'module' => 'M09', 'touches_health_data' => true,
         'spec_action' => 'Answer support chats',
         'letters' => 'N N - N N N N N N A N N N A N',
         'scope' => null,
@@ -784,6 +792,22 @@ return [
         'spec_action' => 'See patient history for the consult',
         'letters' => 'N N - N S S N N N N N N N N N',
         'scope' => 'S: the consult the doctor serves',
+    ],
+    [
+        // plan-WP-19 decision 9: the notes are written by the doctor of the consult alone.
+        'key' => 'doctor_portal.notes.write', 'module' => 'M10', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Write and correct the notes of an own consult',
+        'letters' => 'N N - N S S N N N N N N N N N',
+        'scope' => 'S: the consult the doctor serves',
+        'reason' => 'plan-WP-19 decision 9: notes are written and corrected by the doctor of the consult; reading a history is another right',
+    ],
+    [
+        // plan-WP-19 decision 10.
+        'key' => 'doctor_portal.templates.manage_own', 'module' => 'M10', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Keep own templates and favourite medicines',
+        'letters' => 'N N - N O O N N N N N N N N N',
+        'scope' => 'O: the doctor\'s own templates and favourites',
+        'reason' => 'plan-WP-19 decision 10: a template holds medicines, doses and advice, never a patient',
     ],
     [
         'key' => 'doctor_portal.consults.close', 'module' => 'M10', 'touches_health_data' => true,
@@ -1230,6 +1254,13 @@ return [
         'reason' => 'plan-WP-15 decision 18: its own key; it never shows the text of a message',
     ],
     [
+        'key' => 'support.complaints.answer_own', 'module' => 'M09', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Answer a question of ours about the own work',
+        'letters' => 'N N - N O O N N N N N N N N N',
+        'scope' => 'O: the questions put to this doctor; the complaint behind one is never shown',
+        'reason' => 'plan-WP-15 decisions 29 and 42: the doctor is asked before anything is decided about their work',
+    ],
+    [
         'key' => 'payments.payout_account.change_own', 'module' => 'M08', 'touches_health_data' => false,
         'spec_action' => null, 'description' => 'Change the own account that earnings are paid to',
         'letters' => 'N N - N O O O N N N N N N N N',
@@ -1249,5 +1280,26 @@ return [
         'letters' => 'N N - N N N N N N N R N N R N',
         'scope' => 'R: a written reason and a fresh PIN, never the own payouts',
         'reason' => 'plan-WP-13 decision 46: no row of spec/03 stops the payouts of one doctor',
+    ],
+    [
+        'key' => 'payments.payout_items.agree_not_paid', 'module' => 'M08', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Agree that a payout did not arrive or came back',
+        'letters' => 'N N - N N N N N N N R N N R N',
+        'scope' => 'R: as the second person only, with a fresh PIN, never the own payout and never what one asked for oneself',
+        'reason' => 'plan-WP-13 decision 44: an admin may be the second person of finance, but marks nothing as paid',
+    ],
+    [
+        'key' => 'foundation.retention.release', 'module' => 'M01', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Let a nightly deletion go on that the brake stopped',
+        'letters' => 'N N - N N N N N N N N N N R N',
+        'scope' => 'R: a written reason and a fresh PIN; exactly the rows that run had counted',
+        'reason' => 'plan-WP-25, departure of 31 Dec: foundation.backups.read_status only looks, and what is deleted never comes back',
+    ],
+    [
+        'key' => 'admin.reports.export', 'module' => 'M11', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Take a report away as a file',
+        'letters' => 'N N - N N N N N N S S N S A A*',
+        'scope' => 'as admin.reports.run, which it needs too: the file holds what the page shows this person, never more',
+        'reason' => 'plan-WP-24 decision 11: a file leaves the house, so it can be taken from a role that may still look',
     ],
 ];

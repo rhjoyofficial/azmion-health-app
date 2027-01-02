@@ -32,6 +32,8 @@ Route::prefix('console/videos')->name('console.videos.')->middleware($door)->whe
 
     Route::post('{video}/another-film', [MyVideosController::class, 'anotherFilm'])->middleware('throttle:api')->defaults('surface', 'console')->name('another_film');
     Route::post('{video}/cover', [MyVideosController::class, 'cover'])->middleware('throttle:upload')->defaults('surface', 'console')->name('cover');
+    Route::delete('{video}/cover', [MyVideosController::class, 'filmCover'])->middleware('throttle:api')->defaults('surface', 'console')->name('cover.reset');
+    Route::delete('{video}/captions', [CaptionsController::class, 'destroy'])->middleware('throttle:api')->defaults('surface', 'console')->name('captions.destroy');
     Route::post('{video}/captions', [CaptionsController::class, 'store'])->middleware('throttle:upload')->defaults('surface', 'console')->name('captions');
     Route::put('{video}/public-allowed', [MyVideosController::class, 'publicAllowed'])->middleware('throttle:api')->defaults('surface', 'console')->name('public_allowed');
     Route::get('{video}/public-allowed', [MyVideosController::class, 'whatIsAllowed'])->middleware('throttle:api')->defaults('surface', 'console')->name('public_allowed.show');

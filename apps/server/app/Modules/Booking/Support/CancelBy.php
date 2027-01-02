@@ -34,10 +34,26 @@ final readonly class CancelBy
         return new self(RefundReason::PatientCancel, $user, $shareShown, $refundTo, version: $version);
     }
 
+    /** The patient's side on the waiting page, which asks the server every few seconds and holds no version: the share it showed guards it. */
+    public static function leave(User $user, ?int $shareShown, ?string $refundTo): self
+    {
+        return new self(RefundReason::PatientCancel, $user, $shareShown, $refundTo);
+    }
+
     /** The office, with `booking.bookings.change`. $giveAll false: what the rule gives the patient now. */
     public static function office(User $user, bool $giveAll, ?int $shareShown, string $words, string $version): self
     {
         return new self(RefundReason::OfficeCancel, $user, $shareShown, giveAll: $giveAll, words: $words, version: $version);
+    }
+
+    /**
+     * The doctor cancels before the start, or the supervisor or the office for them (plan-WP-19 decision 15): everything back. The caller has
+     * taken the time out of the calendar and compared the version. The words of the reason stay in `booking_interventions`: they may name
+     * an illness of the doctor, and what stands on the booking is read by more people.
+     */
+    public static function doctor(User $user): self
+    {
+        return new self(RefundReason::DoctorUnavailable, $user, giveAll: true);
     }
 
     /** Nobody answered until the start of a consult whose doctor cannot come: everything back (decision 31). */

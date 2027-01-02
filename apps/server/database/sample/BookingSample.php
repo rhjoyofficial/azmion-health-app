@@ -42,6 +42,7 @@ use App\Modules\Payments\Contracts\FeeQuote;
 use App\Modules\Support\Actions\DangerSignsNow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -258,12 +259,17 @@ final class BookingSample extends SamplePart
             'consent_document_id' => app(GiveConsultConsent::class)->text('bn')?->getKey() ?? throw new RuntimeException('BookingSample needs the consent text: db:seed must run first.'),
             'consult_id' => $consult->value('id'), 'recorded_at' => self::text($start->subMinutes(5)),
         ]);
+        // Closed by the doctor, who says why there is no prescription (plan-WP-17 decision 24).
+        $closed = [
+            'closed_by' => DB::table('doctors')->where('id', $this->doctorId($doctor))->value('user_id'),
+            'close_reason_enc' => Crypt::encryptString('Sample: advice was enough.'),
+        ];
         // One step at a time: the guard of the table lets a consult go forward only.
         foreach ([
             ['consent_record_id' => $consent],
             ['status' => 'in_progress', 'started_at' => $start],
             ['status' => 'ended', 'ended_at' => $start->addMinutes(12), 'video_seconds' => 720],
-            ['status' => 'closed', 'closed_at' => $start->addMinutes(15), 'checklist_done_at' => $start->addMinutes(15), 'close_kind' => 'no_prescription'],
+            ['status' => 'closed', 'closed_at' => $start->addMinutes(15), 'checklist_done_at' => $start->addMinutes(15), 'close_kind' => 'no_prescription', ...$closed],
         ] as $step) {
             $consult->clone()->update([...$step, 'updated_at' => $start->addMinutes(15)]);
         }
@@ -479,6 +485,9 @@ final class BookingSample extends SamplePart
     private function deleteConsults(SampleTally $tally, array $bookingIds): void
     {
         $consults = array_values(DB::table('consults')->whereIn('booking_id', $bookingIds)->pluck('id')->map(strval(...))->all());
+        // What the AI made of a sample visit goes first (the lines go with their draft): a consult that has it cannot be deleted.
+        $this->delete($tally, 'ai_drafts', fn (Builder $q) => $q->whereIn('consult_id', $consults));
+        $this->delete($tally, 'ai_jobs', fn (Builder $q) => $q->whereIn('consult_id', $consults));
         $removed = DB::selectOne(<<<'SQL'
             WITH consult AS (DELETE FROM consults WHERE id = ANY (?::uuid[]) RETURNING id),
                  yes AS (DELETE FROM consent_records WHERE consult_id = ANY (?::uuid[]) RETURNING id)

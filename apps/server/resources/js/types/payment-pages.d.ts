@@ -12,7 +12,10 @@
 // - A PaymentProblem comes back in Inertia's shared `errors` under its field (`total` or `form`), with its code and its facts in
 //   `flash.payment_problem` (PaymentProblemFlash): a page that offers another button asks the code, never the words.
 // - A list goes by cursor, 20 rows, newest first, and says no total.
+import type { LeftShareList, OfficePayoutAccount } from './payout-pages';
 import type { CursorMeta } from '@/kit/data/list-query';
+import type { AccountStepUp } from '@/types/accounts-pages';
+import type { AuthProblem } from '@/types/auth-pages';
 
 // ---------------------------------------------------------------- Shared words
 
@@ -49,10 +52,16 @@ export type RefundStatus =
     | 'failed'
     | 'rejected';
 
-/** The kinds of a price line; the word is `payments.line.<value>`. `wallet` is below zero. */
+/** The kinds of a price line; the word is `payments.line.<value>`. `wallet` and the discounts are below zero. */
 export type PriceLineKind =
     | 'doctor_service'
+    | 'service_item'
     | 'platform_fee'
+    | 'fee_difference'
+    | 'perk_discount'
+    | 'loyalty_discount'
+    | 'coupon_discount'
+    | 'token_discount'
     | 'due'
     | 'wallet';
 
@@ -127,17 +136,49 @@ export type PracticeBankPage = {
 // ---------------------------------------------------------------- Patient (group B)
 
 /** Who: side. The quote is made anew at every visit; the total of the chosen one goes back with the press. */
+/** What a code and tokens do to the price. The steps come by themselves and stand in the lines. */
+export type PriceDiscount = {
+    /** Asks for the sums with another code or other tokens (POST `coupon`, `use_tokens`; the answer is a PriceAnswer). It writes nothing. */
+    url: string;
+    /** False: codes are paused, for everybody. */
+    takesCodes: boolean;
+    /** The code that counts now, as we write it. */
+    code: string | null;
+    codeTaka: number;
+    usesTokens: boolean;
+    /** So much of it could be paid with tokens; 0: no switch. */
+    mostTokenTaka: number;
+    mostTokens: number;
+    /** All own tokens that may be used now, and those that end first; `at` is their last moment. */
+    freeTokens: number;
+    firstEnd: { at: string; tokens: number } | null;
+};
+
+export type PriceAnswer = {
+    withWallet: Quote | null;
+    withoutWallet: Quote;
+    /** Null: nothing makes this less (an open amount that is paid alone). */
+    discount: PriceDiscount | null;
+};
+
 export type PayPage = {
     /** The bar "acting for", from the person in the address; null for the own person. */
     barName: string | null;
     /** Until when the time is kept. */
     payBy: string;
+    /** Money for it is looked at, until then at the latest. Meanwhile the page asks for none, and the server refuses it. */
+    checkedUntil: string | null;
+    /** Money that came for it before cannot buy it and goes back by itself: the page says that this is a new payment. */
+    firstGoesBack: boolean;
     /** To the millisecond: the page counts the seconds from here, whatever the clock of the phone says. */
     serverNow: string;
     walletTaka: number;
+    /** The own payment that runs takes a part from the wallet: "use my wallet" stands as it was chosen. */
+    usesWallet: boolean;
     /** What "use my wallet" switches between. Null: nothing in the wallet, so no switch. */
     withWallet: Quote | null;
     withoutWallet: Quote;
+    discount: PriceDiscount | null;
     /** Somebody else pays right now: the button reads "pay instead" and sends `instead`. */
     isPaidByAnother: boolean;
     /** A payment that runs: an own one for this booking, or another one that holds an open due of the person (N11). Null: none, or it may not be named. */
@@ -149,7 +190,14 @@ export type PayPage = {
     isPractice: boolean;
     /** Null: paying is paused, for everybody. */
     payUrl: string | null;
+    /** The way back: the booking, or the wallet for an open amount that is paid alone. */
     bookingUrl: string;
+    /** An open amount of before, without a booking: no time is kept for it. */
+    isDueAlone: boolean;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
+    /** A talk for a doctor on duty and not a booking: `bookingUrl` leads to it. */
+    isChat: boolean;
 };
 
 /** Who: payer. It asks `stateUrl` again every few seconds, slower with time. */
@@ -158,17 +206,31 @@ export type WaitPage = {
     stateUrl: string;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
+    /** A talk for a doctor on duty and not a booking: `bookingUrl` leads to it. */
+    isChat: boolean;
     /** Null: nothing is left to pay, or too late. */
     payAgainUrl: string | null;
-    /** The payment under "my payments": where the money is. */
-    paymentUrl: string;
+    /** The payment under "my payments": where the money is. Null for a health worker, who has no such page. */
+    paymentUrl: string | null;
 };
 
 /** The JSON of `stateUrl`, and of GET /api/v1/payments/{payment} inside `data`. */
 export type PaymentStateAnswer = {
     status: PaymentStatus;
-    /** The words of the page. `asking`: the bank has not answered. `unused`: paid, but the time was gone; the money comes back. */
-    ends: 'asking' | 'paid' | 'failed' | 'held' | 'unused' | 'over';
+    /**
+     * The words of the page. `asking`: the bank has not answered. `wrong_sum`: another sum or currency than ours; it goes back, and paying
+     * again is right. `unused`: paid, but the time was gone; the money comes back.
+     */
+    ends:
+        | 'asking'
+        | 'paid'
+        | 'failed'
+        | 'held'
+        | 'wrong_sum'
+        | 'unused'
+        | 'over';
 };
 
 /** What became of the money of one basket; the word is `payments.basket.<value>`. `unused`: it came, bought nothing and goes back. */
@@ -209,6 +271,10 @@ export type MyPaymentPage = {
     isPaperBeingMade: boolean;
     /** Null when the viewer may not see the booking any more. */
     bookingUrl: string | null;
+    /** An order at a partner and not a booking: `bookingUrl` leads to the order. */
+    isOrder: boolean;
+    /** A talk for a doctor on duty and not a booking: `bookingUrl` leads to it. */
+    isChat: boolean;
     /** Null: nothing was paid, or a request is open. */
     askRefundUrl: string | null;
     isRefundAsked: boolean;
@@ -217,20 +283,129 @@ export type MyPaymentPage = {
     listUrl: string;
 };
 
+// ---------------------------------------------------------------- The wallet and what is still to pay (WP-13b)
+
+/** What moved in the wallet; the word is `payments.wallet.move.<value>`. */
+export type WalletMoveKind =
+    | 'set_aside'
+    | 'came_back'
+    | 'paid'
+    | 'due_paid'
+    | 'difference_paid'
+    | 'difference_back'
+    | 'refund'
+    | 'gift'
+    | 'corrected'
+    | 'sent_out'
+    | 'out_came_back'
+    | 'other';
+
+export type WalletMove = {
+    id: string;
+    what: WalletMoveKind;
+    /** Below zero: it left the wallet. */
+    taka: number;
+    at: string;
+};
+
+/** An amount that is still to pay. No word of what it was for: a family shares the phone. */
+export type DueRow = {
+    id: string;
+    taka: number;
+    at: string;
+    /** Somebody pays it right now. */
+    isAtBank: boolean;
+    payUrl: string | null;
+};
+
+/** `returned`: it was paid, and the bank sent it back. The word is `payments.wallet.out_state.<value>`. */
+export type WalletPayoutState =
+    | 'requested'
+    | 'approved'
+    | 'initiated'
+    | 'paid'
+    | 'failed'
+    | 'refused'
+    | 'returned';
+
+export type WalletPayoutRow = {
+    id: string;
+    state: WalletPayoutState;
+    taka: number;
+    /** The end of the account; null: back to the card or bKash number it came from. */
+    lastFour: string | null;
+    at: string;
+    /** To an account: not before this moment. Null once it has ended. */
+    paidAfter: string | null;
+    stopUrl: string | null;
+};
+
+/** What can leave the wallet, and how. */
+export type WalletOutFacts = {
+    mostTaka: number;
+    /** Paid from the wallet first. */
+    dueTaka: number;
+    /** The part that goes back to a card or bKash number; only the rest needs an account. */
+    cardTaka: number;
+    /** So long an account waits before it is paid. */
+    waitHours: number;
+    /** The word is `payments.wallet.why_not.<value>`. */
+    whyNot: 'empty' | 'payout_runs' | 'due_in_basket' | 'dues_first' | null;
+    askUrl: string | null;
+};
+
+/** Who: payer. */
+export type WalletPage = {
+    freeTaka: number;
+    /** Set aside for a payment that runs. */
+    heldTaka: number;
+    dues: DueRow[];
+    out: WalletOutFacts;
+    payouts: WalletPayoutRow[];
+    moves: { data: WalletMove[]; meta: CursorMeta };
+    stepUp: AccountStepUp;
+    problem: AuthProblem | null;
+};
+
+/** Who: whoever may read the payments of this person (scope `payments`). */
+export type DuesPage = {
+    barName: string | null;
+    dues: { data: DueRow[]; meta: CursorMeta };
+    walletUrl: string;
+};
+
 // ---------------------------------------------------------------- Finance (group C, papers: D)
 
 /** What somebody asked for and a second person has to answer; the word is `money_office.asks.<value>`. */
 export type WaitingAsk =
     | 'refund'
     | 'office_cancel'
+    | 'no_show'
     | 'release'
     | 'refuse'
     | 'arrived'
     | 'not_arrived'
+    | 'item_failed'
+    | 'item_returned'
+    | 'payout_hold_lift'
+    | 'share_to_doctor'
+    | 'last_payout'
+    | 'left_account'
+    | 'share_to_patient'
+    | 'payout'
+    | 'payout_failed'
+    | 'payout_returned'
+    | 'wallet_up'
+    | 'wallet_down'
+    | 'waive'
+    | 'partner_share'
+    | 'coupon'
+    | 'step'
+    | 'earn_rule'
     | 'setting';
 
 /** Why this viewer has no button; the word is `money_office.why_not.<value>`. */
-export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right';
+export type WhyNot = 'own_side' | 'asked_yourself' | 'no_right' | 'recovered';
 
 /**
  * One thing that waits for a second person: a refund (all rows of one request together) or a row of `money_approvals`. The note is that
@@ -242,8 +417,14 @@ export type WaitingRow = {
     asks: WaitingAsk;
     /** Null for a setting: no money moves. */
     amountTaka: number | null;
-    /** The setting and its new value, in words; null for everything else. */
+    /** The setting and its new value, the code or the step and what it gives, or our new share of a partner, in words; null for everything else. */
     setting: string | null;
+    /** The doctor whose payout it is about: the second person looks for this name in the statement of the bank. Or the partner whose share changes. */
+    whose: string | null;
+    /** The account that a doctor who has left is to get, for whoever may answer; null for everybody and everything else. */
+    account: OfficePayoutAccount | null;
+    /** Gives the whole number, one at a time, after the PIN. */
+    accountUrl: string | null;
     /** A refund by hand: true: we alone bear it; false: the doctor gives back their part. Null for everything else. */
     weAlone: boolean | null;
     /** The name of the colleague; null: nobody knows any more. */
@@ -308,6 +489,7 @@ export type MoneyHomePage = {
         held: string;
         refunds: string | null;
         papers: string;
+        differences: string | null;
     };
 };
 
@@ -362,6 +544,14 @@ export type HandRefundForm = {
     aloneUpToTaka: number;
 };
 
+/** The wallet of whoever paid. */
+export type PayerWallet = {
+    freeTaka: number;
+    aloneUpToTaka: number;
+    /** Null: not for this viewer. */
+    adjustUrl: string | null;
+};
+
 export type FinancePaymentPage = {
     payment: FinancePaymentRow;
     /** The number of the bank for this payment: what somebody types in its panel. */
@@ -378,6 +568,7 @@ export type FinancePaymentPage = {
     held: HeldPayment | null;
     /** Null: nothing is left, a due of it is at the bank right now, or not for this viewer. */
     handRefund: HandRefundForm | null;
+    wallet: PayerWallet;
     listUrl: string;
 };
 
@@ -432,6 +623,7 @@ export type FinanceRefundsPage = {
     /** Oldest first; `hasMore` as in WaitingList. */
     stuck: { rows: FinanceRefundRow[]; hasMore: boolean };
     requests: { rows: RefundRequestRow[]; hasMore: boolean };
+    leftShares: LeftShareList;
     /** The one in the address (`?request=`). Null: none, or it is answered. */
     request: RefundRequestOpen | null;
     refunds: { data: FinanceRefundRow[]; meta: CursorMeta };
@@ -449,6 +641,79 @@ export type FinancePapersPage = {
     papers: { data: FinancePaperRow[]; meta: CursorMeta };
 };
 
+export type FinanceDueRow = {
+    id: string;
+    status: 'open' | 'paid' | 'waived';
+    /** What is still to pay, or what was paid or let go. */
+    taka: number;
+    /** What a refund has taken off it. */
+    nettedTaka: number;
+    payerName: string | null;
+    at: string;
+    isAtBank: boolean;
+    /** Somebody has asked for it: a second person has to agree. */
+    isAsked: boolean;
+    waiveUrl: string | null;
+    whyNot: 'own_side' | null;
+};
+
+/** The open ones, unless the filter says another state. */
+export type FinanceDuesPage = {
+    dues: { data: FinanceDueRow[]; meta: CursorMeta };
+    aloneUpToTaka: number;
+};
+
+/** What has to be typed in the bank. */
+export type PayoutAccountFacts = {
+    bank: string;
+    branch: string;
+    number: string;
+};
+
+export type FinanceWalletPayoutRow = {
+    id: string;
+    status:
+        | 'requested'
+        | 'approved'
+        | 'initiated'
+        | 'paid'
+        | 'failed'
+        | 'refused';
+    taka: number;
+    payerName: string | null;
+    isToCard: boolean;
+    accountName: string | null;
+    lastFour: string | null;
+    /** POST, JSON (PayoutAccountFacts). Only while it has to be paid, and never for the own side. */
+    accountUrl: string | null;
+    /** To a card: what the bank calls it in its panel. */
+    bankNumber: string | null;
+    /** Paid by hand: what the bank calls it. */
+    reference: string | null;
+    at: string;
+    payAfter: string | null;
+    endedAt: string | null;
+    /** It was paid, and the bank sent it back. */
+    isReturned: boolean;
+    /** The bank says nothing clear for days. */
+    isUnclear: boolean;
+    isAsked: boolean;
+    whyNot: 'own_side' | null;
+    paymentUrl: string | null;
+    askUrl: string | null;
+    /** What a second person can be asked now. */
+    asks: 'pay' | 'failed' | 'returned' | null;
+    refuseUrl: string | null;
+    paidUrl: string | null;
+    panelUrl: string | null;
+};
+
+export type FinanceWalletPayoutsPage = {
+    /** Oldest first: what needs a hand. */
+    open: { rows: FinanceWalletPayoutRow[]; hasMore: boolean };
+    payouts: { data: FinanceWalletPayoutRow[]; meta: CursorMeta };
+};
+
 // ---------------------------------------------------------------- Component names
 
 export type PaymentPageComponents = {
@@ -457,9 +722,13 @@ export type PaymentPageComponents = {
     'patient/payments/wait': WaitPage;
     'patient/payments/index': MyPaymentsPage;
     'patient/payments/show': MyPaymentPage;
+    'patient/payments/wallet': WalletPage;
+    'patient/payments/dues': DuesPage;
     'admin/money/index': MoneyHomePage;
     'admin/money/payments': FinancePaymentsPage;
     'admin/money/payment': FinancePaymentPage;
     'admin/money/refunds': FinanceRefundsPage;
     'admin/money/papers': FinancePapersPage;
+    'admin/money/dues': FinanceDuesPage;
+    'admin/money/wallet-payouts': FinanceWalletPayoutsPage;
 };

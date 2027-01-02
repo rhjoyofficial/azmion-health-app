@@ -10,6 +10,8 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Payments\Contracts\CheckoutPurpose;
+use App\Modules\Payments\Contracts\Discounts;
+use App\Modules\Payments\Contracts\DiscountWish;
 use App\Modules\Payments\Contracts\GatewayFailed;
 use App\Modules\Payments\Contracts\PaymentGateway;
 use App\Modules\Payments\Contracts\PaymentOrder;
@@ -21,10 +23,12 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\CheckoutLine;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Support\BasketDiscounts;
 use App\Modules\Payments\Support\Baskets;
 use App\Modules\Payments\Support\BuyBasket;
 use App\Modules\Payments\Support\DueLine;
 use App\Modules\Payments\Support\GatewayDoor;
+use App\Modules\Payments\Support\MoneyBeingChecked;
 use App\Modules\Payments\Support\PaymentProblem;
 use App\Modules\Payments\Support\PaymentState;
 use App\Modules\Payments\Support\Postings;
@@ -42,7 +46,7 @@ use Illuminate\Support\Facades\DB;
  * A tap on "pay" (plan-WP-13 decisions 4 to 9), in three steps, so that no row is locked while the bank is asked:
  *
  *   1. prepare(): one transaction. Everything the page asked before is asked again under the locks; the basket is written, the dues are
- *      marked with it, the wallet part is put aside (P1) and the attempt stands as `initiated`.
+ *      marked with it, the wallet part (P1), the coupon and the tokens are put aside and the attempt stands as `initiated`.
  *   2. The call to the bank, outside of any transaction.
  *   3. opened(): the page is stored and the attempt is `pending`; or the bank gave no page, and all is let go again.
  *
@@ -60,7 +64,10 @@ final class StartPayment
         private readonly LetGoOfBasket $letGo,
         private readonly BuyBasket $buy,
         private readonly PriceLines $prices,
+        private readonly Discounts $discounts,
+        private readonly BasketDiscounts $cuts,
         private readonly WalletBalance $wallet,
+        private readonly MoneyBeingChecked $checked,
         private readonly Postings $postings,
         private readonly PaymentState $state,
         private readonly SettingsService $settings,
@@ -70,47 +77,49 @@ final class StartPayment
 
     /**
      * @param  int  $shownTaka  what the page said is left to pay by card or bKash; another sum starts nothing
+     * @param  DiscountWish  $wish  a code, and how much to pay with tokens
      * @param  bool  $insteadOfAnother  the patient was told that somebody else is paying this now, and pressed "pay instead"
      *
-     * @throws PaymentProblem payments_not_open, nothing_to_pay, too_little_time, price_changed, attempt_replaced, being_paid_by_another,
+     * @throws PaymentProblem as Discounts::quote(), about the code; payments_not_open, nothing_to_pay, being_checked, too_little_time, price_changed, attempt_replaced, being_paid_by_another,
      *                        due_in_other_payment (409); below_minimum
      *                        (422); no_bank_page (503)
      */
-    public function handle(User $payer, string $purposeType, string $purposeId, bool $useWallet, int $shownTaka, bool $insteadOfAnother = false): StartedPayment
+    public function handle(User $payer, string $purposeType, string $purposeId, bool $useWallet, int $shownTaka, bool $insteadOfAnother = false, DiscountWish $wish = new DiscountWish): StartedPayment
     {
         $gateway = $this->door->gateway() ?? throw new PaymentProblem('payments_not_open');
         $purpose = $this->purposes->of($purposeType);
 
         try {
-            $prepared = DB::transaction(fn (): StartedPayment|Payment => $this->prepare($gateway, $purpose, $payer, $purposeId, $useWallet, $shownTaka, $insteadOfAnother), 3);
+            $prepared = DB::transaction(fn (): StartedPayment|Payment => $this->prepare($gateway, $purpose, $payer, $purposeId, $useWallet, $shownTaka, $insteadOfAnother, $wish), 3);
         } catch (NegativeBalance) {
             // Another basket took the wallet money between our look and our entry: the sum the page showed is not true any more.
-            throw PaymentProblem::priceChanged($this->quote($gateway, $purpose->facts($purposeId), null, $this->openDues($purpose->facts($purposeId)->personId), $payer, $useWallet));
+            throw PaymentProblem::priceChanged($this->quote($gateway, $purpose->facts($purposeId), null, $this->openDues($purpose->facts($purposeId)), $payer, $useWallet, $purpose->type(), $wish));
         }
 
         return $prepared instanceof StartedPayment ? $prepared : $this->openPage($gateway, $payer, $prepared);
     }
 
-    private function prepare(PaymentGateway $gateway, CheckoutPurpose $purpose, User $payer, string $purposeId, bool $useWallet, int $shownTaka, bool $insteadOfAnother): StartedPayment|Payment
+    private function prepare(PaymentGateway $gateway, CheckoutPurpose $purpose, User $payer, string $purposeId, bool $useWallet, int $shownTaka, bool $insteadOfAnother, DiscountWish $wish): StartedPayment|Payment
     {
         $purpose->lock($purposeId, $payer);
         $purpose->assertPayable($payer, $purposeId);
         $facts = $purpose->facts($purposeId);
-        $this->assertStillPayable($facts);
+        $this->assertStillPayable($facts, $purpose->type(), $purposeId);
 
-        $baskets = $this->baskets->lockFor($purpose->type(), $purposeId, $this->holdersOfDues($facts->personId));
+        $baskets = $this->baskets->lockFor($purpose->type(), $purposeId, $this->holdersOfDues($facts));
+        $this->discounts->lock($baskets->modelKeys(), $payer->id, $wish);
         [$ofThis, $others] = $baskets->partition(static fn (Checkout $one): bool => $one->purpose_type === $purpose->type() && $one->purpose_id === $purposeId);
         $basket = $this->ownBasket($ofThis->filter(static fn (Checkout $one): bool => in_array($one->status, CheckoutStatus::LIVING, true)), $payer, $insteadOfAnother);
         foreach ($others as $other) {
             $this->letGo->endIfOver($other);
         }
-        $dues = $this->openDues($facts->personId, lock: true);
+        $dues = $this->openDues($facts, lock: true);
         $this->assertNoDueIsElsewhere($dues, $basket, $others, $payer);
         $attempt = $basket === null ? null : $this->openAttempt($basket);
 
         // What an old attempt still holds is free again for the new one, so the wallet counts with it.
         $held = $attempt === null ? 0 : $basket->wallet_used_taka;
-        $quote = $this->quote($gateway, $facts, $basket, $dues, $payer, $useWallet, $held);
+        $quote = $this->quote($gateway, $facts, $basket, $dues, $payer, $useWallet, $purpose->type(), $wish, $held);
         if ($quote->toPayTaka() !== $shownTaka) {
             throw PaymentProblem::priceChanged($quote);
         }
@@ -124,16 +133,24 @@ final class StartPayment
 
         $basket = $this->write($basket, $purpose->type(), $purposeId, $facts, $payer, $quote);
 
+        $this->discounts->putAside($basket->id, $quote->discount);
+
         return $quote->toPayTaka() === 0
-            ? $this->payWithoutBank($basket, $purpose, $facts, $payer, $dues->fresh())
+            ? $this->payWithoutBank($basket, $purpose, $payer, $dues->fresh())
             : $this->attempt($basket, $gateway, $quote, $dues->fresh());
     }
 
-    /** A payment that starts in the last minutes would only bring its money back. */
-    private function assertStillPayable(PurposeFacts $facts): void
+    /**
+     * Money for it that is still looked at may buy it yet, so a second payment would only come back. SettlePayment puts money on hold under
+     * the same lock of the purpose, so none slips in between. And a payment that starts in the last minutes would only bring its money back.
+     */
+    private function assertStillPayable(PurposeFacts $facts, string $purposeType, string $purposeId): void
     {
         if (! $facts->wanted) {
             throw new PaymentProblem('nothing_to_pay');
+        }
+        if ($this->checked->untilOf($purposeType, [$purposeId]) !== []) {
+            throw new PaymentProblem('being_checked');
         }
         if ($facts->payBy !== null && $this->clock->now()->addMinutes($this->settings->int('payments.min_minutes_left'))->greaterThan($facts->payBy)) {
             throw new PaymentProblem('too_little_time');
@@ -169,17 +186,16 @@ final class StartPayment
         return $this->baskets->lockPayments([$basket->id])->first(static fn (Payment $payment): bool => in_array($payment->status, PaymentStatus::ATTEMPT, true));
     }
 
-    /** @return array<int, string> the baskets that ask for an open due of this person now */
-    private function holdersOfDues(string $personId): array
+    /** @return array<int, string> the baskets that ask now for a due that would be paid with this */
+    private function holdersOfDues(PurposeFacts $facts): array
     {
-        return PatientDue::query()->where('person_id', $personId)->where('status', 'open')->whereNotNull('in_checkout_id')->distinct()->pluck('in_checkout_id')->all();
+        return PatientDue::openWith($facts)->whereNotNull('in_checkout_id')->distinct()->pluck('in_checkout_id')->all();
     }
 
-    /** @return Collection<string, PatientDue> every open due of the person, by id */
-    private function openDues(string $personId, bool $lock = false): Collection
+    /** @return Collection<string, PatientDue> the open dues that are paid with it, by id */
+    private function openDues(PurposeFacts $facts, bool $lock = false): Collection
     {
-        return PatientDue::query()->where('person_id', $personId)->where('status', 'open')
-            ->orderBy('id')->when($lock, static fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
+        return PatientDue::openWith($facts)->orderBy('id')->when($lock, static fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
     }
 
     /**
@@ -205,10 +221,12 @@ final class StartPayment
     }
 
     /** @param Collection<string, PatientDue> $dues */
-    private function quote(PaymentGateway $gateway, PurposeFacts $facts, ?Checkout $basket, Collection $dues, User $payer, bool $useWallet, int $held = 0): Quote
+    private function quote(PaymentGateway $gateway, PurposeFacts $facts, ?Checkout $basket, Collection $dues, User $payer, bool $useWallet, string $purposeType, DiscountWish $wish, int $held = 0): Quote
     {
-        return $this->prices->quote($facts, $basket->money_model ?? $this->settings->enum('payments.money_model'), array_values($dues->map(DueLine::of(...))->all()),
-            $useWallet ? $this->wallet->free($payer->id) + $held : 0, $gateway->minimumTaka());
+        $model = $basket->money_model ?? $this->settings->enum('payments.money_model');
+
+        return $this->prices->quote($facts, $model, array_values($dues->map(DueLine::of(...))->all()), $useWallet ? $this->wallet->free($payer->id) + $held : 0,
+            $gateway->minimumTaka(), $this->cuts->quote($payer->id, $purposeType, $facts, $model, $wish, $basket?->id));
     }
 
     /** The open attempt asks for exactly this, so its page still serves. */
@@ -217,7 +235,8 @@ final class StartPayment
         $dues = CheckoutLine::query()->where('checkout_id', $basket->id)->whereNotNull('patient_due_id')->orderBy('patient_due_id')->pluck('patient_due_id')->all();
 
         return $basket->subtotal_taka === $quote->priceTaka() && $basket->wallet_used_taka === $quote->walletTaka && $basket->total_taka === $quote->toPayTaka()
-            && $dues === array_column($quote->dues, 'dueId');
+            && $dues === array_column($quote->dues, 'dueId') && $basket->only(array_keys($quote->discount->columns())) === $quote->discount->columns()
+            && $this->discounts->wishOf($basket->id)->code === ($quote->discount->couponTaka > 0 ? $quote->discount->couponCode : null);
     }
 
     private function write(?Checkout $basket, string $type, string $purposeId, PurposeFacts $facts, User $payer, Quote $quote): Checkout
@@ -228,6 +247,7 @@ final class StartPayment
             'status' => CheckoutStatus::Open->value,
             'subtotal_taka' => $quote->priceTaka(),
             'dues_added_taka' => $quote->duesTaka(),
+            ...$quote->discount->columns(),
             'wallet_used_taka' => $quote->walletTaka,
             'total_taka' => $quote->toPayTaka(),
             'expires_at' => $facts->payBy,
@@ -259,19 +279,20 @@ final class StartPayment
         $dues->each(static fn (PatientDue $due) => $due->forceFill(['in_checkout_id' => $basket->id])->save());
         $basket->forceFill(['status' => CheckoutStatus::AwaitingPayment->value])->save();
         $this->audit->audit('payment.started', $payment, after: ['status' => $payment->status, 'checkout_id' => $basket->id, 'amount_taka' => $payment->amount_taka,
-            'wallet_used_taka' => $quote->walletTaka, 'dues_added_taka' => $quote->duesTaka(), 'gateway' => $payment->gateway]);
+            'wallet_used_taka' => $quote->walletTaka, 'discount_taka' => $quote->discount->total(), 'dues_added_taka' => $quote->duesTaka(), 'gateway' => $payment->gateway]);
 
         return $payment;
     }
 
     /** @param Collection<string, PatientDue> $dues */
-    private function payWithoutBank(Checkout $basket, CheckoutPurpose $purpose, PurposeFacts $facts, User $payer, Collection $dues): StartedPayment
+    private function payWithoutBank(Checkout $basket, CheckoutPurpose $purpose, User $payer, Collection $dues): StartedPayment
     {
         if ($purpose->confirm($basket->purpose_id, $basket->id, $payer) !== PurposeAnswer::Given) {
             throw new PaymentProblem('nothing_to_pay');
         }
         $purse = new Purse($basket->payer_user_id, 0, $basket->wallet_used_taka, Postings::WALLET, walletIsHeld: false);
-        $this->buy->handle($basket, $facts, $dues, $purse);
+        // Read again, as after the bank: what was fixed with the payment stands on it now.
+        $this->buy->handle($basket, $purpose->facts($basket->purpose_id), $dues, $purse);
         $this->audit->audit('checkout.paid', $basket, after: ['status' => $basket->status, 'wallet_used_taka' => $basket->wallet_used_taka, 'money_paid_taka' => $basket->money_paid_taka]);
 
         return new StartedPayment($basket->id);

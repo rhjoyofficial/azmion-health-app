@@ -88,6 +88,8 @@ export type SiteFrame = {
     signInHref: string;
     /** "Book a doctor" in the top bar: the doctor list, because no doctor is chosen yet. */
     bookHref: string;
+    /** The telephone of our support as an admin typed it; null while there is none. */
+    supportPhone: string | null;
 };
 
 /** One hreflang line: only a language in which this address is really live (decision 16, alternates). */
@@ -502,14 +504,23 @@ export type SiteDoctorDetails = {
     fees: SiteDoctorFee[];
 };
 
+/** What patients said, without a date, a name or the stars of one of them. `average` has one decimal, such as "4.6". */
+export type SiteDoctorReviews = {
+    average: string;
+    reviews: number;
+    words: string[];
+};
+
 /**
  * component `website/doctor`. A doctor who is hidden, unknown or not bookable never gets here: all are the one 404.
- * No reviews (DR-17), no slots (WP-12), no other doctors.
+ * No slots (WP-12), no other doctors.
  */
 export type SiteDoctorPageProps = {
     site: SiteFrame;
     seo: SiteSeo;
     doctor: DoctorCardData & SiteDoctorDetails;
+    /** plan-WP-15 decision 38: null while ratings are switched off (DR-17) and while there are too few. */
+    reviews: SiteDoctorReviews | null;
     /** The booking of this doctor once its route exists (WP-12), else `/app`, where a guest meets the sign-in. */
     bookHref: string;
 };
@@ -527,6 +538,61 @@ export type SiteErrorPageProps = {
     status: 404 | 429 | 500 | 503;
 };
 
+// ---------------------------------------------------------------- Help (WB-13 and WB-11, plan-WP-15 decisions 32 and 33)
+
+/** component `website/contact`. Nothing of the visitor; `token` is sealed and belongs to nobody. */
+export type SiteContactPageProps = {
+    site: SiteFrame;
+    seo: SiteSeo;
+    token: string;
+    topics: SiteContactTopic[];
+    /** Chosen already, from the address; null: nothing is. */
+    topic: SiteContactTopic | null;
+    /** The public video it is about, when the page was opened from one. */
+    video: { id: string; title: string } | null;
+    /** Who we are, as an admin typed it (`documents.issuer`). */
+    company: {
+        name: string | null;
+        address: string | null;
+        email: string | null;
+    };
+    phone: string | null;
+    sendUrl: string;
+    emergencyUrl: string;
+    complaintsUrl: string | null;
+};
+
+export type SiteContactTopic =
+    | 'question'
+    | 'complaint'
+    | 'shown_in_video'
+    | 'my_data'
+    | 'other';
+
+/** component `website/emergency`. The place is only what stands in the address. 999 is not here: it stands in the page itself. */
+export type SiteEmergencyPageProps = {
+    site: SiteFrame;
+    seo: SiteSeo;
+    helplines: { name: string; number: string; available: string | null }[];
+    /** Null: no place was chosen yet. */
+    hospitals: SiteHospital[] | null;
+    districts: { id: string; name: string }[];
+    /** Those of the chosen district. */
+    upazilas: { id: string; name: string }[];
+    district: string | null;
+    upazila: string | null;
+};
+
+export type SiteHospital = {
+    name: string;
+    kind: string;
+    phone: string | null;
+    address: string | null;
+    hasEmergency: boolean;
+    lat: string | null;
+    lng: string | null;
+};
+
 /** Every website component of WP-10 without the videos, and its props: the arbiter for SitePagesContractTest. */
 export type SitePageComponents = {
     'website/home': SiteHomePageProps;
@@ -541,4 +607,6 @@ export type SitePageComponents = {
     'website/doctors': SiteDoctorsPageProps;
     'website/doctor': SiteDoctorPageProps;
     'website/error': SiteErrorPageProps;
+    'website/contact': SiteContactPageProps;
+    'website/emergency': SiteEmergencyPageProps;
 };

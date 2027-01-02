@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\HelperFixtures;
 use Tests\Support\OfficeFixtures;
 use Tests\Support\RosterFixtures;
 
@@ -67,7 +68,8 @@ it('shows the bookings of today, soonest first, and every field of the contract'
         ->and($props['day'])->toBe('2027-01-15')
         ->and($props['bookings']['data'][0])->toBe([
             'patientName' => 'Rahima Begum', 'patientAge' => 36, 'patientSex' => 'female', 'startsAt' => '2027-01-15T09:00:00Z', 'endsAt' => '2027-01-15T09:30:00Z',
-            'mode' => 'video', 'label' => $soon->label, 'status' => 'confirmed', 'hasForm' => true, 'hasVoice' => false, 'url' => "/console/bookings/{$soon->id}",
+            'mode' => 'video', 'label' => $soon->label, 'status' => 'confirmed', 'waitsForYes' => false, 'hasForm' => true, 'hasVoice' => false, 'url' => "/console/bookings/{$soon->id}",
+            'cannotComeUrl' => "/console/bookings/{$soon->id}/pass-doctors",
         ])
         ->and($props['bookings']['data'][1])->toMatchArray(['hasForm' => false, 'hasVoice' => true, 'url' => "/console/bookings/{$late->id}"]);
 });
@@ -152,6 +154,17 @@ it('says in one sentence why a doctor who is not approved now sees nobody, and s
     DB::table('doctors')->where('id', $this->doctor->id)->update(['status' => 'approved']);
     expect(($this->ids)())->toBe([$booking->id]);
 })->with(['suspended', 'left']);
+
+it('names the health worker who made the booking with the patient, and nobody on any other one', function (): void {
+    $booking = OfficeFixtures::confirmed($this->user, $this->person->id, $this->doctor->id, '2027-01-15 15:00');
+    OfficeFixtures::standInIntake();
+    ($this->signIn)();
+    expect(OfficeFixtures::props("/console/bookings/{$booking->id}"))->not->toHaveKey('helpedBy');
+
+    $booking->forceFill(['assisted_by_user_id' => HelperFixtures::worker()->id])->save();
+    $props = OfficeFixtures::props("/console/bookings/{$booking->id}");
+    expect($props['helpedBy'])->toBe('Rina Helper')->and(BookingPagesContract::mismatchesFor('console/bookings/show', $props))->toBe([]);
+});
 
 it('shows no booking of a colleague', function (): void {
     $other = RosterFixtures::doctor(['DUT'], 'Somebody Else');

@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Support\Erasure;
 use App\Core\Audit\AuditLogger;
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
+use App\Core\DataRights\HealthRecord\HealthRecordYears;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Jobs\DeleteErasedFilesJob;
@@ -65,7 +66,9 @@ final class ErasedRecord
         $reports = array_map(fn ($section): ErasureReport => $section->erase($person->id, $ctx), $this->registry->sections());
 
         $now = $this->clock->now();
-        $person->refresh()->forceFill(['display_name' => self::NAME, 'birth_date' => null, 'upazila_id' => null, 'blood_group' => null, 'erased_at' => $now, 'updated_at' => $now])->save();
+        $person->refresh()->forceFill(['display_name' => self::NAME, 'birth_date' => null, 'upazila_id' => null, 'blood_group' => null,
+            // The years of the health record of a child start at the 18th birthday; for somebody of age nothing is left.
+            'of_age_on' => HealthRecordYears::comesOfAge($person->birth_date, $now), 'erased_at' => $now, 'updated_at' => $now])->save();
         ErasureLog::write($ctx, 'persons', [$person->id], 'tombstoned');
         $this->audit->audit('deletion.erased', $request, after: ['person_id' => $person->id, 'erased_at' => $now->toIso8601ZuluString('microsecond')]);
 

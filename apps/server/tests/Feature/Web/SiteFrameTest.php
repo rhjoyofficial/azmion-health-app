@@ -79,7 +79,8 @@ it('sends the frame of a page: fixed links, and a CMS page only while it is live
 
     $site = SiteFixtures::page(siteFramePage(siteFrameSeo()))['props']['site'];
 
-    expect(array_keys($site))->toEqualCanonicalizing(['homeHref', 'menu', 'footer', 'languageHrefs', 'signInHref', 'bookHref'])
+    expect(array_keys($site))->toEqualCanonicalizing(['homeHref', 'menu', 'footer', 'languageHrefs', 'signInHref', 'bookHref', 'supportPhone'])
+        ->and($site['supportPhone'])->toBeNull()
         ->and($site['homeHref'])->toBe('/bn')
         ->and($site['signInHref'])->toBe('/app/sign-in')
         ->and($site['bookHref'])->toBe('/bn/doctors')
@@ -94,9 +95,15 @@ it('sends the frame of a page: fixed links, and a CMS page only while it is live
         ->and(array_map(fn (array $column): array => siteFrameHrefs($column['links']), $site['footer']))->toBe([
             ['nav.website.find_doctor' => '/bn/doctors', 'nav.website.services' => '/bn/services', 'nav.website.how_it_works' => '/bn/how-it-works'],
             ['nav.footer.about' => '/bn/about'],
-            ['nav.website.faq' => '/bn/faq', 'nav.website.blog' => '/bn/blog'],
+            ['nav.website.faq' => '/bn/faq', 'nav.website.blog' => '/bn/blog', 'nav.footer.contact' => '/bn/contact', 'nav.footer.hospitals' => '/bn/emergency'],
             ['nav.footer.legal' => '/bn/legal', 'nav.footer.consent' => '/bn/legal/consent', 'nav.footer.privacy' => '/bn/legal/privacy'],
         ]);
+});
+
+it('has the telephone of our support in the footer once an admin has typed it', function (): void {
+    SiteFixtures::setting('brand.support_phone', '09612-345678');
+
+    expect(SiteFixtures::page(siteFramePage(siteFrameSeo()))['props']['site']['supportPhone'])->toBe('09612-345678');
 });
 
 it('keeps the order of lead decision K1 when every page is live', function (): void {
@@ -156,16 +163,12 @@ it('reads the menu in three queries, two while videos are switched off, and the 
 });
 
 it('links the buttons of other work packages once their routes exist', function (): void {
+    // "A doctor now" has its page since WP-12b and is linked only while it is sold (DoctorNowOfferTest).
     expect(SiteLinks::seeDoctorNow())->toBeNull()
         // The sign-up of doctors is there since WP-11.
         ->and(SiteLinks::doctorSignUp())->toBe('/console/sign-up')
         // The booking of a doctor is there since WP-12.
         ->and(SiteLinks::book(SiteFixtures::DOCTOR))->toBe('/app/book/'.SiteFixtures::DOCTOR);
-
-    Route::get('/app/instant', fn (): string => '')->name(SiteLinks::INSTANT_ROUTE);
-    Route::getRoutes()->refreshNameLookups();
-
-    expect(SiteLinks::seeDoctorNow())->toBe('/app/instant');
 });
 
 it('points each enabled language at this page, at the address the page names, or at the home of that language', function (Seo $seo, array $given, array $hrefs): void {

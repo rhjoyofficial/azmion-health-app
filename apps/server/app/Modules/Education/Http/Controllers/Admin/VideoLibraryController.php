@@ -11,6 +11,7 @@ use App\Core\Ui\RecordHistoryPage;
 use App\Modules\Education\Actions\Own\ChangeVideoCover;
 use App\Modules\Education\Actions\Own\ChooseAnotherFilm;
 use App\Modules\Education\Actions\Own\CreateVideo;
+use App\Modules\Education\Actions\Own\ResetVideoCover;
 use App\Modules\Education\Actions\Own\SaveVideoText;
 use App\Modules\Education\Actions\Staff\DeleteCompanyVideo;
 use App\Modules\Education\Actions\Staff\PublishAgain;
@@ -70,6 +71,13 @@ final class VideoLibraryController
     public function anotherFilm(ChangeVideoRequest $request, string $video, ChooseAnotherFilm $another): RedirectResponse
     {
         $another->handle($request->actor(), VideoSide::Company, $video, ETag::sent($request));
+
+        return self::page($video);
+    }
+
+    public function filmCover(ChangeVideoRequest $request, string $video, ResetVideoCover $reset): RedirectResponse
+    {
+        $reset->handle($request->actor(), VideoSide::Company, $video, ETag::sent($request));
 
         return self::page($video);
     }

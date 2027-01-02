@@ -248,6 +248,37 @@ Order: lead, A to D side by side, stitching, then 21b in two groups (E pay and v
 - C-13: an adviser reads the explanations before real patients. Lawyer: talks of parents about a child, five years for danger talks.
 - People who write the test phrases and did not write the matcher.
 
+## Departures while building (31 Dec 2026)
+
+- **Two tasks for one question** instead of one: `triage` gives back a level, and only for "normal" `patient_chat_answer` gives back a topic code and a kind of doctor. So nothing that is urgent ever comes near a text.
+- **A line for a closed talk goes into the open one** of the same two and is not refused: otherwise the words of a danger could be told "closed". The database still refuses a line into a closed talk.
+- **Over the limit a danger is always answered, and stored only when the talk does not know one yet.** So nobody can fill the table, and nobody is told "too often" who cannot breathe.
+- `StoreHelperAnswer` and `AnswerHelperJob` are not classes of their own: the tasks run through `RunTask` of plan-20. The contract `SomebodyWaits` makes it hold the talk first and write "a doctor should look at this" at every end without an answer.
+- `ai_chat_messages.source_type` knows `speciality` too: the answer "this kind of doctor" names its row.
+- `CheckDangerSigns` (WP-12) no longer takes "none of these" for the same answer as a danger that the AI saw a moment before.
+- **Which medicine a typed question names is found when the line is sent**, not in the worker: the reader is there then, their right is asked, and one line of the access log says who looked. The worker reads no prescription.
+- **A line about a medicine stores neutral words and `prescription_item_id`.** The name and the text are read at each opening, by the right of that moment, also for the own question. So a right that ends takes the name out of old lines as well (security check of 31 Dec).
+- **A closed talk cannot be sent to a doctor**, and a talk has one case at a time: the button opens the case that is there.
+- **`doctor_chat.fee_taka` must be 0** while the talk can be sent (setting check `DoctorChatIsFree`): there is no way yet to pay for a case. (Over since 21b.)
+- "Not answered yet" is said by the page of the case, not by a notice. The notice `chat.answered` stands in the app alone, never in an SMS.
+- **Decision 24, wider:** a legal hold or an open complaint keeps a talk when it stands on the person OR on whoever wrote the talk. The night locks the rows of both people in the order of their ids; a complaint changes the closed talks (trigger, migration 021010), so filing or opening one again meets the night at every isolation level.
+- An account deletion deletes no talk, of the person or of the writer: the night does it when the time is over. Nobody can have one talk removed before; the plan has no such button.
+- `GET /api/v1/helper?person_id=` gives the apps what `GET /app/helper` gives the website: the rule, the topics and the own medicines. Without it an app has no buttons. The other addresses are those of spec/05. A press carries `client_key` in the body and needs no `Idempotency-Key`: a header that is missing would say no before the words of a danger were read.
+- In a talk that knows a danger the page has no field to write any more, only 999, the hospitals, sending to a doctor, and "it is no emergency", which begins a new talk.
+- The five settings carry the numbers of this plan; `doctor_chat.answer_hours` was not made by WP-19, so it stands here.
+
+## Departures while building the second half (21b, 31 Dec 2026)
+
+- **Paid chat (17):** `DoctorChatIsFree` is gone. A chat with a fee is written first and gets its basket when it is paid (`awaiting_payment` to `waiting`); a deferred trigger asks at the end that this basket is really paid. The time to pay is the setting `booking.hold_minutes`; there is no new setting. A danger costs nothing and ends an unpaid case of the same talk.
+- Money that comes after the case has ended goes back by the usual way of WP-13. A paid case that no doctor answers goes back by the button "ask for the money back": a person decides, no program.
+- A caregiver needs `act_for` for the case and `payments` for the money.
+- **Values (18):** as with a medicine, the line stores neutral words and points at the value; number, right and danger answer are read at each opening. Read out is only a value that was checked and is not dangerous. One that nobody checked (a child, words without a number) or that is dangerous becomes "a doctor should look at this", also in an old line. Of a kind without danger limits the line says so in words of its own: the vault shows nothing beside such a value today.
+- A caregiver sees values only with the right to the vault, and every login needs `vault.records.read`.
+- **Rewording (19):** no third task. `patient_chat_answer` gets the approved texts and may give the text of its topic back in simpler words. `RewordedText` lets them pass only with the same numbers, no new number word, no dose word, no medicine of our list, 60 to 140 percent of the length, and, more than the plan asked, as many words for "no", the same danger signs, the same doctor, hospital and "now", the same script, no address. Everything else: the approved text itself.
+- What this check cannot see: a medicine written in Bangla letters, and a Bangla "not" grown into its verb. Before a real AI is connected the medical lead reads a set of its answers. The texts of medicines are not reworded.
+- **Rewording has a switch of its own, `helper.rewording`, off by default** (main, 31 Dec): the check does not see every "not" that is turned round. The medical lead may turn it on after the test phrases of point 20 were passed. Off, no text goes to the AI, words that are on their way are not shown, and the patient reads the approved text itself.
+- **Test sets (20):** the phrases have to come from people who did not write the matcher, so none were made here.
+
 ## Tried (29 Dec 2026, own database from the structure of today, made-up rows, removed again)
 
 SQL in `wp08-scratch/p2021`: up, down, up. Refused as wished: second open talk, delete without the door, delete of an open talk through the door, delete under a legal hold, line into a closed talk, second living case of one talk. Passed: lines, link and talk deleted in this order, the doctor's case stayed. Races: line against closing, two cases at once.

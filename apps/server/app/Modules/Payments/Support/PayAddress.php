@@ -16,6 +16,36 @@ final class PayAddress
         return "/app/people/{$personId}/bookings/{$bookingId}/pay";
     }
 
+    /** The same page for an order at a partner (WP-22). */
+    public static function order(string $personId, string $orderId): string
+    {
+        return self::orderPage($personId, $orderId).'/pay';
+    }
+
+    /** The order itself: its page is in the Services module. */
+    public static function orderPage(string $personId, string $orderId): string
+    {
+        return "/app/people/{$personId}/orders/{$orderId}";
+    }
+
+    /** The same page for a talk that goes to a doctor on duty for a fee (WP-21). */
+    public static function chat(string $personId, string $chatId): string
+    {
+        return "/app/people/{$personId}/doctor-chats/{$chatId}/pay";
+    }
+
+    /** The talk itself: its page is in the DoctorPortal module. */
+    public static function chatPage(string $chatId): string
+    {
+        return "/app/doctor-chats/{$chatId}";
+    }
+
+    /** The same page for an open amount, paid alone. */
+    public static function due(string $dueId): string
+    {
+        return "/app/dues/{$dueId}/pay";
+    }
+
     /** "We are asking the bank": where a payer lands after the page of the bank. */
     public static function wait(string $paymentId): string
     {

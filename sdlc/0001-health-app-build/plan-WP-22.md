@@ -137,13 +137,13 @@ The 22b table and the columns `wanted_*`, `visitor_*`, `contact_hidden_at`, `wit
     | insurer | the fields and papers of the claim | the rest |
 
 12. **Phone and address disappear** from the partner's page some days after the end (`services.partner_sees_days`, sample value 7). Each opening of an order by a partner is written to the access log with the basis `PartnerOrder`.
-13. **Partner logins are made by the office** (`AddPartnerUser`): account of kind `partner`, second step always on, role `PU` for this partner. Removing one closes the sessions at once. A partner that is `paused` gets no new orders and may finish the old ones; `ended` is refused while orders are open.
+13. **Partner logins are made by the office** (`AddPartnerUser`): account of kind `partner`, second step always on, role `PU` for this partner. Removing one closes the sessions at once. A partner that is `paused` gets no new orders and may finish the old ones; `ended` is refused while orders are open: the office finishes or stops them first, or moves them to another partner where that is possible, and only then ends the partner. The check and the change stand under the lock of the partner row, which placing an order takes too, so no order slips in between. A partner that has ended opens nothing any more: every page and every step answers 404, also for a login nobody has taken off (decided 31 Dec 2026).
 14. **A silent partner.** After `services.answer_hours` a reminder and the mark "late" on AD-49; after `services.answer_max_hours` the order ends by itself with all money back. A patient's money never waits for someone who does not answer.
 
 **Lab report**
 
 15. **The lab gets its own door, not a right on the vault.** `Vault\Contracts\PartnerOrderRight` is asked by the vault and answered by `Services`: this login, this lab, an order in `in_progress` with `sample_taken`, or finished less than `services.report_late_days` ago. It allows adding one item to this order's person. It allows no reading, not even of the item just added.
-16. **The same path as any upload** (18a): staging, size limit, pictures drawn again, PDF turned into pictures. Before saving, the page shows name, age and order number in large letters, and the lab confirms.
+16. **The same path as any upload** (18a): staging, size limit, pictures drawn again, PDF turned into pictures. No virus scanner is needed: every page is drawn again from its pixels and the PDF itself is never kept, so nothing of the file that came in reaches a reader (decided 31 Dec 2026). Before saving, the page shows name, age and order number in large letters, and the lab confirms.
 17. **The wrong report.** The lab can withdraw within `services.report_undo_hours`; later the office does it by order number, without seeing the file. The item leaves the patient's page and every share, the file stays for the investigation, the patient is told, an incident is opened if anyone had opened it. A person's health data in another person's vault is a data breach, so this is no quiet delete.
 18. **The page says "from LAB NAME", never "checked by Dorodi".** A file raises no alarm. Until 18b is there, a dangerous value inside a report reaches nobody by itself. So `services.lab_reports_open` cannot be switched on outside sample mode before 18b is live (a cross check in the settings).
 
@@ -153,6 +153,7 @@ The 22b table and the columns `wanted_*`, `visitor_*`, `contact_hidden_at`, `wit
 20. **The share comes from** the partner's own value, else `services.commission_bp`. It is copied at payment. A change needs a second person (`SECOND_PERSON_KEYS`).
 21. **Money back** goes through `OpenRefund::forSale` in the same shares it came in: `partner_back_taka` and our part. 2300 may never go below zero. If the partner was already paid (22), the missing part is booked as goodwill (5150), and the office sees it as owed by the partner.
 22. **The partner's money is "ready" only after the order is completed.** WP-13 pays only doctors and WP-24 pays nobody, so it is built here, in 22b, before real partners start: NEW table `partner_payouts` (partner, period, sum, bank reference, status `drafted`, `approved`, `paid`, made by, approved by; unique per partner and period) with `partner_payout_items` (order, unique). Finance makes a list of the completed orders of the month, a second person approves, the money is sent by hand at the bank, then the reference is typed in: Dr 2300, Cr 1000. The partner sees the list on its page. The right is that of the doctors' payouts (WP-13).
+    **No fee for collecting samples at home in 22a** (decided 31 Dec 2026): the patient pays the prices of the tests and nothing more. A fee would be a line of its own with its own share, in a later package.
 23. **Who gets what back** (default 2): partner says no, stays silent, or the prescription was stopped: all. Patient leaves before the partner's yes: all. After it: default 2.
 24. **No health word leaves the house.** The bank sees "Dorodi service". SMS and notices say "your order SO-...". The receipt names the lines, because the patient needs it, and lies behind the login.
 25. **Payment too late, twice, or for an order that has ended:** the table of WP-13 (S1 and following) holds unchanged; `confirm()` says "no longer wanted" and all of it goes back.
@@ -317,6 +318,39 @@ All four are settings or stand in one place, and can be changed without a rebuil
 - [ ] Real partners, prices, windows and areas.
 
 **Not checked:** the law; the wishes of real labs; no test of the application was run for this plan, only the SQL named above. Library facts were not needed.
+
+## Departures of WP-22a
+
+Written on 31 December 2026, when 22a was finished. The numbers go on from the decisions above. Where the owner or a professional has to agree, the line says so.
+
+34. **At the end of an account the money stays and the health words go** (the rule stands under "Security", here is how). Address, area, visitor and phone are emptied; each line of an ended order loses its name and its link to the price list, the medicine and the prescription. The order, its sums and its steps stay for `retention.finance.years`. An order that a partner still works on, or whose money is still on its way back, makes the deletion wait (`live_order`), and also the removal of a dependant.
+35. **No coupon, tokens or discount step on an order of a partner.** Nobody has decided who would pay for the discount, the partner or we. **The owner decides.**
+36. **Our share of one partner** stands on the partner (`commission_bp`) and changes only with a second person.
+37. **Money that comes back goes the way it was paid:** the wallet part to the wallet, the rest to the card. Open dues of a consult are not put on the bill of a partner.
+38. **A withdrawn report** counts as deleted. The doctor who had opened it sees a line about it for 30 days. The patient sees the line without an end, but only when a doctor had opened the report or values were typed from it. Both get a notice in the app, without a word about the content. Values typed from it stay, each with a mark. The wording is **for the medical lead**.
+39. **A report for the wrong person** is written down as an incident each time. The desk that works on incidents comes with WP-24.
+40. **The end of a partner** needs that no order is open. Moving open orders to another partner is not built.
+41. **Caregivers do not see the papers of a lab order**, and a full record does not refuse a report that was paid for.
+42. **Not yet emptied by a deletion:** packages, plans, claims and links to a partner's computer. Nothing writes these tables yet; the package that first writes one builds its eraser, and until then a row there stops the deletion.
+
+## Departures of WP-22b
+
+Built: the partner that does not answer, the office pages of the orders, medicines of a prescription. Not built and still open: paying the partners out (22), packages, plans, claims, nursing.
+
+43. **Partners are not paid out in 22b** (decided by main). The office sees a list with a sum: what each partner is owed. The tables of decision 22 do not exist yet.
+44. **An order that was accepted, and then the partner never comes, does not end by itself.** Decision 14 is about the answer. The office sees such an order and stops it.
+45. **When the office stops an order,** all the money goes back, also after the partner has begun. One exception: the patient asked for it after the partner had begun. Then nothing goes back, as when the patient cancels. Nobody of the office stops an order of the own family. The rule is derived from 13 and 23; it waits for the owner's word.
+46. **Giving money back by hand** (WP-13) knows only bookings. For an order at a partner the only way is to stop it while it is open. After "completed" the office has no way to give something back.
+47. **The pharmacy's right ends with the order,** at once: name, phone, address and the medicines are gone from its page when the order is over, not after `services.partner_sees_days` as in 12. The lab keeps 12.
+48. **The pharmacy sees** the medicines the patient chose for this order and how much of each. Never the diagnosis, the notes of the doctor, or that there are other medicines on the paper. Each opening is in the access log.
+49. **A yes for each order.** It names this pharmacy and this version of the prescription. The text is a draft and waits for the lawyer.
+50. **Only the person or whoever manages the family member sends a prescription to a pharmacy.** A caregiver does not: the giving of a consent does not allow it.
+51. **One line is one medicine with one price in whole taka** for all of it. `pieces` says how many the pharmacy gives. Where the prescription gives no countable number (a syrup, "when needed") the pharmacy names no number, and the line stands for the whole course: **for the medical lead**.
+52. **The pharmacy names the price, the patient sees it and pays.** For that there are `services.pay_minutes_medicine` (720), after which the offer ends, and `services.medicine_orders_open_max` (3).
+53. **A parcel on its way when the prescription ends** is not called back by the app. The order carries the time by which the office has to phone (`call_due_at`), the list has a filter for it, and "I have phoned" takes it away.
+54. **Medicines are on the web only,** no addresses for the app yet. They are off (`services.enabled_kinds`) until the text of the consent and the licence for deliveries are there.
+55. **SMS about orders cost money,** so each has its own switch: `partner_waiting`, `order_ended`, `order_priced`. That a new order has come is told to the partner in the app only.
+56. **Sample data has orders at the sample lab, and none at a pharmacy,** because there are no sample prescriptions. The reset may delete orders of sample persons (migration `022015`).
 
 ## Review as an attacker
 
