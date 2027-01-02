@@ -2,7 +2,7 @@
 // account choice, the second step and the set-PIN gate, in both languages, Light and Night, with
 // no axe violation. Every POST goes to the URL from the props and carries no URL-built secret.
 import { router } from '@inertiajs/react';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     afterEach,
@@ -575,7 +575,14 @@ describe('SetPinScreen', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(
             'The two PINs do not match',
         );
-        expect(screen.getByRole('alert')).toHaveFocus();
+        // The list of problems has the cursor only for a moment: it goes on to the first field, which is empty again.
+        await waitFor(() =>
+            expect(
+                screen.getByLabelText(/Set a 6-digit PIN/, {
+                    selector: 'input',
+                }),
+            ).toHaveFocus(),
+        );
     });
 
     it('posts { pin, pin_confirmation }', async () => {
