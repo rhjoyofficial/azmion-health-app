@@ -89,11 +89,16 @@ it('says when the doctor talks with a patient, so that the page does not ring in
         ->and(daw_ask($this->doctor)['dutyAlerts'])->toMatchArray(['waiting' => 1, 'isInCall' => false]);
 });
 
-it('tells a supervisor without a shift the same', function (): void {
+it('tells a supervisor without a shift of the values that are before them: not of one the running shift still has', function (): void {
     AlertFixtures::danger($this->user, $this->person);
-    $seen = daw_ask(RosterFixtures::login(RosterFixtures::doctor(['SUP'], 'The Supervisor')));
+    $supervisor = RosterFixtures::login(RosterFixtures::doctor(['SUP'], 'The Supervisor'));
+    $during = daw_ask($supervisor);
+    AlertFixtures::endShift($this->shift);
+    $after = daw_ask($supervisor);
 
-    expect($seen['dutyAlerts'])->toMatchArray(['waiting' => 1])->and($seen['menuCounts'])->toBe(['critical-alerts' => 1]);
+    // The same rule as their list (AlertDesk::openFor).
+    expect($during['dutyAlerts'])->toBeNull()->and($during['menuCounts'])->toBe([])
+        ->and($after['dutyAlerts'])->toMatchArray(['waiting' => 1])->and($after['menuCounts'])->toBe(['critical-alerts' => 1]);
 });
 
 it('tells nobody else: not a doctor whose shift is over, and not a patient', function (): void {
