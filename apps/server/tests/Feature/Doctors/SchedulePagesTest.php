@@ -26,7 +26,7 @@ beforeEach(function (): void {
     $this->doctor = CalendarFixtures::doctor();
     $this->login = ScheduleFixtures::login($this->doctor);
     CalendarFixtures::block($this->doctor, 7, '09:00', '11:00');
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
     ScheduleFixtures::onConsole($this->login);
 });
 
@@ -54,7 +54,7 @@ it('shows the plan, the days off and the consults outside the hours, as the cont
     $leave = CalendarFixtures::exception($this->doctor, 'leave', '2027-01-17 10:00', '2027-01-17 11:00', ['created_by' => $this->login->id]);
     CalendarFixtures::exception($this->doctor, 'extra_hours', '2027-01-20 18:00', '2027-01-20 19:00');
     CalendarFixtures::exception($this->doctor, 'leave', '2027-01-10 09:00', '2027-01-15 12:00');
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
 
     $response = $this->get(WP11D_PAGE);
     $props = wp11d_page($response);
@@ -119,7 +119,7 @@ it('says by the cause whether the doctor comes to a consult outside the hours: y
     expect($seen())->toBe([$early => false]);
 
     CalendarFixtures::exception($this->doctor, 'blocked', '2027-01-17 10:30', '2027-01-17 11:00');
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
     expect($seen())->toBe([$early => false, $late => true]);
 
     DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);

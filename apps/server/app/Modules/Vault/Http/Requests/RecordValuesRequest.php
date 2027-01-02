@@ -44,6 +44,7 @@ final class RecordValuesRequest extends FormRequest
             'values.*.observed_at' => ['bail', 'required', 'string', 'regex:/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(:\\d\\d(\\.\\d{1,6})?)?(Z|[+-]\\d\\d:\\d\\d)?$/', 'date'],
             'values.*.ref_low' => $range,
             'values.*.ref_high' => $range,
+            'pressure_checked' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -67,6 +68,12 @@ final class RecordValuesRequest extends FormRequest
     public function vaultItemId(): ?string
     {
         return $this->filled('vault_item_id') ? strtolower($this->string('vault_item_id')->toString()) : null;
+    }
+
+    /** The reader was asked about the two numbers of the pressure and said that they are right. */
+    public function isPressureRight(): bool
+    {
+        return $this->boolean('pressure_checked');
     }
 
     /** @return list<NewValue> */

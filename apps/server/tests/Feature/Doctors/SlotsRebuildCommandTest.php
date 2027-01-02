@@ -24,7 +24,7 @@ beforeEach(function (): void {
 
 it('withdraws the times that are an hour off, makes the right ones, and lists the consults that stay', function (): void {
     CalendarFixtures::block($this->doctor, 7, '09:00', '11:00');
-    app(ReconcileSlots::class)->handle($this->doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($this->doctor));
     // As if the clock had changed after they were made: every coming time is hours early.
     DB::statement("UPDATE slots SET starts_at = starts_at - interval '6 hours', ends_at = ends_at - interval '6 hours' WHERE starts_at >= '2027-01-20'");
     $booked = CalendarFixtures::slotAt($this->doctor, '2027-01-24 03:00');

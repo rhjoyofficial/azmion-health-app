@@ -7,10 +7,10 @@ namespace App\Modules\Foundation\Support;
 use App\Core\Audit\AuditContext;
 use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Auth\HelpedLogin;
+use App\Core\Database\InTransaction;
 use App\Modules\Foundation\Models\DeviceSession;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The account is active and this request's device session is not signed out, both read after the user row is written:
@@ -23,9 +23,7 @@ final class LiveSession implements StillSignedIn
 
     public function assert(string $userId): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the answer holds only inside a transaction');
-        }
+        InTransaction::assert('the answer holds only inside a transaction');
         $helperId = $this->helped->helperOf($userId);
         if ($helperId !== null) {
             $this->assertHelper($helperId, $userId);

@@ -95,7 +95,7 @@ const WP12A_FIELDS = [
         'saveUrl' => 'string | null',
         'earlier' => 'EarlierWords | null',
     ],
-    'VoiceNote' => ['url' => 'string', 'seconds' => 'number', 'recordedAt' => 'string'],
+    'VoiceNote' => ['url' => 'string | null', 'check?' => "'waiting' | 'refused' | 'unchecked'", 'seconds' => 'number', 'recordedAt' => 'string'],
     'VoiceStep' => [
         'note' => 'VoiceNote | null',
         'maxSeconds' => 'number',

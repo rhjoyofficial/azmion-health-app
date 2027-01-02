@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useBusy, usePlainRun, wrapButton } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
+import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { DateInput } from '@/kit/forms/date-input';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FormField } from '@/kit/forms/form-field';
@@ -37,6 +38,8 @@ export function ValuesForm({ form }: { form: Form }) {
     const [typed, setTyped] = useState<Record<string, Typed>>({});
     const [sent, setSent] = useState<string[]>([]);
     const [presses, setPresses] = useState(0);
+    /** The words of the server when the lower pressure is not below the upper one: nothing is saved until the reader has answered. */
+    const [question, setQuestion] = useState<string | null>(null);
     const [problems, setProblems] = useState<Record<string, string>>({});
     const filled = form.kinds.filter(
         (kind) => (typed[kind.id]?.number ?? '').trim() !== '',
@@ -72,7 +75,7 @@ export function ValuesForm({ form }: { form: Form }) {
         ),
     };
 
-    const save = () => {
+    const save = (isPressureRight = false) => {
         const missing: Record<string, string> = {
             ...(filled.length === 0
                 ? { nothing: t('vault_values.form.nothing') }
@@ -117,10 +120,17 @@ export function ValuesForm({ form }: { form: Form }) {
                             ref_high: asTyped(high) || null,
                         };
                     }),
+                    ...(isPressureRight ? { pressure_checked: true } : {}),
                 },
             },
             // The page stays: the same numbers must not go out a second time.
-            { onSuccess: () => setTyped({}) },
+            {
+                onSuccess: () => {
+                    setTyped({});
+                    setQuestion(null);
+                },
+                onError: ({ pressure }) => setQuestion(pressure ?? null),
+            },
         );
     };
 
@@ -256,6 +266,20 @@ export function ValuesForm({ form }: { form: Form }) {
             <Button type="submit" block loading={busy} className={wrapButton}>
                 {t('vault_pages.values.save')}
             </Button>
+            <ConfirmDialog
+                open={question !== null}
+                onOpenChange={(isOpen) => {
+                    if (!isOpen) {
+                        setQuestion(null);
+                    }
+                }}
+                title={t('vault_values.form.mixed_up')}
+                description={question}
+                cancelLabel={t('vault_values.form.look_again')}
+                confirmLabel={t('vault_values.form.is_right')}
+                busy={busy}
+                onConfirm={() => save(true)}
+            />
         </form>
     );
 }

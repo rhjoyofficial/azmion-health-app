@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Actions\Review;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
@@ -11,7 +12,6 @@ use App\Modules\Doctors\Events\DoctorBookabilityChanged;
 use App\Modules\Doctors\Support\SpecialityLock;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * May this doctor be booked (BR-03, plan-WP-11 decision 24)? The only code that sets `doctors.is_bookable` to true; the
@@ -37,9 +37,7 @@ final class RecomputeBookability
      */
     public function handle(string $doctorId, ?bool $was = null): array
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('RecomputeBookability must run inside the transaction that changed the doctor.');
-        }
+        InTransaction::assert('RecomputeBookability must run inside the transaction that changed the doctor.');
 
         // The lock comes first, as a write of its own: the statement that decides then reads what earlier writers committed.
         $row = DB::selectOne('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid RETURNING is_bookable', [$doctorId])

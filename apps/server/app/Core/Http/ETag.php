@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Http;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -231,11 +232,10 @@ final class ETag
 
     private static function insideTransaction(?string $connection, string $method): ConnectionInterface
     {
-        $db = DB::connection($connection);
-        if ($db->transactionLevel() === 0) {
+        if (! InTransaction::isOpen($connection)) {
             throw new LogicException("ETag::{$method}() must run inside the transaction that saves the record.");
         }
 
-        return $db;
+        return DB::connection($connection);
     }
 }

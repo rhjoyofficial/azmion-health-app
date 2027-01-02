@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\InTransaction;
 use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Support\DoctorShares;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Services\Models\ServiceOrderEvent;
+use App\Modules\Vault\Contracts\PartnerOrderRight;
+use App\Modules\Vault\Contracts\ReportOrder;
 use App\Modules\Vault\Events\LabReportKept;
 use App\Modules\Vault\Events\LabReportWithdrawn;
 use App\Modules\Vault\Http\Resources\ObservationResource;
@@ -17,6 +20,7 @@ use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Support\ShownValue;
 use App\Modules\Vault\Support\WithdrawnReports;
+use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -142,6 +146,88 @@ it('puts the report into the record of exactly the person of the order, drawn ag
     [, $order] = PeopleFixtures::page("/app/people/{$this->person->id}/orders/{$this->order->id}");
     expect($order['reports'])->toBe([['title' => $item->title, 'url' => "/app/people/{$this->person->id}/vault/items/{$item->id}"]]);
 });
+
+/** The right of the lab as it is, with a list of who asked inside a transaction and who outside. @param Closure(): void|null $afterLook */
+function rep22_listen(?Closure $afterLook = null): object
+{
+    $listener = new class(app(PartnerOrderRight::class), $afterLook) implements PartnerOrderRight
+    {
+        /** @var list<string> */
+        public array $asked = [];
+
+        public function __construct(private readonly PartnerOrderRight $right, private readonly ?Closure $afterLook) {}
+
+        public function mayAdd(User $user, string $orderId): ?ReportOrder
+        {
+            $this->asked[] = InTransaction::isOpen() ? 'look inside' : 'look';
+            $order = $this->right->mayAdd($user, $orderId);
+            ($this->afterLook ?? static fn () => null)();
+
+            return $order;
+        }
+
+        public function toAdd(User $user, string $orderId): ?ReportOrder
+        {
+            $this->asked[] = InTransaction::isOpen() ? 'hold' : 'hold outside';
+
+            return $this->right->toAdd($user, $orderId);
+        }
+
+        public function toShow(User $user, string $orderId): ?ReportOrder
+        {
+            return $this->right->toShow($user, $orderId);
+        }
+
+        public function toWithdraw(User $user, string $orderId, CarbonImmutable $keptAt): ?bool
+        {
+            return $this->right->toWithdraw($user, $orderId, $keptAt);
+        }
+
+        public function note(string $orderId, string $word, User $by): void
+        {
+            $this->right->note($orderId, $word, $by);
+        }
+
+        public function partnerNames(array $orderIds): array
+        {
+            return $this->right->partnerNames($orderIds);
+        }
+    };
+    app()->instance(PartnerOrderRight::class, $listener);
+
+    return $listener;
+}
+
+it('holds the order only inside the transaction that writes, at every step of a report', function (): void {
+    $right = rep22_listen();
+    $id = rep22_upload();
+    expect($right->asked)->toBe(['look', 'hold', 'look', 'look', 'hold']);
+
+    $right->asked = [];
+    rep22_press('report', ['upload_id' => $id])->assertStatus(303)->assertSessionHasNoErrors();
+    expect($right->asked)->toBe(['look', 'hold']);
+
+    $right->asked = [];
+    $second = (string) rep22_json('uploads', ['page_count' => 1, 'from_pdf' => false, 'original_bytes' => 5000])->assertCreated()->json('uploadId');
+    rep22_json("uploads/{$second}", [], 'DELETE')->assertNoContent();
+    expect($right->asked)->toBe(['look', 'hold', 'look', 'hold']);
+});
+
+it('writes nothing for a lab that loses the order between the look and the write', function (string $step): void {
+    $id = $step === 'open' ? null : (string) rep22_json('uploads', ['page_count' => 2, 'from_pdf' => false, 'original_bytes' => 5000])->assertCreated()->json('uploadId');
+    $before = [UploadSession::query()->count(), DB::table('vault_item_pages')->count(), VaultItem::query()->count()];
+    rep22_listen(fn () => DB::table('partner_users')->where('user_id', $this->desk->id)->update(['revoked_at' => $this->clock->now()->utc()]));
+
+    $answer = match ($step) {
+        'open' => rep22_json('uploads', ['page_count' => 1, 'from_pdf' => false, 'original_bytes' => 5000]),
+        'page' => rep22_json("uploads/{$id}/pages", ['page_no' => 1, 'file' => UploadPictures::upload(UploadPictures::plainJpeg(900, 1200))]),
+        'give up' => rep22_json("uploads/{$id}", [], 'DELETE'),
+    };
+    $answer->assertNotFound();
+
+    expect([UploadSession::query()->count(), DB::table('vault_item_pages')->count(), VaultItem::query()->count()])->toBe($before)
+        ->and($id === null ? 'received' : UploadSession::query()->findOrFail($id)->status)->toBe('received');
+})->with(['open', 'page', 'give up']);
 
 it('shows the lab that its report is there and opens nothing of the record, not even that report', function (): void {
     $item = rep22_sent();

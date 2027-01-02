@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Support;
 
 use App\Core\Files\FileStore;
+use App\Core\Files\FileUnavailable;
 use App\Core\Files\Models\StoredFile;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Models\VaultItemPage;
@@ -41,12 +42,20 @@ final class ItemPages
         return $links;
     }
 
-    /** The link to the kept original PDF, or null when there is none. For the own side only (VaultRight::Original). */
-    public function originalLink(VaultItem $item, string $routeName): ?string
+    /**
+     * The link to the kept original PDF, null when it is gone; `check` says that the scanner stands in the way. For the own side only
+     * (VaultRight::Original).
+     *
+     * @return array{url: string|null, check?: string}
+     */
+    public function original(VaultItem $item, string $routeName): array
     {
-        $file = $item->original_file_id === null ? null : StoredFile::query()->whereNull('deleted_at')->find($item->original_file_id);
-
-        return $file === null ? null : $this->files->link($file, $routeName);
+        $file = $item->original_file_id === null ? null : StoredFile::query()->find($item->original_file_id);
+        try {
+            return $file === null ? ['url' => null] : $this->files->linkOrCheck($file, $routeName);
+        } catch (FileUnavailable) {
+            return ['url' => null];
+        }
     }
 
     /**

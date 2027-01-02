@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Actions\AfterAlert;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -23,7 +24,6 @@ use App\Modules\Booking\Support\RuleSnapshot;
 use App\Modules\Calls\Actions\GiveConsultDoctor;
 use App\Modules\Calls\Actions\MoveConsult;
 use App\Modules\Calls\Actions\OpenConsult;
-use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
@@ -54,9 +54,7 @@ final class BookAfterAlert
     public function handle(User $doctor, string $doctorId, ?string $shiftId, string $personId, KindProof $proof): Booking
     {
         BookingKindRule::assertMayBeSold(BookingKind::AlertFollowup, $proof);
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a call after an alert is booked inside the transaction that holds the alert');
-        }
+        InTransaction::assert('a call after an alert is booked inside the transaction that holds the alert');
         $person = $this->guard->hold($personId);
         $specialityId = GpSpeciality::id() ?? throw new LogicException('no active speciality is general practice');
         $now = $this->clock->now();

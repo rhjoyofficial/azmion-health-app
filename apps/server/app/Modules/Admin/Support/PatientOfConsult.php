@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Support;
 
+use App\Core\Database\InTransaction;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /** Is the data of the patient of this consult deleted? Then nobody writes a word about them any more. */
 final class PatientOfConsult
@@ -19,9 +19,7 @@ final class PatientOfConsult
     /** The same, for whoever knows the person. */
     public static function isPersonErased(string $personId): bool
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('Asked in the transaction that writes.');
-        }
+        InTransaction::assert('Asked in the transaction that writes.');
 
         return DB::table('persons')->where('id', $personId)->sharedLock()->value('erased_at') !== null;
     }

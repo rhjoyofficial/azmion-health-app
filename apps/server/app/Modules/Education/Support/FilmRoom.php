@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Education\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Files\FreeRoom;
 use App\Core\Settings\SettingsService;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * May a film come in (plan-WP-23 decision 4)? The floor is `videos.min_free_gb`: what stays free for prescriptions and everything
@@ -47,9 +47,7 @@ final class FilmRoom
      */
     public function assertTakes(int $filmBytes, ?string $exceptUploadId = null): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('FilmRoom::assertTakes() needs the transaction that writes the upload or the run.');
-        }
+        InTransaction::assert('FilmRoom::assertTakes() needs the transaction that writes the upload or the run.');
         // Read before the lock: the store may take two seconds to answer.
         $free = $this->room->bytes();
         if ($free === null) {

@@ -1,4 +1,5 @@
 // Invented rows for the tests and pictures of the duty desk. No real person stands here.
+import type { SharedDutyAlerts } from '@/types/auth';
 import type {
     DutyDeskPage,
     DutyLinePage,
@@ -14,6 +15,14 @@ export const offer: DutyOffer = {
     expiresAt: '2027-01-15T06:00:30Z',
     acceptUrl: '/console/duty/offers/e-1/accept',
     declineUrl: '/console/duty/offers/e-1/decline',
+};
+
+/** The shared prop while one dangerous value waits. */
+export const waitingValue: SharedDutyAlerts = {
+    waiting: 1,
+    newestAt: '2027-01-15T06:00:00Z',
+    againMinutes: 15,
+    isInCall: false,
 };
 
 export const patient: DutyPatient = {

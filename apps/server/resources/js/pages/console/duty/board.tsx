@@ -8,7 +8,8 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { Badge } from '@/kit/display/badge';
 import { FormWithReason } from '@/kit/duty/form-with-reason';
 import { StaleNote } from '@/kit/duty/stale-note';
-import { useFresh } from '@/kit/duty/use-fresh';
+import { ALERT_PARTS, useFresh } from '@/kit/duty/use-fresh';
+import { WaitingAlerts } from '@/kit/duty/waiting-alerts';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -31,6 +32,7 @@ const FRESH = [
     'rows',
     'hasMore',
     'lineUrl',
+    ...ALERT_PARTS,
 ];
 const COUNTS = ['waiting', 'offered', 'assigned', 'doctors'] as const;
 const MEMBER_TONES = {
@@ -57,6 +59,7 @@ export default function DutyBoard(props: DutyBoardPage) {
             <Head title={title} />
             <div className="mx-auto flex w-full max-w-[900px] min-w-0 flex-col gap-6">
                 {fresh.isStale ? <StaleNote onAsk={fresh.ask} /> : null}
+                <WaitingAlerts />
                 {shift === null ? (
                     <StateBlock
                         kind="empty"

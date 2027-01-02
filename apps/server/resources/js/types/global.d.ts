@@ -2,6 +2,7 @@ import type {
     Auth,
     SessionTimeout,
     SharedAuthProblem,
+    SharedDutyAlerts,
     SharedMenuCounts,
     SharedNotices,
     SharedPickedPerson,
@@ -26,6 +27,7 @@ declare module '@inertiajs/core' {
             problem: SharedAuthProblem;
             pickedPerson: SharedPickedPerson;
             menuCounts?: SharedMenuCounts;
+            dutyAlerts?: SharedDutyAlerts | null;
             unreadNotices?: SharedUnreadNotices;
             /** "A doctor now" is sold (App\Modules\Booking\Http\Support\DoctorNowMenu): only on the pages of a signed-in patient. */
             doctorNow?: true;

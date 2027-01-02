@@ -33,6 +33,13 @@ final class LabReportRight implements PartnerOrderRight
         private readonly Clock $clock,
     ) {}
 
+    public function mayAdd(User $user, string $orderId): ?ReportOrder
+    {
+        $order = $this->own($user, $orderId);
+
+        return $order !== null && $this->takes($order) ? self::reportOrder($order) : null;
+    }
+
     public function toAdd(User $user, string $orderId): ?ReportOrder
     {
         $order = $this->held($user, $orderId);

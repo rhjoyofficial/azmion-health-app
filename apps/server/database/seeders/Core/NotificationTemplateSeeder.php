@@ -56,6 +56,9 @@ final class NotificationTemplateSeeder extends Seeder
         'security.enrol_window_used' => ['প্রথম দ্বিতীয় ধাপ সেট হয়েছে', 'অ্যাডমিনের খোলা সময়ের মধ্যে একটি কর্মী বা ডাক্তার অ্যাকাউন্ট তার প্রথম দ্বিতীয় ধাপ সেট করেছে।', 'First second step set', 'A staff or doctor account set its first second step inside the window an admin opened.'],
         // plan-WP-09 group B: to every admin after a change of the role editor or the staff pages (decisions 33 to 37, 54).
         'security.staff_invited' => ['নতুন কর্মী আমন্ত্রিত', 'একজন অ্যাডমিন একজন নতুন কর্মীকে আমন্ত্রণ জানিয়েছেন। কর্মী তালিকায় দেখুন।', 'New staff invited', 'An admin invited a new staff member. See the staff list.'],
+        // plan-WP-25 decision 25, once a day for each sender (TellOfRefusedFileJob): what was found stands in the record history.
+        'security.file_refused' => ['একটি আপলোড করা ফাইল আটকানো হয়েছে', 'ভাইরাস পরীক্ষায় একটি আপলোড করা ফাইল আটকানো হয়েছে। কেউ এটি খুলতে পারবেন না, আর কয়েক দিন পর এটি মুছে যাবে। যিনি পাঠিয়েছেন তাঁকে জানানো হয়েছে। কোন ফাইল ও কী পাওয়া গেছে তা রেকর্ড ইতিহাসে আছে।', 'An uploaded file was stopped', 'The virus check stopped an uploaded file. Nobody can open it, and it is deleted after some days. The person who sent it was told. Which file it was and what was found is in the record history.'],
+        'security.file_unchecked' => ['একটি ফাইল পরীক্ষা করা যায়নি', 'একটি আপলোড করা ফাইল শেষ পর্যন্ত পরীক্ষা করা যায়নি, কারণ এটি খুব বড় বা এর ভেতরে অনেক স্তর আছে। কেউ এটি খুলতে পারবেন না, আর কয়েক দিন পর এটি মুছে যাবে। যিনি পাঠিয়েছেন তাঁকে জানানো হয়েছে। কোন ফাইল ও কোন সীমা তা রেকর্ড ইতিহাসে আছে। বারবার হলে ডেভেলপারকে জানান।', 'An uploaded file could not be checked', 'An uploaded file could not be checked to the end, because it is too large or has too many layers inside. Nobody can open it, and it is deleted after a few days. Whoever sent it was told. Which file it is and which limit it met stands in the record history. If it happens often, tell the developer.'],
         // Once a day while it is so (StaffWithoutNumberJob): with two logins of one human, only the number tells that it is one.
         'security.staff_without_number' => ['কর্মীর ফোন নম্বর নেই', '{{name}}-এর লগইনে স্টাফ দায়িত্ব আছে, কিন্তু ফোন নম্বর নেই। কর্মী পাতায় নম্বর যোগ করুন, অথবা দায়িত্ব তুলে নিন।', 'Staff login without a phone number', 'The login of {{name}} holds a staff role but has no phone number. Add the number on the staff page, or take the role away.'],
         'security.role_permissions_changed' => ['ভূমিকার অনুমতি বদলানো হয়েছে', 'একজন অ্যাডমিন একটি ভূমিকার অনুমতি বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Role permissions changed', 'An admin changed the permissions of a role. See the record history.'],
@@ -535,6 +538,16 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * To whoever sent a file the scanner refused (plan-WP-25 decision 25): no fright, no name of the file, and what to do. As SECURITY.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array FILES = [
+        'files.refused' => ['একটি ফাইল নেওয়া যায়নি', 'আপনার পাঠানো একটি ফাইল নিরাপত্তা পরীক্ষায় আটকে গেছে, তাই কেউ এটি খুলতে পারবেন না। আপনার অন্য সব কিছু ঠিক আছে। কাগজটির ছবি তুলুন বা আবার স্ক্যান করুন, রেকর্ডিং হলে আবার রেকর্ড করুন, তারপর নতুন ফাইলটি দিন।', 'A file could not be accepted', 'The safety check stopped a file you sent, so nobody can open it. Everything else of yours is fine. Take a photo of the paper or scan it again, or record it again if it was a recording, and add the new file.'],
+        'files.unchecked' => ['একটি ফাইল পরীক্ষা করা যায়নি', 'আপনার পাঠানো একটি ফাইল আমরা শেষ পর্যন্ত পরীক্ষা করতে পারিনি, তাই কেউ এটি খুলতে পারবেন না। সাধারণত এর কারণ, ফাইলটি খুব বড়। আপনার অন্য সব কিছু ঠিক আছে। কাগজটির ছবি তুলুন বা কম মানে আবার স্ক্যান করুন, রেকর্ডিং হলে আবার রেকর্ড করুন, তারপর নতুন ফাইলটি দিন।', 'A file could not be checked', 'We could not check a file you sent to the end, so nobody can open it. Most often it is simply too large. Everything else of yours is fine. Take a photo of the paper or scan it again in a lower quality, or record it again if it was a recording, and add the new file.'],
+    ];
+
+    /**
      * To every admin, in the app and by mail (plan-WP-25; main, 31 Dec 2026): what of the backups is red and what to do. No name of a machine,
      * no folder. As SECURITY.
      *
@@ -800,7 +813,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::BACKUPS, ...self::WATCH, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::EMERGENCY, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::BOOKINGS, ...self::QUEUE, ...self::REFERRALS, ...self::REMINDERS, ...self::CALLS, ...self::CONSULTS, ...self::PRESCRIPTIONS, ...self::SMS_POTS, ...self::BACKUPS, ...self::WATCH, ...self::FILES, ...self::SUPPORT, ...self::SUPPORT_DESK, ...self::COMPLAINTS, ...self::REVIEWS, ...self::EMERGENCY, ...self::VIDEOS, ...self::ACCOUNTS, ...self::VAULT, ...self::MONEY, ...self::ORDERS, ...self::AI] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

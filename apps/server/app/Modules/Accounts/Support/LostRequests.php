@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Closes the data requests of somebody who may ask no more (plan-WP-08, decisions after review RW8D1, R1 to R6): as
@@ -54,9 +53,7 @@ final class LostRequests
      */
     public function close(DataRightsRequest $request, ?User $askingNow = null): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a request is closed inside the transaction that asked for its right');
-        }
+        InTransaction::assert('a request is closed inside the transaction that asked for its right');
         $before = $request->status;
         $request->forceFill(['status' => 'cancelled'])->save();
         $this->audit->audit('data_request.cancelled', $request, before: ['status' => $before], after: ['status' => 'cancelled'], reason: self::REASON);

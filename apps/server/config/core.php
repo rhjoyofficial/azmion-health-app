@@ -95,6 +95,16 @@ return [
         'outside_disk' => env('BACKUP_OUTSIDE_DISK', 'backup'),
     ],
 
+    // The scanner of uploaded files, clamd of ClamAV (plan-WP-25 decision 25). Only horizon stands in its network. No host = no scanner:
+    // uploaded files wait, and the health page says so.
+    'scanner' => [
+        'host' => env('SCANNER_HOST', ''),
+        'port' => (int) env('SCANNER_PORT', 3310),
+        'connect_seconds' => 2,
+        // Longer than MaxScanTime of the container (60 s), shorter than the time of the job (FileScans::MOST_SECONDS).
+        'answer_seconds' => 90,
+    ],
+
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
     'files' => [
         // Which store (config/filesystems.php) each bucket lies in, one line for each. Recordings fill the disk, so they may move to

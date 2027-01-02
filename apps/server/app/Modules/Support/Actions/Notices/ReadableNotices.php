@@ -38,7 +38,7 @@ use Illuminate\Support\Str;
  * - `complaint.*`: whoever may read our answer to it (OwnComplaint);
  * - `support.*`: the login that wrote to us;
  * - `review.*`: whoever sees the person of the consult;
- * - `security.*`, `staff.*`, and `accounts.*`, `call.*`, `doctor.*`, `perks.*` and `system.*` that name no person: the login itself.
+ * - `security.*`, `staff.*`, and `accounts.*`, `call.*`, `doctor.*`, `files.*`, `perks.*` and `system.*` that name no person: the login itself.
  *
  * Everything else is closed: a key that nobody has thought of, a thing of an unknown type, a person who was erased. A package with
  * new notices adds its line here (NoticeStillSeenTest says so).
@@ -157,7 +157,7 @@ final class ReadableNotices
                 'review' => $notice->person_id !== null && $this->people->has($reader, $notice->person_id) ? true : null,
                 // A conversation belongs to the login that wrote it.
                 'security', 'staff', 'support' => true,
-                'doctor', 'perks', 'system' => $notice->person_id === null ? true : null,
+                'doctor', 'files', 'perks', 'system' => $notice->person_id === null ? true : null,
                 default => null,
             };
             if ($opens !== null) {

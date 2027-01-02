@@ -11,13 +11,15 @@ import {
     vi,
 } from 'vite-plus/test';
 import { forgetTimes } from '@/kit/booking/held-seconds';
+import { forgetRings } from '@/kit/duty/use-ring';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
+import type { SharedDutyAlerts } from '@/types/auth';
 import type { DutyDeskPage } from '@/types/queue-pages';
 import DutyDesk from './index';
-import { desk, offer, patient } from './samples';
+import { desk, offer, patient, waitingValue } from './samples';
 
 const live = vi.hoisted(() => ({
     news: undefined as undefined | (() => void),
@@ -54,6 +56,22 @@ const pass = (ms: number) =>
 const show = (props: Partial<DutyDeskPage> = {}) =>
     renderKit(<DutyDesk {...desk} {...props} />);
 
+/** What the frame of the console shares: the dangerous values that nobody has taken yet. */
+const withValues = (dutyAlerts: SharedDutyAlerts | null) =>
+    setPageProps(
+        {
+            auth: { user: { name: 'Dr. Karim' } },
+            ...(dutyAlerts === null ? {} : { dutyAlerts }),
+        },
+        '/console/duty',
+    );
+const press = () =>
+    act(async () => {
+        fireEvent.pointerUp(document.body);
+        await Promise.resolve();
+    });
+const MINUTE = 60_000;
+
 /** The ring: how many tones were started. */
 let tones = 0;
 
@@ -86,7 +104,8 @@ beforeEach(() => {
     vi.stubGlobal('AudioContext', FakeSound);
     forgetTimes();
     tones = 0;
-    setPageProps({ auth: { user: { name: 'Dr. Karim' } } }, '/console/duty');
+    forgetRings();
+    withValues(null);
 });
 
 afterEach(() => {
@@ -198,6 +217,121 @@ describe('the ring', () => {
     });
 });
 
+describe('a dangerous value', () => {
+    const word = w('en', 'duty_desk.alerts.one');
+    const line = () => screen.queryByText(word);
+
+    it('that comes while the desk stands open is a word with a way there, and a ring of its own', async () => {
+        const view = show();
+        await press();
+        expect(line()).toBeNull();
+
+        withValues(waitingValue);
+        view.rerender(<DutyDesk {...desk} />);
+
+        expect(screen.getByRole('alert')).toHaveTextContent(word);
+        expect(
+            screen.getByRole('link', {
+                name: w('en', 'duty_desk.alerts.open'),
+            }),
+        ).toHaveAttribute('href', '/console/critical-alerts');
+        // Three tones and not two: who hears it knows that it is not a patient in the line.
+        expect(tones).toBe(3);
+        pass(30_000);
+        expect(tones).toBe(15);
+    });
+
+    it('rings again after the minutes a doctor has to take it, and at once for the next one', async () => {
+        withValues(waitingValue);
+        const view = show();
+        await press();
+        pass(14 * MINUTE);
+        expect(tones).toBe(15);
+        pass(MINUTE + 30_000);
+        expect(tones).toBe(30);
+
+        withValues({
+            ...waitingValue,
+            waiting: 2,
+            newestAt: '2027-01-15T06:20:00Z',
+        });
+        view.rerender(<DutyDesk {...desk} />);
+        expect(tones).toBe(33);
+        expect(
+            screen.getByText('2 dangerous values are waiting'),
+        ).toBeInTheDocument();
+    });
+
+    it('is still when somebody has taken it', async () => {
+        withValues(waitingValue);
+        const view = show();
+        await press();
+        withValues(null);
+        view.rerender(<DutyDesk {...desk} />);
+        const before = tones;
+        pass(20 * MINUTE);
+
+        expect(tones).toBe(before);
+        expect(line()).toBeNull();
+    });
+
+    it('does not ring into a call: the word alone', async () => {
+        withValues({ ...waitingValue, isInCall: true });
+        const view = show({ patient, switch: 'busy' });
+        await press();
+        pass(MINUTE);
+        expect(tones).toBe(0);
+        expect(line()).toBeInTheDocument();
+
+        withValues(waitingValue);
+        view.rerender(<DutyDesk {...desk} />);
+        expect(tones).toBe(3);
+    });
+
+    it('makes no sound while the sound is not on, and shows the word', () => {
+        withValues(waitingValue);
+        show();
+        pass(MINUTE);
+
+        expect(tones).toBe(0);
+        expect(line()).toBeInTheDocument();
+        expect(button('duty_desk.sound.on')).toBeInTheDocument();
+    });
+
+    it('lets the patient of an offer ring first, and rings after the answer', async () => {
+        withValues(waitingValue);
+        const view = show({ offer });
+        await press();
+        expect(tones).toBe(2);
+        view.rerender(<DutyDesk {...desk} />);
+
+        expect(tones).toBe(5);
+    });
+
+    it('does not ring anew when the doctor comes back to the desk', async () => {
+        withValues(waitingValue);
+        const first = show();
+        await press();
+        pass(30_000);
+        first.unmount();
+        show();
+        await press();
+        pass(30_000);
+
+        expect(tones).toBe(15);
+    });
+
+    it('shows a supervisor without a shift the word, and does not ring', async () => {
+        withValues(waitingValue);
+        show({ shiftEndsAt: null, switch: null });
+        await press();
+        pass(MINUTE);
+
+        expect(line()).toBeInTheDocument();
+        expect(tones).toBe(0);
+    });
+});
+
 describe('the patient after the yes', () => {
     it('shows name, signs and the form, and takes the focus of the button that is gone', () => {
         const view = show({ offer });
@@ -266,7 +400,13 @@ describe('a page that stays fresh', () => {
         expect(reload).toHaveBeenCalledTimes(1);
         expect(lastReload().headers).toEqual({ 'X-Dorodi-Poll': '1' });
         expect(lastReload().only).toEqual(
-            expect.arrayContaining(['serverNow', 'offer', 'patient']),
+            expect.arrayContaining([
+                'serverNow',
+                'offer',
+                'patient',
+                'dutyAlerts',
+                'menuCounts',
+            ]),
         );
         pass(3_000);
         expect(reload).toHaveBeenCalledTimes(1);

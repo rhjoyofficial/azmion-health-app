@@ -48,7 +48,7 @@ final class AddUploadPage
      */
     public function handle(User $actor, string $personId, string $uploadId, int $pageNo, UploadedFile $picture, ?string $orderId = null): void
     {
-        $this->door->authorize($actor, $personId, $orderId);
+        $this->door->look($actor, $personId, $orderId);
         $this->oneAtATime->run($actor->id, function () use ($actor, $personId, $uploadId, $pageNo, $picture, $orderId): void {
             $upload = UploadSession::query()->where('person_id', $personId)->where('user_id', $actor->id)->where('service_order_id', $orderId)->findOrFail($uploadId);
             $this->mustBeOpen($upload);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
@@ -138,6 +139,6 @@ final class FeeRows
      */
     private static function inTransaction(callable $lock): mixed
     {
-        return DB::transactionLevel() > 0 ? $lock() : throw new LogicException('A fee lock is taken inside the transaction that needs it.');
+        return InTransaction::isOpen() ? $lock() : throw new LogicException('A fee lock is taken inside the transaction that needs it.');
     }
 }

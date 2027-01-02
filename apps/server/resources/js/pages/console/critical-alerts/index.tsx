@@ -15,7 +15,7 @@ import type { DutyAlertRow, DutyAlertsPageProps } from '@/types/vault-pages';
 import { AlertStateLine } from './parts/alert-state';
 
 const LIST = '/console/critical-alerts';
-const FRESH = ['alerts', 'nextUrl', 'isOnDuty'];
+const FRESH = ['alerts', 'nextUrl', 'isOnDuty', 'menuCounts'];
 const TABS = ['open', 'closed'] as const;
 
 export default function CriticalAlerts(props: DutyAlertsPageProps) {

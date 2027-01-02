@@ -11,6 +11,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Actions\ChangePin;
 use App\Modules\Foundation\Actions\ResetPin;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\FactorsFixtures;
@@ -130,7 +131,7 @@ it('the audit row names the reason of the one who ended them', function (string 
     [$invitee] = PeopleFixtures::patient('Nasrin');
     $rows = [priInvite($user, $person, $invitee, 'caregiver')[0], priInvite($user, $group, $invitee, 'family_adult')[0]];
 
-    app(SentInvitations::class)->endAll($user->id, constant(SentInvitations::class.'::'.$constant));
+    DB::transaction(fn () => app(SentInvitations::class)->endAll($user->id, constant(SentInvitations::class.'::'.$constant)));
 
     $audits = AccessFixtures::audits('invitation.cancelled');
     expect(array_map(fn (AccountInvitation $row): string => $row->refresh()->status, $rows))->toBe(['cancelled', 'cancelled'])

@@ -104,7 +104,7 @@ final class ValuesController
     public function store(RecordValuesRequest $request, RecordObservations $record): RedirectResponse
     {
         $personId = BindPerson::person($request)->id;
-        $saved = $record->handle(VaultPages::user($request), $personId, $request->source(), $request->values(), $request->vaultItemId());
+        $saved = $record->handle(VaultPages::user($request), $personId, $request->source(), $request->values(), $request->vaultItemId(), $request->isPressureRight());
         $states = array_map(ObservationResource::alertState(...), $saved);
         $escalated = array_find($saved, fn (SavedValue $one): bool => ObservationResource::alertState($one) === 'escalated');
         $request->session()->flash(self::SAVED, [

@@ -209,7 +209,6 @@ it('goes on after 999,999 with a longer number', function (): void {
 });
 
 it('gives no number outside of a transaction, where it could not go back', function (): void {
-    DB::shouldReceive('transactionLevel')->andReturn(0);
     app(PaperNumbers::class)->next(PaperKind::Receipt, $this->clock->now());
 })->throws(LogicException::class, 'a number of a paper needs the transaction of its paper');
 

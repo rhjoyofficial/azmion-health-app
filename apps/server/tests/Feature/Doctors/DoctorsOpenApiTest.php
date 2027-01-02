@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Models\DoctorQualification;
 use App\Modules\Doctors\Models\Speciality;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use League\OpenAPIValidation\PSR7\Exception\ValidationFailed;
@@ -80,7 +81,7 @@ it('describes the weekly plan of the doctor app and its leaves', function (): vo
     $doctor = CalendarFixtures::doctor();
     $token = FlowsFixtures::bareToken(ScheduleFixtures::login($doctor), ['app:doctor']);
     CalendarFixtures::block($doctor, 7, '09:00', '11:00');
-    app(ReconcileSlots::class)->handle($doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor));
     CalendarFixtures::book(CalendarFixtures::slotAt($doctor, '2027-01-17 09:00'));
     $body = ['effective_from' => '2027-01-15', 'blocks' => [ScheduleFixtures::block(7, '10:00', '12:00')]];
 

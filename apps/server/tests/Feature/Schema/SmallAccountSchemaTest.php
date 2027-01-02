@@ -197,6 +197,17 @@ describe('the tables that only the seeders and the migrations change', function 
     });
 });
 
+it('holds every table whose rights it changes, so that the database does not tidy one up at that moment', function (): void {
+    // The tidying holds the table and waits for the rights, a test that says ANALYZE waits for the table: a deadlock, met on 2 January 2027.
+    $name = SmallAccount::make();
+
+    $free = DB::select("SELECT c.relname FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+        AND has_table_privilege(?, c.oid, 'SELECT') AND NOT EXISTS (SELECT 1 FROM pg_locks l WHERE l.relation = c.oid AND l.pid = pg_backend_pid()
+            AND l.granted AND l.mode = 'ShareUpdateExclusiveLock')", [$name]);
+
+    expect(array_column($free, 'relname'))->toBe([]);
+});
+
 it('goes back and comes again', function (): void {
     $state = fn (): array => DB::select('SELECT p.oid::regprocedure::text AS name, p.prosrc, p.proconfig, p.prosecdef, p.proacl FROM pg_proc p WHERE '.SMALL25_OWN.' ORDER BY 1');
     $now = $state();

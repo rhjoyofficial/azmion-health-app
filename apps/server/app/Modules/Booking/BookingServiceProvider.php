@@ -9,6 +9,7 @@ use App\Core\DataRights\HealthRecord\UsesHealthRecord;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\Retention\RetentionRule;
 use App\Core\Directory\DoctorNow;
+use App\Core\Files\Events\FileScanned;
 use App\Core\Notify\AskAgain;
 use App\Core\Notify\Contracts\MayStillHear;
 use App\Core\Notify\Contracts\StillTrue;
@@ -38,6 +39,7 @@ use App\Modules\Booking\Listeners\EndHelpWithConsult;
 use App\Modules\Booking\Listeners\LookAtTheLine;
 use App\Modules\Booking\Listeners\LookForClash;
 use App\Modules\Booking\Listeners\TellTheBoards;
+use App\Modules\Booking\Listeners\VoiceNoteIsClean;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Booking\Numbers\AlertCallsNotHeld;
 use App\Modules\Booking\Numbers\BookingsCancelled;
@@ -123,6 +125,7 @@ final class BookingServiceProvider extends ServiceProvider
         Event::listen(DoctorScheduleClashFound::class, LookForClash::class);
         Event::listen(DutyStatusChanged::class, LookAtTheLine::class);
         Event::listen(ConsultClosed::class, EndHelpWithConsult::class);
+        Event::listen(FileScanned::class, VoiceNoteIsClean::class);
         Event::listen([DutyStatusChanged::class, QueueMoved::class, OfferChanged::class], TellTheBoards::class);
 
         if ($this->app->runningInConsole()) {
