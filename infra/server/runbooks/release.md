@@ -38,7 +38,10 @@ The **very first** release: do part B before part A.
 
 ## B. Before the very first start
 
-- [ ] **RELEASE BLOCKER: database hardening (package 25h) is built and proven.** Until then no server with real patients starts.
+- [x] **Database hardening (package 25h) is built and proven**, 2 January 2027, 13:30, both times on a test system and not on a server:
+  - An empty database made as on a server, all 196 migrations, then a real sign-in with the account of the app: it owns nothing, and every way it must not go was shut.
+  - The lists of seals on a store that locks: nobody could delete one or shorten its time.
+- [ ] **Still open: which company holds the locked storage for the lists of seals.** Without it the health page is red (`seal_lists`) and no server with real patients starts.
 
 1. **`/etc/dorodi/server.env`** (only root reads it). It begins as a copy of `infra/server/server.env.example`, which says what each line is. `python3 scripts/check-server-env.py /etc/dorodi/server.env` must say `OK`. Then `mkdir -p /var/log/dorodi` and `dc build`, and `docker tag dorodi-app:<version> dorodi-app:current`. All keys drawn new, none from a PC, all on paper at two places: [lost-keys.md](lost-keys.md).
    - `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, `DEV_MESSAGES=false`
