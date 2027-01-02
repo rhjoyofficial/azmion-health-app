@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
+use Tests\Support\AccountsFlowsFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -42,14 +44,30 @@ function ageByOffice(Person $person, User $asker, string $born): TestResponse
     ]);
 }
 
-/** The form of the family, with the yes of an adult dependant, so that only the relation can stand in the way. */
-function ageByFamily(Person $person, User $user, string $born): TestResponse
+/** A new dependant, as the form sends them. @return array<string, mixed> */
+function ageNew(string $born, string $relationship, Person $seenBy): array
+{
+    return [
+        'name' => 'Rahima Ali', 'birth_date' => implode('/', array_reverse(explode('-', $born))), 'sex' => 'female', 'upazila_id' => AccountsFlowsFixtures::upazila(),
+        'preferred_language' => 'bn', 'blood_group' => null, 'relationship' => $relationship, 'ticks' => ['signup_required' => true, 'signup_optional' => false],
+        'versions' => ['signup_required' => 1, 'signup_optional' => 1, 'dependant_permission' => 2], 'declaration' => true,
+        'seen_by' => FamilyMember::query()->where('person_id', $seenBy->id)->pluck('id')->all(),
+    ];
+}
+
+/**
+ * The form of the family, with the yes of an adult dependant, so that only the relation can stand in the way.
+ *
+ * @param  list<Person>  $seenBy  the other adults whose names stood beside the yes
+ */
+function ageByFamily(Person $person, User $user, string $born, array $seenBy = []): TestResponse
 {
     PeopleFixtures::web($user);
 
     return PeopleFixtures::form('put', "/app/people/{$person->id}/profile", [
         'birth_date' => implode('/', array_reverse(explode('-', $born))), 'version' => PeopleFixtures::version($person),
         'declaration' => true, 'versions' => ['dependant_permission' => 2],
+        'seen_by' => FamilyMember::query()->whereIn('person_id', array_column($seenBy, 'id'))->pluck('id')->all(),
     ], "/app/people/{$person->id}");
 }
 
@@ -116,6 +134,51 @@ it('holds nobody up for a relation that did not fit before, nor for somebody who
 
     expect(($case === 'left' ? $holder : $mother)->refresh()->birth_date?->format('Y-m-d'))->toBe($case === 'left' ? '1950-01-01' : '2014-05-01');
 })->with(['never fitted', 'left']);
+
+it('tells another adult of the family no more than the year: every day of the birth year of the holder gets the same answer', function (string $relationship, string $firstNo): void {
+    [, $holder, $dependant] = ageFamily($relationship === 'mother' ? '1960-05-01' : '2000-05-01', $relationship);
+    $group = FamilyGroup::query()->sole();
+    [$wife, $own] = PeopleFixtures::patient('Salma Begum', '1992-04-12');
+    PeopleFixtures::adult($group, $own);
+
+    foreach (['1990-01-01', '1990-04-11', '1990-04-12', '1990-04-13', '1990-12-31'] as $born) {
+        ageByFamily($dependant->refresh(), $wife, $born, seenBy: [$holder])->assertSessionHasNoErrors();
+        PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", ageNew($born, $relationship, $holder))->assertSessionHasNoErrors();
+    }
+    ageByFamily($dependant->refresh(), $wife, $firstNo, seenBy: [$holder])->assertSessionHasErrors(['birth_date' => __('accounts_errors.relationship_age')]);
+    PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", ageNew($firstNo, $relationship, $holder))->assertSessionHasErrors(['relationship' => __('accounts_errors.relationship_age')]);
+})->with([['daughter', '1989-12-31'], ['mother', '1991-01-01']]);
+
+it('tells operations no more than the year either', function (): void {
+    [$user, $holder] = ageFamily('2000-05-01', 'daughter');
+
+    ageByOffice($holder, $user, '2000-12-31')->assertStatus(303);
+    ageByOffice($holder->refresh(), $user, '2001-01-01')->assertStatus(422)->assertJsonPath('code', 'relationship_age');
+});
+
+it('does not measure a dependant against somebody who took the family over: the relation was said of the holder before', function (): void {
+    [, $founder, $son] = ageFamily('2000-05-01', 'son');
+    $group = FamilyGroup::query()->sole();
+    [$wife, $next] = PeopleFixtures::patient('Rahima Begum', '1999-04-12');
+    $row = PeopleFixtures::adult($group, $next);
+    $row->forceFill(['relationship' => 'spouse'])->save();
+    FamilyMember::query()->where('person_id', $founder->id)->update(['member_role' => 'adult']);
+    $row->forceFill(['member_role' => 'holder'])->save();
+    DB::table('family_groups')->where('id', $group->id)->update(['holder_member_id' => $row->id]);
+
+    ageByFamily($son, $wife, '1998-05-01')->assertSessionHasNoErrors();
+
+    expect($son->refresh()->birth_date?->format('Y-m-d'))->toBe('1998-05-01');
+});
+
+it('asks nothing of a dependant whose relation was never written down', function (): void {
+    [$user, , $person] = ageFamily('2000-05-01', 'son');
+    FamilyMember::query()->where('person_id', $person->id)->update(['relationship' => null]);
+
+    ageByFamily($person, $user, '1960-05-01')->assertSessionHasNoErrors();
+
+    expect($person->refresh()->birth_date?->format('Y-m-d'))->toBe('1960-05-01');
+});
 
 it('takes the lock of the family before the one of the person, so two corrections of one family wait for each other', function (string $door): void {
     [$user, $holder] = ageFamily('2000-05-01', 'son');

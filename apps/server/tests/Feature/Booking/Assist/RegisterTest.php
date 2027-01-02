@@ -346,6 +346,16 @@ describe('a number that has an account', function (): void {
         'somebody younger, grown up' => ['01/05/2005', ['son', 'daughter', 'grandchild', 'spouse', 'sibling', 'other'], 'grandparent', 'spouse'],
     ]);
 
+    it('offers the same for every day of the birth year of the holder, so that nobody finds the day by trying', function (string $day): void {
+        DB::table('persons')->where('id', $this->own->id)->update(['birth_date' => '1990-04-12']);
+        Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Amena Khatun', 'birth_date' => "{$day}/1990"])));
+        $family = Help::page()['family'];
+
+        expect($family['relationships'])->toBe(['son', 'daughter', 'father', 'mother', 'grandparent', 'grandchild', 'spouse', 'sibling', 'other']);
+        Help::send('patients/family', ['relationship' => $day === '01/01' ? 'daughter' : 'mother', 'declaration' => true, 'versions' => ['dependant_permission' => $family['declaration']['version']]])
+            ->assertSessionHasNoErrors();
+    })->with(['01/01', '12/04', '31/12']);
+
     it('names the other adults of that family before the word of a grown-up', function (): void {
         $wife = PeopleFixtures::adult(PeopleFixtures::group($this->own), PeopleFixtures::patient('Salma Uddin')[1]);
         Help::send('patients/verify', Help::agreed(Help::registerCode($this->phone, ['name' => 'Amena Khatun', 'birth_date' => '01/05/1950'])));
