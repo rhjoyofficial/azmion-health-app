@@ -20,6 +20,7 @@ use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
@@ -64,7 +65,7 @@ final class ProfileController
         ]);
     }
 
-    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent, BirthDate $age, PersonGuard $guard): Response
+    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent, BirthDate $age, PersonGuard $guard, FamilySight $sight): Response
     {
         $viewer = AccountPages::user($request);
         $person = BindPerson::person($request);
@@ -83,6 +84,7 @@ final class ProfileController
             ...AccountPages::areaChoices(in_array('upazila_id', $editable, true)),
             'languages' => AccountPages::languages($request),
             'declaration' => in_array('birth_date', $editable, true) ? ConsentPages::documents($consent->current(AddDependant::DECLARATION))[0] : null,
+            'seenBy' => in_array('birth_date', $editable, true) ? FamilySight::named($sight->othersOf($viewer, $person->id)) : [],
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),
             'actions' => [
@@ -104,7 +106,7 @@ final class ProfileController
 
     public function update(ProfileRequest $request, UpdateProfile $update): RedirectResponse
     {
-        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request));
+        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request), $request->seenBy());
 
         return back(303);
     }

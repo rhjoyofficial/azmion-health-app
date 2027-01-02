@@ -37,6 +37,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 const UNKNOWN = 'We do not know yet whether this went through';
 const shareNew = vaultPageStates['patient/vault/share-new'].full.props;
 const dependant: AddDependantPageProps = {
+    seenBy: [],
     group: null,
     ownAccountAge: 18,
     areas: { districts: [], upazilas: [] },

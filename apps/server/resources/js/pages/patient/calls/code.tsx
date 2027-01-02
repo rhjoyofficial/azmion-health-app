@@ -63,7 +63,6 @@ export default function CallCode({ terms, postUrl }: CallCodePage) {
                 className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-6"
             >
                 <header className="flex flex-col gap-2">
-                    <h1 className="text-h1 text-text-primary">{title}</h1>
                     <p className="text-body text-text-secondary">
                         {t('call.code.intro')}
                     </p>

@@ -60,6 +60,9 @@ final readonly class PrescriptionsCopy
         }
         $words = $this->words->readPatient((string) $version->patient_words_enc);
         $part->line('prescription', ...$head, ...[trim($words->doctorNameEn), $words->doctorDegrees, $words->bmdcNumber]);
+        if ($version->amend_reason !== null) {
+            $part->line('prescription_changed', $version->amend_reason);
+        }
         $part->line('prescription_diagnosis', $words->diagnosis);
         $part->line('prescription_weight', $words->weightKg === null ? null : "{$words->weightKg} kg");
         foreach ($words->lines as $index => $line) {

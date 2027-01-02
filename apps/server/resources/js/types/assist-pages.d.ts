@@ -1,6 +1,11 @@
 import type { IsoTime } from './admin-pages';
 import type { AuthProblem, ConsentDocument } from './auth-pages';
-import type { AccountConsentText, AreaChoices } from './accounts-pages';
+import type {
+    AccountConsentText,
+    AreaChoices,
+    FamilyName,
+    Relationship,
+} from './accounts-pages';
 import type {
     BookingDoctorsPage,
     BookingFacts,
@@ -82,7 +87,11 @@ export type HelpPageProps = {
     family: {
         person: TypedPerson;
         holder: string;
+        /** What the person can be to the holder, by the ages of the two. */
+        relationships: Relationship[];
         declaration: AccountConsentText | null;
+        /** The other adults of that family, who will see the person too. */
+        seenBy: FamilyName[];
     } | null;
     problem: AuthProblem | null;
     codeMinutes: number;

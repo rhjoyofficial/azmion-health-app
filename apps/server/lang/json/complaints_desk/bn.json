@@ -57,7 +57,7 @@
     "complaints_desk.reopened": "আবার খোলা হয়েছে",
     "complaints_desk.times": "{count} বার",
     "complaints_desk.about_doctor": "যে ডাক্তারকে নিয়ে",
-    "complaints_desk.doctor_count": "১২ মাসে {count}টি অভিযোগ",
+    "complaints_desk.doctor_count": "12 মাসে {count}টি অভিযোগ",
     "complaints_desk.about_colleague": "আমাদের যে সহকর্মীকে নিয়ে",
     "complaints_desk.visit": "পরামর্শ",
     "complaints_desk.visit.now": "নির্দিষ্ট সময় ছাড়া",

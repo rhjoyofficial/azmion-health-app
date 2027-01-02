@@ -19,6 +19,7 @@ import { Fact, Facts } from './facts';
 
 /** What the history says to the partner with "you" has words of its own here. */
 const ABOUT_PARTNER = [
+    'placed',
     'sent',
     'sent_to_pharmacy',
     'priced',

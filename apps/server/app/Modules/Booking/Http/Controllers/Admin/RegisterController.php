@@ -8,6 +8,7 @@ use App\Core\Http\PublicUrl;
 use App\Modules\Accounts\Actions\RegisterHelpedPatient;
 use App\Modules\Accounts\Http\Requests\ConsentTicksRequest;
 use App\Modules\Accounts\Http\Requests\HelpedPatientRequest;
+use App\Modules\Accounts\Http\Requests\ProfileRequest;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Relationship;
@@ -87,6 +88,7 @@ final readonly class RegisterController
             'declaration' => ['sometimes', 'nullable', 'boolean'],
             'versions' => ['sometimes', 'array:dependant_permission'],
             'versions.*' => ['integer', 'min:1'],
+            ...ProfileRequest::shownPeople('seen_by'),
         ]);
         $version = $input['versions']['dependant_permission'] ?? null;
 
@@ -94,10 +96,11 @@ final readonly class RegisterController
             'relationship' => Relationship::from((string) $input['relationship']),
             'declared' => $request->boolean('declaration'),
             'version' => $version === null ? null : (int) $version,
+            'seenBy' => array_values($request->array('seen_by')),
         ]);
     }
 
-    /** @param  array{relationship: Relationship, declared: bool, version: int|null}|null  $family */
+    /** @param  array{relationship: Relationship, declared: bool, version: int|null, seenBy: list<string>}|null  $family */
     private function finish(Request $request, RegisterAndHelp $help, ?array $family): RedirectResponse
     {
         $state = $this->steps->state($request);

@@ -100,11 +100,11 @@ describe('data rights: words about one person stay with that person', () => {
             } as unknown as Page);
             callbacks.onFinish();
         });
-        expect(screen.getByText('Request received')).toBeVisible();
+        expect(screen.getByText('We have received your request')).toBeVisible();
 
         await user.selectOptions(person(), 'p2');
 
-        expect(screen.queryByText('Request received')).toBeNull();
+        expect(screen.queryByText('We have received your request')).toBeNull();
     });
 
     it('starts on the person the link named, and on the viewer without one', () => {

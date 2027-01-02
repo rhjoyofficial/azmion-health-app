@@ -17,6 +17,7 @@ import {
 } from '@/kit/accounts/account-page';
 import { CompletenessBar } from '@/kit/accounts/completeness-bar';
 import { ConsentTextBlock, useConsentTicks } from '@/kit/accounts/consent-text';
+import { SeenBy, besideNames } from '@/kit/accounts/seen-by';
 import { AllergyList, ConditionList } from '@/kit/accounts/health-lists';
 import { IdentityCard } from '@/kit/accounts/identity-card';
 import {
@@ -59,9 +60,11 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
     const [clientErrors, setClientErrors] = useState<PersonErrors>({});
     const [submits, setSubmits] = useState(0);
     const [saved, setSaved] = useState(false);
-    // The tick belongs to the version of the declaration shown (useConsentTicks says why).
+    const declaration =
+        props.declaration && besideNames(props.declaration, props.seenBy);
+    // The tick belongs to the version of the declaration and the names shown (useConsentTicks says why).
     const { ticks, setTick, clearTicks } = useConsentTicks(
-        props.declaration ? [props.declaration] : [],
+        declaration ? [declaration] : [],
     );
     const declared =
         props.declaration !== null && ticks[props.declaration.key] === true;
@@ -215,6 +218,9 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                                         props.declaration
                                             ? {
                                                   declaration: true,
+                                                  seen_by: props.seenBy.map(
+                                                      (one) => one.id,
+                                                  ),
                                                   versions: {
                                                       [props.declaration.key]:
                                                           props.declaration
@@ -280,12 +286,17 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                                 })}
                                 checked={declared}
                                 onCheckedChange={(checked) => {
-                                    if (props.declaration) {
-                                        setTick(props.declaration, checked);
+                                    if (declaration) {
+                                        setTick(declaration, checked);
                                     }
                                 }}
                                 error={fieldErrors.declaration}
-                            />
+                            >
+                                <SeenBy
+                                    name={draft.name.trim() || person.name}
+                                    people={props.seenBy}
+                                />
+                            </ConsentTextBlock>
                         ) : null}
                         <SavedNote shown={saved} />
                         <LimitLine sending={busy} />

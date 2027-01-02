@@ -100,4 +100,4 @@ Notes (both sets)
 
 ## Picture of a link preview (23 Dec 2026)
 
-`apps/server/public/brand/og-default.png` (1200 x 630) is our own: `design/brand/svg/dorodi-mark-white.svg`, 340 px wide, in the middle of the brand colour #0E7C74. Made with ImageMagick; no outside picture. The white mark, because two leaves of the full-colour mark have the brand colour and vanish on it.
+`apps/server/public/brand/og-default.png` (1200 x 630) is `share-image-1200x630.png` of our own brand kit, version 1.0.

@@ -147,6 +147,7 @@ export const doctors: BookingDoctorsPage = {
     },
     specialities: [{ slug: 'a', name: 'মেডিসিন' }],
     bookingOpen: true,
+    referral: null,
     checkUrl: null,
     emergencyUrl: `${AT}/emergency`,
 };

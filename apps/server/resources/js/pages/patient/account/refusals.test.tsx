@@ -122,7 +122,7 @@ describe('the cool-off is not a success', () => {
         await user.click(inDialog('Prepare my data'));
         answerCoolOff(lastPost());
 
-        expect(screen.queryByText('Request received')).toBeNull();
+        expect(screen.queryByText('We have received your request')).toBeNull();
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
@@ -130,6 +130,7 @@ describe('the cool-off is not a success', () => {
     it('inviting an adult keeps the typed number as the box shows it, because nothing was sent', async () => {
         const user = userEvent.setup();
         const props: InviteAdultPageProps = {
+            grownDependants: [],
             group: null,
             pending: [],
             issuedCode: null,

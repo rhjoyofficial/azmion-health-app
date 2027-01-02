@@ -205,3 +205,22 @@ it('needs an own login: a guest is sent to sign in', function (): void {
 
     expect(PeopleFixtures::visit("/app/prescriptions/{$paper->id}")->isRedirect())->toBeTrue();
 });
+
+it('tells on the page of a changed prescription why it was changed, and leads there from the old one', function (string $kind): void {
+    [$viewer, $person] = rxaVisitor($kind);
+    [$consult] = RxFixtures::writing(person: $person);
+    $paper = RxFixtures::signed($consult);
+    RxFixtures::post("/console/prescriptions/{$paper->id}/change", ['reason' => 'The dose was too high'])->assertCreated();
+    PeopleFixtures::web($viewer);
+    // A change that is only begun is nobody's business yet.
+    expect(PeopleFixtures::page("/app/prescriptions/{$paper->id}")[1]['changeReason'])->toBeNull();
+
+    RxFixtures::onConsole(RxFixtures::doctorOf($consult));
+    RxFixtures::signedChange($consult, 'loratadine');
+    PeopleFixtures::web($viewer);
+    [, $new] = PeopleFixtures::page("/app/prescriptions/{$paper->id}");
+    [, $old] = PeopleFixtures::page("/app/prescriptions/{$paper->id}/versions/1");
+
+    expect([$new['state'], $new['changeReason']])->toBe(['valid', 'The dose was too high'])
+        ->and([$old['state'], $old['changeReason'], $old['newestUrl']])->toBe(['replaced', null, "/app/prescriptions/{$paper->id}"]);
+})->with(RXA_READERS);

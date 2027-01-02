@@ -18,6 +18,7 @@ use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyLists;
+use App\Modules\Accounts\Support\FamilySight;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -27,7 +28,7 @@ final class DependantController
 {
     private const string FAMILY = '/app/family';
 
-    public function __construct(private readonly ConsentRows $consent, private readonly SettingsService $settings) {}
+    public function __construct(private readonly ConsentRows $consent, private readonly SettingsService $settings, private readonly FamilySight $sight) {}
 
     public function create(Request $request, Families $families, FamilyLists $lists): Response|RedirectResponse
     {
@@ -47,7 +48,7 @@ final class DependantController
     public function store(DependantRequest $request, AddDependant $add): RedirectResponse
     {
         $add->handle(AccountPages::user($request), self::groupId($request), $request->fields(), $request->relationship(),
-            $request->ticks(), $request->versions(), $request->declared(), ShownLocale::of($request));
+            $request->ticks(), $request->versions(), $request->declared(), ShownLocale::of($request), seenBy: $request->seenBy());
 
         return redirect()->to(self::FAMILY, 303);
     }
@@ -76,6 +77,7 @@ final class DependantController
             'languages' => AccountPages::languages($request),
             'documents' => ConsentPages::documents($this->consent->current(...ConsentStatus::SIGN_UP_KEYS)),
             'declaration' => ConsentPages::documents($this->consent->current(AddDependant::DECLARATION))[0],
+            'seenBy' => FamilySight::named($this->sight->others(AccountPages::user($request), $group?->id)),
             'actions' => [
                 'submit' => $group === null ? self::FAMILY.'/dependants' : self::FAMILY."/{$group->id}/dependants",
                 'back' => self::FAMILY,

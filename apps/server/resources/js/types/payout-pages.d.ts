@@ -167,6 +167,8 @@ export type BatchItemRow = {
     returnedAt: string | null;
     /** Of a line that is not marked yet: to be read before the number and before the money is sent. */
     notices: ItemNotice[];
+    /** Somebody has said that it failed or came back, and a second person has not answered yet. */
+    waitsSince: string | null;
     paidUrl: string | null;
     failedUrl: string | null;
     returnedUrl: string | null;

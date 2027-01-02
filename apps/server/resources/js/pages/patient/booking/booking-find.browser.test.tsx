@@ -141,6 +141,7 @@ const doctors: BookingDoctorsPage = {
         { slug: 'c', name: 'শিশু' },
     ],
     bookingOpen: true,
+    referral: null,
     checkUrl: '/start',
     emergencyUrl: '/emergency',
 };

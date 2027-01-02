@@ -103,5 +103,6 @@
     "office_orders.event.declined_cannot_do": "পার্টনার রাজি হয়নি: এখন করা যাচ্ছে না",
     "office_orders.event.declined_other": "পার্টনার রাজি হয়নি",
     "office_orders.event.partner_silent": "পার্টনার সময়মতো উত্তর দেয়নি, তাই অর্ডারটি শেষ হয়েছে",
-    "office_orders.event.partner_reminded": "পার্টনারকে মনে করিয়ে দেওয়া হয়েছে"
+    "office_orders.event.partner_reminded": "পার্টনারকে মনে করিয়ে দেওয়া হয়েছে",
+    "office_orders.event.placed": "রোগী অর্ডার দিয়েছেন"
 }

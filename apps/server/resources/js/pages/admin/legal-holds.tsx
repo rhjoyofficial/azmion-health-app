@@ -29,6 +29,9 @@ const HOLD_REASON = { min: 20, max: 500 };
 /** The reason of a release: any words, as on the WP-09 pages. */
 const RELEASE_REASON = { minLength: 1, maxLength: 500 };
 
+/** An ID as the office pages show it, for copying. */
+const PERSON_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 type PlaceForm = { personId: string; reason: string };
 
 const blank: PlaceForm = { personId: '', reason: '' };
@@ -62,6 +65,8 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
 
         if (form.personId.trim() === '') {
             next.person_id = t('accounts.admin.holds.error.person');
+        } else if (!PERSON_ID.test(form.personId.trim())) {
+            next.person_id = t('accounts.admin.holds.error.person_shape');
         }
 
         if (reason.length < HOLD_REASON.min) {

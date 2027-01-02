@@ -3,8 +3,8 @@
     "work_numbers.of": "{name}-এর হিসাব",
     "work_numbers.back": "ডাক্তারের পাতায় ফিরে যান",
     "work_numbers.today": "আজ",
-    "work_numbers.week": "গত ৭ দিন",
-    "work_numbers.month": "গত ৩০ দিন",
+    "work_numbers.week": "গত 7 দিন",
+    "work_numbers.month": "গত 30 দিন",
     "work_numbers.consults": "শেষ হওয়া পরামর্শ",
     "work_numbers.length": "কলের গড় সময়",
     "work_numbers.wait": "রোগীর গড় অপেক্ষা",
@@ -14,7 +14,7 @@
     "work_numbers.stars": "রোগীদের দেওয়া তারা",
     "work_numbers.stars_hint": "রোগীরা ওয়েবসাইটে যে গড় দেখেন, এখানেও সেটিই। মাসে একবারের বেশি বদলায় না।",
     "work_numbers.stars_few": "{count}টি রেটিং গোনা হলে এখানে গড় দেখা যাবে।",
-    "work_numbers.stars_average": "৫-এর মধ্যে {average}",
+    "work_numbers.stars_average": "5-এর মধ্যে {average}",
     "work_numbers.counted": "{time}-এ গোনা হয়েছে। পরামর্শ শেষ হলে সেটি কলের দিনের হিসাবে আসে।",
     "work_numbers.title_office": "এই ডাক্তারের হিসাব দেখুন"
 }

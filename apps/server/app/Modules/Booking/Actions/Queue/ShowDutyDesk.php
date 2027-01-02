@@ -92,7 +92,7 @@ final class ShowDutyDesk
         if ($entry === null || $booking === null) {
             return null;
         }
-        $callUrl = $this->call->forDoctor($booking->id);
+        $callUrl = $this->call->forDoctor($user, $booking->id);
         $this->context->setActorRole('DUT');
         $this->reads->log($user, [$booking->id => $booking->person_id], AccessBasis::Consult);
 

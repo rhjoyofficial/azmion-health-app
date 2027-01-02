@@ -1033,6 +1033,8 @@ export type PhoneMovePageProps = {
         otherAccounts: number;
         /** Only an admin may approve: the owner stopped another request in the last 30 days, or otherClaims is not 0. */
         needsAdmin: boolean;
+        /** Whoever reads the page may approve it once its time has come. */
+        viewerMayApprove: boolean;
         /**
          * The owner said "This was not me" (the request is then rejected); null otherwise. With `returns` it is not rejected: the
          * number of now objected, and the page says "Both sides say the account is theirs."

@@ -9,6 +9,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
+import type { FieldResult } from '@/kit/forms/parsed-field';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage } from '@/kit/layouts/admin-page';
@@ -273,7 +274,10 @@ function Approved({
     const [chosen, setChosen] = useState(
         () => new Set(possible.map(({ id }) => id)),
     );
-    const [day, setDay] = useState<string | null>(today);
+    const [day, setDay] = useState<FieldResult<string>>({
+        value: today,
+        text: today,
+    });
     const [isAsking, setAsking] = useState(false);
     const rows = possible.filter(({ id }) => chosen.has(id));
     const total = format.money(
@@ -370,6 +374,11 @@ function Approved({
                         label={t('money_office.withdrawals.day')}
                         className="min-w-0 basis-48 max-sm:w-full max-sm:basis-full"
                         required
+                        error={
+                            day.value === null
+                                ? (day.error ?? t('forms.required'))
+                                : undefined
+                        }
                     >
                         {(control) => (
                             <DateInput
@@ -377,13 +386,13 @@ function Approved({
                                 defaultValue={today}
                                 today={today}
                                 min={today}
-                                onValueChange={({ value }) => setDay(value)}
+                                onValueChange={setDay}
                             />
                         )}
                     </FormField>
                     <Button
                         className="max-sm:w-full"
-                        disabled={rows.length === 0 || day === null}
+                        disabled={rows.length === 0 || day.value === null}
                         onClick={() => {
                             decide.reset();
                             setAsking(true);
@@ -391,6 +400,11 @@ function Approved({
                     >
                         {t('money_office.withdrawals.make_batch')}
                     </Button>
+                    {rows.length > 0 ? null : (
+                        <p className="w-full text-body text-text-secondary">
+                            {t('money_office.withdrawals.choose_one')}
+                        </p>
+                    )}
                 </div>
             )}
             <DecisionDialog
@@ -403,18 +417,18 @@ function Approved({
                     count,
                     total,
                     day:
-                        day === null
+                        day.value === null
                             ? ''
-                            : format.date(`${day}T00:00:00+06:00`),
+                            : format.date(`${day.value}T00:00:00+06:00`),
                 })}
                 confirmLabel={t('money_office.withdrawals.make_batch')}
                 onConfirm={() => {
-                    if (url !== null && day !== null) {
+                    if (url !== null && day.value !== null) {
                         decide.send(
                             url,
                             {
                                 request_ids: rows.map(({ id }) => id),
-                                scheduled_for: day,
+                                scheduled_for: day.value,
                             },
                             () => setAsking(false),
                         );

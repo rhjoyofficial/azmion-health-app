@@ -55,6 +55,11 @@ final class SettingPages
         return PublicUrl::to($path);
     }
 
+    public static function listUrl(): string
+    {
+        return self::address('/admin/settings');
+    }
+
     public static function showUrl(SettingDefinition $definition): string
     {
         return self::address('/admin/settings/'.$definition->key);
@@ -73,8 +78,8 @@ final class SettingPages
         $history = SettingDefinitionPolicy::seesHistory($held, $definition);
         $next = $summary['next_scheduled_at'];
         $url = match (true) {
-            $definition->step_up_class === 'brand' => self::address(self::BRAND_PAGE),
             ! $value && $history => self::showUrl($definition).'/history',
+            $definition->step_up_class === 'brand' => self::address(self::BRAND_PAGE),
             default => self::showUrl($definition),
         };
 
@@ -157,7 +162,7 @@ final class SettingPages
                 'save' => $canEdit ? $base : null,
                 'history' => $canSeeHistory ? "{$base}/history" : null,
                 'scopeTargets' => $this->scopeTargetUrls($definition),
-                'back' => self::address('/admin/settings'),
+                'back' => self::listUrl(),
             ],
         ];
 

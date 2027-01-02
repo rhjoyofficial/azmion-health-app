@@ -23,12 +23,13 @@ final readonly class FindDoctors
 {
     private function __construct(public DoctorFilters $filters, public ?string $day, public ?string $cursor) {}
 
-    public static function from(Request $request): self
+    /** @param  string|null  $field  the field of medicine when the page names none */
+    public static function from(Request $request, ?string $field = null): self
     {
         $day = self::day($request->query('day'));
 
         return new self(
-            new DoctorFilters(q: self::word($request), speciality: self::field($request), availableFrom: $day === null ? null : DhakaTime::dayStart($day)),
+            new DoctorFilters(q: self::word($request), speciality: self::field($request) ?? $field, availableFrom: $day === null ? null : DhakaTime::dayStart($day)),
             $day,
             self::cursor($request->query('cursor')),
         );

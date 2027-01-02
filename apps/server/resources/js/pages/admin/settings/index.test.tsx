@@ -121,6 +121,31 @@ describe('settings list', () => {
         ).toHaveAttribute('href', '/admin/settings/payments.platform_fee_bp');
     });
 
+    it('a brand row leads whoever may not edit it to its history', () => {
+        const brand = props.settings.data.find(
+            (one) => one.stepUpClass === 'brand',
+        )!;
+        renderKit(
+            <SettingsIndex
+                {...props}
+                settings={pageOf([
+                    {
+                        ...brand,
+                        canSeeValue: false,
+                        canEdit: false,
+                        value: null,
+                        showUrl: '/admin/settings/brand.name_en/history',
+                    },
+                ])}
+            />,
+        );
+
+        expect(
+            screen.getByRole('link', { name: /History.*Product name/ }),
+        ).toHaveAttribute('href', '/admin/settings/brand.name_en/history');
+        expect(screen.queryByText(/Edit on the Brand page/)).toBeNull();
+    });
+
     it('a brand row is read-only and links to the Brand page', () => {
         renderKit(<SettingsIndex {...props} />);
 

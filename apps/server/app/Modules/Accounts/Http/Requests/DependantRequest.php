@@ -22,6 +22,7 @@ final class DependantRequest extends ProfileRequest
             'versions' => ['required', 'array'],
             ShownLocale::FIELD => ShownLocale::withVersions(),
             'declaration' => ['sometimes', 'nullable', 'boolean'],
+            ...self::shownPeople('seen_by'),
             'family_id' => ['sometimes', 'nullable', 'uuid'],
         ];
     }

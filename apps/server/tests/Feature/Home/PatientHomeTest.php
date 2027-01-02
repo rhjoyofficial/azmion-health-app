@@ -458,7 +458,7 @@ it('keeps the page when one part fails: that part says so and the others stand',
             return false;
         }
 
-        public function forDoctor(string $bookingId): ?string
+        public function forDoctor(User $doctor, string $bookingId): ?string
         {
             return null;
         }

@@ -111,6 +111,7 @@ const family: FamilyPageProps = {
 };
 
 const invite: InviteAdultPageProps = {
+    grownDependants: [],
     group: null,
     pending: [
         {
@@ -337,7 +338,7 @@ describe('a refused write closes its confirm', () => {
         await press(user, 'Prepare my data');
         await confirmAndRefuse(user, 'Prepare my data');
         expect(screen.queryByRole('alertdialog')).toBeNull();
-        expect(screen.queryByText('Request received')).toBeNull();
+        expect(screen.queryByText('We have received your request')).toBeNull();
 
         post.mockClear();
         await press(user, 'Cancel request');

@@ -16,6 +16,7 @@ use App\Modules\Payments\Models\MoneyApproval;
 use App\Modules\Payments\Models\PatientDue;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\WalletAdjustment;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -236,6 +237,17 @@ final class TwoPeople
     {
         return array_fill_keys(MoneyApproval::query()->where('kind', $kind)->where('status', 'pending')->where('expires_at', '>', $this->clock->now())
             ->whereIn('subject_id', $subjectIds)->pluck('subject_id')->all(), true);
+    }
+
+    /**
+     * @param  list<string>  $subjectIds
+     * @return array<string, CarbonImmutable> since when each of these waits for an answer
+     */
+    public function waitingSince(string $kind, array $subjectIds): array
+    {
+        return MoneyApproval::query()->where('kind', $kind)->where('status', 'pending')->where('expires_at', '>', $this->clock->now())
+            ->whereIn('subject_id', $subjectIds)->get(['subject_id', 'created_at'])
+            ->mapWithKeys(static fn (MoneyApproval $row): array => [$row->subject_id => $row->created_at])->all();
     }
 
     /** Has a second person agreed to this sum, or to a larger one? */

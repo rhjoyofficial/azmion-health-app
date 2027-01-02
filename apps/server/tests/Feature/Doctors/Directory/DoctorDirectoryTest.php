@@ -95,14 +95,17 @@ describe('the fees', function (): void {
 });
 
 describe('the next free time', function (): void {
-    it('is the first open one from now to the last day that can be booked', function (string $status, string $at, ?string $shown): void {
+    it('is the first open one that can still be booked now, to the last day that can be booked', function (string $status, string $at, ?string $shown): void {
         app(SettingsService::class)->asSystem()->set('booking.max_days_ahead', 10, SettingScope::global(), 'Test');
+        app(SettingsService::class)->asSystem()->set('booking.hold_minutes', 10, SettingScope::global(), 'Test');
         $doctor = $this->world->doctor();
         DatabaseDoctorWorld::free($doctor, $at, status: $status);
 
         expect(($this->list)()->items[0]->nextFreeAt?->format('Y-m-d H:i'))->toBe($shown);
     })->with([
-        'right now' => ['open', '2027-01-15 06:00', '2027-01-15 06:00'], 'a minute ago' => ['open', '2027-01-15 05:59', null],
+        // A time begins after the hold of whoever takes it now, as on the page of the times (FreeSlots::earliestStart).
+        'right now' => ['open', '2027-01-15 06:00', null], 'at the end of a hold taken now' => ['open', '2027-01-15 06:10', null],
+        'the minute after it' => ['open', '2027-01-15 06:11', '2027-01-15 06:11'],
         'blocked' => ['blocked', '2027-01-16 06:00', null], 'taken back' => ['void', '2027-01-16 06:00', null],
         // 25 January is the tenth day from today in Dhaka; it ends at 18:00 UTC.
         'the last half hour' => ['open', '2027-01-25 17:30', '2027-01-25 17:30'], 'the day after it' => ['open', '2027-01-25 18:00', null],

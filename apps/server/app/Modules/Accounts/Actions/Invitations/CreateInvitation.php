@@ -43,6 +43,7 @@ final class CreateInvitation
      * @param  'family_adult'|'caregiver'  $kind
      * @param  string  $phone  E.164
      * @param  list<string>|null  $scopes  caregiver only
+     * @param  list<string>  $agreedFor  family adult only: the grown-up dependants who agreed to the new adult, for the audit line
      */
     public function handle(
         User $actor,
@@ -53,6 +54,7 @@ final class CreateInvitation
         ?string $relationship = null,
         ?array $scopes = null,
         ?CarbonImmutable $linkValidUntil = null,
+        array $agreedFor = [],
     ): IssuedInvitation {
         // A send that waited for a lock, a new PIN or a sign-out of this account comes from a session that is over.
         $this->signedIn->assert($actor->id);
@@ -88,7 +90,7 @@ final class CreateInvitation
         }
         $this->audit->audit('invitation.created', $row, after: [
             'kind' => $kind, 'family_group_id' => $groupId, 'person_id' => $personId, 'relationship' => $relationship, 'scopes' => $scopes,
-            'link_valid_until' => $linkValidUntil?->toIso8601ZuluString(),
+            'link_valid_until' => $linkValidUntil?->toIso8601ZuluString(), ...($agreedFor === [] ? [] : ['agreed_for' => $agreedFor]),
         ]);
         $this->texts->sendAfterCommit($id, $phone, $phoneHash);
 

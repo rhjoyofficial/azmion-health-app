@@ -206,8 +206,24 @@ describe('a patient who is registered', () => {
         );
         expect(sent()).toEqual([]);
 
+        expect(
+            screen.getByText(
+                'These people will also see and manage the health record of Amena Khatun: Selina Begum.',
+            ),
+        ).toBeVisible();
+        // Only what the ages of the two allow: the server says which.
+        expect(
+            screen
+                .getAllByRole('option')
+                .map((one) => one.getAttribute('value'))
+                .filter(Boolean),
+        ).toEqual(['mother', 'grandparent', 'other']);
         await userEvent.selectOptions(screen.getByRole('combobox'), 'mother');
-        await userEvent.click(screen.getByRole('checkbox'));
+        await userEvent.click(
+            screen.getByRole('checkbox', {
+                name: /and that every adult of that family sees and manages it too/,
+            }),
+        );
         await userEvent.click(
             screen.getByRole('button', { name: 'Add and start helping' }),
         );
@@ -217,6 +233,7 @@ describe('a patient who is registered', () => {
                 {
                     relationship: 'mother',
                     declaration: true,
+                    seen_by: ['m2'],
                     versions: { dependant_permission: 3 },
                 },
             ],

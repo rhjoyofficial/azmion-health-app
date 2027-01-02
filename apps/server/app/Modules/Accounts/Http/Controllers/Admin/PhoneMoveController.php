@@ -127,6 +127,7 @@ final class PhoneMoveController
                 'otherClaims' => $found->other_claims,
                 'otherAccounts' => $found->other_accounts,
                 'needsAdmin' => $needsAdmin,
+                'viewerMayApprove' => $mayApprove,
                 'objectedAt' => self::iso($found->objected_at),
                 'createdAt' => self::iso($found->created_at),
                 'ownerWarnedAt' => self::iso($found->owner_warned_at),

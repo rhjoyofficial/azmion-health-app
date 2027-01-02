@@ -153,6 +153,7 @@ const WP12A_FIELDS = [
         'doctors' => 'BookingListPage<BookableDoctor>',
         'specialities' => 'SpecialityChoice[]',
         'bookingOpen' => 'boolean',
+        'referral' => 'FieldReferral | null',
         'checkUrl' => 'string | null',
         'emergencyUrl' => 'string',
     ],

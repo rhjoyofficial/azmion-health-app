@@ -166,6 +166,7 @@ export const profileProps: ProfilePageProps = {
 
 /** A manager opens a dependant. */
 export const memberProps: FamilyMemberPageProps = {
+    seenBy: [],
     person: {
         ...nusrat,
         age: 9,
@@ -254,6 +255,7 @@ export const familyProps: FamilyPageProps = {
 };
 
 export const inviteAdultProps: InviteAdultPageProps = {
+    grownDependants: [],
     group: null,
     pending: [],
     issuedCode: null,

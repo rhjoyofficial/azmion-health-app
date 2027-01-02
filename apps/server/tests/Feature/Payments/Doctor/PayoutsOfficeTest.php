@@ -392,7 +392,7 @@ describe('the batches', function (): void {
 
         ($this->said)(($this->press)($path, ['reference' => 'BANK-77']), 'item_paid');
         expect(($this->refused)(($this->press)($path, ['reference' => 'BANK-78'])))->toBe(Words::get('payment_errors.item_moved'))
-            ->and(($this->batch)($item->payout_run_id)['items'][0])->toMatchArray(['status' => 'paid', 'reference' => 'BANK-77', 'paidUrl' => null, 'failedUrl' => null,
+            ->and(($this->batch)($item->payout_run_id)['items'][0])->toMatchArray(['status' => 'paid', 'reference' => 'BANK-77', 'paidUrl' => null, 'failedUrl' => null, 'waitsSince' => null,
                 'returnedUrl' => "/admin/money/batches/{$item->payout_run_id}/items/{$item->id}/returned"]);
     });
 
@@ -401,6 +401,9 @@ describe('the batches', function (): void {
         $name = ($this->batch)($item->payout_run_id)['items'][0]['doctorName'];
         ($this->said)(($this->press)("batches/{$item->payout_run_id}/items/{$item->id}/failed", ['note' => 'The bank refused the number.']), 'waits');
         $asked = MoneyApproval::query()->where('kind', ItemFailed::KIND)->sole();
+        $line = ($this->batch)($item->payout_run_id)['items'][0];
+        expect($line)->toMatchArray(['waitsSince' => $asked->created_at->toIso8601ZuluString(), 'failedUrl' => null, 'returnedUrl' => null])
+            ->and($line['paidUrl'])->not->toBeNull();
 
         Back::signIn($this->ben);
         $row = Back::page('/admin/money', 'admin/money/index')['waiting']['rows'][0];

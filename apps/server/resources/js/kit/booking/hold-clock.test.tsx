@@ -95,4 +95,15 @@ describe('HoldClock', () => {
         pass(60);
         expect(spoken()).toBe('Less than 1 min left to pay');
     });
+
+    it('names the day and the time while more than an hour is left, and counts after that', () => {
+        renderKit(
+            <HoldClock payBy="2027-01-15T17:30:00Z" serverNow={serverNow} />,
+        );
+        expect(screen.queryByRole('timer')).toBeNull();
+        expect(screen.getByText('Pay until 15/01/2027 11:30 pm')).toBeVisible();
+        pass(10.5 * 3600 + 1);
+
+        expect(screen.getByRole('timer')).toHaveTextContent('59:59');
+    });
 });

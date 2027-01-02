@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Admin\Models\Incident;
 use App\Modules\Booking\Models\Booking;
@@ -45,6 +46,32 @@ it('saves it from the console and from the admin panel, says the number, and giv
         ->toBe(['reported_by' => $who->id, 'category' => 'wrong_person', 'severity' => 'low', 'consult_id' => $this->consult->id, 'person_id' => $this->person->id, 'description_enc' => INCIDENT_SAID])
         ->and((string) json_encode(session()->all()))->toContain($incident->number)->not->toContain('somebody else');
 })->with(['console' => [Surface::Console, '/console/incidents'], 'admin' => [Surface::Admin, '/admin/incidents']]);
+
+it('takes no phone number into the words, however it is typed, and says so', function (string $number, bool $isPhone): void {
+    ($this->in)($this->doctor, Surface::Console);
+    $answer = $this->postJson('/console/incidents', [...$this->said, 'words' => "She got the wrong paper, her neighbour {$number} told us."]);
+
+    expect(Incident::query()->count())->toBe($isPhone ? 0 : 1);
+    if ($isPhone) {
+        $answer->assertStatus(422);
+        expect((string) json_encode($answer->json(), JSON_UNESCAPED_UNICODE))->toContain(__('recording_office.error.incident_phone'))->not->toContain($number);
+    }
+})->with([
+    ['01712345678', true], ['+8801712345678', true], ['01712-345678', true], ['0 1712 345 678', true], ['০১৭১২৩৪৫৬৭৮', true],
+    ['BK-2027-000046', false], ['999', false], ['01712', false], ['20170123456789012', false], ['01-01-2027 10:30', false],
+]);
+
+it('takes no phone number from whoever looks into it either', function (): void {
+    ($this->in)($this->doctor, Surface::Console);
+    $this->postJson('/console/incidents', $this->said);
+    $incident = Incident::query()->sole();
+    ($this->in)(FactorsFixtures::user(['ML'], kind: 'staff'), Surface::Admin);
+
+    foreach ([['note', ['note' => 'Called her on 01712345678 about the paper.']], ['action', ['cause' => 'Two people, one name: 01712345678', 'actions' => 'We ask for the birth date now.']]] as [$step, $words]) {
+        $this->withHeaders(['If-Match' => (string) ETag::of('incidents', $incident->id)])->postJson("/admin/incidents/{$incident->id}/{$step}", $words)->assertStatus(422);
+    }
+    expect((string) json_encode($incident->refresh()->getAttributes()))->not->toContain('01712345678');
+});
 
 it('takes no other kind, no other weight, no short text and no consult of somebody else', function (): void {
     ($this->in)($this->doctor, Surface::Console);

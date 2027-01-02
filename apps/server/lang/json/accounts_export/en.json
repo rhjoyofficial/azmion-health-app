@@ -316,6 +316,7 @@
     "accounts_export.label.prescription_test": "Test",
     "accounts_export.label.prescription_advice": "Advice",
     "accounts_export.label.prescription_next_visit": "Next visit",
+    "accounts_export.label.prescription_changed": "Why it was changed",
     "accounts_export.label.prescription_cancelled": "Why it was cancelled",
     "accounts_export.label.prescription_notes": "Notes of doctors",
     "accounts_export.value.prescription_version": "version",

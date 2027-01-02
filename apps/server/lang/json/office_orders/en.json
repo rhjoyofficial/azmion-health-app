@@ -103,5 +103,6 @@
     "office_orders.event.declined_cannot_do": "The partner said no: cannot do it now",
     "office_orders.event.declined_other": "The partner said no",
     "office_orders.event.partner_silent": "The partner did not answer in time, so the order ended",
-    "office_orders.event.partner_reminded": "The partner was reminded"
+    "office_orders.event.partner_reminded": "The partner was reminded",
+    "office_orders.event.placed": "Ordered by the patient"
 }

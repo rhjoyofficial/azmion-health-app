@@ -14,6 +14,7 @@ use App\Modules\Accounts\Http\Requests\InviteAdultRequest;
 use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\FamilyLists;
+use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\IssuedCode;
 use App\Modules\Accounts\Support\Moves\StayOffer;
 use App\Modules\Accounts\Support\ReceivedInvitations;
@@ -24,13 +25,14 @@ use Inertia\Response;
 /** Invitations (plan-WP-08 decision 14, PA-88 and PA-89): inviting a family adult, and answering what came to one's number. */
 final class InvitationController
 {
-    public function create(Request $request, FamilyLists $lists): Response
+    public function create(Request $request, FamilyLists $lists, FamilySight $sight): Response
     {
         $group = $lists->heldGroup(AccountPages::user($request));
 
         return AccountPages::render('invite-adult', [
             'group' => $group === null ? null : ['groupId' => $group->id, 'name' => $group->name],
             'pending' => $group === null ? [] : $lists->waitingInvitations($group->id),
+            'grownDependants' => FamilySight::named($sight->grownDependants($group?->id)),
             'issuedCode' => IssuedCode::take($request, IssuedCode::FAMILY, $group?->id),
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),
@@ -44,7 +46,7 @@ final class InvitationController
     public function store(InviteAdultRequest $request, InviteFamilyAdult $invite): RedirectResponse
     {
         $group = $request->route('group');
-        $issued = $invite->handle(AccountPages::user($request), is_string($group) ? strtolower($group) : null, $request->phone(), $request->relationship());
+        $issued = $invite->handle(AccountPages::user($request), is_string($group) ? strtolower($group) : null, $request->phone(), $request->relationship(), $request->boolean('agreed'), $request->dependants());
         IssuedCode::put($request, IssuedCode::FAMILY, $issued);
 
         return redirect()->to('/app/family/invite', 303);

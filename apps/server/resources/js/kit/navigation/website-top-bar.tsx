@@ -118,7 +118,7 @@ export function WebsiteTopBar({
                 >
                     {/* On a narrow phone with large text only the mark is seen; the name stays for a
                         screen reader. */}
-                    <BrandLogo size="md" nameClassName="@max-[22rem]:sr-only" />
+                    <BrandLogo size="md" markWhenNarrow />
                 </Link>
                 <nav
                     aria-label={t('nav.website.label')}

@@ -16,6 +16,7 @@ import AddDependant from './add-dependant';
 const post = vi.mocked(router.post);
 
 const props: AddDependantPageProps = {
+    seenBy: [],
     group: { groupId: 'g1', name: "Rahima's family" },
     ownAccountAge: 16,
     areas: {
@@ -245,6 +246,60 @@ describe('add dependant page', () => {
             shownLocale: 'en',
             declaration: true,
         });
+    });
+
+    it('names the other adults of the family before the tick, and sends whom it named', async () => {
+        const user = userEvent.setup();
+        const seenBy = [
+            { id: 'm2', name: 'Selina Begum' },
+            { id: 'm3', name: 'Rafiq Uddin' },
+        ];
+        const { rerender } = renderKit(
+            <AddDependant {...props} seenBy={seenBy} />,
+        );
+
+        await fill(user, `01/06/${year - 70}`, 'Farid Ahmed');
+        expect(
+            screen.getByText(
+                'These people will also see and manage the health record of Farid Ahmed: Selina Begum, Rafiq Uddin.',
+            ),
+        ).toBeVisible();
+        expect(
+            screen.getByText(/Every adult who joins the family later/),
+        ).toBeVisible();
+        expect(declarationTick()).toHaveAccessibleName(
+            /and that every adult of our family sees and manages it too/,
+        );
+        await user.click(requiredTick());
+        await user.click(declarationTick() as HTMLElement);
+
+        // Somebody joined meanwhile: the tick was not for them.
+        rerender(
+            <AddDependant
+                {...props}
+                seenBy={[...seenBy, { id: 'm4', name: 'Jamal Mia' }]}
+            />,
+        );
+        expect(declarationTick()).not.toBeChecked();
+
+        await user.click(declarationTick() as HTMLElement);
+        await user.click(addButton());
+        expect(post.mock.calls[0]?.[1]).toMatchObject({
+            declaration: true,
+            seen_by: ['m2', 'm3', 'm4'],
+        });
+    });
+
+    it('says to somebody who is alone in the family who will see it later', async () => {
+        const user = userEvent.setup();
+        renderKit(<AddDependant {...props} />);
+
+        await fill(user, `01/06/${year - 70}`, 'Farid Ahmed');
+
+        expect(screen.queryByText(/These people will also see/)).toBeNull();
+        expect(
+            screen.getByText(/Every adult who joins the family later/),
+        ).toBeVisible();
     });
 
     it('sends nothing while fields or the required tick are missing, and lists the problems', async () => {

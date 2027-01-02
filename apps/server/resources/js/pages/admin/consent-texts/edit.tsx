@@ -22,6 +22,7 @@ import type { BadgeTone } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
+import { consentTextName } from '@/kit/accounts/consent-words';
 import { FormField } from '@/kit/forms/form-field';
 import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { TextInput } from '@/kit/forms/text-input';
@@ -221,7 +222,10 @@ export default function ConsentTextEdit({
 
     return (
         <AdminPage
-            title={t('accounts.admin.text.title', { key: textKey, n: version })}
+            title={t('accounts.admin.text.title', {
+                key: consentTextName(t, textKey),
+                n: version,
+            })}
             description={t(`accounts.admin.text.description.${status}`)}
             back={{ href: actions.back, label: t('admin_common.back') }}
             actions={
@@ -455,7 +459,7 @@ export default function ConsentTextEdit({
                 title={
                     pending?.kind === 'publish'
                         ? t('accounts.admin.text.publish.title', {
-                              key: textKey,
+                              key: consentTextName(t, textKey),
                               n: version,
                           })
                         : t('accounts.admin.text.save.title')

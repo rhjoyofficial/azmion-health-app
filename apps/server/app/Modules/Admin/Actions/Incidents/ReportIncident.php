@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Actions\Incidents;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Phone\BdPhone;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
@@ -51,11 +52,12 @@ final class ReportIncident
     /**
      * @throws AuthorizationException without the key
      * @throws NotFoundHttpException a consult that is not theirs to name
-     * @throws ReviewRefused incident_words (422), incident_erased (409)
+     * @throws ReviewRefused incident_words, incident_phone (422), incident_erased (409)
      */
     public function handle(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, ?string $consultId): Incident
     {
         Gate::forUser($by)->authorize(self::REPORT);
+        self::assertNoPhone($words, 'words');
         $consult = $consultId === null ? null : $this->consult($by, $consultId);
 
         return $this->write($by, $kind, $severity, $words, $consult?->id, $consult?->personId);
@@ -65,11 +67,12 @@ final class ReportIncident
      * About a patient without a consult, for a review that has asked itself whether this reader may know of them.
      *
      * @throws AuthorizationException without the key
-     * @throws ReviewRefused incident_words (422), incident_erased (409)
+     * @throws ReviewRefused incident_words, incident_phone (422), incident_erased (409)
      */
     public function ofEmergencyAccess(User $by, IncidentSeverity $severity, string $words, string $personId, string $accessId): Incident
     {
         Gate::forUser($by)->authorize(self::REPORT);
+        self::assertNoPhone($words, 'note');
 
         return $this->write($by, IncidentKind::EmergencyAccess, $severity, $words, null, $personId, ['emergency_access_id' => $accessId]);
     }
@@ -78,7 +81,7 @@ final class ReportIncident
      * A complaint that is handed over; the desk of the complaints has asked whose work it is.
      *
      * @throws AuthorizationException without the key
-     * @throws ReviewRefused incident_words (422), incident_erased (409)
+     * @throws ReviewRefused incident_words, incident_phone (422), incident_erased (409)
      */
     public function ofComplaint(User $by, IncidentKind $kind, IncidentSeverity $severity, string $words, string $complaintId, ?string $consultId, ?string $personId): Incident
     {
@@ -112,6 +115,19 @@ final class ReportIncident
 
             return $incident;
         }, 3);
+    }
+
+    /**
+     * Everybody who looks into an incident reads its words, and nobody can take a number out again. The words of a complaint are the patient's
+     * own and are not asked here.
+     *
+     * @throws ReviewRefused incident_phone (422)
+     */
+    public static function assertNoPhone(string $words, string $field): void
+    {
+        if (BdPhone::isIn($words)) {
+            throw new ReviewRefused('incident_phone', 422, $field);
+        }
     }
 
     /** @throws NotFoundHttpException a consult that is not theirs to name */

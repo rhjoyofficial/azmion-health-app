@@ -148,6 +148,7 @@ describe('a tick belongs to the version it was put on', () => {
     it('add a dependant: both the sign-up text and the declaration start unticked', async () => {
         const user = userEvent.setup();
         const props = (version: number): AddDependantPageProps => ({
+            seenBy: [],
             group: null,
             ownAccountAge: 16,
             areas: { districts: [], upazilas: [] },
@@ -229,6 +230,7 @@ describe('a tick belongs to the version it was put on', () => {
     it('a family member: the declaration of a newer text starts unticked and is not sent', async () => {
         const user = userEvent.setup();
         const props = (version: number): FamilyMemberPageProps => ({
+            seenBy: [],
             person: {
                 personId: 'p2',
                 name: 'Nusrat Jahan',

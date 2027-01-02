@@ -11,6 +11,7 @@
     "admin_staff.column.member": "Staff member",
     "admin_staff.column.phone": "Phone",
     "admin_staff.column.roles": "Roles",
+    "admin_staff.role.partner_user": "Partner user",
     "admin_staff.column.two_step": "Two-step",
     "admin_staff.column.status": "Status",
     "admin_staff.column.actions": "Actions",

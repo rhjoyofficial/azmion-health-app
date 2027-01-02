@@ -61,7 +61,7 @@ export function PerkTabs({
     );
 }
 
-/** "50 taka", "3 %, at most 100 taka": the server says the same in its requests. */
+/** "50 taka", "3%, at most 100 taka": the server says the same in its requests. */
 export function useDiscountWords(): (
     percentBp: number | null,
     taka: number | null,
@@ -75,7 +75,9 @@ export function useDiscountWords(): (
         }
 
         return taka === null
-            ? format.share(percentBp)
+            ? t('perks_admin.discount.percent', {
+                  percent: format.share(percentBp),
+              })
             : t('perks_admin.up_to', {
                   percent: format.share(percentBp),
                   taka: format.money(taka),

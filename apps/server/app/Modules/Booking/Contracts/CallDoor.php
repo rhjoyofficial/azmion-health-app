@@ -18,7 +18,8 @@ interface CallDoor
     /** Is there a call somebody may still come into, whoever asks? */
     public function isOpen(string $bookingId): bool;
 
-    public function forDoctor(string $bookingId): ?string;
+    /** Null also for a login whose roles open no call. */
+    public function forDoctor(User $doctor, string $bookingId): ?string;
 
     /** The page of the recording for this login of the patient's side, also when its time is over: there they may ask for it. */
     public function recordingForPatient(User $viewer, string $bookingId, string $personId): ?string;

@@ -181,6 +181,7 @@
     "auth.enrol.use_pin": "আমার পিন ব্যবহার করুন",
     "auth.forgot.title": "আপনার পিন রিসেট করুন",
     "auth.forgot.body": "আমরা আপনার ফোনে একটি কোড পাঠাব। তারপর আপনি নতুন পিন বেছে নেবেন।",
+    "auth.forgot.sent_here": "আপনার আগের PIN আর চলবে না। নতুন PIN দিন: আমরা আপনার ফোনে আরেকটি কোড পাঠাব।",
     "auth.forgot.step_code": "কোড",
     "auth.forgot.step_pin": "নতুন পিন",
     "auth.forgot.devices_note": "আপনার অন্য ডিভাইসগুলো থেকে সাইন আউট করা হবে।",

@@ -144,6 +144,25 @@ describe('the next batch', () => {
                 name: w('en', 'money_office.withdrawals.make_batch'),
             }),
         ).toBeDisabled();
+        expect(screen.getByText(say('withdrawals.choose_one'))).toBeVisible();
+    });
+
+    it('says what is wrong with a day that is over, and with no day', async () => {
+        renderKit(<Withdrawals {...withdrawals} />);
+        const day = screen.getByRole('textbox', {
+            name: new RegExp(`^${say('withdrawals.day')}`),
+        });
+        expect(day).not.toHaveAccessibleDescription();
+        await userEvent.clear(day);
+        expect(day).toHaveAccessibleDescription(/\S/);
+        await userEvent.type(day, '14/01/2027');
+
+        expect(day).toHaveAccessibleDescription(
+            /Choose 15\/01\/2027 or a later date\./,
+        );
+        expect(
+            screen.getByRole('button', { name: say('withdrawals.make_batch') }),
+        ).toBeDisabled();
     });
 
     it('is not offered to whoever may not make one', () => {
@@ -417,5 +436,29 @@ describe('a batch', () => {
         await press(say('way.returned.button'), dialog());
 
         expect(sent()).toEqual([wasPaid.returnedUrl, { note: NOTE }]);
+    });
+
+    it('says at the line that a second person is asked, and has no button for it then', () => {
+        renderKit(
+            <Batch
+                {...batch}
+                items={[
+                    {
+                        ...wasPaid,
+                        returnedUrl: null,
+                        waitsSince: '2027-01-17T06:00:00Z',
+                    },
+                ]}
+            />,
+        );
+
+        expect(
+            screen.getByText(/^Waits for a second person since 17\/01\/2027/),
+        ).toBeVisible();
+        expect(
+            screen.queryByRole('button', {
+                name: say('way.returned.button_of', wasPaid.doctorName),
+            }),
+        ).toBeNull();
     });
 });

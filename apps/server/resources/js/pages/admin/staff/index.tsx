@@ -42,6 +42,11 @@ export default function StaffIndex({
     } | null>(null);
     const [busy, setBusy] = useState(false);
     const roleName = (code: string) => {
+        // Nobody gives this role here, so it is not among the options: the desk of a partner opens its own logins.
+        if (code === 'PU') {
+            return t('admin_staff.role.partner_user');
+        }
+
         const role = roleOptions.find((option) => option.code === code);
 
         return role ? (locale === 'bn' ? role.nameBn : role.nameEn) : code;

@@ -151,6 +151,21 @@ it('is not for the own family, with any login of the same phone', function (): v
     expect(($this->open)($this->doctor))->toBe('emergency_own_side')->and(($this->rows)())->toBe(0)->and(($this->told)())->toBe([]);
 });
 
+it('is for a doctor to whom the patient once showed a paper: that makes them no family', function (): void {
+    $doctorId = Doctor::query()->where('user_id', $this->doctor->id)->sole()->id;
+    VaultFixtures::shareWithDoctor($this->paper, $doctorId);
+
+    expect(($this->open)($this->doctor))->toBe('ok')->and(($this->rows)())->toBe(1);
+});
+
+it('stays closed to a doctor of the own side who was shown a paper as well', function (): void {
+    VaultFixtures::shareWithDoctor($this->paper, Doctor::query()->where('user_id', $this->doctor->id)->sole()->id);
+    $carer = BookingFixtures::caregiver($this->person, ['bookings']);
+    $this->doctor->forceFill(['phone_hash' => $carer->phone_hash, 'phone_enc' => $carer->phone_enc])->save();
+
+    expect(($this->open)($this->doctor))->toBe('emergency_own_side')->and(($this->rows)())->toBe(0);
+});
+
 it('opens nothing when nobody else can be told', function (): void {
     // The one admin left is the doctor themselves, with the login of the office.
     DB::table('users')->where('id', $this->lead->id)->update(['status' => 'locked']);

@@ -151,4 +151,21 @@ describe('forgot PIN', () => {
             '/app/sign-in',
         );
     });
+
+    it('tells whoever is sent here by the sign-in what happens, not that something went wrong', () => {
+        renderKit(
+            <ForgotPin
+                {...props}
+                problem={{ code: 'pin_reset_required', minutes: null }}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                'Your old PIN does not count any more. Make a new one: we send one more code to your phone.',
+            ),
+        ).toBeVisible();
+        expect(screen.queryByText(/Error:/)).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
 });

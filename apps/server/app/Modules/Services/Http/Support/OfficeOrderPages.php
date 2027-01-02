@@ -61,8 +61,10 @@ final class OfficeOrderPages
                 'over' => $query->whereIn('status', self::OVER),
                 default => throw InvalidListQuery::field('filter.state', 'The state is late, call, open or over.'),
             },
+            // The partners first: with their ids the database knows how many orders they have. With the question inside the question it
+            // walked through all orders for a partner that has few, and for a name that nobody has.
             'partner' => static fn (Builder $query, string $word) => $query->whereIn('partner_id',
-                Partner::query()->select('id')->whereRaw("name ILIKE ? ESCAPE '\\'", ['%'.addcslashes($word, '%_\\').'%'])),
+                Partner::query()->whereRaw("name ILIKE ? ESCAPE '\\'", ['%'.addcslashes($word, '%_\\').'%'])->pluck('id')),
             'number' => static fn (Builder $query, string $number) => $query->where('number', mb_strtoupper(trim($number))),
             'day' => static fn (Builder $query, string $day) => self::onDay($query, $day),
             // What was ordered is not the business of finance, so it cannot be found out by filtering either.

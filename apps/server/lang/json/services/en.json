@@ -78,6 +78,7 @@
     "services.show.visitor": "Who comes to you",
     "services.show.pay": "Pay {taka}",
     "services.show.answer_by": "The partner answers until {time}. If not, the order ends and what you paid comes back.",
+    "services.show.answer_by_unpaid": "The partner answers until {time}. If not, the order ends. You have not paid anything.",
     "services.show.pay_by": "Pay until {time}. After that the order ends by itself.",
     "services.show.checked": "We are looking at a payment. Do not pay again. You hear from us by {time}.",
     "services.show.money.on_its_way": "Your money is on its way back.",

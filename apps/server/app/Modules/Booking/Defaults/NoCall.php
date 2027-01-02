@@ -20,7 +20,7 @@ final class NoCall implements CallDoor
         return false;
     }
 
-    public function forDoctor(string $bookingId): ?string
+    public function forDoctor(User $doctor, string $bookingId): ?string
     {
         return null;
     }

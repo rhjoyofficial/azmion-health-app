@@ -32,8 +32,8 @@ const COPY_NOTES = ['label' => 'prescription_notes', 'parts' => [['word' => 'pre
 beforeEach(function (): void {
     RxFixtures::bootWithRoles();
     Queue::fake();
-    RxFixtures::rules(['paracetamol']);
-    IngredientFactory::named('paracetamol');
+    RxFixtures::rules(['paracetamol', 'loratadine']);
+    array_map(IngredientFactory::named(...), ['paracetamol', 'loratadine']);
     [$this->user, $this->person] = PeopleFixtures::patient();
     DB::table('persons')->where('id', $this->person->id)->update(['preferred_language' => 'en']);
     $this->sign = function (): Prescription {
@@ -112,6 +112,24 @@ it('says that doctors keep notes, in every copy and in the same words, with a pr
     $full = ($this->copy)();
 
     expect($empty)->toBe(['resources' => [], 'lines' => [COPY_NOTES], 'files' => []])->and(end($full['lines']))->toBe(COPY_NOTES);
+});
+
+it('says why a prescription was changed, at the version that the reason belongs to', function (): void {
+    $paper = ($this->sign)();
+    RxFixtures::post("/console/prescriptions/{$paper->id}/change", ['reason' => 'The dose was too high'])->assertCreated();
+    RxFixtures::signedChange($this->consult, 'loratadine');
+
+    $lines = ($this->copy)()['lines'];
+    $reasons = array_values(array_filter($lines, fn (array $line): bool => $line['label'] === 'prescription_changed'));
+    expect($reasons)->toBe([['label' => 'prescription_changed', 'parts' => ['The dose was too high']]]);
+    // Under the head of version 2, whichever of the two the copy tells first.
+    $head = null;
+    foreach ($lines as $line) {
+        $head = $line['label'] === 'prescription' ? $line['parts'] : $head;
+        if ($line['label'] === 'prescription_changed') {
+            expect($head)->toContain(['word' => 'prescription_status.signed']);
+        }
+    }
 });
 
 it('holds a version that was cancelled, and shows no words that nobody signed', function (): void {

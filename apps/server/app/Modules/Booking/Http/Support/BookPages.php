@@ -105,7 +105,9 @@ final readonly class BookPages
     public function doctors(Request $request, User $user, string $personId, bool $isHelped = false): array
     {
         $basis = $this->access->side($user, $personId);
-        $asked = FindDoctors::from($request);
+        // A referral says something about their health: nobody who helps is told of it, and the address holds its id alone.
+        $referral = ! $isHelped && ReferralAccess::mayAnswer($basis) ? $this->referralPages->field($personId, $request->query('referral')) : null;
+        $asked = FindDoctors::from($request, $referral['speciality'] ?? null);
         try {
             $page = $this->directory->list($asked->filters, App::getLocale(), $asked->cursor, self::DOCTORS_A_PAGE);
         } catch (InvalidListQuery) {
@@ -121,6 +123,7 @@ final readonly class BookPages
                 'links' => ['next' => $next === null ? null : $asked->next(BookingWay::doctors($personId), $next)],
             ],
             'specialities' => $this->directory->options(App::getLocale())->specialities,
+            'referral' => $referral,
             'bookingOpen' => $this->payments->isOpen(),
             'checkUrl' => $this->gate->isDue($personId, $user->id) ? BookingWay::start($personId) : null,
             'emergencyUrl' => $this->parts->emergencyUrl($personId),

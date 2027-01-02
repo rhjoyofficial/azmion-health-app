@@ -258,6 +258,7 @@ function PayDeskPage(props: PayPage) {
                                 onType={(next) => {
                                     desk.clear();
                                     setIsCodeFirst(false);
+                                    price.forgetCodeError();
                                     setTyped(next);
                                 }}
                                 disabled={isBusy || isOver}

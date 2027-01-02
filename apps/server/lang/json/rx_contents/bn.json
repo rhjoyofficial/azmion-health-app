@@ -44,7 +44,7 @@
     "rx_contents.field.source_hint": "আইন, চিঠি বা বই, পৃষ্ঠা বা তারিখসহ।",
     "rx_contents.questions.title": "দ্বিতীয় একজনের অপেক্ষায়",
     "rx_contents.questions.none": "কোনো প্রশ্ন অপেক্ষায় নেই।",
-    "rx_contents.questions.more": "শুধু সবচেয়ে পুরোনো ৫০টি দেখানো হচ্ছে।",
+    "rx_contents.questions.more": "শুধু সবচেয়ে পুরোনো 50টি দেখানো হচ্ছে।",
     "rx_contents.questions.of": "{name}-এর জন্য",
     "rx_contents.questions.asked": "{who}, {when}",
     "rx_contents.questions.somebody": "আমাদের দলের একজন",

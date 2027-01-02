@@ -67,7 +67,7 @@ final class ShowDoctorBooking
             'referral' => $this->referrals->reason($booking, (string) ApprovedDoctor::idOf($doctor)),
             'patientCanWrite' => $this->form->isOpen($booking),
             'listUrl' => '/console/bookings?day='.DhakaTime::date($booking->scheduled_start ?? $booking->created_at),
-            'callUrl' => $this->call->forDoctor($booking->id),
+            'callUrl' => $this->call->forDoctor($doctor, $booking->id),
             'recordingUrl' => $this->call->recordingForDoctor($doctor, $booking->id),
             'note' => $this->review->forDoctor($doctor, $booking->id),
             ...($helper === null ? [] : ['helpedBy' => $helper]),

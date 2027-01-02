@@ -42,7 +42,7 @@
     "recording.quality.title": "আমার কলের মান",
     "recording.quality.none": "এখনো কোনো কল দেখা হয়নি",
     "recording.quality.none_message": "কিছু কল পরে শোনা হয়, যাতে সেবা ভালো হয়।",
-    "recording.quality.of_100": "১০০-তে {points}",
+    "recording.quality.of_100": "100-তে {points}",
     "recording.quality.is.yes": "হ্যাঁ",
     "recording.quality.is.partly": "কিছুটা",
     "recording.quality.is.no": "না",

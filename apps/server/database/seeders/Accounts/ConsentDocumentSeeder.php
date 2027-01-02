@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  *
  * `caregiver_link` has a second version (plan-WP-08 decision 48 as corrected on 25 Dec 2026): it says that booking also opens the
  * form and the recording for the doctor, and carries the purpose `consult_form`. A link agreed to on version 1 stays on version 1.
+ * `dependant_permission` has one too (finding 37 of 2 Jan 2027): it says that every adult of the family sees the dependant. Only the sign-up
+ * texts are ever asked for again (ConsentStatus::dueFor), so nobody who declared on version 1 is asked anew.
  */
 final class ConsentDocumentSeeder extends Seeder
 {
@@ -98,6 +100,10 @@ final class ConsentDocumentSeeder extends Seeder
         $this->newVersion('caregiver_link', 2, '{sharing,consult_form}', [
             'bn' => ['দেখাশোনাকারী যুক্ত করা', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি যাঁকে দেখাশোনাকারী হিসেবে যুক্ত করছি, তিনি শুধু আমার টিক দেওয়া কাজগুলো করতে পারবেন।\n\nবুকিংয়ে টিক দিলে তিনি আমার হয়ে পরামর্শ বুক করতে, দেখতে, সময় বদলাতে ও বাতিল করতে পারবেন। ডাক্তারের জন্য ফর্মটিও তিনি পড়তে ও পূরণ করতে পারবেন, আর ডাক্তারের জন্য কথার রেকর্ডিং শুনতে ও করতে পারবেন। এতে তিনি আমার স্বাস্থ্যের কথা জানবেন।\n\nপেমেন্টে টিক দিলে তিনি আমার হয়ে টাকা দিতে পারবেন।\n\nআমি যেকোনো সময় এই সংযোগ বন্ধ করতে পারি।"],
             'en' => ['Adding a caregiver', "{$mark} Legal draft, not final.\n\nThe person I add as my caregiver can do only what I tick.\n\nIf I tick booking, they can book, see, move and cancel consults for me. They can also read and fill in the form for the doctor, and hear and make the voice recording for the doctor. This tells them about my health.\n\nIf I tick payments, they can pay for me.\n\nI can end this link at any time."],
+        ]);
+        $this->newVersion('dependant_permission', 2, '{sharing}', [
+            'bn' => ['প্রাপ্তবয়স্ক নির্ভরশীলের অনুমতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি জানাচ্ছি যে এই প্রাপ্তবয়স্ক মানুষটির হয়ে তাঁর স্বাস্থ্যসেবা দেখাশোনার অনুমতি বা অধিকার আমার আছে।\n\nআমার পরিবারের প্রত্যেক প্রাপ্তবয়স্ক তাঁর স্বাস্থ্য রেকর্ড দেখবেন ও দেখাশোনা করবেন, পরে যাঁরা পরিবারে যোগ দেবেন তাঁরাও। আমি তাঁকে এটা বলেছি, এবং তিনি এতেও রাজি।\n\nতিনি নিজে অ্যাকাউন্ট খুললে তাঁর তথ্য তাঁর কাছে চলে যাবে।"],
+            'en' => ['Permission for an adult dependant', "{$mark} Legal draft, not final.\n\nI declare that I have the permission or the right to manage this adult's care on their behalf.\n\nEvery adult of my family sees and manages their health record, also those who join the family later. I have told them so, and they agree to that too.\n\nIf they open their own account, their record moves to them."],
         ]);
     }
 

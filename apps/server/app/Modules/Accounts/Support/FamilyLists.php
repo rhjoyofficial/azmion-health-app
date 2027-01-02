@@ -35,6 +35,7 @@ final class FamilyLists
         private readonly ConsentStatus $consent,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
+        private readonly BirthDate $births,
     ) {}
 
     public function holdsGroup(User $viewer): bool
@@ -89,14 +90,14 @@ final class FamilyLists
         $members = $this->members($viewer, $ids);
         $pending = $this->pending($ids);
 
-        return $page->through(fn (FamilyGroup $group): array => self::apiRow($group, $members->get($group->id, collect()), $pending->get($group->id, collect())->count()));
+        return $page->through(fn (FamilyGroup $group): array => $this->apiRow($group, $members->get($group->id, collect()), $pending->get($group->id, collect())->count()));
     }
 
     /**
      * @param  Collection<int, \stdClass>  $members
      * @return array<string, mixed>
      */
-    private static function apiRow(FamilyGroup $group, Collection $members, int $pending): array
+    private function apiRow(FamilyGroup $group, Collection $members, int $pending): array
     {
         return [
             'id' => $group->id,
@@ -109,6 +110,9 @@ final class FamilyLists
                 'id' => data_get($row, 'id'), 'person_id' => data_get($row, 'person_id'), 'name' => data_get($row, 'display_name'),
                 'role' => data_get($row, 'member_role'), 'relationship' => data_get($row, 'relationship'),
                 'joined_at' => PeopleLists::iso(data_get($row, 'joined_at')), 'in_use' => ! data_get($row, 'is_off'),
+                // For the names beside the yes for a grown-up dependant (FamilySight).
+                'sees_dependants' => (bool) data_get($row, 'can_manage_dependants'),
+                'grown_up' => data_get($row, 'member_role') === 'dependant' && is_string(data_get($row, 'birth_date')) && $this->births->hasOwnAccountAge(CarbonImmutable::parse(data_get($row, 'birth_date'), 'UTC')),
             ])->all()),
         ];
     }
@@ -135,7 +139,7 @@ final class FamilyLists
             ->whereIn('m.family_group_id', $groupIds)->whereNull('m.left_at')
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id')
             ->selectRaw(...RelationWord::sql('m', 'p', $viewer->id))
-            ->addSelect(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.joined_at', 'p.display_name', 'p.own_account_offer_at', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
+            ->addSelect(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.joined_at', 'm.can_manage_dependants', 'p.birth_date', 'p.display_name', 'p.own_account_offer_at', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
             ->get()->groupBy('family_group_id');
     }
 
