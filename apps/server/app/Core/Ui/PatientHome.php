@@ -29,7 +29,7 @@ final class PatientHome
             }
         }
 
-        return route('site.emergency', ['locale' => app()->getLocale()], false);
+        return '/'.app()->getLocale().'/emergency';
     }
 
     /**
