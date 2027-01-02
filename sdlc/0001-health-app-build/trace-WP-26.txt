@@ -1,0 +1,351 @@
+# The map that scripts/trace-web.py reads (plan-WP-26, part 1). One line for each requirement, change request and screen without its id in a page.
+# id | state | where it is built | tests that prove it | note
+# state: built    = built for the web, with a test
+#        half     = a part is missing on the web; the note says which
+#        missing  = nothing a person can use
+#        app      = belongs to the phone apps (WP-27 to WP-36)
+#        rule     = a decision or a fact, nothing to build
+#        measure  = can only be shown by the runs of WP-26
+# where: a path below app/Modules, app, apps/server or the root, endings left out for PHP. tests: below tests/Feature, tests or resources/js; "Test.php" left out.
+
+# M01 Foundation
+FR-FND-01 | built | Core/Auth/BasePolicy Foundation/Actions/UpdateRolePermissions | RouteCoverage Foundation/PermissionCatalogue Foundation/PermissionGate |
+FR-FND-02 | built | Core/Audit/AuditLogger | Core/Audit/AuditLogger Core/Audit/AuditTrailActions Admin/Audit/AuditIndex |
+FR-FND-03 | built | Core/Crypto/BlindIndex Core/Files/EnvelopeCipher | Unit/Core/Files/EnvelopeCipher Core/Files/SealedFiles Foundation/SessionEncryptDefault | The wire is shown on the real server: part 26f
+FR-FND-04 | built | Foundation/Actions/EnableTwoStep Foundation/Actions/DisableTwoStep | Foundation/TwoStep Foundation/TwoStepRoleGuard |
+FR-FND-05 | built | Core/Http/RateLimits | Foundation/RateLimit Foundation/CodesPerDay Foundation/CodeRequest |
+FR-FND-06 | built | Foundation/Backups/Replay infra/local/backup/try.sh | Foundation/Backups/RestoreCheck Foundation/Backups/RestoreDoor Foundation/Backups/Replay | A copy on a second machine does not exist yet (owner)
+FR-FND-07 | half | Core/Health/HealthReport Foundation/Jobs/WatchBackupsJob | Health/HealthChecks Health/HealthEndpoint Foundation/Backups/WatchBackups | The checks exist, nobody is told: no probe every minute, no alarm, no page AD-59, no watcher outside. Only the backups tell the admins
+FR-FND-08 | built | Accounts/Support/Export/FhirShape | Accounts/ExportFiles Accounts/Export Vault/VaultExport |
+FR-FND-09 | built | Core/DataRights/Retention/RetentionNight | Core/DataRights/Retention/RetentionNight Core/DataRights/Retention/RetentionRules Core/DataRights/HealthRecord/HealthRecordEnds | Rules that come due after 2031 stand in the list "not yet"
+FR-FND-10 | built | Core/Files/FileStore Core/Files/Bucket | Core/Files/FileStore Core/Files/BucketStore | Tried with one store only; the move itself belongs to the deploy
+FR-FND-11 | built | Core/Sample/SampleData | Core/Sample/SampleCommands Core/Sample/SampleMode Sample/SampleData |
+FR-FND-12 | built | Foundation/Jobs/FraudScanJob Foundation/Fraud/DeviceLogins | Foundation/Fraud/FraudRules Foundation/Fraud/FraudPage | The rule on devices sees the app only, not the website
+FR-FND-13 | half | openapi/openapi.yaml | Health/OpenApiContract Accounts/AccountsOpenApi Foundation/SignInOpenApi | Every address that stands is described. The doors the apps need for calls, prescriptions, checkout and the day of the doctor are not built: first job of WP-27
+FR-FND-14 | built | DoctorPortal/Actions/Emergency/OpenEmergencyAccess Admin/Actions/Emergency/ReviewEmergencyAccess | DoctorPortal/EmergencyAccess DoctorPortal/EmergencyRoutes Admin/EmergencyReview |
+FR-FND-15 | built | database/sample/LoginsSample | Sample/SampleData Foundation/SignInFlowMatrix |
+
+# M02 Accounts
+FR-ACC-01 | built | Accounts/Actions/RegisterPatient Foundation/Actions/RequestCode | Accounts/RegisterPatient Foundation/CodeVerify Foundation/MessageLogRoute |
+FR-ACC-02 | built | Accounts/Actions/Profile/UpdateProfile Accounts/Actions/Profile/SaveIdentity | Accounts/Profile Accounts/Identity Accounts/AllergyCondition |
+FR-ACC-03 | built | Accounts/Actions/Family/AddDependant Accounts/Actions/Access/SetSharing | Accounts/Dependant Accounts/Sharing Accounts/PersonAccessMatrix |
+FR-ACC-04 | built | Accounts/Actions/Caregivers/InviteCaregiver resources/js/kit/navigation/bars.tsx | Accounts/CaregiverLink Accounts/ActingForAudit kit/navigation/parts.test.tsx |
+FR-ACC-05 | built | Accounts/Actions/Moves/StartOwnAccountMove | Accounts/OwnAccountMove Accounts/OwnAccountStart Calls/Gate |
+FR-ACC-06 | built | Accounts/Actions/RecordConsentTicks | Accounts/ConsentReach Accounts/RecordConsent Accounts/OptionalConsent |
+FR-ACC-07 | built | Accounts/Actions/Consent/GiveConsultConsent | Calls/Gate Booking/BookConsultStatements Calls/SpokenConsent |
+FR-ACC-08 | built | Accounts/Actions/Consent/PublishConsentText Accounts/Actions/Consent/RenewConsent | Accounts/ReConsent Accounts/ConsentGateRoutes Accounts/DependantReConsent |
+FR-ACC-09 | built | resources/js/kit/i18n/messages.ts | Ui/Translations Ui/Locale Ui/LangPlaceholders |
+FR-ACC-10 | built | Accounts/Actions/Access/HideItem | Accounts/HiddenItem Vault/HiddenValue Prescriptions/HiddenConsult |
+FR-ACC-11 | built | Accounts/Actions/DataRights/MakeDataRequest Accounts/Actions/DataRights/EraseAccount | Accounts/Export Accounts/Correction Accounts/Erasure |
+FR-ACC-12 | app | Foundation/Actions/SetPin | Foundation/Pin | The PIN of the account stands; the lock of the app on a phone comes with WP-28 and WP-33
+FR-ACC-13 | built | Foundation/Actions/StartDeviceSession Foundation/Actions/RevokeDeviceSession | Foundation/DeviceSession Foundation/Token |
+FR-ACC-14 | built | Accounts/Actions/StartPhoneChange Accounts/Actions/Moves/StartSupportNumberMove | Accounts/PhoneChange Accounts/SupportNumberMove Accounts/NumberMoveWait |
+FR-ACC-15 | built | Accounts/Actions/Consent/RecordConsent | Accounts/ConsentLog Accounts/WithdrawConsent |
+FR-ACC-16 | built | Accounts/Actions/Family/InviteFamilyAdult | Accounts/FamilyGroup Accounts/HolderTransfer Accounts/FamilyLeave | The quick switch between accounts on one phone comes with WP-28
+FR-ACC-17 | built | Accounts/Actions/Profile/ComputeCompleteness | Accounts/Profile kit/accounts/completeness-bar.test.tsx |
+FR-ACC-18 | built | Accounts/Actions/Consent/SetAiListening | Accounts/AiListening AI/TakenBack AI/ConsentGate |
+
+# M03 Doctors
+FR-DOC-01 | built | Doctors/Actions/Application/SubmitApplication | Doctors/Apply/SubmitApplication Doctors/Journeys/ApplyJourney |
+FR-DOC-02 | built | Doctors/Actions/Review/DecideApplication | Doctors/Review/DecideApplication Doctors/Review/SecondApprover |
+FR-DOC-03 | built | Doctors/Actions/Review/ExpireCredentials Doctors/Actions/Review/WarnCredentials | Doctors/Review/Expiry Doctors/Review/CredentialDates |
+FR-DOC-04 | built | Doctors/Actions/Schedule/SaveWeeklyPlan | Doctors/SaveWeeklyPlan Doctors/ScheduleExceptions Doctors/ReconcileSlots |
+FR-DOC-05 | built | Doctors/Actions/Roster/PublishShift | Doctors/Roster Doctors/DutyRoles Booking/Duty/Board |
+FR-DOC-06 | built | Doctors/Actions/Catalogue/SaveSpeciality | Doctors/Catalogue/Catalogue Doctors/SpecialitySeat |
+FR-DOC-07 | built | Core/Directory/PublicDoctorDirectory | Web/SiteDoctors Doctors/Directory/PublicDoctors Calls/CallPage |
+FR-DOC-08 | built | Doctors/Actions/Application/UploadCredential Doctors/Actions/Review/DecideCredential | Doctors/Review/Renewal Doctors/Apply/OwnCredentials |
+
+# M04 Find and book
+FR-BKG-01 | built | Core/Directory/PublicDoctorDirectory | Booking/Danger/FindDoctor Doctors/Directory/DoctorDirectory Web/SiteDoctorInput |
+FR-BKG-02 | built | Booking/Actions/Booking/BookConsult | Booking/BookConsult Schema/Concurrency/Wp12BookingRace |
+FR-BKG-03 | built | Booking/Actions/Queue/RunQueue | Booking/Queue/RunQueue Booking/Queue/AcceptOffer Booking/Queue/DoctorNowOffer |
+FR-BKG-04 | built | Doctors/Actions/Roster/SetDutyStatus Booking/Actions/Queue/ReadQueue | Doctors/DutyStatus Doctors/RecomputeBookability Booking/Queue/JoinQueue |
+FR-BKG-05 | built | Booking/Actions/Booking/MoveBooking Booking/Actions/Booking/CancelBooking | Booking/Change/MoveBooking Booking/Change/CancelBooking |
+FR-BKG-06 | built | Support/Reminders/BookingReminders | Support/BookingReminders Support/PlannedReminders |
+FR-BKG-07 | built | Booking/Actions/Intake/SaveIntake | Booking/Intake/SaveIntake Booking/Intake/ReadIntake |
+FR-BKG-08 | built | Booking/Actions/Intake/SaveVoiceNote AI/Work/VoiceNoteWork | Booking/Intake/VoiceNote AI/Brief |
+FR-BKG-09 | built | Booking/Actions/Referrals/ProposeReferral | Booking/Referrals/ProposeReferral Booking/Referrals/BookReferral Booking/Referrals/DoctorReferralForm |
+FR-BKG-10 | missing | - | - | Table only. Goes with the clinics of WP-22
+FR-BKG-11 | built | Booking/Actions/Danger/CheckDangerSigns Support/Actions/EmergencyHelp | Booking/Danger/DangerCheck Booking/Danger/EmergencyPage Web/EmergencyPage |
+FR-BKG-12 | built | Booking/Actions/NoShow/CheckNoShows | Booking/NoShow/CheckNoShows Booking/NoShow/NoShowMoney |
+FR-BKG-13 | built | Booking/Support/BookingLabel | Booking/BookingRules Booking/Mine/MyBookingsPage |
+FR-BKG-14 | built | Booking/Actions/Assist/OpenAssistSession Booking/Actions/Assist/RegisterAndHelp | Booking/Assist/BookBeside Booking/Assist/PayBeside Calls/HelperInCall |
+
+# M05 Calls
+FR-CALL-01 | built | Calls/Actions/Room/AskToken Calls/Actions/Room/StartCall | Calls/Gate Calls/Token tests/site/call-journeys.mjs |
+FR-CALL-02 | built | Calls/Actions/Room/AskToken | Calls/Gate pages/patient/calls/call.test.tsx |
+FR-CALL-03 | built | resources/js/kit/call/network.ts | kit/call/network.test.ts kit/call/room-store.test.ts | Not yet seen on a real weak line: part 26c
+FR-CALL-04 | built | Calls/Actions/Room/CallAgain Calls/Actions/Room/AnswerEnough | Calls/EveryEnd Calls/Presence |
+FR-CALL-05 | app | Calls/Actions/Room/RingAgain | Calls/Ring | On the web: a bell in the open page and an SMS after 30 seconds. A closed app rings with WP-30
+FR-CALL-06 | built | Calls/Actions/Papers/SendPaper | Calls/Papers kit/call/papers.test.tsx |
+FR-CALL-07 | built | Calls/Actions/Chat/WriteMessage | Calls/Chat kit/call/chat.test.tsx |
+FR-CALL-08 | built | Calls/Actions/Invite/InviteToCall Calls/Actions/Invite/JoinByCode | Calls/Invite Calls/TakenOver |
+FR-CALL-09 | built | Calls/Actions/Recording/SealPiece Calls/Actions/Rules/SetRecordingRule | Calls/Seal Calls/RecordingRule Calls/Watch | The whole chain with a real recorder on the real server: part 26c
+FR-CALL-10 | built | Calls/Actions/Numbers/KeepMinute Calls/Actions/Numbers/SumUpNumbers | Calls/Numbers Calls/OfficeConsults |
+FR-CALL-11 | built | Calls/Actions/Room/TickPoint | Prescriptions/SignPrescription pages/console/calls/call.test.tsx |
+FR-CALL-12 | half | Web/Http/Controllers/Api/AppConfigController | Admin/AppConfig | The sign "AI is listening" is not drawn on any page of a call: switched on, `ai.indicator` changes nothing. Off is the default, and "This call is recorded" is always shown, as the spec wants
+
+# M06 Prescription
+FR-RX-01 | built | Prescriptions/Actions/Drafts/SaveDraft | Prescriptions/SaveDraft Prescriptions/WritingPage tests/site/rx-journeys.mjs |
+FR-RX-02 | built | Prescriptions/Actions/SignPrescription | Prescriptions/SignPrescription |
+FR-RX-03 | built | Prescriptions/Checks/CheckPrescription | Prescriptions/RuleCheck Prescriptions/NeverRemote Prescriptions/NamesOfTheLaw |
+FR-RX-04 | built | Prescriptions/Actions/Medicines/SearchMedicines Prescriptions/Actions/Medicines/LoadMedicineList | Prescriptions/MedicineList | The new list is loaded by a command on the server, not on a page
+FR-RX-05 | built | Prescriptions/Checks/CheckPrescription | Prescriptions/PairCheck Prescriptions/AllergyCheck |
+FR-RX-06 | built | Prescriptions/Actions/SignPrescription | Prescriptions/SignPrescription Prescriptions/QrPage |
+FR-RX-07 | built | Prescriptions/Actions/Paper/MakePaper | Prescriptions/PrescriptionPdf Prescriptions/PrescriptionPage |
+FR-RX-08 | built | Prescriptions/Actions/StartChange Prescriptions/Actions/CancelPrescription | Prescriptions/EndPrescription Prescriptions/OfficeCancel |
+FR-RX-09 | built | Services/Actions/PlaceLabOrder | Services/LabOrder |
+FR-RX-10 | built | Prescriptions/Actions/Patient/ChangeReminder | Prescriptions/MedicineReminders |
+FR-RX-11 | built | Prescriptions/Support/PatientRows | Prescriptions/PrescriptionAccess pages/patient/prescriptions/show.test.tsx |
+FR-RX-12 | built | Prescriptions/Actions/Patient/SendReport Prescriptions/Actions/AnswerReport | Prescriptions/SendReport |
+FR-RX-13 | built | Accounts/Actions/Consent/GivePharmacyConsent Services/Actions/SendToPharmacy | Services/PharmacyOrder |
+FR-RX-14 | built | Prescriptions/Documents/PrescriptionPage | Prescriptions/PrescriptionPage Prescriptions/DosePlan |
+
+# M07 Vault
+FR-VLT-01 | built | Vault/Actions/Uploads/OpenUpload Vault/Actions/Uploads/AddUploadPage | Vault/UploadFlow Vault/UploadLimits |
+FR-VLT-02 | built | Vault/Actions/Items/ListVaultItems | Vault/VaultItem Vault/VaultAccessMatrix |
+FR-VLT-03 | built | Vault/Actions/Timeline/ReadTimeline | Vault/Timeline Vault/TimelineScope |
+FR-VLT-04 | built | Vault/Actions/Shares/ShareItemsWithDoctor | Vault/DoctorShare Vault/ShareWindow |
+FR-VLT-05 | app | - | - | Offline on the phone: WP-31
+FR-VLT-06 | missing | - | - | Table and switch only (20c)
+FR-VLT-07 | built | Vault/Actions/Values/ListValues | Vault/Observation Vault/ValuesPages |
+FR-VLT-08 | built | Vault/Actions/Values/RecordObservations | Vault/Observation Vault/ObservationTypeRule |
+FR-VLT-09 | built | Vault/Actions/Alerts/RaiseCriticalAlert Vault/Actions/Alerts/EscalateAlert | Vault/RaiseAlert Vault/Escalation Vault/AlertOutcome |
+
+# M08 Payments
+FR-PAY-01 | built | Payments/Actions/Checkout/StartPayment Payments/Actions/Checkout/SettlePayment | Payments/Checkout/StartPayment Payments/Settle/SettlePayment Payments/Gateway/SslCommerzAsk |
+FR-PAY-02 | built | Payments/Support/PriceLines | Payments/Postings Payments/MoneyStories |
+FR-PAY-03 | built | Payments/Actions/Refunds/SendRefund | Payments/Refunds/SendRefund Payments/Refunds/RefundStories Booking/NoShow/NoShowMoney |
+FR-PAY-04 | built | Payments/Actions/Wallet/AdjustWallet | Payments/Wallet/WalletPages Payments/Pages/ToWallet |
+FR-PAY-05 | built | Payments/Actions/Papers/IssuePaper | Payments/Papers/IssuePaper Payments/Papers/RenderPaper |
+FR-PAY-06 | built | Payments/Actions/Bank/CompareBatch Payments/Actions/Bank/SolveDifference | Payments/Night/NightCompare Payments/Doctor/BankFile |
+FR-PAY-07 | built | Payments/Actions/Payouts/MakeBatch | Payments/Doctor/PayoutBatch Payments/Doctor/PayoutStories |
+FR-PAY-08 | built | Core/Money/Money Core/Ledger/LedgerPoster | Unit/Core/Money/Money Core/Ledger/PostingRules Core/Ledger/DatabaseEnforcement |
+FR-PAY-09 | missing | - | - | bKash and Nagad work inside SSLCommerz; a direct line is not built
+FR-PAY-10 | built | Payments/Actions/Withdrawals/AskWithdrawal | Payments/Doctor/Withdrawal |
+FR-PAY-11 | built | Payments/Support/PassMoneyDesk | Payments/Dues/PassMoney Booking/DoctorOut/PassWithMoney |
+FR-PAY-12 | built | Perks/Actions/SaveEarnRule Perks/Actions/FillCredits | Perks/ConsultCredit Perks/EarnRuleOffice Perks/PayWithDiscountDoors |
+
+# M09 Messages, trust, support
+FR-NTF-01 | app | Core/Notify/Notifier | Core/Notify/Notifier | No push without a phone app: WP-28 to WP-31. Until then SMS, mail and the page
+FR-NTF-02 | built | Support/Actions/Notices/ListNotices | Support/NoticeCentre Support/NoticeBell |
+FR-NTF-03 | built | Support/Actions/Texts/PublishText | Support/MessageTexts Support/TemplateRules |
+FR-NTF-04 | built | Support/Actions/Complaints/FileComplaint Support/Actions/Complaints/MoveComplaint | Support/Complaints/ComplaintSteps Support/Complaints/ComplaintClock |
+FR-NTF-05 | built | Support/Actions/Chat/WriteMessage Support/Actions/Chat/AskCallBack | Support/Chat/Chat Support/Chat/CallBack |
+FR-NTF-06 | built | Support/Actions/Reviews/GiveReview Support/Actions/Reviews/PublishReview | Support/Reviews/ReviewModeration Support/Reviews/OwnReview |
+FR-NTF-07 | built | Support/Actions/EmergencyHelp | Support/HelplineEntries Web/EmergencyPage |
+FR-NTF-08 | built | Support/Actions/EmergencyHelp | Support/HospitalEntries Web/EmergencyPage |
+
+# M10 Doctor portal
+FR-DPT-01 | built | DoctorPortal/Actions/Day/ReadMyDay | DoctorPortal/MyDay pages/console/home.test.tsx |
+FR-DPT-02 | built | DoctorPortal/Actions/History/ReadPatientHistory | DoctorPortal/History |
+FR-DPT-03 | built | DoctorPortal/Actions/Work/ShowWorkspace DoctorPortal/Actions/Notes/SaveNote | DoctorPortal/WorkPage DoctorPortal/Notes |
+FR-DPT-04 | built | DoctorPortal/Actions/Templates/SaveTemplate | DoctorPortal/Templates |
+FR-DPT-05 | built | Payments/Support/OwnEarnings | Payments/Doctor/EarningsPage Payments/Doctor/DoctorEarningsApi |
+FR-DPT-06 | built | DoctorPortal/Actions/Numbers/ReadNumbers | DoctorPortal/Numbers |
+FR-DPT-07 | built | DoctorPortal/Actions/Chats/AnswerChat | DoctorPortal/Chats DoctorPortal/ChatsRace |
+FR-DPT-08 | built | resources/js/pages/console/work/consult.tsx resources/js/pages/console/duty/index.tsx | pages/console/work/work.browser.test.tsx pages/console/work/consult.test.tsx | Shown at 360 px on a PC; a real phone: part 26c, step for Joy
+FR-DPT-09 | built | Booking/Actions/DoctorOut/ActForDoctor Booking/Actions/DoctorOut/AnswerPass | Booking/DoctorOut/ActForDoctor Booking/DoctorOut/AnswerPass Support/Tasks/CareCall |
+
+# M11 Admin
+FR-ADM-01 | built | Admin/Metrics/ReadStaffHome Admin/Metrics/DailyMetrics | Admin/StaffHome Admin/DailyMetrics |
+FR-ADM-02 | half | Core/Settings/SettingsService | Core/Settings/SettingCatalogue Core/Settings/SettingsReadInCode Admin/AdminSettingsRoutes | Every setting can be changed, but some change nothing: see "Settings that nothing reads"
+FR-ADM-03 | built | Core/RuleSets/RuleSetService | Core/RuleSets/RuleSetService Support/DangerSignEntries Prescriptions/MedicineRuleEntries |
+FR-ADM-04 | built | Admin/Actions/SetCoverage | Admin/AreasCoverage Admin/AreasImport |
+FR-ADM-05 | built | Admin/Actions/Recordings/RecordingRequests | Admin/RecordingRequest |
+FR-ADM-06 | built | Admin/Actions/Quality/DrawSample Admin/Actions/Quality/FinishReview | Admin/QualityReview |
+FR-ADM-07 | built | Admin/Actions/PublishCmsVersion | Admin/CmsVersions Admin/CmsSchedule Web/SiteCmsPages |
+FR-ADM-08 | built | Admin/Reports/OrderReport | Admin/ReportPage Admin/ReportFile Payments/MoneyReports |
+FR-ADM-09 | built | Core/Ui/BrandTheme Admin/Actions/SaveBrand | Admin/BrandSave Ui/BrandStyle Notify/BrandInTexts |
+FR-ADM-10 | built | Admin/Actions/Incidents/MoveIncident | Admin/IncidentSteps Admin/ReportIncident Admin/IncidentAlarm |
+
+# M12 The two AIs
+FR-AID-01 | built | AI/Actions/Brief/ShowBrief | AI/Brief AI/BriefAfterPass |
+FR-AID-02 | half | AI/Actions/Transcript/HearPiece | AI/Transcript AI/DoctorSaid | The text comes from the sealed pieces of the recording, minutes later. A live text is 20c
+FR-AID-03 | missing | - | - | Table and switch only (20c). The switch is off by default
+FR-AID-04 | built | AI/Actions/Drafts/StartDrafts AI/Actions/Drafts/DecideItem | AI/Draft AI/WorkAi AI/NothingForThePatient |
+FR-AID-05 | built | AI/Work/ConsultDraftWork | AI/Draft AI/WorkAi |
+FR-AID-06 | built | AI/Actions/Drafts/ShowDrafts | AI/Draft AI/DoctorSaid pages/console/work/parts/ai-part.test.tsx |
+FR-AID-07 | built | AI/Actions/Changes/CountChanges | AI/Changes |
+FR-AID-08 | half | services/ai/app/adapters/contracts.py | AI/AiServiceContainer AI/AiOffice | Only the practice AI stands behind the contract. No second vendor and no own machine has been tried (20c; the key is Joy's, K3)
+FR-AIP-01 | built | AI/Actions/Helper/SendHelperMessage | AI/Helper/HelperAnswer AI/Helper/HelperPage |
+FR-AIP-02 | built | AI/Work/TopicWork | AI/Helper/HelperAnswer AI/Helper/HelperSwitches |
+FR-AIP-03 | built | Vault/Reads/OwnReportValues | AI/Helper/ReadValue |
+FR-AIP-04 | built | AI/Actions/Helper/ShowMedicines | AI/Helper/ExplainMedicine Prescriptions/MedicineReminders |
+FR-AIP-05 | built | AI/Work/TriageWork | AI/Helper/DangerFirst |
+FR-AIP-06 | built | AI/Actions/Helper/SendTalkToDoctor | AI/Helper/SendTalk DoctorPortal/PaidChat |
+FR-AIP-07 | built | AI/Actions/ShowAiOffice | AI/Helper/HelperSwitches AI/AiOffice |
+
+# M13 Services
+FR-SVC-01 | built | Services/Actions/PlaceLabOrder | Services/LabOrder Services/LabOrderDoors |
+FR-SVC-02 | built | Vault/Actions/Reports/KeepLabReport | Services/LabReportDoor | Shut outside sample mode until the medical lead signs the wording
+FR-SVC-03 | built | Services/Actions/SendToPharmacy Services/Actions/Partner/OfferPrice | Services/PharmacyOrder Services/SilentPartner |
+FR-SVC-04 | missing | - | - | A partner of this kind can be entered; nobody can order from one
+FR-SVC-05 | missing | - | - | No list for patients, no public page WB-12
+FR-SVC-06 | missing | - | - | Tables only
+FR-SVC-07 | missing | - | - | Tables only
+FR-SVC-08 | missing | - | - | Table only
+FR-SVC-09 | built | Services/Actions/Office/SavePartner Services/Actions/Office/AddPartnerUser | Services/OfficePartners Services/PartnerSeesOnlyOwn |
+FR-SVC-10 | built | Services/Actions/Office/StopOrder | Services/OfficeOrders | What we owe a partner is counted; paying it out is not built (plan-WP-22, 22)
+
+# M14 Perks
+FR-BNC-01 | missing | - | - | The code reads a link, nothing can make one (14d, postponed 31 Dec: the shop has no feeds)
+FR-BNC-02 | half | Perks/Support/Steps Perks/Actions/SaveStep | Perks/DiscountPrice Perks/StepTerms | The steps of the shop and their discount stand. Without the link no patient can be on one
+FR-BNC-03 | built | Perks/Support/Steps | Architecture/Rules | True because nothing goes out at all; asked again when 14d is built
+FR-BNC-04 | built | Perks/Actions/SaveCoupon | Perks/CouponOffice Perks/CouponGuess Schema/Concurrency/Wp14PerksRace |
+FR-BNC-05 | built | Perks/Actions/PayInvites Perks/Actions/RedeemInvite | Perks/PayInvites |
+FR-BNC-06 | missing | - | - | The token book stands (FR-PAY-12). Kinds of customers and tokens for purchases in the shop are 14d
+
+# M16 Health videos
+FR-EDU-01 | built | Education/Actions/Watch/ReadVideos | Education/PatientVideosContract Education/VideosApi pages/patient/videos/videos.test.tsx |
+FR-EDU-02 | built | Education/Actions/Own/SubmitVideo | Education/SubmitVideo Education/MyVideos |
+FR-EDU-03 | built | Education/Actions/Review/AnswerReview | Education/VideoReview Education/VideoLibrary |
+FR-EDU-04 | built | Education/Actions/Watch/PlayVideo | Education/PatientVideosContract Web/SiteVideos |
+FR-EDU-05 | built | Education/Actions/Reports/ReportVideo Education/Actions/Staff/UnpublishVideo | Education/VideoReport |
+FR-EDU-06 | built | Education/Actions/Upload/TakePiece | Education/FilmUpload Education/FilmCutter |
+
+# M15 Website and apps
+FR-WEB-01 | built | Web/Http/Controllers/HomeController | Web/SiteHome Web/SiteCmsPages Web/SiteHardening |
+FR-WEB-02 | built | Web/Http/Controllers/BlogController | Web/SiteBlog |
+FR-WEB-03 | built | Admin/Actions/SetLegalDraft | Web/SiteLegal Admin/CmsLegalDraft |
+FR-WEB-04 | built | resources/js/pages/patient/home.tsx | tests/site/call-journeys.mjs Booking/BookConsult | The one walk from the sign-up to the receipt in one piece is new: journey J1
+FR-WEB-05 | app | - | - | WP-27 to WP-32
+FR-WEB-06 | half | Core/Ui/UiPreferences | Web/SitePageBytes tests/site/page-journeys.mjs | Pages and pictures are light. A call in low-data mode does not begin without the camera: nothing reads `low_data.video_off_by_default`
+FR-WEB-07 | built | resources/js/kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx Ui/UiPreferences |
+FR-WEB-08 | app | - | - | WP-33 to WP-36
+
+# Business rules
+BR-01 | built | Calls/Actions/Room/OpenGate | Calls/Gate AI/ConsentGate |
+BR-02 | built | AI/Actions/Helper/SendHelperMessage | AI/NothingForThePatient AI/Helper/Refusal AI/Helper/HelperTexts |
+BR-03 | built | Doctors/Actions/Review/RecomputeBookability | Doctors/RecomputeBookability Doctors/Directory/LockedDoctorNotListed |
+BR-04 | built | Prescriptions/Checks/CheckPrescription | Prescriptions/SignPrescription Prescriptions/RuleCheck Prescriptions/PrescriptionPage |
+BR-05 | built | Accounts/Actions/Consent/GivePharmacyConsent | Services/PharmacyOrder |
+BR-06 | built | Calls/Actions/Room/OpenGate | Calls/Gate Booking/BookConsult |
+BR-07 | built | Calls/Actions/Recording/DeleteOldRecording | Calls/DeleteOldRecordings Calls/Watch Admin/RecordingRequest |
+BR-08 | built | Core/Settings/SettingsService | Core/Settings/SettingCatalogue Perks/StepTerms |
+BR-09 | built | Core/Http/PagePolicy | Core/Http/SecurityHeaders tests/site/site-journeys.mjs |
+BR-10 | built | Booking/Actions/Danger/CheckDangerSigns | Booking/Danger/DangerCheck AI/Helper/DangerFirst |
+BR-11 | built | Core/Money/Money | Unit/Core/Money/Money Payments/MoneyStories |
+BR-12 | built | Core/Time/DhakaTime | Unit/Core/Time/DhakaTime Unit/Core/Time/DateFormat Core/Database/AsksInUtc |
+BR-13 | built | Prescriptions/Actions/StartChange | Prescriptions/EndPrescription Schema/PrescriptionSigningSchema |
+BR-14 | built | Admin/Actions/CheckCoverage | Admin/AreasCoverage Booking/BookingRules |
+
+# Non-functional requirements
+NFR-01 | half | Core/Http/PagePolicy | RouteCoverage Foundation/SessionRules Calls/Hook | Parts are proven package by package. One look over the whole, with the list of ASVS level 2: part 26d
+NFR-02 | built | Core/Audit/AccessLogger database/data/person-data-map.php | Core/DataRights/PersonDataMap Accounts/AccessLogPage Services/PartnerSeesOnlyOwn |
+NFR-03 | measure | tests/site/page-journeys.mjs | tests/site/page-journeys.mjs | Measured for the public site only. Signed-in pages and the API under load: part 26e
+NFR-04 | measure | tests/site/call-journeys.mjs | tests/site/call-journeys.mjs | Time to join measured on a loaded PC; 32 kbps and the way back after a break: part 26c
+NFR-05 | half | Core/Health/HealthReport | Health/HealthEndpoint | Every service has a check; who watches it is FR-FND-07
+NFR-06 | measure | tests/site/site-journeys.mjs | tests/site/site-journeys.mjs | All walks run in Chromium only. Firefox and WebKit: part 26b; iPhone: step for Joy
+NFR-07 | built | resources/js/kit/i18n/messages.ts | Ui/Translations Prescriptions/PaperContainer Payments/Papers/PdfContainer |
+NFR-08 | built | resources/js/kit/test/every-look.tsx | kit/layouts/layouts.browser.test.tsx pages/vault.browser.test.tsx design/tokens |
+NFR-09 | built | Core/Audit/AuditSealer | Core/Audit/AppendOnly Core/Audit/AuditSeal |
+NFR-10 | measure | sdlc/0001-health-app-build/spec/01-architecture.md | Booking/Load/BookingLoad Notify/Load/ReminderPeak Payments/Load/SettleLoad | Three single loads exist, run by hand. The mixed load: part 26e
+NFR-11 | built | tests/Architecture/RulesTest.php | Architecture/Rules Architecture/PolicyScope |
+NFR-12 | built | scripts/trace-web.py | RouteCoverage Sample/SampleData | This list
+
+# Change requests
+CR-01 | app | - | - | WP-27 to WP-36
+CR-02 | rule | - | - | No named medical lead; the role stays
+CR-03 | app | - | - | WP-33
+CR-04 | built | Perks/Actions/PayInvites | Perks/PayInvites |
+CR-05 | built | Foundation/Actions/DisableTwoStep | Foundation/TwoStepRoleGuard |
+CR-06 | built | AI/Actions/Helper/ShowMedicines | AI/Helper/ExplainMedicine |
+CR-07 | built | Accounts/Actions/Consent/SetAiListening | Accounts/AiListening AI/TakenBack |
+CR-08 | built | Payments/Support/PassMoneyDesk | Payments/Dues/PassMoney Booking/DoctorOut/PassWithMoney |
+CR-09 | built | Perks/Actions/SaveEarnRule | Perks/EarnRuleOffice Perks/DiscountPrice |
+CR-10 | built | Calls/Actions/Rules/SetRecordingRule | Calls/RecordingRule |
+CR-11 | built | Education/Actions/Watch/ReadVideos | Education/PatientVideosContract |
+CR-12 | built | Core/Ui/BrandTheme | Ui/BrandStyle Admin/AppConfig |
+CR-13 | rule | - | - | Website first: this package closes it
+CR-14 | built | Prescriptions/Documents/PrescriptionPage | Prescriptions/PrescriptionPage |
+CR-15 | built | resources/js/kit/navigation/sidebar.tsx | kit/navigation/sidebar.test.tsx | The site map itself is a page in Figma
+CR-16 | built | Core/Ui/BrandTheme | Ui/BrandStyle Notify/BrandInTexts |
+CR-17 | rule | - | - | Replaced by CR-43
+CR-18 | built | Core/Auth/Contracts/SessionTimeouts | Foundation/SessionRules |
+CR-19 | built | Education/Actions/Staff/SwitchWebsite | Education/PublicSwitch Web/SiteVideos |
+CR-20 | built | resources/js/pages/website/home.tsx | Web/StoreAddress Web/SiteHome |
+CR-21 | built | Admin/Actions/SetCmsEntryTopics | Admin/CmsTopic Web/SiteBlog |
+CR-22 | half | Doctors/Actions/Application/UploadCredential | Doctors/Apply/CredentialUpload Unit/Core/Files/PdfHostileFiles | The virus scanner is being built (wp/25s-scanner)
+CR-23 | built | Doctors/Actions/Review/SaveDocumentType | Doctors/Review/DocumentTypes Doctors/Apply/SubmitApplication |
+CR-24 | built | Doctors/Actions/Roster/Swap/DecideShiftSwap | Doctors/ShiftSwap Doctors/Journeys/ShiftJourney |
+CR-25 | built | Doctors/Actions/Review/SetApplicationRetention | Doctors/Review/ApplicationRetention Doctors/Erase/PruneApplications |
+CR-26 | built | Payments/Actions/Fees/ProposeFee | Payments/Fees/FeeOffer Doctors/Journeys/FeeOfferJourney |
+CR-27 | built | Doctors/Actions/Review/EraseDoctorApplication | Doctors/Erase/LeftDoctorData |
+CR-28 | built | Accounts/Actions/DataRights/AcceptDeletion Accounts/Actions/DataRights/RunDeletion | Accounts/DeletionAccept Accounts/DeletionDue Accounts/KeepAccount |
+CR-29 | built | Vault/Actions/Shares/ShareItemsWithDoctor | Vault/ShareForm |
+CR-30 | built | Vault/Actions/Uploads/AddOriginalPdf | Vault/OriginalPdf |
+CR-31 | built | Web/Http/Controllers/VideoListController | Web/SiteVideos pages/website/videos.test.tsx |
+CR-32 | built | Doctors/Support/OwnDocumentWindow | Doctors/OwnDocumentWindow Doctors/OwnSeatGoesWhileSwapOpen |
+CR-33 | built | Accounts/Actions/Moves/ApproveSupportNumberMove | Accounts/NumberMoveWait Accounts/NumberMoveWayBack |
+CR-34 | built | Vault/Actions/Uploads/AddUploadPage | Vault/UploadFlow Vault/UploadTooLarge |
+CR-35 | built | Doctors/Actions/Review/LinkCredentialFile | Doctors/Review/CredentialView Doctors/CredentialFileAnswer |
+CR-36 | built | Booking/Actions/Booking/CancelBooking | Booking/Change/CancelBooking |
+CR-37 | built | Booking/Support/RefundRule | Booking/Queue/LeaveAndPay |
+CR-38 | built | Education/Jobs/CleanVideoFilesJob | Education/CleanVideoFiles Education/FilmUpload |
+CR-39 | built | Education/Actions/Own/SubmitVideo | Education/SubmitVideo |
+CR-40 | built | Education/Actions/Staff/MarkShownPerson | Education/ShownPerson Education/MarkShownPerson |
+CR-41 | built | Education/Actions/Upload/TakePiece | Education/FilmUpload Education/FilmCutter Education/CountViews |
+CR-42 | built | Booking/Actions/Booking/MoveBooking | Booking/Change/MoveBooking Booking/Danger/DangerPrivacy |
+CR-43 | measure | - | - | The names point to the server at the release (infra/server/runbooks/release.md)
+CR-44 | measure | database/data/settings-catalogue.php | Web/ContactPage Payments/Papers/IssuePaper | The real address goes into the settings at the release
+
+# Screens of spec/06 whose page does not name them. "page" = the file; "missing" = there is none.
+WB-12 | missing | - | - | with FR-SVC-05
+WB-20 | page | resources/js/pages/patient/payments/show.tsx | pages/patient/payments/show.test.tsx |
+WB-21 | page | resources/js/pages/patient/instant/wait.tsx | pages/patient/instant/wait.test.tsx |
+WB-23 | page | resources/js/pages/patient/calls/call.tsx | pages/patient/calls/call.test.tsx |
+WB-24 | page | resources/js/pages/patient/calls/call.tsx | pages/patient/calls/call.test.tsx |
+WB-26 | page | resources/js/pages/patient/prescriptions/show.tsx | pages/patient/prescriptions/show.test.tsx |
+WB-28 | page | resources/js/pages/shared/notices/patient.tsx | Support/NoticeCentre |
+WB-30 | page | resources/js/pages/patient/videos/index.tsx | pages/patient/videos/videos.test.tsx |
+WB-31 | page | resources/js/pages/patient/videos/show.tsx | pages/patient/videos/videos.test.tsx |
+DC-05 | page | resources/js/pages/console/bookings/parts/ai-part.tsx | pages/console/bookings/parts/ai-part.test.tsx |
+DC-06 | page | resources/js/pages/console/calls/call.tsx | pages/console/calls/call.test.tsx |
+DC-07 | page | resources/js/kit/call/doctor-part.tsx | pages/console/calls/call.test.tsx |
+DC-08 | page | resources/js/pages/console/work/consult.tsx | pages/console/work/consult.test.tsx |
+DC-09 | page | resources/js/pages/console/consults/prescription.tsx | pages/console/consults/prescription.test.tsx |
+DC-10 | page | resources/js/pages/console/consults/prescription.tsx | pages/console/consults/prescription.test.tsx |
+DC-11 | page | resources/js/pages/console/consults/own-paper.tsx | pages/console/consults/own-paper.test.tsx |
+DC-12 | page | resources/js/pages/console/consults/prescription.tsx | pages/console/consults/prescription.test.tsx |
+DC-13 | page | resources/js/pages/console/emergency/ask.tsx | DoctorPortal/EmergencyRoutes |
+DC-14 | page | resources/js/pages/console/chats/index.tsx | DoctorPortal/Chats |
+DC-15 | page | resources/js/pages/console/reports/index.tsx | Prescriptions/SendReport |
+DC-16 | page | resources/js/pages/console/critical-alerts/index.tsx | Vault/DutyAlertPages |
+DC-22 | page | resources/js/pages/console/templates/index.tsx | DoctorPortal/Templates |
+DC-23 | page | resources/js/pages/console/earnings/index.tsx | Payments/Doctor/EarningsPage |
+DC-24 | page | resources/js/pages/console/earnings/index.tsx | Payments/Doctor/EarningsPage |
+DC-27 | page | resources/js/pages/console/recordings/show.tsx | Calls/RecordingPages |
+DC-29 | page | resources/js/pages/shared/notices/console.tsx | Support/NoticeCentre |
+DC-32 | page | resources/js/kit/auth/session-timeout-dialog.tsx | kit/auth/session-timeout-dialog.test.tsx |
+DC-31 | page | resources/js/pages/console/work/consult.tsx | pages/console/work/work.browser.test.tsx |
+AD-02 | page | resources/js/kit/auth/session-timeout-dialog.tsx | kit/auth/session-timeout-dialog.test.tsx |
+AD-06 | page | resources/js/pages/shared/notices/admin.tsx | Support/NoticeCentre |
+AD-16 | page | resources/js/pages/admin/consults/show.tsx | Calls/OfficeConsults |
+AD-20 | page | resources/js/pages/admin/reviews/list.tsx | Support/Reviews/ReviewPages |
+AD-21 | page | resources/js/pages/admin/recording-requests.tsx | Admin/RecordingRequest |
+AD-22 | page | resources/js/pages/admin/audit/recordings.tsx | Admin/Audit/RecordingViews |
+AD-28 | page | resources/js/pages/admin/quality-reviews/index.tsx | Admin/QualityReview |
+AD-41 | page | resources/js/pages/admin/money/payments.tsx | Payments/Finance/MoneyPages |
+AD-42 | page | resources/js/pages/admin/money/refunds.tsx | Payments/Finance/MoneyPages |
+AD-43 | page | resources/js/pages/admin/money/differences.tsx | Payments/Doctor/BankPages |
+AD-44 | page | resources/js/pages/admin/money/batches.tsx | Payments/Doctor/PayoutsOffice |
+AD-45 | page | resources/js/pages/admin/money/withdrawals.tsx | Payments/Doctor/PayoutsOffice |
+AD-46 | page | resources/js/pages/admin/money/ledger.tsx | Payments/Finance/MoneyPages |
+AD-50 | missing | - | - | with FR-SVC-06 and FR-SVC-07
+AD-51 | missing | - | - | with FR-SVC-08
+AD-52 | page | resources/js/pages/admin/perks/steps.tsx | Perks/StepTerms | Without the kinds of customers (FR-BNC-06)
+AD-54 | missing | - | - | with FR-BNC-01
+AD-59 | missing | - | - | with FR-FND-07
+AD-60 | missing | - | - | The commands `sample:seed` and `sample:reset` and the seed file do the work; the page only repeats it
+AD-61 | page | resources/js/pages/admin/message-log/index.tsx | pages/admin/message-log/index.test.tsx |
+AD-72 | page | resources/js/pages/admin/perks/earn-rules.tsx | Perks/EarnRuleOffice |
+AD-73 | page | resources/js/pages/admin/perks/steps.tsx | Perks/StepTerms |
+AD-74 | page | resources/js/pages/admin/recording-rules.tsx | Calls/RecordingRule |
+AD-75 | page | resources/js/pages/admin/money/dues.tsx | Payments/Finance/MoneyPages |
+DOC-01 | page | app/Modules/Prescriptions/Documents/PrescriptionPage.php | Prescriptions/PrescriptionPage |
+DOC-02 | page | app/Modules/Payments/Actions/Papers/RenderPaper.php | Payments/Papers/RenderPaper |
+DOC-03 | page | app/Modules/Payments/Actions/Papers/RenderPaper.php | Payments/Papers/RenderPaper |
+DOC-04 | page | app/Modules/Accounts/Support/Export/ExportFile.php | Accounts/ExportFiles |
+DOC-05 | page | app/Modules/Prescriptions/routes | Prescriptions/QrPage |
+DOC-06 | page | app/Modules/Payments | Payments/Doctor/EarningsPage |
