@@ -11,7 +11,7 @@ use Tests\Support\IndexPlan;
 
 uses(RefreshDatabase::class);
 
-/** The state of the scan in a row of `files` (migration 025060). @param array<string, mixed> $with */
+/** The state of the scan in a row of `files` (migration 026040). @param array<string, mixed> $with */
 function scanRow(array $with = []): string
 {
     $id = (string) Str::uuid7();
@@ -93,7 +93,7 @@ it('finds what waits and what was refused by an index', function (string $query,
 ]);
 
 it('sorts the rows of before: what came from outside waits, what we made does not', function (): void {
-    $migration = require database_path('migrations/2026_12_31_025060_add_the_scan_of_a_file.php');
+    $migration = require database_path('migrations/2026_12_31_026040_add_the_scan_of_a_file.php');
     $migration->down();
     expect(Schema::hasColumn('files', 'scan_state'))->toBeFalse();
     $rows = [
