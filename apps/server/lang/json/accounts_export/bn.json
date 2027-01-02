@@ -97,7 +97,6 @@
     "accounts_export.value.booking_missed_changed": "আমাদের অফিস বদলেছে",
     "accounts_export.value.booking_mode.audio": "অডিও",
     "accounts_export.value.booking_mode.video": "ভিডিও",
-    "accounts_export.value.booking_recording_on_page": "রেকর্ডিংটি এই ফাইলে নেই। পরামর্শের পাতায় এটি শুনতে পারবেন।",
     "accounts_export.value.booking_refund.doctor_no_show": "ডাক্তার আসেননি",
     "accounts_export.value.booking_refund.doctor_unavailable": "ডাক্তার আসতে পারেননি",
     "accounts_export.value.booking_refund.hold_expired_paid": "সময় চলে যাওয়ার পর টাকা এসেছে",

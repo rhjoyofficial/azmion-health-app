@@ -23,6 +23,8 @@ final class PersonDataRegistry
 
     public const string WARNINGS = 'core.data_rights.warnings';
 
+    public const string PAPERS = 'core.data_rights.papers';
+
     public function __construct(private readonly Container $app) {}
 
     /** @return list<PersonDataSection> in key order; two sections with one key are a bug */
@@ -87,6 +89,20 @@ final class PersonDataRegistry
         }
 
         return array_values(array_filter($words));
+    }
+
+    /** @return list<literal-string> conditions on a row of `files`, one for each kind of paper a module keeps outside the vault */
+    public function papersOutsideVault(bool $onlyForTheCopy = false): array
+    {
+        $conditions = [];
+        foreach ($this->app->tagged(self::PAPERS) as $papers) {
+            /** @var PapersOutsideVault $papers */
+            if (! $onlyForTheCopy || $papers->goIntoTheCopy()) {
+                $conditions[] = $papers->condition();
+            }
+        }
+
+        return $conditions;
     }
 
     /** @return list<string> the live items that stop removing the dependant now */
