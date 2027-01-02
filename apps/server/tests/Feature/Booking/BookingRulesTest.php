@@ -120,7 +120,7 @@ it('offers only times that can still be paid for, of this type, within the days 
 });
 
 it('lets the doctor of the booking read in the states of decision 6 and nobody else', function (string $status, bool $may): void {
-    $booking = Booking::factory()->make(['doctor_id' => $this->doctor, 'slot_id' => null, 'status' => $status, 'scheduled_start' => $this->clock->now()]);
+    $booking = Booking::factory()->make(['id' => (string) Str::uuid7(), 'doctor_id' => $this->doctor, 'slot_id' => null, 'status' => $status, 'scheduled_start' => $this->clock->now()]);
     $access = app(BookingAccess::class);
 
     expect($access->doctorMayRead($this->doctor, $booking))->toBe($may)

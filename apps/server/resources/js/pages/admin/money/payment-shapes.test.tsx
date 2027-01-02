@@ -13,7 +13,7 @@ import { gone, wanted, withdrawals } from './payout-samples';
 import { onePayment } from './samples';
 import Withdrawals from './withdrawals';
 
-const { about, ...shapes } = JSON.parse(
+const { about: _about, ...shapes } = JSON.parse(
     readFileSync(resolve('tests/Fixtures/payment-lines.json'), 'utf8'),
 ) as { about: string } & Record<string, FinancePaymentPage['lines']>;
 

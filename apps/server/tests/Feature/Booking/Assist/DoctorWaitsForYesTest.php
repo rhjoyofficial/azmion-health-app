@@ -58,7 +58,7 @@ it('shows the worker that nobody has said yes, until the code was read out, and 
     $payment = Payment::query()->sole();
     PayFixtures::press($payment->id);
     PayFixtures::check($payment->id);
-    DoctorOutFixtures::pass(DoctorOutFixtures::login($beside->doctor), $booking->refresh(), DoctorOutFixtures::colleague($beside->doctor, BookingFixtures::FEE), BookingFixtures::FEE);
+    DoctorOutFixtures::pass(DoctorOutFixtures::login($beside->doctor), $booking->refresh(), DoctorOutFixtures::colleague($beside->doctor, BookingFixtures::FEE, BesideFixtures::START), BookingFixtures::FEE, at: BesideFixtures::START);
     expect($consent()['isGiven'])->toBeFalse()->and($consent()['texts'])->not->toBe([]);
 });
 
@@ -107,7 +107,7 @@ it('opens everything at once after the yes that the doctor heard in the call', f
     $patient = function () use ($scene): array {
         OfficeFixtures::signIn($scene->doctorLogin, Surface::Console);
 
-        return OfficeFixtures::props("/console/consults/{$scene->consultId}/call")['patient'];
+        return OfficeFixtures::visit("/console/consults/{$scene->consultId}/call")->assertOk()->viewData('page')['props']['patient'];
     };
 
     expect($scene->session()->gate_reason)->toBe('consent_talk')->and(yes26_reads($scene->doctor->id, $scene->bookingId, $scene->person->id))->toBe([false, false])

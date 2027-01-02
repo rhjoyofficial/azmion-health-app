@@ -138,13 +138,13 @@ describe('ConsentRow', () => {
     it('shows the key itself for a text of a later module', () => {
         renderKit(
             <ConsentRow
-                row={{ ...given, documentKey: 'pharmacy_send' }}
+                row={{ ...given, documentKey: 'a_later_module' }}
                 onRead={() => undefined}
             />,
         );
 
         expect(
-            screen.getByRole('heading', { name: 'pharmacy_send' }),
+            screen.getByRole('heading', { name: 'a_later_module' }),
         ).toBeVisible();
     });
 
