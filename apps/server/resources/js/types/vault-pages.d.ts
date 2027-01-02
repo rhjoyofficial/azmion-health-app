@@ -776,7 +776,7 @@ export type ValuesForm = {
     maxValues: number;
     /** Why: the time in Dhaka, `YYYY-MM-DDTHH:MM`: the first answer to "when", not the clock of the device. Who: own side, caregiver. Basis: D26. */
     now: string;
-    /** Why: POST { source, vault_item_id, values: [{ type_id, number, observed_at, ref_low, ref_high }] }. Who: own side, caregiver. Basis: route POST .../vault/values. */
+    /** Why: POST { source, vault_item_id, values: [{ type_id, number, observed_at, ref_low, ref_high }], pressure_checked? }; the error `pressure` is a question, and nothing is saved yet. Who: own side, caregiver. Basis: route POST .../vault/values. */
     saveUrl: string;
 };
 
