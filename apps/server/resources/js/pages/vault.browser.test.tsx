@@ -146,6 +146,11 @@ const shots: Shot[] = [
     { name: 'item-hidden', render: paper(item.hidden.props) },
     { name: 'item-same', render: paper(item.looksTheSame.props) },
     { name: 'item-not-kept', render: paper(item.originalNotKept.props) },
+    { name: 'item-original-waits', render: paper(item.originalWaits.props) },
+    {
+        name: 'item-original-refused',
+        render: paper(item.originalRefused.props),
+    },
     {
         name: 'timeline',
         render: () => (
