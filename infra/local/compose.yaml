@@ -224,6 +224,8 @@ services:
       - joiner_signs:/var/recordings/signs:ro
       # Read by TokenLifeTest: a token of ours must be dead before the call server forgets who was taken out.
       - ./livekit:/var/infra/local/livekit:ro
+      # Read by ScannerLimitsTest.
+      - ./scanner:/var/infra/local/scanner:ro
     ports:
       - "127.0.0.1:${APP_PORT:-58000}:8000"
     healthcheck:
