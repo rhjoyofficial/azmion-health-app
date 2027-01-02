@@ -14,6 +14,6 @@ final readonly class AlertsWaiting implements WaitingWork
 
     public function waitingFor(User $staff): array
     {
-        return ['critical-alerts' => $this->open->for($staff) ?? 0];
+        return ['critical-alerts' => $this->open->onThisPage($staff)->open ?? 0];
     }
 }
