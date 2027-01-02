@@ -1,0 +1,39 @@
+# Does a package we use have a known hole? Part of every round (ci.yml calls it), and once a week by itself, because holes are found
+# while nobody changes the code. The rules, and where an exception stands: scripts/check-packages.py.
+# A red weekly run is mailed by GitHub to the person who last changed the line `cron`.
+name: packages
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    # Sunday 02:17 UTC = 08:17 in Dhaka, the start of the working week.
+    - cron: '17 2 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  known-holes:
+    name: no known hole
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        run: npm install --global pnpm@12.18.0
+
+      - name: The rules of the audit
+        run: python3 scripts/audit/check-packages-test.py
+
+      - name: composer audit, pnpm audit, pip-audit
+        run: python3 scripts/check-packages.py
