@@ -10,6 +10,7 @@ use App\Modules\Accounts\Support\Sections\SectionPart;
 use App\Modules\Vault\Models\Observation;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Models\VaultItemPage;
+use App\Modules\Vault\Support\ShownValue;
 use Illuminate\Support\Collection;
 use LogicException;
 
@@ -43,8 +44,9 @@ final class VaultCopy
         }
 
         $papers = array_flip($items->pluck('id')->all());
-        foreach (Observation::query()->where('person_id', $personId)->whereNull('deleted_at')->orderByDesc('observed_at')->orderByDesc('id')->get() as $value) {
-            $this->value($part, $patient, $value, isset($papers[$value->vault_item_id]));
+        // Read as the pages read them: with the range, and with what became of the report.
+        foreach (ShownValue::of(Observation::query()->where('person_id', $personId)->whereNull('deleted_at')->orderByDesc('observed_at')->orderByDesc('id')->get()) as $shown) {
+            $this->value($part, $patient, $shown, isset($papers[$shown->row->vault_item_id]));
         }
 
         $bundle->put($key, $part->toArray());
@@ -111,12 +113,14 @@ final class VaultCopy
     }
 
     /** @param  array{reference: string}  $patient */
-    private function value(SectionPart $part, array $patient, Observation $value, bool $hasPaper): void
+    private function value(SectionPart $part, array $patient, ShownValue $shown, bool $hasPaper): void
     {
+        $value = $shown->row;
         $unit = (string) $value->unit;
         $amount = fn (float|string|null $number): ?array => $number === null ? null : array_filter(['value' => (float) $number, 'unit' => $unit], fn (mixed $one): bool => $one !== '');
         $number = self::plain($value->value_num);
         $range = array_filter(['low' => $amount($value->ref_low), 'high' => $amount($value->ref_high)]);
+        $notes = [...($number !== null && $value->value_text !== null ? [['text' => $value->value_text]] : []), ...($shown->isReportWithdrawn ? [['text' => 'The report for this value was withdrawn.']] : [])];
         $part->resource(array_filter([
             'resourceType' => 'Observation',
             'id' => $value->id,
@@ -127,7 +131,7 @@ final class VaultCopy
             // FHIR takes one value: a number without a unit says too little for a quantity and goes in as text.
             'valueQuantity' => $number !== null && $unit !== '' ? $amount($value->value_num) : null,
             'valueString' => $number !== null && $unit !== '' ? null : ($value->value_text ?? $number),
-            'note' => $number !== null && $value->value_text !== null ? [['text' => $value->value_text]] : null,
+            'note' => $notes === [] ? null : $notes,
             'referenceRange' => $range === [] ? null : [$range],
             'interpretation' => $value->is_critical ? [['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation', 'code' => 'AA']], 'text' => 'critical']] : null,
             'derivedFrom' => $hasPaper ? [['reference' => "DocumentReference/{$value->vault_item_id}"]] : null,
@@ -135,7 +139,9 @@ final class VaultCopy
         ], fn (mixed $field): bool => $field !== null));
 
         $part->line('vault_value', $value->label, $number === null ? null : trim("{$number} {$unit}"), $value->value_text, SectionPart::day($value->observed_at),
-            SectionPart::word("vault_value_source.{$value->source}"), $value->is_critical ? SectionPart::word('vault_danger') : null);
+            SectionPart::word("vault_value_source.{$value->source}"), $value->is_critical ? SectionPart::word('vault_danger') : null,
+            ...($shown->low === null && $shown->high === null ? [] : [SectionPart::word('vault_range'), trim("{$shown->low} - {$shown->high}")]),
+            ...($shown->isOutsideRange ? [SectionPart::word('vault_outside')] : []), ...($shown->isReportWithdrawn ? [SectionPart::word('vault_withdrawn')] : []));
     }
 
     /** 4.2000 as 4.2: the four places are how the database keeps it, not what somebody measured. The model gives a decimal string. */
