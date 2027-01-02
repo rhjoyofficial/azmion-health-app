@@ -17,11 +17,13 @@ import type {
     RxUnit,
 } from '@/types/prescriptions-pages';
 import {
+    LIMITS,
     ROUTES,
     cleaned,
     daysPerStep,
     hasMarks,
     missingIn,
+    outsideIn,
     readAmount,
     readWhole,
 } from './new-line';
@@ -73,8 +75,20 @@ export function LineEditor({
     );
     const [isAsked, setAsked] = useState(false);
     const missing = missingIn(line);
-    const problems = { ...missing, ...unread };
+    const outside = outsideIn(line);
+    const isWrong =
+        outside.size > 0 || Object.keys({ ...missing, ...unread }).length > 0;
     const errorOf = (field: keyof RxLine) => {
+        if (outside.has(field)) {
+            const [min, max] = LIMITS[field]!;
+            const unit = field === 'days' ? DAYS_OF[span] : 1;
+
+            return t('rx_page.need.between', {
+                min,
+                max: Math.floor(max / unit),
+            });
+        }
+
         const problem = unread[field] ?? (isAsked ? missing[field] : undefined);
 
         return problem === undefined ? undefined : t(`rx_page.need.${problem}`);
@@ -224,7 +238,7 @@ export function LineEditor({
                 <div className="grid grid-cols-3 gap-3">
                     {marks.map((field) => (
                         <NumberField
-                            key={field}
+                            key={`${field}-${line.kind}`}
                             label={t(`rx_page.line.${field}`)}
                             value={line[field]}
                             error={errorOf(field)}
@@ -236,6 +250,7 @@ export function LineEditor({
                 </div>
             ) : (
                 <NumberField
+                    key={`amount-${line.kind}`}
                     label={t('rx_page.line.amount')}
                     value={line.amount}
                     error={errorOf('amount')}
@@ -301,6 +316,7 @@ export function LineEditor({
             ) : null}
             {line.kind === 'every_hours' || line.kind === 'as_needed' ? (
                 <NumberField
+                    key={`hours-${line.kind}`}
                     label={t(
                         line.kind === 'every_hours'
                             ? 'rx_page.line.hours'
@@ -353,7 +369,8 @@ export function LineEditor({
                 <div className="flex flex-col gap-3">
                     <div className="grid grid-cols-2 gap-3">
                         <NumberField
-                            key={line.kind}
+                            // The tick below empties it, and another kind counts in another unit.
+                            key={`${line.kind}-${line.untilNextVisit}`}
                             label={t('rx_page.line.how_long')}
                             value={line.untilNextVisit ? null : length || null}
                             disabled={line.untilNextVisit}
@@ -428,9 +445,7 @@ export function LineEditor({
             <div className="flex flex-wrap gap-3">
                 <Button
                     onClick={() =>
-                        Object.keys(problems).length > 0
-                            ? setAsked(true)
-                            : onDone(cleaned(line))
+                        isWrong ? setAsked(true) : onDone(cleaned(line))
                     }
                 >
                     {t('rx_page.line.done')}
@@ -439,7 +454,7 @@ export function LineEditor({
                     {t('common.actions.cancel')}
                 </Button>
             </div>
-            {isAsked && Object.keys(problems).length > 0 ? (
+            {isAsked && isWrong ? (
                 <p role="alert" className="text-body text-text-danger">
                     {t('rx_page.line.unfinished')}
                 </p>
@@ -448,7 +463,10 @@ export function LineEditor({
     );
 }
 
-/** A number that keeps what was typed, also when nobody can read it as a number. */
+/**
+ * A number that keeps what was typed, also when nobody can read it as a number. Where the page itself takes the number away, the field
+ * gets another `key`: otherwise it would go on showing what no longer counts.
+ */
 function NumberField({
     label,
     hint,

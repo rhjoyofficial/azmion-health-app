@@ -77,6 +77,16 @@ function wp12a_a_check(User $user, string $personId, string $outcome = 'emergenc
     ])->id;
 }
 
+it('makes the browser forget the questions after a yes, so the back key asks the server and not its memory', function (): void {
+    $history = fn (string $page): bool => PeopleFixtures::visit("/app/people/{$this->person->id}/{$page}")->viewData('page')['clearHistory'] ?? false;
+    expect($history('book'))->toBeFalse();
+    wp12a_a_tick();
+
+    // Else "You have answered the danger questions. Go on" stands there again: the page as it was before the yes.
+    expect($history('emergency'))->toBeTrue()->and($history('book'))->toBeFalse()
+        ->and(PeopleFixtures::page("/app/people/{$this->person->id}/book")[1]['clearUntil'])->toBeNull();
+});
+
 it('shows 999, the helplines and the hospitals of the home, those with an emergency room first', function (): void {
     $props = wp12a_a_emergency();
 

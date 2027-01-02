@@ -68,7 +68,7 @@ it('shows the bookings of today, soonest first, and every field of the contract'
         ->and($props['day'])->toBe('2027-01-15')
         ->and($props['bookings']['data'][0])->toBe([
             'patientName' => 'Rahima Begum', 'patientAge' => 36, 'patientSex' => 'female', 'startsAt' => '2027-01-15T09:00:00Z', 'endsAt' => '2027-01-15T09:30:00Z',
-            'mode' => 'video', 'label' => $soon->label, 'status' => 'confirmed', 'waitsForYes' => false, 'hasForm' => true, 'hasVoice' => false, 'url' => "/console/bookings/{$soon->id}",
+            'mode' => 'video', 'label' => $soon->label, 'status' => 'confirmed', 'waitsForYes' => false, 'asksAloud' => false, 'hasForm' => true, 'hasVoice' => false, 'url' => "/console/bookings/{$soon->id}",
             'cannotComeUrl' => "/console/bookings/{$soon->id}/pass-doctors",
         ])
         ->and($props['bookings']['data'][1])->toMatchArray(['hasForm' => false, 'hasVoice' => true, 'url' => "/console/bookings/{$late->id}"]);
@@ -162,6 +162,7 @@ it('names the health worker who made the booking with the patient, and nobody on
     expect(OfficeFixtures::props("/console/bookings/{$booking->id}"))->not->toHaveKey('helpedBy');
 
     $booking->forceFill(['assisted_by_user_id' => HelperFixtures::worker()->id])->save();
+    OfficeFixtures::agreed($booking);
     $props = OfficeFixtures::props("/console/bookings/{$booking->id}");
     expect($props['helpedBy'])->toBe('Rina Helper')->and(BookingPagesContract::mismatchesFor('console/bookings/show', $props))->toBe([]);
 });

@@ -9,7 +9,6 @@ use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Support\PersonBasis;
-use App\Modules\Booking\Contracts\CallDoor;
 use App\Modules\Booking\Contracts\PaymentDoor;
 use App\Modules\Booking\Enums\BookingKind;
 use App\Modules\Booking\Support\BookingAccess;
@@ -37,7 +36,6 @@ final class InstantPages
         private readonly RunningInstant $running,
         private readonly BookedWith $with,
         private readonly EmergencyHelp $help,
-        private readonly CallDoor $call,
         private readonly Clock $clock,
     ) {}
 
@@ -98,7 +96,7 @@ final class InstantPages
             'waitMinutes' => $place->waitMinutes,
             'waitUntil' => $place->word === QueuePlace::WAITING ? $place->entry?->max_wait_until->toIso8601ZuluString() : null,
             'doctor' => $isAssigned && $booking->doctor_id !== null ? $this->with->introduced($booking->doctor_id) : null,
-            'callUrl' => $isAssigned ? $this->call->forPatient($booking->id, $personId) : null,
+            ...($isAssigned ? $this->parts->callWay($viewer, $booking) : ['callUrl' => null, 'callClosed' => null]),
             'feeTaka' => $booking->fee_taka,
             'leave' => $this->parts->leaveOffer($viewer, $booking, $place->entry),
             'bookingUrl' => "/app/people/{$personId}/bookings/{$booking->id}",

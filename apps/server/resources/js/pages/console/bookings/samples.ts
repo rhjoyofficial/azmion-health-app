@@ -18,6 +18,7 @@ export const visit: ConsoleBookingRow = {
     hasForm: true,
     hasVoice: true,
     waitsForYes: false,
+    asksAloud: false,
     url: '/console/bookings/b-1',
     cannotComeUrl: '/console/bookings/b-1/pass-doctors',
 };
@@ -47,6 +48,13 @@ export const passed: ConsoleBookingRow = {
     waitsForYes: true,
     url: null,
     cannotComeUrl: '/console/bookings/b-3/pass-doctors',
+};
+
+/** Booked beside a health worker, without a code read out: the doctor may ask for the yes in the call. */
+export const helped: ConsoleBookingRow = {
+    ...passed,
+    asksAloud: true,
+    cannotComeUrl: null,
 };
 
 export function doctorDay(

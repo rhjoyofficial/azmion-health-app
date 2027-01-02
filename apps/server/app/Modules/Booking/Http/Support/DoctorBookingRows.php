@@ -54,6 +54,8 @@ final class DoctorBookingRows
                 'label' => $booking->label,
                 'status' => $booking->status,
                 'waitsForYes' => ! $holds[$booking->id],
+                // In the call, as in Calls\Support\ConsentTalk.
+                'asksAloud' => ! $holds[$booking->id] && $booking->assisted_by_user_id !== null,
                 'hasForm' => $holds[$booking->id] && isset($forms[$booking->id]),
                 'hasVoice' => $holds[$booking->id] && isset($voices[$booking->id]),
                 'url' => $holds[$booking->id] ? "/console/bookings/{$booking->id}" : null,

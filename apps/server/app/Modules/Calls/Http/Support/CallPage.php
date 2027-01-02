@@ -72,8 +72,8 @@ final class CallPage
     }
 
     /**
-     * The doctor sees whom they treat, a guest whom they came for. After a pass the new doctor learns no more than first name and age before
-     * the consent was given again (plan-WP-19 decision 16).
+     * The doctor sees whom they treat, a guest whom they came for. Where the doctor reads nothing before the yes (ConsentHolds), no more than
+     * first name and age (plan-WP-19 decision 16).
      *
      * @return array{name: string|null, age: int|null, sex: string|null}
      */
@@ -81,7 +81,7 @@ final class CallPage
     {
         $person = $this->people->forCall($consult->person_id);
         $isDoctor = $role === CallRole::Doctor;
-        $waitsForYes = $isDoctor && $this->consent->mustBeAskedAgain($consult->booking_id, $consult->consent_record_id);
+        $waitsForYes = $isDoctor && ! $this->consent->forId($consult->booking_id);
 
         return [
             'name' => $waitsForYes ? PersonNames::first($person?->name) : $person?->name,

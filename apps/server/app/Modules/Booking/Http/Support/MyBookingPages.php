@@ -130,7 +130,7 @@ final class MyBookingPages
             'formClosed' => $this->parts->formClosed($viewer, $booking->person_id),
             'consent' => $isOver && $consent['state'] !== 'given' ? null : $consent,
             'bookAgainUrl' => $isOver ? self::again($booking) : null,
-            'callUrl' => $this->call->forPatient($booking->id, $booking->person_id),
+            ...$this->parts->callWay($viewer, $booking),
             'recordingUrl' => $this->call->recordingForPatient($viewer, $booking->id, $booking->person_id),
             'reviewUrl' => $this->review->forPatient($viewer, $booking->id),
         ];

@@ -12,6 +12,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { formatDateTime, formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
+import { RefundTrack } from '@/kit/money/refund-track';
 import type { OrderEvent, OrderShowPage } from '@/types/service-pages';
 import { OrderBadge, VisitText } from './parts';
 
@@ -87,7 +88,18 @@ export default function OrderShow(props: OrderShowPage) {
                         <Alert
                             tone="info"
                             title={t(`services.show.money.${order.moneyBack}`)}
-                        />
+                        >
+                            {props.refunds.length === 0 ? null : (
+                                <div className="flex flex-col gap-3">
+                                    {props.refunds.map((one) => (
+                                        <RefundTrack
+                                            key={one.id}
+                                            refund={one}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </Alert>
                     )}
                     {props.checkedUntil === null ? null : (
                         <Alert
