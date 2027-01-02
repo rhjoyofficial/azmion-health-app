@@ -186,7 +186,8 @@ def settings_nobody_reads() -> list[str]:
 def personal_rows_open() -> list[str]:
     """Rows of the map without an export and an eraser. One that says `later` is taken only when its table is guarded by the test that
     fails as soon as code writes there; every other one is a fault."""
-    guarded = re.search(r"expect\(\$open\)->toBe\(\[(.*?)\]\)", text(SERVER / "tests/Architecture/OpenPersonRowsTest.php"))
+    guard = SERVER / "tests/Architecture/OpenPersonRowsTest.php"
+    guarded = re.search(r"expect\(\$open\)->toBe\(\[(.*?)\]\)", text(guard)) if guard.exists() else None
     tables = re.findall(r"'([a-z_]+)'", guarded.group(1)) if guarded else []
     later = []
     for row, rest in re.findall(r"^\s*'([a-z_.]+)' => \[.*'implemented' => false(.*)$", text(SERVER / "database/data/person-data-map.php"), re.M):
