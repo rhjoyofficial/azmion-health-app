@@ -945,8 +945,10 @@ export type ConsoleBookingRow = {
     hasForm: boolean;
     /** Why: "has a recording". Who: doctor. Basis: D24. */
     hasVoice: boolean;
-    /** Why: came from a colleague and has not agreed to this doctor yet: no form, no recording, no page. Who: doctor. Basis: WP-19 D16. */
+    /** Why: has not agreed to this doctor yet (came from a colleague, booked beside a health worker, or is called after a dangerous value): no form, no recording, no page. Who: doctor. Basis: WP-19 D16. */
     waitsForYes: boolean;
+    /** Why: this yes can be asked for aloud at the start of the call. Who: doctor. Basis: WP-16 D24. */
+    asksAloud: boolean;
     /** Why: opens it; null as long as it waits for that yes. Who: doctor. Basis: route table; WP-19 D16. */
     url: string | null;
     /** Why: "I cannot come"; null from the start on, and for a consult without a time. Who: doctor. Basis: WP-19 D12. */
