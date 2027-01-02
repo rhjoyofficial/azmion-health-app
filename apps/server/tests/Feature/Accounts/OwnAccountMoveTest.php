@@ -646,7 +646,8 @@ describe('the waiting time', function (): void {
         [$young] = OwnMoveFixtures::young();
         $move = OwnMoveFixtures::started($holder, $child, $young);
         [$salma] = PeopleFixtures::patient('Salma Ali');
-        $sent = PeopleFixtures::api('POST', "/api/v1/families/{$group->id}/invitations", ['phone' => $salma->phone_enc, 'confirmed' => true, 'relationship' => 'spouse'], RightsFixtures::making($holder, stepUp: true))->assertCreated()->json();
+        $sent = PeopleFixtures::api('POST', "/api/v1/families/{$group->id}/invitations", ['phone' => $salma->phone_enc, 'confirmed' => true, 'relationship' => 'spouse',
+            'agreed' => true, 'dependants' => [(string) DB::table('family_members')->where('person_id', $child->id)->value('id')]], RightsFixtures::making($holder, stepUp: true))->assertCreated()->json();
         $this->clock->advance('1 day');
 
         PeopleFixtures::api('POST', "/api/v1/family-invitations/{$sent['id']}/accept", ['code' => $sent['code'], 'ticks' => ['family_membership' => true], 'versions' => ['family_membership' => 1]], RightsFixtures::making($salma))->assertOk();
