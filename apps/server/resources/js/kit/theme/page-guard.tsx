@@ -12,8 +12,15 @@ type Props = {
     onReload?: () => void;
 };
 
-export class PageGuard extends Component<Props, { broken: boolean }> {
-    state = { broken: false };
+type State = { broken: boolean; shown: ReactNode };
+
+export class PageGuard extends Component<Props, State> {
+    state: State = { broken: false, shown: null };
+
+    /** Inertia hands over the next page: it gets its own chance. */
+    static getDerivedStateFromProps({ children }: Props, { shown }: State) {
+        return shown === children ? null : { broken: false, shown: children };
+    }
 
     static getDerivedStateFromError() {
         return { broken: true };
@@ -21,13 +28,6 @@ export class PageGuard extends Component<Props, { broken: boolean }> {
 
     componentDidCatch(error: unknown) {
         tell(error);
-    }
-
-    componentDidUpdate(before: Props) {
-        // Inertia hands over the next page: it gets its own chance.
-        if (this.state.broken && before.children !== this.props.children) {
-            this.setState({ broken: false });
-        }
     }
 
     render() {
