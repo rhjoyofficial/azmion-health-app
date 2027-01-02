@@ -21,9 +21,10 @@ it('a consult is called by one word in Bangla', () => {
 });
 
 it('the words write Latin digits: the setting of the reader alone makes others of a number', () => {
-    // The button that shows what the other digits look like.
+    // The button that shows what the other digits look like, and the receipts: a Bangla paper has Bangla digits throughout.
     const isSample = (key: string) =>
-        key === 'accounts.preferences.digits_bangla';
+        key === 'accounts.preferences.digits_bangla' ||
+        key.startsWith('papers.');
     const other = readdirSync(langRoot).flatMap((name) =>
         ['bn', 'en'].flatMap((locale) =>
             Object.entries(

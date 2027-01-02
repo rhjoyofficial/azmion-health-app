@@ -206,7 +206,7 @@ describe('tokens', () => {
         renderKit(<Pay {...page} />);
         expect(
             screen.getByText(
-                'You can use 13,300 tokens now. 300 of them are good until 28/02/2027.',
+                'Tokens you can use now: 13,300. 300 of them are good until 28/02/2027.',
             ),
         ).toBeInTheDocument();
     });
@@ -226,7 +226,7 @@ describe('tokens', () => {
         );
         expect(
             screen.getByText(
-                'You can use 100 tokens now. They are good until 28/02/2027.',
+                'Tokens you can use now: 100. They are good until 28/02/2027.',
             ),
         ).toBeInTheDocument();
         expect(screen.queryByRole('switch')).toBeNull();

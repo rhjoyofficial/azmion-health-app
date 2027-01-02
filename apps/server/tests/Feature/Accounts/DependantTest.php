@@ -182,7 +182,7 @@ it('asks for the declaration at the own-account age and over, and stores it only
     $group = PeopleFixtures::group($holder);
     PeopleFixtures::web($user);
 
-    $answer = PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['birth_date' => $birth, 'relationship' => 'mother', 'declaration' => $declared]));
+    $answer = PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['birth_date' => $birth, 'relationship' => 'sibling', 'declaration' => $declared]));
 
     $person = Person::query()->whereNull('user_id')->first();
     expect($person !== null)->toBe($saved)
@@ -231,7 +231,7 @@ describe('a grown-up dependant is seen by every adult of the family', function (
     })->with(['no name at all' => [[]], 'somebody else' => [['01a2d4b7-e262-7aba-8b32-dc4e1f37faab']]]);
 
     it('asks nothing of the kind for a child', function (): void {
-        ($this->add)(['name' => 'Rafi', 'birth_date' => '01/05/2020', 'declaration' => false])->assertSessionHasNoErrors();
+        ($this->add)(['name' => 'Rafi', 'birth_date' => '01/05/2020', 'relationship' => 'son', 'declaration' => false])->assertSessionHasNoErrors();
         expect(Person::query()->where('display_name', 'Rafi')->exists())->toBeTrue();
     });
 

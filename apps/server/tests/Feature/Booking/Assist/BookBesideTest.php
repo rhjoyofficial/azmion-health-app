@@ -53,9 +53,11 @@ it('leaves nothing of the patient behind the back key once the help has ended', 
     if ($who === 'the worker') {
         $this->beside->send('end')->assertStatus(303);
     } else {
-        // Nobody can reach the browser of the worker at that moment: the next page they ask for does it.
+        // Nobody can reach the browser of the worker at that moment: the next page they ask for does it, and that one says "not found".
         app(EndAssistSession::class)->byPatient($this->beside->person->id, $this->beside->session->id);
-        $this->beside->visit()->assertNotFound();
+        expect($this->beside->visit()->assertNotFound()->json('clearHistory'))->toBeTrue();
+
+        return;
     }
 
     expect($start())->toBeTrue()->and($start())->toBeFalse();
