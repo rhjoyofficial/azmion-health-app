@@ -42,7 +42,7 @@ final class ShowComplaint
     {
         $case = $this->cases->find($staff, $id);
         $lines = ComplaintLines::of($case)->with('byUser')->get()->all();
-        $questions = $case->statements()->orderBy('asked_at')->get()->all();
+        $questions = $case->statements()->orderBy('asked_at')->orderBy('id')->get()->all();
         $names = LoginNames::of([
             $case->raised_by, $case->assigned_to, $case->about_user_id, $case->urgent_seen_by, ...array_column($lines, 'by_user_id'), ...array_column($questions, 'asked_by'),
         ]);

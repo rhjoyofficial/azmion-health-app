@@ -32,8 +32,8 @@ final readonly class ShowTalk
     {
         $talk = $this->talks->mine($user, $talkId);
         $lines = AiChatMessage::query()->where('session_id', $talk->id)
-            ->when($before !== null, fn ($older) => $older->where('sent_at', '<', AiChatMessage::query()->where('session_id', $talk->id)->whereKey($before)->select('sent_at')))
-            ->orderByDesc('sent_at')->limit(self::LINES + 1)->get();
+            ->when($before !== null, fn ($older) => $older->whereRaw('(sent_at, id) < (SELECT b.sent_at, b.id FROM ai_chat_messages b WHERE b.session_id = ? AND b.id = ?)', [$talk->id, $before]))
+            ->orderByDesc('sent_at')->orderByDesc('id')->limit(self::LINES + 1)->get();
         $isDanger = $talk->highest_triage === Talks::DANGER;
 
         return [

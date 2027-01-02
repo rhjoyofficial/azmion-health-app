@@ -44,7 +44,7 @@ final class WalletPages
     public function facts(User $payer): array
     {
         $most = $this->out->mostTaka($payer->id);
-        $dues = PatientDue::query()->where('payer_user_id', $payer->id)->where('status', 'open')->orderBy('created_at')->limit(self::DUES)->get();
+        $dues = PatientDue::query()->where('payer_user_id', $payer->id)->where('status', 'open')->orderBy('created_at')->orderBy('id')->limit(self::DUES)->get();
         $whyNot = match (true) {
             $this->out->isRunning($payer->id) => 'payout_runs',
             $dues->whereNotNull('in_checkout_id')->isNotEmpty() => 'due_in_basket',

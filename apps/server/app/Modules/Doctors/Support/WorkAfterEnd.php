@@ -35,7 +35,7 @@ final class WorkAfterEnd
         $moment = $from->format('Y-m-d H:i:s.uP');
 
         $held = DB::table('slots')->where('doctor_id', $doctorId)->whereIn('status', ['held', 'booked'])->whereRaw('starts_at >= ?::timestamptz', [$moment]);
-        $slots = (clone $held)->orderBy('starts_at')->limit(self::LISTED)->get(['id', 'starts_at', 'ends_at'])
+        $slots = (clone $held)->orderBy('starts_at')->orderBy('id')->limit(self::LISTED)->get(['id', 'starts_at', 'ends_at'])
             ->map(fn (object $slot): array => [
                 'id' => (string) $slot->id,
                 'starts_at' => CarbonImmutable::parse($slot->starts_at)->utc(),

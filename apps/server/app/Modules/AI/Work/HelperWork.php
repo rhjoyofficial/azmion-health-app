@@ -66,7 +66,7 @@ abstract class HelperWork implements AiWork, SomebodyWaits
     {
         $line = AiChatMessage::query()->findOrFail($lineId);
         $lines = AiChatMessage::query()->where('session_id', $line->session_id)->whereIn('role', ['user', 'assistant'])->where('sent_at', '<=', $line->sent_at)
-            ->orderByDesc('sent_at')->limit(self::LINES)->get()->reverse()->values();
+            ->orderByDesc('sent_at')->orderByDesc('id')->limit(self::LINES)->get()->reverse()->values();
 
         return [
             'person' => $this->people->person((string) $this->talkOf($lineId)?->person_id, $line->sent_at),

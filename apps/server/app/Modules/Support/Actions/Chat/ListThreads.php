@@ -40,7 +40,7 @@ final class ListThreads
             'kind' => fn (Builder $query, string $kind): Builder => $query->where('kind', in_array($kind, ['chat', 'call_back'], true) ? $kind : throw InvalidListQuery::filter('kind', 'Not a kind of conversation.')),
             'mine' => fn (Builder $query, string $on): Builder => $query->where('assigned_to', $on === '1' ? $staff->id : throw InvalidListQuery::filter('mine', 'Only 1.')),
         ])->defaultSort($state === 'closed' ? '-created_at' : 'last_message_at')->cursor($threads);
-        $urgent = array_values(SupportThread::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->limit(self::MOST_URGENT)->get()->all());
+        $urgent = array_values(SupportThread::query()->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->orderBy('id')->limit(self::MOST_URGENT)->get()->all());
 
         $names = LoginNames::of(array_merge(...array_map(fn (SupportThread $one): array => [$one->user_id, $one->assigned_to], [...$page->data, ...$urgent])));
         $own = $this->sides->among($staff, array_map(fn (SupportThread $one): string => $one->user_id, [...$page->data, ...$urgent]));

@@ -41,9 +41,9 @@ final class ListContactMessages
             'topic' => fn (Builder $query, string $topic): Builder => in_array($topic, WriteContactMessage::TOPICS, true) ? $query->where('topic', $topic) : throw InvalidListQuery::filter('topic', 'Not a topic.'),
             'mine' => fn (Builder $query, string $on): Builder => $query->where('assigned_to', $on === '1' ? $staff->id : throw InvalidListQuery::filter('mine', 'Only 1.')),
         ])->defaultSort($state === 'open' ? 'due_at' : '-created_at')->cursor($messages);
-        $urgent = array_values($this->readers->listed($staff)->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->limit(self::MOST_ON_TOP)->get()->all());
+        $urgent = array_values($this->readers->listed($staff)->whereNotNull('urgent_at')->whereNull('urgent_seen_at')->orderBy('urgent_at')->orderBy('id')->limit(self::MOST_ON_TOP)->get()->all());
         // Somebody is shown against their will: they stand in the list too, and once more on top of it.
-        $videos = array_values($this->readers->listed($staff)->whereIn('status', ContactDesk::IN_WORK)->where('place', 0)->orderBy('due_at')->limit(self::MOST_ON_TOP)->get()->all());
+        $videos = array_values($this->readers->listed($staff)->whereIn('status', ContactDesk::IN_WORK)->where('place', 0)->orderBy('due_at')->orderBy('id')->limit(self::MOST_ON_TOP)->get()->all());
 
         $all = [...$page->data, ...$urgent, ...$videos];
         $names = LoginNames::of(array_column($all, 'assigned_to'));
