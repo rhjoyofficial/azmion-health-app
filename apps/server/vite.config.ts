@@ -76,11 +76,17 @@ const chunkGroups = [
         ),
         priority: 30,
     },
-    // What places a window beside its button and moves through a group with the arrow keys: the menu of an account, a tooltip, the
-    // calendar, a choice of one. Every signed-in page has a menu, and without this group it brought the calendar along.
+    // What moves through a group with the arrow keys, and what measures a mark to tick: a choice of one, a menu, a box, a switch.
+    {
+        name: 'roving',
+        test: /[\\/]@radix-ui[\\/]react-(?:roving-focus|use-size)[\\/]/,
+        priority: 29,
+    },
+    // What places a window beside its button: the menu of an account, a tooltip, the calendar. The frame of a signed-in page fetches it
+    // after the first look (kit/navigation/later.ts), so it stands apart from what moves through a group (page-weight test).
     {
         name: 'floating',
-        test: /[\\/]@radix-ui[\\/]react-(?:popper|roving-focus)[\\/]/,
+        test: /[\\/]@radix-ui[\\/]react-popper[\\/]/,
         priority: 28,
     },
     // What every form has, and what reads a phone number or a date: 5 kB. The small forms of the website need no more than this.
