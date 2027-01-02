@@ -57,6 +57,7 @@
     "admin_system.service.instant_queue": "এখনই ডাক্তারের লাইন",
     "admin_system.service.retention": "রাতের মোছার কাজ",
     "admin_system.service.seal_lists": "সই করা তালিকা রাখার জায়গা",
+    "admin_system.service.table_parts": "ডেটাবেসের বড় টেবিলের সামনের মাস",
     "admin_system.service.web": "ওয়েবসাইট",
     "admin_system.service.scheduler": "কাজের ঘড়ি",
     "admin_system.service.watch": "সার্ভিসের পাহারা",
@@ -64,6 +65,7 @@
     "admin_system.service.backup_files": "ফাইলের ব্যাকআপ",
     "admin_system.service.backup_restore": "ব্যাকআপের সাপ্তাহিক পরীক্ষা",
     "admin_system.service.backup_deletions": "বাইরে রাখা মোছার তালিকা",
+    "admin_system.todo.table_parts": "মাস ফুরিয়ে গেলে এই টেবিলগুলোতে আর কিছু রাখা যাবে না। সার্ভার যিনি দেখেন, তিনি সেখানে এই লাইনটি চালাবেন: {command}",
     "admin_system.database_red.sms": "{brand}: ডেটাবেস সাড়া দিচ্ছে না। কেউ অ্যাপ ব্যবহার করতে পারছেন না। সার্ভার যিনি দেখেন তাঁকে এখনই ফোন করুন।",
     "admin_system.database_red.subject": "ডেটাবেস সাড়া দিচ্ছে না",
     "admin_system.database_red.body": "{brand}-এর ডেটাবেস দুই মিনিট ধরে সাড়া দিচ্ছে না। কেউ সাইন ইন, বুকিং বা পরামর্শ শুরু করতে পারছেন না। সার্ভার যিনি দেখেন তাঁকে এখনই ফোন করুন। এই খবর সরাসরি পাহারা থেকে এসেছে; অ্যাপ নিজে এখন এটি দেখাতে পারে না।"

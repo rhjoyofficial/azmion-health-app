@@ -28,7 +28,10 @@ return [
 
     // Partitioned tables (monthly, spec/02): core:partitions keeps this many future months ready.
     'partitions' => [
-        'months_ahead' => 3,
+        // One more than `alarm_below`: the monthly run is on the last day of a month in UTC, so one month is used up before the next run.
+        'months_ahead' => 4,
+        // The health page is red (`table_parts`) when a table has fewer future months than this.
+        'alarm_below' => 3,
         // The migration that creates a partitioned table makes every month from here on (no row is older than the product).
         'first_month' => '2026-12',
         // table => partition column. Each tool that owns a partitioned table adds its line.

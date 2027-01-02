@@ -11,6 +11,7 @@ use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
 use App\Core\Health\Checks\SchedulerCheck;
 use App\Core\Health\Checks\StorageCheck;
+use App\Core\Health\Checks\TablePartsCheck;
 use App\Core\Health\Checks\WebCheck;
 use App\Modules\Booking\Support\QueueRunnerCheck;
 use App\Modules\Calls\Support\CallsCheck;
@@ -51,6 +52,7 @@ return [
         RetentionCheck::class,
         BackupsCheck::class,
         SealListsCheck::class,
+        TablePartsCheck::class,
     ],
 
     // Each network check gives up after this many seconds.
@@ -83,7 +85,7 @@ return [
         // Also by SMS to the phones of `support.alarm_phones`: without these three no patient reaches a doctor.
         'by_sms' => ['calls', 'database', 'web'],
         // Work that waits for somebody, not a service that has stopped: told once a day, not every half hour.
-        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention', 'seal_lists'],
+        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention', 'seal_lists', 'table_parts'],
         // What a dead service takes along is no alarm of its own.
         'needs' => [
             'queue' => ['cache'],

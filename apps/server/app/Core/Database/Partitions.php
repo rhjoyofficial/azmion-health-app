@@ -30,21 +30,52 @@ final class Partitions
     /**
      * Every table in config core.partitions.tables: this month and the months ahead (the scheduled run).
      *
+     * Only the owner of a table can make its months. On a server the app is not: there it makes none, and firstMissing() says what is short.
+     *
      * @return list<string> names of the partitions created now
      */
     public function ensureAll(?int $monthsAhead = null): array
     {
         $now = $this->clock->now();
-        $until = $now->addMonthsNoOverflow($monthsAhead ?? (int) config('core.partitions.months_ahead'));
-        /** @var array<string, string> $tables */
-        $tables = config('core.partitions.tables', []);
+        $until = $now->addMonthsNoOverflow($monthsAhead ?? config()->integer('core.partitions.months_ahead'));
 
         $created = [];
-        foreach (array_keys($tables) as $table) {
-            array_push($created, ...$this->ensure($table, $now, $until));
+        foreach ($this->tables() as $table) {
+            $this->assertPartitioned($table);
+            if ($this->ownsTable($table)) {
+                array_push($created, ...$this->ensure($table, $now, $until));
+            }
         }
 
         return $created;
+    }
+
+    /**
+     * Of every table in config core.partitions.tables that is short: the first month that is not there, from this month on.
+     *
+     * @return list<string> names of partitions, at most one for each table
+     */
+    public function firstMissing(int $monthsAhead): array
+    {
+        $there = DB::table('pg_inherits as i')
+            ->join('pg_class as part', 'part.oid', '=', 'i.inhrelid')
+            ->join('pg_class as whole', 'whole.oid', '=', 'i.inhparent')
+            ->whereIn('whole.relname', $this->tables())
+            ->pluck('part.relname')->all();
+        $month = $this->clock->now()->utc()->startOfMonth();
+
+        $missing = [];
+        foreach ($this->tables() as $table) {
+            for ($ahead = 0; $ahead <= $monthsAhead; $ahead++) {
+                $name = self::nameFor($table, $month->addMonthsNoOverflow($ahead));
+                if (! in_array($name, $there, true)) {
+                    $missing[] = $name;
+                    break;
+                }
+            }
+        }
+
+        return $missing;
     }
 
     /**
@@ -136,6 +167,12 @@ final class Partitions
         }
 
         return $dropped;
+    }
+
+    /** @return list<string> */
+    private function tables(): array
+    {
+        return array_map(strval(...), array_keys(config()->array('core.partitions.tables')));
     }
 
     private function ownsTable(string $table): bool

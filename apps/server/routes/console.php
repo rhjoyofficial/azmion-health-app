@@ -137,7 +137,8 @@ Schedule::call(static fn (): bool => touch(config()->string('health.watch.clock'
 Schedule::job(new WatchTheWatchJob)->everyMinute()->withoutOverlapping(2);
 Schedule::command('backup:files')->hourlyAt(20)->withoutOverlapping(720)->runInBackground();
 
-// Partitions (plan-WP-02): keep this month and the next three ready for every partitioned table.
+// Partitions (plan-WP-02): keep this month and the next ones (core.partitions.months_ahead) ready for every partitioned table.
+// On a server only the owner account can make them, with a release; there this run makes nothing and the health page tells (`table_parts`).
 Schedule::command('core:partitions')->monthlyOn(1, '01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Idempotency (spec/05 1.6): forget keys past api.idempotency_hours.
