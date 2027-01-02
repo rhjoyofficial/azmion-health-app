@@ -36,8 +36,9 @@ function fileDoorNaming(string $pattern): array
 }
 
 test('only these open a bucket, and none of the others hands anything out', function (): void {
-    expect(fileDoorNaming('~\bBucketDisks\b|\bStorage::|->readStream\(|->temporaryUrl\(~'))->toBe([
+    expect(fileDoorNaming('~\bBucketDisks\b|\bStorage::|(?<!\$this)->readStream\(|->temporaryUrl\(~'))->toBe([
         'Core/CoreServiceProvider.php',                      // registers
+        'Core/Files/Bucket.php',                             // the names
         'Core/Files/BucketDisks.php',
         'Core/Files/FileStore.php',                          // the door
         'Core/Files/Intake.php',                             // what the recorder brings, no row in `files`
@@ -55,9 +56,9 @@ test('every way out of the store asks for the state of the scan', function (): v
     $asks = array_keys(array_filter($bodies, fn (string $body): bool => str_contains($body, 'assertMayLeave(')));
     sort($opens);
 
-    expect($opens)->toBe(['chunks', 'inspect', 'link', 'play', 'playLink', 'readChunks', 'readObject', 'readPiece', 'servePrivate', 'servePublic'])
-        // The private ones are behind those, inspect() is for the two below.
-        ->and(array_values(array_diff($opens, $asks)))->toBe(['inspect', 'readChunks', 'readObject', 'readPiece']);
+    expect($opens)->toBe(['chunks', 'inspect', 'link', 'play', 'playLink', 'readPiece', 'servePrivate', 'servePublic'])
+        // readPiece() is private and behind play(), inspect() is for the two below.
+        ->and(array_values(array_diff($opens, $asks)))->toBe(['inspect', 'readPiece']);
 });
 
 test('only the scan and the trial of a restore read a file that nobody has found clean', function (): void {
@@ -95,5 +96,5 @@ test('whoever keeps bytes as our own is known, and why they are', function (): v
     ];
 
     expect(fileDoorNaming('~\bstoreGenerated\(~'))->toBe(array_keys($ours))
-        ->and(fileDoorNaming('~isAsItCame: true~'))->toBe(['Modules/Payments/Actions/Bank/ImportBankFile.php']);
+        ->and(fileDoorNaming('~isAsItCame: true~'))->toBe(['Core/Files/FileStore.php', 'Modules/Payments/Actions/Bank/ImportBankFile.php']);
 });

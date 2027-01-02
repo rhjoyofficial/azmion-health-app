@@ -24,7 +24,7 @@ final class FakeClamd
     /** Started, and the app asks it from now on. */
     public static function start(?CarbonImmutable $signaturesAt, string $way = 'well'): self
     {
-        $program = proc_open([PHP_BINARY, __DIR__.'/fake-clamd.php', $signaturesAt?->utc()->format('D M j H:i:s Y') ?? '', $way], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        $program = proc_open([PHP_BINARY, __DIR__.'/fake-clamd.php', self::date($signaturesAt), $way], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         $port = $program === false ? '' : trim((string) fgets($pipes[1]));
         if ($program === false || ! ctype_digit($port)) {
             throw new RuntimeException('the false clamd did not start');
@@ -33,6 +33,12 @@ final class FakeClamd
         self::ask('127.0.0.1', $self->port);
 
         return $self;
+    }
+
+    /** As C writes a time: a day below ten has a space before it. */
+    private static function date(?CarbonImmutable $at): string
+    {
+        return $at === null ? '' : $at->utc()->format('D M ').str_pad($at->utc()->format('j'), 2, ' ', STR_PAD_LEFT).$at->utc()->format(' H:i:s Y');
     }
 
     /** The app asks the real client at this address. */
