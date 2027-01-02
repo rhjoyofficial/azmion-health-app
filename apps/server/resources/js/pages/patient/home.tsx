@@ -1,4 +1,4 @@
-// The home of a patient (PA-15, WP-26): help in danger first, then what is on now or next, a doctor now or later, what waits for the person,
+// The home of a patient (PA-15 on the phone, WB-17 on the web, WP-26): help in danger first, then what is on now or next, a doctor now or later, what waits for the person,
 // and the ways on. The server says what this login may see of the person who is picked; a part with nothing to say is not here, and a part
 // that could not be read says so and takes nothing with it. No health word stands on this page: somebody else may look at the phone.
 import { Head, Link, router } from '@inertiajs/react';
@@ -45,6 +45,7 @@ const HomeLive = lazy(async () => ({
 
 const waitIcons: Record<HomeWait['key'], LucideIcon> = {
     dues: Wallet,
+    chat_fee: Wallet,
     referrals: Stethoscope,
     follow_up: CalendarDays,
     invitation: MailOpen,
@@ -131,7 +132,7 @@ function Way({
 function Running({ one }: { one: HomeRunning }) {
     const { t } = useI18n();
     const format = useFormat();
-    const until = { time: one.until === null ? '' : format.time(one.until) };
+    const until = { time: one.until === null ? '' : format.moment(one.until) };
 
     return (
         <Part title={t('home.now.title')}>
@@ -201,7 +202,7 @@ function Consult({ one }: { one: HomeConsult }) {
             {one.state === 'coming' && one.opensAt === null ? null : (
                 <p className="text-body break-words text-text-secondary">
                     {t(`home.next.state.${one.state}`, {
-                        time: until === null ? '' : format.time(until),
+                        time: until === null ? '' : format.moment(until),
                     })}
                 </p>
             )}

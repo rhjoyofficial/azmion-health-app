@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\PickedPerson;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Access\GrantAccess;
@@ -10,7 +11,9 @@ use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\Scope;
+use App\Modules\Foundation\Support\PermissionKeys;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -146,6 +149,8 @@ it('gives the home page the people to pick from: me first, then by name, with th
     FlowsFixtures::consent($user, $child->id);
     pick($child);
     expect($home()['currentId'])->toBe($child->id)
+        // The family of whoever looks: no way there while the pages are about somebody else (finding 55).
+        ->and($home()['addUrl'])->toBeNull()
         ->and($home()['people'][2])->toBe($row($child, 'dependant', 'daughter', false));
 });
 
@@ -174,4 +179,20 @@ it('answers nothing where there is no patient website: a guest, the API, a staff
     $this->flushSession();
     expect(json_decode((string) json_encode(PeopleFixtures::visit('/app/sign-in')->assertOk()->viewData('page')), true)['props']['pickedPerson'])->toBeNull()
         ->and(app()->bound(PickedPerson::class))->toBeTrue();
+});
+
+// A login that is only a caregiver has no right to the family page: pressed, the line did nothing at all (finding 55).
+it('offers no new member to a login that may not open the family page', function (): void {
+    [$user] = pickWorld();
+    PeopleFixtures::web($user);
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return array_values(array_diff(PermissionKeys::all(), [AccountPermissions::FAMILY]));
+        }
+    });
+
+    expect(PeopleFixtures::page('/app')[1]['picker']['addUrl'])->toBeNull();
+    PeopleFixtures::visit('/app/family')->assertForbidden();
 });

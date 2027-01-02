@@ -100,7 +100,7 @@ it('says in the talk that it was sent, and opens the same case when it is presse
     $talk = $this->scene->call('GET', "talks/{$this->scene->talkId}")->json();
 
     expect(send21_cases())->toHaveCount(1)->and($this->scene->kinds())->toBe(['question', 'refused', 'sent'])
-        ->and($talk['doctor'])->toBe(['canSend' => true, 'isOnDuty' => true, 'feeTaka' => 0, 'chatId' => $chatId])
+        ->and($talk['doctor'])->toBe(['canSend' => true, 'isOnDuty' => true, 'feeTaka' => 0, 'chatId' => $chatId, 'fee' => null])
         ->and(HelperPagesContract::mismatches('HelperTalk', $talk))->toBe([]);
 });
 
@@ -127,12 +127,12 @@ it('sends nothing with the switch off or without a doctor on duty, and says so b
     $this->scene->say('Can I stop taking my tablets?');
     AiServiceFake::setting('helper.own_condition_to_duty_doctor', false);
     ($this->send)()->assertStatus(409)->assertJsonPath('code', 'helper_send_off');
-    expect($this->scene->call('GET', "talks/{$this->scene->talkId}")->json('doctor'))->toBe(['canSend' => false, 'isOnDuty' => false, 'feeTaka' => 0, 'chatId' => null]);
+    expect($this->scene->call('GET', "talks/{$this->scene->talkId}")->json('doctor'))->toBe(['canSend' => false, 'isOnDuty' => false, 'feeTaka' => 0, 'chatId' => null, 'fee' => null]);
 
     AiServiceFake::setting('helper.own_condition_to_duty_doctor', true);
     DB::table('duty_shift_members')->update(['checked_out_at' => now()]);
     ($this->send)()->assertStatus(409)->assertJsonPath('code', 'helper_nobody_on_duty');
-    expect($this->scene->call('GET', "talks/{$this->scene->talkId}")->json('doctor'))->toBe(['canSend' => true, 'isOnDuty' => false, 'feeTaka' => 0, 'chatId' => null])
+    expect($this->scene->call('GET', "talks/{$this->scene->talkId}")->json('doctor'))->toBe(['canSend' => true, 'isOnDuty' => false, 'feeTaka' => 0, 'chatId' => null, 'fee' => null])
         ->and(send21_cases())->toBe([]);
 });
 

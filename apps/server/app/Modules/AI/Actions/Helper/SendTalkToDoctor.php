@@ -59,7 +59,7 @@ final readonly class SendTalkToDoctor
             $now = $this->clock->now();
             $due = $isDanger ? $now->addMinutes($this->settings->int('doctor_chat.danger_answer_minutes')) : $now->addHours($this->settings->int('doctor_chat.answer_hours'));
             $chat = $this->chats->open($talk->person_id, $talk->id, $user->id, $talk->highest_triage, $words, $now, $due, $this->feeTaka($talk), $now->addMinutes($this->settings->int('booking.hold_minutes')));
-            $this->replies->sent($talk, $chat->id);
+            $this->replies->sent($talk, $chat->id, $chat->fee_taka > 0);
             $this->audit->audit('doctor_chat.sent', $chat, after: ['origin' => HelperChats::ORIGIN, 'lines' => count($words), 'level' => $talk->highest_triage, 'fee_taka' => $chat->fee_taka]);
 
             return $chat->id;

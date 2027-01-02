@@ -56,7 +56,7 @@ export default function PracticeBank({
                 <p className="text-body text-text-primary">
                     {t('dev.bank.sum', {
                         amount: format.money(totalTaka),
-                        time: format.time(payBy),
+                        time: format.moment(payBy),
                     })}
                 </p>
                 <ul className="flex flex-col gap-3">

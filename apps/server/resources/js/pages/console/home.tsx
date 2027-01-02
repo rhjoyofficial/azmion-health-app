@@ -82,7 +82,7 @@ function Day({ day }: { day: WorkDay }) {
                     <Alert
                         tone="info"
                         title={t('console_day.duty.title', {
-                            time: format.time(duty.endsAt),
+                            time: format.moment(duty.endsAt),
                         })}
                     >
                         <Button asChild variant="secondary">

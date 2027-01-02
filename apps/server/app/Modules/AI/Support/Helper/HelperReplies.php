@@ -102,10 +102,20 @@ final readonly class HelperReplies
         return $this->say($talk, 'a_value', ['triage_class' => 'normal', 'capability' => self::VALUE, 'source_type' => ReportValues::SOURCE, 'source_id' => $valueId]);
     }
 
-    /** "It went to the doctors on duty." */
-    public function sent(AiChatSession $talk, string $chatId): AiChatMessage
+    /** What is stored stays true whatever becomes of a fee; the talk shows what is true now (sentWords). */
+    public function sent(AiChatSession $talk, string $chatId, bool $hasFee): AiChatMessage
     {
-        return $this->say($talk, 'sent', ['triage_class' => null, 'doctor_chat_id' => $chatId]);
+        return $this->say($talk, $hasFee ? 'sent_with_fee' : 'sent', ['triage_class' => null, 'doctor_chat_id' => $chatId]);
+    }
+
+    /** "It went to the doctors on duty", or that it did not, or not yet. @param  string  $state  a word of ChatState */
+    public static function sentWords(string $userId, string $state): string
+    {
+        return self::words(self::language($userId), 'helper_replies.'.match ($state) {
+            'unpaid' => 'not_paid_yet',
+            'unpaid_ended' => 'not_paid',
+            default => 'sent',
+        }, []);
     }
 
     /** Which kind of doctor, never which doctor. */

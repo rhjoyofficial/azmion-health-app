@@ -70,7 +70,7 @@ export default function HelpHome({
                     </p>
                 )}
                 <p className="text-body text-text-secondary">
-                    {t('assist.until', { time: format.time(endsAt) })}
+                    {t('assist.until', { time: format.moment(endsAt) })}
                 </p>
                 <div className="flex flex-wrap gap-3">
                     <Button asChild className={wrap}>

@@ -30,7 +30,7 @@ export function SaveBar({
                     : saved === null
                       ? t('rx_page.save.nothing')
                       : t('rx_page.save.saved', {
-                            time: format.time(saved.savedAt),
+                            time: format.moment(saved.savedAt),
                         })}
             </p>
         );
@@ -42,7 +42,7 @@ export function SaveBar({
                 tone="warning"
                 announce
                 title={t('rx_page.save.unsaved', {
-                    time: format.time(state.since),
+                    time: format.moment(state.since),
                 })}
             >
                 <div className="flex flex-col items-start gap-3">

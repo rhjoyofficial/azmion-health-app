@@ -12,7 +12,7 @@ import { MoneyText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Tabs } from '@/kit/forms/tabs';
-import { formatDateTime, formatTime } from '@/kit/i18n/format';
+import { formatDateTime, formatMoment } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useNextPage } from '@/lib/next-page';
 import type {
@@ -171,7 +171,7 @@ function ConsultCard({ row, isOver }: { row: BookingRow; isOver: boolean }) {
                 {payBy === null ? null : (
                     <p className="text-body-strong">
                         {t('booking_mine.list.pay_by', {
-                            time: formatTime(payBy, { digits }),
+                            time: formatMoment(payBy, { digits }),
                         })}
                     </p>
                 )}

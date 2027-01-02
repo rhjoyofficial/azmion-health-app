@@ -181,6 +181,19 @@ export function formatTime(
     );
 }
 
+/**
+ * A time alone is a time of today: "8:05 pm". On any other day in Dhaka the day stands before it: "16/01/2027 8:05 pm". For a moment that
+ * stands without its day, an end or a beginning above all.
+ */
+export function formatMoment(
+    moment: string | Date,
+    options: FormatOptions = {},
+): string {
+    return formatDate(moment) === formatDate(new Date())
+        ? formatTime(moment, options)
+        : formatDateTime(moment, options);
+}
+
 /** "15/01/2027 8:05 pm" in Dhaka time. */
 export function formatDateTime(
     moment: string | Date,

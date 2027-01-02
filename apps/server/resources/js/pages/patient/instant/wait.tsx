@@ -60,7 +60,7 @@ function Waiting({ page }: { page: InstantWaitPage }) {
             {page.waitUntil === null ? null : (
                 <p className="text-body text-text-secondary">
                     {t('queue.wait.until', {
-                        time: format.time(page.waitUntil),
+                        time: format.moment(page.waitUntil),
                     })}
                 </p>
             )}
