@@ -144,7 +144,7 @@ describe('a used-up limit', () => {
 
         expect(await toastOf(LIMIT)).toHaveAttribute('data-tone', 'error');
         expect(inertiaDialog()).toBeNull();
-        expect(screen.queryByText('Request received')).toBeNull();
+        expect(screen.queryByText('We have received your request')).toBeNull();
         expect(box()).toHaveValue('The asthma line is wrong.');
 
         await waitFor(() => expect(button()).toBeEnabled());
