@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * and link. Asked at every reading, by what the notice is ABOUT, with the rights of today:
  *
  * - `booking.*`, and `consult.*` that leads to a booking: NoticedBookings; `consult.*` that leads to the consult: its doctor (NoticedConsults);
- * - `payment.*` and `money.*`: the login that paid (LoginThatPaid); `money.finance_*`: staff who may open its page today;
+ * - `payment.*` and `money.*`: the login whose money it is (LoginThatPaid); `money.finance_*`: staff who may open its page today;
  * - `recording.*`: whoever may see the recordings of the person, and not a consult that was hidden from them (NoticedRecordings);
  * - the notices about shared papers, and about a report that a lab took back: NoticedShares;
  * - `accounts.*` about a person: whoever may still see that person, and for the news of the family itself also who lives in it (SeenPeople);
@@ -49,7 +49,7 @@ final class ReadableNotices
     /** The right behind the page that a notice for finance leads to. */
     private const array FINANCE_RIGHTS = [
         'payment' => 'payments.ledger.read', 'money_difference' => 'payments.reconciliation.run', 'refund_request' => 'payments.refunds.issue',
-        'withdrawal_request' => 'payments.withdrawals.decide',
+        'withdrawal_request' => 'payments.withdrawals.decide', 'wallet_payout' => 'payments.balances.adjust',
     ];
 
     public function __construct(

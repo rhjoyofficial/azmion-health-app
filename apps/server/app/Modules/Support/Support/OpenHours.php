@@ -25,21 +25,25 @@ final class OpenHours
         return ['from' => (string) $hours['from'], 'to' => (string) $hours['to']];
     }
 
-    public function isOpen(): bool
+    /** @param  CarbonImmutable|null  $now  the reading that the caller decides with; two readings of the clock are never equal */
+    public function isOpen(?CarbonImmutable $now = null): bool
     {
-        return $this->nextStart()->equalTo($this->clock->now());
+        $now ??= $this->clock->now();
+        [$from, $to] = $this->on($now, 0);
+
+        return $now->gte($from) && $now->lt($to);
     }
 
     /** Now while we are open, else when we open next. */
-    public function nextStart(): CarbonImmutable
+    public function nextStart(?CarbonImmutable $now = null): CarbonImmutable
     {
-        $now = $this->clock->now();
-        [$from, $to] = $this->on(0);
+        $now ??= $this->clock->now();
+        [$from, $to] = $this->on($now, 0);
 
         return match (true) {
             $now->lt($from) => $from,
             $now->lt($to) => $now,
-            default => $this->on(1)[0],
+            default => $this->on($now, 1)[0],
         };
     }
 
@@ -49,7 +53,7 @@ final class OpenHours
         $now = $this->clock->now();
         $times = [];
         for ($day = 0; $day < self::CALL_DAYS; $day++) {
-            [$from, $to] = $this->on($day);
+            [$from, $to] = $this->on($now, $day);
             if ($now->lt($to)) {
                 $times[] = ['from' => $from->max($now), 'to' => $to];
             }
@@ -63,10 +67,10 @@ final class OpenHours
         return array_any($this->callTimes(), fn (array $free): bool => $time->gte($free['from']) && $time->lt($free['to']));
     }
 
-    /** @return array{CarbonImmutable, CarbonImmutable} the opening and the end, so many days from today in Dhaka */
-    private function on(int $days): array
+    /** @return array{CarbonImmutable, CarbonImmutable} the opening and the end, so many days from the day of this moment in Dhaka */
+    private function on(CarbonImmutable $now, int $days): array
     {
-        $day = DhakaTime::toDhaka($this->clock->now())->addDays($days);
+        $day = DhakaTime::toDhaka($now)->addDays($days);
         $hours = $this->hours();
 
         return [$day->setTimeFromTimeString($hours['from'])->utc(), $day->setTimeFromTimeString($hours['to'])->utc()];
