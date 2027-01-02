@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\DataRights;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
 
@@ -77,6 +78,18 @@ final class PersonDataRegistry
         }
 
         return $words;
+    }
+
+    /** The day by which the office finds what the blocker with this word stops for; null when it has none, or stops no more. */
+    public function dayOfBlocker(string $word, string $personId): ?CarbonImmutable
+    {
+        foreach ($this->app->tagged(self::BLOCKERS) as $blocker) {
+            if ($blocker instanceof TellsItsDay && $blocker->blocks($personId) === $word) {
+                return $blocker->day($personId);
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string> what this login should know before it asks for the deletion of the person; nothing of it stops one */
