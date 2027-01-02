@@ -9,6 +9,7 @@ import { appIsAtRest } from '@/kit/test/app-at-rest';
 import { messagesFor } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
+import { emptyHome } from '@/pages/patient/home-fixtures';
 import type { Locale } from '@/types/ui-kit';
 
 // The setup file replaces Inertia; this test is about the real one.
@@ -43,7 +44,7 @@ function serve(path: string) {
                 permissions: ['foundation.menus.read_own'],
             },
             sidebar: 'expanded',
-            comingIn: '-',
+            ...emptyHome,
             day: null,
             roles: [
                 { code: 'ADM', name: 'Admin' },

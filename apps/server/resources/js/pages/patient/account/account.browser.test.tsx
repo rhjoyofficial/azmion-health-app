@@ -12,6 +12,7 @@ import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
 import RenewConsent from '@/pages/patient/auth/renew-consent';
 import LostNumber from '@/pages/patient/auth/lost-number';
 import PatientHome from '@/pages/patient/home';
+import { emptyHome } from '@/pages/patient/home-fixtures';
 import NumberMoveObject from '@/pages/website/number-move-object';
 import type {
     AccessLogPageProps,
@@ -866,7 +867,7 @@ const shots: Shot[] = [
         render: () => (
             <PatientHome
                 {...{
-                    comingIn: 'WP-12',
+                    ...emptyHome,
                     picker: {
                         people: pickerPeople,
                         currentId: 'p2',

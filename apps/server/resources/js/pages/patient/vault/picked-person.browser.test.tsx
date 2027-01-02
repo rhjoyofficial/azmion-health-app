@@ -21,6 +21,7 @@ import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import ErrorScreen from '@/pages/error';
 import type { VaultItemRow } from '@/types/vault-pages';
 import PatientHome from '../home';
+import { emptyHome } from '../home-fixtures';
 import VaultAdd from './add';
 import VaultIndex from './index';
 import VaultItem from './item';
@@ -85,7 +86,7 @@ const shared = () => ({
 });
 
 const home = () => ({
-    comingIn: 'More comes soon.',
+    ...emptyHome,
     picker: {
         people: Object.entries(names).map(([id, name]) => ({
             personId: id,
