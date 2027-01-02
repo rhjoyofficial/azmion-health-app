@@ -41,7 +41,7 @@ final class ListBookings
         $basis = $this->access->reader($viewer, $personId);
         $page = $tab === self::PAST
             ? $list->defaultSort('-scheduled_start')->cursor($this->access->visible($viewer, $personId)->whereNotNull('bookings.scheduled_start')->whereNot($this->isComing(...)))
-            : $list->defaultSort('scheduled_start')->cursor($this->coming($viewer, $personId));
+            : $list->defaultSort('scheduled_start')->cursor($this->ahead($viewer, $personId));
         if ($basis !== PersonBasis::Own) {
             $this->accessLog->logMany(array_map(fn (Booking $one): array => ['person' => $personId, 'subject' => $one], $page->data), PersonAccess::accessBasis($basis));
         }
@@ -50,11 +50,19 @@ final class ListBookings
     }
 
     /**
-     * The coming ones as this viewer may see them, in no order yet. Whoever calls it has asked reader() and writes the access log.
+     * The coming ones as this viewer may see them, in no order yet; 404 for who may not read them. Whoever calls it writes the access log.
      *
      * @return Builder<Booking>
      */
     public function coming(User $viewer, string $personId): Builder
+    {
+        $this->access->reader($viewer, $personId);
+
+        return $this->ahead($viewer, $personId);
+    }
+
+    /** @return Builder<Booking> */
+    private function ahead(User $viewer, string $personId): Builder
     {
         return $this->access->visible($viewer, $personId)->whereNotNull('bookings.scheduled_start')->where($this->isComing(...));
     }
