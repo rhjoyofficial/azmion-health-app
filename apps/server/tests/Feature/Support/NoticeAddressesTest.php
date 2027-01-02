@@ -84,6 +84,8 @@ it('leads to a page that exists, on the website of the reader', function (string
     // The page of the security, by its address that asks for no consent first: a move must be stopped at once (WP-26, finding 62).
     ['app', 'phone_move', '/app/settings/devices'],
     ['console', 'phone_move', null],
+    ['app', 'account_invitation', '/app/invitations'],
+    ['admin', 'account_invitation', null],
     // No page for it on this website, or the offer is gone.
     ['admin', 'doctor_fee_offer', null],
     // The money: the payer comes to what was paid, finance to the payment or to the request. Sums still to pay stand in the wallet.

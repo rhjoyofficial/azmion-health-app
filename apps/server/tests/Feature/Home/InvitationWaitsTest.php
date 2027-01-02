@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Support\InvitationTexts;
+use App\Modules\Support\Actions\Notices\NoticeAddresses;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AuthPagesContract;
@@ -63,4 +66,15 @@ it('stands there for the login on the page of a child too, as its notices do', f
     PeopleFixtures::form('post', "/app/people/{$child->id}/pick", [], '/app')->assertRedirect();
 
     expect(array_column(PeopleFixtures::page('/app')[1]['waits']['data'], 'key'))->toContain('invitation');
+});
+
+it('leads from the notice of an invitation to the page that holds it', function (): void {
+    [$sender] = PeopleFixtures::patient();
+    [$invited] = PeopleFixtures::patient('Karim Mia');
+    $row = AccountInvitation::factory()->create(['phone_hash' => $invited->phone_hash, 'invited_by' => $sender->id]);
+
+    app(InvitationTexts::class)->sendAfterCommit($row->id, (string) $invited->phone_enc, (string) $invited->phone_hash);
+    $notice = Notification::query()->where('user_id', $invited->id)->where('template_key', InvitationTexts::KEY)->sole();
+
+    expect(app(NoticeAddresses::class)->of('app', [$notice])[$notice->id] ?? null)->toBe('/app/invitations');
 });
