@@ -91,7 +91,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-20b: EndOldAiWordsJob reads retention.ai_jobs.days: one less.
 // plan-WP-25: the rules of the nightly deletion name five of these: five less.
 // plan-WP-19 decision 23: the review of an emergency access and the word to the patient read their two settings: 101 to 99.
-const SETTINGS_NOT_READ_YET_MAX = 88;
+// plan-WP-25, 25h: the lists of seals are locked as long as the audit log is kept: one less.
+const SETTINGS_NOT_READ_YET_MAX = 87;
 
 const SETTINGS_NOT_READ_YET = [
     'ai.adapter.llm', 'ai.adapter.ocr',
@@ -113,7 +114,6 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.webhooks',
     'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years',
-    'retention.audit_logs.years',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years',
     'retention.doctors.years_after_leave', 'retention.finance.years',
