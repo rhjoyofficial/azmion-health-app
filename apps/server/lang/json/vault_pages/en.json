@@ -72,8 +72,6 @@
     "vault_pages.viewer.gone_open": "Open the health records",
     "vault_pages.viewer.download": "Download this page",
     "vault_pages.original.title": "Original PDF",
-    "vault_pages.original.unchecked": "This file was not checked for viruses",
-    "vault_pages.original.unchecked_hint": "Open it only if you trust where it came from.",
     "vault_pages.original.download": "Download the original PDF",
     "vault_pages.original.not_kept": "The original PDF was not kept. The pages above are complete.",
     "vault_pages.viewer.download_failed": "The download could not start. Check your connection and try again.",

@@ -101,7 +101,7 @@ final class ShowDoctorBooking
 
     /**
      * @param  array{id: string, fileId: string, seconds: int, recordedAt: string}|null  $voice
-     * @return array{url: string, seconds: int, recordedAt: string}|null VoiceNote; null when the file is gone
+     * @return array{url: string|null, check?: string, seconds: int, recordedAt: string}|null VoiceNote; null when the file is gone
      */
     private function voice(?array $voice): ?array
     {
@@ -110,7 +110,7 @@ final class ShowDoctorBooking
             return null;
         }
         try {
-            return ['url' => $this->files->link($file, self::VOICE_ROUTE), 'seconds' => $voice['seconds'], 'recordedAt' => $voice['recordedAt']];
+            return [...$this->files->linkOrCheck($file, self::VOICE_ROUTE), 'seconds' => $voice['seconds'], 'recordedAt' => $voice['recordedAt']];
         } catch (FileUnavailable) {
             return null;
         }

@@ -6,6 +6,9 @@ namespace App\Modules\Doctors\Actions\Review;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Database\InTransaction;
+use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Files\Scan\ScanState;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Core\Settings\SettingsService;
@@ -16,6 +19,7 @@ use App\Modules\Doctors\Enums\CredentialStatus;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredential;
+use App\Modules\Doctors\Models\DoctorCredentialFile;
 use App\Modules\Doctors\Models\DoctorDocumentType;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorNotices;
@@ -42,6 +46,8 @@ use Illuminate\Support\Facades\DB;
  * A registration with another number than the doctor's is not accepted: the number is corrected first (CorrectBmdcNumber,
  * with its reason), then the document.
  *
+ * Nobody can have read a file that the scanner has not found clean (plan-WP-25 decision 25), so a document with one is not accepted.
+ *
  * @phpstan-import-type AfterEnd from WorkAfterEnd
  */
 final class DecideCredential
@@ -56,6 +62,7 @@ final class DecideCredential
         private readonly NotSelfRule $notSelf,
         private readonly RecomputeBookability $recompute,
         private readonly WorkAfterEnd $afterEnd,
+        private readonly FileStore $files,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -112,11 +119,25 @@ final class DecideCredential
             if (! $choice->isVerified) {
                 continue;
             }
+            $this->assertFilesClean($credential);
             $this->dates($credential, $choice);
             if (in_array($credential->type, self::ONE_AT_A_TIME, true) && in_array($credential->type, $taken, true)) {
                 throw self::refused($credential, 'one_document_only');
             }
             $taken[] = $credential->type;
+        }
+    }
+
+    /** @throws DoctorProblem 422 `credential_file_waits` or `credential_file_stopped` */
+    private function assertFilesClean(DoctorCredential $credential): void
+    {
+        $ids = DoctorCredentialFile::query()->where('credential_id', $credential->id)->pluck('file_id')->push($credential->file_id)->filter()->unique();
+        $states = StoredFile::query()->whereKey($ids)->orderBy('id')->get()->map(fn (StoredFile $file): ScanState => $this->files->stateOf($file));
+        if ($states->contains(fn (ScanState $state): bool => $state->isStopped())) {
+            throw self::refused($credential, 'credential_file_stopped');
+        }
+        if ($states->contains(fn (ScanState $state): bool => ! $state->mayLeave())) {
+            throw self::refused($credential, 'credential_file_waits');
         }
     }
 
@@ -131,7 +152,7 @@ final class DecideCredential
     /**
      * Writes one choice. The caller holds the doctor row and recomputes the bookability after its last choice.
      *
-     * @throws DoctorProblem 409 `credential_already_decided`, 422 for dates that cannot stand
+     * @throws DoctorProblem 409 `credential_already_decided`, 422 for dates that cannot stand and files that are not clean
      */
     public function apply(Doctor $doctor, string $credentialId, CredentialChoice $choice, User $reviewer): DoctorCredential
     {
@@ -140,6 +161,7 @@ final class DecideCredential
         $before = ['status' => $credential->status, 'issued_on' => $credential->issued_on, 'expires_on' => $credential->expires_on];
 
         if ($choice->isVerified) {
+            $this->assertFilesClean($credential);
             [$issuedOn, $expiresOn] = $this->dates($credential, $choice);
             $this->stepDown($credential, $reviewer);
             $credential->fill([

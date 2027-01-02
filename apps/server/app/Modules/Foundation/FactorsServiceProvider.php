@@ -6,8 +6,10 @@ namespace App\Modules\Foundation;
 
 use App\Core\Auth\Contracts\EmergencyAccessResolver;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Files\Events\FileScanned;
 use App\Core\Settings\SettingChanged;
 use App\Modules\Foundation\Http\Middleware\RequireFreshStepUp;
+use App\Modules\Foundation\Listeners\TellOfRefusedFile;
 use App\Modules\Foundation\Listeners\TwoStepListChanged;
 use App\Modules\Foundation\Support\EmergencyWindows;
 use App\Modules\Foundation\Support\StepUpGateImpl;
@@ -34,5 +36,6 @@ final class FactorsServiceProvider extends ServiceProvider
     {
         $router->aliasMiddleware('step_up', RequireFreshStepUp::class);
         Event::listen(SettingChanged::class, TwoStepListChanged::class);
+        Event::listen(FileScanned::class, TellOfRefusedFile::class);
     }
 }

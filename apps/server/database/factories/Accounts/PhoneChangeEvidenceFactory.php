@@ -38,6 +38,9 @@ final class PhoneChangeEvidenceFactory extends Factory
     {
         $id = strtolower((string) Str::uuid7());
         DB::table('files')->insert([
+            // Made up here, so the scanner has nothing to say about it.
+            'scan_state' => 'not_needed',
+            'scan_next_at' => null,
             'id' => $id, 'bucket' => 'vault', 'object_key' => 'identity-evidence/'.$id, 'mime' => 'image/jpeg',
             'size_bytes' => 10, 'sha256' => DB::raw("decode(repeat('ab', 32), 'hex')"), 'encryption' => 'bucket',
         ]);

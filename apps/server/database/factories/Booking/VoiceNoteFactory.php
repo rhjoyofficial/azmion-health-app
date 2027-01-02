@@ -37,6 +37,9 @@ final class VoiceNoteFactory extends Factory
     {
         $id = (string) Str::uuid7();
         DB::table('files')->insert([
+            // Made up here, so the scanner has nothing to say about it.
+            'scan_state' => 'not_needed',
+            'scan_next_at' => null,
             'id' => $id,
             'bucket' => 'clinical-docs',
             'object_key' => 'sample/voice-notes/'.$id.'.ogg',

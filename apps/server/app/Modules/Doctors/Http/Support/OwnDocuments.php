@@ -129,6 +129,7 @@ final class OwnDocuments
     {
         $isPicture = CredentialFilePolicy::isPicture($page->file);
         $link = $this->answer->link($user, $page->file);
+        $check = $link === null ? $this->answer->check($page->file) : null;
 
         return [
             'kind' => $isPicture ? 'picture' : 'pdf',
@@ -139,6 +140,7 @@ final class OwnDocuments
             // A time without a link would promise what the server refuses, in the last second of the window.
             'openUntil' => $isPicture || $link === null ? null : $this->window->openUntil($page->file)?->toIso8601ZuluString(),
             'link' => $link,
+            ...($check === null ? [] : ['check' => $check]),
         ];
     }
 

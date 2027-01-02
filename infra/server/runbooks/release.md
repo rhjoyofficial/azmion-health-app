@@ -33,7 +33,7 @@ The **very first** release: do part B before part A.
 8. **Start:** `dc up -d`, then `docker tag dorodi-app:<new> dorodi-app:current` (the weekly restore works with that name), then `dc ps`: all `Up`, none `Restarting`. `art restore:door --start; echo $?` says `0`. `art horizon:status` says `running`.
    From `art down` to `art up` the watch is silent on purpose ([watch.md](watch.md)). Forget step 9, and only the watcher outside tells you.
 9. **Open:** `art up`
-10. **Look for ten minutes:** the website, one sign-in with a code, one booking up to the page of the bank, the health page all green, `art queue:failed` says none, `dc logs --since 10m app horizon | grep -ci error` says `0` or something you know.
+10. **Look for ten minutes** (the line `scanner` of the health page needs up to five, it reads its signatures first; until then uploaded files say "is being checked"): the website, one sign-in with a code, one booking up to the page of the bank, the health page all green, `art queue:failed` says none, `dc logs --since 10m app horizon | grep -ci error` says `0` or something you know.
 11. Write into the release book: when shut, when open, what was strange.
 
 ## B. Before the very first start
@@ -43,6 +43,19 @@ The **very first** release: do part B before part A.
   - The lists of seals on a store that locks: nobody could delete one or shorten its time.
 - [ ] **Still open: which company holds the locked storage for the lists of seals.** Without it the health page is red (`seal_lists`) and no server with real patients starts.
 
+0. **Is the server large enough?** The most each part may take (`mem_limit` in the two compose files), in MB:
+
+   | Always | | | Only while it works | |
+   |---|---|---|---|---|
+   | horizon | 4096 | | recorder | 2500 |
+   | postgres | 4096 | | film-cutter | 2560 |
+   | app | 3072 | | film-joiner | 2560 |
+   | **scanner** | **3072** | | **scanner-updates**, a minute each time | **1536** |
+   | garage, livekit, valkey | 1024 each | | | |
+   | scheduler, web, pdf, ai, reverb, two small ones | 2880 together | | | |
+   | **sum** | **20288** | | **sum** | **9156** |
+
+   Together 29,444 MB, and 24,836 before the scanner came. These are ceilings and not what they use, so 16 GB can do for the first weeks; but nothing protects the server when many parts are full at once. With `free -m` on a full day under 2 GB "available": a server with 32 GB. The scanner was measured on 2 January 2027: 1.0 GB all the time, 1.4 GB at its fullest with files past the limits, and 0.85 GB for the fetcher while it tries new signatures. So count 1 GB of it as gone for good.
 1. **`/etc/dorodi/server.env`** (only root reads it). It begins as a copy of `infra/server/server.env.example`, which says what each line is. `python3 scripts/check-server-env.py /etc/dorodi/server.env` must say `OK`. Then `mkdir -p /var/log/dorodi` and `dc build`, and `docker tag dorodi-app:<version> dorodi-app:current`. All keys drawn new, none from a PC, all on paper at two places: [lost-keys.md](lost-keys.md).
    - `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, `DEV_MESSAGES=false`
    - Two accounts for the database, with different passwords: `DB_USERNAME` for the app, `DB_OWNER_USERNAME` for the steps with `dc run --rm owner`.
@@ -50,6 +63,7 @@ The **very first** release: do part B before part A.
    - `AI_REQUEST_SECRET` and `AI_ANSWER_SECRET`: two **different** values of 32 characters or more, else the AI service does not start.
    - `LIVEKIT_RECORDER=true`, `PAYMENTS_GATEWAY=sslcommerz`, `SMS_GATEWAY` the name of the company.
    - `PAGE_POLICY=report`, see part C.
+   - `SCANNER_HOST=scanner`. Empty, and no uploaded PDF or voice note is ever handed out ([scanner.md](scanner.md)). Is its version still supported? The page says where to look.
 2. **All containers share one folder `storage/framework`**, or `art down` shuts only one of them.
 3. **The database:** the image with the program for the copies, started with `init: true` (else dead little processes pile up), then the list "For the owner" in `infra/local/backup/README.md`, every point of it. `setup.sh` comes after `dc up -d postgres`. The file `/root/dorodi-backup/app.env` is for the weekly look at a restored copy and holds no key of the owner account: `grep -E '^[A-Z]' /etc/dorodi/server.env | grep -vE '^(DB_OWNER|GARAGE|RECORDER|S3|LIVEKIT)' > /root/dorodi-backup/app.env; chmod 600 /root/dorodi-backup/app.env`. The buckets: `dc up -d garage`, then `sh infra/server/buckets.sh`. Also the second machine and the watcher outside. The watcher asks for `/bn` **and** `/up`, because `/up` answers also while the app is shut.
 4. **The seal of prescriptions.** The secret goes into the file, the public part onto the screen:

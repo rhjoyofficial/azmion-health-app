@@ -49,4 +49,7 @@ enum QueueName: string
      * piece lies in clear until it is sealed. Through the connection `redis-recordings`.
      */
     case Recordings = 'recordings';
+
+    /** Uploaded files at the scanner (plan-WP-25 decision 25): a slow or lost scanner holds up these workers and nobody else. Through `redis-reports`. */
+    case Scans = 'scans';
 }

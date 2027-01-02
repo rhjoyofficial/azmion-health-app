@@ -9,6 +9,7 @@ use App\Core\Health\Checks\DatabaseLogCheck;
 use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
+use App\Core\Health\Checks\ScannerCheck;
 use App\Core\Health\Checks\SchedulerCheck;
 use App\Core\Health\Checks\StorageCheck;
 use App\Core\Health\Checks\WebCheck;
@@ -34,6 +35,7 @@ return [
         CacheCheck::class,
         QueueCheck::class,
         StorageCheck::class,
+        ScannerCheck::class,
         MailCheck::class,
         RealtimeCheck::class,
         CallServerCheck::class,
@@ -94,6 +96,8 @@ return [
             'critical_alerts' => ['cache', 'scheduler'],
             'recordings' => ['cache', 'queue', 'scheduler', 'storage'],
             'film_cutter' => ['cache', 'queue', 'scheduler'],
+            // A worker asks it every minute and leaves the answer in the cache.
+            'scanner' => ['cache', 'queue', 'scheduler'],
             'film_room' => ['cache', 'storage'],
             // These read a setting, and the settings are read through the cache.
             ...array_fill_keys(['file_references', 'money_night', 'danger_words', 'late_complaints', 'retention'], ['cache']),

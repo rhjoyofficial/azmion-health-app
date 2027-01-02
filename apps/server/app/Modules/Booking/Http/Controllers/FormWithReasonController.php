@@ -37,7 +37,7 @@ final class FormWithReasonController
             'questions' => $form['questions'],
             'answers' => $form['answers'],
             'voice' => $voice === null ? null : [
-                'url' => $files->link($voice['file'], self::isLead($request) ? 'admin.booking-forms.voice-note' : 'console.duty.forms.voice-note'),
+                ...$files->linkOrCheck($voice['file'], self::isLead($request) ? 'admin.booking-forms.voice-note' : 'console.duty.forms.voice-note'),
                 'seconds' => $voice['seconds'],
                 'recordedAt' => $voice['recordedAt'],
             ],

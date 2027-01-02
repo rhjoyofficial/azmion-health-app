@@ -72,11 +72,11 @@ final class ShowVaultItem
         return null;
     }
 
-    /** @return array{url: string|null}|null */
+    /** @return array{url: string|null, check?: string}|null */
     private function original(VaultItem $item, string $fileRoute): ?array
     {
         if ($item->original_file_id !== null) {
-            return ['url' => $this->pages->originalLink($item, $fileRoute)];
+            return $this->pages->original($item, $fileRoute);
         }
 
         return UploadSession::query()->where('vault_item_id', $item->id)->where('from_pdf', true)->exists() ? ['url' => null] : null;

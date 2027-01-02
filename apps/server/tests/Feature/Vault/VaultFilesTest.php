@@ -75,8 +75,8 @@ it('links the pages in reading order, and the original PDF apart', function (): 
         ->and(array_keys($links[0]))->toBe(['page', 'width', 'height', 'url'])
         ->and(vfOpen($user, 'website', $links[0]['url'])->assertOk()->streamedContent())->toBe('page one')
         ->and(vfOpen($user, 'website', $links[1]['url'])->assertOk()->streamedContent())->toBe('page two')
-        ->and(vfOpen($user, 'website', (string) $pages->originalLink($item, 'app.vault.files.show'))->assertOk()->streamedContent())->toBe('the pdf')
-        ->and($pages->originalLink(VaultFixtures::item($person), 'app.vault.files.show'))->toBeNull();
+        ->and(vfOpen($user, 'website', (string) $pages->original($item, 'app.vault.files.show')['url'])->assertOk()->streamedContent())->toBe('the pdf')
+        ->and($pages->original(VaultFixtures::item($person), 'app.vault.files.show'))->toBe(['url' => null]);
 });
 
 it('leaves out a page whose file is deleted', function (): void {
@@ -93,7 +93,7 @@ it('shows a page to every reader, the original PDF to the own side only, on the 
 
     foreach (['website' => 'app.vault.files.show', 'patient app' => 'api.vault.files.show'] as $surface => $route) {
         vfOpen($viewer, $surface, app(ItemPages::class)->links($item, $route)[0]['url'])->assertStatus($page);
-        vfOpen($viewer, $surface, (string) app(ItemPages::class)->originalLink($item, $route))->assertStatus($original);
+        vfOpen($viewer, $surface, (string) app(ItemPages::class)->original($item, $route)['url'])->assertStatus($original);
     }
 })->with([
     'own' => ['own', 200, 200],
@@ -113,7 +113,7 @@ it('shows a doctor the pages of a shared item while the share lives, and never t
     vfOpen($doctor, $surface, $page())->assertNotFound();
     $grant = VaultFixtures::shareWithDoctor($item, $doctorId);
     expect(vfOpen($doctor, $surface, $page())->assertOk()->streamedContent())->toBe('page one');
-    vfOpen($doctor, $surface, (string) app(ItemPages::class)->originalLink($item, $route))->assertNotFound();
+    vfOpen($doctor, $surface, (string) app(ItemPages::class)->original($item, $route)['url'])->assertNotFound();
 
     // The link that was handed out before the stop is dead too.
     $old = $page();

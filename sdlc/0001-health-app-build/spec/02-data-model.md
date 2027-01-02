@@ -233,9 +233,16 @@ One row per stored object; DB keeps bucket + key, never a URL (FR-FND-10).
 | owner_person_id | uuid | NULL | FK persons RESTRICT |
 | ended_person_id | uuid | NULL | FK persons RESTRICT; the health record this file belonged to has ended and its content still has to go; the job finds it here until it could (plan-WP-25 decision 7) |
 | uploaded_by | uuid | NULL | FK users SET NULL |
+| scan_state | text | NOT NULL | CHECK IN ('not_needed','waiting','clean','refused','unchecked'); DEFAULT 'waiting'. Only not_needed and clean are handed out (CR-22, plan-WP-25 decision 25). not_needed = we made it or drew it again; unchecked = it goes past a limit of the scanner, so nobody read it to the end; these two and refused are final, and nothing becomes not_needed (trigger `files_scan_moves`) |
+| scan_next_at | timestamptz | NULL | when it is looked at next; NOT NULL exactly while waiting |
+| scan_tries | smallint | NOT NULL | how often it could not be read; CHECK (>= 0) |
+| scanned_at | timestamptz | NULL | NOT NULL when clean, refused or unchecked |
+| scan_signatures | text | NULL | version of the scanner and number of its signatures; NOT NULL when clean, refused or unchecked |
+| scan_signatures_at | timestamptz | NULL | when those signatures were made; NOT NULL when clean, refused or unchecked. Older than `uploads.scan_again_days`: scanned again before it is handed out |
+| scan_found | text | NULL | the name of what was found, or of the limit; NOT NULL exactly when refused or unchecked. For the office, never shown to the person |
 | deleted_at | timestamptz | NULL | object removed from storage |
 Constraints: UNIQUE (bucket, object_key).
-Indexes: (owner_person_id); (sha256) (Q: duplicate upload check).
+Indexes: (owner_person_id); (sha256) (Q: duplicate upload check); (scan_next_at, id) WHERE waiting and not deleted (Q: what waits for the scanner); (scanned_at, id) WHERE refused or unchecked and not deleted (Q: whose content goes tonight).
 
 ### `export_jobs` · Sensitive: S · Retention: `retention.exports.days`
 FR-ACC-11, FR-ADM-08, FR-FND-08. Columns: kind text NOT NULL CHECK IN ('my_data','admin_report','fhir_bundle'), requested_by uuid NOT NULL FK users RESTRICT, person_id uuid NULL FK persons RESTRICT, params jsonb NOT NULL, status text NOT NULL CHECK IN ('queued','running','ready','failed','expired'), file_id uuid NULL FK files RESTRICT, row_count integer NULL, fhir_validation jsonb NULL, expires_at timestamptz NULL.
