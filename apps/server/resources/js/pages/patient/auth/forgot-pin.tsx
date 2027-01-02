@@ -11,6 +11,7 @@ import {
     PhoneStep,
     PinPairFields,
     ProblemAlert,
+    QuietWay,
     checkPinPair,
     useAuthSubmit,
     usePageErrors,
@@ -86,6 +87,12 @@ export default function ForgotPin(props: ForgotPinPageProps) {
                         />
                         <DevMessagesHint url={props.devMessagesUrl} />
                     </>
+                ) : null}
+                {step === 'phone' || step === 'code' ? (
+                    <QuietWay
+                        href={actions.lostNumber}
+                        label={t('auth.lost_number')}
+                    />
                 ) : null}
                 {step === 'new_pin' ? (
                     <form

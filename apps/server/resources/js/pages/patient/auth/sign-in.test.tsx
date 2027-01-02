@@ -28,6 +28,7 @@ const props: SignInPageProps = {
         changeNumber: '/app/sign-in/change',
         chooseAccount: null,
         forgotPin: '/app/pin/forgot',
+        lostNumber: '/app/lost-number',
     },
 };
 
@@ -81,6 +82,39 @@ describe('patient sign-in', () => {
 
         expect(document.body).toHaveTextContent('*******678');
         expect(document.body.textContent).not.toMatch(/01\d{9}/);
+    });
+});
+
+// Finding 61 of the walk of WP-26: whoever waits for a code on a dead SIM finds the way here, and not only at the first step.
+describe('the way for somebody who lost the old number', () => {
+    it.each([
+        ['phone', 'en', 'I lost my old number'],
+        ['code', 'en', 'I lost my old number'],
+        ['phone', 'bn', 'আমার পুরনো নম্বর হারিয়ে গেছে'],
+        ['code', 'bn', 'আমার পুরনো নম্বর হারিয়ে গেছে'],
+    ] as const)('stands on the %s step, %s', (step, locale, name) => {
+        renderKit(
+            <PatientSignIn {...props} step={step} phoneMasked="*******678" />,
+            { locale },
+        );
+
+        expect(screen.getByRole('link', { name })).toHaveAttribute(
+            'href',
+            '/app/lost-number',
+        );
+    });
+
+    it('is not there when the server names none', () => {
+        renderKit(
+            <PatientSignIn
+                {...props}
+                actions={{ ...props.actions, lostNumber: null }}
+            />,
+        );
+
+        expect(
+            screen.queryByRole('link', { name: 'I lost my old number' }),
+        ).toBeNull();
     });
 });
 

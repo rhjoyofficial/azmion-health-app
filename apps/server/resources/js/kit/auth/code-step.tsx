@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
+import { wrapButton } from '@/kit/actions/wrap-button';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { EmergencyLine } from '@/kit/feedback/emergency';
@@ -617,6 +618,7 @@ export function CodeStep({
                 <Button
                     variant="ghost"
                     size="sm"
+                    className={wrapButton}
                     disabled={countdown.left > 0 || busy}
                     onClick={() => {
                         countdown.restart();
@@ -649,6 +651,24 @@ const noticeKey = {
     signed_out_other_surface: 'auth.notice.signed_out_other_surface',
     freeze_done: 'auth.notice.freeze_done',
 } as const;
+
+/** A way out beside a form, easy to hit and never louder than the form; nothing where the server names none. */
+export function QuietWay({
+    href,
+    label,
+}: {
+    href: string | null | undefined;
+    label: string;
+}) {
+    return href ? (
+        <Link
+            href={href}
+            className="inline-flex min-h-touch items-center text-body-strong text-text-link underline"
+        >
+            {label}
+        </Link>
+    ) : null;
+}
 
 /** WB-14 / DC-01 / AD-01: phone, then code, then (admin, R24) the account to sign in to. */
 export function SignInScreen(props: SignInPageProps) {
@@ -773,13 +793,20 @@ export function SignInScreen(props: SignInPageProps) {
                     </Button>
                 </form>
             ) : null}
-            {patient && actions.forgotPin && step === 'phone' ? (
-                <Link
-                    href={actions.forgotPin}
-                    className="self-start text-body-strong text-text-link underline"
-                >
-                    {t('auth.forgot_pin')}
-                </Link>
+            {patient && step !== 'choose_account' ? (
+                <div className="flex flex-col items-start">
+                    {step === 'phone' ? (
+                        <QuietWay
+                            href={actions.forgotPin}
+                            label={t('auth.forgot_pin')}
+                        />
+                    ) : null}
+                    {/* Also where the code is waited for: it goes to a SIM that may be gone. */}
+                    <QuietWay
+                        href={actions.lostNumber}
+                        label={t('auth.lost_number')}
+                    />
+                </div>
             ) : null}
         </AuthFrame>
     );

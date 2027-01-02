@@ -66,6 +66,7 @@ final class SignInController
                 'changeNumber' => "{$base}/sign-in/change-number",
                 'chooseAccount' => $step === 'choose_account' ? "{$base}/sign-in/choose-account" : null,
                 'forgotPin' => $at->isPatientSide() ? "{$base}/pin/forgot" : null,
+                'lostNumber' => $at->isPatientSide() ? "{$base}/lost-number" : null,
             ],
         ]);
     }
