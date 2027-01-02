@@ -538,13 +538,16 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/bookings',
             permission: 'booking.intake.read',
         },
-        // WP-19: the questions of patients that wait for an answer in writing.
+        // WP-19: the questions of patients that wait for an answer in writing. Who leads a shift gives one to another doctor there.
         {
             key: 'chats',
             labelKey: 'nav.console.inbox',
             icon: MessagesSquare,
             href: '/console/chats',
-            permission: 'doctor_portal.chats.answer',
+            permissions: [
+                'doctor_portal.chats.answer',
+                'doctor_portal.queue.assign',
+            ],
         },
         // WP-19: a supervisor ends what a doctor left open.
         {

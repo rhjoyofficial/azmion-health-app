@@ -281,7 +281,7 @@ export type WorkDay = {
     };
     /** Null: not on a shift now. */
     duty: { endsAt: string; switch: string; url: string } | null;
-    /** Chats of this doctor without an answer, and on a shift those that nobody has. */
+    /** Chats of this doctor without an answer, and on a shift those that nobody has. Who only leads the shift: those its doctors have. */
     chats: number;
 };
 
@@ -354,6 +354,8 @@ export type WorkOwnChat = WorkChatTimes & {
 
 export type WorkInbox = {
     serverNow: string;
+    /** False: a supervisor without the right to answer. Only `ofShift` is filled then. */
+    mayAnswer: boolean;
     isOnShift: boolean;
     waiting: WorkWaitingChat[];
     mine: WorkOwnChat[];

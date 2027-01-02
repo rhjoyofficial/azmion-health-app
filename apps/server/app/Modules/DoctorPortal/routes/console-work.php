@@ -52,8 +52,9 @@ Route::prefix('console')->middleware(['auth', 'device-session', 'surface:console
 
 // The inbox of the chats (plan-WP-19 decision 24). Who has the chat, and who leads the shift, is asked behind each.
 Route::prefix('console/chats')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'auth-page'])->name('console.chats.')->whereUuid('chat')->group(function (): void {
+    // Whoever only leads the shift comes in too, to give a chat to another doctor, and sees nothing of the patient (ReadInbox).
+    Route::get('/', [ChatsController::class, 'index'])->middleware(['can_any:'.WorkPermissions::CHAT_ANSWER.','.BookingPermissions::QUEUE_ASSIGN, 'throttle:api'])->name('index');
     Route::middleware('can:'.WorkPermissions::CHAT_ANSWER)->group(function (): void {
-        Route::get('/', [ChatsController::class, 'index'])->middleware('throttle:api')->name('index');
         Route::get('{chat}', [ChatsController::class, 'show'])->middleware('throttle:api')->name('show');
         Route::post('{chat}/answer', [ChatsController::class, 'answer'])->middleware(['throttle:work_write', Idempotency::class])->name('answer');
         Route::post('{chat}/give-back', [ChatsController::class, 'giveBack'])->middleware('throttle:work_write')->name('give-back');

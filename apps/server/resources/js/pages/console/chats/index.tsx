@@ -28,7 +28,7 @@ export default function Chats({ inbox, reasonMinChars }: WorkChatsPage) {
     const [taking, setTaking] = useState<WorkInbox['ofShift'][number] | null>(
         null,
     );
-    const { waiting, mine, ofShift, isOnShift, serverNow } = inbox;
+    const { waiting, mine, ofShift, mayAnswer, isOnShift, serverNow } = inbox;
 
     const send = async (url: string, body: Record<string, unknown> = {}) => {
         setBusy(url);
@@ -73,63 +73,67 @@ export default function Chats({ inbox, reasonMinChars }: WorkChatsPage) {
                 {failure === null ? null : (
                     <Alert tone="danger" announce title={failure} />
                 )}
-                <AdminCard title={t('work_chats.mine')}>
-                    {mine.length === 0 ? (
-                        <p className="text-body text-text-secondary">
-                            {t('work_chats.mine_none')}
-                        </p>
-                    ) : (
-                        <ul className="flex flex-col divide-y divide-border-default">
-                            {mine.map((chat) => {
-                                const name =
-                                    chat.patientName ??
-                                    t('booking_office.row.nameless');
+                {mayAnswer ? (
+                    <AdminCard title={t('work_chats.mine')}>
+                        {mine.length === 0 ? (
+                            <p className="text-body text-text-secondary">
+                                {t('work_chats.mine_none')}
+                            </p>
+                        ) : (
+                            <ul className="flex flex-col divide-y divide-border-default">
+                                {mine.map((chat) => {
+                                    const name =
+                                        chat.patientName ??
+                                        t('booking_office.row.nameless');
 
-                                return (
-                                    <li
-                                        key={chat.id}
-                                        className="flex flex-wrap items-center justify-between gap-3 py-4"
-                                    >
-                                        <div className="flex min-w-0 flex-col gap-1">
-                                            <p className="text-body-strong wrap-anywhere text-text-primary">
-                                                {name}
-                                            </p>
-                                            {chat.status === 'answered' ? (
-                                                <Badge tone="success">
-                                                    {t('work_chats.answered')}
-                                                </Badge>
-                                            ) : (
-                                                <Due
-                                                    at={chat.dueAt}
-                                                    now={serverNow}
-                                                />
-                                            )}
-                                        </div>
-                                        <Button
-                                            asChild
-                                            variant={
-                                                chat.status === 'answered'
-                                                    ? 'secondary'
-                                                    : 'primary'
-                                            }
+                                    return (
+                                        <li
+                                            key={chat.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 py-4"
                                         >
-                                            <Link
-                                                href={chat.url}
-                                                aria-label={t(
-                                                    'work_chats.open_one',
-                                                    { name },
+                                            <div className="flex min-w-0 flex-col gap-1">
+                                                <p className="text-body-strong wrap-anywhere text-text-primary">
+                                                    {name}
+                                                </p>
+                                                {chat.status === 'answered' ? (
+                                                    <Badge tone="success">
+                                                        {t(
+                                                            'work_chats.answered',
+                                                        )}
+                                                    </Badge>
+                                                ) : (
+                                                    <Due
+                                                        at={chat.dueAt}
+                                                        now={serverNow}
+                                                    />
                                                 )}
+                                            </div>
+                                            <Button
+                                                asChild
+                                                variant={
+                                                    chat.status === 'answered'
+                                                        ? 'secondary'
+                                                        : 'primary'
+                                                }
                                             >
-                                                {t('work_chats.open')}
-                                            </Link>
-                                        </Button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </AdminCard>
-                {isOnShift ? (
+                                                <Link
+                                                    href={chat.url}
+                                                    aria-label={t(
+                                                        'work_chats.open_one',
+                                                        { name },
+                                                    )}
+                                                >
+                                                    {t('work_chats.open')}
+                                                </Link>
+                                            </Button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </AdminCard>
+                ) : null}
+                {isOnShift && mayAnswer ? (
                     <AdminCard
                         title={t('work_chats.waiting')}
                         description={t('work_chats.waiting_hint')}
@@ -169,14 +173,24 @@ export default function Chats({ inbox, reasonMinChars }: WorkChatsPage) {
                             </ul>
                         )}
                     </AdminCard>
-                ) : (
+                ) : null}
+                {isOnShift ? null : (
                     <StateBlock
                         kind="empty"
                         icon={Inbox}
                         title={t('work_chats.off.title')}
-                        message={t('work_chats.off.message')}
+                        message={t(
+                            mayAnswer
+                                ? 'work_chats.off.message'
+                                : 'work_chats.off.lead',
+                        )}
                     />
                 )}
+                {isOnShift && !mayAnswer && ofShift.length === 0 ? (
+                    <p className="text-body text-text-secondary">
+                        {t('work_chats.shift_none')}
+                    </p>
+                ) : null}
                 {ofShift.length === 0 ? null : (
                     <AdminCard
                         title={t('work_chats.shift')}
