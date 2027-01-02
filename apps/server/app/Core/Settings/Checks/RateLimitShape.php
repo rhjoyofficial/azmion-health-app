@@ -37,6 +37,7 @@ final class RateLimitShape implements CrossSettingCheck
         'call_token', 'call_write', 'call_numbers', 'call_code', 'webhook_calls', // plan-WP-16: per user; the code also per IP; the call server per IP
         'service_orders', 'partner_actions', // plan-WP-22: orders placed at partners, and what a partner does with them, per user
         'emergency_access', // plan-WP-19 decision 22: records opened in an emergency, per user
+        'birth_date_tries', // plan-WP-26: new birth dates of one person, per login, counted in BirthDateTries
         'coupon_check', // plan-WP-14 decision 8: wrong discount codes, per login and per IP, counted in the class that reads a code
     ];
 

@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccessLock;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\BirthDateTries;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\PersonAccess;
@@ -40,6 +41,7 @@ final class UpdateProfile
         private readonly FamilySight $sight,
         private readonly RelationshipAges $ages,
         private readonly AccessLock $lock,
+        private readonly BirthDateTries $tries,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -57,6 +59,10 @@ final class UpdateProfile
         $allowed = array_intersect(self::FIELDS, $this->access->editableFields($actor, $personId));
         if (array_diff(array_keys($fields), $allowed) !== []) {
             throw new AccountsProblem('field_not_allowed');
+        }
+        // Before the transaction, which may start again.
+        if (isset($fields['birth_date']) && $fields['birth_date'] !== self::now(Person::query()->findOrFail($personId), 'birth_date')) {
+            $this->tries->count($actor->id, $personId, $fields['birth_date']);
         }
 
         return DB::transaction(function () use ($actor, $personId, $fields, $version, $versions, $declared, $shownLocale, $seenBy): string {

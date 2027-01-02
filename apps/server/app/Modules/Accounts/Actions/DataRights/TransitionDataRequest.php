@@ -105,7 +105,7 @@ final class TransitionDataRequest
                 if ($status === 'refused') {
                     throw new AccountsProblem('correction_with_refusal', 422, 'status');
                 }
-                $corrected = $this->correction->handle($request, $fields, $version);
+                $corrected = $this->correction->handle($staff, $request, $fields, $version);
                 if ($corrected !== [] && $outcome === null) {
                     // A changed record always comes with words for the patient; this undoes the change with the transaction.
                     throw new AccountsProblem('outcome_required', 422, 'outcome');

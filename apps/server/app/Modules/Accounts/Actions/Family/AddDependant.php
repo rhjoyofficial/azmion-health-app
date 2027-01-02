@@ -14,6 +14,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\BirthDateTries;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilySight;
@@ -44,6 +45,7 @@ final class AddDependant
         private readonly RecordConsent $record,
         private readonly FamilySight $sight,
         private readonly RelationshipAges $ages,
+        private readonly BirthDateTries $tries,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -88,8 +90,16 @@ final class AddDependant
             $this->families->manager($actor, $groupId);
 
             $holder = (string) FamilyMember::query()->where('family_group_id', $groupId)->where('member_role', 'holder')->whereNull('left_at')->value('person_id');
+            // Who is not the holder learns something from a refusal. A health worker has one date for each code of the holder.
+            $isCounted = $codeId === null && Person::query()->whereKey($holder)->value('user_id') !== $actor->id;
+            if ($isCounted) {
+                $this->tries->assertOpen($actor->id, $holder);
+            }
             // With a code a health worker sends the form for the holder, and it is the worker who reads the answer.
             if (! in_array($relationship, $this->ages->allowed($birth, $holder, $codeId === null ? $actor->id : null), true)) {
+                if ($isCounted) {
+                    $this->tries->count($actor->id, $holder, $birth->format('Y-m-d'));
+                }
                 throw new AccountsProblem('relationship_age', 422, 'relationship');
             }
 

@@ -127,6 +127,9 @@ declare(strict_types=1);
  * Named departures of 18b (plan-WP-18 decision 48): NEW rate_limits.vault_values ([60, 60] per user), sensitive like its siblings; six
  * clinical numbers alerts.* and the switch vault.values_open (off; step-up, class role), all with spec_row null, edited like
  * alerts.critical_ack_minutes.
+ *
+ * Named departure of plan-WP-26 (the walks with a real login): NEW rate_limits.birth_date_tries ([5, 1440] per login and person), sensitive
+ * like its siblings, class none: nobody finds the birth date of the holder of a family by trying dates of a dependant.
  */
 
 return [
@@ -1207,6 +1210,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on tries to save a national ID number, per account: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.birth_date_tries', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [5, 1440], // plan-WP-26, the walks with a real login
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Different birth dates that one login may try for one person, refused ones too: [count, minutes].',
     ],
     [
         'key' => 'rate_limits.patient_lookup', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',

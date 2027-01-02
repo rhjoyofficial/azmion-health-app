@@ -7,12 +7,14 @@ namespace App\Modules\Accounts\Actions\DataRights;
 use App\Core\Audit\AuditLogger;
 use App\Core\Database\InTransaction;
 use App\Core\Http\ETag;
+use App\Models\User;
 use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Profile\ComputeCompleteness;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\BirthDateTries;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\RelationshipAges;
 use App\Modules\Accounts\Support\SwitchedOff;
@@ -38,6 +40,7 @@ final class ApplyCorrection
         private readonly AuditLogger $audit,
         private readonly SwitchedOff $switchedOff,
         private readonly RelationshipAges $ages,
+        private readonly BirthDateTries $tries,
     ) {}
 
     /**
@@ -45,7 +48,7 @@ final class ApplyCorrection
      * @param  string|null  $version  the version of the person the form was opened with
      * @return list<string> the fields it changed, by name
      */
-    public function handle(DataRightsRequest $request, array $fields, ?string $version): array
+    public function handle(User $staff, DataRightsRequest $request, array $fields, ?string $version): array
     {
         InTransaction::assert('a correction is applied inside the transaction that moves its request');
         if ($request->type !== 'correction' || array_diff(array_keys($fields), self::FIELDS) !== []) {
@@ -70,6 +73,7 @@ final class ApplyCorrection
             if ($changed['birth_date'] === null) {
                 throw new AccountsProblem('birth_date_impossible', 422, 'birth_date');
             }
+            $this->tries->count($staff->id, $person->id, $changed['birth_date']);
             $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
             $this->birthDate->assertPossible($birth);
             $this->ages->assertStillFits($person, $birth, null);

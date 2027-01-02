@@ -50,6 +50,7 @@
     "accounts_errors.name_letters": "Use letters, spaces, dots, hyphens and ' in a name.",
     "accounts_errors.nid_digits": "An NID has 10, 13 or 17 digits. Check the number and type it again.",
     "accounts_errors.nid_limit": "Too many NID tries. Try again in {m} minutes.",
+    "accounts_errors.birth_date_limit": "Too many different dates of birth were tried. Try again in {h} hours.",
     "accounts_errors.nid_unavailable": "This NID cannot be saved here. Contact support if it is yours.",
     "accounts_errors.not_a_removed_dependant": "This is not a dependant removed longer ago than the restore time. The family can ask for the others.",
     "accounts_errors.outcome_required": "Write what you did or why. The person will read it.",

@@ -618,6 +618,8 @@
     "settings_catalogue.rate_limits.invite_sms.description": "How many invitation text messages one phone number may get: a count per number of minutes.",
     "settings_catalogue.rate_limits.nid_save.label": "NID save tries",
     "settings_catalogue.rate_limits.nid_save.description": "How many times one account may try to save a national ID number: a count per number of minutes.",
+    "settings_catalogue.rate_limits.birth_date_tries.label": "Birth dates tried",
+    "settings_catalogue.rate_limits.birth_date_tries.description": "How many different birth dates one login may try for one person, refused ones too: a count per number of minutes.",
     "settings_catalogue.rate_limits.patient_lookup.label": "Patient look-ups per staff user",
     "settings_catalogue.rate_limits.patient_lookup.description": "How many patient look-ups one staff user may make: a count per number of minutes.",
     "settings_catalogue.site.indexing_enabled.label": "Search engines may show the website",

@@ -4784,7 +4784,7 @@ paths:
         post:
             operationId: addDependant
             summary: Add a dependant with the consent I give for them.
-            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), relationship_age (422: the ages of the two do not allow it), consent_text_changed (409), family_changed (409), family_full (409).'
+            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), relationship_age (422: the age does not allow it), birth_date_limit (429: too many refused dates in a day), consent_text_changed (409), family_changed (409), family_full (409).'
             tags: [Profiles]
             security:
                 - bearer: []
@@ -4875,7 +4875,7 @@ paths:
         patch:
             operationId: updateProfile
             summary: Change the profile of a person I manage or act for.
-            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), relationship_age (422, on birth_date: the new date does not fit the relation of the two in a family), declaration_required (422), consent_text_changed (409), family_changed (409).'
+            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), relationship_age (422, on birth_date: the new date does not fit the relation in a family), birth_date_limit (429: too many different dates in a day), declaration_required (422), consent_text_changed (409), family_changed (409).'
             tags: [Profiles]
             security:
                 - bearer: []

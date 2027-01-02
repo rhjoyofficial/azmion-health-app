@@ -618,6 +618,8 @@
     "settings_catalogue.rate_limits.invite_sms.description": "একটি ফোন নম্বরে কতগুলো আমন্ত্রণ বার্তা যায়: কত মিনিটে কতবার।",
     "settings_catalogue.rate_limits.nid_save.label": "এনআইডি সংরক্ষণের চেষ্টা",
     "settings_catalogue.rate_limits.nid_save.description": "একটি অ্যাকাউন্ট কতবার জাতীয় পরিচয়পত্র নম্বর সংরক্ষণের চেষ্টা করতে পারে: কত মিনিটে কতবার।",
+    "settings_catalogue.rate_limits.birth_date_tries.label": "জন্মতারিখ দেওয়ার চেষ্টা",
+    "settings_catalogue.rate_limits.birth_date_tries.description": "একটি লগইন থেকে একজন ব্যক্তির কতগুলো আলাদা জন্মতারিখ দিয়ে চেষ্টা করা যায়, বাতিল হওয়াগুলোও ধরে: কত মিনিটে কতবার।",
     "settings_catalogue.rate_limits.patient_lookup.label": "প্রতি স্টাফের রোগী খোঁজা",
     "settings_catalogue.rate_limits.patient_lookup.description": "একজন স্টাফ কতবার রোগী খুঁজতে পারেন: কত মিনিটে কতবার।",
     "settings_catalogue.site.indexing_enabled.label": "সার্চ ইঞ্জিনে ওয়েবসাইট দেখানো",
