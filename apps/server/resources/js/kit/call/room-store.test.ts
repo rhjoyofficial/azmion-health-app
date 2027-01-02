@@ -141,6 +141,7 @@ const urls = {
 
 const waiting: CallState = {
     recording: null,
+    aiListens: false,
     consentTalk: null,
     now: '2027-01-15T07:00:00Z',
     status: 'waiting',
