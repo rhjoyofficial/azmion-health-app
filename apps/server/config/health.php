@@ -9,6 +9,7 @@ use App\Core\Health\Checks\DatabaseLogCheck;
 use App\Core\Health\Checks\MailCheck;
 use App\Core\Health\Checks\QueueCheck;
 use App\Core\Health\Checks\RealtimeCheck;
+use App\Core\Health\Checks\ScannerCheck;
 use App\Core\Health\Checks\StorageCheck;
 use App\Modules\Booking\Support\QueueRunnerCheck;
 use App\Modules\Calls\Support\CallsCheck;
@@ -31,6 +32,7 @@ return [
         CacheCheck::class,
         QueueCheck::class,
         StorageCheck::class,
+        ScannerCheck::class,
         MailCheck::class,
         RealtimeCheck::class,
         CallServerCheck::class,

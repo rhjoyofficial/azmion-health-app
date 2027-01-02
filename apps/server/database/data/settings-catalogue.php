@@ -3503,4 +3503,31 @@ return [
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'How bad an incident is when the admins and the medical lead are told at once, in the app and by SMS.',
     ],
+
+    // The scan of uploaded files (plan-WP-25 decision 25; no spec/08 rows: named departures). The smallest scan_again_days is larger than the
+    // largest scan_signatures_days: a file scanned with the oldest signatures allowed is still fresh.
+    [
+        'key' => 'uploads.scan_again_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 14, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days after which a file that was found clean is checked for harmful content again before it is opened.',
+    ],
+    [
+        'key' => 'uploads.scan_signatures_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 1, 'max' => 13, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How many days old the signatures of the scanner may be. Older ones judge nothing: files wait.',
+    ],
+    [
+        'key' => 'uploads.refused_keep_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 1, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days that a file the scanner refused is kept apart before its content is deleted. Nobody can open it meanwhile.',
+    ],
 ];

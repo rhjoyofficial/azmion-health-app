@@ -36,5 +36,13 @@
     "common.theme.label": "থিম",
     "common.theme.light": "দিন",
     "common.theme.night": "রাত",
-    "common.theme.system": "ডিভাইস অনুযায়ী"
+    "common.theme.system": "ডিভাইস অনুযায়ী",
+    "common.file_check.waiting": "ফাইলটি পরীক্ষা করা হচ্ছে",
+    "common.file_check.waiting.hint": "কেউ খোলার আগে আমরা প্রতিটি ফাইল ভাইরাসের জন্য পরীক্ষা করি। সাধারণত এক মিনিটের কম লাগে।",
+    "common.file_check.again": "আবার দেখুন",
+    "common.file_check.still": "এখনো পরীক্ষা চলছে। এক মিনিট পর আবার দেখুন।",
+    "common.file_check.refused": "ফাইলটি নেওয়া যায়নি",
+    "common.file_check.refused.own_file": "নিরাপত্তা পরীক্ষায় এটি আটকে গেছে, তাই কেউ এটি খুলতে পারবেন না। কাগজটির ছবি তুলুন বা আবার স্ক্যান করুন, তারপর নতুন ফাইলটি দিন।",
+    "common.file_check.refused.own_recording": "নিরাপত্তা পরীক্ষায় এটি আটকে গেছে, তাই কেউ এটি শুনতে পারবেন না। আবার রেকর্ড করুন।",
+    "common.file_check.refused.reader": "নিরাপত্তা পরীক্ষায় এটি আটকে গেছে, তাই কেউ এটি খুলতে পারবেন না। যিনি পাঠিয়েছেন তাঁকে আবার পাঠাতে বলা হয়েছে।"
 }

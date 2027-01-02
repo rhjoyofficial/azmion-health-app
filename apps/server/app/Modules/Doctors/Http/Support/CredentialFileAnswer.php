@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Http\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Files\FileNotChecked;
 use App\Core\Files\FileStore;
 use App\Core\Files\FileUnavailable;
 use App\Core\Files\Models\StoredFile;
@@ -60,14 +61,23 @@ final class CredentialFileAnswer
         private readonly OwnDocumentWindow $window,
     ) {}
 
-    /** The link for a page; null when this person may not open the file now, or must give a reason first. */
+    /** The link for a page; null when this person may not open the file now, must give a reason first, or the scanner stands in the way (check()). */
     public function link(User $user, StoredFile $file): ?string
     {
         if (! $this->mayOpen($user, $file) || $this->needsReason($user, CredentialFilePolicy::credentialOf($file))) {
             return null;
         }
+        try {
+            return $this->signed($user, $file);
+        } catch (FileNotChecked) {
+            return null;
+        }
+    }
 
-        return $this->signed($user, $file);
+    /** `waiting` or `refused`: no link and no reason opens the file, because the scanner has not found it clean (plan-WP-25 decision 25). */
+    public function check(StoredFile $file): ?string
+    {
+        return $this->files->stateOf($file)->word();
     }
 
     /**
@@ -75,6 +85,7 @@ final class CredentialFileAnswer
      *
      * @throws NotFoundHttpException not a file this person may open
      * @throws DoctorProblem 422 `reason_required`
+     * @throws FileNotChecked 409
      */
     public function linkWithReason(User $user, StoredFile $file, ?string $reason): string
     {

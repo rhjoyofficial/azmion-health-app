@@ -36,5 +36,13 @@
     "common.theme.label": "Theme",
     "common.theme.light": "Light",
     "common.theme.night": "Night",
-    "common.theme.system": "Device"
+    "common.theme.system": "Device",
+    "common.file_check.waiting": "This file is being checked",
+    "common.file_check.waiting.hint": "We check every file for viruses before anyone can open it. This usually takes less than a minute.",
+    "common.file_check.again": "Look again",
+    "common.file_check.still": "It is still being checked. Look again in a minute.",
+    "common.file_check.refused": "This file could not be accepted",
+    "common.file_check.refused.own_file": "The safety check stopped it, so nobody can open it. Take a photo of the paper or scan it again, and add the new file.",
+    "common.file_check.refused.own_recording": "The safety check stopped it, so nobody can play it. Please record it again.",
+    "common.file_check.refused.reader": "The safety check stopped it, so nobody can open it. Whoever sent it was told to send it again."
 }

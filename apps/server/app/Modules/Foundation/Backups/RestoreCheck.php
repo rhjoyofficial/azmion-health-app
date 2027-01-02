@@ -123,7 +123,7 @@ final readonly class RestoreCheck
     {
         try {
             $hash = hash_init('sha256');
-            foreach ($this->files->chunks($file) as $piece) {
+            foreach ($this->files->inspect($file) as $piece) {
                 hash_update($hash, $piece);
             }
 

@@ -905,5 +905,11 @@
     "settings_catalogue.desk.late_hours.label": "Work is late after",
     "settings_catalogue.desk.late_hours.description": "Hours after which work on the desk is late when it has no date of its own.",
     "settings_catalogue.incidents.tell_at_once.label": "Incidents that are told at once",
-    "settings_catalogue.incidents.tell_at_once.description": "How bad an incident is when the admins and the medical lead are told at once, in the app and by SMS."
+    "settings_catalogue.incidents.tell_at_once.description": "How bad an incident is when the admins and the medical lead are told at once, in the app and by SMS.",
+    "settings_catalogue.uploads.scan_again_days.label": "Check a clean file again after",
+    "settings_catalogue.uploads.scan_again_days.description": "Days after which a file that was found clean is checked for harmful content again before it is opened.",
+    "settings_catalogue.uploads.scan_signatures_days.label": "Age of the virus list",
+    "settings_catalogue.uploads.scan_signatures_days.description": "How many days old the list of known viruses may be. With an older list nothing is checked and files wait.",
+    "settings_catalogue.uploads.refused_keep_days.label": "Keep a refused file",
+    "settings_catalogue.uploads.refused_keep_days.description": "Days that a file the virus check refused is kept apart before it is deleted. Nobody can open it meanwhile."
 }

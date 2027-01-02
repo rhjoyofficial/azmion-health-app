@@ -62,13 +62,13 @@ final class VisitFacts
         return ['formId' => $form->id, 'questions' => $read['questions'], 'answers' => array_column($read['answers'], 'answer', 'question')];
     }
 
-    /** @return VisitVoice|null null: no recording, or its sound is gone */
+    /** @return VisitVoice|null null: no recording, its sound is gone, or the scanner never found it clean (VoiceNoteIsClean tells when it has) */
     public function voice(string $bookingId): ?array
     {
         $note = VoiceNote::query()->where('booking_id', $bookingId)->first();
         $file = $note === null ? null : StoredFile::query()->whereKey($note->file_id)->whereNull('deleted_at')->first();
 
-        return $note === null || $file === null ? null : ['id' => $note->id, 'seconds' => $note->duration_s, 'soundHash' => $file->sha256];
+        return $note === null || $file === null || ! $file->wasFoundClean() ? null : ['id' => $note->id, 'seconds' => $note->duration_s, 'soundHash' => $file->sha256];
     }
 
     /** The bytes of the recording, opened. */

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Files\Jobs\ScanFileJob;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Files\Scan\ScanAge;
+use App\Core\Files\Scan\ScanState;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use Aws\S3\Exception\S3Exception;
@@ -48,6 +51,9 @@ use Throwable;
  * Health files and recordings are sealed by us, so S3 holds only ciphertext and a presigned S3 URL would serve
  * ciphertext: every link is therefore a signed app route that decrypts while it streams. Its life is the setting
  * files.url_minutes, measured by the Clock.
+ *
+ * A file that is kept as it came (store(), storePdf()) goes out by none of these ways before the scanner found it clean (plan-WP-25
+ * decision 25): they all throw FileNotChecked. A page asks stateOf() first and says "is being checked" or "was not accepted".
  */
 final class FileStore
 {
@@ -79,6 +85,7 @@ final class FileStore
         private readonly BucketDisks $disks,
         private readonly StringEncrypter $encrypter,
         private readonly UrlGenerator $url,
+        private readonly ScanAge $scanAge,
     ) {}
 
     /**
@@ -159,7 +166,7 @@ final class FileStore
                 throw $refusal;
             }
 
-            return [$this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy), $pages];
+            return [$this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy, isAsItCame: true), $pages];
         } finally {
             fclose($intake['stream']);
         }
@@ -171,6 +178,7 @@ final class FileStore
      * sides or none.
      *
      * @param  string|resource  $content
+     * @param  bool  $isAsItCame  these are the bytes somebody else sent, so they are scanned like an upload
      */
     public function storeGenerated(
         ObjectPath $path,
@@ -181,6 +189,7 @@ final class FileStore
         ?string $createdBy = null,
         ?int $widthPx = null,
         ?int $heightPx = null,
+        bool $isAsItCame = false,
     ): StoredFile {
         if (preg_match('~^[a-z]+/[a-z0-9.+-]+$~', $mime) !== 1) {
             throw new InvalidArgumentException("not a media type: {$mime}");
@@ -188,7 +197,7 @@ final class FileStore
 
         $intake = $this->intake($content, null);
         try {
-            return $this->keep($path, $intake, $mime, $name, $ownerPersonId, $createdBy, $widthPx, $heightPx);
+            return $this->keep($path, $intake, $mime, $name, $ownerPersonId, $createdBy, $widthPx, $heightPx, $isAsItCame);
         } finally {
             fclose($intake['stream']);
         }
@@ -206,14 +215,47 @@ final class FileStore
      * @return Generator<int, string>
      *
      * @throws FileUnavailable deleted (at once), or changed or damaged (while reading)
+     * @throws FileNotChecked the scanner has not found it clean
      */
     public function chunks(StoredFile $file): Generator
     {
         if ($file->isDeleted()) {
             throw FileUnavailable::deleted($file->id);
         }
+        $this->assertMayLeave($file);
 
         return $this->readChunks($file);
+    }
+
+    /**
+     * The plain content of a file nobody has found clean yet: for the scanner, and for the trial of a restore, which compares and throws away.
+     * Never for anything a person or another program gets (tests/Architecture/FileDoorsTest.php).
+     *
+     * @return Generator<int, string>
+     */
+    public function inspect(StoredFile $file): Generator
+    {
+        return $this->readChunks($file);
+    }
+
+    /**
+     * Whether the file may be handed out now, for a page that is about to make a link. A file whose last look is too old is sent to the
+     * scanner by this question and waits until then, a few seconds as a rule.
+     */
+    public function stateOf(StoredFile $file): ScanState
+    {
+        if (! array_key_exists('scan_state', $file->getAttributes())) {
+            $this->takeScan($file);
+        }
+        $good = $this->scanAge->stillGood();
+        $isOld = static fn (): bool => $file->scan_state === ScanState::Clean && $file->scan_signatures_at?->lessThan($good) !== false;
+        if ($isOld()) {
+            // At once, not after the commit: whoever asked may throw and roll back.
+            ScanFileJob::dispatch($file->id);
+            $this->takeScan($file);
+        }
+
+        return $isOld() ? ScanState::Waiting : $file->scan_state;
     }
 
     /** The name the person gave the file, or null. Shown to them; never logged (spec/03 section 8.6). */
@@ -253,12 +295,14 @@ final class FileStore
      * @param  array<string, mixed>  $parameters  the route's other parameters
      *
      * @throws FileUnavailable the file was deleted, or $notAfter has come
+     * @throws FileNotChecked the scanner has not found it clean
      */
     public function link(StoredFile $file, string $routeName, array $parameters = [], ?CarbonImmutable $notAfter = null): string
     {
         if ($file->isDeleted()) {
             throw FileUnavailable::deleted($file->id);
         }
+        $this->assertMayLeave($file);
 
         $now = $this->clock->now();
         $expires = $now->addMinutes($this->settings->int('files.url_minutes'));
@@ -275,6 +319,29 @@ final class FileStore
         }
 
         return $this->url->temporarySignedRoute($routeName, $expires, ['file' => $file->id] + $parameters);
+    }
+
+    /**
+     * The link for a page, or the word why there is none: `waiting` or `refused`. The word is there only when the scanner stands in the
+     * way, and a refused file says so after its content is gone too.
+     *
+     * @param  array<string, mixed>  $parameters
+     * @return array{url: string|null, check?: string}
+     *
+     * @throws FileUnavailable as link()
+     */
+    public function linkOrCheck(StoredFile $file, string $routeName, array $parameters = [], ?CarbonImmutable $notAfter = null): array
+    {
+        $state = $this->stateOf($file);
+        if ($state !== ScanState::Refused) {
+            try {
+                return ['url' => $this->link($file, $routeName, $parameters, $notAfter)];
+            } catch (FileNotChecked $not) {
+                $state = $not->state;
+            }
+        }
+
+        return ['url' => null, 'check' => $state->value];
     }
 
     /**
@@ -347,6 +414,7 @@ final class FileStore
         if (! self::isSmall($file) || $file->isDeleted() || $isPublicNow($file) !== true) {
             throw new NotFoundHttpException;
         }
+        $this->assertMayLeave($file);
 
         $chunks = $this->readChunks($file, public: true);
         if (! $request->isMethod('HEAD')) {
@@ -385,6 +453,7 @@ final class FileStore
         if (! self::isSmall($file) || $file->isDeleted() || $mayRead($file) !== true) {
             throw new NotFoundHttpException;
         }
+        $this->assertMayLeave($file);
 
         $chunks = $this->readChunks($file, public: true);
         if (! $request->isMethod('HEAD')) {
@@ -423,6 +492,7 @@ final class FileStore
         if ($file->isDeleted()) {
             throw FileUnavailable::deleted($file->id);
         }
+        $this->assertMayLeave($file);
 
         $expires = $this->clock->now()->addMinutes($this->settings->int('files.url_minutes'))->addSeconds($seconds);
 
@@ -471,6 +541,7 @@ final class FileStore
         if ($file === null || $file->isDeleted() || ! self::isPlayed($file) || $mayPlay($file) !== true) {
             throw new NotFoundHttpException;
         }
+        $this->assertMayLeave($file);
 
         // A Range counts on GET only (RFC 9110, 14.2).
         $header = $request->isMethod('GET') ? $request->headers->get('Range') : null;
@@ -517,6 +588,30 @@ final class FileStore
 
         $file->deleted_at = $deletedAt;
         $file->syncOriginalAttribute('deleted_at');
+    }
+
+    /**
+     * The gate before every way out. What we made ourselves never changes its state (files_scan_moves), so only the others cost a question:
+     * the row in the hand may be older than what the scanner said.
+     */
+    private function assertMayLeave(StoredFile $file): void
+    {
+        if (($file->getAttributes()['scan_state'] ?? null) === ScanState::NotNeeded->value) {
+            return;
+        }
+        $this->takeScan($file);
+        $state = $this->stateOf($file);
+        if (! $state->mayLeave()) {
+            throw new FileNotChecked($state, $file->id);
+        }
+    }
+
+    /** What the database says about the scan, into the row in the hand. */
+    private function takeScan(StoredFile $file): void
+    {
+        $now = StoredFile::query()->findOrFail($file->id, ['id', 'scan_state', 'scan_signatures_at']);
+        $file->setRawAttributes([...$file->getAttributes(), ...$now->getAttributes()]);
+        $file->syncOriginalAttributes(['scan_state', 'scan_signatures_at']);
     }
 
     /**
@@ -589,6 +684,7 @@ final class FileStore
         ?string $uploadedBy,
         ?int $widthPx = null,
         ?int $heightPx = null,
+        bool $isAsItCame = false,
     ): StoredFile {
         $now = $this->clock->now();
         // The id of a public file stands in its address for ever: it must not tell when somebody uploaded it.
@@ -631,7 +727,7 @@ final class FileStore
         }
 
         try {
-            return DB::transaction(function () use ($id, $path, $key, $mime, $intake, $encryption, $wrapped, $originalName, $owner, $uploadedBy, $widthPx, $heightPx): StoredFile {
+            return DB::transaction(function () use ($id, $path, $key, $mime, $intake, $encryption, $wrapped, $originalName, $owner, $uploadedBy, $widthPx, $heightPx, $isAsItCame, $now): StoredFile {
                 $file = new StoredFile;
                 $file->id = $id;
                 $file->bucket = $path->bucket;
@@ -646,6 +742,8 @@ final class FileStore
                 $file->original_name_enc = $originalName;
                 $file->owner_person_id = $owner;
                 $file->uploaded_by = $uploadedBy;
+                $file->scan_state = $isAsItCame ? ScanState::Waiting : ScanState::NotNeeded;
+                $file->scan_next_at = $isAsItCame ? $now->utc() : null;
                 $file->save();
 
                 $this->audit->audit('file.stored', $file, after: [
@@ -659,6 +757,9 @@ final class FileStore
                     'uploaded_by' => $uploadedBy,
                     'original_name' => $originalName,
                 ]);
+                if ($isAsItCame) {
+                    ScanFileJob::dispatch($id)->afterCommit();
+                }
 
                 return $file;
             });

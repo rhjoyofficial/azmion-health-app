@@ -55,6 +55,8 @@ use App\Core\Documents\GotenbergPdfMaker;
 use App\Core\Documents\PdfMaker;
 use App\Core\Files\BucketDisks;
 use App\Core\Files\FileStore;
+use App\Core\Files\Scan\ClamdScanner;
+use App\Core\Files\Scan\Scanner;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Logging\FailedJobsWithoutValues;
 use App\Core\Logging\HorizonJobsWithoutValues;
@@ -292,6 +294,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         // FileStore: scoped like the SettingsService it reads; keeps one S3 client per bucket for the request or job.
         $this->app->scoped(FileStore::class);
+        $this->app->bind(Scanner::class, ClamdScanner::class);
 
         // SampleMode: scoped like the SettingsService it reads. Modules add their sample data (WP-05 onward) with
         // $this->app->tag([...], SampleMode::DATA); sample:seed and sample:reset run them.

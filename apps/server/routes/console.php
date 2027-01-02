@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\DataRights\Retention\RetentionNight;
+use App\Core\Files\Jobs\EndRefusedFilesJob;
+use App\Core\Files\Jobs\ScanWaitingFilesJob;
 use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
@@ -320,6 +322,10 @@ Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping();
 
 // Decision 23: old words of calls and drafts, and old tasks.
 Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Uploaded files at the scanner (plan-WP-25 decision 25): is it there, and what waits. At night the content of refused files goes.
+Schedule::job(new ScanWaitingFilesJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new EndRefusedFilesJob)->dailyAt('04:55')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The list of misuse (plan-WP-25 decision 21): what the night finds, for a person to look at.
 Schedule::job(new FraudScanJob)->dailyAt('04:50')->timezone('Asia/Dhaka')->withoutOverlapping();
