@@ -129,3 +129,47 @@ it('gives a doctor the own numbers without money, and the office those of anybod
     OfficeFixtures::signIn(OfficeFixtures::office(['OPS']));
     $this->get("/admin/doctors/{$this->doctorId}/performance")->assertForbidden();
 });
+
+describe('the approver, who reads sums and nobody (RL-12)', function (): void {
+    beforeEach(function (): void {
+        DB::table('doctors')->where('id', $this->doctorId)->update(['approved_at' => '2027-01-01 05:00:00']);
+        $this->day = fn (string $day, int $consults, int $noShows = 0) => DB::table('doctor_daily_stats')->insert([
+            'doctor_id' => $this->doctorId, 'day' => $day, 'consults' => $consults, 'no_shows' => $noShows, 'avg_wait_s' => 300, 'avg_duration_s' => 600,
+        ]);
+        $this->read = function (string ...$roles): array {
+            app()->forgetScopedInstances();
+            OfficeFixtures::signIn(OfficeFixtures::office($roles));
+
+            return $this->get("/admin/doctors/{$this->doctorId}/performance")->assertOk()->viewData('page')['props']['numbers'];
+        };
+    });
+
+    it('is not told a number under 5, nor the averages over so few', function (): void {
+        ($this->day)('2027-01-14', 4, 2);
+        ($this->day)('2027-01-03', 9, 5);
+        $numbers = ($this->read)('APR');
+
+        expect($numbers['spans'])->toBe([
+            'today' => ['consults' => 0, 'waitSeconds' => null, 'lengthSeconds' => null, 'noShows' => 0],
+            'week' => ['consults' => null, 'waitSeconds' => null, 'lengthSeconds' => null, 'noShows' => null],
+            'month' => ['consults' => 13, 'waitSeconds' => 300, 'lengthSeconds' => 600, 'noShows' => 7],
+        ])->and($numbers['hiddenUnder'])->toBe(5);
+    });
+
+    it('is not told it by two numbers either: 7 days and 30 days would say how many lie between', function (): void {
+        ($this->day)('2027-01-14', 6, 5);
+        ($this->day)('2027-01-03', 2, 6);
+        $spans = ($this->read)('APR')['spans'];
+
+        expect($spans['week'])->consults->toBe(6)->noShows->toBe(5)
+            ->and($spans['month'])->toBe(['consults' => null, 'waitSeconds' => null, 'lengthSeconds' => null, 'noShows' => 11]);
+    });
+
+    it('hides nothing from whoever reads the rows, also when they approve as well', function (array $roles): void {
+        ($this->day)('2027-01-14', 4, 2);
+        $numbers = ($this->read)(...$roles);
+
+        expect($numbers['spans']['week'])->toBe(['consults' => 4, 'waitSeconds' => 300, 'lengthSeconds' => 600, 'noShows' => 2])
+            ->and($numbers['hiddenUnder'])->toBeNull();
+    })->with(['the admin' => [['ADM']], 'the medical lead' => [['ML']], 'a medical lead who approves' => [['ML', 'APR']]]);
+});

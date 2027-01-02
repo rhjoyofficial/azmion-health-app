@@ -25,6 +25,7 @@ const numbers = (stars: WorkNumbers['stars']): WorkNumbers => ({
     },
     stars,
     countedAt: '2027-01-15T06:00:00Z',
+    hiddenUnder: null,
 });
 
 describe('the numbers of a doctor', () => {
@@ -54,5 +55,17 @@ describe('the numbers of a doctor', () => {
             <DoctorNumbers numbers={numbers({ average: 4.2, fewest: 5 })} />,
         );
         expect(screen.getByText('4.2 of 5')).toBeInTheDocument();
+    });
+
+    it('says of a small number that it is not shown, and why', () => {
+        const few = numbers(null);
+        few.hiddenUnder = 5;
+        few.spans.week = { ...none, consults: null, noShows: null };
+        renderKit(<DoctorNumbers numbers={few} />);
+
+        // Consults, length, wait and patients who did not come.
+        expect(screen.getAllByText('Not shown')).toHaveLength(4);
+        expect(screen.getAllByText('No consult yet')).toHaveLength(2);
+        expect(screen.getByText(/fewer than 5/)).toBeInTheDocument();
     });
 });
