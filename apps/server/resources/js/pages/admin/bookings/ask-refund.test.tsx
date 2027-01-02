@@ -49,7 +49,7 @@ it('says that no illness belongs there, and sends the words once', async () => {
     await open();
     expect(
         dialog().getByText(
-            'No illness, no medicine: write only what is about the money.',
+            'No medicine: write only what is about the money. No names, no illness.',
         ),
     ).toBeInTheDocument();
     const send = dialog().getByRole('button', {
