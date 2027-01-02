@@ -84,6 +84,8 @@ describe('a doctor whose balance is below zero', () => {
                 'payments.withdrawals.decide',
             ],
         });
+        // Names of their own: the one of the samples also stands among the requests that were agreed to.
+        const below = { ...wanted, doctorName: 'Dr Below' };
         const other = { ...wanted, id: 'w-9', doctorName: 'Dr Other' };
         renderKit(
             <Withdrawals
@@ -92,7 +94,7 @@ describe('a doctor whose balance is below zero', () => {
                     ...withdrawals.requests,
                     data: [
                         {
-                            ...wanted,
+                            ...below,
                             amountTaka: 2000,
                             readyTaka: -600,
                             // A stop is named before the balance: both stand there.
@@ -112,8 +114,8 @@ describe('a doctor whose balance is below zero', () => {
             screen.getByText(w('en', 'money_office.owes_us', { taka: '600৳' })),
         ).toBeVisible();
         expect(screen.getByText(/Nothing can be paid out/)).toBeVisible();
-        expect(button('agree_to', wanted.doctorName)).toBeNull();
-        expect(button('refuse_to', wanted.doctorName)).toBeVisible();
+        expect(button('agree_to', below.doctorName)).toBeNull();
+        expect(button('refuse_to', below.doctorName)).toBeVisible();
         expect(button('agree_to', other.doctorName)).toBeVisible();
     });
 });
