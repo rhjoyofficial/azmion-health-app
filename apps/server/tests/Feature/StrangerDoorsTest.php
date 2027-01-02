@@ -29,7 +29,7 @@ const SDT_ELSEWHERE = [
 const SDT_NO_STRANGER = [
     '~^admin/(?!partner/)~' => 'the office: a role decides, and no family (tests/Schema/route-roles.txt, Office/WhoMayLookTest)',
     '~^console/office/~' => 'a supervisor reads and closes with a written reason (spec/03 M07, letter R)',
-    '~^(\{|storage/|media/|brand/|doctor-media/|api/v1/(cms|doctors)/|app/consent-texts/|app/book/\{doctor\}$)~' => 'there for everybody',
+    '~^(\{|media/|brand/|doctor-media/|api/v1/(cms|doctors)/|app/consent-texts/|app/book/\{doctor\}$)~' => 'there for everybody',
     '~^(freeze/|phone-move/|payments/sslcommerz/)~' => 'the long word in the address is the key',
     '~^(horizon|dev/)~' => 'tools of the developers',
     '~^api/v1/admin/~' => 'no login of the office has an app',
@@ -55,6 +55,9 @@ const SDT_OWNER_ELSEWHERE = [
     '~consents/\{consent\}/withdraw$~' => 'Accounts/WithdrawConsentTest.php',
     '~phone(-change)?/\{change\}/confirm$~' => 'Accounts/PhoneChangeTest.php',
     '~/work/ai/~' => 'AI/WorkAiTest.php',
+    '~earnings/statements/~' => 'Payments/Doctor/EarningsPageTest.php',
+    '~duty/forms/voice-notes/~' => 'Booking/Duty/BoardTest.php',
+    '~duty/patients/~' => 'Booking/Duty/FinishPatientTest.php',
     '~^DELETE console/fee-offers/~' => 'Payments/Fees/OwnFeeOfferRoutesTest.php',
     '~/calls/papers/~' => 'Calls/PapersTest.php',
     '~ (app|api/v1)/(people/\{person\}/)?doctor-chats/~' => 'DoctorPortal/PaidChatTest.php',
@@ -79,7 +82,7 @@ function sdt_doors(): array
 }
 
 it('names tests that are there, and has one of everything an address can ask for', function (): void {
-    foreach ([...array_fill_keys(SDT_ELSEWHERE, '/getRoutes\(\)/'), ...array_fill_keys(SDT_OWNER_ELSEWHERE, '/404|another move|stranger|nobody else/')] as $test => $word) {
+    foreach ([...array_fill_keys(SDT_ELSEWHERE, '/getRoutes\(\)/'), ...array_fill_keys(SDT_OWNER_ELSEWHERE, '/404|another move|stranger|nobody else|assertNotFound/')] as $test => $word) {
         expect(base_path("tests/Feature/{$test}"))->toBeFile()->and((string) file_get_contents(base_path("tests/Feature/{$test}")))->toMatch($word);
     }
     $ids = Strangers::world()->ids;
@@ -107,7 +110,8 @@ it('tells a stranger with the same role nothing at any address with an id', func
             $wrong[$door] = [$none, $real];
         }
         // The thing of somebody else under the own person: both are asked together.
-        if (array_intersect(['person'], $route->parameterNames()) !== [] && array_filter(array_diff_key(array_intersect_key($world->ids, array_flip($route->parameterNames())), ['person' => true]), Str::isUuid(...)) !== []) {
+        $things = array_diff($route->parameterNames(), ['person', 'type']);
+        if (in_array('person', $route->parameterNames(), true) && array_filter(array_intersect_key($world->ids, array_flip($things)), Str::isUuid(...)) !== []) {
             $none = $world->hear($stranger, $route, [...$nowhere, 'person' => $world->ownPerson]);
             $real = $world->hear($stranger, $route, [...$world->ids, 'person' => $world->ownPerson]);
             if ($real !== $none || $real['wrote'] !== [] || $real['asks'] !== []) {

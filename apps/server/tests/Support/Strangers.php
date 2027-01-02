@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Files\FileStore;
+use App\Core\Files\ObjectPath;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\QueueEntry;
@@ -39,11 +41,13 @@ final class Strangers
     private const array MEANS = [
         '~^console/chats/~' => ['chat' => 'talk'],
         '~^console/complaints/~' => ['complaint' => 'filed'],
+        '~^console/shift-complaints/~' => ['complaint' => 'ofShift'],
         '~^console/settings/devices/~' => ['device' => 'desk'],
         '~^console/files/credential/~' => ['file' => 'scan'],
         '~voice-notes/~' => ['file' => 'voice'],
         '~^console/shifts/\{shift\}/members/~' => ['member' => 'seat'],
-        '~^admin/partner/orders/\{order\}/report~' => ['order' => 'sampled'],
+        '~^admin/partner/orders/\{order\}/report~' => ['order' => 'sampled', 'upload' => 'scans', 'item' => 'report'],
+        '~/duty/(offers|patients)/~' => ['entry' => 'offered'],
     ];
 
     /** @var array<string, array<string, string>> login => the headers of the app */
@@ -82,10 +86,13 @@ final class Strangers
         $second = RosterFixtures::doctor(['DUT'], 'Second Doctor');
         $shift = RosterFixtures::live($doctor, [$second]);
         $seat = (string) RosterFixtures::seat($shift, $second)?->id;
+        // This one runs now, until the call begins.
+        $now = RosterFixtures::live($doctor, [$second], '2027-01-15 09:00', CallScene::AT);
         $chat = Factories\DoctorPortal\DoctorChatFactory::new()->create([...$of, 'consult_id' => $scene->consultId, 'origin' => 'report_followup'])->id;
         DB::table('doctor_chats')->where('id', $chat)->update(['assigned_doctor_id' => $doctor->id, 'assigned_at' => now(), 'status' => 'assigned']);
         $talk = Factories\DoctorPortal\DoctorChatFactory::new()->create($of)->id;
-        DB::table('doctor_chats')->where('id', $talk)->update(['assigned_doctor_id' => $doctor->id, 'assigned_at' => now(), 'status' => 'assigned']);
+        DB::table('doctor_chats')->where('id', $talk)->update(['claimed_shift_id' => $now->id, 'assigned_doctor_id' => $doctor->id, 'assigned_at' => now(), 'status' => 'assigned']);
+        $waiting = QueueEntry::factory()->create(['duty_shift_id' => $now->id]);
         // The call is over, and this doctor writes.
         $consult = Consult::query()->findOrFail($scene->consultId);
         $consult->update(['status' => 'in_progress', 'started_at' => now()]);
@@ -99,7 +106,8 @@ final class Strangers
         $version = RxFixtures::draft($consult->refresh());
         [$line, $hidden] = [RxFixtures::line($version, 'paracetamol'), RxFixtures::line($version, 'ibuprofen')];
         Factories\Prescriptions\PrescriptionVersionFactory::sign($version);
-        $paper = Factories\Doctors\DoctorCredentialFactory::new()->create(['doctor_id' => $doctor->id]);
+        $file = app(FileStore::class)->storeGenerated(ObjectPath::doctorCredential($doctor->id), '%PDF-1.4', 'application/pdf', createdBy: $login->id);
+        $paper = Factories\Doctors\DoctorCredentialFactory::new()->create(['doctor_id' => $doctor->id, 'file_id' => $file->id]);
         $voice = VisitAiFixtures::speaks($scene->bookingRow());
         $danger = Factories\Vault\ObservationFactory::new()->critical()->create($of);
 
@@ -119,7 +127,8 @@ final class Strangers
             'desk' => Factories\Foundation\DeviceSessionFactory::new()->create(['user_id' => $login->id])->id,
 
             'booking' => $scene->bookingId, 'consult' => $scene->consultId, 'doctor' => $doctor->id, 'chat' => $chat, 'talk' => $talk,
-            'entry' => QueueEntry::factory()->create(['duty_shift_id' => $shift->id, 'status' => 'offered', 'offered_doctor_id' => $doctor->id, 'offer_expires_at' => now()->addMinute()])->id,
+            'entry' => $waiting->id,
+            'offered' => QueueEntry::factory()->create(['duty_shift_id' => $now->id, 'status' => 'offered', 'offered_doctor_id' => $second->id, 'offer_expires_at' => now()->addMinute()])->id,
             'template' => Factories\DoctorPortal\DoctorTemplateFactory::new()->create(['doctor_id' => $doctor->id])->id,
             'favourite' => Factories\DoctorPortal\DoctorFavouriteFactory::new()->create(['doctor_id' => $doctor->id])->id,
             'access' => Factories\Foundation\EmergencyAccessFactory::new()->create([...$of, 'user_id' => $login->id, 'context_id' => $scene->consultId])->id,
@@ -138,15 +147,21 @@ final class Strangers
             'reminder' => Factories\Prescriptions\MedicationReminderFactory::new()->create([...$of, 'prescription_item_id' => $line->id])->getKey(),
             'complaint' => Factories\Support\ComplaintFactory::new()->create([...$of, 'raised_by' => $patient->id])->id,
             'filed' => Factories\Support\ComplaintFactory::new()->create(['person_id' => null, 'raised_by' => $login->id])->id,
+            'ofShift' => Factories\Support\ComplaintFactory::new()->create([
+                'person_id' => DB::table('bookings')->where('id', $waiting->booking_id)->value('person_id'), 'booking_id' => $waiting->booking_id,
+            ])->id,
             'statement' => Factories\Support\ComplaintStatementFactory::new()->create(['complaint_id' => Factories\Support\ComplaintFactory::new()->create([...$of, 'raised_by' => $patient->id, 'about_doctor_id' => $doctor->id])->id])->id,
             'thread' => Factories\Support\SupportThreadFactory::new()->create([...$of, 'user_id' => $patient->id])->id,
-            'incident' => Factories\Admin\IncidentFactory::new()->create()->id,
+            'incident' => Factories\Admin\IncidentFactory::new()->create(['duty_shift_id' => $now->id])->id,
 
             'item' => $item->id, 'file' => (string) $item->file_id,
+            'type' => (string) DB::table('observation_types')->where('code', 'potassium')->value('id'),
             'grant' => VaultFixtures::shareWithDoctor($item, $doctor->id),
             'upload' => Factories\Vault\UploadSessionFactory::new()->create([...$of, 'user_id' => $patient->id])->id,
+            'scans' => Factories\Vault\UploadSessionFactory::new()->create([...$of, 'user_id' => $clerk->id, 'service_order_id' => $sampled])->id,
+            'report' => VaultFixtures::item($person, ['service_order_id' => $sampled, 'source' => 'partner_lab'])->id,
             'value' => Factories\Vault\ObservationFactory::new()->create($of)->id,
-            'alert' => Factories\Vault\CriticalAlertFactory::new()->taken($doctor->id)->create(['observation_id' => $danger->id, 'duty_shift_id' => $shift->id])->id,
+            'alert' => Factories\Vault\CriticalAlertFactory::new()->taken($doctor->id)->create(['observation_id' => $danger->id, 'duty_shift_id' => $now->id, 'escalated_at' => now(), 'escalation' => 'no_outcome'])->id,
 
             'shift' => $shift->id, 'seat' => $seat,
             'request' => Factories\Doctors\DutyShiftSwapRequestFactory::new()->create(['duty_shift_member_id' => $seat, 'to_doctor_id' => $doctor->id, 'kind' => 'swap', 'colleague_answer' => 'waiting'])->id,
@@ -154,13 +169,14 @@ final class Strangers
             'credential' => $paper->id, 'scan' => (string) $paper->file_id, 'voice' => (string) $voice->file_id,
 
             // No ids: a part of an address that is a word.
-            'type' => 'potassium', 'part' => 'papers', 'kind' => 'summary', 'version' => '1', 'key' => 'ai_listening',
+            'part' => 'papers', 'kind' => 'summary', 'version' => '1', 'key' => 'ai_listening',
         ], [
             'patient' => [$patient, $neighbour],
             'doctor' => [$login, RosterFixtures::login(RosterFixtures::doctor(['DUT', 'SUP'], 'Nasrin Akter'))],
+            'line' => [RosterFixtures::login($second), RosterFixtures::login(RosterFixtures::doctor(['DUT', 'SUP'], 'Other Shift'))],
             // A supervisor stands before every alert, with a shift or without (plan-WP-18 decision 32): the stranger there is off duty.
             'alerts' => [$login, RosterFixtures::login(RosterFixtures::doctor(['DUT'], 'Off Duty'))],
-            'partner' => [ServiceFixtures::partnerLogin($lab), ServiceFixtures::partnerLogin(ServiceFixtures::lab())],
+            'partner' => [$clerk, ServiceFixtures::partnerLogin(ServiceFixtures::lab())],
         ], $own->id);
     }
 
@@ -171,6 +187,7 @@ final class Strangers
 
         return $this->pairs[match (true) {
             str_contains($uri, 'critical-alerts') => 'alerts',
+            str_contains($uri, 'duty/offers') || str_contains($uri, 'duty/patients') || str_ends_with($uri, 'swap-requests/{request}') => 'line',
             str_starts_with($uri, 'admin/partner/') => 'partner',
             str_starts_with($uri, 'console/') || str_contains($uri, '/doctor/') || str_contains($uri, '/duty/') => 'doctor',
             default => 'patient',
