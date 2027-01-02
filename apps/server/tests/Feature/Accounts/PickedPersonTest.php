@@ -185,7 +185,7 @@ it('answers nothing where there is no patient website: a guest, the API, a staff
 it('offers no new member to a login that may not open the family page', function (): void {
     [$user] = pickWorld();
     PeopleFixtures::web($user);
-    app()->instance(PermissionLookup::class, new class implements PermissionLookup
+    app()->bind(PermissionLookup::class, fn (): PermissionLookup => new class implements PermissionLookup
     {
         public function permissionsFor(User $user): array
         {

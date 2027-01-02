@@ -16,7 +16,7 @@ const files = (readdirSync(root, { recursive: true }) as string[])
             !/\.(test|d)\.tsx?$/.test(name) &&
             !GENERATED.test(name) &&
             // The addresses the server would give.
-            !/^kit\/((booking|money)\/test-fixtures|test\/help-samples)\.ts$/.test(
+            !/^(kit\/((booking|money)\/test-fixtures|test\/help-samples)|pages\/patient\/home-fixtures)\.ts$/.test(
                 name,
             ),
     )
