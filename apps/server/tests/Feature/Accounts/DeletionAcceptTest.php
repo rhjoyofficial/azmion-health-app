@@ -17,6 +17,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\SwitchedOff;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\TicketKind;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminPagesContract;
+use Tests\Support\BookingFixtures;
+use Tests\Support\CalendarFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
@@ -316,7 +319,7 @@ function dacCase(string $case): DataRightsRequest
             dacBlocker('open_critical_alert');
             break;
         case 'two words nobody knows':
-            dacBlocker('open_wallet_balance', 'live_booking', 'open_critical_alert');
+            dacBlocker('open_wallet_balance', 'open_something', 'open_critical_alert');
             break;
         case 'the map of today':
             DeletionFixtures::everythingIsBuilt('persons.id');
@@ -360,7 +363,7 @@ it('refuses with a sentence under the button and writes nothing', function (stri
 
     // The same as JSON: the code, never the word of the part that said no.
     $json = test()->postJson(dacPath($request).'/accept-deletion', ['typed' => $typed])->assertStatus(409)->assertJsonPath('code', $code);
-    foreach (['open_critical_alert', 'open_wallet_balance', 'live_booking', 'unhandled_'] as $word) {
+    foreach (['open_critical_alert', 'open_wallet_balance', 'open_something', 'unhandled_'] as $word) {
         expect((string) $json->getContent())->not->toContain($word);
     }
     expect(dacAll())->toBe($before);
@@ -639,9 +642,31 @@ it('says why the end is held up as a sentence', function (string $word, string $
 })->with([
     ['legal_hold', 'A legal hold is on this person.'],
     ['open_critical_alert', DAC_CRITICAL],
-    ['live_booking', DAC_OTHER],
+    ['live_booking', 'A consult is still booked. It must take place or be cancelled first.'],
+    ['live_order', 'An order is still open. It must end or be cancelled first.'],
     ['unhandled_wallets', DAC_OTHER],
 ]);
+
+it('names the day of the consult that stands in the way, and nothing else about it, when accepting and when the end is held up', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $doctor = CalendarFixtures::doctor();
+    // The next one is named, whichever was booked first.
+    foreach (['2027-01-25 09:00', '2027-01-18 09:00'] as $start) {
+        Booking::factory()->create(['person_id' => $person->id, 'slot_id' => BookingFixtures::slot($doctor, $start), 'status' => 'confirmed']);
+    }
+    $sentence = 'A consult on 18/01/2027 is still booked. It must take place or be cancelled first.';
+    $request = DeletionFixtures::asked($person, $user);
+    RightsFixtures::panel($this->admin, stepUp: true);
+
+    $answer = PeopleFixtures::form('post', dacPath($request).'/accept-deletion', ['typed' => dacTyped($request)], dacPath($request));
+
+    expect(PeopleFixtures::errors($answer))->toBe(['acceptDeletion' => DAC_BLOCKED.' '.$sentence]);
+
+    $request->forceFill(['status' => 'cancelled'])->save();
+    $off = DeletionFixtures::off($person, $user, ['stopped_at' => CarbonImmutable::now(), 'stopped_by' => 'live_booking']);
+    $page = PeopleFixtures::visit(dacPath($off))->assertOk()->viewData('page');
+    expect($page['props']['request']['switchedOff']['stopped']['reason'])->toBe($sentence);
+});
 
 it('says it in the language of whoever reads the page', function (): void {
     [$user, $person] = PeopleFixtures::patient();
@@ -665,7 +690,7 @@ it('asks for what the request says, not for what the form chose: a request of a 
 
 it('has words in both languages for every reason of the list', function (): void {
     foreach (['legal_hold', 'last_adult', 'consent_given', 'dependant_restorable', 'export_open', 'account_locked', 'number_move_open', 'no_manager',
-        'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed', 'other'] as $word) {
+        'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed', 'live_booking', 'live_booking_on', 'live_order', 'live_order_on', 'other'] as $word) {
         foreach (['en', 'bn'] as $locale) {
             expect(__("accounts_deletion.stop.{$word}", [], $locale))->not->toStartWith('accounts_deletion.');
         }
