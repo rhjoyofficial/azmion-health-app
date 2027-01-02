@@ -37,7 +37,7 @@ function w26nShown(User $user, string $url = '/app/settings/security'): ?array
 {
     PeopleFixtures::web($user);
     [$component, $props] = PeopleFixtures::page($url);
-    expect($component)->toBe('patient/settings/security')->and(AuthPagesContract::mismatches($component, $props))->toBe([])
+    expect($component)->toBe('patient/settings/security')->and(AuthPagesContract::mismatches('SecurityPageProps', $props))->toBe([])
         ->and(array_key_exists('numberMove', $props))->toBeTrue();
 
     return $props['numberMove'];

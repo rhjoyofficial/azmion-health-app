@@ -27,7 +27,7 @@ function w26nWaits(User $user): array
 {
     PeopleFixtures::web($user);
     [$component, $props] = PeopleFixtures::page('/app');
-    expect(AuthPagesContract::mismatches($component, $props))->toBe([])->and($props['waits']['isRead'])->toBeTrue();
+    expect($component)->toBe('patient/home')->and(AuthPagesContract::mismatches('PatientHomePageProps', $props))->toBe([])->and($props['waits']['isRead'])->toBeTrue();
 
     return array_values(array_filter($props['waits']['data'], fn (array $line): bool => $line['key'] === 'invitation'));
 }

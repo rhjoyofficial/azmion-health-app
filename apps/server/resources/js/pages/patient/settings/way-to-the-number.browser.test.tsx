@@ -49,17 +49,17 @@ const forgot: ForgotPinPageProps = {
         lostNumber: '/app/lost-number',
     },
 };
-const asked: [string, ReactElement][] = [
-    ['sign-in, number', <PatientSignIn {...signIn} step="phone" />],
-    ['sign-in, code', <PatientSignIn {...signIn} />],
-    ['forgot PIN, number', <ForgotPin {...forgot} step="phone" />],
-    ['forgot PIN, code', <ForgotPin {...forgot} />],
+const asked: [string, () => ReactElement][] = [
+    ['sign-in, number', () => <PatientSignIn {...signIn} step="phone" />],
+    ['sign-in, code', () => <PatientSignIn {...signIn} />],
+    ['forgot PIN, number', () => <ForgotPin {...forgot} step="phone" />],
+    ['forgot PIN, code', () => <ForgotPin {...forgot} />],
 ];
 
 describe.each(['bn', 'en'] as const)('on a small phone, %s', (locale) => {
     it.each(asked)('%s: the way fits and can be hit', async (_name, shown) => {
         await page.viewport(360, 800);
-        await renderKitPage(shown, { locale, largeText: true });
+        await renderKitPage(shown(), { locale, largeText: true });
 
         const way = screen.getByRole('link', {
             name: w(locale, 'auth.lost_number'),
