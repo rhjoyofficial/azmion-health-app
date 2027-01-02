@@ -7,6 +7,9 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Backups\BackupBook;
+use App\Modules\Foundation\Backups\BackupRefused;
+use App\Modules\Foundation\Backups\FilesCopy;
 use App\Modules\Foundation\Models\BackupRun;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -117,4 +120,59 @@ it('takes a deleted file away also after some nights that failed', function (): 
     Artisan::call('backup:files');
 
     expect($this->copies->exists(w25f_path($file)))->toBeFalse();
+});
+
+function w25f_running(int $startedMinutesAgo, int $movedMinutesAgo): BackupRun
+{
+    $now = test()->clock->now();
+
+    return BackupRun::factory()->create(['kind' => 'files_copy', 'target' => 'files', 'status' => 'running', 'started_at' => $now->subMinutes($startedMinutesAgo),
+        'finished_at' => null, 'error' => null, 'updated_at' => $now->subMinutes($movedMinutesAgo)]);
+}
+
+it('takes a run that was killed for broken before the next hour but one, and copies', function (): void {
+    $killed = w25f_running(60, 46);
+    $file = w25f_store($this->person, 'after the kill');
+
+    expect(Artisan::call('backup:files'))->toBe(0)
+        ->and($killed->refresh()->only(['status', 'error']))->toBe(['status' => 'failed', 'error' => 'never_finished'])
+        ->and($this->copies->exists(w25f_path($file)))->toBeTrue();
+});
+
+it('leaves a long run alone that still moves', function (): void {
+    $long = w25f_running(5 * 60, 44);
+
+    expect(Artisan::call('backup:files'))->toBe(1)->and($long->refresh()->status)->toBe('running');
+});
+
+it('says at the files it looks at that it still moves, and stops when it was taken for broken', function (): void {
+    $book = app(BackupBook::class);
+    $run = w25f_running(60, 30);
+    $book->stillGoing($run->id);
+    expect($run->refresh()->updated_at->equalTo($this->clock->now()))->toBeTrue();
+
+    $run->forceFill(['status' => 'failed'])->save();
+    expect(fn () => $book->stillGoing($run->id))->toThrow(BackupRefused::class);
+
+    w25f_store($this->person, 'one');
+    $two = w25f_store($this->person, 'two');
+    $seen = 0;
+    $count = function () use (&$seen): void {
+        $seen++;
+    };
+    app(FilesCopy::class)->add(null, $count);
+    expect($seen)->toBe(2);
+    DB::table('files')->where('id', $two->id)->update(['deleted_at' => $this->clock->now()->subDays(40)]);
+    app(FilesCopy::class)->removeDeleted(null, $this->clock->now(), 35, $count);
+    expect($seen)->toBe(3);
+});
+
+it('gives the sign also when the command runs', function (): void {
+    w25f_store($this->person, 'one');
+    $signs = 0;
+    DB::listen(function ($query) use (&$signs): void {
+        $signs += preg_match('/^update "backup_runs" set "updated_at" = \?/', $query->sql);
+    });
+
+    expect(Artisan::call('backup:files'))->toBe(0)->and($signs)->toBe(1);
 });
