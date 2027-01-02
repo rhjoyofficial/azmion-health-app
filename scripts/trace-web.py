@@ -10,7 +10,7 @@ What it reads, all of it from files:
 Signs that do not come from the map, so that a wrong line of it is found:
   tables whose model no code uses; a requirement such a model names may not be called "built"
   settings that no code reads; rows of the personal data map that are not implemented
-  screens whose page names them; addresses of spec/05 for the phone apps that the contract does not have
+  pages that call themselves a placeholder; screens whose page names them; addresses of spec/05 for the phone apps that the contract does not have
 It proves that a test exists and holds cases, not that the test is a good one: that was read by a person (plan-WP-26, part 1).
 A requirement without a line, a line without a requirement, a dead path and a contradiction are faults: exit 1.
 """
@@ -78,11 +78,14 @@ def screens() -> dict[str, str]:
     return found
 
 
+def page_files() -> list[Path]:
+    files = sorted((SERVER / "resources/js/pages").rglob("*.tsx"))
+    return [p for p in files if ".test." not in p.name and "/dev/" not in p.as_posix()]
+
+
 def pages_that_name() -> dict[str, str]:
     named: dict[str, str] = {}
-    for path in sorted((SERVER / "resources/js/pages").rglob("*.tsx")):
-        if ".test." in path.name or "/dev/" in path.as_posix():
-            continue
+    for path in page_files():
         for key in re.findall(r"\b(?:WB|DC|AD|DOC)-\d+\b", text(path)):
             named.setdefault(key, path.relative_to(SERVER).as_posix())
     return named
@@ -121,7 +124,7 @@ def read_map() -> dict[str, dict]:
             faults.append(f"{key}: twice in {MAP.name}")
         if state not in STATES:
             faults.append(f"{key}: no such state '{state}'")
-        entry = {"state": state, "note": note, "code": [], "tests": [], "cases": 0}
+        entry = {"state": state, "note": note, "code": [], "tests": []}
         for word in [] if code == "-" else code.split():
             path = code_path(word)
             if path is None:
@@ -137,15 +140,20 @@ def read_map() -> dict[str, dict]:
             if count == 0:
                 faults.append(f"{key}: no case in {word}")
             entry["tests"].append(path)
-            entry["cases"] += count
         if state in ("built", "page") and not (entry["code"] and entry["tests"]):
             faults.append(f"{key}: '{state}' without code or without a test")
+        if state in ("built", "page") and any(map(placeholder, entry["code"])):
+            faults.append(f"{key}: '{state}', but its page is a placeholder")
         if state in ("half", "missing", "app", "measure") and not note:
             faults.append(f"{key}: '{state}' without a word why")
         if state == "missing" and (entry["code"] or entry["tests"]):
             faults.append(f"{key}: 'missing', but names code")
         lines[key] = entry
     return lines
+
+
+def placeholder(path: Path) -> bool:
+    return path.suffix == ".tsx" and "placeholder until" in text(path)[:400]
 
 
 def models_nobody_uses() -> list[tuple[str, list[str]]]:
@@ -277,6 +285,7 @@ def main(argv: list[str]) -> int:
     page += [
         "## Signs found in the code itself", "",
         "- **Tables whose model nothing uses:** " + ", ".join(f"{m} ({', '.join(i) or 'no id'})" for m, i in unused) + ".",
+        "- **Pages that are a placeholder:** " + (", ".join(f"`{name_of(p)}`" for p in page_files() if placeholder(p)) or "none") + ".",
         "- **Settings that nothing reads:** " + ", ".join(f"`{k}`" for k in settings_nobody_reads())
         + ". An admin can change them and nothing happens.",
         "- **Rows of the personal data map that are not implemented:** " + (", ".join(personal_rows_open()) or "none") + ".",
@@ -286,16 +295,16 @@ def main(argv: list[str]) -> int:
     ]
 
     def table(keys: list[str]) -> list[str]:
-        rows = ["| Id | Weight | What | State | Where | Proved by | Cases |", "|---|---|---|---|---|---|---|"]
+        rows = ["| Id | Weight | What | State | Where | Proved by |", "|---|---|---|---|---|---|"]
         for k in keys:
             entry = lines.get(k)
             if entry is None:
-                rows.append(f"| {k} | {wanted[k][0]} | {short(wanted[k][1], 70)} | **no line** | | | |")
+                rows.append(f"| {k} | {wanted[k][0]} | {short(wanted[k][1], 70)} | **no line** | | |")
                 continue
             state = entry["state"] if entry["state"] == "built" else f"**{entry['state']}**"
             rows.append(
                 f"| {k} | {wanted[k][0]} | {short(wanted[k][1], 70)} | {state} | {', '.join(map(name_of, entry['code'])) or '-'} | "
-                f"{', '.join(map(name_of, entry['tests'])) or '-'} | {entry['cases'] or '-'} |")
+                f"{', '.join(map(name_of, entry['tests'])) or '-'} |")
         return rows + [""]
 
     for code, title in GROUPS.items():

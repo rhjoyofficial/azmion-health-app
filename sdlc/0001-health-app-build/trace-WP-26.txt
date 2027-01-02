@@ -208,7 +208,7 @@ FR-EDU-06 | built | Education/Actions/Upload/TakePiece | Education/FilmUpload Ed
 FR-WEB-01 | built | Web/Http/Controllers/HomeController | Web/SiteHome Web/SiteCmsPages Web/SiteHardening |
 FR-WEB-02 | built | Web/Http/Controllers/BlogController | Web/SiteBlog |
 FR-WEB-03 | built | Admin/Actions/SetLegalDraft | Web/SiteLegal Admin/CmsLegalDraft |
-FR-WEB-04 | built | resources/js/pages/patient/home.tsx | tests/site/call-journeys.mjs Booking/BookConsult | The one walk from the sign-up to the receipt in one piece is new: journey J1
+FR-WEB-04 | half | resources/js/pages/patient/home.tsx | tests/site/call-journeys.mjs Booking/BookConsult | Every step has its page, but the first page after the sign-in (WB-17) is a building-site sign: no next consult, no way to book, no help in danger. It is being built (wp/26-home). The walk in one piece is journey J1
 FR-WEB-05 | app | - | - | WP-27 to WP-32
 FR-WEB-06 | half | Core/Ui/UiPreferences | Web/SitePageBytes tests/site/page-journeys.mjs | Pages and pictures are light. A call in low-data mode does not begin without the camera: nothing reads `low_data.video_off_by_default`
 FR-WEB-07 | built | resources/js/kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx Ui/UiPreferences |

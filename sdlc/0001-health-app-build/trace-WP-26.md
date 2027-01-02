@@ -4,7 +4,7 @@ Written by `python scripts/trace-web.py` from the files; do not change it by han
 
 | Kind | Built | Half | Missing | Phone apps | To be measured | Decision only | All |
 |---|---|---|---|---|---|---|---|
-| Functional | 149 | 8 | 11 | 6 | 0 | 0 | 174 |
+| Functional | 148 | 9 | 11 | 6 | 0 | 0 | 174 |
 | Business rules | 14 | 0 | 0 | 0 | 0 | 0 | 14 |
 | Non-functional | 6 | 2 | 0 | 0 | 4 | 0 | 12 |
 | Change requests | 36 | 1 | 0 | 2 | 2 | 3 | 44 |
@@ -38,6 +38,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 | FR-AID-02 | M | listen silently to the call (D1) and keep a live transcript | The text comes from the sealed pieces of the recording, minutes later. A live text is 20c |
 | FR-AID-08 | M | run on a swappable AI vendor, including a self-hosted option | Only the practice AI stands behind the contract. No second vendor and no own machine has been tried (20c; the key is Joy's, K3) |
 | FR-BNC-02 | M | apply perk tiers (settings) | The steps of the shop and their discount stand. Without the link no patient can be on one |
+| FR-WEB-04 | M | let patients book and take calls on the website | Every step has its page, but the first page after the sign-in (WB-17) is a building-site sign: no next consult, no way to book, no help in danger. It is being built (wp/26-home). The walk in one piece is journey J1 |
 | FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | Pages and pictures are light. A call in low-data mode does not begin without the camera: nothing reads `low_data.video_off_by_default` |
 | NFR-01 | - | Security: OWASP ASVS level 2 practices; server-side authorisation on every record; secrets only in .env (Joy ... | Parts are proven package by package. One look over the whole, with the list of ASVS level 2: part 26d |
 | NFR-05 | - | Availability: design for 99.5% (measured only after deployment); every service has a health endpoint | Every service has a check; who watches it is FR-FND-07 |
@@ -46,353 +47,354 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 ## Signs found in the code itself
 
 - **Tables whose model nothing uses:** AiLivePrompt (FR-AID-03), BionicCustomer (FR-BNC-01), CustomerType (FR-BNC-06), CorporateAccount (no id), EntitlementUsage (no id), InsuranceClaim (FR-SVC-08), Package (FR-SVC-06), PackagePurchase (no id), Plan (FR-SVC-07), PlanMember (no id), PlanSubscription (no id).
+- **Pages that are a placeholder:** `pages/patient/home.tsx`.
 - **Settings that nothing reads:** `ai.live_batch_ms`, `ai.prompt_min_gap_seconds`, `api.v1_sunset_days`, `consult.types`, `low_data.video_off_by_default`, `notifications.lock_screen_detail`, `payments.gateway_fee_on_refund`, `support.first_reply_hours`, `vault.ocr`, `ai.indicator`, `doctor.live_prompts`, `doctor.live_transcript`. An admin can change them and nothing happens.
 - **Rows of the personal data map that are not implemented:** package_purchases.person_id, plan_members.person_id, plan_subscriptions.holder_user_id, insurance_claims.person_id, entitlement_usages.person_id, bionic_links.user_id.
 - **Addresses for the phone apps:** the contract describes 209. Of those spec/05 names for patients and doctors these are not there yet: Foundation and security 2 of 6; Accounts, family and consent 3 of 48; Doctors and schedules 6 of 14; Find and book 1 of 17; Calls 18 of 18; Prescription 17 of 17; Health record vault 13 of 22; Payments (sandbox) 6 of 17; Notifications, trust and support 2 of 15; Doctor portal 21 of 26; Admin and settings 2 of 2; The two AIs 8 of 14; Services (sample partners) 14 of 17; Bionic perks (sample shop) 3 of 8. A page of the web does not need them (WP-27).
 
 ## Foundation
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-FND-01 | M | have one role-and-permission model used by every app and API | built | Core/Auth/BasePolicy, Foundation/Actions/UpdateRolePermissions | RouteCoverageTest, Foundation/PermissionCatalogueTest, Foundation/PermissionGateTest | 57 |
-| FR-FND-02 | M | write an audit log entry for every create/change/delete of health, ... | built | Core/Audit/AuditLogger | Core/Audit/AuditLoggerTest, Core/Audit/AuditTrailActionsTest, Admin/Audit/AuditIndexTest | 15 |
-| FR-FND-03 | M | encrypt data in transit (HTTPS/WSS/SRTP) and sensitive fields and ... | built | Core/Crypto/BlindIndex, Core/Files/EnvelopeCipher | tests/Unit/Core/Files/EnvelopeCipherTest, Core/Files/SealedFilesTest, Foundation/SessionEncryptDefaultTest | 10 |
-| FR-FND-04 | M | turn two-step login ON by default for every user of every role; only ... | built | Foundation/Actions/EnableTwoStep, Foundation/Actions/DisableTwoStep | Foundation/TwoStepTest, Foundation/TwoStepRoleGuardTest | 18 |
-| FR-FND-05 | M | rate-limit logins, OTP sends, forms and public APIs | built | Core/Http/RateLimits | Foundation/RateLimitTest, Foundation/CodesPerDayTest, Foundation/CodeRequestTest | 49 |
-| FR-FND-06 | M | back up the database and files on a schedule and prove a restore | built | Foundation/Backups/Replay, infra/local/backup/try.sh | Foundation/Backups/RestoreCheckTest, Foundation/Backups/RestoreDoorTest, Foundation/Backups/ReplayTest | 41 |
-| FR-FND-07 | S | monitor uptime of web, API, call server and AI service | **half** | Core/Health/HealthReport, Foundation/Jobs/WatchBackupsJob | Health/HealthChecksTest, Health/HealthEndpointTest, Foundation/Backups/WatchBackupsTest | 31 |
-| FR-FND-08 | M | keep records in FHIR-shaped structures (patient, encounter, ... | built | Accounts/Support/Export/FhirShape | Accounts/ExportFilesTest, Accounts/ExportTest, Vault/VaultExportTest | 37 |
-| FR-FND-09 | M | delete data automatically when its retention setting expires, with a ... | built | Core/DataRights/Retention/RetentionNight | Core/DataRights/Retention/RetentionNightTest, Core/DataRights/Retention/RetentionRulesTest, Core/DataRights/HealthRecord/HealthRecordEndsTest | 38 |
-| FR-FND-10 | M | keep all data and files movable to a Bangladesh server by ... | built | Core/Files/FileStore, Core/Files/Bucket | Core/Files/FileStoreTest, Core/Files/BucketStoreTest | 29 |
-| FR-FND-11 | M | run in a sample data mode that seeds and resets the full test data set | built | Core/Sample/SampleData | Core/Sample/SampleCommandsTest, Core/Sample/SampleModeTest, Sample/SampleDataTest | 38 |
-| FR-FND-12 | S | detect fraud signals: many accounts per device, repeated refunds, ... | built | Foundation/Jobs/FraudScanJob, Foundation/Fraud/DeviceLogins | Foundation/Fraud/FraudRulesTest, Foundation/Fraud/FraudPageTest | 28 |
-| FR-FND-13 | M | expose one versioned REST API with an OpenAPI description for the apps | **half** | openapi/openapi.yaml | Health/OpenApiContractTest, Accounts/AccountsOpenApiTest, Foundation/SignInOpenApiTest | 17 |
-| FR-FND-14 | M | give an emergency access path that opens a record only with a written ... | built | DoctorPortal/Actions/Emergency/OpenEmergencyAccess, Admin/Actions/Emergency/ReviewEmergencyAccess | DoctorPortal/EmergencyAccessTest, DoctorPortal/EmergencyRoutesTest, Admin/EmergencyReviewTest | 33 |
-| FR-FND-15 | M | in sample data mode, create one ready test login for EVERY role in ... | built | database/sample/LoginsSample | Sample/SampleDataTest, Foundation/SignInFlowMatrixTest | 38 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-FND-01 | M | have one role-and-permission model used by every app and API | built | Core/Auth/BasePolicy, Foundation/Actions/UpdateRolePermissions | RouteCoverageTest, Foundation/PermissionCatalogueTest, Foundation/PermissionGateTest |
+| FR-FND-02 | M | write an audit log entry for every create/change/delete of health, ... | built | Core/Audit/AuditLogger | Core/Audit/AuditLoggerTest, Core/Audit/AuditTrailActionsTest, Admin/Audit/AuditIndexTest |
+| FR-FND-03 | M | encrypt data in transit (HTTPS/WSS/SRTP) and sensitive fields and ... | built | Core/Crypto/BlindIndex, Core/Files/EnvelopeCipher | tests/Unit/Core/Files/EnvelopeCipherTest, Core/Files/SealedFilesTest, Foundation/SessionEncryptDefaultTest |
+| FR-FND-04 | M | turn two-step login ON by default for every user of every role; only ... | built | Foundation/Actions/EnableTwoStep, Foundation/Actions/DisableTwoStep | Foundation/TwoStepTest, Foundation/TwoStepRoleGuardTest |
+| FR-FND-05 | M | rate-limit logins, OTP sends, forms and public APIs | built | Core/Http/RateLimits | Foundation/RateLimitTest, Foundation/CodesPerDayTest, Foundation/CodeRequestTest |
+| FR-FND-06 | M | back up the database and files on a schedule and prove a restore | built | Foundation/Backups/Replay, infra/local/backup/try.sh | Foundation/Backups/RestoreCheckTest, Foundation/Backups/RestoreDoorTest, Foundation/Backups/ReplayTest |
+| FR-FND-07 | S | monitor uptime of web, API, call server and AI service | **half** | Core/Health/HealthReport, Foundation/Jobs/WatchBackupsJob | Health/HealthChecksTest, Health/HealthEndpointTest, Foundation/Backups/WatchBackupsTest |
+| FR-FND-08 | M | keep records in FHIR-shaped structures (patient, encounter, ... | built | Accounts/Support/Export/FhirShape | Accounts/ExportFilesTest, Accounts/ExportTest, Vault/VaultExportTest |
+| FR-FND-09 | M | delete data automatically when its retention setting expires, with a ... | built | Core/DataRights/Retention/RetentionNight | Core/DataRights/Retention/RetentionNightTest, Core/DataRights/Retention/RetentionRulesTest, Core/DataRights/HealthRecord/HealthRecordEndsTest |
+| FR-FND-10 | M | keep all data and files movable to a Bangladesh server by ... | built | Core/Files/FileStore, Core/Files/Bucket | Core/Files/FileStoreTest, Core/Files/BucketStoreTest |
+| FR-FND-11 | M | run in a sample data mode that seeds and resets the full test data set | built | Core/Sample/SampleData | Core/Sample/SampleCommandsTest, Core/Sample/SampleModeTest, Sample/SampleDataTest |
+| FR-FND-12 | S | detect fraud signals: many accounts per device, repeated refunds, ... | built | Foundation/Jobs/FraudScanJob, Foundation/Fraud/DeviceLogins | Foundation/Fraud/FraudRulesTest, Foundation/Fraud/FraudPageTest |
+| FR-FND-13 | M | expose one versioned REST API with an OpenAPI description for the apps | **half** | openapi/openapi.yaml | Health/OpenApiContractTest, Accounts/AccountsOpenApiTest, Foundation/SignInOpenApiTest |
+| FR-FND-14 | M | give an emergency access path that opens a record only with a written ... | built | DoctorPortal/Actions/Emergency/OpenEmergencyAccess, Admin/Actions/Emergency/ReviewEmergencyAccess | DoctorPortal/EmergencyAccessTest, DoctorPortal/EmergencyRoutesTest, Admin/EmergencyReviewTest |
+| FR-FND-15 | M | in sample data mode, create one ready test login for EVERY role in ... | built | database/sample/LoginsSample | Sample/SampleDataTest, Foundation/SignInFlowMatrixTest |
 
 ## Accounts, family, consent
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-ACC-01 | M | let a patient sign up with phone number and one-time code (in testing ... | built | Accounts/Actions/RegisterPatient, Foundation/Actions/RequestCode | Accounts/RegisterPatientTest, Foundation/CodeVerifyTest, Foundation/MessageLogRouteTest | 41 |
-| FR-ACC-02 | M | hold a patient profile: name, birth date, sex, district/upazila, ... | built | Accounts/Actions/Profile/UpdateProfile, Accounts/Actions/Profile/SaveIdentity | Accounts/ProfileTest, Accounts/IdentityTest, Accounts/AllergyConditionTest | 43 |
-| FR-ACC-03 | M | allow dependant profiles inside an account and linked adult accounts ... | built | Accounts/Actions/Family/AddDependant, Accounts/Actions/Access/SetSharing | Accounts/DependantTest, Accounts/SharingTest, Accounts/PersonAccessMatrixTest | 84 |
-| FR-ACC-04 | M | let a caregiver act for a patient with an "acting for" bar always ... | built | Accounts/Actions/Caregivers/InviteCaregiver, kit/navigation/bars.tsx | Accounts/CaregiverLinkTest, Accounts/ActingForAuditTest, kit/navigation/parts.test.tsx | 48 |
-| FR-ACC-05 | M | treat a person under the "own account age" (setting, default 16, ... | built | Accounts/Actions/Moves/StartOwnAccountMove | Accounts/OwnAccountMoveTest, Accounts/OwnAccountStartTest, Calls/GateTest | 57 |
-| FR-ACC-06 | M | take sign-up consent in at most TWO ticks (DR-02): tick 1 required = ... | built | Accounts/Actions/RecordConsentTicks | Accounts/ConsentReachTest, Accounts/RecordConsentTest, Accounts/OptionalConsentTest | 44 |
-| FR-ACC-07 | M | take a consent for each consultation (BMDC 5.4), recorded with the ... | built | Accounts/Actions/Consent/GiveConsultConsent | Calls/GateTest, Booking/BookConsultStatementsTest, Calls/SpokenConsentTest | 24 |
-| FR-ACC-08 | M | ask for consent again when a consent text changes, at the next login | built | Accounts/Actions/Consent/PublishConsentText, Accounts/Actions/Consent/RenewConsent | Accounts/ReConsentTest, Accounts/ConsentGateRoutesTest, Accounts/DependantReConsentTest | 39 |
-| FR-ACC-09 | M | switch every screen between Bangla and English | built | kit/i18n/messages.ts | Ui/TranslationsTest, Ui/LocaleTest, Ui/LangPlaceholdersTest | 17 |
-| FR-ACC-10 | M | give privacy controls: who sees what in family and with doctors | built | Accounts/Actions/Access/HideItem | Accounts/HiddenItemTest, Vault/HiddenValueTest, Prescriptions/HiddenConsultTest | 36 |
-| FR-ACC-11 | M | give data rights: download my data, ask for correction, ask for ... | built | Accounts/Actions/DataRights/MakeDataRequest, Accounts/Actions/DataRights/EraseAccount | Accounts/ExportTest, Accounts/CorrectionTest, Accounts/ErasureTest | 66 |
-| FR-ACC-12 | M | lock the patient app AND the doctor app with a PIN or fingerprint / ... | **app** | Foundation/Actions/SetPin | Foundation/PinTest | 12 |
-| FR-ACC-13 | M | list the devices logged in; a new device needs code + PIN | built | Foundation/Actions/StartDeviceSession, Foundation/Actions/RevokeDeviceSession | Foundation/DeviceSessionTest, Foundation/TokenTest | 21 |
-| FR-ACC-14 | M | move an account safely to a new phone number | built | Accounts/Actions/StartPhoneChange, Accounts/Actions/Moves/StartSupportNumberMove | Accounts/PhoneChangeTest, Accounts/SupportNumberMoveTest, Accounts/NumberMoveWaitTest | 43 |
-| FR-ACC-15 | M | log every consent given or withdrawn | built | Accounts/Actions/Consent/RecordConsent | Accounts/ConsentLogTest, Accounts/WithdrawConsentTest | 24 |
-| FR-ACC-16 | M | let a family group hold several adults, each with their OWN login, ... | built | Accounts/Actions/Family/InviteFamilyAdult | Accounts/FamilyGroupTest, Accounts/HolderTransferTest, Accounts/FamilyLeaveTest | 37 |
-| FR-ACC-17 | S | show a profile completeness percentage from the fields filled; under ... | built | Accounts/Actions/Profile/ComputeCompleteness | Accounts/ProfileTest, kit/accounts/completeness-bar.test.tsx | 28 |
-| FR-ACC-18 | M | let a patient (or the family adult for a dependant) withdraw AI ... | built | Accounts/Actions/Consent/SetAiListening | Accounts/AiListeningTest, AI/TakenBackTest, AI/ConsentGateTest | 27 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-ACC-01 | M | let a patient sign up with phone number and one-time code (in testing ... | built | Accounts/Actions/RegisterPatient, Foundation/Actions/RequestCode | Accounts/RegisterPatientTest, Foundation/CodeVerifyTest, Foundation/MessageLogRouteTest |
+| FR-ACC-02 | M | hold a patient profile: name, birth date, sex, district/upazila, ... | built | Accounts/Actions/Profile/UpdateProfile, Accounts/Actions/Profile/SaveIdentity | Accounts/ProfileTest, Accounts/IdentityTest, Accounts/AllergyConditionTest |
+| FR-ACC-03 | M | allow dependant profiles inside an account and linked adult accounts ... | built | Accounts/Actions/Family/AddDependant, Accounts/Actions/Access/SetSharing | Accounts/DependantTest, Accounts/SharingTest, Accounts/PersonAccessMatrixTest |
+| FR-ACC-04 | M | let a caregiver act for a patient with an "acting for" bar always ... | built | Accounts/Actions/Caregivers/InviteCaregiver, kit/navigation/bars.tsx | Accounts/CaregiverLinkTest, Accounts/ActingForAuditTest, kit/navigation/parts.test.tsx |
+| FR-ACC-05 | M | treat a person under the "own account age" (setting, default 16, ... | built | Accounts/Actions/Moves/StartOwnAccountMove | Accounts/OwnAccountMoveTest, Accounts/OwnAccountStartTest, Calls/GateTest |
+| FR-ACC-06 | M | take sign-up consent in at most TWO ticks (DR-02): tick 1 required = ... | built | Accounts/Actions/RecordConsentTicks | Accounts/ConsentReachTest, Accounts/RecordConsentTest, Accounts/OptionalConsentTest |
+| FR-ACC-07 | M | take a consent for each consultation (BMDC 5.4), recorded with the ... | built | Accounts/Actions/Consent/GiveConsultConsent | Calls/GateTest, Booking/BookConsultStatementsTest, Calls/SpokenConsentTest |
+| FR-ACC-08 | M | ask for consent again when a consent text changes, at the next login | built | Accounts/Actions/Consent/PublishConsentText, Accounts/Actions/Consent/RenewConsent | Accounts/ReConsentTest, Accounts/ConsentGateRoutesTest, Accounts/DependantReConsentTest |
+| FR-ACC-09 | M | switch every screen between Bangla and English | built | kit/i18n/messages.ts | Ui/TranslationsTest, Ui/LocaleTest, Ui/LangPlaceholdersTest |
+| FR-ACC-10 | M | give privacy controls: who sees what in family and with doctors | built | Accounts/Actions/Access/HideItem | Accounts/HiddenItemTest, Vault/HiddenValueTest, Prescriptions/HiddenConsultTest |
+| FR-ACC-11 | M | give data rights: download my data, ask for correction, ask for ... | built | Accounts/Actions/DataRights/MakeDataRequest, Accounts/Actions/DataRights/EraseAccount | Accounts/ExportTest, Accounts/CorrectionTest, Accounts/ErasureTest |
+| FR-ACC-12 | M | lock the patient app AND the doctor app with a PIN or fingerprint / ... | **app** | Foundation/Actions/SetPin | Foundation/PinTest |
+| FR-ACC-13 | M | list the devices logged in; a new device needs code + PIN | built | Foundation/Actions/StartDeviceSession, Foundation/Actions/RevokeDeviceSession | Foundation/DeviceSessionTest, Foundation/TokenTest |
+| FR-ACC-14 | M | move an account safely to a new phone number | built | Accounts/Actions/StartPhoneChange, Accounts/Actions/Moves/StartSupportNumberMove | Accounts/PhoneChangeTest, Accounts/SupportNumberMoveTest, Accounts/NumberMoveWaitTest |
+| FR-ACC-15 | M | log every consent given or withdrawn | built | Accounts/Actions/Consent/RecordConsent | Accounts/ConsentLogTest, Accounts/WithdrawConsentTest |
+| FR-ACC-16 | M | let a family group hold several adults, each with their OWN login, ... | built | Accounts/Actions/Family/InviteFamilyAdult | Accounts/FamilyGroupTest, Accounts/HolderTransferTest, Accounts/FamilyLeaveTest |
+| FR-ACC-17 | S | show a profile completeness percentage from the fields filled; under ... | built | Accounts/Actions/Profile/ComputeCompleteness | Accounts/ProfileTest, kit/accounts/completeness-bar.test.tsx |
+| FR-ACC-18 | M | let a patient (or the family adult for a dependant) withdraw AI ... | built | Accounts/Actions/Consent/SetAiListening | Accounts/AiListeningTest, AI/TakenBackTest, AI/ConsentGateTest |
 
 ## Doctors
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-DOC-01 | M | let a doctor register with BMDC number, degrees, speciality, documents | built | Doctors/Actions/Application/SubmitApplication | Doctors/Apply/SubmitApplicationTest, Doctors/Journeys/ApplyJourneyTest | 13 |
-| FR-DOC-02 | M | approve or reject doctors with a checklist and reason | built | Doctors/Actions/Review/DecideApplication | Doctors/Review/DecideApplicationTest, Doctors/Review/SecondApproverTest | 29 |
-| FR-DOC-03 | M | store credential expiry dates and warn before expiry; block when ... | built | Doctors/Actions/Review/ExpireCredentials, Doctors/Actions/Review/WarnCredentials | Doctors/Review/ExpiryTest, Doctors/Review/CredentialDatesTest | 19 |
-| FR-DOC-04 | M | let a doctor set weekly schedules, slot length, breaks, leave | built | Doctors/Actions/Schedule/SaveWeeklyPlan | Doctors/SaveWeeklyPlanTest, Doctors/ScheduleExceptionsTest, Doctors/ReconcileSlotsTest | 46 |
-| FR-DOC-05 | M | run a duty roster with shifts, duty doctors and a supervisor | built | Doctors/Actions/Roster/PublishShift | Doctors/RosterTest, Doctors/DutyRolesTest, Booking/Duty/BoardTest | 35 |
-| FR-DOC-06 | M | manage departments and specialities | built | Doctors/Actions/Catalogue/SaveSpeciality | Doctors/Catalogue/CatalogueTest, Doctors/SpecialitySeatTest | 24 |
-| FR-DOC-07 | M | show on every doctor profile: name, qualification, BMDC no., ... | built | Core/Directory/PublicDoctorDirectory | Web/SiteDoctorsTest, Doctors/Directory/PublicDoctorsTest, Calls/CallPageTest | 42 |
-| FR-DOC-08 | S | let a doctor be told "credential due" and upload renewals | built | Doctors/Actions/Application/UploadCredential, Doctors/Actions/Review/DecideCredential | Doctors/Review/RenewalTest, Doctors/Apply/OwnCredentialsTest | 21 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-DOC-01 | M | let a doctor register with BMDC number, degrees, speciality, documents | built | Doctors/Actions/Application/SubmitApplication | Doctors/Apply/SubmitApplicationTest, Doctors/Journeys/ApplyJourneyTest |
+| FR-DOC-02 | M | approve or reject doctors with a checklist and reason | built | Doctors/Actions/Review/DecideApplication | Doctors/Review/DecideApplicationTest, Doctors/Review/SecondApproverTest |
+| FR-DOC-03 | M | store credential expiry dates and warn before expiry; block when ... | built | Doctors/Actions/Review/ExpireCredentials, Doctors/Actions/Review/WarnCredentials | Doctors/Review/ExpiryTest, Doctors/Review/CredentialDatesTest |
+| FR-DOC-04 | M | let a doctor set weekly schedules, slot length, breaks, leave | built | Doctors/Actions/Schedule/SaveWeeklyPlan | Doctors/SaveWeeklyPlanTest, Doctors/ScheduleExceptionsTest, Doctors/ReconcileSlotsTest |
+| FR-DOC-05 | M | run a duty roster with shifts, duty doctors and a supervisor | built | Doctors/Actions/Roster/PublishShift | Doctors/RosterTest, Doctors/DutyRolesTest, Booking/Duty/BoardTest |
+| FR-DOC-06 | M | manage departments and specialities | built | Doctors/Actions/Catalogue/SaveSpeciality | Doctors/Catalogue/CatalogueTest, Doctors/SpecialitySeatTest |
+| FR-DOC-07 | M | show on every doctor profile: name, qualification, BMDC no., ... | built | Core/Directory/PublicDoctorDirectory | Web/SiteDoctorsTest, Doctors/Directory/PublicDoctorsTest, Calls/CallPageTest |
+| FR-DOC-08 | S | let a doctor be told "credential due" and upload renewals | built | Doctors/Actions/Application/UploadCredential, Doctors/Actions/Review/DecideCredential | Doctors/Review/RenewalTest, Doctors/Apply/OwnCredentialsTest |
 
 ## Find and book
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-BKG-01 | M | list doctors with search and filters (speciality, language, fee, ... | built | Core/Directory/PublicDoctorDirectory | Booking/Danger/FindDoctorTest, Doctors/Directory/DoctorDirectoryTest, Web/SiteDoctorInputTest | 39 |
-| FR-BKG-02 | M | book a scheduled consult in a free slot; a slot is never double-booked | built | Booking/Actions/Booking/BookConsult | Booking/BookConsultTest, Schema/Concurrency/Wp12BookingRaceTest | 40 |
-| FR-BKG-03 | M | run an instant GP queue to the first free duty doctor, showing the ... | built | Booking/Actions/Queue/RunQueue | Booking/Queue/RunQueueTest, Booking/Queue/AcceptOfferTest, Booking/Queue/DoctorNowOfferTest | 29 |
-| FR-BKG-04 | M | show honest availability: only bookable when a doctor is really on ... | built | Doctors/Actions/Roster/SetDutyStatus, Booking/Actions/Queue/ReadQueue | Doctors/DutyStatusTest, Doctors/RecomputeBookabilityTest, Booking/Queue/JoinQueueTest | 37 |
-| FR-BKG-05 | M | let patients reschedule and cancel under settings rules | built | Booking/Actions/Booking/MoveBooking, Booking/Actions/Booking/CancelBooking | Booking/Change/MoveBookingTest, Booking/Change/CancelBookingTest | 36 |
-| FR-BKG-06 | M | remind before the consult (push, SMS log, in-app) | built | Support/Reminders/BookingReminders | Support/BookingRemindersTest, Support/PlannedRemindersTest | 34 |
-| FR-BKG-07 | M | collect a pre-visit symptom form | built | Booking/Actions/Intake/SaveIntake | Booking/Intake/SaveIntakeTest, Booking/Intake/ReadIntakeTest | 20 |
-| FR-BKG-08 | M | accept a Bangla voice note at intake (record + play; AI summary in ... | built | Booking/Actions/Intake/SaveVoiceNote, AI/Work/VoiceNoteWork | Booking/Intake/VoiceNoteTest, AI/BriefTest | 31 |
-| FR-BKG-09 | S | support referral and second opinion between doctors with the ... | built | Booking/Actions/Referrals/ProposeReferral | Booking/Referrals/ProposeReferralTest, Booking/Referrals/BookReferralTest, Booking/Referrals/DoctorReferralFormTest | 25 |
-| FR-BKG-10 | C | book an in-person follow-up at a partner clinic | **missing** | - | - | - |
-| FR-BKG-11 | M | show a danger-sign check at the start of booking; emergency number + ... | built | Booking/Actions/Danger/CheckDangerSigns, Support/Actions/EmergencyHelp | Booking/Danger/DangerCheckTest, Booking/Danger/EmergencyPageTest, Web/EmergencyPageTest | 42 |
-| FR-BKG-12 | M | apply no-show rules for patient and doctor from settings | built | Booking/Actions/NoShow/CheckNoShows | Booking/NoShow/CheckNoShowsTest, Booking/NoShow/NoShowMoneyTest | 21 |
-| FR-BKG-13 | M | label each consult: first, follow-up, BMDC follow-up | built | Booking/Support/BookingLabel | Booking/BookingRulesTest, Booking/Mine/MyBookingsPageTest | 33 |
-| FR-BKG-14 | S | let a health worker book and join for a patient as an assisted consult | built | Booking/Actions/Assist/OpenAssistSession, Booking/Actions/Assist/RegisterAndHelp | Booking/Assist/BookBesideTest, Booking/Assist/PayBesideTest, Calls/HelperInCallTest | 35 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-BKG-01 | M | list doctors with search and filters (speciality, language, fee, ... | built | Core/Directory/PublicDoctorDirectory | Booking/Danger/FindDoctorTest, Doctors/Directory/DoctorDirectoryTest, Web/SiteDoctorInputTest |
+| FR-BKG-02 | M | book a scheduled consult in a free slot; a slot is never double-booked | built | Booking/Actions/Booking/BookConsult | Booking/BookConsultTest, Schema/Concurrency/Wp12BookingRaceTest |
+| FR-BKG-03 | M | run an instant GP queue to the first free duty doctor, showing the ... | built | Booking/Actions/Queue/RunQueue | Booking/Queue/RunQueueTest, Booking/Queue/AcceptOfferTest, Booking/Queue/DoctorNowOfferTest |
+| FR-BKG-04 | M | show honest availability: only bookable when a doctor is really on ... | built | Doctors/Actions/Roster/SetDutyStatus, Booking/Actions/Queue/ReadQueue | Doctors/DutyStatusTest, Doctors/RecomputeBookabilityTest, Booking/Queue/JoinQueueTest |
+| FR-BKG-05 | M | let patients reschedule and cancel under settings rules | built | Booking/Actions/Booking/MoveBooking, Booking/Actions/Booking/CancelBooking | Booking/Change/MoveBookingTest, Booking/Change/CancelBookingTest |
+| FR-BKG-06 | M | remind before the consult (push, SMS log, in-app) | built | Support/Reminders/BookingReminders | Support/BookingRemindersTest, Support/PlannedRemindersTest |
+| FR-BKG-07 | M | collect a pre-visit symptom form | built | Booking/Actions/Intake/SaveIntake | Booking/Intake/SaveIntakeTest, Booking/Intake/ReadIntakeTest |
+| FR-BKG-08 | M | accept a Bangla voice note at intake (record + play; AI summary in ... | built | Booking/Actions/Intake/SaveVoiceNote, AI/Work/VoiceNoteWork | Booking/Intake/VoiceNoteTest, AI/BriefTest |
+| FR-BKG-09 | S | support referral and second opinion between doctors with the ... | built | Booking/Actions/Referrals/ProposeReferral | Booking/Referrals/ProposeReferralTest, Booking/Referrals/BookReferralTest, Booking/Referrals/DoctorReferralFormTest |
+| FR-BKG-10 | C | book an in-person follow-up at a partner clinic | **missing** | - | - |
+| FR-BKG-11 | M | show a danger-sign check at the start of booking; emergency number + ... | built | Booking/Actions/Danger/CheckDangerSigns, Support/Actions/EmergencyHelp | Booking/Danger/DangerCheckTest, Booking/Danger/EmergencyPageTest, Web/EmergencyPageTest |
+| FR-BKG-12 | M | apply no-show rules for patient and doctor from settings | built | Booking/Actions/NoShow/CheckNoShows | Booking/NoShow/CheckNoShowsTest, Booking/NoShow/NoShowMoneyTest |
+| FR-BKG-13 | M | label each consult: first, follow-up, BMDC follow-up | built | Booking/Support/BookingLabel | Booking/BookingRulesTest, Booking/Mine/MyBookingsPageTest |
+| FR-BKG-14 | S | let a health worker book and join for a patient as an assisted consult | built | Booking/Actions/Assist/OpenAssistSession, Booking/Actions/Assist/RegisterAndHelp | Booking/Assist/BookBesideTest, Booking/Assist/PayBesideTest, Calls/HelperInCallTest |
 
 ## Calls
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-CALL-01 | M | hold video consults between patient and doctor on app and browser ... | built | Calls/Actions/Room/AskToken, Calls/Actions/Room/StartCall | Calls/GateTest, Calls/TokenTest, tests/site/call-journeys.mjs | 40 |
-| FR-CALL-02 | M | hold audio-only consults | built | Calls/Actions/Room/AskToken | Calls/GateTest, pages/patient/calls/call.test.tsx | 21 |
-| FR-CALL-03 | M | fall back to audio automatically when the network is weak | built | kit/call/network.ts | kit/call/network.test.ts, kit/call/room-store.test.ts | 51 |
-| FR-CALL-04 | M | reconnect automatically after a drop; if the doctor drops, hold the ... | built | Calls/Actions/Room/CallAgain, Calls/Actions/Room/AnswerEnough | Calls/EveryEndTest, Calls/PresenceTest | 47 |
-| FR-CALL-05 | M | ring the phone for an incoming call even when the app is closed | **app** | Calls/Actions/Room/RingAgain | Calls/RingTest | 10 |
-| FR-CALL-06 | M | share and view documents during the call | built | Calls/Actions/Papers/SendPaper | Calls/PapersTest, kit/call/papers.test.tsx | 32 |
-| FR-CALL-07 | M | text chat during the call, saved to the consult | built | Calls/Actions/Chat/WriteMessage | Calls/ChatTest, kit/call/chat.test.tsx | 30 |
-| FR-CALL-08 | M | let invited people join only as registered users with a code (no link ... | built | Calls/Actions/Invite/InviteToCall, Calls/Actions/Invite/JoinByCode | Calls/InviteTest, Calls/TakenOverTest | 26 |
-| FR-CALL-09 | M | record the FULL call, start to end, securely on our own server ... | built | Calls/Actions/Recording/SealPiece, Calls/Actions/Rules/SetRecordingRule | Calls/SealTest, Calls/RecordingRuleTest, Calls/WatchTest | 44 |
-| FR-CALL-10 | S | measure call quality (bitrate, drops) per consult | built | Calls/Actions/Numbers/KeepMinute, Calls/Actions/Numbers/SumUpNumbers | Calls/NumbersTest, Calls/OfficeConsultsTest | 19 |
-| FR-CALL-11 | M | show an in-call checklist to the doctor: say name and degree, confirm ... | built | Calls/Actions/Room/TickPoint | Prescriptions/SignPrescriptionTest, pages/console/calls/call.test.tsx | 23 |
-| FR-CALL-12 | M | show the AI/recording indicator only when the indicator switch is on ... | **half** | Web/Http/Controllers/Api/AppConfigController | Admin/AppConfigTest | 8 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-CALL-01 | M | hold video consults between patient and doctor on app and browser ... | built | Calls/Actions/Room/AskToken, Calls/Actions/Room/StartCall | Calls/GateTest, Calls/TokenTest, tests/site/call-journeys.mjs |
+| FR-CALL-02 | M | hold audio-only consults | built | Calls/Actions/Room/AskToken | Calls/GateTest, pages/patient/calls/call.test.tsx |
+| FR-CALL-03 | M | fall back to audio automatically when the network is weak | built | kit/call/network.ts | kit/call/network.test.ts, kit/call/room-store.test.ts |
+| FR-CALL-04 | M | reconnect automatically after a drop; if the doctor drops, hold the ... | built | Calls/Actions/Room/CallAgain, Calls/Actions/Room/AnswerEnough | Calls/EveryEndTest, Calls/PresenceTest |
+| FR-CALL-05 | M | ring the phone for an incoming call even when the app is closed | **app** | Calls/Actions/Room/RingAgain | Calls/RingTest |
+| FR-CALL-06 | M | share and view documents during the call | built | Calls/Actions/Papers/SendPaper | Calls/PapersTest, kit/call/papers.test.tsx |
+| FR-CALL-07 | M | text chat during the call, saved to the consult | built | Calls/Actions/Chat/WriteMessage | Calls/ChatTest, kit/call/chat.test.tsx |
+| FR-CALL-08 | M | let invited people join only as registered users with a code (no link ... | built | Calls/Actions/Invite/InviteToCall, Calls/Actions/Invite/JoinByCode | Calls/InviteTest, Calls/TakenOverTest |
+| FR-CALL-09 | M | record the FULL call, start to end, securely on our own server ... | built | Calls/Actions/Recording/SealPiece, Calls/Actions/Rules/SetRecordingRule | Calls/SealTest, Calls/RecordingRuleTest, Calls/WatchTest |
+| FR-CALL-10 | S | measure call quality (bitrate, drops) per consult | built | Calls/Actions/Numbers/KeepMinute, Calls/Actions/Numbers/SumUpNumbers | Calls/NumbersTest, Calls/OfficeConsultsTest |
+| FR-CALL-11 | M | show an in-call checklist to the doctor: say name and degree, confirm ... | built | Calls/Actions/Room/TickPoint | Prescriptions/SignPrescriptionTest, pages/console/calls/call.test.tsx |
+| FR-CALL-12 | M | show the AI/recording indicator only when the indicator switch is on ... | **half** | Web/Http/Controllers/Api/AppConfigController | Admin/AppConfigTest |
 
 ## Prescription
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-RX-01 | M | build an e-prescription: diagnosis, medicines (name in CAPITALS, ... | built | Prescriptions/Actions/Drafts/SaveDraft | Prescriptions/SaveDraftTest, Prescriptions/WritingPageTest, tests/site/rx-journeys.mjs | 28 |
-| FR-RX-02 | M | refuse to sign without a diagnosis | built | Prescriptions/Actions/SignPrescription | Prescriptions/SignPrescriptionTest | 17 |
-| FR-RX-03 | M | apply medicine rules from versioned rule data: list O any mode, A ... | built | Prescriptions/Checks/CheckPrescription | Prescriptions/RuleCheckTest, Prescriptions/NeverRemoteTest, Prescriptions/NamesOfTheLawTest | 25 |
-| FR-RX-04 | M | search a medicine database (sample list now, one import replaces it) | built | Prescriptions/Actions/Medicines/SearchMedicines, Prescriptions/Actions/Medicines/LoadMedicineList | Prescriptions/MedicineListTest | 8 |
-| FR-RX-05 | S | warn on interaction and allergy against the patient's record | built | Prescriptions/Checks/CheckPrescription | Prescriptions/PairCheckTest, Prescriptions/AllergyCheckTest | 14 |
-| FR-RX-06 | M | sign from the doctor's logged-in session (no extra PIN, DR-11); on a ... | built | Prescriptions/Actions/SignPrescription | Prescriptions/SignPrescriptionTest, Prescriptions/QrPageTest | 33 |
-| FR-RX-07 | M | produce a prescription PDF with doctor name, BMDC no., contact | built | Prescriptions/Actions/Paper/MakePaper | Prescriptions/PrescriptionPdfTest, Prescriptions/PrescriptionPageTest | 32 |
-| FR-RX-08 | M | amend or cancel a signed prescription only with a reason, keeping ... | built | Prescriptions/Actions/StartChange, Prescriptions/Actions/CancelPrescription | Prescriptions/EndPrescriptionTest, Prescriptions/OfficeCancelTest | 16 |
-| FR-RX-09 | M | order lab tests from the prescription | built | Services/Actions/PlaceLabOrder | Services/LabOrderTest | 14 |
-| FR-RX-10 | M | create medicine reminders from the prescription | built | Prescriptions/Actions/Patient/ChangeReminder | Prescriptions/MedicineRemindersTest | 10 |
-| FR-RX-11 | M | schedule follow-ups from the prescription | built | Prescriptions/Support/PatientRows | Prescriptions/PrescriptionAccessTest, pages/patient/prescriptions/show.test.tsx | 17 |
-| FR-RX-12 | M | allow a free report follow-up window after a consult (days = setting) | built | Prescriptions/Actions/Patient/SendReport, Prescriptions/Actions/AnswerReport | Prescriptions/SendReportTest | 15 |
-| FR-RX-13 | M | let the patient choose any pharmacy and consent before a prescription ... | built | Accounts/Actions/Consent/GivePharmacyConsent, Services/Actions/SendToPharmacy | Services/PharmacyOrderTest | 13 |
-| FR-RX-14 | M | keep the prescription flexible and light for busy doctors: only the ... | built | Prescriptions/Documents/PrescriptionPage | Prescriptions/PrescriptionPageTest, Prescriptions/DosePlanTest | 29 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-RX-01 | M | build an e-prescription: diagnosis, medicines (name in CAPITALS, ... | built | Prescriptions/Actions/Drafts/SaveDraft | Prescriptions/SaveDraftTest, Prescriptions/WritingPageTest, tests/site/rx-journeys.mjs |
+| FR-RX-02 | M | refuse to sign without a diagnosis | built | Prescriptions/Actions/SignPrescription | Prescriptions/SignPrescriptionTest |
+| FR-RX-03 | M | apply medicine rules from versioned rule data: list O any mode, A ... | built | Prescriptions/Checks/CheckPrescription | Prescriptions/RuleCheckTest, Prescriptions/NeverRemoteTest, Prescriptions/NamesOfTheLawTest |
+| FR-RX-04 | M | search a medicine database (sample list now, one import replaces it) | built | Prescriptions/Actions/Medicines/SearchMedicines, Prescriptions/Actions/Medicines/LoadMedicineList | Prescriptions/MedicineListTest |
+| FR-RX-05 | S | warn on interaction and allergy against the patient's record | built | Prescriptions/Checks/CheckPrescription | Prescriptions/PairCheckTest, Prescriptions/AllergyCheckTest |
+| FR-RX-06 | M | sign from the doctor's logged-in session (no extra PIN, DR-11); on a ... | built | Prescriptions/Actions/SignPrescription | Prescriptions/SignPrescriptionTest, Prescriptions/QrPageTest |
+| FR-RX-07 | M | produce a prescription PDF with doctor name, BMDC no., contact | built | Prescriptions/Actions/Paper/MakePaper | Prescriptions/PrescriptionPdfTest, Prescriptions/PrescriptionPageTest |
+| FR-RX-08 | M | amend or cancel a signed prescription only with a reason, keeping ... | built | Prescriptions/Actions/StartChange, Prescriptions/Actions/CancelPrescription | Prescriptions/EndPrescriptionTest, Prescriptions/OfficeCancelTest |
+| FR-RX-09 | M | order lab tests from the prescription | built | Services/Actions/PlaceLabOrder | Services/LabOrderTest |
+| FR-RX-10 | M | create medicine reminders from the prescription | built | Prescriptions/Actions/Patient/ChangeReminder | Prescriptions/MedicineRemindersTest |
+| FR-RX-11 | M | schedule follow-ups from the prescription | built | Prescriptions/Support/PatientRows | Prescriptions/PrescriptionAccessTest, pages/patient/prescriptions/show.test.tsx |
+| FR-RX-12 | M | allow a free report follow-up window after a consult (days = setting) | built | Prescriptions/Actions/Patient/SendReport, Prescriptions/Actions/AnswerReport | Prescriptions/SendReportTest |
+| FR-RX-13 | M | let the patient choose any pharmacy and consent before a prescription ... | built | Accounts/Actions/Consent/GivePharmacyConsent, Services/Actions/SendToPharmacy | Services/PharmacyOrderTest |
+| FR-RX-14 | M | keep the prescription flexible and light for busy doctors: only the ... | built | Prescriptions/Documents/PrescriptionPage | Prescriptions/PrescriptionPageTest, Prescriptions/DosePlanTest |
 
 ## Health record
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-VLT-01 | M | upload reports and images any time with no size worry for the user: a ... | built | Vault/Actions/Uploads/OpenUpload, Vault/Actions/Uploads/AddUploadPage | Vault/UploadFlowTest, Vault/UploadLimitsTest | 43 |
-| FR-VLT-02 | M | keep a per-person vault of reports, prescriptions, consult notes | built | Vault/Actions/Items/ListVaultItems | Vault/VaultItemTest, Vault/VaultAccessMatrixTest | 42 |
-| FR-VLT-03 | M | show a health timeline | built | Vault/Actions/Timeline/ReadTimeline | Vault/TimelineTest, Vault/TimelineScopeTest | 11 |
-| FR-VLT-04 | M | share chosen items with a doctor, time-limited | built | Vault/Actions/Shares/ShareItemsWithDoctor | Vault/DoctorShareTest, Vault/ShareWindowTest | 31 |
-| FR-VLT-05 | S | show recent items offline on the phone | **app** | - | - | - |
-| FR-VLT-06 | C | read printed prescriptions by OCR into the vault (AI) | **missing** | - | - | - |
-| FR-VLT-07 | C | track report values over time with the report's own normal range | built | Vault/Actions/Values/ListValues | Vault/ObservationTest, Vault/ValuesPagesTest | 30 |
-| FR-VLT-08 | C | keep a wellness log (weight, BP, sugar) | built | Vault/Actions/Values/RecordObservations | Vault/ObservationTest, Vault/ObservationTypeRuleTest | 17 |
-| FR-VLT-09 | S | alert a duty doctor when an uploaded value is in a danger range ... | built | Vault/Actions/Alerts/RaiseCriticalAlert, Vault/Actions/Alerts/EscalateAlert | Vault/RaiseAlertTest, Vault/EscalationTest, Vault/AlertOutcomeTest | 40 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-VLT-01 | M | upload reports and images any time with no size worry for the user: a ... | built | Vault/Actions/Uploads/OpenUpload, Vault/Actions/Uploads/AddUploadPage | Vault/UploadFlowTest, Vault/UploadLimitsTest |
+| FR-VLT-02 | M | keep a per-person vault of reports, prescriptions, consult notes | built | Vault/Actions/Items/ListVaultItems | Vault/VaultItemTest, Vault/VaultAccessMatrixTest |
+| FR-VLT-03 | M | show a health timeline | built | Vault/Actions/Timeline/ReadTimeline | Vault/TimelineTest, Vault/TimelineScopeTest |
+| FR-VLT-04 | M | share chosen items with a doctor, time-limited | built | Vault/Actions/Shares/ShareItemsWithDoctor | Vault/DoctorShareTest, Vault/ShareWindowTest |
+| FR-VLT-05 | S | show recent items offline on the phone | **app** | - | - |
+| FR-VLT-06 | C | read printed prescriptions by OCR into the vault (AI) | **missing** | - | - |
+| FR-VLT-07 | C | track report values over time with the report's own normal range | built | Vault/Actions/Values/ListValues | Vault/ObservationTest, Vault/ValuesPagesTest |
+| FR-VLT-08 | C | keep a wellness log (weight, BP, sugar) | built | Vault/Actions/Values/RecordObservations | Vault/ObservationTest, Vault/ObservationTypeRuleTest |
+| FR-VLT-09 | S | alert a duty doctor when an uploaded value is in a danger range ... | built | Vault/Actions/Alerts/RaiseCriticalAlert, Vault/Actions/Alerts/EscalateAlert | Vault/RaiseAlertTest, Vault/EscalationTest, Vault/AlertOutcomeTest |
 
 ## Payments
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-PAY-01 | M | take payment through SSLCommerz sandbox (cards, bKash, Nagad inside ... | built | Payments/Actions/Checkout/StartPayment, Payments/Actions/Checkout/SettlePayment | Payments/Checkout/StartPaymentTest, Payments/Settle/SettlePaymentTest, Payments/Gateway/SslCommerzAskTest | 75 |
-| FR-PAY-02 | M | support both money models by setting: platform collects and pays ... | built | Payments/Support/PriceLines | Payments/PostingsTest, Payments/MoneyStoriesTest | 7 |
-| FR-PAY-03 | M | refund automatically when the rules say so, to the original method by ... | built | Payments/Actions/Refunds/SendRefund | Payments/Refunds/SendRefundTest, Payments/Refunds/RefundStoriesTest, Booking/NoShow/NoShowMoneyTest | 25 |
-| FR-PAY-04 | M | keep a wallet / credit balance in whole taka; refunds of fee ... | built | Payments/Actions/Wallet/AdjustWallet | Payments/Wallet/WalletPagesTest, Payments/Pages/ToWalletTest | 25 |
-| FR-PAY-05 | M | issue invoices and receipts | built | Payments/Actions/Papers/IssuePaper | Payments/Papers/IssuePaperTest, Payments/Papers/RenderPaperTest | 32 |
-| FR-PAY-06 | M | reconcile gateway reports against payments | built | Payments/Actions/Bank/CompareBatch, Payments/Actions/Bank/SolveDifference | Payments/Night/NightCompareTest, Payments/Doctor/BankFileTest | 39 |
-| FR-PAY-07 | M | calculate and record doctor payouts | built | Payments/Actions/Payouts/MakeBatch | Payments/Doctor/PayoutBatchTest, Payments/Doctor/PayoutStoriesTest | 20 |
-| FR-PAY-08 | M | store all money as integer WHOLE TAKA with a ledger (no poisha, no ... | built | Core/Money/Money, Core/Ledger/LedgerPoster | tests/Unit/Core/Money/MoneyTest, Core/Ledger/PostingRulesTest, Core/Ledger/DatabaseEnforcementTest | 36 |
-| FR-PAY-09 | C | direct bKash / Nagad gateways | **missing** | - | - | - |
-| FR-PAY-10 | M | let a doctor withdraw earnings only when the available balance ... | built | Payments/Actions/Withdrawals/AskWithdrawal | Payments/Doctor/WithdrawalTest | 15 |
-| FR-PAY-11 | M | settle a fee difference when a consult is passed to a doctor with a ... | built | Payments/Support/PassMoneyDesk | Payments/Dues/PassMoneyTest, Booking/DoctorOut/PassWithMoneyTest | 42 |
-| FR-PAY-12 | M | run reward tokens across the whole service on one token ledger ... | built | Perks/Actions/SaveEarnRule, Perks/Actions/FillCredits | Perks/ConsultCreditTest, Perks/EarnRuleOfficeTest, Perks/PayWithDiscountDoorsTest | 23 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-PAY-01 | M | take payment through SSLCommerz sandbox (cards, bKash, Nagad inside ... | built | Payments/Actions/Checkout/StartPayment, Payments/Actions/Checkout/SettlePayment | Payments/Checkout/StartPaymentTest, Payments/Settle/SettlePaymentTest, Payments/Gateway/SslCommerzAskTest |
+| FR-PAY-02 | M | support both money models by setting: platform collects and pays ... | built | Payments/Support/PriceLines | Payments/PostingsTest, Payments/MoneyStoriesTest |
+| FR-PAY-03 | M | refund automatically when the rules say so, to the original method by ... | built | Payments/Actions/Refunds/SendRefund | Payments/Refunds/SendRefundTest, Payments/Refunds/RefundStoriesTest, Booking/NoShow/NoShowMoneyTest |
+| FR-PAY-04 | M | keep a wallet / credit balance in whole taka; refunds of fee ... | built | Payments/Actions/Wallet/AdjustWallet | Payments/Wallet/WalletPagesTest, Payments/Pages/ToWalletTest |
+| FR-PAY-05 | M | issue invoices and receipts | built | Payments/Actions/Papers/IssuePaper | Payments/Papers/IssuePaperTest, Payments/Papers/RenderPaperTest |
+| FR-PAY-06 | M | reconcile gateway reports against payments | built | Payments/Actions/Bank/CompareBatch, Payments/Actions/Bank/SolveDifference | Payments/Night/NightCompareTest, Payments/Doctor/BankFileTest |
+| FR-PAY-07 | M | calculate and record doctor payouts | built | Payments/Actions/Payouts/MakeBatch | Payments/Doctor/PayoutBatchTest, Payments/Doctor/PayoutStoriesTest |
+| FR-PAY-08 | M | store all money as integer WHOLE TAKA with a ledger (no poisha, no ... | built | Core/Money/Money, Core/Ledger/LedgerPoster | tests/Unit/Core/Money/MoneyTest, Core/Ledger/PostingRulesTest, Core/Ledger/DatabaseEnforcementTest |
+| FR-PAY-09 | C | direct bKash / Nagad gateways | **missing** | - | - |
+| FR-PAY-10 | M | let a doctor withdraw earnings only when the available balance ... | built | Payments/Actions/Withdrawals/AskWithdrawal | Payments/Doctor/WithdrawalTest |
+| FR-PAY-11 | M | settle a fee difference when a consult is passed to a doctor with a ... | built | Payments/Support/PassMoneyDesk | Payments/Dues/PassMoneyTest, Booking/DoctorOut/PassWithMoneyTest |
+| FR-PAY-12 | M | run reward tokens across the whole service on one token ledger ... | built | Perks/Actions/SaveEarnRule, Perks/Actions/FillCredits | Perks/ConsultCreditTest, Perks/EarnRuleOfficeTest, Perks/PayWithDiscountDoorsTest |
 
 ## Messages, trust, support
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-NTF-01 | M | send push notifications (FCM) | **app** | Core/Notify/Notifier | Core/Notify/NotifierTest | 8 |
-| FR-NTF-02 | M | keep a notification centre in app and web | built | Support/Actions/Notices/ListNotices | Support/NoticeCentreTest, Support/NoticeBellTest | 18 |
-| FR-NTF-03 | M | send messages from editable templates (push, SMS log, email log) | built | Support/Actions/Texts/PublishText | Support/MessageTextsTest, Support/TemplateRulesTest | 41 |
-| FR-NTF-04 | M | take complaints / grievances with tracking to closure (BMDC 7.5) | built | Support/Actions/Complaints/FileComplaint, Support/Actions/Complaints/MoveComplaint | Support/Complaints/ComplaintStepsTest, Support/Complaints/ComplaintClockTest | 16 |
-| FR-NTF-05 | M | offer support chat and a call-back request | built | Support/Actions/Chat/WriteMessage, Support/Actions/Chat/AskCallBack | Support/Chat/ChatTest, Support/Chat/CallBackTest | 16 |
-| FR-NTF-06 | M | after a consult is closed, let the patient give a rating + comment ... | built | Support/Actions/Reviews/GiveReview, Support/Actions/Reviews/PublishReview | Support/Reviews/ReviewModerationTest, Support/Reviews/OwnReviewTest | 26 |
-| FR-NTF-07 | M | show emergency helplines (list = setting) | built | Support/Actions/EmergencyHelp | Support/HelplineEntriesTest, Web/EmergencyPageTest | 8 |
-| FR-NTF-08 | M | show the nearest hospitals by upazila (list = setting) | built | Support/Actions/EmergencyHelp | Support/HospitalEntriesTest, Web/EmergencyPageTest | 9 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-NTF-01 | M | send push notifications (FCM) | **app** | Core/Notify/Notifier | Core/Notify/NotifierTest |
+| FR-NTF-02 | M | keep a notification centre in app and web | built | Support/Actions/Notices/ListNotices | Support/NoticeCentreTest, Support/NoticeBellTest |
+| FR-NTF-03 | M | send messages from editable templates (push, SMS log, email log) | built | Support/Actions/Texts/PublishText | Support/MessageTextsTest, Support/TemplateRulesTest |
+| FR-NTF-04 | M | take complaints / grievances with tracking to closure (BMDC 7.5) | built | Support/Actions/Complaints/FileComplaint, Support/Actions/Complaints/MoveComplaint | Support/Complaints/ComplaintStepsTest, Support/Complaints/ComplaintClockTest |
+| FR-NTF-05 | M | offer support chat and a call-back request | built | Support/Actions/Chat/WriteMessage, Support/Actions/Chat/AskCallBack | Support/Chat/ChatTest, Support/Chat/CallBackTest |
+| FR-NTF-06 | M | after a consult is closed, let the patient give a rating + comment ... | built | Support/Actions/Reviews/GiveReview, Support/Actions/Reviews/PublishReview | Support/Reviews/ReviewModerationTest, Support/Reviews/OwnReviewTest |
+| FR-NTF-07 | M | show emergency helplines (list = setting) | built | Support/Actions/EmergencyHelp | Support/HelplineEntriesTest, Web/EmergencyPageTest |
+| FR-NTF-08 | M | show the nearest hospitals by upazila (list = setting) | built | Support/Actions/EmergencyHelp | Support/HospitalEntriesTest, Web/EmergencyPageTest |
 
 ## Doctor portal
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-DPT-01 | M | show the doctor's queue: today, instant, follow-ups | built | DoctorPortal/Actions/Day/ReadMyDay | DoctorPortal/MyDayTest, pages/console/home.test.tsx | 10 |
-| FR-DPT-02 | M | show the patient's history for the consult (only what the doctor may ... | built | DoctorPortal/Actions/History/ReadPatientHistory | DoctorPortal/HistoryTest | 27 |
-| FR-DPT-03 | M | hold a post-call workspace: notes, prescription, follow-up, sign | built | DoctorPortal/Actions/Work/ShowWorkspace, DoctorPortal/Actions/Notes/SaveNote | DoctorPortal/WorkPageTest, DoctorPortal/NotesTest | 24 |
-| FR-DPT-04 | M | keep templates and favourite medicines / advice | built | DoctorPortal/Actions/Templates/SaveTemplate | DoctorPortal/TemplatesTest | 10 |
-| FR-DPT-05 | M | show earnings and payouts | built | Payments/Support/OwnEarnings | Payments/Doctor/EarningsPageTest, Payments/Doctor/DoctorEarningsApiTest | 17 |
-| FR-DPT-06 | S | show the doctor's own performance (consults, times, ratings if on) | built | DoctorPortal/Actions/Numbers/ReadNumbers | DoctorPortal/NumbersTest | 5 |
-| FR-DPT-07 | M | answer doctor-reviewed chats in an inbox | built | DoctorPortal/Actions/Chats/AnswerChat | DoctorPortal/ChatsTest, DoctorPortal/ChatsRaceTest | 13 |
-| FR-DPT-08 | M | work in a phone browser for queue, chat and signing (the doctor app ... | built | pages/console/work/consult.tsx, pages/console/duty/index.tsx | pages/console/work/work.browser.test.tsx, pages/console/work/consult.test.tsx | 12 |
-| FR-DPT-09 | M | let a doctor in an emergency cancel, pass to another available ... | built | Booking/Actions/DoctorOut/ActForDoctor, Booking/Actions/DoctorOut/AnswerPass | Booking/DoctorOut/ActForDoctorTest, Booking/DoctorOut/AnswerPassTest, Support/Tasks/CareCallTest | 38 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-DPT-01 | M | show the doctor's queue: today, instant, follow-ups | built | DoctorPortal/Actions/Day/ReadMyDay | DoctorPortal/MyDayTest, pages/console/home.test.tsx |
+| FR-DPT-02 | M | show the patient's history for the consult (only what the doctor may ... | built | DoctorPortal/Actions/History/ReadPatientHistory | DoctorPortal/HistoryTest |
+| FR-DPT-03 | M | hold a post-call workspace: notes, prescription, follow-up, sign | built | DoctorPortal/Actions/Work/ShowWorkspace, DoctorPortal/Actions/Notes/SaveNote | DoctorPortal/WorkPageTest, DoctorPortal/NotesTest |
+| FR-DPT-04 | M | keep templates and favourite medicines / advice | built | DoctorPortal/Actions/Templates/SaveTemplate | DoctorPortal/TemplatesTest |
+| FR-DPT-05 | M | show earnings and payouts | built | Payments/Support/OwnEarnings | Payments/Doctor/EarningsPageTest, Payments/Doctor/DoctorEarningsApiTest |
+| FR-DPT-06 | S | show the doctor's own performance (consults, times, ratings if on) | built | DoctorPortal/Actions/Numbers/ReadNumbers | DoctorPortal/NumbersTest |
+| FR-DPT-07 | M | answer doctor-reviewed chats in an inbox | built | DoctorPortal/Actions/Chats/AnswerChat | DoctorPortal/ChatsTest, DoctorPortal/ChatsRaceTest |
+| FR-DPT-08 | M | work in a phone browser for queue, chat and signing (the doctor app ... | built | pages/console/work/consult.tsx, pages/console/duty/index.tsx | pages/console/work/work.browser.test.tsx, pages/console/work/consult.test.tsx |
+| FR-DPT-09 | M | let a doctor in an emergency cancel, pass to another available ... | built | Booking/Actions/DoctorOut/ActForDoctor, Booking/Actions/DoctorOut/AnswerPass | Booking/DoctorOut/ActForDoctorTest, Booking/DoctorOut/AnswerPassTest, Support/Tasks/CareCallTest |
 
 ## Admin
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-ADM-01 | M | show an admin dashboard (consults, revenue, queue health, complaints) | built | Admin/Metrics/ReadStaffHome, Admin/Metrics/DailyMetrics | Admin/StaffHomeTest, Admin/DailyMetricsTest | 19 |
-| FR-ADM-02 | M | edit every business setting in section 8 without code, logged | **half** | Core/Settings/SettingsService | Core/Settings/SettingCatalogueTest, Core/Settings/SettingsReadInCodeTest, Admin/AdminSettingsRoutesTest | 46 |
-| FR-ADM-03 | M | manage medicine rule data and the danger-sign list as versioned data ... | built | Core/RuleSets/RuleSetService | Core/RuleSets/RuleSetServiceTest, Support/DangerSignEntriesTest, Prescriptions/MedicineRuleEntriesTest | 32 |
-| FR-ADM-04 | M | manage coverage areas (division, district, upazila) | built | Admin/Actions/SetCoverage | Admin/AreasCoverageTest, Admin/AreasImportTest | 30 |
-| FR-ADM-05 | M | handle recording requests (older than 7 days) as a tracked manual ... | built | Admin/Actions/Recordings/RecordingRequests | Admin/RecordingRequestTest | 4 |
-| FR-ADM-06 | S | run quality review of sampled consults (medical lead) | built | Admin/Actions/Quality/DrawSample, Admin/Actions/Quality/FinishReview | Admin/QualityReviewTest | 7 |
-| FR-ADM-07 | M | edit website pages and blog (CMS) | built | Admin/Actions/PublishCmsVersion | Admin/CmsVersionsTest, Admin/CmsScheduleTest, Web/SiteCmsPagesTest | 40 |
-| FR-ADM-08 | M | report and export (CSV/XLSX) on consults, money, doctors, complaints | built | Admin/Reports/OrderReport | Admin/ReportPageTest, Admin/ReportFileTest, Payments/MoneyReportsTest | 37 |
-| FR-ADM-09 | M | set brand from settings: product name (default "Dorodi"), Bangla ... | built | Core/Ui/BrandTheme, Admin/Actions/SaveBrand | Admin/BrandSaveTest, Ui/BrandStyleTest, Notify/BrandInTextsTest | 29 |
-| FR-ADM-10 | M | keep a clinical incident log: report, investigate, close | built | Admin/Actions/Incidents/MoveIncident | Admin/IncidentStepsTest, Admin/ReportIncidentTest, Admin/IncidentAlarmTest | 30 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-ADM-01 | M | show an admin dashboard (consults, revenue, queue health, complaints) | built | Admin/Metrics/ReadStaffHome, Admin/Metrics/DailyMetrics | Admin/StaffHomeTest, Admin/DailyMetricsTest |
+| FR-ADM-02 | M | edit every business setting in section 8 without code, logged | **half** | Core/Settings/SettingsService | Core/Settings/SettingCatalogueTest, Core/Settings/SettingsReadInCodeTest, Admin/AdminSettingsRoutesTest |
+| FR-ADM-03 | M | manage medicine rule data and the danger-sign list as versioned data ... | built | Core/RuleSets/RuleSetService | Core/RuleSets/RuleSetServiceTest, Support/DangerSignEntriesTest, Prescriptions/MedicineRuleEntriesTest |
+| FR-ADM-04 | M | manage coverage areas (division, district, upazila) | built | Admin/Actions/SetCoverage | Admin/AreasCoverageTest, Admin/AreasImportTest |
+| FR-ADM-05 | M | handle recording requests (older than 7 days) as a tracked manual ... | built | Admin/Actions/Recordings/RecordingRequests | Admin/RecordingRequestTest |
+| FR-ADM-06 | S | run quality review of sampled consults (medical lead) | built | Admin/Actions/Quality/DrawSample, Admin/Actions/Quality/FinishReview | Admin/QualityReviewTest |
+| FR-ADM-07 | M | edit website pages and blog (CMS) | built | Admin/Actions/PublishCmsVersion | Admin/CmsVersionsTest, Admin/CmsScheduleTest, Web/SiteCmsPagesTest |
+| FR-ADM-08 | M | report and export (CSV/XLSX) on consults, money, doctors, complaints | built | Admin/Reports/OrderReport | Admin/ReportPageTest, Admin/ReportFileTest, Payments/MoneyReportsTest |
+| FR-ADM-09 | M | set brand from settings: product name (default "Dorodi"), Bangla ... | built | Core/Ui/BrandTheme, Admin/Actions/SaveBrand | Admin/BrandSaveTest, Ui/BrandStyleTest, Notify/BrandInTextsTest |
+| FR-ADM-10 | M | keep a clinical incident log: report, investigate, close | built | Admin/Actions/Incidents/MoveIncident | Admin/IncidentStepsTest, Admin/ReportIncidentTest, Admin/IncidentAlarmTest |
 
 ## AI of the doctor
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-AID-01 | M | give the doctor a pre-visit AI brief from the form, voice note and ... | built | AI/Actions/Brief/ShowBrief | AI/BriefTest, AI/BriefAfterPassTest | 21 |
-| FR-AID-02 | M | listen silently to the call (D1) and keep a live transcript | **half** | AI/Actions/Transcript/HearPiece | AI/TranscriptTest, AI/DoctorSaidTest | 40 |
-| FR-AID-03 | S | show doctor-only prompts during the call, behind a switch | **missing** | - | - | - |
-| FR-AID-04 | M | draft a SOAP note and a prescription after the call; the doctor edits ... | built | AI/Actions/Drafts/StartDrafts, AI/Actions/Drafts/DecideItem | AI/DraftTest, AI/WorkAiTest, AI/NothingForThePatientTest | 46 |
-| FR-AID-05 | M | draft a Bangla care plan for the doctor to approve | built | AI/Work/ConsultDraftWork | AI/DraftTest, AI/WorkAiTest | 45 |
-| FR-AID-06 | M | show AI confidence and the source line for each draft item | built | AI/Actions/Drafts/ShowDrafts | AI/DraftTest, AI/DoctorSaidTest, pages/console/work/parts/ai-part.test.tsx | 60 |
-| FR-AID-07 | M | track what the doctor changed in AI drafts | built | AI/Actions/Changes/CountChanges | AI/ChangesTest | 6 |
-| FR-AID-08 | M | run on a swappable AI vendor, including a self-hosted option | **half** | services/ai/app/adapters/contracts.py | AI/AiServiceContainerTest, AI/AiOfficeTest | 12 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-AID-01 | M | give the doctor a pre-visit AI brief from the form, voice note and ... | built | AI/Actions/Brief/ShowBrief | AI/BriefTest, AI/BriefAfterPassTest |
+| FR-AID-02 | M | listen silently to the call (D1) and keep a live transcript | **half** | AI/Actions/Transcript/HearPiece | AI/TranscriptTest, AI/DoctorSaidTest |
+| FR-AID-03 | S | show doctor-only prompts during the call, behind a switch | **missing** | - | - |
+| FR-AID-04 | M | draft a SOAP note and a prescription after the call; the doctor edits ... | built | AI/Actions/Drafts/StartDrafts, AI/Actions/Drafts/DecideItem | AI/DraftTest, AI/WorkAiTest, AI/NothingForThePatientTest |
+| FR-AID-05 | M | draft a Bangla care plan for the doctor to approve | built | AI/Work/ConsultDraftWork | AI/DraftTest, AI/WorkAiTest |
+| FR-AID-06 | M | show AI confidence and the source line for each draft item | built | AI/Actions/Drafts/ShowDrafts | AI/DraftTest, AI/DoctorSaidTest, pages/console/work/parts/ai-part.test.tsx |
+| FR-AID-07 | M | track what the doctor changed in AI drafts | built | AI/Actions/Changes/CountChanges | AI/ChangesTest |
+| FR-AID-08 | M | run on a swappable AI vendor, including a self-hosted option | **half** | services/ai/app/adapters/contracts.py | AI/AiServiceContainerTest, AI/AiOfficeTest |
 
 ## AI of the patient
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-AIP-01 | M | answer general health information as a chat, labelled AI | built | AI/Actions/Helper/SendHelperMessage | AI/Helper/HelperAnswerTest, AI/Helper/HelperPageTest | 20 |
-| FR-AIP-02 | M | help find the right type of doctor by open criteria (never "better ... | built | AI/Work/TopicWork | AI/Helper/HelperAnswerTest, AI/Helper/HelperSwitchesTest | 21 |
-| FR-AIP-03 | S | read back the patient's own report values with the report's range, ... | built | Vault/Reads/OwnReportValues | AI/Helper/ReadValueTest | 13 |
-| FR-AIP-04 | M | explain in general what a medicine on the patient's own prescription ... | built | AI/Actions/Helper/ShowMedicines | AI/Helper/ExplainMedicineTest, Prescriptions/MedicineRemindersTest | 23 |
-| FR-AIP-05 | M | sort every chat into normal / beyond normal / danger; danger shows ... | built | AI/Work/TriageWork | AI/Helper/DangerFirstTest | 13 |
-| FR-AIP-06 | M | send a chat to a duty doctor in one tap; the doctor replies in own ... | built | AI/Actions/Helper/SendTalkToDoctor | AI/Helper/SendTalkTest, DoctorPortal/PaidChatTest | 30 |
-| FR-AIP-07 | M | have one on/off switch per AI capability, defaults per P9 | built | AI/Actions/ShowAiOffice | AI/Helper/HelperSwitchesTest, AI/AiOfficeTest | 14 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-AIP-01 | M | answer general health information as a chat, labelled AI | built | AI/Actions/Helper/SendHelperMessage | AI/Helper/HelperAnswerTest, AI/Helper/HelperPageTest |
+| FR-AIP-02 | M | help find the right type of doctor by open criteria (never "better ... | built | AI/Work/TopicWork | AI/Helper/HelperAnswerTest, AI/Helper/HelperSwitchesTest |
+| FR-AIP-03 | S | read back the patient's own report values with the report's range, ... | built | Vault/Reads/OwnReportValues | AI/Helper/ReadValueTest |
+| FR-AIP-04 | M | explain in general what a medicine on the patient's own prescription ... | built | AI/Actions/Helper/ShowMedicines | AI/Helper/ExplainMedicineTest, Prescriptions/MedicineRemindersTest |
+| FR-AIP-05 | M | sort every chat into normal / beyond normal / danger; danger shows ... | built | AI/Work/TriageWork | AI/Helper/DangerFirstTest |
+| FR-AIP-06 | M | send a chat to a duty doctor in one tap; the doctor replies in own ... | built | AI/Actions/Helper/SendTalkToDoctor | AI/Helper/SendTalkTest, DoctorPortal/PaidChatTest |
+| FR-AIP-07 | M | have one on/off switch per AI capability, defaults per P9 | built | AI/Actions/ShowAiOffice | AI/Helper/HelperSwitchesTest, AI/AiOfficeTest |
 
 ## Services
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-SVC-01 | M | book home lab sample collection with a partner lab | built | Services/Actions/PlaceLabOrder | Services/LabOrderTest, Services/LabOrderDoorsTest | 20 |
-| FR-SVC-02 | M | deliver lab reports into the vault | built | Vault/Actions/Reports/KeepLabReport | Services/LabReportDoorTest | 14 |
-| FR-SVC-03 | M | order medicines from a partner pharmacy with the patient's consent | built | Services/Actions/SendToPharmacy, Services/Actions/Partner/OfferPrice | Services/PharmacyOrderTest, Services/SilentPartnerTest | 23 |
-| FR-SVC-04 | S | book home nursing / physio | **missing** | - | - | - |
-| FR-SVC-05 | S | list partner clinics and hospitals | **missing** | - | - | - |
-| FR-SVC-06 | S | sell health packages | **missing** | - | - | - |
-| FR-SVC-07 | S | sell family and corporate plans | **missing** | - | - | - |
-| FR-SVC-08 | C | record hospital cashback / insurance claims (partner insurer, sample) | **missing** | - | - | - |
-| FR-SVC-09 | M | manage partners and their users | built | Services/Actions/Office/SavePartner, Services/Actions/Office/AddPartnerUser | Services/OfficePartnersTest, Services/PartnerSeesOnlyOwnTest | 25 |
-| FR-SVC-10 | M | track lab and pharmacy orders in admin | built | Services/Actions/Office/StopOrder | Services/OfficeOrdersTest | 18 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-SVC-01 | M | book home lab sample collection with a partner lab | built | Services/Actions/PlaceLabOrder | Services/LabOrderTest, Services/LabOrderDoorsTest |
+| FR-SVC-02 | M | deliver lab reports into the vault | built | Vault/Actions/Reports/KeepLabReport | Services/LabReportDoorTest |
+| FR-SVC-03 | M | order medicines from a partner pharmacy with the patient's consent | built | Services/Actions/SendToPharmacy, Services/Actions/Partner/OfferPrice | Services/PharmacyOrderTest, Services/SilentPartnerTest |
+| FR-SVC-04 | S | book home nursing / physio | **missing** | - | - |
+| FR-SVC-05 | S | list partner clinics and hospitals | **missing** | - | - |
+| FR-SVC-06 | S | sell health packages | **missing** | - | - |
+| FR-SVC-07 | S | sell family and corporate plans | **missing** | - | - |
+| FR-SVC-08 | C | record hospital cashback / insurance claims (partner insurer, sample) | **missing** | - | - |
+| FR-SVC-09 | M | manage partners and their users | built | Services/Actions/Office/SavePartner, Services/Actions/Office/AddPartnerUser | Services/OfficePartnersTest, Services/PartnerSeesOnlyOwnTest |
+| FR-SVC-10 | M | track lab and pharmacy orders in admin | built | Services/Actions/Office/StopOrder | Services/OfficeOrdersTest |
 
 ## Perks
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-BNC-01 | M | link a patient to a (sample) Bionic / Bor de Guna customer by phone ... | **missing** | - | - | - |
-| FR-BNC-02 | M | apply perk tiers (settings) | **half** | Perks/Support/Steps, Perks/Actions/SaveStep | Perks/DiscountPriceTest, Perks/StepTermsTest | 25 |
-| FR-BNC-03 | M | keep data one way: perks flow in, health data never flows out | built | Perks/Support/Steps | tests/Architecture/RulesTest | 24 |
-| FR-BNC-04 | M | run coupons and promo codes | built | Perks/Actions/SaveCoupon | Perks/CouponOfficeTest, Perks/CouponGuessTest, Schema/Concurrency/Wp14PerksRaceTest | 36 |
-| FR-BNC-05 | S | run invite rewards: the inviter is rewarded only after the invited ... | built | Perks/Actions/PayInvites, Perks/Actions/RedeemInvite | Perks/PayInvitesTest | 9 |
-| FR-BNC-06 | M | sort customers into customer types (setting) and give reward tokens ... | **missing** | - | - | - |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-BNC-01 | M | link a patient to a (sample) Bionic / Bor de Guna customer by phone ... | **missing** | - | - |
+| FR-BNC-02 | M | apply perk tiers (settings) | **half** | Perks/Support/Steps, Perks/Actions/SaveStep | Perks/DiscountPriceTest, Perks/StepTermsTest |
+| FR-BNC-03 | M | keep data one way: perks flow in, health data never flows out | built | Perks/Support/Steps | tests/Architecture/RulesTest |
+| FR-BNC-04 | M | run coupons and promo codes | built | Perks/Actions/SaveCoupon | Perks/CouponOfficeTest, Perks/CouponGuessTest, Schema/Concurrency/Wp14PerksRaceTest |
+| FR-BNC-05 | S | run invite rewards: the inviter is rewarded only after the invited ... | built | Perks/Actions/PayInvites, Perks/Actions/RedeemInvite | Perks/PayInvitesTest |
+| FR-BNC-06 | M | sort customers into customer types (setting) and give reward tokens ... | **missing** | - | - |
 
 ## Health videos
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-EDU-01 | M | give patients a Health videos area (patient app and patient web): ... | built | Education/Actions/Watch/ReadVideos | Education/PatientVideosContractTest, Education/VideosApiTest, pages/patient/videos/videos.test.tsx | 33 |
-| FR-EDU-02 | M | let a doctor publish own health videos from the doctor app or console ... | built | Education/Actions/Own/SubmitVideo | Education/SubmitVideoTest, Education/MyVideosTest | 41 |
-| FR-EDU-03 | M | let admin publish videos from the admin panel and review doctor ... | built | Education/Actions/Review/AnswerReview | Education/VideoReviewTest, Education/VideoLibraryTest | 44 |
-| FR-EDU-04 | M | show the publisher on every video (doctor name + BMDC no., or the ... | built | Education/Actions/Watch/PlayVideo | Education/PatientVideosContractTest, Web/SiteVideosTest | 50 |
-| FR-EDU-05 | S | let admin unpublish a video and let patients report one; reports ... | built | Education/Actions/Reports/ReportVideo, Education/Actions/Staff/UnpublishVideo | Education/VideoReportTest | 15 |
-| FR-EDU-06 | S | store videos on our own storage with size and length limits ... | built | Education/Actions/Upload/TakePiece | Education/FilmUploadTest, Education/FilmCutterTest | 67 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-EDU-01 | M | give patients a Health videos area (patient app and patient web): ... | built | Education/Actions/Watch/ReadVideos | Education/PatientVideosContractTest, Education/VideosApiTest, pages/patient/videos/videos.test.tsx |
+| FR-EDU-02 | M | let a doctor publish own health videos from the doctor app or console ... | built | Education/Actions/Own/SubmitVideo | Education/SubmitVideoTest, Education/MyVideosTest |
+| FR-EDU-03 | M | let admin publish videos from the admin panel and review doctor ... | built | Education/Actions/Review/AnswerReview | Education/VideoReviewTest, Education/VideoLibraryTest |
+| FR-EDU-04 | M | show the publisher on every video (doctor name + BMDC no., or the ... | built | Education/Actions/Watch/PlayVideo | Education/PatientVideosContractTest, Web/SiteVideosTest |
+| FR-EDU-05 | S | let admin unpublish a video and let patients report one; reports ... | built | Education/Actions/Reports/ReportVideo, Education/Actions/Staff/UnpublishVideo | Education/VideoReportTest |
+| FR-EDU-06 | S | store videos on our own storage with size and length limits ... | built | Education/Actions/Upload/TakePiece | Education/FilmUploadTest, Education/FilmCutterTest |
 
 ## Website and apps
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| FR-WEB-01 | M | show a public website (services, doctors, how it works, FAQ) from the ... | built | Web/Http/Controllers/HomeController | Web/SiteHomeTest, Web/SiteCmsPagesTest, Web/SiteHardeningTest | 31 |
-| FR-WEB-02 | S | publish a health blog | built | Web/Http/Controllers/BlogController | Web/SiteBlogTest | 17 |
-| FR-WEB-03 | M | show legal pages with placeholder texts marked draft | built | Admin/Actions/SetLegalDraft | Web/SiteLegalTest, Admin/CmsLegalDraftTest | 27 |
-| FR-WEB-04 | M | let patients book and take calls on the website | built | pages/patient/home.tsx | tests/site/call-journeys.mjs, Booking/BookConsultTest | 41 |
-| FR-WEB-05 | M | deliver the patient app for Android AND iOS from the same Flutter ... | **app** | - | - | - |
-| FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | **half** | Core/Ui/UiPreferences | Web/SitePageBytesTest, tests/site/page-journeys.mjs | 36 |
-| FR-WEB-07 | M | follow easy-use design: large text option, plain Bangla, few steps | built | kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx, Ui/UiPreferencesTest | 11 |
-| FR-WEB-08 | M | deliver a SEPARATE doctor app for Android AND iOS (CR-01) (queue, ... | **app** | - | - | - |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| FR-WEB-01 | M | show a public website (services, doctors, how it works, FAQ) from the ... | built | Web/Http/Controllers/HomeController | Web/SiteHomeTest, Web/SiteCmsPagesTest, Web/SiteHardeningTest |
+| FR-WEB-02 | S | publish a health blog | built | Web/Http/Controllers/BlogController | Web/SiteBlogTest |
+| FR-WEB-03 | M | show legal pages with placeholder texts marked draft | built | Admin/Actions/SetLegalDraft | Web/SiteLegalTest, Admin/CmsLegalDraftTest |
+| FR-WEB-04 | M | let patients book and take calls on the website | **half** | pages/patient/home.tsx | tests/site/call-journeys.mjs, Booking/BookConsultTest |
+| FR-WEB-05 | M | deliver the patient app for Android AND iOS from the same Flutter ... | **app** | - | - |
+| FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | **half** | Core/Ui/UiPreferences | Web/SitePageBytesTest, tests/site/page-journeys.mjs |
+| FR-WEB-07 | M | follow easy-use design: large text option, plain Bangla, few steps | built | kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx, Ui/UiPreferencesTest |
+| FR-WEB-08 | M | deliver a SEPARATE doctor app for Android AND iOS (CR-01) (queue, ... | **app** | - | - |
 
 ## Business rules
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| BR-01 | - | AI listening consent = registration only; no per-call AI prompt ... | built | Calls/Actions/Room/OpenGate | Calls/GateTest, AI/ConsentGateTest | 16 |
-| BR-02 | - | AI never prescribes or counsels on its own; anything patient-specific ... | built | AI/Actions/Helper/SendHelperMessage | AI/NothingForThePatientTest, AI/Helper/RefusalTest, AI/Helper/HelperTextsTest | 8 |
-| BR-03 | - | A doctor must be registered, approved and in date to be bookable | built | Doctors/Actions/Review/RecomputeBookability | Doctors/RecomputeBookabilityTest, Doctors/Directory/LockedDoctorNotListedTest | 12 |
-| BR-04 | - | Prescription needs a diagnosis; drug names in capitals; medicine list ... | built | Prescriptions/Checks/CheckPrescription | Prescriptions/SignPrescriptionTest, Prescriptions/RuleCheckTest, Prescriptions/PrescriptionPageTest | 40 |
-| BR-05 | - | Patient may use any pharmacy; consent before a prescription goes to ... | built | Accounts/Actions/Consent/GivePharmacyConsent | Services/PharmacyOrderTest | 13 |
-| BR-06 | - | Child (under the own-account age, default 16) only with an identified ... | built | Calls/Actions/Room/OpenGate | Calls/GateTest, Booking/BookConsultTest | 35 |
-| BR-07 | - | Recordings kept 5 years then auto-deleted; patient replay 7 days; ... | built | Calls/Actions/Recording/DeleteOldRecording | Calls/DeleteOldRecordingsTest, Calls/WatchTest, Admin/RecordingRequestTest | 21 |
-| BR-08 | - | Every price, fee, platform %, shift rate, refund and no-show rule, ... | built | Core/Settings/SettingsService | Core/Settings/SettingCatalogueTest, Perks/StepTermsTest | 29 |
-| BR-09 | - | Health data never feeds marketing; no ad pixels in apps or patient ... | built | Core/Http/PagePolicy | Core/Http/SecurityHeadersTest, tests/site/site-journeys.mjs | 18 |
-| BR-10 | - | Danger signs always show emergency help first | built | Booking/Actions/Danger/CheckDangerSigns | Booking/Danger/DangerCheckTest, AI/Helper/DangerFirstTest | 40 |
-| BR-11 | - | Every money amount in integer whole taka (BDT, no poisha), rounded ... | built | Core/Money/Money | tests/Unit/Core/Money/MoneyTest, Payments/MoneyStoriesTest | 24 |
-| BR-12 | - | Dates DD/MM/YYYY, time Asia/Dhaka; digits Latin by default | built | Core/Time/DhakaTime | tests/Unit/Core/Time/DhakaTimeTest, tests/Unit/Core/Time/DateFormatTest, Core/Database/AsksInUtcTest | 22 |
-| BR-13 | - | Signed prescriptions are never edited, only amended/cancelled with a ... | built | Prescriptions/Actions/StartChange | Prescriptions/EndPrescriptionTest, Schema/PrescriptionSigningSchemaTest | 35 |
-| BR-14 | - | Services only within the coverage area (Bangladesh territory) | built | Admin/Actions/CheckCoverage | Admin/AreasCoverageTest, Booking/BookingRulesTest | 36 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| BR-01 | - | AI listening consent = registration only; no per-call AI prompt ... | built | Calls/Actions/Room/OpenGate | Calls/GateTest, AI/ConsentGateTest |
+| BR-02 | - | AI never prescribes or counsels on its own; anything patient-specific ... | built | AI/Actions/Helper/SendHelperMessage | AI/NothingForThePatientTest, AI/Helper/RefusalTest, AI/Helper/HelperTextsTest |
+| BR-03 | - | A doctor must be registered, approved and in date to be bookable | built | Doctors/Actions/Review/RecomputeBookability | Doctors/RecomputeBookabilityTest, Doctors/Directory/LockedDoctorNotListedTest |
+| BR-04 | - | Prescription needs a diagnosis; drug names in capitals; medicine list ... | built | Prescriptions/Checks/CheckPrescription | Prescriptions/SignPrescriptionTest, Prescriptions/RuleCheckTest, Prescriptions/PrescriptionPageTest |
+| BR-05 | - | Patient may use any pharmacy; consent before a prescription goes to ... | built | Accounts/Actions/Consent/GivePharmacyConsent | Services/PharmacyOrderTest |
+| BR-06 | - | Child (under the own-account age, default 16) only with an identified ... | built | Calls/Actions/Room/OpenGate | Calls/GateTest, Booking/BookConsultTest |
+| BR-07 | - | Recordings kept 5 years then auto-deleted; patient replay 7 days; ... | built | Calls/Actions/Recording/DeleteOldRecording | Calls/DeleteOldRecordingsTest, Calls/WatchTest, Admin/RecordingRequestTest |
+| BR-08 | - | Every price, fee, platform %, shift rate, refund and no-show rule, ... | built | Core/Settings/SettingsService | Core/Settings/SettingCatalogueTest, Perks/StepTermsTest |
+| BR-09 | - | Health data never feeds marketing; no ad pixels in apps or patient ... | built | Core/Http/PagePolicy | Core/Http/SecurityHeadersTest, tests/site/site-journeys.mjs |
+| BR-10 | - | Danger signs always show emergency help first | built | Booking/Actions/Danger/CheckDangerSigns | Booking/Danger/DangerCheckTest, AI/Helper/DangerFirstTest |
+| BR-11 | - | Every money amount in integer whole taka (BDT, no poisha), rounded ... | built | Core/Money/Money | tests/Unit/Core/Money/MoneyTest, Payments/MoneyStoriesTest |
+| BR-12 | - | Dates DD/MM/YYYY, time Asia/Dhaka; digits Latin by default | built | Core/Time/DhakaTime | tests/Unit/Core/Time/DhakaTimeTest, tests/Unit/Core/Time/DateFormatTest, Core/Database/AsksInUtcTest |
+| BR-13 | - | Signed prescriptions are never edited, only amended/cancelled with a ... | built | Prescriptions/Actions/StartChange | Prescriptions/EndPrescriptionTest, Schema/PrescriptionSigningSchemaTest |
+| BR-14 | - | Services only within the coverage area (Bangladesh territory) | built | Admin/Actions/CheckCoverage | Admin/AreasCoverageTest, Booking/BookingRulesTest |
 
 ## Non-functional requirements
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| NFR-01 | - | Security: OWASP ASVS level 2 practices; server-side authorisation on ... | **half** | Core/Http/PagePolicy | RouteCoverageTest, Foundation/SessionRulesTest, Calls/HookTest | 27 |
-| NFR-02 | - | Privacy: health data = sensitive (Data Protection Act 2026); purpose ... | built | Core/Audit/AccessLogger, database/data/person-data-map | Core/DataRights/PersonDataMapTest, Accounts/AccessLogPageTest, Services/PartnerSeesOnlyOwnTest | 38 |
-| NFR-03 | - | Performance: API p95 under 500 ms and page interactive under 3 s on a ... | **measure** | tests/site/page-journeys.mjs | tests/site/page-journeys.mjs | 35 |
-| NFR-04 | - | Calls: call joins in under 5 s; audio holds at 32 kbps; reconnect ... | **measure** | tests/site/call-journeys.mjs | tests/site/call-journeys.mjs | 16 |
-| NFR-05 | - | Availability: design for 99.5% (measured only after deployment); ... | **half** | Core/Health/HealthReport | Health/HealthEndpointTest | 17 |
-| NFR-06 | - | Devices: Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter ... | **measure** | tests/site/site-journeys.mjs | tests/site/site-journeys.mjs | 3 |
-| NFR-07 | - | Language: Bangla and English everywhere; Bangla fonts render ... | built | kit/i18n/messages.ts | Ui/TranslationsTest, Prescriptions/PaperContainerTest, Payments/Papers/PdfContainerTest | 17 |
-| NFR-08 | - | Accessibility: WCAG 2.2 AA contrast and touch targets 44 px; text ... | built | kit/test/every-look.tsx | kit/layouts/layouts.browser.test.tsx, pages/vault.browser.test.tsx, kit/theme/tokens.test.ts | 33 |
-| NFR-09 | - | Audit: audit log and consent log cannot be edited by any role | built | Core/Audit/AuditSealer | Core/Audit/AppendOnlyTest, Core/Audit/AuditSealTest | 15 |
-| NFR-10 | - | Scalability: stateless app servers, queues for slow work, storage ... | **measure** | sdlc/0001-health-app-build/spec/01-architecture.md | Booking/Load/BookingLoadTest, Notify/Load/ReminderPeakTest, Payments/Load/SettleLoadTest | 3 |
-| NFR-11 | - | Maintainability: layered code, global components reused, tests on ... | built | tests/Architecture/RulesTest | tests/Architecture/RulesTest, tests/Architecture/PolicyScopeTest | 29 |
-| NFR-12 | - | Testability: every FR has an automated test or a scripted manual ... | built | scripts/trace-web.py | RouteCoverageTest, Sample/SampleDataTest | 30 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| NFR-01 | - | Security: OWASP ASVS level 2 practices; server-side authorisation on ... | **half** | Core/Http/PagePolicy | RouteCoverageTest, Foundation/SessionRulesTest, Calls/HookTest |
+| NFR-02 | - | Privacy: health data = sensitive (Data Protection Act 2026); purpose ... | built | Core/Audit/AccessLogger, database/data/person-data-map | Core/DataRights/PersonDataMapTest, Accounts/AccessLogPageTest, Services/PartnerSeesOnlyOwnTest |
+| NFR-03 | - | Performance: API p95 under 500 ms and page interactive under 3 s on a ... | **measure** | tests/site/page-journeys.mjs | tests/site/page-journeys.mjs |
+| NFR-04 | - | Calls: call joins in under 5 s; audio holds at 32 kbps; reconnect ... | **measure** | tests/site/call-journeys.mjs | tests/site/call-journeys.mjs |
+| NFR-05 | - | Availability: design for 99.5% (measured only after deployment); ... | **half** | Core/Health/HealthReport | Health/HealthEndpointTest |
+| NFR-06 | - | Devices: Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter ... | **measure** | tests/site/site-journeys.mjs | tests/site/site-journeys.mjs |
+| NFR-07 | - | Language: Bangla and English everywhere; Bangla fonts render ... | built | kit/i18n/messages.ts | Ui/TranslationsTest, Prescriptions/PaperContainerTest, Payments/Papers/PdfContainerTest |
+| NFR-08 | - | Accessibility: WCAG 2.2 AA contrast and touch targets 44 px; text ... | built | kit/test/every-look.tsx | kit/layouts/layouts.browser.test.tsx, pages/vault.browser.test.tsx, kit/theme/tokens.test.ts |
+| NFR-09 | - | Audit: audit log and consent log cannot be edited by any role | built | Core/Audit/AuditSealer | Core/Audit/AppendOnlyTest, Core/Audit/AuditSealTest |
+| NFR-10 | - | Scalability: stateless app servers, queues for slow work, storage ... | **measure** | sdlc/0001-health-app-build/spec/01-architecture.md | Booking/Load/BookingLoadTest, Notify/Load/ReminderPeakTest, Payments/Load/SettleLoadTest |
+| NFR-11 | - | Maintainability: layered code, global components reused, tests on ... | built | tests/Architecture/RulesTest | tests/Architecture/RulesTest, tests/Architecture/PolicyScopeTest |
+| NFR-12 | - | Testability: every FR has an automated test or a scripted manual ... | built | scripts/trace-web.py | RouteCoverageTest, Sample/SampleDataTest |
 
 ## Change requests
 
-| Id | Weight | What | State | Where | Proved by | Cases |
-|---|---|---|---|---|---|---|
-| CR-01 | - | Build iPhone (iOS) versions of BOTH apps now, not later: a Mac and an ... | **app** | - | - | - |
-| CR-02 | - | No named medical lead now (Dr. Newton dropped from the project for ... | **rule** | - | - | - |
-| CR-03 | - | The doctor app gets the same app lock as the patient app (PIN or ... | **app** | - | - | - |
-| CR-04 | - | Invite reward paid only after the friend's first paid purchase, not ... | built | Perks/Actions/PayInvites | Perks/PayInvitesTest | 9 |
-| CR-05 | - | Two-step: only patients, family adults, doctors and duty doctors may ... | built | Foundation/Actions/DisableTwoStep | Foundation/TwoStepRoleGuardTest | 7 |
-| CR-06 | - | Medicine explainer ships ON (test build) within his D4 limits: ... | built | AI/Actions/Helper/ShowMedicines | AI/Helper/ExplainMedicineTest | 13 |
-| CR-07 | - | A patient may withdraw AI listening alone and keep the service; D1 ... | built | Accounts/Actions/Consent/SetAiListening | Accounts/AiListeningTest, AI/TakenBackTest | 21 |
-| CR-08 | - | Pass to another doctor: lower fee = difference into the app wallet; ... | built | Payments/Support/PassMoneyDesk | Payments/Dues/PassMoneyTest, Booking/DoctorOut/PassWithMoneyTest | 42 |
-| CR-09 | - | Reward tokens across the whole service: value set by admin (default ... | built | Perks/Actions/SaveEarnRule | Perks/EarnRuleOfficeTest, Perks/DiscountPriceTest | 26 |
-| CR-10 | - | Video recording is the default for every speciality; admin can change ... | built | Calls/Actions/Rules/SetRecordingRule | Calls/RecordingRuleTest | 2 |
-| CR-11 | - | NEW module Health videos: patients watch general health and lifestyle ... | built | Education/Actions/Watch/ReadVideos | Education/PatientVideosContractTest | 19 |
-| CR-12 | - | Brand fully from settings (name, colours, logo change everywhere at ... | built | Core/Ui/BrandTheme | Ui/BrandStyleTest, Admin/AppConfigTest | 14 |
-| CR-13 | - | Build order: website first, then the patient app, then the doctor app ... | **rule** | - | - | - |
-| CR-14 | - | Prescription: timing pictograms (medicine, clock, meal) under each ... | built | Prescriptions/Documents/PrescriptionPage | Prescriptions/PrescriptionPageTest | 13 |
-| CR-15 | - | (1) Site map: new Figma page "11 Site Map", organised like the BDG ... | built | kit/navigation/sidebar.tsx | kit/navigation/sidebar.test.tsx | 17 |
-| CR-16 | - | Product name is Dorodi and in Bangla দরদী (Joy, chat 13 Dec: "দরদী in ... | built | Core/Ui/BrandTheme | Ui/BrandStyleTest, Notify/BrandInTextsTest | 15 |
-| CR-17 | - | Working domain is dorodi.azmion.com until a domain of Dorodi's own is ... | **rule** | - | - | - |
-| CR-18 | - | A web session has an absolute lifetime besides its idle limit: staff ... | built | Core/Auth/Contracts/SessionTimeouts | Foundation/SessionRulesTest | 16 |
-| CR-19 | - | Some health videos are public: a per-video flag (default off, set by ... | built | Education/Actions/Staff/SwitchWebsite | Education/PublicSwitchTest, Web/SiteVideosTest | 36 |
-| CR-20 | - | The home page shows "Get the app" buttons now, each labelled "Coming ... | built | pages/website/home.tsx | Web/StoreAddressTest, Web/SiteHomeTest | 20 |
-| CR-21 | - | Blog posts have topics (an admin-managed list in Bangla and English, ... | built | Admin/Actions/SetCmsEntryTopics | Admin/CmsTopicTest, Web/SiteBlogTest | 52 |
-| CR-22 | - | Doctors may upload documents as PDF from day one, besides JPG and ... | **half** | Doctors/Actions/Application/UploadCredential | Doctors/Apply/CredentialUploadTest, tests/Unit/Core/Files/PdfHostileFilesTest | 39 |
-| CR-23 | - | Documents required before a doctor is approved: BMDC registration, a ... | built | Doctors/Actions/Review/SaveDocumentType | Doctors/Review/DocumentTypesTest, Doctors/Apply/SubmitApplicationTest | 21 |
-| CR-24 | - | Duty shift swaps in the system: a doctor asks, operations, the ... | built | Doctors/Actions/Roster/Swap/DecideShiftSwap | Doctors/ShiftSwapTest, Doctors/Journeys/ShiftJourneyTest | 35 |
-| CR-25 | - | The 30-day reapply wait and the 180-day wipe of a rejected doctor ... | built | Doctors/Actions/Review/SetApplicationRetention | Doctors/Review/ApplicationRetentionTest, Doctors/Erase/PruneApplicationsTest | 29 |
-| CR-26 | - | A doctor's fee request works as an offer with counter-offers (like ... | built | Payments/Actions/Fees/ProposeFee | Payments/Fees/FeeOfferTest, Doctors/Journeys/FeeOfferJourneyTest | 29 |
-| CR-27 | - | A departed doctor's name and registration number are kept 5 years ... | built | Doctors/Actions/Review/EraseDoctorApplication | Doctors/Erase/LeftDoctorDataTest | 11 |
-| CR-28 | - | Deleting an account takes two steps. The request reaches our staff; ... | built | Accounts/Actions/DataRights/AcceptDeletion, Accounts/Actions/DataRights/RunDeletion | Accounts/DeletionAcceptTest, Accounts/DeletionDueTest, Accounts/KeepAccountTest | 84 |
-| CR-29 | - | Sharing a paper from the vault with a doctor does not ask for the PIN ... | built | Vault/Actions/Shares/ShareItemsWithDoctor | Vault/ShareFormTest | 15 |
-| CR-30 | - | A PDF report in a patient's vault is kept twice: as page pictures ... | built | Vault/Actions/Uploads/AddOriginalPdf | Vault/OriginalPdfTest | 18 |
-| CR-31 | - | The public health videos of CR-19 get a page of their own on the ... | built | Web/Http/Controllers/VideoListController | Web/SiteVideosTest, pages/website/videos.test.tsx | 47 |
-| CR-32 | - | A doctor may open their own uploaded PDF document again only for a ... | built | Doctors/Support/OwnDocumentWindow | Doctors/OwnDocumentWindowTest, Doctors/OwnSeatGoesWhileSwapOpenTest | 7 |
-| CR-33 | - | When a patient lost their old number, the account moves to the new ... | built | Accounts/Actions/Moves/ApproveSupportNumberMove | Accounts/NumberMoveWaitTest, Accounts/NumberMoveWayBackTest | 34 |
-| CR-34 | - | Photos and PDFs for the health records are sent through our own ... | built | Vault/Actions/Uploads/AddUploadPage | Vault/UploadFlowTest, Vault/UploadTooLargeTest | 35 |
-| CR-35 | - | Staff never receive the original PDF of a doctor's document. They see ... | built | Doctors/Actions/Review/LinkCredentialFile | Doctors/Review/CredentialViewTest, Doctors/CredentialFileAnswerTest | 18 |
-| CR-36 | - | A patient may cancel a booked consult in the last 6 hours before it. ... | built | Booking/Actions/Booking/CancelBooking | Booking/Change/CancelBookingTest | 22 |
-| CR-37 | - | A patient who has paid and leaves the instant line gets everything ... | built | Booking/Support/RefundRule | Booking/Queue/LeaveAndPayTest | 11 |
-| CR-38 | - | A health video may be up to 2,000 MB (was 500 MB; setting). The ... | built | Education/Jobs/CleanVideoFilesJob | Education/CleanVideoFilesTest, Education/FilmUploadTest | 64 |
-| CR-39 | - | Doctors do not advertise in health videos, neither their chamber nor ... | built | Education/Actions/Own/SubmitVideo | Education/SubmitVideoTest | 12 |
-| CR-40 | - | No real patients in health videos at the beginning. This is looked at ... | built | Education/Actions/Staff/MarkShownPerson | Education/ShownPersonTest, Education/MarkShownPersonTest | 21 |
-| CR-41 | - | Health videos, changes to the accepted spec: the film goes through ... | built | Education/Actions/Upload/TakePiece | Education/FilmUploadTest, Education/FilmCutterTest, Education/CountViewsTest | 75 |
-| CR-42 | - | Booking, changes to the accepted spec: the fourteen points CR-12-01 ... | built | Booking/Actions/Booking/MoveBooking | Booking/Change/MoveBookingTest, Booking/Danger/DangerPrivacyTest | 17 |
-| CR-43 | - | Dorodi has its own names: dorodi.app is the primary domain, ... | **measure** | - | - | - |
-| CR-44 | - | The business details of Dorodi follow its trade licence. Business ... | **measure** | database/data/settings-catalogue | Web/ContactPageTest, Payments/Papers/IssuePaperTest | 28 |
+| Id | Weight | What | State | Where | Proved by |
+|---|---|---|---|---|---|
+| CR-01 | - | Build iPhone (iOS) versions of BOTH apps now, not later: a Mac and an ... | **app** | - | - |
+| CR-02 | - | No named medical lead now (Dr. Newton dropped from the project for ... | **rule** | - | - |
+| CR-03 | - | The doctor app gets the same app lock as the patient app (PIN or ... | **app** | - | - |
+| CR-04 | - | Invite reward paid only after the friend's first paid purchase, not ... | built | Perks/Actions/PayInvites | Perks/PayInvitesTest |
+| CR-05 | - | Two-step: only patients, family adults, doctors and duty doctors may ... | built | Foundation/Actions/DisableTwoStep | Foundation/TwoStepRoleGuardTest |
+| CR-06 | - | Medicine explainer ships ON (test build) within his D4 limits: ... | built | AI/Actions/Helper/ShowMedicines | AI/Helper/ExplainMedicineTest |
+| CR-07 | - | A patient may withdraw AI listening alone and keep the service; D1 ... | built | Accounts/Actions/Consent/SetAiListening | Accounts/AiListeningTest, AI/TakenBackTest |
+| CR-08 | - | Pass to another doctor: lower fee = difference into the app wallet; ... | built | Payments/Support/PassMoneyDesk | Payments/Dues/PassMoneyTest, Booking/DoctorOut/PassWithMoneyTest |
+| CR-09 | - | Reward tokens across the whole service: value set by admin (default ... | built | Perks/Actions/SaveEarnRule | Perks/EarnRuleOfficeTest, Perks/DiscountPriceTest |
+| CR-10 | - | Video recording is the default for every speciality; admin can change ... | built | Calls/Actions/Rules/SetRecordingRule | Calls/RecordingRuleTest |
+| CR-11 | - | NEW module Health videos: patients watch general health and lifestyle ... | built | Education/Actions/Watch/ReadVideos | Education/PatientVideosContractTest |
+| CR-12 | - | Brand fully from settings (name, colours, logo change everywhere at ... | built | Core/Ui/BrandTheme | Ui/BrandStyleTest, Admin/AppConfigTest |
+| CR-13 | - | Build order: website first, then the patient app, then the doctor app ... | **rule** | - | - |
+| CR-14 | - | Prescription: timing pictograms (medicine, clock, meal) under each ... | built | Prescriptions/Documents/PrescriptionPage | Prescriptions/PrescriptionPageTest |
+| CR-15 | - | (1) Site map: new Figma page "11 Site Map", organised like the BDG ... | built | kit/navigation/sidebar.tsx | kit/navigation/sidebar.test.tsx |
+| CR-16 | - | Product name is Dorodi and in Bangla দরদী (Joy, chat 13 Dec: "দরদী in ... | built | Core/Ui/BrandTheme | Ui/BrandStyleTest, Notify/BrandInTextsTest |
+| CR-17 | - | Working domain is dorodi.azmion.com until a domain of Dorodi's own is ... | **rule** | - | - |
+| CR-18 | - | A web session has an absolute lifetime besides its idle limit: staff ... | built | Core/Auth/Contracts/SessionTimeouts | Foundation/SessionRulesTest |
+| CR-19 | - | Some health videos are public: a per-video flag (default off, set by ... | built | Education/Actions/Staff/SwitchWebsite | Education/PublicSwitchTest, Web/SiteVideosTest |
+| CR-20 | - | The home page shows "Get the app" buttons now, each labelled "Coming ... | built | pages/website/home.tsx | Web/StoreAddressTest, Web/SiteHomeTest |
+| CR-21 | - | Blog posts have topics (an admin-managed list in Bangla and English, ... | built | Admin/Actions/SetCmsEntryTopics | Admin/CmsTopicTest, Web/SiteBlogTest |
+| CR-22 | - | Doctors may upload documents as PDF from day one, besides JPG and ... | **half** | Doctors/Actions/Application/UploadCredential | Doctors/Apply/CredentialUploadTest, tests/Unit/Core/Files/PdfHostileFilesTest |
+| CR-23 | - | Documents required before a doctor is approved: BMDC registration, a ... | built | Doctors/Actions/Review/SaveDocumentType | Doctors/Review/DocumentTypesTest, Doctors/Apply/SubmitApplicationTest |
+| CR-24 | - | Duty shift swaps in the system: a doctor asks, operations, the ... | built | Doctors/Actions/Roster/Swap/DecideShiftSwap | Doctors/ShiftSwapTest, Doctors/Journeys/ShiftJourneyTest |
+| CR-25 | - | The 30-day reapply wait and the 180-day wipe of a rejected doctor ... | built | Doctors/Actions/Review/SetApplicationRetention | Doctors/Review/ApplicationRetentionTest, Doctors/Erase/PruneApplicationsTest |
+| CR-26 | - | A doctor's fee request works as an offer with counter-offers (like ... | built | Payments/Actions/Fees/ProposeFee | Payments/Fees/FeeOfferTest, Doctors/Journeys/FeeOfferJourneyTest |
+| CR-27 | - | A departed doctor's name and registration number are kept 5 years ... | built | Doctors/Actions/Review/EraseDoctorApplication | Doctors/Erase/LeftDoctorDataTest |
+| CR-28 | - | Deleting an account takes two steps. The request reaches our staff; ... | built | Accounts/Actions/DataRights/AcceptDeletion, Accounts/Actions/DataRights/RunDeletion | Accounts/DeletionAcceptTest, Accounts/DeletionDueTest, Accounts/KeepAccountTest |
+| CR-29 | - | Sharing a paper from the vault with a doctor does not ask for the PIN ... | built | Vault/Actions/Shares/ShareItemsWithDoctor | Vault/ShareFormTest |
+| CR-30 | - | A PDF report in a patient's vault is kept twice: as page pictures ... | built | Vault/Actions/Uploads/AddOriginalPdf | Vault/OriginalPdfTest |
+| CR-31 | - | The public health videos of CR-19 get a page of their own on the ... | built | Web/Http/Controllers/VideoListController | Web/SiteVideosTest, pages/website/videos.test.tsx |
+| CR-32 | - | A doctor may open their own uploaded PDF document again only for a ... | built | Doctors/Support/OwnDocumentWindow | Doctors/OwnDocumentWindowTest, Doctors/OwnSeatGoesWhileSwapOpenTest |
+| CR-33 | - | When a patient lost their old number, the account moves to the new ... | built | Accounts/Actions/Moves/ApproveSupportNumberMove | Accounts/NumberMoveWaitTest, Accounts/NumberMoveWayBackTest |
+| CR-34 | - | Photos and PDFs for the health records are sent through our own ... | built | Vault/Actions/Uploads/AddUploadPage | Vault/UploadFlowTest, Vault/UploadTooLargeTest |
+| CR-35 | - | Staff never receive the original PDF of a doctor's document. They see ... | built | Doctors/Actions/Review/LinkCredentialFile | Doctors/Review/CredentialViewTest, Doctors/CredentialFileAnswerTest |
+| CR-36 | - | A patient may cancel a booked consult in the last 6 hours before it. ... | built | Booking/Actions/Booking/CancelBooking | Booking/Change/CancelBookingTest |
+| CR-37 | - | A patient who has paid and leaves the instant line gets everything ... | built | Booking/Support/RefundRule | Booking/Queue/LeaveAndPayTest |
+| CR-38 | - | A health video may be up to 2,000 MB (was 500 MB; setting). The ... | built | Education/Jobs/CleanVideoFilesJob | Education/CleanVideoFilesTest, Education/FilmUploadTest |
+| CR-39 | - | Doctors do not advertise in health videos, neither their chamber nor ... | built | Education/Actions/Own/SubmitVideo | Education/SubmitVideoTest |
+| CR-40 | - | No real patients in health videos at the beginning. This is looked at ... | built | Education/Actions/Staff/MarkShownPerson | Education/ShownPersonTest, Education/MarkShownPersonTest |
+| CR-41 | - | Health videos, changes to the accepted spec: the film goes through ... | built | Education/Actions/Upload/TakePiece | Education/FilmUploadTest, Education/FilmCutterTest, Education/CountViewsTest |
+| CR-42 | - | Booking, changes to the accepted spec: the fourteen points CR-12-01 ... | built | Booking/Actions/Booking/MoveBooking | Booking/Change/MoveBookingTest, Booking/Danger/DangerPrivacyTest |
+| CR-43 | - | Dorodi has its own names: dorodi.app is the primary domain, ... | **measure** | - | - |
+| CR-44 | - | The business details of Dorodi follow its trade licence. Business ... | **measure** | database/data/settings-catalogue | Web/ContactPageTest, Payments/Papers/IssuePaperTest |
 
 ## Notes
 
@@ -413,7 +415,6 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 - FR-SVC-02: Shut outside sample mode until the medical lead signs the wording
 - FR-SVC-10: What we owe a partner is counted; paying it out is not built (plan-WP-22, 22)
 - FR-BNC-03: True because nothing goes out at all; asked again when 14d is built
-- FR-WEB-04: The one walk from the sign-up to the receipt in one piece is new: journey J1
 - FR-WEB-05: WP-27 to WP-32
 - FR-WEB-08: WP-33 to WP-36
 - NFR-03: Measured for the public site only. Signed-in pages and the API under load: part 26e
