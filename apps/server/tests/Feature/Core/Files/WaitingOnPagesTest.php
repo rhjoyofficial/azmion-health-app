@@ -59,7 +59,9 @@ afterEach(fn () => ContentFixtures::removeObjects());
 function waitingFile(ObjectPath $path, string $state, string $mime = 'application/pdf', ?User $by = null, ?string $person = null): StoredFile
 {
     TestScanner::get()->isThere = false;
-    $file = app(FileStore::class)->storeGenerated($path, $state === 'refused' ? UploadPictures::eicar() : 'bytes as they came', $mime, 'scan.pdf', $person, $by?->id, isAsItCame: true);
+    $file = app(FileStore::class)->storeGenerated($path, match ($state) {
+        'refused' => UploadPictures::eicar(), 'unchecked' => TestScanner::TOO_DEEP, default => 'bytes as they came'
+    }, $mime, 'scan.pdf', $person, $by?->id, isAsItCame: true);
     TestScanner::get()->isThere = true;
     if ($state !== 'waiting') {
         DB::table('files')->where('id', $file->id)->update(['scan_next_at' => '2026-12-01 00:00:00+00']);
@@ -69,7 +71,7 @@ function waitingFile(ObjectPath $path, string $state, string $mime = 'applicatio
     return $file->refresh();
 }
 
-it('says on a paper of the vault that the original is being checked, or was refused', function (string $state): void {
+it('says on a paper of the vault that the original is being checked, was refused, or could not be checked', function (string $state): void {
     VaultFixtures::boot();
     [$user, $person] = PeopleFixtures::patient();
     $item = VaultPapers::paper($person, 1, ['original_file_id' => waitingFile(ObjectPath::vault($person->id), $state, by: $user, person: $person->id)->id], withBytes: true);
@@ -78,7 +80,7 @@ it('says on a paper of the vault that the original is being checked, or was refu
 
     expect($props['own']['original'])->toBe(['url' => null, 'check' => $state])
         ->and($props['pages'][0]['url'])->toContain('signature=');
-})->with(['waiting', 'refused']);
+})->with(['waiting', 'refused', 'unchecked']);
 
 it('says it of a PDF of a doctor, to the doctor and to the reviewer, and gives neither a link nor a way to ask for one', function (string $state): void {
     AccessFixtures::boot();
@@ -92,7 +94,7 @@ it('says it of a PDF of a doctor, to the doctor and to the reviewer, and gives n
     expect(app(OwnDocuments::class)->credentials($login, $doctor, true)[0]['files'][0])->toMatchArray(['link' => null, 'openUntil' => null, 'check' => $state])
         ->and(app(CredentialRows::class)->of($reviewer, $doctor, false)[0]['files'][0])->toMatchArray(['link' => null, 'askLink' => null, 'check' => $state])
         ->and(app(CredentialFileAnswer::class)->link($reviewer, $file))->toBeNull();
-})->with(['waiting', 'refused']);
+})->with(['waiting', 'refused', 'unchecked']);
 
 it('says it of a recording, to the doctor and to the patient, and the app gets the word too', function (string $state): void {
     FlowsFixtures::boot();
@@ -117,7 +119,7 @@ it('says it of a recording, to the doctor and to the patient, and the app gets t
     $path = "/api/v1/bookings/{$booking->id}/voice-notes/{$note->id}";
     $this->getJson($path, $app)->assertOk()->assertJsonPath('data.check', $state);
     $this->getJson("{$path}/sound", $app)->assertStatus(409);
-})->with(['waiting', 'refused']);
+})->with(['waiting', 'refused', 'unchecked']);
 
 it('tells the helper of the doctor once the recording is clean, the first time only', function (): void {
     FlowsFixtures::boot();
@@ -183,6 +185,11 @@ it('tells whoever sent a refused file what to do, and the admins once a day for 
         ->and($told->where('user_id', $admin->id)->pluck('template_key')->all())->toBe(['security.file_refused'])
         ->and($told)->toHaveCount(3)
         ->and($told->first()->body_enc)->not->toContain('Eicar')->not->toContain('scan.pdf')->not->toContain('{{');
+
+    waitingFile(ObjectPath::vault($person->id), 'unchecked', by: $user, person: $person->id);
+    $unchecked = Notification::query()->whereIn('template_key', ['files.unchecked', 'security.file_unchecked'])->get();
+    expect($unchecked->pluck('template_key', 'user_id')->all())->toEqualCanonicalizing([$user->id => 'files.unchecked', $admin->id => 'security.file_unchecked'])
+        ->and(mb_strtolower($unchecked->pluck('body_enc')->implode(' ')))->not->toContain('virus')->not->toContain('ভাইরাস');
 
     $clock->advance('25 hours');
     waitingFile(ObjectPath::vault($person->id), 'refused', by: $user, person: $person->id);

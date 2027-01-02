@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Files\Scan\Scanner;
 use App\Core\Files\Scan\ScannerUnavailable;
+use App\Core\Files\Scan\ScanState;
 use Carbon\CarbonImmutable;
 use Tests\Support\FakeClamd;
 use Tests\Support\UploadPictures;
@@ -39,7 +40,31 @@ it('takes no other answer for a yes', function (string $way): void {
 
     expect(fn () => app(Scanner::class)->scan(['a file']))->toThrow(ScannerUnavailable::class)
         ->and(microtime(true) - $began)->toBeLessThan(6.0);
-})->with(['error', 'limit', 'silent', 'cut', 'garbage']);
+})->with(['error', 'toolarge', 'silent', 'cut', 'garbage']);
+
+it('does not call a file clean, nor bad, that the scanner did not read to the end', function (): void {
+    $this->clamd = FakeClamd::start(CarbonImmutable::parse('2027-01-02 08:24:37'));
+    $deep = 'harmless';
+    foreach (range(1, 13) as $ignored) {
+        $deep = (string) gzencode($deep);
+    }
+    $verdict = app(Scanner::class)->scan([$deep]);
+
+    expect($verdict->state)->toBe(ScanState::Unchecked)->and($verdict->isClean)->toBeFalse()
+        ->and($verdict->found)->toBe('Heuristics.Limits.Exceeded.MaxRecursion')
+        ->and(app(Scanner::class)->scan([UploadPictures::eicar()])->state)->toBe(ScanState::Refused);
+});
+
+it('is sound only when it stops EICAR, says so past a limit, and lets a good file through', function (string $way, bool $isSound): void {
+    $this->clamd = FakeClamd::start(CarbonImmutable::parse('2027-01-02 08:24:37'), $way);
+
+    expect(app(Scanner::class)->isSound())->toBe($isSound);
+})->with([['well', true], ['nolimits', false], ['blind', false], ['wild', false]]);
+
+it('has proved nothing when it does not answer', function (): void {
+    $this->clamd = FakeClamd::start(CarbonImmutable::parse('2027-01-02 08:24:37'), 'error');
+    app(Scanner::class)->isSound();
+})->throws(ScannerUnavailable::class);
 
 it('says so when nobody listens or no address is set', function (string $host): void {
     FakeClamd::ask($host, 1);

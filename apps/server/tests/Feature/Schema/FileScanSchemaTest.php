@@ -25,6 +25,7 @@ function scanRow(array $with = []): string
 
 const SCAN_CLEAN = ['scan_state' => 'clean', 'scan_next_at' => null, 'scanned_at' => '2027-01-02 10:00:00+00', 'scan_signatures' => '1.5.5/1', 'scan_signatures_at' => '2027-01-02 08:00:00+00'];
 const SCAN_REFUSED = ['scan_state' => 'refused', 'scan_found' => 'Eicar-Signature'] + SCAN_CLEAN;
+const SCAN_UNCHECKED = ['scan_state' => 'unchecked', 'scan_found' => 'Heuristics.Limits.Exceeded.MaxFiles'] + SCAN_CLEAN;
 const SCAN_OURS = ['scan_state' => 'not_needed', 'scan_next_at' => null];
 
 it('lets a row that says nothing wait, so nothing is handed out by mistake', function (): void {
@@ -33,9 +34,9 @@ it('lets a row that says nothing wait, so nothing is handed out by mistake', fun
     expect($row->scan_state)->toBe('waiting')->and($row->scan_next_at)->not->toBeNull()->and($row->scan_tries)->toBe(0);
 });
 
-it('takes the four states as they are meant', function (array $row): void {
+it('takes the five states as they are meant', function (array $row): void {
     expect(DB::table('files')->find(scanRow($row))->scan_state)->toBe($row['scan_state']);
-})->with([[SCAN_CLEAN], [SCAN_REFUSED], [SCAN_OURS]]);
+})->with([[SCAN_CLEAN], [SCAN_REFUSED], [SCAN_UNCHECKED], [SCAN_OURS]]);
 
 it('refuses a row that contradicts itself', function (array $row, string $rule): void {
     expect(fn () => scanRow($row))->toThrow(QueryException::class, $rule);
@@ -46,6 +47,8 @@ it('refuses a row that contradicts itself', function (array $row, string $rule):
     'clean, nobody knows when' => [['scanned_at' => null] + SCAN_CLEAN, 'files_scan_verdict_check'],
     'clean, nobody knows by what' => [['scan_signatures' => null] + SCAN_CLEAN, 'files_scan_verdict_check'],
     'clean, by signatures of no date' => [['scan_signatures_at' => null] + SCAN_CLEAN, 'files_scan_verdict_check'],
+    'could not be checked, nobody knows why' => [['scan_found' => null] + SCAN_UNCHECKED, 'files_scan_found_check'],
+    'could not be checked, nobody knows when' => [['scanned_at' => null] + SCAN_UNCHECKED, 'files_scan_verdict_check'],
     'refused for no reason' => [['scan_found' => null] + SCAN_REFUSED, 'files_scan_found_check'],
     'clean with a finding' => [['scan_found' => 'X'] + SCAN_CLEAN, 'files_scan_found_check'],
     'tries below nothing' => [['scan_tries' => -1], 'files_scan_tries_check'],
@@ -62,6 +65,8 @@ it('lets a state move only where it may', function (array $from, array $to, bool
     'waiting to refused' => [['scan_state' => 'waiting'], SCAN_REFUSED, true],
     'clean to waiting' => [SCAN_CLEAN, ['scan_state' => 'waiting', 'scan_next_at' => '2027-01-02 10:00:00+00'], true],
     'clean to refused' => [SCAN_CLEAN, SCAN_REFUSED, true],
+    'waiting to could not be checked' => [['scan_state' => 'waiting'], SCAN_UNCHECKED, true],
+    'could not be checked to clean' => [SCAN_UNCHECKED, SCAN_CLEAN, false],
     'refused to clean' => [SCAN_REFUSED, SCAN_CLEAN, false],
     'refused to waiting' => [SCAN_REFUSED, ['scan_state' => 'waiting', 'scan_next_at' => '2027-01-02 10:00:00+00'], false],
     'waiting to not needed' => [['scan_state' => 'waiting'], SCAN_OURS, false],
@@ -84,7 +89,7 @@ it('finds what waits and what was refused by an index', function (string $query,
     expect(IndexPlan::of($query))->toMatch("/(Index Scan using|Index Only Scan using|Bitmap Index Scan on) {$index}/");
 })->with([
     ["SELECT id FROM files WHERE scan_state = 'waiting' AND deleted_at IS NULL AND scan_next_at <= now() ORDER BY scan_next_at, id LIMIT 50", 'files_scan_waiting_index'],
-    ["SELECT id FROM files WHERE scan_state = 'refused' AND deleted_at IS NULL AND scanned_at < now() ORDER BY scanned_at, id LIMIT 50", 'files_scan_refused_index'],
+    ["SELECT id FROM files WHERE scan_state IN ('refused', 'unchecked') AND deleted_at IS NULL AND scanned_at < now() ORDER BY scanned_at, id LIMIT 50", 'files_scan_refused_index'],
 ]);
 
 it('sorts the rows of before: what came from outside waits, what we made does not', function (): void {

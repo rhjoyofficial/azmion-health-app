@@ -46,16 +46,18 @@ describe.each(['bn', 'en'] as const)('in %s', (locale) => {
         await expectNoAxeViolations(container);
     });
 
-    it.each([
-        ['own_file', {}],
-        ['own_recording', { recording: true }],
-        ['reader', { reader: true, recording: true }],
-    ] as const)(
-        'says what to do about a refused one: %s, and offers no button',
-        (words, props) => {
+    it.each(
+        (['refused', 'unchecked'] as const).flatMap((check) => [
+            [check, 'own_file', {}] as const,
+            [check, 'own_recording', { recording: true }] as const,
+            [check, 'reader', { reader: true, recording: true }] as const,
+        ]),
+    )(
+        'says what to do about one that was %s: %s, and offers no button',
+        (check, words, props) => {
             renderKit(
                 <FileCheckNote
-                    check="refused"
+                    check={check}
                     onAgain={() => Promise.resolve()}
                     {...props}
                 />,
@@ -64,13 +66,31 @@ describe.each(['bn', 'en'] as const)('in %s', (locale) => {
 
             expect(
                 screen.getByText(
-                    w(locale, `common.file_check.refused.${words}`),
+                    w(locale, `common.file_check.${check}.${words}`),
                 ),
             ).toBeVisible();
             expect(screen.queryByRole('button')).toBeNull();
         },
     );
 });
+
+it.each(['bn', 'en'] as const)(
+    'does not speak of a virus or of danger when a file could only not be checked: %s',
+    (locale) => {
+        const { container } = renderKit(
+            <FileCheckNote
+                check="unchecked"
+                onAgain={() => Promise.resolve()}
+            />,
+            { locale },
+        );
+
+        expect(
+            screen.getByText(w(locale, 'common.file_check.unchecked')),
+        ).toBeVisible();
+        expect(container).not.toHaveTextContent(/virus|danger|ভাইরাস/i);
+    },
+);
 
 it('tells a doctor that a PDF is being checked, and not that the time for it is over', async () => {
     const [file] = degreePdf.files;

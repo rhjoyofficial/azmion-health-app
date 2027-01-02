@@ -156,8 +156,54 @@ it('refuses a file with something in it for good, tells it once, and never opens
     expect(TestScanner::get()->seen)->toBe(1);
 });
 
-it('deletes a refused file after the days of the setting, and keeps the line that says so', function (): void {
-    $file = $this->files->store(ObjectPath::vault($this->person->id), scanSound(UploadPictures::eicar()), uploadedBy: $this->user->id);
+it('hands out nothing that the scanner could not read to the end, and calls it that and not refused', function (): void {
+    Event::fake([FileScanned::class]);
+    $file = $this->files->store(ObjectPath::vault($this->person->id), scanSound(TestScanner::TOO_DEEP), uploadedBy: $this->user->id)->refresh();
+
+    expect($file->scan_state)->toBe(ScanState::Unchecked)->and($file->scan_found)->toBe('Heuristics.Limits.Exceeded.MaxRecursion')
+        ->and($this->files->stateOf($file))->toBe(ScanState::Unchecked);
+    foreach (scanWaysOut() as $out) {
+        expect(fn () => $out($file))->toThrow(FileNotChecked::class);
+    }
+    Event::assertDispatched(FileScanned::class, fn (FileScanned $told): bool => $told->state === ScanState::Unchecked);
+    expect(DB::table('audit_logs')->where('subject_id', $file->id)->where('action', 'file.unchecked')->count())->toBe(1);
+});
+
+it('asks the scanner for a proof first, then every ten minutes and for new signatures, not for every file', function (): void {
+    foreach (range(1, 3) as $number) {
+        $this->files->store(ObjectPath::vault($this->person->id), scanSound("number {$number}"), uploadedBy: $this->user->id);
+    }
+    expect(TestScanner::get()->proofs)->toBe(1)->and(TestScanner::get()->seen)->toBe(3);
+
+    $this->clock->advance('11 minutes');
+    (new ScanWaitingFilesJob)->handle(app(FileScans::class));
+    expect(TestScanner::get()->proofs)->toBe(2);
+
+    TestScanner::get()->version = '1.5.5/27886';
+    (new ScanWaitingFilesJob)->handle(app(FileScans::class));
+    (new ScanWaitingFilesJob)->handle(app(FileScans::class));
+    expect(TestScanner::get()->proofs)->toBe(3);
+});
+
+it('believes no scanner that passes files over, and the health page says so at once', function (): void {
+    $file = scanWaiting();
+    TestScanner::get()->isSound = false;
+    $this->clock->advance('2 minutes');
+    (new ScanWaitingFilesJob)->handle(app(FileScans::class));
+    app(FileScans::class)->look($file->id);
+
+    expect($file->refresh()->scan_state)->toBe(ScanState::Waiting)->and($file->scan_tries)->toBe(0)->and(TestScanner::get()->seen)->toBe(0)
+        ->and(fn () => app(ScannerCheck::class)->run())->toThrow(RuntimeException::class, 'did not read to the end');
+
+    TestScanner::get()->isSound = true;
+    $this->clock->advance('2 minutes');
+    (new ScanWaitingFilesJob)->handle(app(FileScans::class));
+    app(ScannerCheck::class)->run();
+    expect($file->refresh()->scan_state)->toBe(ScanState::Clean);
+});
+
+it('deletes a refused file after the days of the setting, and keeps the line that says so', function (string $words, ScanState $state): void {
+    $file = $this->files->store(ObjectPath::vault($this->person->id), scanSound($words), uploadedBy: $this->user->id);
     $this->clock->advance('6 days');
     app()->call([new EndRefusedFilesJob, 'handle']);
     expect($file->refresh()->isDeleted())->toBeFalse();
@@ -165,9 +211,9 @@ it('deletes a refused file after the days of the setting, and keeps the line tha
     $this->clock->advance('25 hours');
     app()->call([new EndRefusedFilesJob, 'handle']);
     $file->refresh();
-    expect($file->isDeleted())->toBeTrue()->and($file->scan_state)->toBe(ScanState::Refused)
+    expect($file->isDeleted())->toBeTrue()->and($file->scan_state)->toBe($state)
         ->and(Storage::build(['bucket' => Bucket::Vault->s3Name()] + config('filesystems.disks.s3'))->exists($file->object_key))->toBeFalse();
-});
+})->with([[fn (): string => UploadPictures::eicar(), ScanState::Refused], [TestScanner::TOO_DEEP, ScanState::Unchecked]]);
 
 it('keeps a refused file of somebody under a legal hold', function (): void {
     $file = $this->files->store(ObjectPath::vault($this->person->id), scanSound(UploadPictures::eicar()), uploadedBy: $this->user->id);

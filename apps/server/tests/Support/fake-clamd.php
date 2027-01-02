@@ -6,7 +6,8 @@ declare(strict_types=1);
  * A small program that speaks the protocol of clamd (VERSION and INSTREAM, with the z framing), started by FakeClamd. It answers as the real
  * one did when it was tried on 2 January 2027. What it finds is the harmless EICAR text.
  *
- * argv: 1 the date of the signatures as clamd writes it ('' = it has none), 2 the way it behaves: well | error | limit | silent | cut | garbage
+ * argv: 1 the date of the signatures as clamd writes it ('' = it has none), 2 the way it behaves: well | error | toolarge | silent | cut | garbage |
+ * nolimits (says OK to what it did not read to the end, as clamd does without AlertExceedsMax) | blind (finds nothing) | wild (finds something in everything)
  */
 
 [, $date, $way] = $argv;
@@ -29,6 +30,15 @@ $take = static function ($line, int $many): ?string {
     }
 
     return $got;
+};
+
+/** Packed in itself more than twelve times: past MaxRecursion of infra/local/scanner/clamd.conf. */
+$deep = static function (string $file): bool {
+    for ($times = 0; str_starts_with($file, "\x1f\x8b"); $times++) {
+        $file = (string) gzdecode($file);
+    }
+
+    return $times > 12;
 };
 
 while (true) {
@@ -72,9 +82,11 @@ while (true) {
     $answer = match (true) {
         ! $isWhole, $way === 'cut' => '',
         $way === 'error' => "stream: Can't allocate memory ERROR\0",
-        $way === 'limit' => "INSTREAM size limit exceeded. ERROR\0",
+        $way === 'toolarge' => "INSTREAM size limit exceeded. ERROR\0",
         $way === 'garbage' => "stream: OK, perhaps\0",
-        str_contains($file, 'EICAR-STANDARD-'.'ANTIVIRUS-TEST-FILE') => "stream: Eicar-Signature FOUND\0",
+        $way === 'wild' => "stream: Something FOUND\0",
+        $deep($file) => $way === 'nolimits' ? "stream: OK\0" : "stream: Heuristics.Limits.Exceeded.MaxRecursion FOUND\0",
+        $way !== 'blind' && str_contains($file, 'EICAR-STANDARD-'.'ANTIVIRUS-TEST-FILE') => "stream: Eicar-Signature FOUND\0",
         default => "stream: OK\0",
     };
     fwrite($line, $answer);

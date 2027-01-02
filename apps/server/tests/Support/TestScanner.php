@@ -17,12 +17,23 @@ use Carbon\CarbonImmutable;
  */
 final class TestScanner implements Scanner
 {
+    /** A file with these words in it goes past the limits. */
+    public const string TOO_DEEP = 'a zip in a zip in a zip';
+
     public bool $isThere = true;
 
     public ?CarbonImmutable $madeAt = null;
 
+    public string $version = '1.5.5/27885';
+
     /** It is there, and dies on every file with these words in it. */
     public ?string $diesOf = null;
+
+    /** It stops EICAR and says so when a file goes past its limits. */
+    public bool $isSound = true;
+
+    /** How often it had to prove that. */
+    public int $proofs = 0;
 
     /** How many files it was given. */
     public int $seen = 0;
@@ -37,8 +48,15 @@ final class TestScanner implements Scanner
     public function signatures(): Signatures
     {
         return $this->isThere
-            ? new Signatures('1.5.5/27885', $this->madeAt ?? app(Clock::class)->now()->utc()->subHour()->startOfSecond())
+            ? new Signatures($this->version, $this->madeAt ?? app(Clock::class)->now()->utc()->subHour()->startOfSecond())
             : throw new ScannerUnavailable('switched off by the test');
+    }
+
+    public function isSound(): bool
+    {
+        $this->proofs++;
+
+        return $this->isThere ? $this->isSound : throw new ScannerUnavailable('switched off by the test');
     }
 
     public function scan(iterable $pieces): Verdict
@@ -54,6 +72,10 @@ final class TestScanner implements Scanner
 
         if ($this->diesOf !== null && str_contains($file, $this->diesOf)) {
             throw new ScannerUnavailable('it died over this file');
+        }
+
+        if (str_contains($file, self::TOO_DEEP)) {
+            return Verdict::unchecked('Heuristics.Limits.Exceeded.MaxRecursion');
         }
 
         return str_contains($file, UploadPictures::eicar()) ? Verdict::refused('Eicar-Signature') : Verdict::clean();

@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Files\Scan\ClamdScanner;
 use App\Core\Files\Scan\Scanner;
+use App\Core\Files\Scan\ScannerProof;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -46,6 +47,7 @@ final class FakeClamd
     {
         config(['core.scanner' => ['host' => $host, 'port' => $port, 'connect_seconds' => 1, 'answer_seconds' => $answerSeconds]]);
         app()->forgetInstance(Scanner::class);
+        app()->forgetInstance(ScannerProof::class);
         app()->bind(Scanner::class, ClamdScanner::class);
     }
 
