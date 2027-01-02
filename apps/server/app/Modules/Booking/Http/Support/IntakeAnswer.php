@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Booking\Http\Support;
 
+use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Booking\Actions\Intake\OpenForm;
@@ -63,16 +65,19 @@ final class IntakeAnswer
     }
 
     /**
-     * @param  array{id: string, seconds: int, recordedAt: string}  $note
-     * @return array{id: string, url: string, seconds: int, recorded_at: string}
+     * @param  array{id: string, fileId: string, seconds: int, recordedAt: string}  $note
+     * @return array{id: string, url: string, seconds: int, recorded_at: string, check?: string} with `check` the address answers 409
      */
     public static function voice(Booking $booking, array $note): array
     {
+        $check = app(FileStore::class)->stateOf(StoredFile::query()->findOrFail($note['fileId']))->word();
+
         return [
             'id' => $note['id'],
             'url' => "/api/v1/bookings/{$booking->id}/voice-notes/{$note['id']}/sound",
             'seconds' => $note['seconds'],
             'recorded_at' => $note['recordedAt'],
+            ...($check === null ? [] : ['check' => $check]),
         ];
     }
 }

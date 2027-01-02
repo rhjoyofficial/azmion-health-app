@@ -371,6 +371,20 @@ return [
             'timeout' => 600,
             'nice' => 0,
         ],
+
+        // Uploaded files at the scanner (plan-WP-25 decision 25): one worker for the line of every minute, one for the file somebody waits for.
+        'supervisor-scans' => [
+            'connection' => 'redis-reports',
+            'queue' => [QueueName::Scans->value],
+            'balance' => false,
+            'maxProcesses' => 2,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 200,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [

@@ -41,6 +41,7 @@
     "admin_system.service.cache": "দ্রুত মেমোরি (Valkey)",
     "admin_system.service.queue": "কিউয়ের কর্মী",
     "admin_system.service.storage": "ফাইলের ভাণ্ডার",
+    "admin_system.service.scanner": "আপলোড করা ফাইলের ভাইরাস পরীক্ষা",
     "admin_system.service.mail": "মেইল সার্ভিস",
     "admin_system.service.realtime": "পাতার লাইভ সংযোগ",
     "admin_system.service.calls": "কল সার্ভার",

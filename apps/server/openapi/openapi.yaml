@@ -8781,6 +8781,10 @@ components:
                 url: { type: string }
                 seconds: { type: integer }
                 recorded_at: { type: string, format: date-time }
+                check:
+                    description: 'Only while the virus scanner stands in the way; `url` answers 409 then. waiting = being checked, ask again in a minute; refused or unchecked (not read to the end) = it can never be played, record it again.'
+                    type: string
+                    enum: [waiting, refused, unchecked]
         Intake:
             type: object
             additionalProperties: false
@@ -10765,8 +10769,12 @@ components:
                     required: [url]
                     properties:
                         url:
-                            description: 'A signed link, null when the original was not kept. Who: the own side. FHIR content.attachment.url.'
+                            description: 'A signed link, null when the original was not kept or `check` is there. Who: the own side. FHIR content.attachment.url.'
                             type: [string, 'null']
+                        check:
+                            description: 'Only while the virus scanner stands in the way: waiting = being checked, ask again in a minute; refused or unchecked (not read to the end) = it can never be opened. Who: the own side. Not in FHIR.'
+                            type: string
+                            enum: [waiting, refused, unchecked]
                 duplicate_of:
                     description: 'Another paper with the same first page, or null. Who: the own side. Not in FHIR.'
                     type: [object, 'null']

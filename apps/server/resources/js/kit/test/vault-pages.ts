@@ -407,6 +407,12 @@ export const vaultPageStates = {
             }),
         ),
         originalNotKept: done(ownItem({ original: { url: null } })),
+        originalWaits: done(
+            ownItem({ original: { url: null, check: 'waiting' } }),
+        ),
+        originalRefused: done(
+            ownItem({ original: { url: null, check: 'refused' } }),
+        ),
         looksTheSame: done(
             ownItem({
                 duplicateOf: {

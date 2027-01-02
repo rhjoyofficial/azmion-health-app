@@ -100,6 +100,8 @@ describe.each(looks)('a paper, %s, %s', (locale, theme) => {
         'familyAdult',
         'hidden',
         'originalNotKept',
+        'originalWaits',
+        'originalRefused',
         'looksTheSame',
         'madeByDoctor',
     ] as const)('has no axe violation: %s', async (name) => {
@@ -403,21 +405,15 @@ describe('what each reader is told', () => {
         },
     );
 
-    it('offers the original PDF to the own side with the warning before the button', async () => {
+    it('offers the original PDF to the own side, and says nothing of viruses: it was checked', async () => {
         renderKit(<VaultItem {...full} />);
 
         const card = screen.getByRole('region', { name: 'Original PDF' });
         const button = within(card).getByRole('button', {
             name: 'Download the original PDF',
         });
-        const warning = within(card).getByText(
-            'This file was not checked for viruses',
-        );
 
-        expect(
-            warning.compareDocumentPosition(button) &
-                Node.DOCUMENT_POSITION_FOLLOWING,
-        ).not.toBe(0);
+        expect(within(card).queryByText(/virus|checked/i)).toBeNull();
         await userEvent.click(button);
         expect(clicked).toEqual([full.own?.original?.url]);
 
@@ -431,6 +427,34 @@ describe('what each reader is told', () => {
             }),
         );
         expect(clicked.at(-1)).toBe(next.own?.original?.url);
+    });
+
+    it('asks for the paper again when somebody looks whether the original is checked by now', async () => {
+        renderKit(<VaultItem {...states.originalWaits.props} />);
+        const card = screen.getByRole('region', { name: 'Original PDF' });
+
+        expect(
+            within(card).queryByRole('button', { name: /Download/ }),
+        ).not.toBeInTheDocument();
+        await userEvent.click(
+            within(card).getByRole('button', { name: 'Look again' }),
+        );
+        expect(asked().only).toEqual(['own', 'title', 'kind', 'occurredOn']);
+        act(() => asked().onFinish?.());
+        expect(
+            await within(card).findByText(/It is still being checked/),
+        ).toBeVisible();
+    });
+
+    it('says what to do about an original that was refused', () => {
+        renderKit(<VaultItem {...states.originalRefused.props} />);
+
+        expect(
+            screen.getByText('This file could not be accepted'),
+        ).toBeVisible();
+        expect(
+            screen.queryByRole('button', { name: /original|Look again/ }),
+        ).not.toBeInTheDocument();
     });
 
     it('says when the original was not kept, and nothing when there never was one', () => {

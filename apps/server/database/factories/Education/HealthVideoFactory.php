@@ -131,6 +131,9 @@ final class HealthVideoFactory extends Factory
     {
         $id = (string) Str::uuid7();
         DB::table('files')->insert([
+            // Made up here, so the scanner has nothing to say about it.
+            'scan_state' => 'not_needed',
+            'scan_next_at' => null,
             'id' => $id,
             'bucket' => 'health-videos',
             'object_key' => 'sample/'.$id.($mime === 'video/mp4' ? '.mp4' : '.m3u8'),

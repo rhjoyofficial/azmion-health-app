@@ -10,6 +10,8 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
+use App\Core\Files\Scan\FileScans;
+use App\Core\Files\Scan\ScanState;
 use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -21,6 +23,7 @@ use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\Export\CarriedFiles;
 use App\Modules\Accounts\Support\Export\ExportFile;
 use App\Modules\Accounts\Support\Export\FhirShape;
+use App\Modules\Accounts\Support\Export\NotIncluded;
 use App\Modules\Accounts\Support\Export\ZipWriter;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\LostRequests;
@@ -44,7 +47,7 @@ use Throwable;
  * Safe to run twice: only a `queued` export is built, or a `running` one whose worker died, and it becomes `ready` under the person row lock
  * only while the person is not erased, the request is still open and the one who asked still may (the same question is
  * asked before anything is read); otherwise the export is `expired` and the file deleted again. A section that gives something ExportFile does not write, or a stored file that may not
- * go in (CarriedFiles), fails the export: nothing is left out in silence. Every try first deletes what an earlier one left in the store. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
+ * go in (CarriedFiles), fails the export: nothing is left out in silence. In the place of a file the scanner has not found clean lies a text that says so (NotIncluded). Every try first deletes what an earlier one left in the store. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
  */
 final class ExportDataJob implements ShouldQueue
 {
@@ -56,6 +59,9 @@ final class ExportDataJob implements ShouldQueue
 
     /** Seconds until a delivery that met a running try asks again: longer than that try can last. */
     private const int ASK_AGAIN = 330;
+
+    /** So long files are scanned on the way; what is left then is named in the copy, not in it. */
+    private const int SCAN_SECONDS = 100;
 
     /** @var list<int> seconds before the second and the third try */
     public array $backoff = [30, 120];
@@ -146,13 +152,24 @@ final class ExportDataJob implements ShouldQueue
 
         // Every stored file is looked at before the first one is read, so a refusal costs nothing.
         $carried = CarriedFiles::of($bundle, $person->id);
+        $scans = app(FileScans::class);
+        $scanUntil = hrtime(true) + self::SCAN_SECONDS * 1_000_000_000;
         $zip = new ZipWriter($clock->now());
         try {
             foreach ($built['texts'] as $name => $text) {
                 $zip->add($name, $text);
             }
             foreach ($carried as ['name' => $name, 'file' => $stored]) {
-                $zip->addStored($name, $files->chunks($stored), $stored->size_bytes);
+                // Scanned here when nobody has yet: the person waits for the whole copy anyway.
+                $state = $stored->scan_state->mayLeave() ? $files->stateOf($stored) : ScanState::Waiting;
+                if (! $state->mayLeave() && hrtime(true) < $scanUntil) {
+                    $state = $scans->look($stored->id);
+                }
+                if ($state->mayLeave()) {
+                    $zip->addStored($name, $files->chunks($stored), $stored->size_bytes);
+                } else {
+                    $zip->add($name.NotIncluded::ENDING, NotIncluded::text($state));
+                }
             }
             $file = $files->storeGenerated(ObjectPath::export($job->id), $zip->finish(), 'application/zip', 'my-data.zip', $person->id, $job->requested_by);
         } finally {

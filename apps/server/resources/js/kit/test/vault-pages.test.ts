@@ -20,6 +20,8 @@ const wanted: Record<keyof typeof vaultPageStates, string[]> = {
         'familyAdult',
         'hidden',
         'originalNotKept',
+        'originalWaits',
+        'originalRefused',
         'looksTheSame',
         'madeByDoctor',
     ],

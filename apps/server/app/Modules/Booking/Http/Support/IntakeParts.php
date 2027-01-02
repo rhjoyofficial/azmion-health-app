@@ -77,7 +77,7 @@ final class IntakeParts
 
         return [
             'note' => $note === null ? null : [
-                'url' => $this->files->link(StoredFile::query()->findOrFail($note['fileId']), self::SOUND_ROUTE),
+                ...$this->files->linkOrCheck(StoredFile::query()->findOrFail($note['fileId']), self::SOUND_ROUTE),
                 'seconds' => $note['seconds'],
                 'recordedAt' => $note['recordedAt'],
             ],
