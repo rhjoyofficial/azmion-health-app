@@ -202,7 +202,7 @@ it('believes no scanner that passes files over, and the health page says so at o
     expect($file->refresh()->scan_state)->toBe(ScanState::Clean);
 });
 
-it('deletes a refused file after the days of the setting, and keeps the line that says so', function (string $words, ScanState $state): void {
+it('deletes a refused file after the days of the setting, and keeps the line that says so', function (string $words, string $state): void {
     $file = $this->files->store(ObjectPath::vault($this->person->id), scanSound($words), uploadedBy: $this->user->id);
     $this->clock->advance('6 days');
     app()->call([new EndRefusedFilesJob, 'handle']);
@@ -211,9 +211,9 @@ it('deletes a refused file after the days of the setting, and keeps the line tha
     $this->clock->advance('25 hours');
     app()->call([new EndRefusedFilesJob, 'handle']);
     $file->refresh();
-    expect($file->isDeleted())->toBeTrue()->and($file->scan_state)->toBe($state)
+    expect($file->isDeleted())->toBeTrue()->and($file->scan_state->value)->toBe($state)
         ->and(Storage::build(['bucket' => Bucket::Vault->s3Name()] + config('filesystems.disks.s3'))->exists($file->object_key))->toBeFalse();
-})->with([[fn (): string => UploadPictures::eicar(), ScanState::Refused], [TestScanner::TOO_DEEP, ScanState::Unchecked]]);
+})->with([[fn (): string => UploadPictures::eicar(), 'refused'], [TestScanner::TOO_DEEP, 'unchecked']]);
 
 it('keeps a refused file of somebody under a legal hold', function (): void {
     $file = $this->files->store(ObjectPath::vault($this->person->id), scanSound(UploadPictures::eicar()), uploadedBy: $this->user->id);
