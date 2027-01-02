@@ -125,10 +125,10 @@ final readonly class ShowSystem
     }
 
     /**
-     * @param  Collection<string, list<array<string, mixed>>>  $told
+     * @param  array<string, list<array<string, mixed>>>  $told
      * @return array<string, mixed> AlarmRow
      */
-    private function alarm(ServiceAlarm $alarm, Collection $told, bool $maySee): array
+    private function alarm(ServiceAlarm $alarm, array $told, bool $maySee): array
     {
         $by = $alarm->seenBy;
 
@@ -139,7 +139,7 @@ final readonly class ShowSystem
             'startedAt' => self::time($alarm->started_at),
             'endedAt' => self::time($alarm->ended_at),
             'toldAt' => self::time($alarm->told_at),
-            'told' => $told->get($alarm->id, []),
+            'told' => $told[$alarm->id] ?? [],
             'seenAt' => self::time($alarm->seen_at),
             'seenBy' => $by === null ? null : $this->names->for($by),
             'seenUrl' => $maySee && $alarm->seen_at === null ? "/admin/system/alarms/{$alarm->id}/seen" : null,
@@ -150,21 +150,25 @@ final readonly class ShowSystem
      * Who was told that it is red: one line for each person and way, and whether the last one went.
      *
      * @param  list<string>  $alarms
-     * @return Collection<string, list<array<string, mixed>>> ToldPerson by the id of the alarm
+     * @return array<string, list<array<string, mixed>>> ToldPerson by the id of the alarm
      */
-    private function told(array $alarms): Collection
+    private function told(array $alarms): array
     {
         $notices = DB::table('service_alarm_notices')->whereIn('service_alarm_id', $alarms)->where('what', 'red')->orderBy('told_at')->get();
         $names = User::query()->whereKey($notices->pluck('user_id')->filter()->unique()->all())->get()->mapWithKeys(fn (User $user): array => [$user->id => $this->names->for($user)]);
 
-        return $notices->groupBy('service_alarm_id')->map(fn (Collection $ofOne): array => array_values($ofOne
-            ->groupBy(fn (object $one): string => "{$one->way}:{$one->user_id}:{$one->phone_mask}")
-            ->map(fn (Collection $same): array => [
-                'who' => $same->last()->phone_mask ?? $names->get($same->last()->user_id),
-                'way' => $same->last()->way,
-                'hasGone' => in_array($same->last()->outcome, ['sent', 'delivered', 'logged'], true),
+        $told = [];
+        foreach ($notices->groupBy(fn (object $one): string => "{$one->service_alarm_id}:{$one->way}:{$one->user_id}:{$one->phone_mask}") as $same) {
+            $last = $same->last();
+            $told[(string) $last->service_alarm_id][] = [
+                'who' => $last->phone_mask ?? $names->get($last->user_id),
+                'way' => $last->way,
+                'hasGone' => in_array($last->outcome, ['sent', 'delivered', 'logged'], true),
                 'times' => $same->count(),
-            ])->all()));
+            ];
+        }
+
+        return $told;
     }
 
     private static function time(?CarbonImmutable $at): ?string
