@@ -333,7 +333,7 @@ final class FileStore
     public function linkOrCheck(StoredFile $file, string $routeName, array $parameters = [], ?CarbonImmutable $notAfter = null): array
     {
         $state = $this->stateOf($file);
-        if ($state !== ScanState::Refused) {
+        if (! $state->isStopped()) {
             try {
                 return ['url' => $this->link($file, $routeName, $parameters, $notAfter)];
             } catch (FileNotChecked $not) {

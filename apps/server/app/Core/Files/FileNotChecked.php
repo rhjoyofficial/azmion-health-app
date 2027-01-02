@@ -15,6 +15,10 @@ final class FileNotChecked extends ConflictHttpException
 {
     public function __construct(public readonly ScanState $state, string $fileId)
     {
-        parent::__construct($state === ScanState::Refused ? "File {$fileId} was refused by the scanner." : "File {$fileId} is still being checked.");
+        parent::__construct("File {$fileId} ".match ($state) {
+            ScanState::Refused => 'was refused by the scanner.',
+            ScanState::Unchecked => 'could not be checked to the end.',
+            default => 'is still being checked.',
+        });
     }
 }

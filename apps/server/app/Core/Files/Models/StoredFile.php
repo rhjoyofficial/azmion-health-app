@@ -76,7 +76,7 @@ final class StoredFile extends Model implements DeclaresAuditFields
     /** Ours, or clean at its last scan, however long ago: enough to know of it, not to hand it out (FileStore::stateOf()). */
     public function wasFoundClean(): bool
     {
-        return $this->scan_state === ScanState::NotNeeded || ($this->scan_state !== ScanState::Refused && $this->scanned_at !== null);
+        return $this->scan_state === ScanState::NotNeeded || (! $this->scan_state->isStopped() && $this->scanned_at !== null);
     }
 
     public function isDeleted(): bool

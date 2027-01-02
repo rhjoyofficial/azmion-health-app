@@ -16,7 +16,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/** The content of refused files goes after uploads.refused_keep_days; the row stays and still says refused. Not of who is under a legal hold. */
+/** The content of files that were refused or could not be checked goes after uploads.refused_keep_days; the row stays and still says so. Not of who is under a legal hold. */
 final class EndRefusedFilesJob implements ShouldQueue
 {
     use Queueable;
@@ -38,7 +38,7 @@ final class EndRefusedFilesJob implements ShouldQueue
         $before = $clock->now()->utc()->subDays($settings->int('uploads.refused_keep_days'))->format('Y-m-d H:i:s.uP');
         $isFree = "NOT {$held->sql('files.owner_person_id', 'files.uploaded_by')}";
         $failed = null;
-        foreach (StoredFile::query()->where('scan_state', ScanState::Refused->value)->whereNull('deleted_at')->where('scanned_at', '<', $before)->whereRaw($isFree)
+        foreach (StoredFile::query()->whereRaw(ScanState::STOPPED_SQL)->whereNull('deleted_at')->where('scanned_at', '<', $before)->whereRaw($isFree)
             ->orderBy('scanned_at')->orderBy('id')->limit(self::A_NIGHT)->get(['id', 'owner_person_id', 'uploaded_by']) as $row) {
             try {
                 DB::transaction(function () use ($row, $held, $isFree, $files): void {
@@ -46,7 +46,7 @@ final class EndRefusedFilesJob implements ShouldQueue
                     $held->lock(array_values(array_filter([$row->owner_person_id])), array_values(array_filter([$row->uploaded_by])));
                     $file = StoredFile::query()->whereKey($row->id)->whereNull('deleted_at')->whereRaw($isFree)->lockForUpdate()->first();
                     if ($file !== null) {
-                        $files->delete($file, 'refused by the scanner');
+                        $files->delete($file, 'stopped by the scanner');
                     }
                 }, 2);
             } catch (Throwable $why) {

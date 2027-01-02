@@ -12,13 +12,20 @@ use Illuminate\Contracts\Config\Repository;
  * A file goes as INSTREAM, in pieces with their length before them. Its limits (size, time, zip in zip) stand in infra/local/compose.yaml, and
  * clamd is told to report a file that goes past one as a finding, not to pass it over.
  *
- * Only the two plain answers count. Everything else is "the scanner is not there", so the file waits.
+ * Only its plain answers count: OK, and FOUND with a name. A name that says "limits exceeded" means that nobody read the file to the end.
+ * Everything else is "the scanner is not there", so the file waits.
  */
 final readonly class ClamdScanner implements Scanner
 {
     private const int PIECE = 65536;
 
     private const int LONGEST_ANSWER = 4096;
+
+    /** What clamd says with AlertExceedsMax when a file goes past a limit; without it, it says OK. */
+    private const string PAST_A_LIMIT = 'Heuristics.Limits.Exceeded';
+
+    /** Above MaxRecursion of infra/local/scanner/clamd.conf. */
+    private const int TOO_DEEP = 30;
 
     public function __construct(private Repository $config) {}
 
@@ -59,9 +66,23 @@ final readonly class ClamdScanner implements Scanner
 
         return match (true) {
             $said === 'stream: OK' => Verdict::clean(),
-            preg_match('~\Astream: (\S{1,200}) FOUND\z~', $said, $part) === 1 => Verdict::refused($part[1]),
+            preg_match('~\Astream: (\S{1,200}) FOUND\z~', $said, $part) === 1 => str_starts_with($part[1], self::PAST_A_LIMIT) ? Verdict::unchecked($part[1]) : Verdict::refused($part[1]),
             default => throw new ScannerUnavailable('the scanner gave no verdict: '.substr((string) preg_replace('~[^ -\~]~', '?', $said), 0, 80)),
         };
+    }
+
+    public function isSound(): bool
+    {
+        // The harmless text every scanner has to find. In two pieces, so that no scanner takes this file for one.
+        $eicar = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$'.'EICAR-STANDARD-'.'ANTIVIRUS-TEST-FILE!$H+H*';
+        $deep = 'harmless';
+        for ($layer = 0; $layer < self::TOO_DEEP; $layer++) {
+            $deep = (string) gzencode($deep);
+        }
+
+        return $this->scan(['harmless'])->isClean
+            && $this->scan([$eicar])->state === ScanState::Refused
+            && $this->scan([$deep])->state === ScanState::Unchecked;
     }
 
     /** @return resource */

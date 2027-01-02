@@ -31,22 +31,22 @@ return new class extends Migration
             ALTER TABLE files
                 ALTER COLUMN scan_state SET DEFAULT 'waiting',
                 ALTER COLUMN scan_next_at SET DEFAULT now(),
-                ADD CONSTRAINT files_scan_state_check CHECK (scan_state IN ('not_needed','waiting','clean','refused')),
+                ADD CONSTRAINT files_scan_state_check CHECK (scan_state IN ('not_needed','waiting','clean','refused','unchecked')),
                 ADD CONSTRAINT files_scan_waits_check CHECK ((scan_state = 'waiting') = (scan_next_at IS NOT NULL)),
-                -- Who says clean or refused says when, and with which signatures of which day.
-                ADD CONSTRAINT files_scan_verdict_check CHECK (scan_state NOT IN ('clean','refused') OR num_nulls(scanned_at, scan_signatures, scan_signatures_at) = 0),
-                ADD CONSTRAINT files_scan_found_check CHECK ((scan_state = 'refused') = (scan_found IS NOT NULL)),
+                -- Who gives a verdict says when, and with which signatures of which day.
+                ADD CONSTRAINT files_scan_verdict_check CHECK (scan_state NOT IN ('clean','refused','unchecked') OR num_nulls(scanned_at, scan_signatures, scan_signatures_at) = 0),
+                ADD CONSTRAINT files_scan_found_check CHECK ((scan_state IN ('refused','unchecked')) = (scan_found IS NOT NULL)),
                 ADD CONSTRAINT files_scan_tries_check CHECK (scan_tries >= 0);
 
             -- Q: ScanWaitingFilesJob, every minute.
             CREATE INDEX files_scan_waiting_index ON files (scan_next_at, id) WHERE scan_state = 'waiting' AND deleted_at IS NULL;
             -- Q: EndRefusedFilesJob, every night.
-            CREATE INDEX files_scan_refused_index ON files (scanned_at, id) WHERE scan_state = 'refused' AND deleted_at IS NULL;
+            CREATE INDEX files_scan_refused_index ON files (scanned_at, id) WHERE scan_state IN ('refused','unchecked') AND deleted_at IS NULL;
 
-            -- Refused is for good, and nothing from outside becomes ours, or the other way round.
+            -- Refused and unchecked are for good, and nothing from outside becomes ours, or the other way round.
             CREATE OR REPLACE FUNCTION files_scan_moves() RETURNS trigger LANGUAGE plpgsql AS $fn$
             BEGIN
-                IF OLD.scan_state IN ('not_needed', 'refused') OR NEW.scan_state = 'not_needed' THEN
+                IF OLD.scan_state IN ('not_needed', 'refused', 'unchecked') OR NEW.scan_state = 'not_needed' THEN
                     RAISE EXCEPTION 'file %: the scan does not go from % to % (files_scan_moves)', OLD.id, OLD.scan_state, NEW.scan_state USING ERRCODE = 'check_violation';
                 END IF;
                 RETURN NEW;

@@ -44,5 +44,9 @@
     "common.file_check.refused": "This file could not be accepted",
     "common.file_check.refused.own_file": "The safety check stopped it, so nobody can open it. Take a photo of the paper or scan it again, and add the new file.",
     "common.file_check.refused.own_recording": "The safety check stopped it, so nobody can play it. Please record it again.",
-    "common.file_check.refused.reader": "The safety check stopped it, so nobody can open it. Whoever sent it was told to send it again."
+    "common.file_check.refused.reader": "The safety check stopped it, so nobody can open it. Whoever sent it was told to send it again.",
+    "common.file_check.unchecked": "This file could not be checked",
+    "common.file_check.unchecked.own_file": "We could not check it to the end, so nobody can open it. Most often the file is simply too large. Take a photo of the paper or scan it again in a lower quality, and add the new file.",
+    "common.file_check.unchecked.own_recording": "We could not check it to the end, so nobody can play it. Please record it again, a little shorter.",
+    "common.file_check.unchecked.reader": "We could not check it to the end, so nobody can open it. Whoever sent it was told to send it again."
 }

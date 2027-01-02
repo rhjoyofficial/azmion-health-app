@@ -228,7 +228,7 @@ export type ItemOriginal = {
      */
     url: string | null;
     /** Why: no link because the scanner stands in the way; ABSENT otherwise. Who: own side. Basis: plan-WP-25 D25. */
-    check?: 'waiting' | 'refused';
+    check?: 'waiting' | 'refused' | 'unchecked';
 };
 
 /** Another paper of this person with the same first page. */

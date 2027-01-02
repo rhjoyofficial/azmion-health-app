@@ -19,7 +19,7 @@ use Throwable;
  * Has files scanned and writes down what was said (plan-WP-25 decision 25). Only in a worker: the web server has no way to the scanner.
  *
  * A file is claimed before it is read, so two workers never scan the same one; a worker that dies lets go of it after CLAIM_MINUTES. When the
- * scanner is away nothing is a failure of the file: it waits a minute and is asked again.
+ * scanner is away that is no failure of the file: it waits a minute and is asked again.
  */
 final readonly class FileScans
 {
@@ -36,6 +36,7 @@ final readonly class FileScans
         private Scanner $scanner,
         private FileStore $files,
         private ScanAge $age,
+        private ScannerProof $proof,
         private AuditLogger $audit,
         private Clock $clock,
     ) {}
@@ -47,17 +48,19 @@ final readonly class FileScans
         if ($file->isDeleted() || ! $this->claim($file)) {
             return $file->refresh()->scan_state;
         }
+        $signatures = null;
         try {
             $signatures = $this->signatures();
             $verdict = $this->scanner->scan($this->files->inspect($file));
         } catch (ScannerUnavailable $away) {
-            $this->waitAgain($file, 1, false);
+            // It was there a moment ago and gave up over this file: later and later, or one bad file would end it again every minute.
+            $signatures === null ? $this->waitAgain($file, 1, false) : $this->waitLonger($file);
             Log::warning('files: a file waits, the scanner gave no verdict', ['file' => $file->id, 'why' => $away->getMessage()]);
 
             return ScanState::Waiting;
         } catch (Throwable $broken) {
             // The file itself cannot be read: later and later, and the others go on.
-            $this->waitAgain($file, min(self::MOST_WAIT_MINUTES, 2 ** min(10, $file->scan_tries + 1)), true);
+            $this->waitLonger($file);
             report($broken);
 
             return ScanState::Waiting;
@@ -87,11 +90,15 @@ final readonly class FileScans
         }
     }
 
-    /** What the scanner knows now, written down for the health page; signatures that are too old are as good as none. */
+    /** What the scanner knows now, written down for the health page. Signatures that are too old are as good as none, and so is a scanner that passes files over. */
     private function signatures(): Signatures
     {
         $signatures = $this->scanner->signatures();
-        Cache::put(ScannerCheck::SEEN, ['at' => $this->clock->now()->getTimestamp(), 'made' => $signatures->madeAt->getTimestamp()], ScannerCheck::KEPT_SECONDS);
+        $isSound = $this->proof->holds($this->scanner, $signatures->version);
+        Cache::put(ScannerCheck::SEEN, ['at' => $this->clock->now()->getTimestamp(), 'made' => $signatures->madeAt->getTimestamp(), 'sound' => $isSound], ScannerCheck::KEPT_SECONDS);
+        if (! $isSound) {
+            throw new ScannerUnavailable('the scanner says clean to what it did not read to the end, or does not find the test text');
+        }
         if (! $this->age->mayJudge($signatures->madeAt)) {
             throw new ScannerUnavailable('the signatures of the scanner are too old');
         }
@@ -111,6 +118,11 @@ final readonly class FileScans
             SQL, [$until, $file->id, $this->now(), $this->age->stillGood()->format(self::TIME)]) === 1;
     }
 
+    private function waitLonger(StoredFile $file): void
+    {
+        $this->waitAgain($file, min(self::MOST_WAIT_MINUTES, 2 ** min(10, $file->scan_tries + 1)), true);
+    }
+
     private function waitAgain(StoredFile $file, int $minutes, bool $isFailure): void
     {
         DB::update("UPDATE files SET scan_next_at = ?, scan_tries = least(scan_tries + ?, 1000) WHERE id = ? AND scan_state = 'waiting'",
@@ -119,7 +131,7 @@ final readonly class FileScans
 
     private function keep(StoredFile $file, Verdict $verdict, Signatures $signatures): ScanState
     {
-        $state = $verdict->isClean ? ScanState::Clean : ScanState::Refused;
+        $state = $verdict->state;
         $isFirst = $file->scanned_at === null;
         DB::transaction(function () use ($file, $verdict, $signatures, $state, $isFirst): void {
             $changed = DB::update(<<<'SQL'
@@ -129,8 +141,8 @@ final readonly class FileScans
             if ($changed === 0) {
                 return;
             }
-            if ($state === ScanState::Refused) {
-                $this->audit->audit('file.refused', $file, ['scan_state' => ScanState::Waiting->value], ['scan_state' => $state->value, 'scan_found' => $verdict->found]);
+            if ($state->isStopped()) {
+                $this->audit->audit("file.{$state->value}", $file, ['scan_state' => ScanState::Waiting->value], ['scan_state' => $state->value, 'scan_found' => $verdict->found]);
             }
             DB::afterCommit(static fn () => FileScanned::dispatch($file->id, $state, $isFirst));
         });

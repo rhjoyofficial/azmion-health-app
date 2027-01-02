@@ -13,7 +13,11 @@ final class NotIncluded
 
     public static function text(ScanState $state): string
     {
-        $key = $state === ScanState::Refused ? 'accounts_export.file_refused' : 'accounts_export.file_waits';
+        $key = match ($state) {
+            ScanState::Refused => 'accounts_export.file_refused',
+            ScanState::Unchecked => 'accounts_export.file_unchecked',
+            default => 'accounts_export.file_waits',
+        };
 
         return __($key, [], 'bn')."\n\n".__($key, [], 'en')."\n";
     }

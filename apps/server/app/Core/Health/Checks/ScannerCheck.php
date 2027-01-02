@@ -39,6 +39,9 @@ final readonly class ScannerCheck implements HealthCheck
         if ($this->clock->now()->getTimestamp() - $at > self::BELIEVED_SECONDS) {
             throw new RuntimeException('the scanner of uploaded files has not answered a worker for three minutes: files wait');
         }
+        if (($seen['sound'] ?? false) !== true) {
+            throw new RuntimeException('the scanner says clean to what it did not read to the end: files wait (AlertExceedsMax in clamd.conf)');
+        }
         if (! $this->age->mayJudge(CarbonImmutable::createFromTimestampUTC((int) ($seen['made'] ?? 0)))) {
             throw new RuntimeException('the signatures of the scanner are too old: files wait');
         }

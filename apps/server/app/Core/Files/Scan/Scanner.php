@@ -16,4 +16,12 @@ interface Scanner
      * @throws ScannerUnavailable
      */
     public function scan(iterable $pieces): Verdict;
+
+    /**
+     * Shown with three files made on the spot: it finds the harmless EICAR text, it says so when a file goes past its limits, and it lets a
+     * good one through. Costs a second, so ScannerProof asks for it and not every file.
+     *
+     * @throws ScannerUnavailable
+     */
+    public function isSound(): bool;
 }

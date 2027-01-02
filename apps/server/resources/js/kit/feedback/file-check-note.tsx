@@ -1,12 +1,12 @@
 // A file that somebody sent is handed out only after the virus scanner found it clean (plan-WP-25 decision 25). Until then this stands
-// where its link would be: it is being checked, or it was refused. Plain words and no fright; a refusal says what to do. It never asks
+// where its link would be: it is being checked, it was refused, or it could not be checked to the end. Plain words and no fright, and what to do. It never asks
 // the server by itself on a clock (every request counts as activity, see vault/parts/fresh-links): the person presses "Look again".
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Alert } from './alert';
 
-export type FileCheck = 'waiting' | 'refused';
+export type FileCheck = 'waiting' | 'refused' | 'unchecked';
 
 export type FileCheckNoteProps = {
     check: FileCheck;
@@ -28,7 +28,7 @@ export function FileCheckNote({
     const [busy, setBusy] = useState(false);
     const [looked, setLooked] = useState(false);
 
-    if (check === 'refused') {
+    if (check !== 'waiting') {
         const what = reader
             ? 'reader'
             : recording
@@ -38,10 +38,10 @@ export function FileCheckNote({
         return (
             <Alert
                 tone="warning"
-                title={t('common.file_check.refused')}
+                title={t(`common.file_check.${check}`)}
                 className="w-full"
             >
-                {t(`common.file_check.refused.${what}`)}
+                {t(`common.file_check.${check}.${what}`)}
             </Alert>
         );
     }
