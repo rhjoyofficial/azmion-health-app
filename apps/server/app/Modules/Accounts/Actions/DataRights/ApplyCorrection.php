@@ -14,12 +14,13 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\RelationshipAges;
 use App\Modules\Accounts\Support\SwitchedOff;
 use Carbon\CarbonImmutable;
 
 /**
  * Operations fix profile fields of a correction request (plan-WP-08 decision 32). Runs inside the transaction of
- * TransitionDataRequest, which has checked who asks and holds the person row lock.
+ * TransitionDataRequest, which has checked who asks and holds the locks of the person and, for a birth date, of their families.
  *
  * It writes the person the way UpdateProfile does (the same version check, birth date rules, completeness and audit
  * row), not through it: UpdateProfile asks PersonAccess which fields the actor may edit, and staff have no basis on a
@@ -36,6 +37,7 @@ final class ApplyCorrection
         private readonly ConsentRows $consent,
         private readonly AuditLogger $audit,
         private readonly SwitchedOff $switchedOff,
+        private readonly RelationshipAges $ages,
     ) {}
 
     /**
@@ -70,6 +72,7 @@ final class ApplyCorrection
             }
             $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
             $this->birthDate->assertPossible($birth);
+            $this->ages->assertStillFits($person, $birth);
             if ($person->user_id !== null) {
                 $this->birthDate->assertOwnAccountAge($birth);
             } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {

@@ -122,7 +122,7 @@ final class TransitionDataRequest
             } else {
                 $this->requests->tellRequester($request, $staff);
             }
-        });
+        }, withFamilies: array_key_exists('birth_date', $fields));
     }
 
     /** The caller takes the request; the id of another account is never an input (decision 35). */
@@ -182,14 +182,17 @@ final class TransitionDataRequest
         });
     }
 
-    /** @param  Closure(DataRightsRequest): void  $work */
-    private function locked(User $staff, string $requestId, Closure $work): DataRightsRequest
+    /**
+     * @param  Closure(DataRightsRequest): void  $work
+     * @param  bool  $withFamilies  the work asks a birth date against the others of every family the person is in
+     */
+    private function locked(User $staff, string $requestId, Closure $work, bool $withFamilies = false): DataRightsRequest
     {
         $found = $this->requests->find($requestId);
         Gate::forUser($staff)->authorize('update', $found);
 
-        $moved = DB::transaction(function () use ($staff, $found, $work): ?DataRightsRequest {
-            $this->requests->lockPerson($found->person_id);
+        $moved = DB::transaction(function () use ($staff, $found, $work, $withFamilies): ?DataRightsRequest {
+            $this->requests->lockPerson($found->person_id, $withFamilies);
             $request = DataRightsRequest::query()->whereKey($found->id)->lockForUpdate()->firstOrFail();
             Gate::forUser($staff)->authorize('update', $request);
             if ($this->switchedOff->isOff($found->person_id)) {

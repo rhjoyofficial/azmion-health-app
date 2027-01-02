@@ -12,6 +12,7 @@ use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -236,10 +237,13 @@ final class DataRequests
      * cancel, a step of operations and whoever leaves that family never interleave for one person. What was read before is
      * forgotten. It does NOT hold the families of an adult: accept, undo, keep and the run take DeletionLocks (decision 33),
      * which locks every live family of the person before anybody asks who is left with a dependant (review RW8F0, M3).
+     *
+     * @param  bool  $withFamilies  also every live family they are in as an adult: a new birth date is asked against the others
      */
-    public function lockPerson(string $personId): Person
+    public function lockPerson(string $personId, bool $withFamilies = false): Person
     {
-        $groups = Str::isUuid($personId) ? FamilyMember::query()->where('person_id', $personId)->where('member_role', 'dependant')
+        $groups = Str::isUuid($personId) ? FamilyMember::query()->where('person_id', $personId)
+            ->where(fn (Builder $query) => $query->where('member_role', 'dependant')->when($withFamilies, fn (Builder $live) => $live->orWhereNull('left_at')))
             ->distinct()->orderBy('family_group_id')->pluck('family_group_id') : [];
         foreach ($groups as $groupId) {
             $this->families->lock((string) $groupId);

@@ -10,11 +10,13 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccessLock;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\FamilySight;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\RelationshipAges;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +38,8 @@ final class UpdateProfile
         private readonly ConsentRows $consent,
         private readonly RecordConsent $record,
         private readonly FamilySight $sight,
+        private readonly RelationshipAges $ages,
+        private readonly AccessLock $lock,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -56,12 +60,17 @@ final class UpdateProfile
         }
 
         return DB::transaction(function () use ($actor, $personId, $fields, $version, $versions, $declared, $shownLocale, $seenBy): string {
+            if (array_key_exists('birth_date', $fields)) {
+                // A birth date is asked against the others of the family: their rows come before the one of the person.
+                $this->lock->person($personId);
+            }
             $current = ETag::check('persons', $personId, $version);
             $person = Person::query()->findOrFail($personId);
             $changed = array_filter($fields, fn (?string $value, string $field): bool => $value !== self::now($person, $field), ARRAY_FILTER_USE_BOTH);
             if (isset($changed['birth_date'])) {
                 $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
                 $this->birthDate->assertPossible($birth);
+                $this->ages->assertStillFits($person, $birth);
                 if ($person->user_id === $actor->id) {
                     $this->birthDate->assertOwnAccountAge($birth);
                 } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {

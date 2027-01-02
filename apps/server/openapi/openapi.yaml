@@ -4875,7 +4875,7 @@ paths:
         patch:
             operationId: updateProfile
             summary: Change the profile of a person I manage or act for.
-            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), declaration_required (422), consent_text_changed (409), family_changed (409).'
+            description: 'Problems: precondition_required (428), stale_write (412), field_not_allowed (422), relationship_age (422, on birth_date: the new date does not fit the relation of the two in a family), declaration_required (422), consent_text_changed (409), family_changed (409).'
             tags: [Profiles]
             security:
                 - bearer: []
