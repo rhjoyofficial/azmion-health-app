@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
+use Tests\Support\AsSmallAccount;
 use Tests\Support\BookingFixtures;
 use Tests\Support\BookingPagesContract;
 use Tests\Support\CalendarFixtures;
@@ -51,7 +52,8 @@ use Tests\Support\VaultPapers;
  * What a file leads to (the summary for the doctor, a copy of the data, the notices) waits for the scanner as well.
  */
 
-uses(RefreshDatabase::class);
+// What the scanner writes is written by the account of a server, which owns no table.
+uses(RefreshDatabase::class, AsSmallAccount::class);
 
 afterEach(fn () => ContentFixtures::removeObjects());
 

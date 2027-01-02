@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Tests\Support\AsSmallAccount;
 use Tests\Support\FakeClamd;
 use Tests\Support\TestScanner;
 use Tests\Support\UploadPictures;
@@ -38,7 +39,8 @@ use Tests\Support\UploadPictures;
  * with the scanner of the tests; the client of the real one is in ClamdScannerTest.
  */
 
-uses(RefreshDatabase::class);
+// What the scanner writes is written by the account of a server, which owns no table.
+uses(RefreshDatabase::class, AsSmallAccount::class);
 
 beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
