@@ -11,6 +11,7 @@
     "booking_steps.held.doctor": "আপনার ডাক্তার",
     "booking_steps.held.number": "বুকিং নম্বর {number}",
     "booking_steps.clock.left": "সময় শেষ হওয়ার আগে টাকা দিন:",
+    "booking_steps.clock.until": "{time}-এর মধ্যে টাকা দিন",
     "booking_steps.clock.short": "টাকা দেওয়ার সময় প্রায় শেষ:",
     "booking_steps.clock.over": "ধরে রাখা সময় শেষ",
     "booking_steps.clock.spoken": "টাকা দেওয়ার জন্য {minutes} মিনিটের কম বাকি",

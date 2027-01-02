@@ -184,4 +184,22 @@ describe('one order', () => {
         }
         expect(screen.queryByText('Blood sugar')).toBeNull();
     });
+
+    it('has words for the first step of an order', () => {
+        show({
+            details: {
+                ...page.details!,
+                history: [
+                    {
+                        at: '2027-01-15T06:00:00Z',
+                        status: 'requested',
+                        step: null,
+                        note: 'placed',
+                    },
+                ],
+            },
+        });
+
+        expect(screen.getByText('Ordered by the patient')).toBeVisible();
+    });
 });

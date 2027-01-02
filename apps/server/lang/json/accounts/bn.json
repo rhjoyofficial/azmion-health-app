@@ -339,6 +339,7 @@
     "accounts.admin.holds.id.person": "ব্যক্তির আইডি",
     "accounts.admin.holds.person_hint": "‘রোগীর অ্যাকাউন্ট’, ‘সম্মতির লগ’ বা ডেটার অনুরোধের পাতা থেকে কপি করুন।",
     "accounts.admin.holds.error.person": "ব্যক্তির আইডি লিখুন।",
+    "accounts.admin.holds.error.person_shape": "এটি ব্যক্তির আইডি নয়। ‘রোগীর অ্যাকাউন্ট’ থেকে কপি করুন: অক্ষর ও সংখ্যার লম্বা একটি সারি, ফোন নম্বর নয়।",
     "accounts.admin.holds.reason": "সংরক্ষণের কারণ",
     "accounts.admin.holds.reason_hint": "অন্তত {min} অক্ষর: কোন দপ্তর সংরক্ষণ চেয়েছে এবং কেন। এখানে কোনো নাম বা স্বাস্থ্যের তথ্য লিখবেন না: লেখাটি এভাবেই রাখা থাকে।",
     "accounts.admin.holds.column.subject": "যার ওপর",

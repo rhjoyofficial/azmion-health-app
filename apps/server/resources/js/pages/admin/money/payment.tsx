@@ -155,6 +155,7 @@ export default function FinancePayment({
                 <HandRefund
                     key={handRefund.leftTaka}
                     form={handRefund}
+                    isSecond={payment.unusedReason === 'paid_twice'}
                     decide={decide}
                 />
             )}
@@ -273,9 +274,12 @@ function Held({
 
 function HandRefund({
     form,
+    isSecond,
     decide,
 }: {
     form: HandRefundForm;
+    /** The page is about the second of two payments; what goes back by hand is from the other one. */
+    isSecond: boolean;
     decide: Decide;
 }) {
     const { t } = useI18n();
@@ -303,6 +307,7 @@ function HandRefund({
         <AdminCard title={t('money_office.hand.title')}>
             <div className="flex flex-col gap-1 text-body text-text-primary">
                 <p>{t('money_office.hand.left', { taka: left })}</p>
+                {isSecond ? <p>{t('money_office.hand.of_the_first')}</p> : null}
                 {form.dueTaka === 0 ? null : (
                     <p>
                         {t('money_office.hand.due', {

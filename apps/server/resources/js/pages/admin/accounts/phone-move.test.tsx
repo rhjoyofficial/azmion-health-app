@@ -41,6 +41,7 @@ const pending: PhoneMovePageProps = {
         otherClaims: 0,
         otherAccounts: 0,
         needsAdmin: false,
+        viewerMayApprove: true,
         objectedAt: null,
         createdAt: '2026-12-20T10:00:00+06:00',
         ownerWarnedAt: '2026-12-20T10:00:00+06:00',

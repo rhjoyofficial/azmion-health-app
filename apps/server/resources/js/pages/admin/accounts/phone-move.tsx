@@ -317,8 +317,7 @@ export default function PhoneMove({
               returns && t('accounts.admin.move.before.unlock'),
               move.status === 'verified' &&
                   !waiting &&
-                  !viewerIsChecker &&
-                  !firstChecker &&
+                  move.viewerMayApprove &&
                   (move.needsAdmin || returns) &&
                   t('accounts.admin.move.before.reload'),
           ].filter((line) => line !== false);

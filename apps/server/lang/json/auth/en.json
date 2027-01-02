@@ -181,6 +181,7 @@
     "auth.enrol.use_pin": "Use my PIN",
     "auth.forgot.title": "Reset your PIN",
     "auth.forgot.body": "We send a code to your phone. Then you choose a new PIN.",
+    "auth.forgot.sent_here": "Your old PIN does not count any more. Make a new one: we send one more code to your phone.",
     "auth.forgot.step_code": "Code",
     "auth.forgot.step_pin": "New PIN",
     "auth.forgot.devices_note": "Your other devices will be signed out.",

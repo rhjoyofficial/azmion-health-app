@@ -6,6 +6,7 @@ namespace App\Modules\Payments\Http\Support;
 
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Payments\Actions\Payouts\ItemFailed;
 use App\Modules\Payments\Actions\Payouts\ReadItemAccount;
 use App\Modules\Payments\Contracts\DoctorPayee;
 use App\Modules\Payments\Contracts\DoctorPayees;
@@ -164,21 +165,24 @@ final readonly class PayoutPages
         $mayRead = ! $isOwn && Gate::forUser($viewer)->check(ReadItemAccount::KEYS) && $run->status === 'approved';
         $mayMark = $may('payments.payout_items.mark_paid') && $run->status !== 'draft';
         $names = StaffNames::of(new Collection([$run->created_by, $run->approved_by]));
+        $asked = $this->people->waitingSince(ItemFailed::KIND, array_values(array_map(strval(...), $items->modelKeys())));
         $isMaker = $this->people->isSamePerson($viewer->id, $run->created_by);
 
         return [
             'batch' => [...self::batch($run->loadCount('items')), 'madeBy' => $names[$run->created_by] ?? null, 'approvedBy' => $names[$run->approved_by] ?? null],
-            'items' => array_values($items->map(function (PayoutItem $item) use ($run, $doctors, $stopped, $ready, $mayRead, $mayMark): array {
+            'items' => array_values($items->map(function (PayoutItem $item) use ($run, $doctors, $stopped, $ready, $mayRead, $mayMark, $asked): array {
                 $account = PayoutAccount::read($item->account_enc);
                 $isPending = $item->status === 'pending';
+                $since = $asked[$item->id] ?? null;
                 $address = static fn (string $what): string => MoneyAddress::batch($item->payout_run_id)."/items/{$item->id}/{$what}";
 
                 return ['id' => $item->id, 'doctorName' => $doctors[$item->doctor_id]->name, 'amountTaka' => $item->amount_taka, 'status' => $item->status,
                     'account' => self::account($account), 'accountUrl' => $mayRead && $isPending && $account !== null ? $address('account') : null, 'last4' => $item->account_last4,
                     'reference' => $item->reference, 'markedAt' => $item->marked_at?->toIso8601ZuluString(), 'returnedAt' => $item->returned_at?->toIso8601ZuluString(),
                     'notices' => $isPending ? self::notices($run, $doctors[$item->doctor_id], $account, $stopped->has($item->doctor_id), $ready[$item->doctor_id] ?? 0) : [],
-                    'paidUrl' => $mayMark && $isPending ? $address('paid') : null, 'failedUrl' => $mayMark && $isPending ? $address('failed') : null,
-                    'returnedUrl' => $mayMark && $item->status === 'paid' && $item->returned_at === null ? $address('returned') : null];
+                    'waitsSince' => $since?->toIso8601ZuluString(),
+                    'paidUrl' => $mayMark && $isPending ? $address('paid') : null, 'failedUrl' => $mayMark && $isPending && $since === null ? $address('failed') : null,
+                    'returnedUrl' => $mayMark && $since === null && $item->status === 'paid' && $item->returned_at === null ? $address('returned') : null];
             })->all()),
             'isOwnSide' => $isOwn,
             'isMaker' => $isMaker,

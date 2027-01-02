@@ -147,3 +147,37 @@ it('the approval can be finished: the page opens the step-up dialog', async () =
 
     expectStepUpDialog();
 });
+
+describe('a move that only an admin can approve', () => {
+    const disputed = {
+        ...verifiedMove,
+        actions: { ...verifiedMove.actions, approve: null },
+    };
+    const move = { ...verifiedMove.move, needsAdmin: true, otherClaims: 1 };
+    const reload = 'Is that you, and is there no button? Load this page again.';
+
+    it('tells somebody else who can, and nothing about a button', () => {
+        renderKit(
+            <PhoneMove
+                {...disputed}
+                move={{ ...move, viewerMayApprove: false }}
+            />,
+        );
+
+        expect(
+            screen.getByText(/^Only an admin can approve this/),
+        ).toBeVisible();
+        expect(screen.queryByText(reload)).toBeNull();
+    });
+
+    it('tells the admin whose page is old to load it again', () => {
+        renderKit(
+            <PhoneMove
+                {...disputed}
+                move={{ ...move, viewerMayApprove: true }}
+            />,
+        );
+
+        expect(screen.getByText(reload)).toBeVisible();
+    });
+});
