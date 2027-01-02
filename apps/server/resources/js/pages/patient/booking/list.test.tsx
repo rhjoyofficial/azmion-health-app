@@ -2,7 +2,14 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
@@ -19,7 +26,13 @@ const nothing = {
 
 useLooks();
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+    // The day of the samples: a time alone is a time of today.
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2027-01-15T06:00:00Z'),
+    });
     vi.clearAllMocks();
     signedIn({}, '/app/people/p1/bookings');
 });

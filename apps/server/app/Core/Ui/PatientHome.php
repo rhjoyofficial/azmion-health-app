@@ -12,7 +12,7 @@ use Illuminate\Contracts\Container\Container;
 final class PatientHome
 {
     /** What waits, from what costs money to what has time. A line of a key that is not here stands last. */
-    private const array ORDER = ['dues', 'referrals', 'follow_up', 'invitation', 'notice', 'profile'];
+    private const array ORDER = ['dues', 'chat_fee', 'referrals', 'follow_up', 'invitation', 'notice', 'profile'];
 
     /** @var array<string, list<Closure(): mixed>>|null */
     private ?array $parts = null;

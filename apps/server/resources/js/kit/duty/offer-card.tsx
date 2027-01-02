@@ -59,7 +59,7 @@ export function OfferCard({
                 </p>
                 <p className="text-body text-text-secondary">
                     {t('duty_desk.offer.since', {
-                        time: format.time(offer.enteredAt),
+                        time: format.moment(offer.enteredAt),
                     })}
                 </p>
             </div>

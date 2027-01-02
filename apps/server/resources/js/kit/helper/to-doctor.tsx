@@ -9,6 +9,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { formatMoney } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
+import { UnpaidChat } from './unpaid-chat';
 import type { HelperLine, HelperTalk } from '@/types/helper-pages';
 
 export function ToDoctor({
@@ -28,16 +29,19 @@ export function ToDoctor({
     const [left, setLeft] = useState<string[]>([]);
     const [problem, setProblem] = useState<string | null>(null);
     const [isBusy, setIsBusy] = useState(false);
-    const { canSend, isOnDuty, feeTaka, chatId } = talk.doctor;
+    const { canSend, isOnDuty, feeTaka, chatId, fee } = talk.doctor;
     const own = lines.filter(({ isMe }) => isMe);
 
     if (chatId !== null) {
         return (
-            <Button asChild variant="secondary" className={wrapButton}>
-                <Link href={`/app/doctor-chats/${chatId}`}>
-                    {t('helper_page.send.sent')}
-                </Link>
-            </Button>
+            <>
+                {fee === null ? null : <UnpaidChat fee={fee} />}
+                <Button asChild variant="secondary" className={wrapButton}>
+                    <Link href={`/app/doctor-chats/${chatId}`}>
+                        {t('helper_page.send.sent')}
+                    </Link>
+                </Button>
+            </>
         );
     }
 

@@ -62,7 +62,8 @@ final readonly class ReadMyDay implements DoctorsDay
             'today' => $this->today($user, $day['day']),
             'unsigned' => $this->unsigned($rowId),
             'duty' => $seat === null ? null : ['endsAt' => $seat['endsAt']->toIso8601ZuluString(), 'switch' => $seat['availability']->value, 'url' => '/console/duty'],
-            'chats' => $this->chats->count($rowId, $seat !== null),
+            // Behind the line stands the inbox, which asks for this right: a supervisor without it has no way there.
+            'chats' => Gate::forUser($user)->allows(WorkPermissions::CHAT_ANSWER) ? $this->chats->count($rowId, $seat !== null) : 0,
         ];
     }
 

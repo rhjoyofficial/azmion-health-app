@@ -12,7 +12,7 @@ import {
     formatDateTime,
     formatNumber,
     formatMoney,
-    formatTime,
+    formatMoment,
 } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type {
@@ -78,7 +78,7 @@ function Numbers({ work }: { work: StaffHomeWork }) {
                 isMonth ? null : (
                     <span className="text-caption-regular text-text-secondary">
                         {t('staff_home.numbers.as_of', {
-                            time: formatTime(work.asOf, { digits, grouping }),
+                            time: formatMoment(work.asOf, { digits, grouping }),
                         })}
                     </span>
                 )

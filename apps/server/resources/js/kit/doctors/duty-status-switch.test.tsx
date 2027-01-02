@@ -3,7 +3,14 @@
 import { router } from '@inertiajs/react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -20,7 +27,13 @@ const onDuty: ShiftsPageProps['duty'] = {
     setUrl: '/console/duty/status',
 };
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+    // The day of the samples: a time alone is a time of today.
+    vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2027-01-15T06:00:00Z'),
+    });
     vi.clearAllMocks();
 });
 

@@ -155,7 +155,7 @@ function SaveLine({
                     : savedAt === null
                       ? t('work_page.notes.nothing')
                       : t('work_page.notes.saved', {
-                            time: format.time(savedAt),
+                            time: format.moment(savedAt),
                         })}
             </p>
         );
@@ -167,7 +167,7 @@ function SaveLine({
                 tone="warning"
                 announce
                 title={t('work_page.notes.unsaved', {
-                    time: format.time(state.since),
+                    time: format.moment(state.since),
                 })}
             >
                 <div className="flex flex-col items-start gap-3">

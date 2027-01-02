@@ -5,6 +5,7 @@ import type { UiPrefs } from '@/types/ui-kit';
 import {
     formatDate,
     formatDateTime,
+    formatMoment,
     formatMoney,
     formatNumber,
     formatPercent,
@@ -53,6 +54,8 @@ export function useFormat() {
             share: (bp: number) => formatShare(bp, options),
             date: (moment: string | Date) => formatDate(moment, options),
             time: (moment: string | Date) => formatTime(moment, options),
+            /** A time of today; on another day with its day. */
+            moment: (moment: string | Date) => formatMoment(moment, options),
             dateTime: (moment: string | Date) =>
                 formatDateTime(moment, options),
         };

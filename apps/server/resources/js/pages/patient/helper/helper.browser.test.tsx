@@ -68,8 +68,44 @@ const states: [string, ReactElement][] = [
             person={{ name }}
         />,
     ],
+    [
+        'unpaid',
+        <Helper
+            key="6"
+            {...long({
+                talk: helperTalk({
+                    doctor: {
+                        canSend: true,
+                        isOnDuty: true,
+                        feeTaka: 12500,
+                        chatId: 'c1',
+                        fee: {
+                            taka: 12500,
+                            payBy: '2027-01-15T18:15:00Z',
+                            payUrl: '/app/people/p1/doctor-chats/c1/pay',
+                        },
+                    },
+                }),
+            })}
+        />,
+    ],
+    ...([true, false] as const).map((isMine): [string, ReactElement] => [
+        isMine ? 'late-paid' : 'late-paid-by-other',
+        <DoctorAnswer
+            key={isMine ? '7' : '8'}
+            {...doctorAnswer({
+                state: 'late',
+                paid: {
+                    taka: 12500,
+                    paymentUrl: isMine ? '/app/payments/k1' : null,
+                    isAsked: false,
+                },
+            })}
+            barName={name}
+            person={{ name }}
+        />,
+    ]),
 ];
-
 /** Long names and a long medicine: they must break and never push the page wide. */
 function long(over: Partial<HelperPage> = {}): HelperPage {
     return helperPage({

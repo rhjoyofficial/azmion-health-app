@@ -10,7 +10,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { Check, History, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
-import { BUNDLED_MARK_URL, BrandPreview } from '@/kit/admin/brand-preview';
+import { BrandPreview } from '@/kit/admin/brand-preview';
 import { requestJson } from '@/kit/admin/request-json';
 import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
@@ -22,6 +22,7 @@ import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
+import { BUNDLED_MARK_URL } from '@/kit/navigation/brand-logo';
 import type { BrandPageProps, ContrastPair } from '@/types/admin-pages';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;

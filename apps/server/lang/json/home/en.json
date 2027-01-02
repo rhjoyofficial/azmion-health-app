@@ -38,6 +38,7 @@
     "home.doctor.book": "Book a doctor",
     "home.waits.title": "Waiting for you",
     "home.waits.dues": "Still to pay: {taka}",
+    "home.waits.chat_fee": "Your question is not with a doctor yet. Still to pay: {taka}",
     "home.waits.referrals": "Your doctor asks you to see another doctor",
     "home.waits.follow_up": "Your doctor asked you to come again by {date}",
     "home.waits.invitation": "Invitations waiting for your answer: {count}",

@@ -9493,12 +9493,27 @@ components:
                 doctor:
                     type: object
                     additionalProperties: false
-                    required: [can_send, is_on_duty, fee_taka, chat_id]
+                    required: [can_send, is_on_duty, fee_taka, chat_id, fee]
                     properties:
                         can_send: { type: boolean }
                         is_on_duty: { type: boolean }
                         fee_taka: { type: integer, minimum: 0 }
                         chat_id: { type: [string, 'null'], format: uuid }
+                        fee:
+                            description: 'The fee that is still open for chat_id: no doctor has it yet. Null: nothing is open.'
+                            oneOf:
+                                - { type: 'null' }
+                                - type: object
+                                  additionalProperties: false
+                                  required: [taka, pay_by, pay_url]
+                                  properties:
+                                      taka: { type: integer, minimum: 1 }
+                                      pay_by:
+                                          {
+                                              type: [string, 'null'],
+                                              format: date-time,
+                                          }
+                                      pay_url: { type: string }
                 help:
                     oneOf:
                         - { type: 'null' }

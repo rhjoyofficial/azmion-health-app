@@ -64,6 +64,7 @@ final class PersonPicker implements PickedPerson
         if ($own === null || $own['kind'] !== 'self') {
             return null;
         }
+        $currentId = $this->for($request)['personId'] ?? $own['personId'];
         $dependants = array_column(array_filter($rows, fn (array $row): bool => $row['kind'] === 'dependant'), 'personId');
         $due = array_flip($this->consents->dueAmong($dependants));
 
@@ -74,8 +75,9 @@ final class PersonPicker implements PickedPerson
                 'consentUrl' => isset($due[$row['personId']]) ? "/app/people/{$row['personId']}/consents/renew" : null,
                 'pickUrl' => self::pickUrl($row['personId']),
             ], $rows),
-            'currentId' => $this->for($request)['personId'] ?? $own['personId'],
-            'addUrl' => '/app/family',
+            'currentId' => $currentId,
+            // The page is about the family of the viewer, so there is no way to it while somebody else is looked at, or without its right.
+            'addUrl' => $currentId === $own['personId'] && $viewer->can(AccountPermissions::FAMILY) ? '/app/family' : null,
         ];
     }
 

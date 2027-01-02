@@ -112,7 +112,7 @@ const loadMore = async (locale: Locale) =>
     );
 const picturesOpen = () =>
     waitFor(() => {
-        const first = document.querySelector('img[loading]');
+        const first = document.querySelector('main img[loading]');
         expect(
             (first as HTMLImageElement | null)?.naturalWidth,
         ).toBeGreaterThan(0);

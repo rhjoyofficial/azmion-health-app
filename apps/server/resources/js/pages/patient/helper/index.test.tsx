@@ -221,12 +221,12 @@ it('shows the lines that go to a doctor and leaves out what is not ticked', asyn
 it.each([
     [
         'nobody is on duty',
-        { canSend: true, isOnDuty: false, feeTaka: 0, chatId: null },
+        { canSend: true, isOnDuty: false, feeTaka: 0, chatId: null, fee: null },
         /No doctor is on duty/,
     ],
     [
         'it was sent already',
-        { canSend: true, isOnDuty: true, feeTaka: 0, chatId: 'c1' },
+        { canSend: true, isOnDuty: true, feeTaka: 0, chatId: 'c1', fee: null },
         'See what you sent to a doctor',
     ],
 ])('says so when %s', (_state, doctor, words) => {
@@ -238,8 +238,40 @@ it.each([
     ).not.toBeInTheDocument();
 });
 
+// Finding 67: the page of the case said "not with a doctor yet" while the helper said that it had gone.
+it('says that a case waits for its payment, with the way to pay', () => {
+    const doctor = {
+        canSend: true,
+        isOnDuty: true,
+        feeTaka: 200,
+        chatId: 'c1',
+        fee: {
+            taka: 200,
+            payBy: '2027-01-15T06:15:00Z',
+            payUrl: '/app/people/p1/doctor-chats/c1/pay',
+        },
+    };
+    renderKit(<Helper {...helperPage({ talk: helperTalk({ doctor }) })} />);
+
+    expect(
+        screen.getByText('This is not with a doctor yet: 200৳ is open'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pay 200৳' })).toHaveAttribute(
+        'href',
+        '/app/people/p1/doctor-chats/c1/pay',
+    );
+    expect(
+        screen.getByRole('link', { name: 'See what you sent to a doctor' }),
+    ).toHaveAttribute('href', '/app/doctor-chats/c1');
+});
+
 it('says what sending costs before it is sent', async () => {
-    const doctor = { canSend: true, isOnDuty: true, chatId: null };
+    const doctor = {
+        canSend: true,
+        isOnDuty: true,
+        chatId: null,
+        fee: null,
+    };
     const open = async (feeTaka: number) => {
         const { unmount } = renderKit(
             <Helper

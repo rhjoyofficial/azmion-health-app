@@ -439,6 +439,7 @@ export type HomeDoctor = {
 export type HomeWait = {
     key:
         | 'dues'
+        | 'chat_fee'
         | 'referrals'
         | 'follow_up'
         | 'invitation'
