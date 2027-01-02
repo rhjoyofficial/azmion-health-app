@@ -92,13 +92,10 @@ describe('a part that comes later', () => {
         const { calls, fetchPart, store } = onCall();
         const onPress = vi.fn();
         const user = userEvent.setup();
-        render(
-            <div onClick={onPress}>
-                <Place store={store} />
-            </div>,
-        );
+        render(<Place store={store} />);
         await vi.waitFor(() => expect(fetchPart).toHaveBeenCalled());
         const waiting = screen.getByText('Waiting');
+        waiting.addEventListener('click', onPress);
 
         await user.pointer({ keys: '[MouseLeft>]', target: waiting });
         await calls[0]!.come();
