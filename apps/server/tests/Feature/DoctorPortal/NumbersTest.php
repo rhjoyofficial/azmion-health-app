@@ -135,6 +135,7 @@ describe('the approver, who reads sums and nobody (RL-12)', function (): void {
         DB::table('doctors')->where('id', $this->doctorId)->update(['approved_at' => '2027-01-01 05:00:00']);
         $this->day = fn (string $day, int $consults, int $noShows = 0) => DB::table('doctor_daily_stats')->insert([
             'doctor_id' => $this->doctorId, 'day' => $day, 'consults' => $consults, 'no_shows' => $noShows, 'avg_wait_s' => 300, 'avg_duration_s' => 600,
+            'rating_count' => 0, 'rating_sum' => 0, 'earnings_taka' => 0,
         ]);
         $this->read = function (string ...$roles): array {
             app()->forgetScopedInstances();
