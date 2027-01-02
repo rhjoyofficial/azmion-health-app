@@ -56,6 +56,7 @@
     "admin_system.service.recordings": "কলের রেকর্ড",
     "admin_system.service.instant_queue": "এখনই ডাক্তারের লাইন",
     "admin_system.service.retention": "রাতের মোছার কাজ",
+    "admin_system.service.seal_lists": "সই করা তালিকা রাখার জায়গা",
     "admin_system.service.web": "ওয়েবসাইট",
     "admin_system.service.scheduler": "কাজের ঘড়ি",
     "admin_system.service.watch": "সার্ভিসের পাহারা",

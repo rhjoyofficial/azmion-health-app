@@ -83,7 +83,7 @@ return [
         // Also by SMS to the phones of `support.alarm_phones`: without these three no patient reaches a doctor.
         'by_sms' => ['calls', 'database', 'web'],
         // Work that waits for somebody, not a service that has stopped: told once a day, not every half hour.
-        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention'],
+        'once_a_day' => ['database_log', 'file_references', 'film_room', 'money_night', 'danger_words', 'late_complaints', 'retention', 'seal_lists'],
         // What a dead service takes along is no alarm of its own.
         'needs' => [
             'queue' => ['cache'],
