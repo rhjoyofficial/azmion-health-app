@@ -21,6 +21,7 @@ use App\Modules\Foundation\Models\DeviceSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
+use Tests\Support\SmallAccount;
 
 /*
  * The engine of the nightly deletion (plan-WP-25 decisions 7 to 9), proven with the devices (retention.device_sessions.days_after_revoke,
@@ -58,7 +59,7 @@ function w25_nextDay(int $hours = 24): void
 function w25_set(string $key, int $value): void
 {
     // The audit log has months for the real year only; the clock of these tests is ahead of it.
-    app(Partitions::class)->ensure('audit_logs', test()->clock->now(), test()->clock->now());
+    SmallAccount::aside(fn () => app(Partitions::class)->ensure('audit_logs', test()->clock->now(), test()->clock->now()));
     app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'A test of the retention');
     app()->forgetScopedInstances();
 }

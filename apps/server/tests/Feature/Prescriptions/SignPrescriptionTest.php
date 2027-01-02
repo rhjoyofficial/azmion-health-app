@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\Support\MessageFixtures;
 use Tests\Support\RxFixtures;
+use Tests\Support\SmallAccount;
 
 /*
  * The signature (plan-WP-17 decisions 20 to 25): what is signed is what the preview showed, one tap or ten give one signature, and
@@ -175,9 +176,11 @@ it('is locked on a real website until everything is there', function (): void {
 it('does not sign while the call runs', function (): void {
     DB::table('consults')->where('id', $this->consult->id)->update(['status' => 'ended']);
     $running = $this->consult;
-    DB::statement('ALTER TABLE consults DISABLE TRIGGER consults_guard');
-    DB::table('consults')->where('id', $running->id)->update(['status' => 'in_progress', 'ended_at' => null]);
-    DB::statement('ALTER TABLE consults ENABLE TRIGGER consults_guard');
+    SmallAccount::aside(function () use ($running): void {
+        DB::statement('ALTER TABLE consults DISABLE TRIGGER consults_guard');
+        DB::table('consults')->where('id', $running->id)->update(['status' => 'in_progress', 'ended_at' => null]);
+        DB::statement('ALTER TABLE consults ENABLE TRIGGER consults_guard');
+    });
 
     ($this->sign)(['wordsHash' => ($this->hash)()])->assertStatus(409)->assertJsonPath('code', 'call_running');
 });
