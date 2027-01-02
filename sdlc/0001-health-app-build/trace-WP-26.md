@@ -4,12 +4,12 @@ Written by `python scripts/trace-web.py` from the files; do not change it by han
 
 | Kind | Built | Half | Missing | Phone apps | To be measured | Decision only | All |
 |---|---|---|---|---|---|---|---|
-| Functional | 148 | 9 | 11 | 6 | 0 | 0 | 174 |
+| Functional | 151 | 6 | 11 | 6 | 0 | 0 | 174 |
 | Business rules | 14 | 0 | 0 | 0 | 0 | 0 | 14 |
 | Non-functional | 6 | 2 | 0 | 0 | 4 | 0 | 12 |
 | Change requests | 36 | 1 | 0 | 2 | 2 | 3 | 44 |
 
-Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clinics and hospitals, AD-50 Packages and plans, AD-51 Insurance claims, AD-54 Bionic links, AD-59 System health and backups, AD-60 Sample data status.
+Web screens of spec/06: 147, with a page 142, without one 5: WB-12 Partner clinics and hospitals, AD-50 Packages and plans, AD-51 Insurance claims, AD-54 Bionic links, AD-60 Sample data status.
 
 ## Missing
 
@@ -31,24 +31,21 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 
 | Id | Weight | What | What is there and what is not |
 |---|---|---|---|
-| FR-FND-07 | S | monitor uptime of web, API, call server and AI service | The checks exist, nobody is told: no probe every minute, no alarm, no page AD-59, no watcher outside. Only the backups tell the admins |
 | FR-FND-13 | M | expose one versioned REST API with an OpenAPI description for the apps | Every address that stands is described. The doors the apps need for calls, prescriptions, checkout and the day of the doctor are not built: first job of WP-27 |
-| FR-CALL-12 | M | show the AI/recording indicator only when the indicator switch is on (default off) | The sign "AI is listening" is not drawn on any page of a call: switched on, `ai.indicator` changes nothing. Off is the default, and "This call is recorded" is always shown, as the spec wants |
 | FR-ADM-02 | M | edit every business setting in section 8 without code, logged | Every setting can be changed, but some change nothing: see "Settings that nothing reads" |
 | FR-AID-02 | M | listen silently to the call (D1) and keep a live transcript | The text comes from the sealed pieces of the recording, minutes later. A live text is 20c |
 | FR-AID-08 | M | run on a swappable AI vendor, including a self-hosted option | Only the practice AI stands behind the contract. No second vendor and no own machine has been tried (20c; the key is Joy's, K3) |
 | FR-BNC-02 | M | apply perk tiers (settings) | The steps of the shop and their discount stand. Without the link no patient can be on one |
 | FR-WEB-04 | M | let patients book and take calls on the website | Every step has its page, but the first page after the sign-in (WB-17) is a building-site sign: no next consult, no way to book, no help in danger. It is being built (wp/26-home). The walk in one piece is journey J1 |
-| FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | Pages and pictures are light. A call in low-data mode does not begin without the camera: nothing reads `low_data.video_off_by_default` |
 | NFR-01 | - | Security: OWASP ASVS level 2 practices; server-side authorisation on every record; secrets only in .env (Joy ... | Parts are proven package by package. One look over the whole, with the list of ASVS level 2: part 26d |
-| NFR-05 | - | Availability: design for 99.5% (measured only after deployment); every service has a health endpoint | Every service has a check; who watches it is FR-FND-07 |
+| NFR-05 | - | Availability: design for 99.5% (measured only after deployment); every service has a health endpoint | The watch is built; the watcher outside and the 99.5 percent are seen on the real server only |
 | CR-22 | - | Doctors may upload documents as PDF from day one, besides JPG and PNG. PDFs with active content or encryption ... | The virus scanner is being built (wp/25s-scanner) |
 
 ## Signs found in the code itself
 
 - **Tables whose model nothing uses:** AiLivePrompt (FR-AID-03), BionicCustomer (FR-BNC-01), CustomerType (FR-BNC-06), CorporateAccount (no id), EntitlementUsage (no id), InsuranceClaim (FR-SVC-08), Package (FR-SVC-06), PackagePurchase (no id), Plan (FR-SVC-07), PlanMember (no id), PlanSubscription (no id).
 - **Pages that are a placeholder:** `pages/patient/home.tsx`.
-- **Settings that nothing reads:** `ai.live_batch_ms`, `ai.prompt_min_gap_seconds`, `api.v1_sunset_days`, `consult.types`, `low_data.video_off_by_default`, `notifications.lock_screen_detail`, `payments.gateway_fee_on_refund`, `support.first_reply_hours`, `vault.ocr`, `ai.indicator`, `doctor.live_prompts`, `doctor.live_transcript`. An admin can change them and nothing happens.
+- **Settings that nothing reads:** `ai.adapter.ocr`, `ai.adapter.stt_live`, `ai.live_batch_ms`, `ai.prompt_min_gap_seconds`, `api.v1_sunset_days`, `consult.types`, `doctor.live_prompts`, `doctor.live_transcript`, `notifications.lock_screen_detail`, `payments.gateway_fee_on_refund`, `support.first_reply_hours`, `vault.ocr`. They stand on no page of the office.
 - **Rows of the personal data map that are not implemented:** package_purchases.person_id, plan_members.person_id, plan_subscriptions.holder_user_id, insurance_claims.person_id, entitlement_usages.person_id, bionic_links.user_id.
 - **Addresses for the phone apps:** the contract describes 209. Of those spec/05 names for patients and doctors these are not there yet: Foundation and security 2 of 6; Accounts, family and consent 3 of 48; Doctors and schedules 6 of 14; Find and book 1 of 17; Calls 18 of 18; Prescription 17 of 17; Health record vault 13 of 22; Payments (sandbox) 6 of 17; Notifications, trust and support 2 of 15; Doctor portal 21 of 26; Admin and settings 2 of 2; The two AIs 8 of 14; Services (sample partners) 14 of 17; Bionic perks (sample shop) 3 of 8. A page of the web does not need them (WP-27).
 
@@ -62,7 +59,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 | FR-FND-04 | M | turn two-step login ON by default for every user of every role; only ... | built | Foundation/Actions/EnableTwoStep, Foundation/Actions/DisableTwoStep | Foundation/TwoStepTest, Foundation/TwoStepRoleGuardTest |
 | FR-FND-05 | M | rate-limit logins, OTP sends, forms and public APIs | built | Core/Http/RateLimits | Foundation/RateLimitTest, Foundation/CodesPerDayTest, Foundation/CodeRequestTest |
 | FR-FND-06 | M | back up the database and files on a schedule and prove a restore | built | Foundation/Backups/Replay, infra/local/backup/try.sh | Foundation/Backups/RestoreCheckTest, Foundation/Backups/RestoreDoorTest, Foundation/Backups/ReplayTest |
-| FR-FND-07 | S | monitor uptime of web, API, call server and AI service | **half** | Core/Health/HealthReport, Foundation/Jobs/WatchBackupsJob | Health/HealthChecksTest, Health/HealthEndpointTest, Foundation/Backups/WatchBackupsTest |
+| FR-FND-07 | S | monitor uptime of web, API, call server and AI service | built | Foundation/Console/WatchServices, Foundation/Watch/ServiceAlarms, Foundation/Watch/WithoutDatabase, Foundation/Jobs/WatchBackupsJob | Foundation/Watch/WatchServicesTest, Foundation/Watch/WatchedServicesTest, Foundation/Backups/WatchBackupsTest |
 | FR-FND-08 | M | keep records in FHIR-shaped structures (patient, encounter, ... | built | Accounts/Support/Export/FhirShape | Accounts/ExportFilesTest, Accounts/ExportTest, Vault/VaultExportTest |
 | FR-FND-09 | M | delete data automatically when its retention setting expires, with a ... | built | Core/DataRights/Retention/RetentionNight | Core/DataRights/Retention/RetentionNightTest, Core/DataRights/Retention/RetentionRulesTest, Core/DataRights/HealthRecord/HealthRecordEndsTest |
 | FR-FND-10 | M | keep all data and files movable to a Bangladesh server by ... | built | Core/Files/FileStore, Core/Files/Bucket | Core/Files/FileStoreTest, Core/Files/BucketStoreTest |
@@ -142,7 +139,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 | FR-CALL-09 | M | record the FULL call, start to end, securely on our own server ... | built | Calls/Actions/Recording/SealPiece, Calls/Actions/Rules/SetRecordingRule | Calls/SealTest, Calls/RecordingRuleTest, Calls/WatchTest |
 | FR-CALL-10 | S | measure call quality (bitrate, drops) per consult | built | Calls/Actions/Numbers/KeepMinute, Calls/Actions/Numbers/SumUpNumbers | Calls/NumbersTest, Calls/OfficeConsultsTest |
 | FR-CALL-11 | M | show an in-call checklist to the doctor: say name and degree, confirm ... | built | Calls/Actions/Room/TickPoint | Prescriptions/SignPrescriptionTest, pages/console/calls/call.test.tsx |
-| FR-CALL-12 | M | show the AI/recording indicator only when the indicator switch is on ... | **half** | Web/Http/Controllers/Api/AppConfigController | Admin/AppConfigTest |
+| FR-CALL-12 | M | show the AI/recording indicator only when the indicator switch is on ... | built | Calls/Http/Support/CallState, AI/Support/HearsCalls | AI/AiSignInCallTest, Calls/CallPageTest, Admin/AppConfigTest |
 
 ## Prescription
 
@@ -307,7 +304,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 | FR-WEB-03 | M | show legal pages with placeholder texts marked draft | built | Admin/Actions/SetLegalDraft | Web/SiteLegalTest, Admin/CmsLegalDraftTest |
 | FR-WEB-04 | M | let patients book and take calls on the website | **half** | pages/patient/home.tsx | tests/site/call-journeys.mjs, Booking/BookConsultTest |
 | FR-WEB-05 | M | deliver the patient app for Android AND iOS from the same Flutter ... | **app** | - | - |
-| FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | **half** | Core/Ui/UiPreferences | Web/SitePageBytesTest, tests/site/page-journeys.mjs |
+| FR-WEB-06 | S | work in a low-data mode (smaller images, audio-first) | built | Core/Ui/UiPreferences, Calls/Http/Support/CallPage | Web/SitePageBytesTest, Calls/CallPageTest, tests/site/page-journeys.mjs |
 | FR-WEB-07 | M | follow easy-use design: large text option, plain Bangla, few steps | built | kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx, Ui/UiPreferencesTest |
 | FR-WEB-08 | M | deliver a SEPARATE doctor app for Android AND iOS (CR-01) (queue, ... | **app** | - | - |
 
@@ -338,7 +335,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 | NFR-02 | - | Privacy: health data = sensitive (Data Protection Act 2026); purpose ... | built | Core/Audit/AccessLogger, database/data/person-data-map | Core/DataRights/PersonDataMapTest, Accounts/AccessLogPageTest, Services/PartnerSeesOnlyOwnTest |
 | NFR-03 | - | Performance: API p95 under 500 ms and page interactive under 3 s on a ... | **measure** | tests/site/page-journeys.mjs | tests/site/page-journeys.mjs |
 | NFR-04 | - | Calls: call joins in under 5 s; audio holds at 32 kbps; reconnect ... | **measure** | tests/site/call-journeys.mjs | tests/site/call-journeys.mjs |
-| NFR-05 | - | Availability: design for 99.5% (measured only after deployment); ... | **half** | Core/Health/HealthReport | Health/HealthEndpointTest |
+| NFR-05 | - | Availability: design for 99.5% (measured only after deployment); ... | **half** | Core/Health/HealthReport, Foundation/Watch/ServiceAlarms | Health/HealthEndpointTest, Foundation/Watch/WatchServicesTest |
 | NFR-06 | - | Devices: Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter ... | **measure** | tests/site/site-journeys.mjs | tests/site/site-journeys.mjs |
 | NFR-07 | - | Language: Bangla and English everywhere; Bangla fonts render ... | built | kit/i18n/messages.ts | Ui/TranslationsTest, Prescriptions/PaperContainerTest, Payments/Papers/PdfContainerTest |
 | NFR-08 | - | Accessibility: WCAG 2.2 AA contrast and touch targets 44 px; text ... | built | kit/test/every-look.tsx | kit/layouts/layouts.browser.test.tsx, pages/vault.browser.test.tsx, kit/theme/tokens.test.ts |
@@ -400,6 +397,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 
 - FR-FND-03: The wire is shown on the real server: part 26f
 - FR-FND-06: A copy on a second machine does not exist yet (owner)
+- FR-FND-07: The watcher outside (`/up` and `/bn`, infra/server/runbooks/watch.md) is chosen by the owner. No company for SMS and mail is chosen yet: until then only the notice in the app arrives
 - FR-FND-09: Rules that come due after 2031 stand in the list "not yet"
 - FR-FND-10: Tried with one store only; the move itself belongs to the deploy
 - FR-FND-12: The rule on devices sees the app only, not the website
@@ -408,6 +406,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 - FR-CALL-03: Not yet seen on a real weak line: part 26c
 - FR-CALL-05: On the web: a bell in the open page and an SMS after 30 seconds. A closed app rings with WP-30
 - FR-CALL-09: The whole chain with a real recorder on the real server: part 26c
+- FR-CALL-12: Off is the default, and "This call is recorded" is always shown, as the spec wants
 - FR-RX-04: The new list is loaded by a command on the server, not on a page
 - FR-VLT-05: Offline on the phone: WP-31
 - FR-NTF-01: No push without a phone app: WP-28 to WP-31. Until then SMS, mail and the page
@@ -416,6 +415,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 - FR-SVC-10: What we owe a partner is counted; paying it out is not built (plan-WP-22, 22)
 - FR-BNC-03: True because nothing goes out at all; asked again when 14d is built
 - FR-WEB-05: WP-27 to WP-32
+- FR-WEB-06: -
 - FR-WEB-08: WP-33 to WP-36
 - NFR-03: Measured for the public site only. Signed-in pages and the API under load: part 26e
 - NFR-04: Time to join measured on a loaded PC; 32 kbps and the way back after a break: part 26c
@@ -559,7 +559,7 @@ Web screens of spec/06: 147, with a page 141, without one 6: WB-12 Partner clini
 | AD-56 | Audit log | resources/js/pages/admin/audit/index.tsx |
 | AD-57 | Consent log | resources/js/pages/admin/consent-log.tsx |
 | AD-58 | Retention and deletion log | resources/js/pages/admin/deletions/index.tsx |
-| AD-59 | System health and backups | **missing**: with FR-FND-07 |
+| AD-59 | System health and backups | resources/js/pages/admin/system/index.tsx |
 | AD-60 | Sample data status | **missing**: The commands `sample:seed` and `sample:reset` and the seed file do the work; the page only repeats it |
 | AD-61 | Message log | resources/js/pages/admin/message-log/index.tsx |
 | AD-62 | Partner orders inbox | resources/js/pages/admin/partner/index.tsx |

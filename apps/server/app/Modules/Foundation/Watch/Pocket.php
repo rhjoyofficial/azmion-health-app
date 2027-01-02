@@ -13,10 +13,11 @@ use Illuminate\Support\Facades\Log;
  * What the watch must know when the database is gone: whom to tell, with which words, and what it has told already. One sealed file on the
  * disk that all parts share; the watch writes it anew at every look, so a number that leaves the list leaves the file a minute later.
  *
- * @phpstan-type Contact array{to: string, service: string, user_id?: string}
+ * @phpstan-type Phone array{to: string, service: string}
+ * @phpstan-type Mail array{to: string, service: string, user_id: string}
  * @phpstan-type Told array{what: string, way: string, outcome: string, told_at: string, user_id?: string, phone_mask?: string}
  * @phpstan-type Away array{since: string, last: string, misses: int, rounds: int, fault: string, told: list<Told>}
- * @phpstan-type Inside array{phones: list<Contact>, mails: list<Contact>, repeat: int, sms: string, subject: string, body: string, told_at: string|null, away: Away|null}
+ * @phpstan-type Inside array{phones: list<Phone>, mails: list<Mail>, repeat: int, sms: string, subject: string, body: string, told_at: string|null, away: Away|null}
  */
 final readonly class Pocket
 {

@@ -19,6 +19,7 @@ use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Foundation\Models\ServiceAlarm;
 use App\Modules\Foundation\Support\SecurityNotices;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -63,7 +64,7 @@ final readonly class AlarmCall
     }
 
     /** @return array{service: string, time: string} the name of the service in this language, and since when it is red */
-    public static function values(string $service, \DateTimeInterface $since, string $locale): array
+    public static function values(string $service, CarbonInterface $since, string $locale): array
     {
         return ['service' => (string) __("admin_system.service.{$service}", [], $locale), 'time' => DhakaTime::toDhaka($since)->format('d/m H:i')];
     }

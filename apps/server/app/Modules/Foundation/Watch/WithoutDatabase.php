@@ -24,7 +24,6 @@ use Illuminate\Support\Str;
  * what is needed into the Pocket, and look() lives from that alone: SMS to the alarm phones and mail to the admins, handed to the
  * companies directly. No row can be written meanwhile; cameBack() writes down what happened.
  *
- * @phpstan-import-type Contact from Pocket
  * @phpstan-import-type Told from Pocket
  * @phpstan-import-type Inside from Pocket
  * @phpstan-import-type Away from Pocket
@@ -81,7 +80,8 @@ final readonly class WithoutDatabase
                     $alarm->forceFill(['told_at' => $inside['told_at']])->save();
                     $users = DB::table('users')->whereIn('id', array_column($away['told'], 'user_id'))->pluck('id')->all();
                     foreach ($away['told'] as $one) {
-                        DB::table('service_alarm_notices')->insert(['service_alarm_id' => $alarm->id, ...$one, 'user_id' => in_array($one['user_id'] ?? null, $users, true) ? $one['user_id'] : null]);
+                        $who = $one['user_id'] ?? null;
+                        DB::table('service_alarm_notices')->insert(['service_alarm_id' => $alarm->id, ...$one, 'user_id' => in_array($who, $users, true) ? $who : null]);
                     }
                 }
             });
@@ -119,14 +119,13 @@ final readonly class WithoutDatabase
     private function tell(array $inside, CarbonImmutable $now): array
     {
         $told = [];
-        $kept = fn (string $way, string $outcome, array $who): array => ['what' => AlarmNews::Red->value, 'way' => $way, 'outcome' => $outcome, 'told_at' => self::text($now), ...$who];
         foreach ($inside['phones'] as $phone) {
             $answer = $this->sms->send($phone['service'], new SmsMessage($phone['to'], $inside['sms'], (string) Str::uuid7()));
-            $told[] = $kept('sms', $answer->kind === 'accepted' ? 'sent' : 'failed', ['phone_mask' => BdPhone::mask($phone['to'])]);
+            $told[] = ['what' => AlarmNews::Red->value, 'way' => 'sms', 'outcome' => $answer->kind === 'accepted' ? 'sent' : 'failed', 'told_at' => self::text($now), 'phone_mask' => BdPhone::mask($phone['to'])];
         }
         foreach ($inside['mails'] as $mail) {
             $answer = $this->mail->send($mail['service'], $mail['to'], MailSender::together($inside['subject'], $inside['body']), (string) Str::uuid7());
-            $told[] = $kept('mail', $answer->kind === 'accepted' ? 'sent' : 'failed', ['user_id' => $mail['user_id'] ?? '']);
+            $told[] = ['what' => AlarmNews::Red->value, 'way' => 'mail', 'outcome' => $answer->kind === 'accepted' ? 'sent' : 'failed', 'told_at' => self::text($now), 'user_id' => $mail['user_id']];
         }
         if (! in_array('sent', array_column($told, 'outcome'), true)) {
             Log::critical('The database does not answer, and no message about it was taken by anybody.');

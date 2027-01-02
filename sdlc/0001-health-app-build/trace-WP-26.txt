@@ -15,7 +15,7 @@ FR-FND-03 | built | Core/Crypto/BlindIndex Core/Files/EnvelopeCipher | Unit/Core
 FR-FND-04 | built | Foundation/Actions/EnableTwoStep Foundation/Actions/DisableTwoStep | Foundation/TwoStep Foundation/TwoStepRoleGuard |
 FR-FND-05 | built | Core/Http/RateLimits | Foundation/RateLimit Foundation/CodesPerDay Foundation/CodeRequest |
 FR-FND-06 | built | Foundation/Backups/Replay infra/local/backup/try.sh | Foundation/Backups/RestoreCheck Foundation/Backups/RestoreDoor Foundation/Backups/Replay | A copy on a second machine does not exist yet (owner)
-FR-FND-07 | half | Core/Health/HealthReport Foundation/Jobs/WatchBackupsJob | Health/HealthChecks Health/HealthEndpoint Foundation/Backups/WatchBackups | The checks exist, nobody is told: no probe every minute, no alarm, no page AD-59, no watcher outside. Only the backups tell the admins
+FR-FND-07 | built | Foundation/Console/WatchServices Foundation/Watch/ServiceAlarms Foundation/Watch/WithoutDatabase Foundation/Jobs/WatchBackupsJob | Foundation/Watch/WatchServices Foundation/Watch/WatchedServices Foundation/Backups/WatchBackups | The watcher outside (`/up` and `/bn`, infra/server/runbooks/watch.md) is chosen by the owner. No company for SMS and mail is chosen yet: until then only the notice in the app arrives
 FR-FND-08 | built | Accounts/Support/Export/FhirShape | Accounts/ExportFiles Accounts/Export Vault/VaultExport |
 FR-FND-09 | built | Core/DataRights/Retention/RetentionNight | Core/DataRights/Retention/RetentionNight Core/DataRights/Retention/RetentionRules Core/DataRights/HealthRecord/HealthRecordEnds | Rules that come due after 2031 stand in the list "not yet"
 FR-FND-10 | built | Core/Files/FileStore Core/Files/Bucket | Core/Files/FileStore Core/Files/BucketStore | Tried with one store only; the move itself belongs to the deploy
@@ -83,7 +83,7 @@ FR-CALL-08 | built | Calls/Actions/Invite/InviteToCall Calls/Actions/Invite/Join
 FR-CALL-09 | built | Calls/Actions/Recording/SealPiece Calls/Actions/Rules/SetRecordingRule | Calls/Seal Calls/RecordingRule Calls/Watch | The whole chain with a real recorder on the real server: part 26c
 FR-CALL-10 | built | Calls/Actions/Numbers/KeepMinute Calls/Actions/Numbers/SumUpNumbers | Calls/Numbers Calls/OfficeConsults |
 FR-CALL-11 | built | Calls/Actions/Room/TickPoint | Prescriptions/SignPrescription pages/console/calls/call.test.tsx |
-FR-CALL-12 | half | Web/Http/Controllers/Api/AppConfigController | Admin/AppConfig | The sign "AI is listening" is not drawn on any page of a call: switched on, `ai.indicator` changes nothing. Off is the default, and "This call is recorded" is always shown, as the spec wants
+FR-CALL-12 | built | Calls/Http/Support/CallState AI/Support/HearsCalls | AI/AiSignInCall Calls/CallPage Admin/AppConfig | Off is the default, and "This call is recorded" is always shown, as the spec wants
 
 # M06 Prescription
 FR-RX-01 | built | Prescriptions/Actions/Drafts/SaveDraft | Prescriptions/SaveDraft Prescriptions/WritingPage tests/site/rx-journeys.mjs |
@@ -210,7 +210,7 @@ FR-WEB-02 | built | Web/Http/Controllers/BlogController | Web/SiteBlog |
 FR-WEB-03 | built | Admin/Actions/SetLegalDraft | Web/SiteLegal Admin/CmsLegalDraft |
 FR-WEB-04 | half | resources/js/pages/patient/home.tsx | tests/site/call-journeys.mjs Booking/BookConsult | Every step has its page, but the first page after the sign-in (WB-17) is a building-site sign: no next consult, no way to book, no help in danger. It is being built (wp/26-home). The walk in one piece is journey J1
 FR-WEB-05 | app | - | - | WP-27 to WP-32
-FR-WEB-06 | half | Core/Ui/UiPreferences | Web/SitePageBytes tests/site/page-journeys.mjs | Pages and pictures are light. A call in low-data mode does not begin without the camera: nothing reads `low_data.video_off_by_default`
+FR-WEB-06 | built | Core/Ui/UiPreferences Calls/Http/Support/CallPage | Web/SitePageBytes Calls/CallPage tests/site/page-journeys.mjs | -
 FR-WEB-07 | built | resources/js/kit/navigation/preferences.tsx | kit/layouts/layouts.browser.test.tsx Ui/UiPreferences |
 FR-WEB-08 | app | - | - | WP-33 to WP-36
 
@@ -235,7 +235,7 @@ NFR-01 | half | Core/Http/PagePolicy | RouteCoverage Foundation/SessionRules Cal
 NFR-02 | built | Core/Audit/AccessLogger database/data/person-data-map.php | Core/DataRights/PersonDataMap Accounts/AccessLogPage Services/PartnerSeesOnlyOwn |
 NFR-03 | measure | tests/site/page-journeys.mjs | tests/site/page-journeys.mjs | Measured for the public site only. Signed-in pages and the API under load: part 26e
 NFR-04 | measure | tests/site/call-journeys.mjs | tests/site/call-journeys.mjs | Time to join measured on a loaded PC; 32 kbps and the way back after a break: part 26c
-NFR-05 | half | Core/Health/HealthReport | Health/HealthEndpoint | Every service has a check; who watches it is FR-FND-07
+NFR-05 | half | Core/Health/HealthReport Foundation/Watch/ServiceAlarms | Health/HealthEndpoint Foundation/Watch/WatchServices | The watch is built; the watcher outside and the 99.5 percent are seen on the real server only
 NFR-06 | measure | tests/site/site-journeys.mjs | tests/site/site-journeys.mjs | All walks run in Chromium only. Firefox and WebKit: part 26b; iPhone: step for Joy
 NFR-07 | built | resources/js/kit/i18n/messages.ts | Ui/Translations Prescriptions/PaperContainer Payments/Papers/PdfContainer |
 NFR-08 | built | resources/js/kit/test/every-look.tsx | kit/layouts/layouts.browser.test.tsx pages/vault.browser.test.tsx design/tokens |
@@ -336,7 +336,7 @@ AD-50 | missing | - | - | with FR-SVC-06 and FR-SVC-07
 AD-51 | missing | - | - | with FR-SVC-08
 AD-52 | page | resources/js/pages/admin/perks/steps.tsx | Perks/StepTerms | Without the kinds of customers (FR-BNC-06)
 AD-54 | missing | - | - | with FR-BNC-01
-AD-59 | missing | - | - | with FR-FND-07
+AD-59 | built | Foundation/Http/Controllers/Admin/SystemController | Foundation/Watch/SystemPage | -
 AD-60 | missing | - | - | The commands `sample:seed` and `sample:reset` and the seed file do the work; the page only repeats it
 AD-61 | page | resources/js/pages/admin/message-log/index.tsx | pages/admin/message-log/index.test.tsx |
 AD-72 | page | resources/js/pages/admin/perks/earn-rules.tsx | Perks/EarnRuleOffice |

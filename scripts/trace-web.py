@@ -177,14 +177,9 @@ def models_nobody_uses() -> list[tuple[str, list[str]]]:
 
 
 def settings_nobody_reads() -> list[str]:
-    """The list the test SettingsReadInCode keeps, without what is read by its name at run time or waits for its years."""
-    listed = text(SERVER / "tests/Feature/Core/Settings/SettingsReadInCodeTest.php")
-    block = listed.split("const SETTINGS_NOT_READ_YET = [", 1)[1].split("];", 1)[0]
-    keys = [k for k in re.findall(r"'([a-z_0-9]+(?:\.[a-z_0-9]+)+)'", block)]
-    php = "\n".join(text(p) for p in (SERVER / "app").rglob("*.php"))
-    by_name = ("rate_limits.", "ai.adapter.", "doctor.", "helper.", "retention.")
-    return sorted(k for k in keys if not k.startswith(by_name) and f"'{k}'" not in php) + sorted(
-        k for k in keys if k in ("ai.indicator", "doctor.live_prompts", "doctor.live_transcript"))
+    """Settings without a reader. SettingsOnThePageTest compares this list of the app with the code."""
+    listed = text(SERVER / "app/Core/Settings/SettingsWithoutEffect.php").split("const array KEYS = [", 1)[1].split("];", 1)[0]
+    return sorted(re.findall(r"'([a-z_0-9]+(?:\.[a-z_0-9]+)+)'", listed))
 
 
 def personal_rows_open() -> list[str]:
@@ -287,7 +282,7 @@ def main(argv: list[str]) -> int:
         "- **Tables whose model nothing uses:** " + ", ".join(f"{m} ({', '.join(i) or 'no id'})" for m, i in unused) + ".",
         "- **Pages that are a placeholder:** " + (", ".join(f"`{name_of(p)}`" for p in page_files() if placeholder(p)) or "none") + ".",
         "- **Settings that nothing reads:** " + ", ".join(f"`{k}`" for k in settings_nobody_reads())
-        + ". An admin can change them and nothing happens.",
+        + ". They stand on no page of the office.",
         "- **Rows of the personal data map that are not implemented:** " + (", ".join(personal_rows_open()) or "none") + ".",
         f"- **Addresses for the phone apps:** the contract describes {described}. Of those spec/05 names for patients and doctors these "
         "are not there yet: " + "; ".join(f"{m} {n - h} of {n}" for m, h, n in modules) + ". A page of the web does not need them (WP-27).",

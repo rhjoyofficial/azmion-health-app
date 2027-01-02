@@ -48,8 +48,7 @@ final readonly class ServiceAlarms
         }
     }
 
-    /** Also of an alarm that was told without the database (WithoutDatabase). */
-    public function end(ServiceAlarm $alarm, CarbonImmutable $at): void
+    private function end(ServiceAlarm $alarm, CarbonImmutable $at): void
     {
         if ($alarm->told_at !== null) {
             $this->tell($alarm, AlarmNews::Well);
