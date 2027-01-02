@@ -4784,7 +4784,7 @@ paths:
         post:
             operationId: addDependant
             summary: Add a dependant with the consent I give for them.
-            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), consent_text_changed (409), family_changed (409), family_full (409).'
+            description: 'Without family_id a first family is made with them. Problems: consent_tick_required (422), declaration_required (422), relationship_age (422: the ages of the two do not allow it), consent_text_changed (409), family_changed (409), family_full (409).'
             tags: [Profiles]
             security:
                 - bearer: []

@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\DB;
  * a grown-up who cannot say so themselves. So whoever speaks for a grown-up dependant reads the names first and says that the person agreed to
  * them too. The form sends back the rows it showed; a family that changed meanwhile is shown again.
  *
- * @phpstan-type Shown list<array{id: string, personId: string, name: string}> id: the row in the family, the one the page sends back
+ * In `Shown` the id is the row in the family, the one the page sends back.
+ *
+ * @phpstan-type Shown list<array{id: string, personId: string, name: string}>
  */
 final readonly class FamilySight
 {
@@ -42,7 +44,10 @@ final readonly class FamilySight
             fn (string $birth): bool => $this->births->hasOwnAccountAge(CarbonImmutable::parse($birth, 'UTC')));
     }
 
-    /** @param  Shown  $people  @return list<array{id: string, name: string}> for a page */
+    /**
+     * @param  Shown  $people
+     * @return list<array{id: string, name: string}> for a page
+     */
     public static function named(array $people): array
     {
         return array_map(static fn (array $one): array => ['id' => $one['id'], 'name' => $one['name']], $people);
@@ -73,7 +78,10 @@ final readonly class FamilySight
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id');
     }
 
-    /** @param  (callable(string): bool)|null  $isMeant  by the birth date  @return Shown */
+    /**
+     * @param  (callable(string): bool)|null  $isMeant  by the birth date
+     * @return Shown
+     */
     private static function rows(Builder $query, ?callable $isMeant = null): array
     {
         $rows = [];
