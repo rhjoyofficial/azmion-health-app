@@ -31,6 +31,7 @@ return new class extends Migration
         $this->names(self::BEFORE);
     }
 
+    /** @param  literal-string  $names */
     private function names(string $names): void
     {
         DB::unprepared("ALTER TABLE service_alarms DROP CONSTRAINT service_alarms_service_check,
