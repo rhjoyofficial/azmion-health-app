@@ -20,7 +20,7 @@ final readonly class ReadShelf
     {
         $doctorId = OwnShelf::doctor($user);
         $templates = DoctorTemplate::query()->where('doctor_id', $doctorId)->orderByDesc('use_count')->orderBy('name')->orderBy('id')->limit(OwnShelf::TEMPLATES)->get(['id', 'kind', 'name', 'use_count']);
-        $favourites = DoctorFavourite::query()->where('doctor_id', $doctorId)->limit(OwnShelf::FAVOURITES)->get();
+        $favourites = DoctorFavourite::query()->where('doctor_id', $doctorId)->orderBy('id')->limit(OwnShelf::FAVOURITES)->get();
         $ids = array_values($favourites->pluck('medicine_id')->all());
         $medicines = $this->medicines->of($ids);
         $names = $this->medicines->names($ids);

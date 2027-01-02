@@ -87,7 +87,7 @@ final class WaitingRows
         $approvals = $this->approvals($viewer)->where(static fn (Builder $query) => $query
             ->where(static fn (Builder $held) => $held->where('kind', DecideHeldPayment::KIND)->where('subject_id', $payment->id))
             ->orWhere(static fn (Builder $panel) => $panel->where('kind', TellPanel::KIND)->whereIn('subject_id', Refund::query()->select('id')->where('checkout_id', $payment->checkout_id))))
-            ->orderBy('created_at')->get();
+            ->orderBy('created_at')->orderBy('id')->get();
 
         return $this->rows($viewer, array_map(strval(...), $refunds), $approvals);
     }

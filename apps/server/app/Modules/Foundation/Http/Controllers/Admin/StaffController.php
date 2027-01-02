@@ -163,7 +163,7 @@ final class StaffController
             'needsApprover' => $needsApprover,
             // The requests on this account that wait for a second admin (WP-09 security review 19 Dec, FIX-1).
             'approvals' => array_values(StaffApprovalController::rows($viewer,
-                array_values(StaffApprovalController::open()->where('target_user_id', $id)->orderBy('created_at')->get()->all()))),
+                array_values(StaffApprovalController::open()->where('target_user_id', $id)->orderBy('created_at')->orderBy('id')->get()->all()))),
             'write' => ['stepUp' => true],
             'actions' => [
                 'updateProfile' => PublicUrl::to($base),

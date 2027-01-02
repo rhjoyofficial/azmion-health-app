@@ -21,18 +21,13 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipProvider,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import type { SharedAuth, SidebarState } from '@/types/ui-kit';
 import { BrandLogo, PersonInitials } from './brand-logo';
+import { later, useLater } from './later';
 import { activePath, visibleNodes, waitingIn } from './nav-tree';
 import type { NavNode } from './nav-tree';
 import { useGroupChoices } from './sidebar-memory';
@@ -240,13 +235,46 @@ function Tree({
     );
 }
 
+const railNames = later(() => import('@/components/ui/tooltip'));
+
+/** The icons of the folded menu. Their names beside them come after the first look (later.ts); until then the browser shows them. */
+function Rail({
+    nodes,
+    ctx,
+    onExpand,
+}: {
+    nodes: readonly NavNode[];
+    ctx: Ctx;
+    onExpand: (key: string) => void;
+}) {
+    const [names, box] = useLater(railNames);
+
+    return (
+        <div ref={box}>
+            <ul className="flex flex-col items-center gap-1">
+                {nodes.map((node) => (
+                    <RailItem
+                        key={node.key}
+                        node={node}
+                        ctx={ctx}
+                        names={names}
+                        onExpand={onExpand}
+                    />
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 function RailItem({
     node,
     ctx,
+    names,
     onExpand,
 }: {
     node: NavNode;
     ctx: Ctx;
+    names: typeof import('@/components/ui/tooltip') | null;
     onExpand: (key: string) => void;
 }) {
     const label = ctx.label(node);
@@ -265,32 +293,41 @@ function RailItem({
         />
     );
 
+    const title = names ? undefined : label;
+    const item = node.children ? (
+        <button
+            type="button"
+            title={title}
+            aria-label={label}
+            aria-current={inPath ? 'true' : undefined}
+            onClick={() => onExpand(node.key)}
+            className={classes}
+        >
+            {glyph}
+        </button>
+    ) : (
+        <Link
+            href={node.href ?? '#'}
+            title={title}
+            aria-label={label}
+            aria-current={inPath ? 'page' : undefined}
+            className={classes}
+        >
+            {glyph}
+        </Link>
+    );
+
+    if (!names) {
+        return <li>{item}</li>;
+    }
+
+    const { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } = names;
+
     return (
         <li>
             <TooltipProvider delayDuration={0}>
                 <Tooltip>
-                    <TooltipTrigger asChild>
-                        {node.children ? (
-                            <button
-                                type="button"
-                                aria-label={label}
-                                aria-current={inPath ? 'true' : undefined}
-                                onClick={() => onExpand(node.key)}
-                                className={classes}
-                            >
-                                {glyph}
-                            </button>
-                        ) : (
-                            <Link
-                                href={node.href ?? '#'}
-                                aria-label={label}
-                                aria-current={inPath ? 'page' : undefined}
-                                className={classes}
-                            >
-                                {glyph}
-                            </Link>
-                        )}
-                    </TooltipTrigger>
+                    <TooltipTrigger asChild>{item}</TooltipTrigger>
                     <TooltipContent
                         side="right"
                         className="px-3 py-2 text-label text-text-on-inverse [--tooltip-bg:var(--color-surface-inverse-deep)]"
@@ -445,19 +482,14 @@ export function NavSidebar({
                     className="flex min-h-0 flex-1 flex-col overflow-y-auto"
                 >
                     {rail ? (
-                        <ul className="flex flex-col items-center gap-1">
-                            {shown.map((node) => (
-                                <RailItem
-                                    key={node.key}
-                                    node={node}
-                                    ctx={ctx}
-                                    onExpand={(key) => {
-                                        choose(key, true);
-                                        setOpen(true);
-                                    }}
-                                />
-                            ))}
-                        </ul>
+                        <Rail
+                            nodes={shown}
+                            ctx={ctx}
+                            onExpand={(key) => {
+                                choose(key, true);
+                                setOpen(true);
+                            }}
+                        />
                     ) : (
                         <>
                             <p className="px-3 pt-3 pb-1.5 text-overline text-text-muted">

@@ -29,6 +29,8 @@ import { useNextPage } from '@/lib/next-page';
 import { cn } from '@/lib/utils';
 import type { SessionTimeoutProps } from '@/types/auth-pages';
 
+export { AdminCard } from './admin-card';
+
 /**
  * The step-up data of an admin page: the shared `stepUp` prop (lead change L-1, SharedStepUp in
  * types/auth.ts), null off the signed-in admin surface, and then no dialog opens.
@@ -215,56 +217,5 @@ export function AdminPage({
             {dialog}
             {session ? <SessionTimeoutDialog {...session} /> : null}
         </AdminLayout>
-    );
-}
-
-/** A white card with a heading (Figma: the right-hand cards of AD-07, AD-32, AD-38). */
-export function AdminCard({
-    title,
-    description,
-    actions,
-    headingLevel = 2,
-    className,
-    children,
-}: {
-    title?: string;
-    description?: ReactNode;
-    actions?: ReactNode;
-    headingLevel?: 2 | 3;
-    className?: string;
-    children?: ReactNode;
-}) {
-    const Heading = headingLevel === 2 ? 'h2' : 'h3';
-
-    return (
-        <section
-            className={cn(
-                'flex min-w-0 flex-col gap-4 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4',
-                className,
-            )}
-        >
-            {title || actions ? (
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-col gap-1">
-                        {title ? (
-                            <Heading className="text-h2 text-text-primary">
-                                {title}
-                            </Heading>
-                        ) : null}
-                        {description ? (
-                            <p className="text-small text-text-secondary">
-                                {description}
-                            </p>
-                        ) : null}
-                    </div>
-                    {actions ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {actions}
-                        </div>
-                    ) : null}
-                </div>
-            ) : null}
-            {children}
-        </section>
     );
 }

@@ -42,7 +42,7 @@ final class WithdrawnReports
         return array_map(static fn (array $row): array => ['title' => $row['title'], 'lab' => $row['lab'], 'withdrawnAt' => $row['withdrawnAt']], $this->rows(
             VaultItem::query()->where('vault_items.person_id', $personId)->whereNotNull('vault_items.withdrawn_at')
                 ->whereRaw('('.self::READ_BY_DOCTOR.') OR '.self::HAS_VALUES.')')
-                ->orderByDesc('vault_items.withdrawn_at')->limit(self::MOST)->get(),
+                ->orderByDesc('vault_items.withdrawn_at')->orderByDesc('vault_items.id')->limit(self::MOST)->get(),
         ));
     }
 
@@ -60,7 +60,7 @@ final class WithdrawnReports
         $rows = $this->rows(VaultItem::query()->join('persons as p', 'p.id', '=', 'vault_items.person_id')->whereRaw(SwitchedOff::openSql('p'))
             ->where('vault_items.withdrawn_at', '>', $this->clock->now()->subDays(self::DOCTOR_DAYS))
             ->whereRaw(self::READ_BY_DOCTOR.' AND seen.user_id = ?)', [$doctor->id])
-            ->orderByDesc('vault_items.withdrawn_at')->limit(self::MOST)->select('vault_items.*')->addSelect('p.display_name AS person_name')->get());
+            ->orderByDesc('vault_items.withdrawn_at')->orderByDesc('vault_items.id')->limit(self::MOST)->select('vault_items.*')->addSelect('p.display_name AS person_name')->get());
 
         return array_map(static fn (array $row): array => [...$row, 'lab' => (string) $row['lab']], $rows);
     }

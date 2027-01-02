@@ -1,14 +1,16 @@
 // AccountSwitcher 50:1254 (the person picker of the patient web: whose consults, vault and
 // prescriptions the page shows) and the avatar menu of the console and admin top bars.
-// Radix dropdown menu underneath: Enter, Space or arrow keys open it, arrows move, Escape closes.
-import * as Menu from '@radix-ui/react-dropdown-menu';
+// Radix dropdown menu underneath: Enter, Space or arrow keys open it, arrows move, Escape closes. It comes after the first look
+// (later.ts): until then a button of the same look stands there, and a press on it opens the menu as soon as it is there.
 import { Link } from '@inertiajs/react';
 import { Check, ChevronDown, ChevronUp, LogOut, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import { PersonInitials } from './brand-logo';
+import { later, useLater } from './later';
 
 export type AccountPerson = {
     id: string;
@@ -19,6 +21,42 @@ export type AccountPerson = {
     /** The signed-in account holder ("Rahima (you)"). */
     self?: boolean;
 };
+
+const menu = later(() => import('@radix-ui/react-dropdown-menu'));
+
+/** The button of a menu that is not here yet. */
+function EarlyTrigger({
+    onPress,
+    children,
+    ...props
+}: Omit<ComponentProps<'button'>, 'onClick' | 'onKeyDown' | 'type'> & {
+    onPress: () => void;
+    children: ReactNode;
+}) {
+    const press = () => {
+        onPress();
+        // Asked already, or the last time it did not come.
+        menu.load();
+    };
+
+    return (
+        <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={false}
+            onClick={press}
+            onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    press();
+                }
+            }}
+            {...props}
+        >
+            {children}
+        </button>
+    );
+}
 
 const panel =
     'z-50 min-w-72 rounded-md border border-border-default bg-surface-card p-2 shadow-raised';
@@ -41,6 +79,7 @@ export function AccountSwitcher({
 }) {
     const { t } = useI18n();
     const [open, setOpen] = useState(false);
+    const [Menu, box] = useLater(menu);
     const nameOf = (person: AccountPerson) =>
         person.self ? t('nav.account.you', { name: person.name }) : person.name;
     const current =
@@ -50,15 +89,14 @@ export function AccountSwitcher({
         return null;
     }
 
-    return (
-        <Menu.Root open={open} onOpenChange={setOpen}>
-            <Menu.Trigger
-                aria-label={t('nav.account.trigger', { name: nameOf(current) })}
-                className={cn(
-                    'inline-flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pr-3 pl-1 text-body-strong text-text-primary',
-                    className,
-                )}
-            >
+    const trigger = {
+        'aria-label': t('nav.account.trigger', { name: nameOf(current) }),
+        className: cn(
+            'inline-flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pr-3 pl-1 text-body-strong text-text-primary',
+            className,
+        ),
+        children: (
+            <>
                 <PersonInitials
                     name={current.name}
                     initials={current.initials}
@@ -68,70 +106,86 @@ export function AccountSwitcher({
                     {nameOf(current)}
                 </span>
                 <Icon
-                    icon={open ? ChevronUp : ChevronDown}
+                    icon={Menu && open ? ChevronUp : ChevronDown}
                     size="sm"
                     tone="default"
                 />
-            </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Content align="end" sideOffset={8} className={panel}>
-                    <Menu.Label className="sr-only">
-                        {t('nav.account.label')}
-                    </Menu.Label>
-                    <Menu.RadioGroup
-                        value={current.id}
-                        onValueChange={onSelect}
-                    >
-                        {people.map((person) => (
-                            <Menu.RadioItem
-                                key={person.id}
-                                value={person.id}
-                                className={cn(
-                                    row,
-                                    person.id === current.id &&
-                                        'bg-surface-primary-subtle data-[highlighted]:bg-surface-primary-subtle',
-                                )}
-                            >
-                                <PersonInitials
-                                    name={person.name}
-                                    initials={person.initials}
-                                    size="md"
-                                />
-                                <span className="flex min-w-0 flex-1 flex-col">
-                                    <span className="truncate text-body-strong text-text-primary">
-                                        {nameOf(person)}
-                                    </span>
-                                    {person.detail ? (
-                                        <span className="truncate text-small text-text-secondary">
-                                            {person.detail}
-                                        </span>
-                                    ) : null}
-                                </span>
-                                <Menu.ItemIndicator>
-                                    <Icon
-                                        icon={Check}
-                                        size="sm"
-                                        tone="primary"
-                                    />
-                                </Menu.ItemIndicator>
-                            </Menu.RadioItem>
-                        ))}
-                    </Menu.RadioGroup>
-                    {onAdd ? (
-                        <Menu.Item
-                            onSelect={onAdd}
-                            className={cn(
-                                row,
-                                'text-body-strong text-text-link',
-                            )}
+            </>
+        ),
+    };
+
+    return (
+        <div ref={box} className="contents">
+            {Menu ? (
+                <Menu.Root open={open} onOpenChange={setOpen}>
+                    <Menu.Trigger {...trigger} />
+                    <Menu.Portal>
+                        <Menu.Content
+                            align="end"
+                            sideOffset={8}
+                            className={panel}
                         >
-                            <Icon icon={UserPlus} tone="primary" />
-                            {t('nav.account.add_member')}
-                        </Menu.Item>
-                    ) : null}
-                </Menu.Content>
-            </Menu.Portal>
-        </Menu.Root>
+                            <Menu.Label className="sr-only">
+                                {t('nav.account.label')}
+                            </Menu.Label>
+                            <Menu.RadioGroup
+                                value={current.id}
+                                onValueChange={onSelect}
+                            >
+                                {people.map((person) => (
+                                    <Menu.RadioItem
+                                        key={person.id}
+                                        value={person.id}
+                                        className={cn(
+                                            row,
+                                            person.id === current.id &&
+                                                'bg-surface-primary-subtle data-[highlighted]:bg-surface-primary-subtle',
+                                        )}
+                                    >
+                                        <PersonInitials
+                                            name={person.name}
+                                            initials={person.initials}
+                                            size="md"
+                                        />
+                                        <span className="flex min-w-0 flex-1 flex-col">
+                                            <span className="truncate text-body-strong text-text-primary">
+                                                {nameOf(person)}
+                                            </span>
+                                            {person.detail ? (
+                                                <span className="truncate text-small text-text-secondary">
+                                                    {person.detail}
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                        <Menu.ItemIndicator>
+                                            <Icon
+                                                icon={Check}
+                                                size="sm"
+                                                tone="primary"
+                                            />
+                                        </Menu.ItemIndicator>
+                                    </Menu.RadioItem>
+                                ))}
+                            </Menu.RadioGroup>
+                            {onAdd ? (
+                                <Menu.Item
+                                    onSelect={onAdd}
+                                    className={cn(
+                                        row,
+                                        'text-body-strong text-text-link',
+                                    )}
+                                >
+                                    <Icon icon={UserPlus} tone="primary" />
+                                    {t('nav.account.add_member')}
+                                </Menu.Item>
+                            ) : null}
+                        </Menu.Content>
+                    </Menu.Portal>
+                </Menu.Root>
+            ) : (
+                <EarlyTrigger {...trigger} onPress={() => setOpen(true)} />
+            )}
+        </div>
     );
 }
 
@@ -148,40 +202,64 @@ export function UserMenu({
     signOutHref?: string;
 }) {
     const { t } = useI18n();
+    const [open, setOpen] = useState(false);
+    const [Menu, box] = useLater(menu);
+    const trigger = {
+        'aria-label': t('nav.user_menu', { name }),
+        className:
+            'inline-flex size-touch shrink-0 items-center justify-center rounded-full',
+        children: <PersonInitials name={name} initials={initials} size="md" />,
+    };
 
     return (
-        <Menu.Root>
-            <Menu.Trigger
-                aria-label={t('nav.user_menu', { name })}
-                className="inline-flex size-touch shrink-0 items-center justify-center rounded-full"
-            >
-                <PersonInitials name={name} initials={initials} size="md" />
-            </Menu.Trigger>
-            <Menu.Portal>
-                <Menu.Content align="end" sideOffset={8} className={panel}>
-                    <Menu.Label className="flex flex-col px-2 py-1.5">
-                        <span className="text-label text-text-primary">
-                            {name}
-                        </span>
-                        {roleName ? (
-                            <span className="text-small text-text-muted">
-                                {roleName}
-                            </span>
-                        ) : null}
-                    </Menu.Label>
-                    {signOutHref ? (
-                        <Menu.Item
-                            asChild
-                            className={cn(row, 'text-body text-text-primary')}
+        <div ref={box} className="contents">
+            {Menu ? (
+                <Menu.Root open={open} onOpenChange={setOpen}>
+                    <Menu.Trigger {...trigger} />
+                    <Menu.Portal>
+                        <Menu.Content
+                            align="end"
+                            sideOffset={8}
+                            className={panel}
                         >
-                            <Link href={signOutHref} method="post" as="button">
-                                <Icon icon={LogOut} size="sm" tone="default" />
-                                {t('nav.sign_out')}
-                            </Link>
-                        </Menu.Item>
-                    ) : null}
-                </Menu.Content>
-            </Menu.Portal>
-        </Menu.Root>
+                            <Menu.Label className="flex flex-col px-2 py-1.5">
+                                <span className="text-label text-text-primary">
+                                    {name}
+                                </span>
+                                {roleName ? (
+                                    <span className="text-small text-text-muted">
+                                        {roleName}
+                                    </span>
+                                ) : null}
+                            </Menu.Label>
+                            {signOutHref ? (
+                                <Menu.Item
+                                    asChild
+                                    className={cn(
+                                        row,
+                                        'text-body text-text-primary',
+                                    )}
+                                >
+                                    <Link
+                                        href={signOutHref}
+                                        method="post"
+                                        as="button"
+                                    >
+                                        <Icon
+                                            icon={LogOut}
+                                            size="sm"
+                                            tone="default"
+                                        />
+                                        {t('nav.sign_out')}
+                                    </Link>
+                                </Menu.Item>
+                            ) : null}
+                        </Menu.Content>
+                    </Menu.Portal>
+                </Menu.Root>
+            ) : (
+                <EarlyTrigger {...trigger} onPress={() => setOpen(true)} />
+            )}
+        </div>
     );
 }
