@@ -1,0 +1,1360 @@
+DELETE admin/areas/{area} | OPS ADM | admin.areas.manage | limit:api
+DELETE admin/cms/images/{file} | CE ADM | admin.web_pages.edit | limit:api
+DELETE admin/cms/topics/{topic} | CE ADM | admin.web_pages.edit | limit:api
+DELETE admin/doctors/{doctor}/fee-offers/{offer} | ADM | payments.settings.change | limit:api, PIN
+DELETE admin/doctors/{doctor}/fees/{fee} | ADM | payments.settings.change | limit:api, PIN
+DELETE admin/doctors/{doctor}/schedule/exceptions/{exception} | OPS ADM | viewTab,doctor,'schedule' + remove,exception | limit:api
+DELETE admin/legal-holds/{hold} | ADM | foundation.legal_holds.manage | limit:api, PIN
+DELETE admin/partner/orders/{order}/report/uploads/{upload} | PU | services.lab_reports.upload | limit:partner_actions
+DELETE admin/recording-rules/{rule} | ML ADM | calls.recording_mode.change | limit:api, PIN
+DELETE admin/roles/{adminRole} | ADM | foundation.roles.manage | limit:api, PIN
+DELETE admin/roster/shifts/{shift} | OPS ML ADM | doctors.roster.manage | limit:api
+DELETE admin/roster/shifts/{shift}/members/{member} | OPS ML ADM | doctors.roster.manage | limit:api
+DELETE admin/rule-data/critical-values/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/rule-data/danger-signs/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/rule-data/helper-topics/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/rule-data/helplines/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/rule-data/hospitals/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/rule-data/medicine-explanations/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/rule-data/medicine-rules/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+DELETE admin/settings/devices/{device} | HW PU OPS FIN CE ML ADM APR | own_login.devices | limit:api
+DELETE admin/settings/{setting}/overrides/{scope}/{scopeId} | ADM | update,setting | limit:api, PIN for some
+DELETE admin/specialities/{speciality}/fees/{fee} | ADM | payments.settings.change | limit:api, PIN
+DELETE admin/support/alarm-phones/{place} | ADM | settings.edit | limit:api, PIN
+DELETE admin/videos/{video} | CE ML ADM | education.company_videos.upload | limit:api
+DELETE admin/videos/{video}/captions | CE ML ADM | education.company_videos.upload | limit:api
+DELETE admin/videos/{video}/cover | CE ML ADM | education.company_videos.upload | limit:api
+DELETE admin/videos/{video}/upload | CE ML ADM | education.company_videos.upload | limit:api
+DELETE api/v1/caregiver-links/{link} | PAT FAD | accounts.caregivers.link | limit:api
+DELETE api/v1/consults/{consult}/reviews | PAT FAD | support.ratings.give | limit:support_write
+DELETE api/v1/doctor/me/leaves/{exception} | DOC DUT SUP | doctors.schedule.edit_own + remove,exception | limit:api
+DELETE api/v1/families/{group}/members/{member} | PAT FAD | accounts.family_adults.manage | limit:api
+DELETE api/v1/instant-queue/entries/{booking} | PAT FAD CG | booking.queue.join | limit:api
+DELETE api/v1/me/devices/{device} | PAT FAD CG DOC DUT SUP | accounts.devices.manage_own | limit:api
+DELETE api/v1/profiles/{person} | PAT FAD CG | accounts.dependants.manage | limit:api, person:manage, PIN
+DELETE api/v1/profiles/{person}/hidden-items/{rule} | PAT FAD | accounts.caregivers.link | limit:api, person:manage, PIN
+DELETE api/v1/profiles/{person}/observations/{value} | PAT FAD CG | vault.wellness.log | limit:api, person:vault_all
+DELETE api/v1/profiles/{person}/shares/{grant} | PAT FAD | vault.shares.revoke | limit:api, person:vault_all
+DELETE api/v1/profiles/{person}/uploads/{upload} | PAT FAD CG | vault.items.upload | limit:api, person:vault_all
+DELETE api/v1/profiles/{person}/vault-items/{item} | PAT FAD | vault.items.delete_own | limit:api, version, person:vault_all, PIN
+DELETE app/caregiver-links/{link} | PAT FAD | accounts.caregivers.link | limit:api
+DELETE app/consults/{consult}/review | PAT FAD | support.ratings.give | limit:support_write
+DELETE app/family/{group}/dependants/{dependant} | PAT FAD CG | accounts.dependants.manage | limit:api, PIN
+DELETE app/family/{group}/invitations/{invitation} | PAT FAD | accounts.family_adults.manage | limit:api
+DELETE app/family/{group}/members/{member} | PAT FAD | accounts.family_adults.manage | limit:api
+DELETE app/people/{person}/allergies/{allergy} | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+DELETE app/people/{person}/bookings/{booking}/queue | PAT FAD CG | booking.queue.join | limit:api, person:bookings
+DELETE app/people/{person}/bookings/{booking}/voice-note | PAT FAD CG | booking.intake.fill | limit:upload, person:bookings
+DELETE app/people/{person}/caregiver-invitations/{invitation} | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+DELETE app/people/{person}/conditions/{condition} | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+DELETE app/people/{person}/consults/{consult}/call/invitations/{invitation} | PAT FAD | calls.call.invite | limit:call_write, person:consults
+DELETE app/people/{person}/hidden-items/{rule} | PAT FAD | accounts.caregivers.link | limit:api, person:manage, PIN
+DELETE app/people/{person}/own-account/{invitation} | PAT FAD CG | accounts.dependants.manage | limit:api, person:manage
+DELETE app/people/{person}/vault/items/{item} | PAT FAD | vault.items.delete_own | limit:api, person:vault_all, PIN
+DELETE app/people/{person}/vault/shares/doctors/{doctor} | PAT FAD | vault.shares.revoke | limit:api, person:vault_all
+DELETE app/people/{person}/vault/shares/{grant} | PAT FAD | vault.shares.revoke | limit:api, person:vault_all
+DELETE app/people/{person}/vault/uploads/{upload} | PAT FAD CG | vault.items.upload | limit:api, person:vault_all
+DELETE app/people/{person}/vault/values/{value} | PAT FAD CG | vault.wellness.log | limit:api, person:vault_all
+DELETE app/settings/devices/{device} | PAT FAD CG | own_login.devices | limit:api
+DELETE console/application/credentials/{credential} | no role | doctor_application_edit | limit:api
+DELETE console/favourites/{favourite} | DOC DUT | doctor_portal.templates.manage_own | limit:work_write
+DELETE console/fee-offers/{offer} | DOC DUT SUP | withdraw,offer | limit:api
+DELETE console/schedule/exceptions/{exception} | DOC DUT SUP | doctors.schedule.edit_own + remove,exception | limit:api
+DELETE console/settings/devices/{device} | DOC DUT SUP | own_login.devices | limit:api
+DELETE console/shifts/{shift}/members/{member} | SUP | doctors.roster.manage | limit:api
+DELETE console/shifts/{shift}/swap-requests/{request} | DUT SUP | doctors.shift_swaps.request_own | limit:api
+DELETE console/templates/{template} | DOC DUT | doctor_portal.templates.manage_own | limit:work_write
+DELETE console/videos/{video} | DOC DUT SUP | education.videos.manage_own | limit:api
+DELETE console/videos/{video}/captions | DOC DUT SUP | education.videos.manage_own | limit:api
+DELETE console/videos/{video}/cover | DOC DUT SUP | education.videos.manage_own | limit:api
+DELETE console/videos/{video}/upload | DOC DUT SUP | education.videos.manage_own | limit:api
+DELETE horizon/api/monitoring/{tag} | no role | - | -
+GET / | everybody | - | limit:site
+GET admin | HW PU OPS FIN CE ML ADM APR | foundation.menus.read_own | limit:api
+GET admin/accounts | OPS ADM | accounts.patient_lookup | limit:api
+GET admin/accounts/lookups/{lookup} | OPS ADM | accounts.patient_lookup | limit:api
+GET admin/accounts/lookups/{lookup}/history | OPS ADM | accounts.patient_lookup | limit:patient_lookup
+GET admin/ai | FIN ML ADM | ai.switches.change or ai.usage.read | limit:api
+GET admin/ai/changes | ML | ai.draft_diffs.read | limit:api
+GET admin/areas | OPS ADM | admin.areas.manage | limit:api
+GET admin/areas/{area}/children | OPS ADM | admin.areas.manage | limit:api
+GET admin/areas/{area}/history | OPS ADM | admin.areas.manage | limit:api
+GET admin/audit | ML ADM | foundation.audit.read | limit:api
+GET admin/booking-forms/voice-notes/{file} | HW ML | booking.intake.read | limit:api, signed
+GET admin/bookings | OPS FIN | booking.bookings.read_office | limit:api, limit of searches
+GET admin/bookings/{booking} | OPS FIN | booking.bookings.read_office | limit:api
+GET admin/bookings/{booking}/pass-doctors | OPS | booking.bookings.read_office + booking.doctor_emergency.act | limit:api
+GET admin/brand | ADM | admin.brand.set | limit:api
+GET admin/brand/history | ADM | admin.brand.set | limit:api
+GET admin/cms/entries/{entry} | CE ADM | admin.web_pages.edit | limit:api
+GET admin/cms/entries/{entry}/history | CE ADM | admin.web_pages.edit | limit:api
+GET admin/cms/pages | CE ADM | admin.web_pages.edit | limit:api
+GET admin/cms/posts | CE ADM | admin.web_pages.edit | limit:api
+GET admin/cms/topics | CE ADM | admin.web_pages.edit | limit:api
+GET admin/complaints | OPS ML ADM | support.complaints.handle | limit:api
+GET admin/complaints/list | OPS ML ADM | support.complaints.handle | limit:api
+GET admin/complaints/{complaint} | OPS ML ADM | support.complaints.handle | limit:api
+GET admin/consent-log | OPS ADM | accounts.consent_log.read | limit:api
+GET admin/consent-log/searches/{search} | OPS ADM | accounts.consent_log.read | limit:api
+GET admin/consent-texts | ADM | accounts.consent_texts.publish | limit:api
+GET admin/consent-texts/{key}/{version} | ADM | accounts.consent_texts.publish | limit:api
+GET admin/consult-notes | OPS ML ADM | support.complaints.handle | limit:api
+GET admin/consults | OPS ADM | calls.quality.read | limit:api
+GET admin/consults/waiting | OPS FIN | booking.no_shows.override | limit:api
+GET admin/consults/{consult}/ai | ML | ai.consult_aids.read | limit:api
+GET admin/consults/{consult}/call | OPS ADM | calls.quality.read | limit:api
+GET admin/contents | ML | prescriptions.medicine_rules.edit | limit:api
+GET admin/data-requests | OPS ML ADM | accounts.data_rights.process | limit:api
+GET admin/data-requests/{req} | OPS ML ADM | accounts.data_rights.process | limit:api
+GET admin/data-requests/{req}/history | OPS ML ADM | accounts.data_rights.process | limit:api
+GET admin/deletions | ADM | foundation.backups.read_status | limit:api
+GET admin/doctor-applications | ML ADM | doctors.applications.decide | limit:api
+GET admin/doctor-applications/{doctor} | ML ADM | doctors.applications.decide | limit:api
+GET admin/doctor-document-types | ML ADM | doctors.specialities.manage | limit:api
+GET admin/doctors | OPS ML ADM | doctors.applications.decide or doctors.doctors.suspend or doctors.credentials.approve or doctors.schedules.edit_any or doctors.roster.manage or payments.settings.change or foundation.roles.manage | limit:api
+GET admin/doctors/credential-files/{file} | ML ADM | doctors.applications.decide or doctors.credentials.approve | limit:api
+GET admin/doctors/{doctor} | OPS ML ADM | doctors.applications.decide or doctors.doctors.suspend or doctors.credentials.approve or doctors.schedules.edit_any or doctors.roster.manage or payments.settings.change or foundation.roles.manage | limit:api
+GET admin/doctors/{doctor}/performance | ML ADM APR | doctor_portal.performance.read | limit:api
+GET admin/emergency-access | ML ADM | foundation.emergency_access.review | limit:api
+GET admin/exports | OPS FIN ML ADM APR | admin.reports.export | limit:api
+GET admin/exports/{export}/file | OPS FIN ML ADM APR | admin.reports.export | limit:api
+GET admin/exports/{export}/file/{file} | OPS FIN ML ADM APR | admin.reports.export | limit:api
+GET admin/fraud | OPS FIN ADM | foundation.fraud.work | limit:api
+GET admin/fraud/{signal} | OPS FIN ADM | foundation.fraud.work | limit:api
+GET admin/incidents | ML ADM | admin.incidents.investigate | limit:api
+GET admin/incidents/new | HW PU OPS ML ADM | admin.incidents.report | limit:api
+GET admin/incidents/{incident} | ML ADM | admin.incidents.investigate | limit:api
+GET admin/legal-holds | ADM | foundation.legal_holds.manage | limit:api
+GET admin/media/recordings/{file} | OPS ML ADM | calls.recordings.watch | limit:video_play, signed
+GET admin/media/video-captions/{video} | CE ML ADM | education.company_videos.upload or education.doctor_videos.decide | limit:video_play
+GET admin/media/video-covers/{video}/{width} | CE ML ADM APR | education.reports.read | limit:media
+GET admin/media/videos/{file} | CE ML ADM | education.company_videos.upload or education.doctor_videos.decide | limit:video_play, signed
+GET admin/message-log | OPS ADM | support.message_log.read | limit:api
+GET admin/message-texts | CE ADM | support.templates.edit | limit:api
+GET admin/message-texts/{text} | CE ADM | support.templates.edit | limit:api
+GET admin/money | FIN ADM APR | payments.ledger.read | limit:api
+GET admin/money/bank-files | FIN ADM | payments.reconciliation.run | limit:api
+GET admin/money/batches | FIN ADM | payments.payout_runs.create or payments.payout_runs.approve | limit:api
+GET admin/money/batches/{run} | FIN ADM | payments.payout_runs.create or payments.payout_runs.approve | limit:api
+GET admin/money/differences | FIN ADM | payments.reconciliation.run | limit:api
+GET admin/money/dues | OPS FIN ADM APR | payments.dues.read | limit:api
+GET admin/money/ledger | FIN ADM APR | payments.ledger.read | limit:api
+GET admin/money/papers | FIN ADM APR | payments.ledger.read | limit:api
+GET admin/money/papers/{invoice} | FIN ADM APR | payments.ledger.read | limit:api, signed
+GET admin/money/payments | FIN ADM APR | payments.ledger.read | limit:api
+GET admin/money/payments/{payment} | FIN ADM APR | payments.ledger.read | limit:api
+GET admin/money/refunds | FIN ADM | payments.refunds.issue | limit:api
+GET admin/money/wallet-payouts | FIN | payments.balances.adjust | limit:api
+GET admin/money/withdrawals | FIN ADM | payments.withdrawals.decide or payments.payout_holds.lift | limit:api
+GET admin/notices | HW PU OPS FIN CE ML ADM APR | support.notifications.read_own | limit:api
+GET admin/partner/orders | PU | services.partner_orders.manage | limit:api
+GET admin/partner/orders/{order} | PU | services.partner_orders.manage | limit:api
+GET admin/partner/orders/{order}/report | PU | services.lab_reports.upload | limit:api
+GET admin/partners | OPS ADM | services.partners.manage | limit:api
+GET admin/partners/{partner} | OPS ADM | services.partners.manage | limit:api
+GET admin/perks/coupons | FIN ADM | perks.settings.manage | limit:api
+GET admin/perks/earn-rules | FIN ADM | perks.settings.manage | limit:api
+GET admin/perks/steps | FIN ADM | perks.settings.manage | limit:api
+GET admin/perks/tokens | FIN ADM | perks.settings.manage | limit:api
+GET admin/phone-moves | OPS ADM | accounts.phone_move.approve | limit:api
+GET admin/phone-moves/{move} | OPS ADM | accounts.phone_move.approve | limit:api
+GET admin/phone-moves/{move}/evidence/{evidence} | OPS ADM | accounts.phone_move.approve | limit:api
+GET admin/prescriptions/{prescription} | HW PU ML | prescriptions.prescriptions.read | limit:api
+GET admin/quality-reviews | ML | admin.quality_review.run | limit:api
+GET admin/quality-reviews/{review} | ML | admin.quality_review.run | limit:api
+GET admin/recording-requests | OPS ML ADM | calls.recording_requests.approve or calls.recording_requests.deliver | limit:api
+GET admin/recording-rules | ML ADM | calls.recording_mode.change | limit:api
+GET admin/recording-views | ML ADM | foundation.audit.read | limit:api
+GET admin/reports | OPS FIN ML ADM APR | admin.reports.run | limit:api
+GET admin/reports/{report} | OPS FIN ML ADM APR | admin.reports.run | limit:api
+GET admin/reviews | OPS ADM | support.reviews.moderate | limit:api
+GET admin/roles | ADM | foundation.roles.manage | limit:api
+GET admin/roles/{adminRole} | ADM | foundation.roles.manage | limit:api
+GET admin/roles/{adminRole}/history | ADM | foundation.roles.manage | limit:api
+GET admin/roster | OPS ML ADM | doctors.roster.manage | limit:api
+GET admin/rule-data/critical-values | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/critical-values/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/critical-values/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/critical-values/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/danger-signs | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/danger-signs/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/danger-signs/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/danger-signs/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helper-topics | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helper-topics/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helper-topics/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helper-topics/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helplines | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helplines/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helplines/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/helplines/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/hospitals | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/hospitals/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/hospitals/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/hospitals/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-explanations | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-explanations/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-explanations/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-explanations/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-rules | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-rules/{set} | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-rules/{set}/diff | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/rule-data/medicine-rules/{set}/history | OPS CE ML ADM | admin.clinical_rules.read | limit:api
+GET admin/service-orders | OPS FIN ADM | services.orders.track | limit:api
+GET admin/service-orders/owed | OPS FIN ADM | services.orders.track | limit:api
+GET admin/service-orders/{order} | OPS FIN ADM | services.orders.track | limit:api
+GET admin/settings | FIN CE ML ADM APR | settings.edit or settings.edit_clinical or settings.edit_medical_lead or settings.edit_content or admin.settings.read_money or admin.settings.read_history | limit:api
+GET admin/settings/devices | HW PU OPS FIN CE ML ADM APR | own_login.devices | limit:api
+GET admin/settings/scope-targets/{type} | FIN CE ML ADM APR | settings.edit or settings.edit_clinical or settings.edit_medical_lead or settings.edit_content or admin.settings.read_money or admin.settings.read_history | limit:api
+GET admin/settings/security | HW PU OPS FIN CE ML ADM APR | own_login.pin | limit:api
+GET admin/settings/{setting} | ADM | view,setting | limit:api
+GET admin/settings/{setting}/history | ADM APR | history,setting | limit:api
+GET admin/sign-in | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:public
+GET admin/sign-in/gates/enrol | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:public
+GET admin/sign-in/gates/set-pin | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:public
+GET admin/sign-in/second-step | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:public
+GET admin/specialities | ML ADM | doctors.specialities.manage or payments.settings.change | limit:api
+GET admin/staff | OPS ADM | foundation.users.lock | limit:api
+GET admin/staff-approvals | ADM | foundation.roles.manage | limit:api
+GET admin/staff/{staffUser} | ADM | foundation.roles.manage | limit:api
+GET admin/staff/{staffUser}/history | ADM | foundation.roles.manage | limit:api
+GET admin/support | OPS ADM | support.chat.answer | limit:api
+GET admin/support/alarm-phones | ADM | settings.edit | limit:api
+GET admin/support/contact | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api
+GET admin/support/contact/{message} | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api
+GET admin/support/tasks | OPS ADM | support.call_tasks.work | limit:api
+GET admin/support/threads/{thread} | OPS ADM | support.chat.answer | limit:api
+GET admin/system | OPS ADM | foundation.service_status.read | limit:api
+GET admin/videos | CE ML ADM APR | education.reports.read | limit:api
+GET admin/videos/reports | CE ML ADM APR | education.reports.read | limit:api
+GET admin/videos/review | ML ADM | education.doctor_videos.decide | limit:api
+GET admin/videos/topics | CE ADM | education.topics.manage + admin.web_pages.edit | limit:api
+GET admin/videos/{video} | CE ML ADM APR | education.reports.read | limit:api
+GET admin/videos/{video}/history | CE ML ADM APR | education.reports.read | limit:api
+GET admin/videos/{video}/upload | CE ML ADM | education.company_videos.upload | limit:api
+GET api/v1/bookings | PAT FAD CG | booking.bookings.change | limit:api
+GET api/v1/bookings/{booking} | PAT FAD CG DOC DUT SUP | booking.intake.read | limit:api
+GET api/v1/bookings/{booking}/intake | PAT FAD CG DOC DUT SUP | booking.intake.read | limit:api
+GET api/v1/bookings/{booking}/pass-offer | PAT FAD CG | booking.bookings.change | limit:api
+GET api/v1/bookings/{booking}/pay | PAT FAD CG | payments.checkout.pay | limit:api
+GET api/v1/bookings/{booking}/voice-notes/{note} | PAT FAD CG DOC DUT SUP | booking.intake.read | limit:api
+GET api/v1/bookings/{booking}/voice-notes/{note}/sound | PAT FAD CG DOC DUT SUP | booking.intake.read | limit:api
+GET api/v1/cms/pages/{slug} | everybody | - | limit:public
+GET api/v1/cms/posts | everybody | - | limit:public
+GET api/v1/cms/posts/{slug} | everybody | - | limit:public
+GET api/v1/complaints | PAT FAD CG DOC DUT SUP | support.complaints.file | limit:api
+GET api/v1/complaints/{complaint} | PAT FAD CG DOC DUT SUP | support.complaints.file | limit:api
+GET api/v1/consent-texts/current | everybody | - | limit:public
+GET api/v1/consults/{consult}/reviews | PAT FAD | support.ratings.give | limit:api
+GET api/v1/doctor-chats/{chat}/checkout | PAT FAD CG | payments.checkout.pay | limit:api
+GET api/v1/doctor/me/earnings | DOC DUT SUP | payments.withdrawals.request | limit:api
+GET api/v1/doctor/me/leaves | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+GET api/v1/doctor/me/schedule | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+GET api/v1/doctor/me/shifts | DUT SUP | viewOwn,App\Modules\Doctors\Models\DutyShift | limit:api
+GET api/v1/doctor/me/withdrawals | DOC DUT SUP | payments.withdrawals.request | limit:api
+GET api/v1/doctor/shared-with-me | DOC DUT SUP | vault.records.read | limit:api
+GET api/v1/doctor/shared-with-me/{person}/items | DOC DUT SUP | vault.records.read | limit:api
+GET api/v1/doctor/shared-with-me/{person}/items/{item} | DOC DUT SUP | vault.records.read | limit:api
+GET api/v1/doctors | everybody | - | limit:public
+GET api/v1/doctors/{id} | everybody | - | limit:public
+GET api/v1/doctors/{id}/reviews | everybody | - | limit:public
+GET api/v1/doctors/{id}/slots | everybody | - | limit:public
+GET api/v1/duty/critical-alerts | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+GET api/v1/duty/critical-alerts/{alert} | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+GET api/v1/duty/offers/current | DUT | doctor_portal.offers.respond | limit:api
+GET api/v1/duty/queue | DOC DUT SUP | doctor_portal.queue.read_own | limit:api
+GET api/v1/emergency-help | everybody | - | limit:public
+GET api/v1/emergency-help/areas | everybody | - | limit:public
+GET api/v1/emergency-info | everybody | - | limit:public
+GET api/v1/families/mine | PAT FAD | accounts.family_adults.manage | limit:api
+GET api/v1/health | everybody | - | health token
+GET api/v1/helper | PAT FAD CG | ai.helper.use | limit:api
+GET api/v1/helper/conversations/{talk} | PAT FAD CG | ai.helper.use | limit:api
+GET api/v1/instant-queue/entries/{booking} | PAT FAD CG | booking.queue.join | limit:api
+GET api/v1/lab-orders | PAT FAD CG | services.orders.place | limit:api
+GET api/v1/lab-orders/{order} | PAT FAD CG | services.orders.place | limit:api
+GET api/v1/me | PAT FAD CG | accounts.profile.edit_own | limit:api, person:profile
+GET api/v1/me/access-log | PAT FAD | foundation.access_log.read_own | limit:api, person:manage
+GET api/v1/me/consents | PAT FAD CG | accounts.consent_history.read | limit:api, person:manage
+GET api/v1/me/data-requests | PAT FAD CG | accounts.data_rights.request_own | limit:api, subject
+GET api/v1/me/data-requests/{req}/download | PAT FAD CG | accounts.data_rights.request_own | limit:api
+GET api/v1/me/devices | PAT FAD CG DOC DUT SUP | accounts.devices.manage_own | limit:api
+GET api/v1/me/dues | PAT FAD CG | payments.dues.pay_own | limit:api
+GET api/v1/me/invite-code | PAT FAD CG | perks.rewards.use | limit:api
+GET api/v1/me/loyalty | PAT FAD CG | perks.rewards.use | limit:api
+GET api/v1/me/notifications | PAT FAD CG DOC DUT SUP | support.notifications.read_own | limit:api
+GET api/v1/me/observations | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/me/papers/{invoice} | PAT FAD CG | payments.payments.read_own | limit:api
+GET api/v1/me/payments | PAT FAD CG | payments.payments.read_own | limit:api
+GET api/v1/me/payments/{checkout} | PAT FAD CG | payments.payments.read_own | limit:api
+GET api/v1/me/perks | PAT FAD CG | perks.rewards.use | limit:api
+GET api/v1/me/permissions | PAT FAD CG DOC DUT SUP | foundation.menus.read_own | limit:api
+GET api/v1/me/reward-tokens/ledger | PAT FAD CG | perks.rewards.use | limit:api
+GET api/v1/me/shares | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/me/timeline | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/me/two-factor | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:api
+GET api/v1/me/vault-items | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/me/wallet | PAT FAD CG | payments.payments.read_own | limit:api
+GET api/v1/me/wallet/entries | PAT FAD CG | payments.payments.read_own | limit:api
+GET api/v1/media/video-captions/{video} | PAT FAD CG | education.videos.watch | limit:video_play
+GET api/v1/media/video-covers/{video}/{width} | PAT FAD CG | education.videos.watch | limit:media
+GET api/v1/media/videos/{file} | PAT FAD CG | education.videos.watch | limit:video_play, signed
+GET api/v1/meta/app-config | everybody | - | limit:public
+GET api/v1/observation-types | PAT FAD CG | vault.records.read | limit:api
+GET api/v1/payments/{payment} | PAT FAD CG | payments.checkout.pay | limit:api
+GET api/v1/profiles | PAT FAD CG | accounts.profile.edit_own | limit:api
+GET api/v1/profiles/{person} | PAT FAD CG | accounts.profile.edit_own | limit:api, person:profile
+GET api/v1/profiles/{person}/access-log | PAT FAD | foundation.access_log.read_own | limit:api, person:manage
+GET api/v1/profiles/{person}/consents | PAT FAD CG | accounts.consent_history.read | limit:api, person:manage
+GET api/v1/profiles/{person}/data-requests | PAT FAD CG | accounts.data_rights.request_own | limit:api, subject
+GET api/v1/profiles/{person}/observations | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/profiles/{person}/shares | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/profiles/{person}/sharing | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+GET api/v1/profiles/{person}/timeline | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/profiles/{person}/vault-items | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/profiles/{person}/vault-items/{item} | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/profiles/{person}/vault-items/{item}/pages | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET api/v1/service-orders/{order}/pay | PAT FAD CG | payments.checkout.pay | limit:api
+GET api/v1/specialities | everybody | - | limit:public
+GET api/v1/support/threads | PAT FAD CG DOC DUT SUP | support.chat.use | limit:api
+GET api/v1/vault/files/{file} | PAT FAD CG DOC DUT SUP | vault.records.read | limit:vault_files
+GET api/v1/videos | PAT FAD CG | education.videos.watch | limit:api
+GET api/v1/videos/topics | PAT FAD CG | education.videos.watch | limit:api
+GET api/v1/videos/{video} | PAT FAD CG | education.videos.watch | limit:api
+GET api/v1/videos/{video}/stream | PAT FAD CG | education.videos.watch | limit:video_play
+GET app | PAT FAD CG | foundation.menus.read_own | limit:api
+GET app/account | PAT FAD CG | accounts.profile.edit_own | limit:api, person:profile
+GET app/account/access-log | PAT FAD | foundation.access_log.read_own | limit:api, person:manage
+GET app/account/data-rights | PAT FAD CG | accounts.data_rights.request_own | limit:api, subject
+GET app/account/preferences | PAT FAD CG | accounts.profile.edit_own | limit:api, person:profile
+GET app/book | PAT FAD CG | booking.consults.book | limit:api
+GET app/book/{doctor} | PAT FAD CG | booking.doctors.search | limit:api
+GET app/bookings | PAT FAD CG | booking.bookings.change | limit:api
+GET app/bookings/voice-notes/{file} | PAT FAD CG | booking.intake.read | limit:api, signed
+GET app/calls/code | PAT FAD CG | calls.join_token.get | limit:api
+GET app/calls/papers/{file} | PAT FAD CG | calls.chat.use | limit:api
+GET app/calls/{consult}/call | PAT FAD CG | calls.join_token.get | limit:api
+GET app/calls/{consult}/call/messages | PAT FAD CG | calls.chat.use | limit:api
+GET app/calls/{consult}/call/papers | PAT FAD CG | calls.chat.use | limit:api
+GET app/calls/{consult}/call/state | PAT FAD CG | calls.join_token.get | limit:api
+GET app/caregiver-links/{link} | PAT FAD | accounts.caregivers.link | limit:api
+GET app/caregivers | PAT FAD | accounts.caregivers.link | limit:api
+GET app/complaints | PAT FAD CG | support.complaints.file | limit:api
+GET app/complaints/{complaint} | PAT FAD CG | support.complaints.file | limit:api
+GET app/consent-texts/{doc} | PAT FAD CG | accounts.consent_history.read | limit:api
+GET app/consent/renew | PAT FAD CG | accounts.security.manage_own | limit:api
+GET app/consults/{consult}/report | PAT FAD CG | prescriptions.prescriptions.read | limit:api
+GET app/consults/{consult}/review | PAT FAD | support.ratings.give | limit:api
+GET app/data-requests/{req}/download | PAT FAD CG | accounts.data_rights.request_own | limit:api
+GET app/doctor-chats/{chat} | PAT FAD CG | ai.helper.send_to_doctor | limit:api
+GET app/dues/{due}/pay | PAT FAD CG | payments.dues.pay_own | limit:api
+GET app/family | PAT FAD | accounts.family_adults.manage | limit:api
+GET app/family/dependants/new | PAT FAD CG | accounts.dependants.manage | limit:api
+GET app/family/invite | PAT FAD | accounts.family_adults.manage | limit:api
+GET app/family/stay | PAT FAD CG | accounts.profile.edit_own | limit:api
+GET app/family/{group}/dependants/new | PAT FAD CG | accounts.dependants.manage | limit:api
+GET app/helper | PAT FAD CG | ai.helper.use | limit:api
+GET app/helper/talks/{talk} | PAT FAD CG | ai.helper.use | limit:api
+GET app/instant | PAT FAD CG | booking.queue.join | limit:api
+GET app/invitations | PAT FAD CG | accounts.profile.edit_own | limit:api
+GET app/lost-number | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/media/recordings/{file} | PAT FAD | calls.recordings.watch | limit:video_play, signed
+GET app/media/video-captions/{video} | PAT FAD CG | education.videos.watch | limit:video_play
+GET app/media/video-covers/{video}/{width} | PAT FAD CG | education.videos.watch | limit:media
+GET app/media/videos/{file} | PAT FAD CG | education.videos.watch | limit:video_play, signed
+GET app/notices | PAT FAD CG | support.notifications.read_own | limit:api
+GET app/orders | PAT FAD CG | services.orders.place | limit:api
+GET app/payments | PAT FAD CG | payments.payments.read_own | limit:api
+GET app/payments/papers/{invoice} | PAT FAD CG | payments.payments.read_own | limit:api, signed
+GET app/payments/{checkout} | PAT FAD CG | payments.payments.read_own | limit:api
+GET app/payments/{payment}/state | PAT FAD CG | payments.checkout.pay | limit:api
+GET app/payments/{payment}/wait | PAT FAD CG | payments.checkout.pay | limit:api
+GET app/people/{person} | PAT FAD CG | accounts.profile.edit_own | limit:api, person:profile
+GET app/people/{person}/assist/{session} | PAT FAD CG | booking.bookings.change | limit:api, person:manage
+GET app/people/{person}/book | PAT FAD CG | booking.consults.book | limit:api, person:bookings
+GET app/people/{person}/book/doctors | PAT FAD CG | booking.doctors.search | limit:api, person:bookings
+GET app/people/{person}/book/doctors/{doctor} | PAT FAD CG | booking.doctors.search | limit:api, person:bookings
+GET app/people/{person}/bookings | PAT FAD CG | booking.bookings.change | limit:api, person:bookings
+GET app/people/{person}/bookings/{booking} | PAT FAD CG | booking.bookings.change | limit:api, person:bookings
+GET app/people/{person}/bookings/{booking}/new-doctor | PAT FAD CG | booking.bookings.change | limit:api, person:bookings
+GET app/people/{person}/bookings/{booking}/pay | PAT FAD CG | payments.checkout.pay | limit:api, person:bookings, person:payments
+GET app/people/{person}/bookings/{booking}/queue | PAT FAD CG | booking.queue.join | limit:api, person:bookings
+GET app/people/{person}/caregivers/new | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+GET app/people/{person}/consents | PAT FAD CG | accounts.consent_history.read | limit:api, person:manage
+GET app/people/{person}/consents/optional | PAT FAD CG | accounts.consent.manage_own | limit:api, person:manage
+GET app/people/{person}/consents/renew | PAT FAD | accounts.consent.give_for_dependant | limit:api, person:manage
+GET app/people/{person}/consults/{consult}/call | PAT FAD CG | calls.join_token.get | limit:api, person:consults
+GET app/people/{person}/consults/{consult}/call/invitations | PAT FAD | calls.call.invite | limit:api, person:consults
+GET app/people/{person}/consults/{consult}/call/messages | PAT FAD CG | calls.chat.use | limit:api, person:consults
+GET app/people/{person}/consults/{consult}/call/papers | PAT FAD CG | calls.chat.use | limit:api, person:consults
+GET app/people/{person}/consults/{consult}/call/state | PAT FAD CG | calls.join_token.get | limit:api, person:consults
+GET app/people/{person}/consults/{consult}/recording | PAT FAD | calls.recordings.watch | limit:api, person:recordings
+GET app/people/{person}/doctor-chats/{chat}/pay | PAT FAD CG | payments.checkout.pay | limit:api, person:act_for, person:payments
+GET app/people/{person}/dues | PAT FAD CG | payments.dues.pay_own | limit:api, person:payments
+GET app/people/{person}/emergency | PAT FAD CG | booking.danger_check.answer | limit:api, person:bookings
+GET app/people/{person}/identity | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+GET app/people/{person}/instant | PAT FAD CG | booking.queue.join | limit:api, person:bookings
+GET app/people/{person}/orders | PAT FAD CG | services.orders.place | limit:api, person:bookings
+GET app/people/{person}/orders/{order} | PAT FAD CG | services.orders.place | limit:api, person:bookings
+GET app/people/{person}/orders/{order}/pay | PAT FAD CG | payments.checkout.pay | limit:api, person:bookings, person:payments
+GET app/people/{person}/own-account | PAT FAD CG | accounts.dependants.manage | limit:api, person:manage
+GET app/people/{person}/prescriptions | PAT FAD CG | prescriptions.prescriptions.read | limit:api, person:prescriptions
+GET app/people/{person}/recordings | PAT FAD | calls.recordings.watch | limit:api, person:recordings
+GET app/people/{person}/referrals | PAT FAD | booking.referrals.consent | limit:api, person:manage
+GET app/people/{person}/referrals/{referral} | PAT FAD | booking.referrals.consent | limit:api, person:manage
+GET app/people/{person}/services | PAT FAD CG | services.orders.place | limit:api, person:bookings
+GET app/people/{person}/services/lab | PAT FAD CG | services.orders.place | limit:api, person:bookings
+GET app/people/{person}/sharing | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+GET app/people/{person}/vault | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/people/{person}/vault/add | PAT FAD CG | vault.items.upload | limit:api, person:vault_all
+GET app/people/{person}/vault/alerts/{alert} | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/people/{person}/vault/items/{item} | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/people/{person}/vault/shares | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/people/{person}/vault/shares/doctors | PAT FAD | vault.shares.create | limit:api, person:vault_all
+GET app/people/{person}/vault/shares/doctors/{doctor} | PAT FAD | vault.shares.create | limit:api, person:vault_all
+GET app/people/{person}/vault/shares/new | PAT FAD | vault.shares.create | limit:api, person:vault_all
+GET app/people/{person}/vault/timeline | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/people/{person}/vault/values | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/people/{person}/vault/values/{type} | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/pin/forgot | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/prescriptions | PAT FAD CG | prescriptions.prescriptions.read | limit:api
+GET app/prescriptions/{prescription} | PAT FAD CG | prescriptions.prescriptions.read | limit:api
+GET app/prescriptions/{prescription}/pharmacy | PAT FAD CG | services.orders.place + prescriptions.prescriptions.send_to_pharmacy | limit:api
+GET app/prescriptions/{prescription}/versions/{version} | PAT FAD CG | prescriptions.prescriptions.read | limit:api
+GET app/prescriptions/{prescription}/versions/{version}/pdf | PAT FAD CG | prescriptions.prescriptions.read | limit:rx_pdf, signed
+GET app/reports/{chat} | PAT FAD CG | prescriptions.prescriptions.read | limit:api
+GET app/services | PAT FAD CG | services.orders.place | limit:api
+GET app/settings/devices | PAT FAD CG | own_login.devices | limit:api
+GET app/settings/security | PAT FAD CG | own_login.pin | limit:api
+GET app/sign-in | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/sign-in/gates/consent | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/sign-in/gates/keep-account | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/sign-in/second-step | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/sign-up/consent | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/sign-up/details | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET app/support | PAT FAD CG | support.chat.use | limit:api
+GET app/vault | PAT FAD CG | vault.records.read | limit:api, person:vault_all
+GET app/vault/files/{file} | PAT FAD CG | vault.records.read | limit:vault_files
+GET app/videos | PAT FAD CG | education.videos.watch | limit:api
+GET app/videos/{video} | PAT FAD CG | education.videos.watch | limit:api
+GET app/wallet | PAT FAD CG | payments.payments.read_own | limit:api
+GET brand/logo/{file} | everybody | - | limit:media
+GET broadcasting/auth | every login | - | limit:api
+GET console | DOC DUT SUP | foundation.menus.read_own | limit:api
+GET console/application | DOC DUT SUP | doctor_application_view | limit:api
+GET console/bookings | DOC DUT SUP | booking.intake.read | limit:api
+GET console/bookings/voice-notes/{file} | DOC DUT SUP | booking.intake.read | limit:api, signed
+GET console/bookings/{booking} | DOC DUT SUP | booking.intake.read | limit:api
+GET console/bookings/{booking}/pass-doctors | DOC DUT SUP | booking.intake.read + booking.doctor_emergency.act | limit:api
+GET console/calls/papers/{file} | DOC DUT | calls.chat.use | limit:api
+GET console/chats | DOC DUT | doctor_portal.chats.answer | limit:api
+GET console/chats/{chat} | DOC DUT | doctor_portal.chats.answer | limit:api
+GET console/complaints | DOC DUT SUP | support.complaints.file | limit:api
+GET console/complaints/{complaint} | DOC DUT SUP | support.complaints.file | limit:api
+GET console/consent/doctor | DOC DUT SUP | doctor_consent_give | limit:api
+GET console/consults/{consult}/call | DOC DUT | calls.join_token.get | limit:api
+GET console/consults/{consult}/call/messages | DOC DUT | calls.chat.use | limit:api
+GET console/consults/{consult}/call/papers | DOC DUT | calls.chat.use | limit:api
+GET console/consults/{consult}/call/state | DOC DUT | calls.join_token.get | limit:api
+GET console/consults/{consult}/history | DOC DUT | doctor_portal.patient_history.read | limit:api
+GET console/consults/{consult}/history/papers/{item} | DOC DUT | doctor_portal.patient_history.read | limit:api
+GET console/consults/{consult}/history/prescriptions/{prescription} | DOC DUT | doctor_portal.patient_history.read | limit:api
+GET console/consults/{consult}/history/{part} | DOC DUT | doctor_portal.patient_history.read | limit:api
+GET console/consults/{consult}/notes | DOC DUT | doctor_portal.notes.write | limit:api
+GET console/consults/{consult}/prescription | DOC DUT | prescriptions.drafts.edit | limit:api
+GET console/consults/{consult}/recording | DOC DUT SUP | calls.recordings.watch | limit:api
+GET console/consults/{consult}/referral | DOC DUT | booking.referrals.create | limit:api
+GET console/consults/{consult}/work | DOC DUT | doctor_portal.notes.write | limit:api
+GET console/consults/{consult}/work/ai | DOC DUT | ai.consult_aids.read | limit:api
+GET console/consults/{consult}/work/ai/transcript | DOC DUT | ai.consult_aids.read | limit:api
+GET console/corrections | DOC | accounts.data_rights.process | limit:api
+GET console/credentials | DOC DUT SUP | doctors.credentials.upload_own | limit:api
+GET console/critical-alerts | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+GET console/critical-alerts/{alert} | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+GET console/duty | DOC DUT SUP | doctor_portal.queue.read_own | limit:api
+GET console/duty/board | DOC DUT SUP | doctor_portal.queue.read_own | limit:api
+GET console/duty/forms/voice-notes/{file} | SUP | doctor_portal.queue.assign + booking.intake.read | limit:api, signed
+GET console/duty/queue | SUP | doctor_portal.queue.assign | limit:api
+GET console/earnings | DOC DUT SUP | payments.withdrawals.request | limit:api
+GET console/earnings/account | DOC DUT SUP | payments.payout_account.change_own | limit:api
+GET console/earnings/statements/{item} | DOC DUT SUP | payments.withdrawals.request | limit:api, signed
+GET console/emergency-access/ask | DUT SUP | foundation.emergency_access.open | limit:api
+GET console/emergency-access/{access} | DUT SUP | foundation.emergency_access.open | limit:api
+GET console/emergency-access/{access}/history | DUT SUP | foundation.emergency_access.open | limit:api
+GET console/emergency-access/{access}/history/papers/{item} | DUT SUP | foundation.emergency_access.open | limit:api
+GET console/emergency-access/{access}/history/prescriptions/{prescription} | DUT SUP | foundation.emergency_access.open | limit:api
+GET console/emergency-access/{access}/history/{part} | DUT SUP | foundation.emergency_access.open | limit:api
+GET console/fee-offers | DOC DUT SUP | viewOwn,App\Modules\Payments\Models\DoctorFeeOffer | limit:api
+GET console/files/credential/{file} | DOC DUT SUP | doctors.credential_file.view,file | limit:api
+GET console/incidents | SUP | admin.incidents.investigate | limit:api
+GET console/incidents/new | DOC DUT SUP | admin.incidents.report | limit:api
+GET console/incidents/{incident} | SUP | admin.incidents.investigate | limit:api
+GET console/media/recordings/{file} | DOC DUT SUP | calls.recordings.watch | limit:video_play, signed
+GET console/media/video-captions/{video} | DOC DUT SUP | education.videos.manage_own | limit:video_play
+GET console/media/video-covers/{video}/{width} | DOC DUT SUP | education.videos.manage_own | limit:media
+GET console/media/videos/{file} | DOC DUT SUP | education.videos.manage_own | limit:video_play, signed
+GET console/medicines | DOC DUT SUP | prescriptions.medicines.search | limit:rx_search
+GET console/notices | DOC DUT SUP | support.notifications.read_own | limit:api
+GET console/office/prescriptions/{prescription} | DOC DUT SUP | prescriptions.prescriptions.read | limit:api
+GET console/office/unfinished | SUP | prescriptions.consults.close_for_doctor | limit:api
+GET console/performance | DOC DUT SUP | doctor_portal.performance.read | limit:api
+GET console/prescriptions/{prescription} | DOC DUT | prescriptions.prescriptions.cancel | limit:api
+GET console/profile | DOC | doctors.application.submit_own | limit:api
+GET console/quality | DOC DUT SUP | calls.recordings.watch | limit:api
+GET console/questions | DOC DUT | support.complaints.answer_own | limit:api
+GET console/questions/{statement} | DOC DUT | support.complaints.answer_own | limit:api
+GET console/reports | DOC DUT | doctor_portal.chats.answer | limit:api
+GET console/reports/{chat} | DOC DUT | doctor_portal.chats.answer | limit:api
+GET console/schedule | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+GET console/settings/devices | DOC DUT SUP | own_login.devices | limit:api
+GET console/settings/security | DOC DUT SUP | own_login.pin | limit:api
+GET console/shared-records | DOC DUT SUP | vault.records.read | limit:api
+GET console/shared-records/{person} | DOC DUT SUP | vault.records.read | limit:api
+GET console/shared-records/{person}/items/{item} | DOC DUT SUP | vault.records.read | limit:api
+GET console/shift-complaints | SUP | support.complaints.handle | limit:api
+GET console/shift-complaints/{complaint} | SUP | support.complaints.handle | limit:api
+GET console/shifts | DUT SUP | viewOwn,App\Modules\Doctors\Models\DutyShift | limit:api
+GET console/sign-in | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET console/sign-in/gates/enrol | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET console/sign-in/gates/set-pin | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET console/sign-in/second-step | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET console/sign-up | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET console/sign-up/account | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+GET console/support | DOC DUT SUP | support.chat.use | limit:api
+GET console/templates | DOC DUT | doctor_portal.templates.manage_own | limit:api
+GET console/templates/mine | DOC DUT | doctor_portal.templates.manage_own | limit:api
+GET console/vault/files/{file} | DOC DUT SUP | vault.records.read | limit:vault_files
+GET console/videos | DOC DUT SUP | education.videos.manage_own | limit:api
+GET console/videos/{video} | DOC DUT SUP | education.videos.manage_own | limit:api
+GET console/videos/{video}/public-allowed | DOC DUT SUP | education.videos.manage_own | limit:api
+GET console/videos/{video}/upload | DOC DUT SUP | education.videos.manage_own | limit:api
+GET doctor-media/{file} | everybody | - | limit:media
+GET doctor-media/{file}/small | everybody | - | limit:media
+GET freeze/{token} | everybody | - | limit:public
+GET horizon/api/batches | no role | - | -
+GET horizon/api/batches/{id} | no role | - | -
+GET horizon/api/jobs/completed | no role | - | -
+GET horizon/api/jobs/failed | no role | - | -
+GET horizon/api/jobs/failed/{id} | no role | - | -
+GET horizon/api/jobs/pending | no role | - | -
+GET horizon/api/jobs/silenced | no role | - | -
+GET horizon/api/jobs/{id} | no role | - | -
+GET horizon/api/masters | no role | - | -
+GET horizon/api/metrics/jobs | no role | - | -
+GET horizon/api/metrics/jobs/{id} | no role | - | -
+GET horizon/api/metrics/queues | no role | - | -
+GET horizon/api/metrics/queues/{id} | no role | - | -
+GET horizon/api/monitoring | no role | - | -
+GET horizon/api/monitoring/{tag} | no role | - | -
+GET horizon/api/stats | no role | - | -
+GET horizon/api/workload | no role | - | -
+GET horizon/{view?} | no role | - | -
+GET hw | HW | accounts.assist.lookup_phone | limit:api
+GET hw/practice-bank/{payment} | HW | accounts.assist.lookup_phone + payments.checkout.pay | limit:api
+GET hw/sessions/{session} | HW | accounts.assist.lookup_phone | limit:api, open session
+GET hw/sessions/{session}/book | HW | accounts.assist.lookup_phone + booking.consults.book | limit:api, open session
+GET hw/sessions/{session}/book/doctors | HW | accounts.assist.lookup_phone + booking.doctors.search | limit:api, open session
+GET hw/sessions/{session}/book/doctors/{doctor} | HW | accounts.assist.lookup_phone + booking.doctors.search | limit:api, open session
+GET hw/sessions/{session}/bookings/{booking} | HW | accounts.assist.lookup_phone + booking.consults.book | limit:api, open session
+GET hw/sessions/{session}/consults/{consult}/call | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:api, open session
+GET hw/sessions/{session}/consults/{consult}/call/state | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:api, open session
+GET hw/sessions/{session}/emergency | HW | accounts.assist.lookup_phone + booking.danger_check.answer | limit:api, open session
+GET hw/sessions/{session}/payments/{payment}/state | HW | accounts.assist.lookup_phone + payments.checkout.pay | limit:api, open session
+GET hw/sessions/{session}/payments/{payment}/wait | HW | accounts.assist.lookup_phone + payments.checkout.pay | limit:api, open session
+GET media/video-captions/{video} | everybody | - | limit:site_video
+GET media/video-covers/{video}/{width} | everybody | - | limit:media
+GET media/videos/{file} | everybody | - | signed, limit:site_video
+GET media/{file} | everybody | - | limit:media
+GET media/{file}/{width} | everybody | - | limit:media
+GET payments/sslcommerz/return/{result} | everybody | - | limit:public
+GET payments/{payment}/back | PAT FAD CG HW | payments.checkout.pay | limit:api
+GET phone-move/object/{token} | everybody | - | limit:public
+GET practice-bank/{payment} | PAT FAD CG | payments.checkout.pay | limit:api
+GET robots.txt | everybody | - | limit:site
+GET sanctum/csrf-cookie | everybody | - | -
+GET sitemap.xml | everybody | - | limit:site
+GET storage/{path} | everybody | - | -
+GET up | everybody | - | -
+GET {locale} | everybody | - | limit:site
+GET {locale}/blog | everybody | - | limit:site
+GET {locale}/blog/{slug} | everybody | - | limit:site
+GET {locale}/contact | everybody | - | limit:site
+GET {locale}/doctors | everybody | - | limit:site, limit:site_search
+GET {locale}/doctors/{doctor} | everybody | - | limit:site
+GET {locale}/emergency | everybody | - | limit:site
+GET {locale}/faq | everybody | - | limit:site
+GET {locale}/legal | everybody | - | limit:site
+GET {locale}/legal/consent | everybody | - | limit:site
+GET {locale}/legal/{slug} | everybody | - | limit:site
+GET {locale}/rx/{code}/{version} | everybody | - | limit:qr_verify
+GET {locale}/services | everybody | - | limit:site
+GET {locale}/videos | everybody | - | limit:site
+GET {locale}/videos/{video} | everybody | - | limit:site
+GET {locale}/{slug} | everybody | - | limit:site
+GET {sitePath} | everybody | - | limit:site
+PATCH admin/areas/{area} | OPS ADM | admin.areas.manage | limit:api
+PATCH admin/cms/entries/{entry}/order | CE ADM | admin.web_pages.edit | limit:api
+PATCH admin/cms/topics/{topic} | CE ADM | admin.web_pages.edit | limit:api
+PATCH admin/data-requests/{req} | OPS ML ADM | accounts.data_rights.process | limit:api
+PATCH admin/departments/{department} | ML ADM | doctors.specialities.manage | limit:api
+PATCH admin/doctor-document-types/{type} | ML ADM | doctors.specialities.manage | limit:api, PIN
+PATCH admin/doctors/{doctor}/credentials/{credential}/dates | ML ADM | doctors.credentials.approve | limit:api, PIN
+PATCH admin/doctors/{doctor}/identity | ML ADM | doctors.applications.decide | limit:api
+PATCH admin/doctors/{doctor}/status | OPS ML ADM | doctors.doctors.suspend | limit:api, PIN
+PATCH admin/roster/shifts/{shift} | OPS ML ADM | doctors.roster.manage | limit:api
+PATCH admin/rule-data/critical-values/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/rule-data/danger-signs/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/rule-data/helper-topics/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/rule-data/helplines/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/rule-data/hospitals/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/rule-data/medicine-explanations/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/rule-data/medicine-rules/{set}/entries/{entry} | ML | admin.clinical_rules.manage | limit:api
+PATCH admin/specialities/{speciality} | ML ADM | doctors.specialities.manage | limit:api
+PATCH admin/staff/{staffUser} | ADM | foundation.roles.manage | limit:api
+PATCH admin/videos/topics/{topic} | CE ADM | education.topics.manage + admin.web_pages.edit | limit:api
+PATCH admin/videos/{video} | CE ML ADM | education.company_videos.upload | limit:api
+PATCH api/v1/caregiver-links/{link} | PAT FAD | accounts.caregivers.link | limit:api
+PATCH api/v1/me/preferences | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:api
+PATCH api/v1/me/profile | PAT FAD CG | accounts.profile.edit_own | limit:api, version, person:manage
+PATCH api/v1/profiles/{person} | PAT FAD CG | accounts.profile.edit_own | limit:api, version, person:manage,act_for
+PATCH api/v1/profiles/{person}/vault-items/{item} | PAT FAD CG | vault.items.upload | limit:api, version, person:vault_all
+PATCH app/medicine-reminders/{reminder} | PAT FAD CG | prescriptions.prescriptions.read | limit:api, once
+PATCH app/people/{person}/vault/items/{item} | PAT FAD CG | vault.items.upload | limit:api, person:vault_all
+PATCH console/videos/{video} | DOC DUT SUP | education.videos.manage_own | limit:api
+POST admin/accounts/lookups/{lookup}/lock-for-return | ADM | foundation.users.unlock | limit:api
+POST admin/accounts/search | OPS ADM | accounts.patient_lookup | limit:patient_lookup
+POST admin/accounts/{user}/lock | OPS ADM | foundation.users.lock | limit:api
+POST admin/accounts/{user}/sign-out-all | OPS ADM | accounts.patient_lookup | limit:api
+POST admin/accounts/{user}/unlock | ADM | foundation.users.unlock | limit:api
+POST admin/active-role | HW PU OPS FIN CE ML ADM APR | foundation.menus.read_own | limit:api
+POST admin/ai/test | ADM | ai.switches.change + settings.edit | limit:6,60
+POST admin/areas/import | OPS ADM | admin.areas.manage | limit:upload
+POST admin/audit/search | ML ADM | foundation.audit.read | limit:api
+POST admin/bookings/{booking}/called | OPS | booking.bookings.read_office + booking.bookings.change | limit:api
+POST admin/bookings/{booking}/cancel | OPS | booking.bookings.read_office + booking.bookings.change | limit:api
+POST admin/bookings/{booking}/cannot-come | OPS | booking.bookings.read_office + booking.doctor_emergency.act | limit:api, limit:booking_write
+POST admin/bookings/{booking}/form | HW ML | booking.intake.read | limit:api
+POST admin/bookings/{booking}/no-show | OPS FIN | booking.bookings.read_office + booking.no_shows.override | limit:api
+POST admin/brand/logo | ADM | admin.brand.set | limit:upload, PIN
+POST admin/brand/preview | ADM | admin.brand.set | limit:api
+POST admin/cms/entries/{entry}/legal-draft | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/entries/{entry}/publish | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/entries/{entry}/restore/{version} | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/entries/{entry}/unpublish | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/entries/{entry}/versions | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/images | CE ADM | admin.web_pages.edit | limit:upload
+POST admin/cms/pages | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/posts | CE ADM | admin.web_pages.edit | limit:api
+POST admin/cms/topics | CE ADM | admin.web_pages.edit | limit:api
+POST admin/complaints/{complaint}/ask-doctor | OPS ML ADM | support.complaints.handle | limit:api, once
+POST admin/complaints/{complaint}/clinical | OPS ML ADM | support.complaints.handle | limit:api
+POST admin/complaints/{complaint}/escalate | OPS ML ADM | support.complaints.handle | limit:api, once
+POST admin/complaints/{complaint}/notes | OPS ML ADM | support.complaints.handle | limit:api, once
+POST admin/complaints/{complaint}/number | OPS ML ADM | support.complaints.handle | limit:api, limit:support_number
+POST admin/complaints/{complaint}/reply | OPS ML ADM | support.complaints.handle | limit:api, once
+POST admin/complaints/{complaint}/resolve | OPS ML ADM | support.complaints.handle | limit:api, once
+POST admin/complaints/{complaint}/seen | OPS ML ADM | support.complaints.handle | limit:api
+POST admin/complaints/{complaint}/take | OPS ML ADM | support.complaints.handle | limit:api
+POST admin/complaints/{complaint}/topic | OPS ML ADM | support.complaints.handle | limit:api
+POST admin/complaints/{complaint}/visit | OPS ML ADM | support.complaints.handle | limit:api
+POST admin/consent-log/search | OPS ADM | accounts.consent_log.read | limit:patient_lookup
+POST admin/consent-texts | ADM | accounts.consent_texts.publish | limit:api
+POST admin/consent-texts/{key}/{version}/publish | ADM | accounts.consent_texts.publish | limit:api, PIN
+POST admin/consults/{consult}/ai | ML | ai.consult_aids.read | limit:30,60
+POST admin/consults/{consult}/close-for-doctor | ML | prescriptions.consults.close_for_doctor | limit:rx_write, PIN, once
+POST admin/consults/{consult}/enough | OPS FIN | booking.no_shows.override | limit:api, once
+POST admin/content-questions | ML | prescriptions.medicine_rules.edit | limit:api, PIN
+POST admin/content-questions/{question}/answer | ML | prescriptions.medicine_rules.edit | limit:api, PIN
+POST admin/contents/{ingredient}/forbid | ML | prescriptions.medicine_rules.edit | limit:api
+POST admin/data-requests | OPS ML ADM | accounts.data_rights.process | limit:api
+POST admin/data-requests/{req}/accept-deletion | ADM | accounts.deletion.accept | limit:api, PIN
+POST admin/data-requests/{req}/notice-again | ADM | accounts.deletion.accept | limit:api, PIN
+POST admin/data-requests/{req}/undo-accept | ADM | accounts.deletion.accept | limit:api, PIN
+POST admin/deletions/runs/{run}/release | ADM | foundation.retention.release | limit:api, PIN
+POST admin/departments | ML ADM | doctors.specialities.manage | limit:api
+POST admin/doctor-applications/{doctor}/decision | ML ADM | doctors.applications.decide | limit:api, PIN
+POST admin/doctor-applications/{doctor}/start-review | ML ADM | doctors.applications.decide | limit:api
+POST admin/doctor-document-types | ML ADM | doctors.specialities.manage | limit:api, PIN
+POST admin/doctors/credential-files/{file}/link | ML ADM | doctors.applications.decide or doctors.credentials.approve | limit:api
+POST admin/doctors/find | ADM | foundation.second_step.reset | limit:patient_lookup
+POST admin/doctors/{doctor}/bmdc | ML ADM | doctors.applications.decide | limit:api, PIN
+POST admin/doctors/{doctor}/credentials/{credential}/decision | ML ADM | doctors.credentials.approve | limit:api, PIN
+POST admin/doctors/{doctor}/fee-offers | ADM | payments.settings.change | limit:api, PIN
+POST admin/doctors/{doctor}/fee-offers/{offer}/answer | ADM | payments.settings.change | limit:api, PIN
+POST admin/doctors/{doctor}/fees | ADM | payments.settings.change | limit:api, PIN
+POST admin/doctors/{doctor}/phone | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/doctors/{doctor}/profile-change/decision | ML ADM | doctors.applications.decide | limit:api
+POST admin/doctors/{doctor}/schedule/exceptions | OPS ADM | viewTab,doctor,'schedule' | limit:api
+POST admin/doctors/{doctor}/second-step/reset | ADM | foundation.second_step.reset | limit:api, PIN
+POST admin/doctors/{doctor}/unlock | ADM | foundation.users.unlock | limit:api, PIN
+POST admin/emergency-access/{access}/review | ML ADM | foundation.emergency_access.review | limit:api
+POST admin/exports | OPS FIN ML ADM APR | admin.reports.export | limit:api, limit:exports
+POST admin/fraud/{signal}/decide | OPS FIN ADM | foundation.fraud.work | limit:api
+POST admin/incidents | HW PU OPS ML ADM | admin.incidents.report | limit:api, limit:booking_write
+POST admin/incidents/{incident}/action | ML ADM | admin.incidents.investigate | limit:api, limit:booking_write
+POST admin/incidents/{incident}/again | ML ADM | admin.incidents.investigate | limit:api, limit:booking_write
+POST admin/incidents/{incident}/close | ML ADM | admin.incidents.investigate | limit:api, limit:booking_write
+POST admin/incidents/{incident}/note | ML ADM | admin.incidents.investigate | limit:api, limit:booking_write
+POST admin/incidents/{incident}/raise | ML ADM | admin.incidents.investigate | limit:api, limit:booking_write
+POST admin/incidents/{incident}/take | ML ADM | admin.incidents.investigate | limit:api, limit:booking_write
+POST admin/legal-holds | ADM | foundation.legal_holds.manage | limit:api, PIN
+POST admin/message-log/search | OPS ADM | support.message_log.read | limit:patient_lookup
+POST admin/message-texts/{text} | CE ADM | support.templates.edit | limit:api, once
+POST admin/message-texts/{text}/publish | ADM | support.templates.publish | limit:api, PIN, once
+POST admin/message-texts/{text}/restore | ADM | support.templates.publish | limit:api, PIN, once
+POST admin/metrics/{day}/again | OPS FIN ML ADM APR | admin.dashboard.read | limit:api
+POST admin/money/approvals/{approval}/account | FIN ADM | doctors.bank_details.read + payments.withdrawals.decide or payments.payout_holds.lift | limit:patient_lookup, PIN
+POST admin/money/approvals/{approval}/approve | OPS FIN ADM | payments.dues.waive or payments.balances.adjust or payments.held_payments.decide or payments.refunds.issue or payments.payout_items.agree_not_paid or payments.payout_holds.lift or services.partners.manage or settings.edit | limit:api, PIN
+POST admin/money/approvals/{approval}/refuse | OPS FIN ADM | payments.dues.waive or payments.balances.adjust or payments.held_payments.decide or payments.refunds.issue or payments.payout_items.agree_not_paid or payments.payout_holds.lift or services.partners.manage or settings.edit | limit:api, PIN
+POST admin/money/bank-files | FIN ADM | payments.reconciliation.run | limit:api, PIN
+POST admin/money/batches | FIN | payments.payout_runs.create | limit:api, PIN
+POST admin/money/batches/{run}/approve | FIN ADM | payments.payout_runs.approve | limit:api, PIN
+POST admin/money/batches/{run}/bank-list/{format} | FIN | payments.payout_items.mark_paid + doctors.bank_details.read | limit:exports, PIN
+POST admin/money/batches/{run}/cancel | FIN ADM | payments.payout_runs.create or payments.payout_runs.approve | limit:api, PIN
+POST admin/money/batches/{run}/items/{item}/account | FIN | payments.payout_items.mark_paid + doctors.bank_details.read | limit:patient_lookup, PIN
+POST admin/money/batches/{run}/items/{item}/failed | FIN | payments.payout_items.mark_paid | limit:api, PIN
+POST admin/money/batches/{run}/items/{item}/paid | FIN | payments.payout_items.mark_paid | limit:api, PIN
+POST admin/money/batches/{run}/items/{item}/returned | FIN | payments.payout_items.mark_paid | limit:api, PIN
+POST admin/money/checkouts/{checkout}/refund-request | OPS | payments.refunds.request | limit:api
+POST admin/money/differences/{difference}/solve | FIN ADM | payments.reconciliation.run | limit:api, PIN
+POST admin/money/dues/{due}/waive | FIN ADM | payments.dues.waive | limit:api, PIN
+POST admin/money/last-payouts/{doctor} | FIN | payments.withdrawals.decide | limit:api, PIN
+POST admin/money/left-doctors/{doctor}/account | FIN | payments.withdrawals.decide | limit:api, PIN
+POST admin/money/left-shares/{earning} | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/payments/{payment}/refuse | FIN ADM | payments.held_payments.decide | limit:api, PIN
+POST admin/money/payments/{payment}/release | FIN ADM | payments.held_payments.decide | limit:api, PIN
+POST admin/money/payout-holds/{doctor} | FIN ADM | payments.payout_holds.lift | limit:api, PIN
+POST admin/money/payout-holds/{doctor}/lift | FIN ADM | payments.payout_holds.lift | limit:api, PIN
+POST admin/money/refund-requests/{request}/answer | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/refunds | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/refunds/{refund}/again | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/refunds/{refund}/approve | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/refunds/{refund}/panel | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/refunds/{refund}/refuse | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/refunds/{refund}/to-wallet | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/wallet-payouts/{payout}/account | FIN | payments.balances.adjust | limit:patient_lookup, PIN
+POST admin/money/wallet-payouts/{payout}/ask | FIN | payments.balances.adjust | limit:api, PIN
+POST admin/money/wallet-payouts/{payout}/paid | FIN | payments.balances.adjust | limit:api, PIN
+POST admin/money/wallet-payouts/{payout}/panel | FIN ADM | payments.refunds.issue | limit:api, PIN
+POST admin/money/wallet-payouts/{payout}/refuse | FIN | payments.balances.adjust | limit:api, PIN
+POST admin/money/wallets/{user}/adjust | FIN | payments.balances.adjust | limit:api, PIN
+POST admin/money/withdrawals/{withdrawal}/decide | FIN | payments.withdrawals.decide | limit:api, PIN
+POST admin/notices/read | HW PU OPS FIN CE ML ADM APR | support.notifications.read_own | limit:api
+POST admin/partner/orders/{order}/accept | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/complete | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/decline | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/offer | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/on-the-way | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/packed | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/report | PU | services.lab_reports.upload | limit:partner_actions
+POST admin/partner/orders/{order}/report/uploads | PU | services.lab_reports.upload | limit:upload
+POST admin/partner/orders/{order}/report/uploads/{upload}/pages | PU | services.lab_reports.upload | limit:upload_pages
+POST admin/partner/orders/{order}/report/{item}/withdraw | PU | services.lab_reports.upload | limit:partner_actions
+POST admin/partner/orders/{order}/sample | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partner/orders/{order}/visitor | PU | services.partner_orders.manage | limit:partner_actions
+POST admin/partners | OPS ADM | services.partners.manage | limit:api
+POST admin/partners/{partner}/end | OPS ADM | services.partners.manage | limit:api, PIN
+POST admin/partners/{partner}/logins | OPS ADM | services.partners.manage | limit:api, PIN
+POST admin/partners/{partner}/logins/{login}/remove | OPS ADM | services.partners.manage | limit:api, PIN
+POST admin/partners/{partner}/pause | OPS ADM | services.partners.manage | limit:api
+POST admin/partners/{partner}/prices | OPS ADM | services.partners.manage | limit:api
+POST admin/partners/{partner}/resume | OPS ADM | services.partners.manage | limit:api
+POST admin/partners/{partner}/share | OPS ADM | services.partners.manage | limit:api, PIN
+POST admin/perks/coupons | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/coupons/{coupon}/end | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/coupons/{coupon}/off | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/coupons/{coupon}/on | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/coupons/{coupon}/uses | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/earn-rules | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/earn-rules/{rule}/off | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/earn-rules/{rule}/on | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/steps/{kind} | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/steps/{kind}/{step}/names | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/steps/{kind}/{step}/off | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/steps/{kind}/{step}/on | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/perks/steps/{kind}/{step}/terms | ADM | perks.settings.manage + settings.edit | limit:api, PIN
+POST admin/phone-moves/{move}/approve | OPS ADM | accounts.phone_move.approve | limit:api, PIN
+POST admin/phone-moves/{move}/check | OPS ADM | accounts.phone_move.approve | limit:api
+POST admin/phone-moves/{move}/numbers | OPS ADM | accounts.phone_move.approve | limit:api
+POST admin/phone-moves/{move}/refuse | OPS ADM | accounts.phone_move.approve | limit:api
+POST admin/phone-moves/{move}/warn | OPS ADM | accounts.phone_move.approve | limit:api
+POST admin/prescriptions/{prescription}/cancel | ML | prescriptions.prescriptions.cancel | limit:rx_write, PIN, once
+POST admin/prescriptions/{prescription}/private-warnings | HW PU ML | prescriptions.prescriptions.read | limit:api
+POST admin/prescriptions/{prescription}/read | HW PU ML | prescriptions.prescriptions.read | limit:api
+POST admin/quality-reviews/{review} | ML | admin.quality_review.run | limit:api
+POST admin/recording-requests/{recordingRequest}/decide | ML ADM | calls.recording_requests.approve | limit:api, PIN
+POST admin/recording-requests/{recordingRequest}/deliver | OPS | calls.recording_requests.deliver | limit:api, PIN
+POST admin/recording-rules | ML ADM | calls.recording_mode.change | limit:api, PIN
+POST admin/recordings/{recording}/close | OPS ML ADM | calls.recordings.watch | limit:api
+POST admin/recordings/{recording}/open | OPS ML ADM | calls.recordings.watch | limit:video_play
+POST admin/reviews/{review}/publish | OPS ADM | support.reviews.moderate | limit:api
+POST admin/reviews/{review}/publish-stars | OPS ADM | support.reviews.moderate | limit:api
+POST admin/reviews/{review}/refuse | OPS ADM | support.reviews.moderate | limit:api
+POST admin/reviews/{review}/take-down | OPS ADM | support.reviews.moderate | limit:api
+POST admin/roles | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/roster/copy-week | OPS ML ADM | doctors.roster.manage | limit:api
+POST admin/roster/shifts | OPS ML ADM | doctors.roster.manage | limit:api
+POST admin/roster/shifts/{shift}/cancel | OPS ML ADM | doctors.roster.manage | limit:api
+POST admin/roster/shifts/{shift}/members | OPS ML ADM | doctors.roster.manage | limit:api
+POST admin/roster/shifts/{shift}/publish | OPS ML ADM | doctors.roster.manage | limit:api
+POST admin/roster/swap-requests/{request}/decision | OPS ML ADM | doctors.roster.manage | limit:api
+POST admin/rule-data/critical-values | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/critical-values/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/critical-values/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/critical-values/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/critical-values/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/critical-values/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/critical-values/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/danger-signs | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/danger-signs/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/danger-signs/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/danger-signs/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/danger-signs/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/danger-signs/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/danger-signs/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helper-topics | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helper-topics/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helper-topics/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helper-topics/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/helper-topics/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/helper-topics/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helper-topics/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helplines | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helplines/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helplines/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helplines/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/helplines/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/helplines/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/helplines/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/hospitals | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/hospitals/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/hospitals/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/hospitals/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/hospitals/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/hospitals/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/hospitals/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-explanations | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-explanations/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-explanations/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-explanations/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/medicine-explanations/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/medicine-explanations/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-explanations/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-rules | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-rules/{set}/entries | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-rules/{set}/entries/reorder | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-rules/{set}/import | ML | admin.clinical_rules.manage | limit:upload
+POST admin/rule-data/medicine-rules/{set}/publish | ML | admin.clinical_rules.manage | limit:api, PIN
+POST admin/rule-data/medicine-rules/{set}/send-back | ML | admin.clinical_rules.manage | limit:api
+POST admin/rule-data/medicine-rules/{set}/submit | ML | admin.clinical_rules.manage | limit:api
+POST admin/service-orders/{order}/handled | OPS ADM | services.orders.track + services.partners.manage | limit:api
+POST admin/service-orders/{order}/phone | OPS ADM | services.orders.track + services.partners.manage | limit:api
+POST admin/service-orders/{order}/report/{item}/withdraw | OPS ADM | services.orders.track + services.partners.manage | limit:api, PIN
+POST admin/service-orders/{order}/stop | OPS ADM | services.orders.track + services.partners.manage | limit:api, PIN
+POST admin/settings/devices/sign-out-others | HW PU OPS FIN CE ML ADM APR | own_login.devices | limit:api
+POST admin/settings/phone | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:otp_send, PIN
+POST admin/settings/phone/cancel | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:api
+POST admin/settings/phone/{change}/confirm | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:otp_verify
+POST admin/settings/recovery-codes | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:two_factor, PIN
+POST admin/settings/second-step-method | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:two_factor
+POST admin/settings/totp | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:two_factor, PIN
+POST admin/settings/totp/confirm | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:two_factor
+POST admin/settings/two-step/code | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:otp_send
+POST admin/settings/two-step/disable | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:second_step, PIN
+POST admin/settings/two-step/enable | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:second_step
+POST admin/settings/{setting}/preview | ADM | update,setting | limit:api
+POST admin/settings/{setting}/scheduled/{change}/cancel | ADM | update,setting | limit:api, PIN for some
+POST admin/sign-in/change-number | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:public
+POST admin/sign-in/choose-account | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:otp_verify
+POST admin/sign-in/code | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:otp_send
+POST admin/sign-in/gates/enrol | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:two_factor
+POST admin/sign-in/gates/set-pin | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:second_step
+POST admin/sign-in/second-step | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:second_step
+POST admin/sign-in/verify | GUEST PAT FAD DEP CG DOC DUT SUP | - | limit:otp_verify
+POST admin/specialities | ML ADM | doctors.specialities.manage | limit:api
+POST admin/specialities/{speciality}/fees | ADM | payments.settings.change | limit:api, PIN
+POST admin/staff | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/staff-approvals/{staffApproval}/approve | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/staff-approvals/{staffApproval}/cancel | ADM | foundation.roles.manage | limit:api
+POST admin/staff-approvals/{staffApproval}/refuse | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/staff/{staffUser}/lock | OPS ADM | foundation.users.lock | limit:api
+POST admin/staff/{staffUser}/phone | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/staff/{staffUser}/reopen-invite | ADM | foundation.roles.manage | limit:api, PIN
+POST admin/staff/{staffUser}/reset-second-step | ADM | foundation.second_step.reset | limit:api, PIN
+POST admin/staff/{staffUser}/unlock | ADM | foundation.users.unlock | limit:api
+POST admin/support/alarm-phones | ADM | settings.edit | limit:api, PIN
+POST admin/support/alarm-phones/confirm | ADM | settings.edit | limit:api, PIN
+POST admin/support/contact/{message}/complaint | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api, once
+POST admin/support/contact/{message}/done | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api, once
+POST admin/support/contact/{message}/hand-over | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api
+POST admin/support/contact/{message}/number | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api, limit:support_number
+POST admin/support/contact/{message}/seen | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api
+POST admin/support/contact/{message}/spam | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api, once
+POST admin/support/contact/{message}/take | OPS ML ADM | support.chat.answer or support.complaints.handle | limit:api
+POST admin/support/tasks/{task}/number | OPS ADM | support.call_tasks.work | limit:api, limit:support_number
+POST admin/support/tasks/{task}/outcome | OPS ADM | support.call_tasks.work | limit:api
+POST admin/support/tasks/{task}/take | OPS ADM | support.call_tasks.work | limit:api
+POST admin/support/threads/{thread}/close | OPS ADM | support.chat.answer | limit:api
+POST admin/support/threads/{thread}/messages | OPS ADM | support.chat.answer | limit:api, once
+POST admin/support/threads/{thread}/number | OPS ADM | support.chat.answer | limit:api, limit:support_number
+POST admin/support/threads/{thread}/seen | OPS ADM | support.chat.answer | limit:api
+POST admin/support/threads/{thread}/take | OPS ADM | support.chat.answer | limit:api
+POST admin/system/alarms/{alarm}/seen | OPS ADM | foundation.service_status.read | limit:api
+POST admin/videos | CE ML ADM | education.company_videos.upload | limit:api, once
+POST admin/videos/topics | CE ADM | education.topics.manage + admin.web_pages.edit | limit:api
+POST admin/videos/{video}/another-film | CE ML ADM | education.company_videos.upload | limit:api
+POST admin/videos/{video}/captions | CE ML ADM | education.company_videos.upload | limit:upload
+POST admin/videos/{video}/cover | CE ML ADM | education.company_videos.upload | limit:upload
+POST admin/videos/{video}/person-shown | CE ML ADM | education.videos.moderate | limit:api
+POST admin/videos/{video}/play | CE ML ADM | education.company_videos.upload or education.doctor_videos.decide | limit:video_play
+POST admin/videos/{video}/publish-again | CE ML ADM | education.videos.moderate | limit:api
+POST admin/videos/{video}/reports/answer | CE ML ADM | education.videos.moderate | limit:api, once
+POST admin/videos/{video}/review | ML ADM | education.doctor_videos.decide | limit:api, once
+POST admin/videos/{video}/run/give-up | CE ML ADM | education.videos.moderate | limit:api
+POST admin/videos/{video}/run/try-again | CE ML ADM | education.videos.moderate | limit:api
+POST admin/videos/{video}/unpublish | CE ML ADM | education.videos.moderate | limit:api
+POST admin/videos/{video}/upload | CE ML ADM | education.company_videos.upload | limit:upload
+POST admin/videos/{video}/upload/complete | CE ML ADM | education.company_videos.upload | limit:api
+POST api/v1/admin/users/{user}/lock | no role | foundation.users.lock | limit:api
+POST api/v1/auth/gates/consent | everybody | - | limit:second_step
+POST api/v1/auth/gates/keep-account | everybody | - | limit:second_step
+POST api/v1/auth/gates/set-pin | everybody | - | limit:second_step
+POST api/v1/auth/logout | every login | - | limit:api
+POST api/v1/auth/otp/request | everybody | - | limit:otp_send
+POST api/v1/auth/otp/verify | everybody | - | limit:otp_verify
+POST api/v1/auth/pin/reset | everybody | - | limit:second_step
+POST api/v1/auth/pin/verify | everybody | - | limit:pin_verify
+POST api/v1/auth/register | everybody | - | limit:second_step
+POST api/v1/auth/staff/otp/verify | everybody | - | limit:otp_verify
+POST api/v1/auth/two-factor/challenge | everybody | - | limit:second_step
+POST api/v1/bookings | PAT FAD CG | booking.consults.book | limit:booking_write, once
+POST api/v1/bookings/{booking}/cancel | PAT FAD CG | booking.bookings.change | limit:api, version, once
+POST api/v1/bookings/{booking}/consent | PAT FAD CG | calls.consult_consent.give | limit:api
+POST api/v1/bookings/{booking}/pass-offer/decision | PAT FAD CG | booking.bookings.change | limit:booking_write, once
+POST api/v1/bookings/{booking}/pay | PAT FAD CG | payments.checkout.pay | limit:booking_write, once
+POST api/v1/bookings/{booking}/pay/quote | PAT FAD CG | payments.checkout.pay + perks.rewards.use | limit:api
+POST api/v1/bookings/{booking}/reschedule | PAT FAD CG | booking.bookings.change | limit:booking_write, version, once
+POST api/v1/bookings/{booking}/voice-notes | PAT FAD CG | booking.intake.fill | limit:upload
+POST api/v1/caregiver-links/{invitation}/accept | PAT FAD CG | accounts.profile.edit_own | limit:api
+POST api/v1/complaints | PAT FAD CG DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST api/v1/complaints/{complaint}/accept | PAT FAD CG DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST api/v1/complaints/{complaint}/messages | PAT FAD CG DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST api/v1/complaints/{complaint}/reopen | PAT FAD CG DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST api/v1/consults/{consult}/reviews | PAT FAD | support.ratings.give | limit:support_write, once
+POST api/v1/danger-checks | GUEST PAT FAD CG HW PU OPS FIN CE ML ADM APR | - | limit:danger_check
+POST api/v1/data-requests/{req}/keep | PAT FAD CG | accounts.data_rights.request_own | limit:api
+POST api/v1/doctor-chats/{chat}/checkout | PAT FAD CG | payments.checkout.pay | limit:booking_write, once
+POST api/v1/doctor/me/leaves | DOC DUT SUP | doctors.schedule.edit_own | limit:api, once
+POST api/v1/doctor/me/withdrawals | DOC DUT SUP | payments.withdrawals.request | limit:api, PIN, once
+POST api/v1/duty/critical-alerts/{alert}/acknowledge | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST api/v1/duty/critical-alerts/{alert}/outcome | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST api/v1/duty/critical-alerts/{alert}/phone | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST api/v1/duty/critical-alerts/{alert}/take-over | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST api/v1/duty/offers/{entry}/accept | DUT | doctor_portal.offers.respond | limit:api, once
+POST api/v1/duty/offers/{entry}/decline | DUT | doctor_portal.offers.respond | limit:api, once
+POST api/v1/duty/status | DUT SUP | doctors.duty_status.set_own | limit:api, once
+POST api/v1/families | PAT FAD | accounts.family_adults.manage | limit:api
+POST api/v1/families/{group}/holder | PAT FAD | accounts.family_adults.manage | limit:api, PIN
+POST api/v1/families/{group}/invitations | PAT FAD | accounts.family_adults.manage | limit:api, PIN
+POST api/v1/family-invitations/{invitation}/accept | PAT FAD CG | accounts.profile.edit_own | limit:api
+POST api/v1/family-invitations/{invitation}/decline | PAT FAD CG | accounts.profile.edit_own | limit:api
+POST api/v1/helper/conversations | PAT FAD CG | ai.helper.use | limit:api
+POST api/v1/helper/conversations/{talk}/end | PAT FAD CG | ai.helper.use | limit:api
+POST api/v1/helper/conversations/{talk}/messages | PAT FAD CG | ai.helper.use | limit:api
+POST api/v1/helper/conversations/{talk}/send-to-doctor | PAT FAD CG | ai.helper.use + ai.helper.send_to_doctor | limit:api
+POST api/v1/instant-queue/entries | PAT FAD CG | booking.queue.join | limit:booking_write, once
+POST api/v1/invites/redeem | PAT FAD CG | perks.rewards.use | limit:api, once
+POST api/v1/lab-orders | PAT FAD CG | services.orders.place | limit:service_orders, once
+POST api/v1/me/consents | PAT FAD CG | accounts.consent.manage_own | limit:api, once, person:manage
+POST api/v1/me/consents/{consent}/withdraw | PAT FAD CG | accounts.consent.manage_own | limit:api, person:manage
+POST api/v1/me/data-requests | PAT FAD CG | accounts.data_rights.request_own | limit:exports, subject, once
+POST api/v1/me/data-requests/{req}/cancel | PAT FAD CG | accounts.data_rights.request_own | limit:api
+POST api/v1/me/dues/{due}/pay | PAT FAD CG | payments.dues.pay_own | limit:booking_write, once
+POST api/v1/me/notifications/read | PAT FAD CG DOC DUT SUP | support.notifications.read_own | limit:api
+POST api/v1/me/observations | PAT FAD CG | vault.records.read | limit:vault_values, person:vault_all, once
+POST api/v1/me/payments/{checkout}/refund-requests | PAT FAD CG | payments.refunds.request | limit:booking_write, once
+POST api/v1/me/payments/{checkout}/stop | PAT FAD CG | payments.checkout.pay | limit:api, once
+POST api/v1/me/phone-change | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:otp_send, PIN
+POST api/v1/me/phone-change-requests/{move}/object | PAT FAD CG | accounts.phone.change_own | limit:api
+POST api/v1/me/phone-change/{change}/confirm | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:otp_verify
+POST api/v1/me/refunds/{refund}/to-wallet | PAT FAD CG | payments.refunds.request | limit:api, once
+POST api/v1/me/shares | PAT FAD | vault.shares.create | limit:api, person:vault_all, once
+POST api/v1/me/step-up | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:second_step
+POST api/v1/me/two-factor/confirm | DOC DUT SUP | accounts.security.manage_own | limit:two_factor, PIN
+POST api/v1/me/two-factor/disable | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:second_step, PIN
+POST api/v1/me/two-factor/enable | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:second_step
+POST api/v1/me/two-factor/recovery-codes | DOC DUT SUP | accounts.security.manage_own | limit:two_factor, PIN
+POST api/v1/me/vault-items | PAT FAD CG | vault.items.upload | limit:api, person:vault_all, once
+POST api/v1/orders/lab/{order}/cancel | PAT FAD CG | services.orders.place | limit:api, once
+POST api/v1/phone-change-requests | everybody | - | limit:public, limit:upload
+POST api/v1/phone-change-requests/code | everybody | - | limit:public, limit:otp_send
+POST api/v1/phone-change-requests/verify | everybody | - | limit:public, limit:otp_verify
+POST api/v1/profiles | PAT FAD CG | accounts.dependants.manage | limit:api
+POST api/v1/profiles/{dependant}/restore | PAT FAD CG | accounts.dependants.manage | limit:api
+POST api/v1/profiles/{person}/caregiver-links | PAT FAD | accounts.caregivers.link | limit:api, person:manage, PIN
+POST api/v1/profiles/{person}/consents | PAT FAD | accounts.consent.give_for_dependant | limit:api, once, person:manage
+POST api/v1/profiles/{person}/consents/{consent}/withdraw | PAT FAD CG | accounts.consent.manage_own | limit:api, person:manage
+POST api/v1/profiles/{person}/data-requests | PAT FAD CG | accounts.data_rights.request_own | limit:exports, subject, once
+POST api/v1/profiles/{person}/hidden-items | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+POST api/v1/profiles/{person}/move-to-own-account | PAT FAD CG | accounts.dependants.manage | limit:api, person:manage, PIN
+POST api/v1/profiles/{person}/observations | PAT FAD CG | vault.records.read | limit:vault_values, person:vault_all, once
+POST api/v1/profiles/{person}/shares | PAT FAD | vault.shares.create | limit:api, person:vault_all, once
+POST api/v1/profiles/{person}/shares/{grant}/extend | PAT FAD | vault.shares.create | limit:api, person:vault_all
+POST api/v1/profiles/{person}/uploads | PAT FAD CG | vault.items.upload | limit:upload, person:vault_all
+POST api/v1/profiles/{person}/uploads/{upload}/original | PAT FAD CG | vault.items.upload | limit:upload, person:vault_all
+POST api/v1/profiles/{person}/uploads/{upload}/pages | PAT FAD CG | vault.items.upload | limit:upload_pages, person:vault_all
+POST api/v1/profiles/{person}/vault-items | PAT FAD CG | vault.items.upload | limit:api, person:vault_all, once
+POST api/v1/referrals | DOC DUT | booking.referrals.create | limit:api, once
+POST api/v1/referrals/{referral}/consent | PAT FAD | booking.referrals.consent | limit:api, once
+POST api/v1/service-orders/{order}/pay | PAT FAD CG | payments.checkout.pay | limit:booking_write, once
+POST api/v1/support/callback-requests | PAT FAD CG DOC DUT SUP | support.chat.use | limit:support_write, once
+POST api/v1/support/threads | PAT FAD CG DOC DUT SUP | support.chat.use | limit:support_write, once
+POST api/v1/support/threads/{thread}/messages | PAT FAD CG DOC DUT SUP | support.chat.use | limit:support_write, once
+POST api/v1/videos/{video}/events | PAT FAD CG | education.videos.watch | limit:api
+POST api/v1/videos/{video}/reports | PAT FAD CG | education.videos.watch + education.videos.report | limit:video_reports, once
+POST app/calls/code | PAT FAD CG | calls.join_token.get | limit:call_code
+POST app/calls/{consult}/call/leave | PAT FAD CG | calls.join_token.get | limit:call_write
+POST app/calls/{consult}/call/messages | PAT FAD CG | calls.chat.use | limit:call_write
+POST app/calls/{consult}/call/numbers | PAT FAD CG | calls.join_token.get | limit:call_numbers
+POST app/calls/{consult}/call/papers | PAT FAD CG | calls.chat.use | limit:upload
+POST app/calls/{consult}/call/published | PAT FAD CG | calls.join_token.get | limit:call_write
+POST app/calls/{consult}/call/token | PAT FAD CG | calls.join_token.get | limit:call_token
+POST app/calls/{consult}/call/tried | PAT FAD CG | calls.join_token.get | limit:call_write
+POST app/complaints | PAT FAD CG | support.complaints.file | limit:support_write, once
+POST app/complaints/{complaint}/accept | PAT FAD CG | support.complaints.file | limit:support_write, once
+POST app/complaints/{complaint}/messages | PAT FAD CG | support.complaints.file | limit:support_write, once
+POST app/complaints/{complaint}/reopen | PAT FAD CG | support.complaints.file | limit:support_write, once
+POST app/consent/renew | PAT FAD CG | accounts.security.manage_own | limit:api
+POST app/consults/{consult}/report | PAT FAD CG | prescriptions.prescriptions.read | limit:api, once
+POST app/consults/{consult}/review | PAT FAD | support.ratings.give | limit:support_write, once
+POST app/data-requests/{req}/cancel | PAT FAD CG | accounts.data_rights.request_own | limit:api
+POST app/data-requests/{req}/keep | PAT FAD CG | accounts.data_rights.request_own | limit:api
+POST app/dues/{due}/pay | PAT FAD CG | payments.dues.pay_own | limit:booking_write
+POST app/family | PAT FAD | accounts.family_adults.manage | limit:api
+POST app/family/dependants | PAT FAD CG | accounts.dependants.manage | limit:api
+POST app/family/invitations | PAT FAD | accounts.family_adults.manage | limit:api, PIN
+POST app/family/stay | PAT FAD CG | accounts.profile.edit_own | limit:api
+POST app/family/{group}/dependants | PAT FAD CG | accounts.dependants.manage | limit:api
+POST app/family/{group}/dependants/{dependant}/restore | PAT FAD CG | accounts.dependants.manage | limit:api
+POST app/family/{group}/holder | PAT FAD | accounts.family_adults.manage | limit:api, PIN
+POST app/family/{group}/invitations | PAT FAD | accounts.family_adults.manage | limit:api, PIN
+POST app/helper/talks | PAT FAD CG | ai.helper.use | limit:api
+POST app/helper/talks/{talk}/end | PAT FAD CG | ai.helper.use | limit:api
+POST app/helper/talks/{talk}/messages | PAT FAD CG | ai.helper.use | limit:api
+POST app/helper/talks/{talk}/send | PAT FAD CG | ai.helper.use + ai.helper.send_to_doctor | limit:api
+POST app/invitations/{invitation}/accept | PAT FAD CG | accounts.profile.edit_own | limit:api
+POST app/invitations/{invitation}/decline | PAT FAD CG | accounts.profile.edit_own | limit:api
+POST app/lost-number | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public, limit:upload
+POST app/lost-number/change-number | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+POST app/lost-number/code | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public, limit:otp_send
+POST app/lost-number/verify | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public, limit:otp_verify
+POST app/notices/read | PAT FAD CG | support.notifications.read_own | limit:api
+POST app/payments/{checkout}/refund-request | PAT FAD CG | payments.refunds.request | limit:booking_write
+POST app/payments/{checkout}/stop | PAT FAD CG | payments.checkout.pay | limit:api
+POST app/people/{person}/allergies | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+POST app/people/{person}/assist/{session}/end | PAT FAD CG | booking.bookings.change | limit:api, person:manage
+POST app/people/{person}/bookings | PAT FAD CG | booking.consults.book | limit:booking_write, person:bookings
+POST app/people/{person}/bookings/{booking}/cancel | PAT FAD CG | booking.bookings.change | limit:api, person:bookings
+POST app/people/{person}/bookings/{booking}/consent | PAT FAD CG | calls.consult_consent.give | limit:api, person:bookings
+POST app/people/{person}/bookings/{booking}/move | PAT FAD CG | booking.bookings.change | limit:booking_write, person:bookings
+POST app/people/{person}/bookings/{booking}/new-doctor/accept | PAT FAD CG | payments.fee_difference.decide | limit:booking_write, person:bookings, person:payments
+POST app/people/{person}/bookings/{booking}/new-doctor/decline | PAT FAD CG | booking.bookings.change | limit:api, person:bookings
+POST app/people/{person}/bookings/{booking}/new-time/ok | PAT FAD CG | booking.bookings.change | limit:api, person:bookings
+POST app/people/{person}/bookings/{booking}/pay | PAT FAD CG | payments.checkout.pay | limit:booking_write, person:bookings, person:payments
+POST app/people/{person}/bookings/{booking}/pay/quote | PAT FAD CG | payments.checkout.pay + perks.rewards.use | limit:api, person:bookings, person:payments
+POST app/people/{person}/bookings/{booking}/voice-note | PAT FAD CG | booking.intake.fill | limit:upload, person:bookings
+POST app/people/{person}/caregivers | PAT FAD | accounts.caregivers.link | limit:api, person:manage, PIN
+POST app/people/{person}/conditions | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+POST app/people/{person}/consents/optional | PAT FAD CG | accounts.consent.manage_own | limit:api, person:manage
+POST app/people/{person}/consents/renew | PAT FAD | accounts.consent.give_for_dependant | limit:api, person:manage
+POST app/people/{person}/consents/{key}/withdraw | PAT FAD CG | accounts.consent.manage_own | limit:api, person:manage
+POST app/people/{person}/consults/{consult}/call/consent/take-back | PAT FAD CG | calls.join_token.get | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/invitations | PAT FAD | calls.call.invite | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/leave | PAT FAD CG | calls.join_token.get | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/messages | PAT FAD CG | calls.chat.use | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/numbers | PAT FAD CG | calls.join_token.get | limit:call_numbers, person:consults
+POST app/people/{person}/consults/{consult}/call/papers | PAT FAD CG | calls.chat.use | limit:upload, person:consults
+POST app/people/{person}/consults/{consult}/call/published | PAT FAD CG | calls.join_token.get | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/ring/answer | PAT FAD CG | calls.join_token.get | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/ring/decline | PAT FAD CG | calls.join_token.get | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/call/token | PAT FAD CG | calls.join_token.get | limit:call_token, person:consults
+POST app/people/{person}/consults/{consult}/call/tried | PAT FAD CG | calls.join_token.get | limit:call_write, person:consults
+POST app/people/{person}/consults/{consult}/recording | PAT FAD | calls.recordings.watch | limit:video_play, person:recordings
+POST app/people/{person}/consults/{consult}/recording/close | PAT FAD | calls.recordings.watch | limit:api, person:recordings
+POST app/people/{person}/consults/{consult}/recording/request | PAT FAD | calls.recording_requests.create | limit:call_write, person:recordings
+POST app/people/{person}/danger-checks | PAT FAD CG | booking.danger_check.answer | limit:danger_check, person:bookings
+POST app/people/{person}/danger-checks/{check}/left | PAT FAD CG | booking.danger_check.answer | limit:api, person:bookings
+POST app/people/{person}/data-requests | PAT FAD CG | accounts.data_rights.request_own | limit:exports, subject
+POST app/people/{person}/doctor-chats/{chat}/pay | PAT FAD CG | payments.checkout.pay | limit:booking_write, person:act_for, person:payments
+POST app/people/{person}/doctor-chats/{chat}/pay/quote | PAT FAD CG | payments.checkout.pay + perks.rewards.use | limit:api, person:act_for, person:payments
+POST app/people/{person}/hidden-items | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+POST app/people/{person}/instant | PAT FAD CG | booking.queue.join | limit:booking_write, person:bookings
+POST app/people/{person}/orders/{order}/cancel | PAT FAD CG | services.orders.place | limit:api, person:bookings
+POST app/people/{person}/orders/{order}/pay | PAT FAD CG | payments.checkout.pay | limit:booking_write, person:bookings, person:payments
+POST app/people/{person}/own-account | PAT FAD CG | accounts.dependants.manage | limit:api, person:manage, PIN
+POST app/people/{person}/pick | PAT FAD CG | accounts.profile.edit_own | limit:api, person:profile
+POST app/people/{person}/referrals/{referral}/accept | PAT FAD | booking.referrals.consent | limit:api, person:manage
+POST app/people/{person}/referrals/{referral}/bookings | PAT FAD CG | booking.consults.book | limit:booking_write, person:manage
+POST app/people/{person}/referrals/{referral}/decline | PAT FAD | booking.referrals.consent | limit:api, person:manage
+POST app/people/{person}/services/lab | PAT FAD CG | services.orders.place | limit:service_orders, person:bookings
+POST app/people/{person}/vault/items | PAT FAD CG | vault.items.upload | limit:api, person:vault_all
+POST app/people/{person}/vault/shares | PAT FAD | vault.shares.create | limit:api, person:vault_all
+POST app/people/{person}/vault/shares/{grant}/extend | PAT FAD | vault.shares.create | limit:api, person:vault_all
+POST app/people/{person}/vault/uploads | PAT FAD CG | vault.items.upload | limit:upload, person:vault_all
+POST app/people/{person}/vault/uploads/{upload}/original | PAT FAD CG | vault.items.upload | limit:upload, person:vault_all
+POST app/people/{person}/vault/uploads/{upload}/pages | PAT FAD CG | vault.items.upload | limit:upload_pages, person:vault_all
+POST app/people/{person}/vault/values | PAT FAD CG | vault.records.read | limit:vault_values, person:vault_all
+POST app/phone-moves/{move}/object | PAT FAD CG | accounts.phone.change_own | limit:api
+POST app/pin/forgot/code | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:otp_send
+POST app/pin/forgot/pin | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST app/pin/forgot/verify | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:otp_verify
+POST app/prescriptions/{prescription}/pharmacy | PAT FAD CG | services.orders.place + prescriptions.prescriptions.send_to_pharmacy | limit:service_orders
+POST app/prescriptions/{prescription}/start | PAT FAD CG | prescriptions.prescriptions.read | limit:api, once
+POST app/private-conflicts/{conflict}/read | PAT FAD CG | prescriptions.prescriptions.read | limit:api, once
+POST app/private-conflicts/{conflict}/show | PAT FAD CG | prescriptions.prescriptions.read | limit:rx_show, once
+POST app/refunds/{refund}/to-wallet | PAT FAD CG | payments.refunds.request | limit:api
+POST app/settings/devices/sign-out-others | PAT FAD CG | own_login.devices | limit:api
+POST app/settings/phone | PAT FAD CG | accounts.security.manage_own | limit:otp_send, PIN
+POST app/settings/phone/cancel | PAT FAD CG | accounts.security.manage_own | limit:api
+POST app/settings/phone/{change}/confirm | PAT FAD CG | accounts.security.manage_own | limit:otp_verify
+POST app/settings/two-step/code | PAT FAD CG | accounts.security.manage_own | limit:otp_send
+POST app/settings/two-step/disable | PAT FAD CG | accounts.security.manage_own | limit:second_step, PIN
+POST app/settings/two-step/enable | PAT FAD CG | accounts.security.manage_own | limit:second_step
+POST app/sign-in/change-number | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+POST app/sign-in/choose-account | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:otp_verify
+POST app/sign-in/code | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:otp_send
+POST app/sign-in/gates/consent | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST app/sign-in/gates/keep-account | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST app/sign-in/second-step | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST app/sign-in/verify | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:otp_verify
+POST app/sign-up/back | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+POST app/sign-up/cancel | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+POST app/sign-up/consent | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:public
+POST app/sign-up/details | GUEST DOC DUT SUP HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST app/support/call-backs | PAT FAD CG | support.chat.use | limit:support_write, once
+POST app/support/messages | PAT FAD CG | support.chat.use | limit:support_write, once
+POST app/videos/{video}/complete | PAT FAD CG | education.videos.watch | limit:api
+POST app/videos/{video}/play | PAT FAD CG | education.videos.watch | limit:video_play
+POST app/videos/{video}/reports | PAT FAD CG | education.videos.watch + education.videos.report | limit:video_reports, once
+POST app/wallet/payouts | PAT FAD CG | payments.refunds.request | limit:booking_write, PIN
+POST app/wallet/payouts/{payout}/stop | PAT FAD CG | payments.payments.read_own | limit:api
+POST broadcasting/auth | every login | - | limit:api
+POST console/application/credentials | no role | doctor_application_edit | limit:api, limit:upload, one upload:files
+POST console/application/photo | no role | doctor_application_edit | limit:api, limit:upload, one upload:photo
+POST console/application/submit | no role | doctor_application_submit | limit:api, once
+POST console/application/withdraw | no role | doctor_application_withdraw | limit:api, limit:second_step
+POST console/bookings/{booking}/cannot-come | DOC DUT SUP | booking.intake.read + booking.doctor_emergency.act | limit:api, limit:booking_write
+POST console/chats/{chat}/answer | DOC DUT | doctor_portal.chats.answer | limit:work_write, once
+POST console/chats/{chat}/claim | DUT | doctor_portal.chat_cases.claim | limit:work_write
+POST console/chats/{chat}/give-back | DOC DUT | doctor_portal.chats.answer | limit:work_write
+POST console/chats/{chat}/take-back | SUP | doctor_portal.queue.assign | limit:work_write
+POST console/complaints | DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST console/complaints/{complaint}/accept | DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST console/complaints/{complaint}/messages | DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST console/complaints/{complaint}/reopen | DOC DUT SUP | support.complaints.file | limit:support_write, once
+POST console/consent/doctor | DOC DUT SUP | doctor_consent_give | limit:api
+POST console/consults/{consult}/call/call-again | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/consent/take-back | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/end | DOC DUT | calls.join_token.get + calls.call.end | limit:call_write
+POST console/consults/{consult}/call/enough | DOC DUT | calls.join_token.get + calls.checklist.fill | limit:call_write, once
+POST console/consults/{consult}/call/leave | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/messages | DOC DUT | calls.chat.use | limit:call_write
+POST console/consults/{consult}/call/numbers | DOC DUT | calls.join_token.get | limit:call_numbers
+POST console/consults/{consult}/call/papers | DOC DUT | calls.chat.use | limit:upload
+POST console/consults/{consult}/call/published | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/ring | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/spoken-consent | DOC DUT | calls.join_token.get + calls.spoken_consent.record | limit:call_write, once
+POST console/consults/{consult}/call/start | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/token | DOC DUT | calls.join_token.get | limit:call_token
+POST console/consults/{consult}/call/tried | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/call/without-recording | DOC DUT | calls.join_token.get | limit:call_write
+POST console/consults/{consult}/close | DOC DUT | doctor_portal.consults.close | limit:rx_write, once
+POST console/consults/{consult}/feedback | DOC DUT | support.ratings.give | limit:support_write, once
+POST console/consults/{consult}/notes/correct | DOC DUT | doctor_portal.notes.write | limit:work_write, once
+POST console/consults/{consult}/prescription/allergies | DOC DUT | prescriptions.drafts.edit | limit:api
+POST console/consults/{consult}/prescription/preview | DOC DUT | prescriptions.drafts.edit | limit:rx_draft
+POST console/consults/{consult}/recording | DOC DUT SUP | calls.recordings.watch | limit:video_play
+POST console/consults/{consult}/recording/close | DOC DUT SUP | calls.recordings.watch | limit:api
+POST console/consults/{consult}/referral | DOC DUT | booking.referrals.create | limit:booking_write, once
+POST console/consults/{consult}/work/ai/drafts/{kind}/again | DOC DUT | ai.drafts.edit | limit:work_write, once
+POST console/consults/{consult}/work/ai/items/{item}/decision | DOC DUT | ai.drafts.edit | limit:work_write
+POST console/corrections/{req} | DOC | accounts.data_rights.process | limit:api, limit:work_write
+POST console/credentials | DOC DUT SUP | doctors.credentials.upload_own | limit:api, limit:upload, one upload:files
+POST console/critical-alerts/{alert}/acknowledge | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST console/critical-alerts/{alert}/call | DUT SUP | vault.critical_alerts.acknowledge | limit:booking_write
+POST console/critical-alerts/{alert}/outcome | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST console/critical-alerts/{alert}/phone | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST console/critical-alerts/{alert}/take-over | DUT SUP | vault.critical_alerts.acknowledge | limit:api
+POST console/duty/offers/{entry}/accept | DUT | doctor_portal.offers.respond | limit:api
+POST console/duty/offers/{entry}/decline | DUT | doctor_portal.offers.respond | limit:api
+POST console/duty/patients/{entry}/finish | DUT | doctor_portal.offers.respond | limit:api
+POST console/duty/queue/{entry}/back | SUP | doctor_portal.queue.assign | limit:api
+POST console/duty/queue/{entry}/form | SUP | doctor_portal.queue.assign + booking.intake.read | limit:api
+POST console/duty/queue/{entry}/not-taken-place | SUP | doctor_portal.queue.assign | limit:api
+POST console/duty/queue/{entry}/offer | SUP | doctor_portal.queue.assign | limit:api
+POST console/duty/status | DUT SUP | doctors.duty_status.set_own | limit:api
+POST console/earnings/withdrawals | DOC DUT SUP | payments.withdrawals.request | limit:api, PIN
+POST console/earnings/withdrawals/{withdrawal}/cancel | DOC DUT SUP | payments.withdrawals.request | limit:api, PIN
+POST console/emergency-access | DUT SUP | foundation.emergency_access.open | limit:emergency_access
+POST console/fee-offers | DOC DUT SUP | propose,App\Modules\Payments\Models\DoctorFeeOffer | limit:api
+POST console/fee-offers/{offer}/answer | DOC DUT SUP | answer,offer | limit:api
+POST console/incidents | DOC DUT SUP | admin.incidents.report | limit:api, limit:booking_write
+POST console/incidents/{incident}/action | SUP | admin.incidents.investigate | limit:api, limit:booking_write
+POST console/incidents/{incident}/again | SUP | admin.incidents.investigate | limit:api, limit:booking_write
+POST console/incidents/{incident}/close | SUP | admin.incidents.investigate | limit:api, limit:booking_write
+POST console/incidents/{incident}/note | SUP | admin.incidents.investigate | limit:api, limit:booking_write
+POST console/incidents/{incident}/raise | SUP | admin.incidents.investigate | limit:api, limit:booking_write
+POST console/incidents/{incident}/take | SUP | admin.incidents.investigate | limit:api, limit:booking_write
+POST console/notices/read | DOC DUT SUP | support.notifications.read_own | limit:api
+POST console/office/consults/{consult}/close-for-doctor | SUP | prescriptions.consults.close_for_doctor | limit:rx_write, PIN, once
+POST console/office/prescriptions/{prescription}/read | DOC DUT SUP | prescriptions.prescriptions.read | limit:api
+POST console/prescriptions/{prescription}/cancel | DOC DUT | prescriptions.prescriptions.cancel | limit:rx_write, once
+POST console/prescriptions/{prescription}/change | DOC DUT | prescriptions.prescriptions.amend | limit:rx_write, once
+POST console/prescriptions/{prescription}/private-warnings | DOC DUT | prescriptions.prescriptions.sign | limit:api
+POST console/prescriptions/{prescription}/sign | DOC DUT | prescriptions.prescriptions.sign | limit:rx_write, once
+POST console/profile/change | DOC | doctors.application.submit_own | limit:api, limit:upload, one upload:photo
+POST console/questions/{statement}/answer | DOC DUT | support.complaints.answer_own | limit:support_write, once
+POST console/recordings/{recording}/close | DOC DUT SUP | calls.recordings.watch | limit:api
+POST console/recordings/{recording}/open | DOC DUT SUP | calls.recordings.watch | limit:video_play
+POST console/reports/{chat}/answer | DOC DUT | doctor_portal.chats.answer | limit:rx_write, once
+POST console/schedule/exceptions | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+POST console/schedule/preview | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+POST console/settings/devices/sign-out-others | DOC DUT SUP | own_login.devices | limit:api
+POST console/settings/phone | DOC DUT SUP | accounts.security.manage_own | limit:otp_send, PIN
+POST console/settings/phone/cancel | DOC DUT SUP | accounts.security.manage_own | limit:api
+POST console/settings/phone/{change}/confirm | DOC DUT SUP | accounts.security.manage_own | limit:otp_verify
+POST console/settings/recovery-codes | DOC DUT SUP | accounts.security.manage_own | limit:two_factor, PIN
+POST console/settings/second-step-method | DOC DUT SUP | accounts.security.manage_own | limit:two_factor
+POST console/settings/totp | DOC DUT SUP | accounts.security.manage_own | limit:two_factor, PIN
+POST console/settings/totp/confirm | DOC DUT SUP | accounts.security.manage_own | limit:two_factor
+POST console/settings/two-step/code | DOC DUT SUP | accounts.security.manage_own | limit:otp_send
+POST console/settings/two-step/disable | DOC DUT SUP | accounts.security.manage_own | limit:second_step, PIN
+POST console/settings/two-step/enable | DOC DUT SUP | accounts.security.manage_own | limit:second_step
+POST console/shift-complaints/{complaint}/ask-doctor | SUP | support.complaints.handle | limit:api, once
+POST console/shift-complaints/{complaint}/clinical | SUP | support.complaints.handle | limit:api
+POST console/shift-complaints/{complaint}/escalate | SUP | support.complaints.handle | limit:api, once
+POST console/shift-complaints/{complaint}/notes | SUP | support.complaints.handle | limit:api, once
+POST console/shift-complaints/{complaint}/number | SUP | support.complaints.handle | limit:api, limit:support_number
+POST console/shift-complaints/{complaint}/reply | SUP | support.complaints.handle | limit:api, once
+POST console/shift-complaints/{complaint}/resolve | SUP | support.complaints.handle | limit:api, once
+POST console/shift-complaints/{complaint}/seen | SUP | support.complaints.handle | limit:api
+POST console/shift-complaints/{complaint}/take | SUP | support.complaints.handle | limit:api
+POST console/shift-complaints/{complaint}/topic | SUP | support.complaints.handle | limit:api
+POST console/shift-complaints/{complaint}/visit | SUP | support.complaints.handle | limit:api
+POST console/shifts/{shift}/members | SUP | doctors.roster.manage | limit:api
+POST console/shifts/{shift}/swap-requests | DUT SUP | doctors.shift_swaps.request_own | limit:api
+POST console/shifts/{shift}/swap-requests/{request}/answer | DUT SUP | doctors.shift_swaps.request_own | limit:api
+POST console/shifts/{shift}/swap-requests/{request}/decision | SUP | doctors.roster.manage | limit:api
+POST console/sign-in/change-number | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public
+POST console/sign-in/choose-account | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:otp_verify
+POST console/sign-in/code | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:otp_send
+POST console/sign-in/gates/enrol | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:two_factor
+POST console/sign-in/gates/set-pin | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST console/sign-in/second-step | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:second_step
+POST console/sign-in/verify | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:otp_verify
+POST console/sign-up/account | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:second_step, limit:doctor_registration, sign-up open
+POST console/sign-up/cancel | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:public, sign-up open
+POST console/sign-up/code | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:otp_send, limit:doctor_registration, sign-up open
+POST console/sign-up/verify | GUEST PAT FAD DEP CG HW PU OPS FIN CE ML ADM APR | - | limit:otp_verify, sign-up open
+POST console/support/call-backs | DOC DUT SUP | support.chat.use | limit:support_write, once
+POST console/support/messages | DOC DUT SUP | support.chat.use | limit:support_write, once
+POST console/templates | DOC DUT | doctor_portal.templates.manage_own | limit:work_write
+POST console/templates/{template}/take | DOC DUT | doctor_portal.templates.manage_own | limit:work_write
+POST console/videos | DOC DUT SUP | education.videos.manage_own | limit:api, once
+POST console/videos/{video}/another-film | DOC DUT SUP | education.videos.manage_own | limit:api
+POST console/videos/{video}/captions | DOC DUT SUP | education.videos.manage_own | limit:upload
+POST console/videos/{video}/cover | DOC DUT SUP | education.videos.manage_own | limit:upload
+POST console/videos/{video}/play | DOC DUT SUP | education.videos.manage_own | limit:video_play
+POST console/videos/{video}/submit | DOC DUT SUP | education.videos.manage_own | limit:api, once
+POST console/videos/{video}/take-back | DOC DUT SUP | education.videos.manage_own | limit:api
+POST console/videos/{video}/upload | DOC DUT SUP | education.videos.manage_own | limit:upload
+POST console/videos/{video}/upload/complete | DOC DUT SUP | education.videos.manage_own | limit:api
+POST console/videos/{video}/withdraw | DOC DUT SUP | education.videos.manage_own | limit:api
+POST freeze/{token} | everybody | - | limit:public
+POST horizon/api/batches/retry/{id} | no role | - | -
+POST horizon/api/jobs/retry/{id} | no role | - | -
+POST horizon/api/monitoring | no role | - | -
+POST hw/lookup | HW | accounts.assist.lookup_phone | limit:hw_lookup
+POST hw/patients | HW | accounts.assist.lookup_phone + accounts.assist.register_patient | limit:otp_send
+POST hw/patients/code | HW | accounts.assist.lookup_phone + accounts.assist.register_patient | limit:otp_send
+POST hw/patients/family | HW | accounts.assist.lookup_phone + accounts.assist.register_patient | limit:booking_write
+POST hw/patients/verify | HW | accounts.assist.lookup_phone + accounts.assist.register_patient | limit:otp_verify
+POST hw/practice-bank/{payment} | HW | accounts.assist.lookup_phone + payments.checkout.pay | limit:api
+POST hw/sessions | HW | accounts.assist.lookup_phone | limit:otp_send
+POST hw/sessions/person | HW | accounts.assist.lookup_phone | limit:booking_write
+POST hw/sessions/verify | HW | accounts.assist.lookup_phone | limit:otp_verify
+POST hw/sessions/{session}/bookings | HW | accounts.assist.lookup_phone + booking.consults.book | limit:booking_write, open session
+POST hw/sessions/{session}/bookings/{booking}/consent | HW | accounts.assist.lookup_phone + calls.consult_consent.give | limit:otp_verify, open session
+POST hw/sessions/{session}/bookings/{booking}/consent/code | HW | accounts.assist.lookup_phone + calls.consult_consent.give | limit:otp_send, open session
+POST hw/sessions/{session}/bookings/{booking}/pay | HW | accounts.assist.lookup_phone + payments.checkout.pay | limit:booking_write, open session
+POST hw/sessions/{session}/consults/{consult}/call/leave | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:call_write, open session
+POST hw/sessions/{session}/consults/{consult}/call/numbers | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:call_numbers, open session
+POST hw/sessions/{session}/consults/{consult}/call/published | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:call_write, open session
+POST hw/sessions/{session}/consults/{consult}/call/token | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:call_token, open session
+POST hw/sessions/{session}/consults/{consult}/call/tried | HW | accounts.assist.lookup_phone + calls.join_token.get | limit:call_write, open session
+POST hw/sessions/{session}/danger-checks | HW | accounts.assist.lookup_phone + booking.danger_check.answer | limit:danger_check, open session
+POST hw/sessions/{session}/danger-checks/{check}/left | HW | accounts.assist.lookup_phone + booking.danger_check.answer | limit:api, open session
+POST hw/sessions/{session}/end | HW | accounts.assist.lookup_phone | limit:api
+POST hw/start-over | HW | accounts.assist.lookup_phone | limit:api
+POST locale | everybody | - | limit:30,1
+POST payments/sslcommerz/return/{result} | everybody | - | limit:public
+POST phone-move/object/{token} | everybody | - | limit:public
+POST policy-reports | everybody | - | limit:20,1,policy-reports
+POST practice-bank/{payment} | PAT FAD CG | payments.checkout.pay | limit:api
+POST session/keepalive | every login | - | limit:api
+POST sign-out | every login | - | -
+POST step-up | PAT FAD CG DOC DUT SUP HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:second_step
+POST webhooks/livekit | everybody | - | limit:webhook_calls
+POST webhooks/sslcommerz/ipn | everybody | - | limit:webhooks
+POST {locale}/contact | everybody | - | limit:site, limit:contact
+POST {locale}/rx/{code}/{version} | everybody | - | limit:qr_verify
+PUT admin/account/preferences | HW PU OPS FIN CE ML ADM APR | accounts.security.manage_own | limit:api
+PUT admin/areas/coverage | OPS ADM | admin.areas.manage | limit:api
+PUT admin/brand | ADM | admin.brand.set | limit:api, PIN
+PUT admin/cms/entries/{entry}/topics | CE ADM | admin.web_pages.edit | limit:api
+PUT admin/consent-texts/{doc} | ADM | accounts.consent_texts.publish | limit:api
+PUT admin/doctor-applications/{doctor}/retention | ML ADM | doctors.applications.decide | limit:api, PIN
+PUT admin/doctors/{doctor}/duty-roles | ADM | foundation.roles.manage | limit:api, PIN
+PUT admin/doctors/{doctor}/schedule | OPS ADM | viewTab,doctor,'schedule' | limit:api
+PUT admin/doctors/{doctor}/specialities | ML ADM | doctors.applications.decide | limit:api
+PUT admin/partners/{partner} | OPS ADM | services.partners.manage | limit:api
+PUT admin/partners/{partner}/prices/{line} | OPS ADM | services.partners.manage | limit:api
+PUT admin/roles/{adminRole}/permissions | ADM | foundation.roles.manage | limit:api, PIN
+PUT admin/settings/pin | HW PU OPS FIN CE ML ADM APR | own_login.pin | limit:second_step
+PUT admin/settings/{setting} | ADM | update,setting | limit:api, PIN for some
+PUT admin/staff/{staffUser}/bmdc | ADM | foundation.roles.manage | limit:api, PIN
+PUT admin/staff/{staffUser}/roles | ADM | foundation.roles.manage | limit:api, PIN
+PUT admin/videos/{video}/public | CE ADM | admin.web_pages.edit | limit:api
+PUT admin/videos/{video}/upload/{number} | CE ML ADM | education.company_videos.upload | limit:video_upload
+PUT api/v1/bookings/{booking}/intake | PAT FAD CG | booking.intake.fill | limit:api, version
+PUT api/v1/doctor/me/schedule | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+PUT api/v1/me/pin | PAT FAD CG DOC DUT SUP | accounts.security.manage_own | limit:second_step
+PUT api/v1/profiles/{person}/ai-listening | PAT FAD | accounts.ai_listening.withdraw | limit:api, person:manage
+PUT api/v1/profiles/{person}/sharing | PAT FAD | accounts.caregivers.link | limit:api, version, person:manage
+PUT app/account/preferences | PAT FAD CG | accounts.security.manage_own | limit:api
+PUT app/caregiver-links/{link} | PAT FAD | accounts.caregivers.link | limit:api
+PUT app/people/{person}/ai-listening | PAT FAD | accounts.ai_listening.withdraw | limit:api, person:manage
+PUT app/people/{person}/allergies/{allergy} | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+PUT app/people/{person}/bookings/{booking}/intake | PAT FAD CG | booking.intake.fill | limit:api, person:bookings
+PUT app/people/{person}/conditions/{condition} | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage
+PUT app/people/{person}/identity | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage, PIN
+PUT app/people/{person}/profile | PAT FAD CG | accounts.profile.edit_own | limit:api, person:manage,act_for
+PUT app/people/{person}/sharing | PAT FAD | accounts.caregivers.link | limit:api, person:manage
+PUT app/settings/pin | PAT FAD CG | own_login.pin | limit:second_step
+PUT console/account/preferences | DOC DUT SUP | accounts.security.manage_own | limit:api
+PUT console/application/profile | no role | doctor_application_edit | limit:api
+PUT console/application/qualifications | no role | doctor_application_edit | limit:api
+PUT console/application/specialities | no role | doctor_application_edit | limit:api
+PUT console/consults/{consult}/call/checklist | DOC DUT | calls.join_token.get + calls.checklist.fill | limit:call_write
+PUT console/consults/{consult}/notes | DOC DUT | doctor_portal.notes.write | limit:work_write
+PUT console/consults/{consult}/prescription | DOC DUT | prescriptions.drafts.edit | limit:rx_draft
+PUT console/earnings/account | DOC DUT SUP | payments.payout_account.change_own | limit:api, PIN
+PUT console/favourites | DOC DUT | doctor_portal.templates.manage_own | limit:work_write
+PUT console/profile | DOC | doctors.application.submit_own | limit:api
+PUT console/schedule | DOC DUT SUP | doctors.schedule.edit_own | limit:api
+PUT console/settings/pin | DOC DUT SUP | own_login.pin | limit:second_step
+PUT console/templates/{template} | DOC DUT | doctor_portal.templates.manage_own | limit:work_write
+PUT console/videos/{video}/public-allowed | DOC DUT SUP | education.videos.manage_own | limit:api
+PUT console/videos/{video}/upload/{number} | DOC DUT SUP | education.videos.manage_own | limit:video_upload
+PUT hw/sessions/{session}/bookings/{booking}/intake | HW | accounts.assist.lookup_phone + booking.intake.fill | limit:api, open session
+PUT storage/{path} | everybody | - | -
