@@ -10,7 +10,12 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import { StateLine } from './parts/state-line';
 import { ToldList } from './parts/told-list';
-import type { AlarmRow, SystemPage } from './types';
+import type { AlarmRow, ServiceLine, SystemPage } from './types';
+
+/** What to do, for a service whose name alone does not say it. The line is the one of infra/server/runbooks/release.md, step 7. */
+const commands: Partial<Record<string, string>> = {
+    table_parts: 'dc run --rm owner php artisan core:partitions --months=24',
+};
 
 export default function System({
     services,
@@ -27,6 +32,14 @@ export default function System({
     const [isBusy, setBusy] = useState(false);
     const name = (alarm: AlarmRow) =>
         t(`admin_system.service.${alarm.service}`);
+
+    const todo = ({ service, state }: ServiceLine) => {
+        const command = commands[service];
+
+        return command === undefined || state === 'well' || state === 'unknown'
+            ? undefined
+            : t(`admin_system.todo.${service}`, { command });
+    };
 
     const see = (url: string) => {
         if (isBusy) {
@@ -152,7 +165,11 @@ export default function System({
             >
                 <ul className="flex flex-col gap-4">
                     {services.map((one) => (
-                        <StateLine key={one.service} {...one} />
+                        <StateLine
+                            key={one.service}
+                            {...one}
+                            more={todo(one)}
+                        />
                     ))}
                 </ul>
             </AdminCard>

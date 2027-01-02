@@ -29,7 +29,7 @@ The **very first** release: do part B before part A.
    dc run --rm owner php artisan core:partitions --months=24
    ```
 
-   The third one makes the months of the large tables for two years ahead. The app cannot make one, and **without its month nothing can be written into the audit log**. No release for a year: run this line alone, it harms nobody. The first two end with `DONE` on every line. The second one brings new settings, rights and words. It makes no logins and can run again. **An error:** part D, now.
+   The third one makes the months of the large tables for two years ahead. The app cannot make one, and **without its month nothing can be written into the audit log**. The health page is red (`table_parts`) as soon as fewer than three months are left. No release for so long: run this line alone, it harms nobody. The first two end with `DONE` on every line. The second one brings new settings, rights and words. It makes no logins and can run again. **An error:** part D, now.
 8. **Start:** `dc up -d`, then `docker tag dorodi-app:<new> dorodi-app:current` (the weekly restore works with that name), then `dc ps`: all `Up`, none `Restarting`. `art restore:door --start; echo $?` says `0`. `art horizon:status` says `running`.
    From `art down` to `art up` the watch is silent on purpose ([watch.md](watch.md)). Forget step 9, and only the watcher outside tells you.
 9. **Open:** `art up`
