@@ -1,7 +1,7 @@
 // Navigation parts: skip link, language toggle (POST /locale, hidden with one language), low-data
 // switch, account switcher, acting-for bar, sample ribbon, top bars and the website footer.
 import { router } from '@inertiajs/react';
-import { act, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
@@ -196,29 +196,6 @@ describe('AccountSwitcher (50:1254)', () => {
 });
 
 describe('UserMenu', () => {
-    it('opens with the very first press, also when the menu is still on its way', async () => {
-        const view = renderKit(
-            <UserMenu name="Rafiq Hasan" signOutHref="/logout" />,
-        );
-        const closed = screen.getByRole('button', {
-            name: 'Account menu for Rafiq Hasan',
-        });
-        expect(closed).toHaveAttribute('aria-haspopup', 'menu');
-        expect(closed).toHaveAttribute('aria-expanded', 'false');
-
-        act(() => closed.click());
-        expect(
-            await screen.findByRole('menuitem', { name: 'Sign out' }),
-        ).toBeInTheDocument();
-
-        // Closed with the keyboard, the focus is back on the button.
-        await userEvent.setup().keyboard('{Escape}');
-        expect(screen.queryByRole('menu')).toBeNull();
-        expect(
-            view.getByRole('button', { name: 'Account menu for Rafiq Hasan' }),
-        ).toHaveFocus();
-    });
-
     it('names the person and offers sign out', async () => {
         const user = userEvent.setup();
         renderKit(

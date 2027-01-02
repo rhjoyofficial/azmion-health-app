@@ -106,6 +106,15 @@ it.each(Object.keys(SIGNED_IN_START))(
     },
 );
 
+// The day of a doctor saves nothing, so it starts without the codes of the second step and the toast: 285,236 until 2 Jan 2027.
+it('starts the home of the console without what only a save needs', async () => {
+    const { start } = await kitCommands.pageWeight('console/home', 'bn', []);
+
+    for (const part of ['floating', 'toast', 'code-step', 'step-up-dialog']) {
+        expect.soft(start.names).not.toContain(part);
+    }
+});
+
 // The build puts the parts of the website into one file, "site", with everything they need and no group above has. One shared part
 // among them, and a signed-in page loads the whole file: 15.4 kB until 28 Dec 2026.
 it.each(['patient/home', 'console/home', 'admin/home'])(
