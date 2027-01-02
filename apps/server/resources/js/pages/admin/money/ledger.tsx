@@ -136,8 +136,7 @@ export default function Ledger({
                     {t('money_office.ledger.balance')}
                 </p>
                 <p className="text-h1 text-text-primary tabular-nums">
-                    {balanceTaka < 0 ? '-' : ''}
-                    {format.money(Math.abs(balanceTaka))}
+                    {format.money(balanceTaka)}
                 </p>
                 {account === '1000-bank' ? (
                     <p className="text-body text-text-secondary">

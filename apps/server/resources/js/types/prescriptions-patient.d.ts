@@ -78,6 +78,8 @@ export type RxPrivateNote = {
 
 export type RxPatientPaper = {
     barName: string | null;
+    /** The person of the paper reads it, in the own login. */
+    isOwn: boolean;
     listUrl: string;
     person: { name: string; hasLogin: boolean };
     words: Omit<RxPreview['words'], 'lines'> & { lines: RxPatientLine[] };

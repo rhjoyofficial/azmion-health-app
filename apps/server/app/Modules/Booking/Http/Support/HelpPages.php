@@ -66,7 +66,8 @@ final readonly class HelpPages
         $form = $this->intake->handle($booking);
         $isWritten = $form['version'] !== null;
         $consult = $this->consults->of($booking->id);
-        $isGiven = $this->holds->for($booking);
+        // The evidence of a yes, not "the doctor may read" (ConsentHolds).
+        $isGiven = $this->holds->holds($booking->id, $consult['consentRecordId'] ?? null);
 
         return [
             'barName' => $this->names->ofPerson($booking->person_id),
@@ -141,6 +142,6 @@ final readonly class HelpPages
     {
         $consultId = $this->consults->of($booking->id)['id'] ?? null;
 
-        return $consultId === null || $this->call->forPatient($booking->id, $booking->person_id) === null ? null : $help->at("consults/{$consultId}/call");
+        return $consultId === null || ! $this->call->isOpen($booking->id) ? null : $help->at("consults/{$consultId}/call");
     }
 }

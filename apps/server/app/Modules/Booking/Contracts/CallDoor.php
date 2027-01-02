@@ -12,7 +12,11 @@ use App\Models\User;
  */
 interface CallDoor
 {
-    public function forPatient(string $bookingId, string $personId): ?string;
+    /** The call for this login of the patient's side; null also for a caregiver without the right to join calls, whom the call page answers with 404. */
+    public function forPatient(User $viewer, string $bookingId, string $personId): ?string;
+
+    /** Is there a call somebody may still come into, whoever asks? */
+    public function isOpen(string $bookingId): bool;
 
     public function forDoctor(string $bookingId): ?string;
 

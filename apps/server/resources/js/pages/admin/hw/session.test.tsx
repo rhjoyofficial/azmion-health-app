@@ -84,6 +84,22 @@ describe('the yes to the consult', () => {
         expect(screen.queryByRole('checkbox')).toBeNull();
     });
 
+    it('says before the payment that the patient has not agreed, and what happens then', () => {
+        const words = w('en', 'assist.pay_without_yes');
+        const { rerender } = renderKit(<HelpBooking {...made.booking} />);
+        expect(screen.getByText(words)).toBeVisible();
+        expect(screen.queryByText(w('en', 'assist.yes_given'))).toBeNull();
+
+        rerender(
+            <HelpBooking
+                {...made.booking}
+                consent={{ ...made.booking.consent, isGiven: true, texts: [] }}
+            />,
+        );
+        expect(screen.queryByText(words)).toBeNull();
+        expect(screen.getByText(w('en', 'assist.yes_given'))).toBeVisible();
+    });
+
     it('sends a code for the text on the screen, and another text needs another code', async () => {
         renderKit(<HelpBooking {...made.booking} form={null} />);
         expect(screen.queryByRole('textbox')).toBeNull();

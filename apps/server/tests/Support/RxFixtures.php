@@ -189,10 +189,15 @@ final class RxFixtures
         return self::signed($consult, $contents, (string) test()->getJson("/console/consults/{$consult->id}/prescription")->assertOk()->json('draft.version'));
     }
 
-    /** One prescription signed through the routes. */
-    public static function signed(Consult $consult, string $contents = 'paracetamol', ?string $version = null): Prescription
+    /**
+     * One prescription signed through the routes.
+     *
+     * @param  array<string, mixed>  $line  other fields of the one medicine
+     * @param  array<string, mixed>  $over  other fields of the draft
+     */
+    public static function signed(Consult $consult, string $contents = 'paracetamol', ?string $version = null, array $line = [], array $over = []): Prescription
     {
-        $saved = self::save($consult, [self::lineInput($contents)], $version)->assertOk();
+        $saved = self::save($consult, [self::lineInput($contents, $line)], $version, $over)->assertOk();
         self::post("/console/prescriptions/{$saved->json('prescriptionId')}/sign", ['wordsHash' => self::hash($consult, $saved->json('version'))])->assertOk();
 
         return Prescription::query()->findOrFail($saved->json('prescriptionId'));

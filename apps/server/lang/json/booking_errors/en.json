@@ -33,6 +33,7 @@
     "booking_errors.stale_write": "This form was saved somewhere else in the meantime. What you typed is still here. Compare it with the saved text, then save again.",
     "booking_errors.form_is_written": "The form is already filled in. It can be changed on the phone of the patient.",
     "booking_errors.form_not_agreed": "The form and the recording for the doctor are closed to you, because your caregiver link was agreed to before our text named them. To open them, the person or their family manager has to end your link and invite you again. You can still book, move and pay.",
+    "booking_errors.call_not_yours": "Your login may not join this call. The person can join in their own login, or give you the right to join calls.",
     "booking_errors.voice_not_sound": "This file is not a sound recording we can play.",
     "booking_errors.voice_too_long": "The recording is too long. Record a shorter one.",
     "booking_errors.voice_too_big": "The recording is too large. Record a shorter one.",

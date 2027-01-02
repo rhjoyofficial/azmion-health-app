@@ -254,6 +254,15 @@ export function SignCard({
                         </Alert>
                     ) : null}
                     {needsReason ? (
+                        <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-text-primary">
+                            {consult.openPoints.map((point) => (
+                                <li key={point}>
+                                    {t(`rx_page.sign.open.${point}`)}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                    {needsReason ? (
                         <FormField
                             label={t('rx_page.sign.close_reason')}
                             hint={t('rx_page.sign.close_reason_hint')}

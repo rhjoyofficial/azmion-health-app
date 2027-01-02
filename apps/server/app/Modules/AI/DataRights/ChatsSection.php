@@ -44,11 +44,11 @@ final class ChatsSection implements PersonDataSection
         $login = User::query()->whereIn('id', DB::table('persons')->select('user_id')->where('id', $personId))->first();
         $talks = AiChatSession::query()->where('person_id', $personId)->orderBy('started_at')->orderBy('id')->get();
         foreach ($login === null ? [] : $talks->where('user_id', $login->id) as $talk) {
-            $part->line('helper_talk', SectionPart::moment($talk->started_at));
+            $part->line('helper_talk', SectionPart::time($talk->started_at));
             $lines = AiChatMessage::query()->where('session_id', $talk->id)->orderBy('sent_at')->get();
             $shown = $login === null ? [] : $this->medicines->of($login, $talk, $lines);
             foreach ($lines as $line) {
-                $part->line($line->role === 'user' ? 'helper_own_words' : 'helper_our_words', SectionPart::moment($line->sent_at), $shown[$line->id]['text'] ?? $line->body_enc);
+                $part->line($line->role === 'user' ? 'helper_own_words' : 'helper_our_words', SectionPart::time($line->sent_at), $shown[$line->id]['text'] ?? $line->body_enc);
             }
         }
         if ($talks->contains(static fn (AiChatSession $talk): bool => $talk->user_id !== $login?->id)) {
