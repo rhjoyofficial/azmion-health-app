@@ -96,6 +96,8 @@ return [
             'critical_alerts' => ['cache', 'scheduler'],
             'recordings' => ['cache', 'queue', 'scheduler', 'storage'],
             'film_cutter' => ['cache', 'queue', 'scheduler'],
+            // A worker asks it every minute and leaves the answer in the cache.
+            'scanner' => ['cache', 'queue', 'scheduler'],
             'film_room' => ['cache', 'storage'],
             // These read a setting, and the settings are read through the cache.
             ...array_fill_keys(['file_references', 'money_night', 'danger_words', 'late_complaints', 'retention'], ['cache']),
