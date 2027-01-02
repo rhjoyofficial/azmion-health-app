@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support\Erasure;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\HealthRecord\HealthRecordYears;
@@ -43,9 +44,7 @@ final class ErasedRecord
     /** The last question before anything is lost. RunDeletion has asked it all already; whoever comes another way is stopped here. */
     public function personFor(DataRightsRequest $request): Person
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('an erasure runs in the transaction and under the locks of RunDeletion');
-        }
+        InTransaction::assert('an erasure runs in the transaction and under the locks of RunDeletion');
         $person = Person::query()->findOrFail($request->person_id);
         if ($request->type !== 'deletion' || $request->status !== 'switched_off' || $person->erased_at !== null) {
             throw new LogicException('only a person whose accepted deletion still waits is erased');

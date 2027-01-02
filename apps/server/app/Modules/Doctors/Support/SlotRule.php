@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Support;
 
+use App\Core\Database\InTransaction;
 use App\Core\Time\DhakaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * Which slots a doctor's calendar asks for (plan-WP-11 decision 33), as one SQL statement that fills the temporary table
@@ -39,9 +39,7 @@ final class SlotRule
      */
     public static function wanted(string $doctorId, string $fromDay, string $toDay, CarbonImmutable $now): int
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('SlotRule::wanted() must run inside the transaction that reads its table.');
-        }
+        InTransaction::assert('SlotRule::wanted() must run inside the transaction that reads its table.');
 
         // The primary key is also what makes the EXISTS of the reconcile a lookup.
         DB::statement(<<<'SQL'

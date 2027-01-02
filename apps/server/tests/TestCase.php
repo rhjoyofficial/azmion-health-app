@@ -7,11 +7,13 @@ use Illuminate\Http\Request;
 use PDO;
 use Tests\Support\AsksInUtc;
 use Tests\Support\ReleasesSavepoints;
+use Tests\Support\StandsInATransaction;
 
 abstract class TestCase extends BaseTestCase
 {
     use AsksInUtc;
     use ReleasesSavepoints;
+    use StandsInATransaction;
 
     /**
      * Symfony keeps the trusted host patterns in a static. The framework's TrustHosts middleware sets them only outside
@@ -26,6 +28,7 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->releaseSavepoints();
+        $this->standInATransaction();
         $this->watchZones();
     }
 

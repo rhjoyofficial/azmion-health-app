@@ -137,6 +137,8 @@
     "partner_desk.report.send": "রিপোর্ট পাঠান",
     "partner_desk.report.failed": "রিপোর্ট পাঠানো হয়নি",
     "partner_desk.report.again": "ইন্টারনেট দেখে আবার চাপ দিন। কিছুই দুবার যাবে না।",
+    "partner_desk.report.our_side": "সমস্যাটি আমাদের দিকে, আপনার ইন্টারনেটে নয়। এক মিনিট পরে আবার চাপ দিন, কিছুই দুবার যাবে না। তারপরও না হলে অফিসে ফোন করুন।",
+    "partner_desk.report.closed": "এই অর্ডারে আর রিপোর্ট দেওয়া যায় না। অর্ডারে ফিরে গিয়ে দেখুন।",
     "partner_desk.report.too_many": "একটি রিপোর্টে সর্বোচ্চ {max} পাতা।",
     "partner_desk.report.one_pdf": "একটি PDF বাছুন, অথবা শুধু ছবি।",
     "partner_desk.report.signed_out": "আপনি সাইন আউট হয়ে গেছেন। সাইন ইন করে আবার শুরু করুন।"

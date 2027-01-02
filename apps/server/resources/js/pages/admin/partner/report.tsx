@@ -107,6 +107,31 @@ export default function PartnerReport(props: PartnerReportPage) {
         }
     };
 
+    /** The internet is named only when nothing answered. */
+    const whyItBroke = (error: unknown): string => {
+        if (!(error instanceof UploadBroke)) {
+            return t('partner_desk.report.our_side');
+        }
+
+        if (error.signedOut) {
+            return t('partner_desk.report.signed_out');
+        }
+
+        if (error.words !== null) {
+            return error.words;
+        }
+
+        if (error.gone) {
+            return t('partner_desk.report.closed');
+        }
+
+        return t(
+            error.offline
+                ? 'partner_desk.report.again'
+                : 'partner_desk.report.our_side',
+        );
+    };
+
     const send = async () => {
         if (picked === null) {
             return;
@@ -147,12 +172,7 @@ export default function PartnerReport(props: PartnerReportPage) {
             }
 
             setWork(null);
-            setProblem(
-                error instanceof UploadBroke && error.signedOut
-                    ? t('partner_desk.report.signed_out')
-                    : ((error instanceof UploadBroke ? error.words : null) ??
-                          t('partner_desk.report.again')),
-            );
+            setProblem(whyItBroke(error));
         }
     };
 

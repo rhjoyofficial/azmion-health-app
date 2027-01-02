@@ -12,6 +12,11 @@ use Carbon\CarbonImmutable;
 /** Without the module of the orders there are no orders: every answer is no. */
 final class NoPartnerOrders implements PartnerOrderRight
 {
+    public function mayAdd(User $user, string $orderId): ?ReportOrder
+    {
+        return null;
+    }
+
     public function toAdd(User $user, string $orderId): ?ReportOrder
     {
         return null;

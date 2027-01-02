@@ -24,7 +24,7 @@ beforeEach(function (): void {
 
 function wp11cReconcile(string $doctorId, ?string $from = null, ?string $to = null): array
 {
-    return app(ReconcileSlots::class)->handle($doctorId, $from, $to);
+    return DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctorId, $from, $to));
 }
 
 /** The doctor works on Sundays 09:00 to 11:00; the slots are there; gives the slot of Sunday 10:00. */
@@ -375,7 +375,7 @@ it('takes the calendar lock itself and refuses to run outside a transaction', fu
     wp11cReconcile($this->doctor);
     expect(DB::table('doctor_calendars')->where('doctor_id', $this->doctor)->value('lock_seq'))->toBeGreaterThan($before);
 
-    CalendarFixtures::withoutTransaction(fn () => expect(fn () => wp11cReconcile($this->doctor))->toThrow(LogicException::class));
+    CalendarFixtures::withoutTransaction(fn () => expect(fn () => app(ReconcileSlots::class)->handle($this->doctor))->toThrow(LogicException::class));
 });
 
 it('asks the database the same small number of questions for a month of slots as for one', function (): void {

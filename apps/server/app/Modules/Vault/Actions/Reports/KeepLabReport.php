@@ -41,7 +41,7 @@ final class KeepLabReport
 
     public function handle(User $actor, string $orderId, string $uploadId): void
     {
-        $personId = ($this->orders->toAdd($actor, $orderId) ?? throw new NotFoundHttpException)->personId;
+        $personId = ($this->orders->mayAdd($actor, $orderId) ?? throw new NotFoundHttpException)->personId;
         DB::transaction(function () use ($actor, $orderId, $personId, $uploadId): void {
             $this->people->lock($personId);
             $order = $this->orders->toAdd($actor, $orderId) ?? throw new NotFoundHttpException;

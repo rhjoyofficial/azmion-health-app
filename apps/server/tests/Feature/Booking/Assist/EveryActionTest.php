@@ -58,6 +58,9 @@ function actionsAboutAPerson(): array
     return $found;
 }
 
+/** A part of another Action, which holds the transaction; on its own it refuses to run at all. */
+const STANDS_IN_ANOTHERS_TRANSACTION = ['HearConsultConsent::given', 'HearConsultConsent::takenBack', 'HearConsultConsent::heardBack', 'OpenForm::hold'];
+
 /** Something of the right type: the question of the right comes before what is asked for. */
 function anythingFor(ReflectionParameter $parameter, BesideFixtures $beside, string $itemId): mixed
 {
@@ -120,7 +123,8 @@ it('makes the health worker no patient in any Action there is', function (): voi
         // What was made to ask with is not what the Action wrote.
         $written = [];
         try {
-            $answer = $method->invoke(app($method->getDeclaringClass()->getName()), $beside->worker, $beside->person->id, ...$given);
+            $ask = fn (): mixed => $method->invoke(app($method->getDeclaringClass()->getName()), $beside->worker, $beside->person->id, ...$given);
+            $answer = in_array($name, STANDS_IN_ANOTHERS_TRANSACTION, true) ? DB::transaction($ask) : $ask();
             // A question that is answered by "no", "nothing" or "nobody". The person has a paper and a number, so an empty list is a refusal.
             $answer = $answer instanceof Paginated ? $answer->data : $answer;
             $says = in_array($answer, [null, false, []], true) && (string) $method->getReturnType() !== 'void' ? null : 'let them in';

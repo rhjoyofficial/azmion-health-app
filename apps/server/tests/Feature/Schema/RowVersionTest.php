@@ -118,7 +118,7 @@ describe('the row version trigger on areas', function (): void {
         expect(ETag::of('areas', $id))->not->toBe($page)
             ->and(rowVersionMicros('areas', $id))->toBeGreaterThan($before)
             // So the save from the older page is refused.
-            ->and(fn () => ETag::check('areas', $id, $page))->toThrow(StaleWrite::class);
+            ->and(fn () => DB::transaction(fn () => ETag::check('areas', $id, $page)))->toThrow(StaleWrite::class);
     });
 
     it('moves the version on each of two writes that set updated_at from Carbon inside one second', function (): void {
@@ -172,7 +172,7 @@ describe('the row version trigger on areas', function (): void {
         DB::table('areas')->where('id', $id)->update(['name_en' => 'As the page showed it', 'sort' => 1]);
 
         expect(ETag::of('areas', $id))->toBe($page)
-            ->and(ETag::check('areas', $id, $page))->toBe($page)
+            ->and(DB::transaction(fn () => ETag::check('areas', $id, $page)))->toBe($page)
             ->and(ETag::of('areas', $id))->toBe($page);
     });
 
@@ -181,7 +181,7 @@ describe('the row version trigger on areas', function (): void {
         $id = rowVersionArea();
 
         DB::table('areas')->where('id', $id)->update(['name_en' => 'Saved']);
-        ETag::touch('areas', $id);
+        DB::transaction(fn () => ETag::touch('areas', $id));
 
         expect(DB::scalar("SELECT to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') FROM areas WHERE id = ?", [$id]))
             ->toBe('2031-05-01 08:00:00.000000');

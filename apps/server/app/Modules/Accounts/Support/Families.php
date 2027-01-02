@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AuditContext;
+use App\Core\Database\InTransaction;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\FamilyGroup;
@@ -16,7 +17,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -34,9 +34,7 @@ final class Families
      */
     public function lock(string $groupId): FamilyGroup
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a family lock lives in a transaction');
-        }
+        InTransaction::assert('a family lock lives in a transaction');
         if (! Str::isUuid($groupId) || DB::update('UPDATE family_groups SET updated_at = updated_at WHERE id = ?', [$groupId]) === 0) {
             throw new NotFoundHttpException;
         }

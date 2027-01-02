@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Vault\Support;
 
-use Illuminate\Support\Facades\DB;
+use App\Core\Database\InTransaction;
 use LogicException;
 
 /**
@@ -15,8 +15,7 @@ final class OutsideTransaction
 {
     public static function required(string $work): void
     {
-        // Not DB::transactionLevel(): the transaction a test is wrapped in is no transaction of the caller.
-        if (app('db.transactions')->callbackApplicableTransactions()->isNotEmpty()) {
+        if (InTransaction::isOpen()) {
             throw new LogicException("{$work} stores a file: call it outside a database transaction");
         }
     }

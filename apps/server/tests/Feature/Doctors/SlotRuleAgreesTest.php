@@ -17,6 +17,11 @@ use Tests\Support\CalendarFixtures;
  * plans from a fixed seed, and on the two days of 2009 on which the clock in Dhaka changed (decision 38).
  */
 
+beforeEach(function (): void {
+    // Asked as the Action asks that changes the calendar: inside its transaction. The one of the test does not count.
+    DB::beginTransaction();
+});
+
 /** @return list<string> what SlotRule put into its table */
 function wp11cBySql(string $doctorId, string $from, string $to, CarbonImmutable $now): array
 {

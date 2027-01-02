@@ -16,7 +16,17 @@ final class UploadDoor
 {
     public function __construct(private readonly VaultAccess $access, private readonly PartnerOrderRight $orders) {}
 
-    /** Under the lock of the person when it writes. Every no is a 404. @param string|null $orderId null: the side of the person */
+    /** The first look, before a picture is drawn: it holds nothing. The write asks authorize(). @param string|null $orderId null: the side of the person */
+    public function look(User $actor, string $personId, ?string $orderId): void
+    {
+        if ($orderId === null) {
+            $this->access->authorize($actor, $personId, VaultRight::Upload);
+        } elseif ($this->orders->mayAdd($actor, $orderId)?->personId !== $personId) {
+            throw new NotFoundHttpException;
+        }
+    }
+
+    /** In the transaction that writes, under the lock of the person. Every no is a 404. @param string|null $orderId null: the side of the person */
     public function authorize(User $actor, string $personId, ?string $orderId): void
     {
         if ($orderId === null) {

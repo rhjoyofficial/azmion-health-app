@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Actions\Review;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Core\Settings\SettingsService;
@@ -28,7 +29,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * One document of a doctor who works here already: a renewal, or a kind that was asked for later (plan-WP-11 decision 16).
@@ -135,9 +135,7 @@ final class DecideCredential
      */
     public function apply(Doctor $doctor, string $credentialId, CredentialChoice $choice, User $reviewer): DoctorCredential
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('DecideCredential::apply() must run inside the transaction that holds the doctor row.');
-        }
+        InTransaction::assert('DecideCredential::apply() must run inside the transaction that holds the doctor row.');
         $credential = $this->waiting(DoctorCredential::query()->where('doctor_id', $doctor->id)->findOrFail($credentialId));
         $before = ['status' => $credential->status, 'issued_on' => $credential->issued_on, 'expires_on' => $credential->expires_on];
 

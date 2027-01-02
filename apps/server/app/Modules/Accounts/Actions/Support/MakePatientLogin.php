@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Actions\Support;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\Database\InTransaction;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Profile\ComputeCompleteness;
 use App\Modules\Accounts\Models\Person;
@@ -13,10 +14,8 @@ use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Foundation\Actions\GrantRole;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 /**
  * The login of a new patient with the role PAT and the person it belongs to: the part that a sign-up on one's own phone (RegisterPatient) and
@@ -43,9 +42,7 @@ final readonly class MakePatientLogin
      */
     public function handle(string $phone, string $phoneHash, array $fields, array $login = [], array $said = [], ?string $personId = null): array
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a login and its person are made together');
-        }
+        InTransaction::assert('a login and its person are made together');
         $this->birthDate->assertOwnAccountAge(CarbonImmutable::parse((string) $fields['birth_date'], 'UTC'));
         if (! $this->gates->mayRegister($phoneHash)) {
             throw new AuthProblem('number_taken', 409);

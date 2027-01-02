@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions\Consent;
 
+use App\Core\Database\InTransaction;
 use App\Models\User;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\ConsentRecord;
@@ -14,7 +15,6 @@ use App\Modules\Accounts\Support\Scope;
 use App\Modules\Calls\Actions\NameConsent;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 
 /**
  * The yes of a patient to a consult that a doctor heard in the call (RL-16 d, plan-WP-16 decision 24), and the word of taking it back
@@ -114,8 +114,6 @@ final class HearConsultConsent
 
     private function assertInside(): void
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('a consent by voice is written inside the transaction of the call');
-        }
+        InTransaction::assert('a consent by voice is written inside the transaction of the call');
     }
 }

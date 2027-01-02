@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Ui\Words;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\ScheduleFixtures;
@@ -19,7 +20,7 @@ it('counts one as one, and does not call a time that is only held "booked"', fun
     $doctor = CalendarFixtures::doctor();
     $login = ScheduleFixtures::login($doctor);
     CalendarFixtures::block($doctor, 7, '09:00', '11:00');
-    app(ReconcileSlots::class)->handle($doctor);
+    DB::transaction(fn (): array => app(ReconcileSlots::class)->handle($doctor));
     ScheduleFixtures::onConsole($login);
     CalendarFixtures::hold(CalendarFixtures::slotAt($doctor, '2027-01-17 10:00'));
     if ($many === 2) {

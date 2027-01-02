@@ -39,11 +39,12 @@ function dckAsk(string $moment, DataRightsRequest $request, ?User $admin = null)
 {
     app()->forgetScopedInstances();
     $checks = app(DeletionChecks::class);
-    $stop = match ($moment) {
+    // Asked as RunDeletion and the desk ask: inside the transaction that acts on the answer.
+    $stop = DB::transaction(fn (): ?DeletionStop => match ($moment) {
         'accept' => $checks->atAccept($request->refresh(), $admin ?? test()->admin),
         'notice' => $checks->atNotice($request->refresh()),
         'end' => $checks->atEnd($request->refresh()),
-    };
+    });
 
     return $stop === null ? null : [$stop->refusal, $stop->stoppedBy, $stop->blockers];
 }
@@ -98,9 +99,10 @@ it('refuses a request that is no deletion, and outside a transaction', function 
     [$user, $person] = PeopleFixtures::patient();
     $export = DeletionFixtures::asked($person, $user, ['type' => 'export']);
 
-    expect(fn () => app(DeletionChecks::class)->atAccept($export, test()->admin))->toThrow(LogicException::class);
-    $source = (string) file_get_contents((string) (new ReflectionClass(DeletionChecks::class))->getFileName());
-    expect($source)->toContain('DB::transactionLevel() === 0');
+    $deletion = (clone $export)->forceFill(['type' => 'deletion']);
+
+    expect(fn () => DB::transaction(fn () => app(DeletionChecks::class)->atAccept($export, test()->admin)))->toThrow(LogicException::class, 'only a deletion request')
+        ->and(fn () => app(DeletionChecks::class)->atAccept($deletion, test()->admin))->toThrow(LogicException::class, 'asked under the locks of the transaction');
 });
 
 it('stops on a legal hold on the person or on a consult', function (string $moment): void {
@@ -230,12 +232,12 @@ it('stops when the person accepted the terms again after a withdrawal, and tells
 it('says at the accept that the request is to be cancelled, only for a consent given again', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     $request = DeletionFixtures::asked($person, $user, ['origin' => 'consent_withdrawal']);
-    $stop = app(DeletionChecks::class)->atAccept($request, test()->admin);
+    $stop = DB::transaction(fn (): ?DeletionStop => app(DeletionChecks::class)->atAccept($request, test()->admin));
     expect($stop)->toBeInstanceOf(DeletionStop::class)->and($stop?->cancelsRequest)->toBeTrue();
 
     [$other, $otherPerson] = PeopleFixtures::patient();
     $gone = DeletionFixtures::asked($otherPerson, $other, ['status' => 'cancelled']);
-    expect(app(DeletionChecks::class)->atAccept($gone, test()->admin)?->cancelsRequest)->toBeFalse();
+    expect(DB::transaction(fn (): ?DeletionStop => app(DeletionChecks::class)->atAccept($gone, test()->admin))?->cancelsRequest)->toBeFalse();
 });
 
 it('stops while the family can still bring a removed dependant back, with the date, and passes after it', function (string $moment): void {
@@ -246,7 +248,7 @@ it('stops while the family can still bring a removed dependant back, with the da
 
     expect(dckAsk($moment, $request))->toBe(['dependant_restorable', 'dependant_restorable', []]);
     app()->forgetScopedInstances();
-    $stop = $moment === 'accept' ? app(DeletionChecks::class)->atAccept($request, test()->admin) : app(DeletionChecks::class)->atEnd($request);
+    $stop = DB::transaction(fn (): ?DeletionStop => $moment === 'accept' ? app(DeletionChecks::class)->atAccept($request, test()->admin) : app(DeletionChecks::class)->atEnd($request));
     expect($stop?->until?->isSameSecond(CarbonImmutable::now()->addDays(30)))->toBeTrue();
 
     test()->clock->advance('31 days');

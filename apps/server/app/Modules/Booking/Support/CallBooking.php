@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Database\InTransaction;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\PersonGuard;
@@ -148,9 +149,7 @@ final class CallBooking
 
     private function locked(string $bookingId): Booking
     {
-        if (DB::transactionLevel() === 0) {
-            throw new LogicException('the booking of a call is moved inside a transaction');
-        }
+        InTransaction::assert('the booking of a call is moved inside a transaction');
         $seen = Booking::query()->findOrFail($bookingId, ['id', 'person_id', 'slot_id', 'kind']);
         $this->guard->hold($seen->person_id);
         if ($seen->kind === BookingKind::Instant->value) {
