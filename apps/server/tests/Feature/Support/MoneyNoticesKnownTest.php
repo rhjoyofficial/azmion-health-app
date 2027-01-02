@@ -37,12 +37,12 @@ beforeEach(function (): void {
     FlowsFixtures::boot();
     [$this->payer, $this->person] = PeopleFixtures::patient();
     [$this->other] = PeopleFixtures::patient('Karim Uddin');
-    $this->thing = fn (string $type): string => (string) match ($type) {
+    $this->thing = fn (string $type): string => (match ($type) {
         'checkout' => Checkout::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->payer->id]),
         'patient_due' => PatientDue::factory()->create(['person_id' => $this->person->id, 'payer_user_id' => $this->payer->id]),
         'wallet_adjustment' => WalletAdjustment::factory()->create(['user_id' => $this->payer->id]),
         'wallet_payout' => WalletPayout::factory()->create(['user_id' => $this->payer->id]),
-    }->id;
+    })->id;
 });
 
 it('has a line above for every notice about money that is not for finance', function (): void {
