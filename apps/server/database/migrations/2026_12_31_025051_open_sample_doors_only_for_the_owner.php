@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  *
  * The doors the app needs every day stay as they are, because the app itself goes through them: person_erase, doctor_erase, doctor_left and the
  * *_retention ones. Known rest: who holds the account of the app can open those too. What they let through is written in each guard (the
- * retention ones ask for the age of the row and for a legal hold, the erasing ones for the one person or doctor that is named).
+ * retention ones ask for the age of the row and for a legal hold, the erasing ones for the one person or doctor that is named, and for the state of that doctor).
  */
 return new class extends Migration
 {

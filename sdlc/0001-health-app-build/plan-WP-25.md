@@ -322,4 +322,14 @@ Runbook and proof: `infra/local/backup/README.md` and `try.sh` (its own containe
 - **Not here, for group B:** `acknowledged_by`, `service_alarms`, the page AD-59, free room, the check that somebody restored by hand every three months.
 - **Known limits:** public pictures and films of the health videos lie open in the copies, as they do on the site. On a PC the health line "backups" is red, because the development database keeps no running log. The door also shuts after a promotion or an upgrade of the database by hand; `restore:replay` settles it.
 
+## As built, 25h (hardening of the database), 2 Jan
+
+A security review asked what somebody can do who holds the account of the app (`infra/server/postgres/runtime-account.sql`). Four ways led around a lock; each has its test in `SmallAccountSchemaTest`, and the whole was tried once on an empty database made by the files of `infra/server/postgres`, signed in with the password of that account.
+
+- **A table of one's own in front of ours.** With an empty temporary table `roles` the guard of the admin role let every right go. Each function that reads a table now has its fixed place to look (`025050`). Cost of a message 118.6 to 125.3 microseconds, of an entry in the books with two lines 255.8 to 256.8; the audit log has no trigger when it is written.
+- **Doors by a setting.** Thirty guards open for sample people or the seeder when a session says so. They ask `owner_door_open()` now, which wants an owner of the table twice, as the account at work and as the one that signed in: a deletion that runs on into another table is done by the database as the owner (`025051`).
+- **The words of other sessions.** `pg_read_all_stats` is gone. `writers_now()` gives one number (`025052`).
+- **Tables that only seeders change:** `App\Core\Database\RuntimeAccount` has the list; the small account may only read them (`025053`).
+- **Known rest.** The doors that the app itself goes through stay open for its account: `person_erase`, `doctor_erase`, `doctor_left`, and the `*_retention` ones. The guards behind the retention doors ask for the age of the row and for a legal hold themselves; those of a doctor for the one doctor that is named and for `erased` or `left`; that of a person for the one person that is named, and it lets nothing but the reason of an intervention be emptied. Whoever holds the account can also write everything that the app writes.
+
 **Gate:** accepted (status line). Main reads the plan, then 25a can start with the backups at once; FR-FND-07 is proven only when 15b is merged.
