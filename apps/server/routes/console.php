@@ -332,7 +332,7 @@ Schedule::job(new DueDraftsJob)->everyMinute()->withoutOverlapping(2);
 Schedule::job(new EndOldAiWordsJob)->dailyAt('04:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Uploaded files at the scanner (plan-WP-25 decision 25): is it there, and what waits. At night the content of refused files goes.
-Schedule::job(new ScanWaitingFilesJob)->everyMinute()->withoutOverlapping();
+Schedule::job(new ScanWaitingFilesJob)->everyMinute()->withoutOverlapping(5);
 Schedule::job(new EndRefusedFilesJob)->dailyAt('04:55')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The list of misuse (plan-WP-25 decision 21): what the night finds, for a person to look at.
