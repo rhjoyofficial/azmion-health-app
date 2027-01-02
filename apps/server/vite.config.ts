@@ -68,22 +68,17 @@ const chunkGroups = [
     // What stands in the frame of every area: the sheet, the button, the banners, the top bar with its switches, the frame of the
     // pages before the sign-in, which is the one of the website, with the number 999 in its footer. Whatever a signed-in
     // page shares with the website belongs here, like the row that opens and closes: from the group "site" it would bring the
-    // whole website along (page-weight test).
+    // whole website along (page-weight test). And the 0.2 kB that measure a mark to tick: without them here a box to tick would bring what
+    // places a window.
     {
         name: 'frame',
-        test: ours(
-            'components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/(?:badge|disclosure)|kit/feedback/state-block|kit/layouts/(?:slots|website-layout)|kit/navigation/(?:bars|website-top-bar)',
+        test: new RegExp(
+            `${ours('components/ui/sheet|hooks/use-mobile|kit/actions/button|kit/display/(?:badge|disclosure)|kit/feedback/state-block|kit/layouts/(?:slots|website-layout)|kit/navigation/(?:bars|website-top-bar)').source}|[\\\\/]@radix-ui[\\\\/]react-use-size[\\\\/]`,
         ),
         priority: 30,
     },
-    // What moves through a group with the arrow keys, and what measures a mark to tick: a choice of one, a menu, a box, a switch.
-    {
-        name: 'roving',
-        test: /[\\/]@radix-ui[\\/]react-(?:roving-focus|use-size)[\\/]/,
-        priority: 29,
-    },
     // What places a window beside its button: the menu of an account, a tooltip, the calendar. The frame of a signed-in page fetches it
-    // after the first look (kit/navigation/later.ts), so it stands apart from what moves through a group (page-weight test).
+    // after the first look (kit/navigation/later.ts), so it stands apart from what moves through a group with the arrow keys (page-weight test).
     {
         name: 'floating',
         test: /[\\/]@radix-ui[\\/]react-popper[\\/]/,
@@ -97,10 +92,13 @@ const chunkGroups = [
         ),
         priority: 25,
     },
-    // One choice of a few: the first page of the staff has one, and no other field.
+    // One choice of a few, and what moves through a group with the arrow keys, which menus and tabs take from here: the first page of the
+    // staff has a choice, and no other field.
     {
         name: 'choice',
-        test: ours('kit/forms/radio-group'),
+        test: new RegExp(
+            `${ours('kit/forms/radio-group').source}|[\\\\/]@radix-ui[\\\\/]react-roving-focus[\\\\/]`,
+        ),
         priority: 22,
     },
     // The larger fields, with the calendar: 9 kB, for the filter of the doctors and the forms of a login.
