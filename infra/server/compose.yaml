@@ -3,14 +3,16 @@
 # Every value comes from that file (server.env.example says what each is). Nothing in this file is a secret.
 #
 # The walls:
-#   front   the web server, the app, the live line, the call server. The only network with a way out.
+#   front   the web server, the app, the live line, the call server. The only network of ours with a way out.
 #   data    database, Valkey, file store, and who works with them. No way out.
-#   pdf, ai one service each, and horizon. No way out.
+#   pdf, ai, scanner   one service each, and horizon. No way out.
+#   scanner-updates    fetches the signatures of the scanner; nothing of ours stands in it. A way out.
 #   calls   call server, its own Valkey, recorder, file store. No way out.
 # Ports to the outside: 80 and 443 of `web`. The call server can have one more, for sound and pictures (CALLS_UDP_BIND).
 #
 # A service taken from infra/local/compose.yaml with `extends` has all its walls and limits from there, so they are written and tested once.
-# Memory: the limits are the most each may take, for a server with 16 GB. Cutter, joiner and recorder take theirs only while they work.
+# Memory: the limits are the most each may take, for a server with 16 GB. Cutter, joiner and recorder take theirs only while they work. The sum
+# stands in runbooks/release.md (B0).
 name: dorodi
 
 x-log: &log
@@ -168,7 +170,7 @@ services:
     stop_signal: SIGTERM
     # It ends what it works on: a film may take 15 minutes.
     stop_grace_period: 16m
-    networks: [front, data, pdf, ai]
+    networks: [front, data, pdf, ai, scanner]
     volumes:
       - framework:/var/www/server/storage/framework
       - backup_files:/copies
@@ -435,6 +437,20 @@ services:
     extends: {file: ../local/compose.yaml, service: ai}
     logging: *log
 
+  # Nothing that was uploaded is handed out before it was here, so on a server it always runs.
+  scanner:
+    extends: {file: ../local/compose.yaml, service: scanner}
+    profiles: !reset []
+    mem_limit: ${SCANNER_MEMORY:-3g}
+    memswap_limit: ${SCANNER_MEMORY:-3g}
+    logging: *log
+
+  scanner-updates:
+    extends: {file: ../local/compose.yaml, service: scanner-updates}
+    profiles: !reset []
+    command: ["freshclam", "--daemon", "--stdout", "--checks=${SCANNER_LOOKS_A_DAY:-6}", "--config-file=/etc/clamav/freshclam.conf"]
+    logging: *log
+
 networks:
   front:
     ipam:
@@ -445,6 +461,9 @@ networks:
     internal: true
   ai:
     internal: true
+  scanner:
+    internal: true
+  scanner-updates:
   calls:
     internal: true
 
@@ -460,6 +479,7 @@ volumes:
   framework:
   horizon_tmp:
   recorder_backup:
+  scanner_signatures:
   films_in:
   # In memory and of a fixed size, like on a PC (infra/local/compose.yaml says why). The difference: here the app is not root, so its group (33)
   # may clear them away. The user of ffmpeg (1000) still writes into `out` and nowhere else.
